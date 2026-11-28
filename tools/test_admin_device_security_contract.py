@@ -81,12 +81,14 @@ assert "DeviceRegistrationPolicy.ENABLED" in staged
 assert "session_id" in staged and "JsonParser" in staged
 assert "authSessionId: String" not in staged
 assert "recoverRegisteredKey" in staged and "deleteLocalKeyAfterRevocation()" in staged
+assert "proveCurrentSession" in staged
 assert "Server-side device revocation was not confirmed" in staged
 assert "DeviceRegistrationCoordinator(" not in android_root
 assert "DeviceProofVerifierApi.create()" not in android_root
 assert "DeviceProofKeyOperations" in key_store and "DeviceProofVerifierOperations" in verifier
 for token in (
     "registrationIsDisabledByDefaultAndDoesNotCreateKey",
+    "sessionProofUsesBearerSessionAndDoesNotCreateOrRotateKey",
     "recoveryRetainsKeyWhenServerRevocationFails",
     "recoveryDeletesKeyOnlyAfterRegistryRevocationConfirmed",
     "recoveryDoesNotDeleteKeyIfServerClaimsAuthTermination",
