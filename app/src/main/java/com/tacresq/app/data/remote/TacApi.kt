@@ -67,6 +67,57 @@ data class AssignmentHistoryEvent(
     @SerializedName("occurred_at") val occurredAt: String,
 )
 
+interface TacDeviceSecurityApi {
+    suspend fun myDevices(limit: Int, offset: Int): MyDevicePage
+    suspend fun myDeviceEvents(deviceId: String, limit: Int, offset: Int): MyDeviceEventPage
+    suspend fun revokeMyDevice(deviceId: String, reason: String): DeviceRevocationResult
+    suspend fun recoverLostDevices(reason: String): DeviceRecoveryResult
+}
+
+data class MyDevicePage(
+    val devices: List<MyDeviceRecord>,
+    @SerializedName("total_count") val totalCount: Int,
+    @SerializedName("observed_at") val observedAt: String,
+    val source: String,
+)
+data class MyDeviceRecord(
+    @SerializedName("device_id") val deviceId: String,
+    @SerializedName("device_name") val deviceName: String,
+    val platform: String,
+    @SerializedName("device_model") val deviceModel: String?,
+    @SerializedName("app_version") val appVersion: String?,
+    @SerializedName("trust_status") val trustStatus: String,
+    @SerializedName("registered_at") val registeredAt: String,
+    @SerializedName("last_seen_at") val lastSeenAt: String?,
+    @SerializedName("last_verified_at") val lastVerifiedAt: String?,
+    @SerializedName("revoked_at") val revokedAt: String?,
+    @SerializedName("revoked_reason") val revokedReason: String?,
+    @SerializedName("active_session_bindings") val activeSessionBindings: Int,
+    @SerializedName("last_security_event_at") val lastSecurityEventAt: String?,
+)
+data class MyDeviceEventPage(
+    val events: List<MyDeviceEvent>,
+    @SerializedName("total_count") val totalCount: Int,
+    val source: String,
+)
+data class MyDeviceEvent(
+    @SerializedName("event_type") val eventType: String,
+    val severity: String,
+    @SerializedName("created_at") val createdAt: String,
+    val reason: String?,
+)
+data class DeviceRevocationResult(
+    @SerializedName("device_id") val deviceId: String,
+    @SerializedName("trust_status") val trustStatus: String,
+    @SerializedName("auth_sessions_terminated") val authSessionsTerminated: Boolean,
+)
+data class DeviceRecoveryResult(
+    @SerializedName("revoked_devices") val revokedDevices: Int,
+    @SerializedName("revoked_session_bindings") val revokedSessionBindings: Int,
+    @SerializedName("auth_sessions_terminated") val authSessionsTerminated: Boolean,
+    @SerializedName("emergency_access_preserved") val emergencyAccessPreserved: Boolean,
+)
+
 interface TacApi {
     @POST("login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
