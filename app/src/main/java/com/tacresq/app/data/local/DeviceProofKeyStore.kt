@@ -24,9 +24,15 @@ import javax.crypto.SecretKeyFactory
  * key is never silently replaced because its public key may already be
  * registered by the server.
  */
-class DeviceProofKeyStore {
+internal interface DeviceProofKeyOperations {
+    fun getOrCreatePublicKey(): DeviceProofPublicKey
+    fun sign(message: ByteArray): ByteArray
+    fun deleteForRecovery()
+}
+
+class DeviceProofKeyStore : DeviceProofKeyOperations {
     @Synchronized
-    fun getOrCreatePublicKey(): DeviceProofPublicKey {
+    override fun getOrCreatePublicKey(): DeviceProofPublicKey {
         try {
             val pair = loadOrCreateKeyPair()
             val encodedPublicKey = pair.public.encoded
@@ -46,7 +52,7 @@ class DeviceProofKeyStore {
      * WebCrypto's P1363 representation before verification.
      */
     @Synchronized
-    fun sign(message: ByteArray): ByteArray {
+    override fun sign(message: ByteArray): ByteArray {
         require(message.isNotEmpty() && message.size <= MAX_MESSAGE_BYTES) {
             "Device proof message must contain 1 to $MAX_MESSAGE_BYTES bytes."
         }
@@ -70,7 +76,7 @@ class DeviceProofKeyStore {
      * association; this method never rotates or replaces a registered key.
      */
     @Synchronized
-    internal fun deleteForRecovery() {
+    override fun deleteForRecovery() {
         keyStore().deleteEntry(KEY_ALIAS)
     }
 
