@@ -27,7 +27,7 @@ internal class DeviceRegistrationCoordinator(
     private val verifier: DeviceProofVerifierOperations,
     private val deleteLocalKeyAfterRevocation: () -> Unit,
     private val enabled: Boolean = DeviceRegistrationPolicy.ENABLED,
- ) {
+) {
     companion object {
         /** Builds the complete client transport without enabling or invoking it. */
         fun createDormant(): DeviceRegistrationCoordinator {
