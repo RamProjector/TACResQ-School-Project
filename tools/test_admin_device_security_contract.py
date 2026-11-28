@@ -71,3 +71,22 @@ for emergency_rpc in (
 ):
     assert emergency_rpc not in self_service, f"device checkpoint must not alter emergency/dispatch RPC: {emergency_rpc}"
 assert "PERFORM private.tacresq_require_bound_device_session()" in self_service
+
+staged = (root / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt").read_text()
+staged_tests = (root / "app/src/test/java/com/tacresq/app/data/security/DeviceRegistrationCoordinatorTest.kt").read_text()
+key_store = (root / "app/src/main/java/com/tacresq/app/data/local/DeviceProofKeyStore.kt").read_text()
+verifier = (root / "app/src/main/java/com/tacresq/app/data/remote/DeviceProofVerifierApi.kt").read_text()
+assert "const val ENABLED = false" in staged
+assert "DeviceRegistrationPolicy.ENABLED" in staged
+assert "recoverRegisteredKey" in staged and "keyStore.deleteForRecovery()" in staged
+assert "Server-side device revocation was not confirmed" in staged
+assert "DeviceRegistrationCoordinator(" not in android_root
+assert "DeviceProofVerifierApi.create()" not in android_root
+assert "DeviceProofKeyOperations" in key_store and "DeviceProofVerifierOperations" in verifier
+for token in (
+    "registrationIsDisabledByDefaultAndDoesNotCreateKey",
+    "recoveryRetainsKeyWhenServerRevocationFails",
+    "recoveryDeletesKeyOnlyAfterRegistryRevocationConfirmed",
+    "recoveryDoesNotDeleteKeyIfServerClaimsAuthTermination",
+):
+    assert token in staged_tests, f"missing staged registration/recovery test: {token}"
