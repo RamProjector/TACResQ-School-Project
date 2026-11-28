@@ -67,6 +67,12 @@ BEGIN
     END IF;
   END LOOP;
 
+  SELECT lower(pg_get_functiondef('private.tacresq_current_auth_session_valid()'::regprocedure))
+    INTO definition;
+  IF position('not_after' IN definition)=0 THEN
+    RAISE EXCEPTION 'Current Auth-session guard must reject provider-expired sessions';
+  END IF;
+
   SELECT lower(pg_get_functiondef('private.tacresq_require_bound_device_session()'::regprocedure))
     INTO definition;
   IF position('public.device_sessions' IN definition)=0
