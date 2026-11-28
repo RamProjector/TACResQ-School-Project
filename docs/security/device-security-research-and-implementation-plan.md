@@ -673,3 +673,28 @@ Artifacts from CI run 46116652072:
 - Android Lint report artifact 15251866888 (44,438 bytes; SHA-256 b8d29787f1ce3b4f3664cfef38db53ff4321994130a2dfca2d6b3040b691f31f).
 
 The exact result applies to the source commit above. It does not prove physical-device execution, hosted verifier deployment, pooler identity/TLS, or independent human review.
+
+
+## 12. Admin device registry inventory and registry-binding revocation — 2026-11-28
+
+### Implemented in PR #370
+
+- Added `api_admin_list_device_security(integer,integer,text,text)`, a bounded, searchable, paginated Admin inventory protected by the shared active-Admin/AAL2/TOTP guard.
+- Added `api_admin_revoke_device_binding(uuid,text)`, requiring a 10–500 character reason, locking the target device, marking the registry record revoked, revoking its associated `device_sessions` registry bindings, and appending a `device_security_events` audit record in the same transaction.
+- Added the Admin Security page's Device Security section with account/device metadata, trust-state filters, search, pagination, last-seen/verified timestamps, and a reason-required confirmation dialog.
+- The RPCs use `search_path=pg_catalog`; authenticated execution is granted, while PUBLIC, anon, and service_role execution is explicitly revoked. Clean-replay and source-contract tests were added to CI and the RPC-grant workflow.
+- The response and UI explicitly state `auth_sessions_terminated=false`. Registry revocation is not Supabase Auth session termination; existing JWTs can remain accepted by endpoints that do not check device state.
+
+### Not completed by this slice
+
+- User self-service **My Devices**, self-revocation, and lost-device recovery.
+- A complete device verification-event history UI (the current Admin inventory shows the latest event timestamp and revoked reason only).
+- Supabase Auth session termination or universal invalidation of existing sessions.
+- Reviewed server-side device-state enforcement on sensitive operations.
+- Android registration/proof activation and production verifier deployment.
+
+### Rollout boundary
+
+The new migration is repository-only and remains unapplied to the connected Supabase project. No production database, Auth configuration, verifier credential, Edge Function, Render setting, deployment, or user data was changed. Keep the device verifier dormant. Requester SOS and emergency dispatch remain independent of device registration, attestation, and integrity verdicts.
+
+**Validation status:** automated checks for the implementation commit are running; do not mark this feature as validated until the latest exact-head Source checks, RPC grant contract, PostgreSQL migration replay, Admin browser suite, security analysis, and build checks finish. Physical-device execution, hosted pooler identity/TLS, manual Admin acceptance, and independent security review remain separate later gates.
