@@ -84,6 +84,7 @@ type TacruDatabase = {
       api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
       api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
       api_admin_revoke_device_binding: { Args: { p_device_id: string; p_reason: string }; Returns: Record<string, unknown> };
+      device_security_admin_list_events: { Args: { p_device_id: string | null; p_limit: number; p_offset: number }; Returns: Record<string, unknown> };
       api_admin_list_investigation_events: { Args: { p_limit: number; p_offset: number; p_query: string; p_category: AdminInvestigationCategory; p_source: AdminInvestigationSource; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null; p_incident_id: number | null }; Returns: AdminInvestigationPage };
       api_admin_analytics_summary: { Args: { p_from: string; p_to: string }; Returns: AdminAnalyticsSummary };
       api_dependency_health: { Args: Record<string, never>; Returns: string };
@@ -740,4 +741,40 @@ export async function revokeAdminDeviceBinding(deviceId: string, reason: string)
       || (data as Record<string, unknown>).auth_sessions_terminated !== false) {
     throw new Error("The device revocation response could not be verified.");
   }
+}
+
+
+export interface AdminDeviceSecurityEvent {
+  event_id: number;
+  device_id: string | null;
+  profile_id: number | null;
+  account_name: string | null;
+  account_email: string | null;
+  event_type: string;
+  severity: "info" | "warning" | "high" | "critical";
+  occurred_at: string;
+  reason: string | null;
+  source: string;
+  auth_sessions_terminated: boolean;
+}
+export interface AdminDeviceSecurityEventPage {
+  events: AdminDeviceSecurityEvent[];
+  total_count: number;
+  observed_at: string;
+}
+export async function getAdminDeviceSecurityEvents(
+  deviceId: string | null = null,
+  limit = 50,
+  offset = 0,
+): Promise<AdminDeviceSecurityEventPage> {
+  const { data, error } = await getSupabase().rpc("device_security_admin_list_events", {
+    p_device_id: deviceId, p_limit: limit, p_offset: offset,
+  });
+  throwAdminError(error);
+  if (!data || typeof data !== "object") throw new Error("Device event history returned an invalid response.");
+  const value = data as unknown as Record<string, unknown>;
+  if (!Array.isArray(value.events) || typeof value.total_count !== "number" || typeof value.observed_at !== "string") {
+    throw new Error("Device event history did not match its response contract.");
+  }
+  return value as unknown as AdminDeviceSecurityEventPage;
 }
