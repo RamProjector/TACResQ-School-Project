@@ -105,7 +105,8 @@ BEGIN
     'private.tacresq_current_auth_session_valid()',
     'private.tacresq_current_audit_correlation_id()',
     'private.tacresq_record_location_v2_internal(bigint,double precision,double precision,real,timestamp with time zone)',
-    'private.tacresq_release_incident_assignment_internal(bigint,bigint)'
+    'private.tacresq_release_incident_assignment_internal(bigint,bigint)',
+    'private.tacresq_require_bound_device_session()'
   ] LOOP
     internal_oid := to_regprocedure(expected_internal_signature);
     IF internal_oid IS NULL
