@@ -94,3 +94,17 @@ for token in (
     "recoveryDoesNotDeleteKeyIfServerClaimsAuthTermination",
 ):
     assert token in staged_tests, f"missing staged registration/recovery test: {token}"
+
+local_integration = (root / "tools/test_device_verifier_local.mjs").read_text()
+for token in (
+    "device_security_my_list_devices",
+    "device_security_my_list_events",
+    "concurrentRevocations",
+    "assertBoundDeviceCheckpointAccepts",
+    "assertBoundDeviceCheckpointRejects",
+    "device_security_revoke_all_my_devices",
+    "assertAdminMfaGuard",
+    "device_security_admin_list_events",
+    "api_create_incident_v4",
+):
+    assert token in local_integration, f"missing local device-security integration coverage: {token}"
