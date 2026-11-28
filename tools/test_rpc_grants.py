@@ -415,14 +415,14 @@ DEVICE_SELF_SERVICE_MIGRATION = Path(
     "supabase/migrations/20261128110000_user_device_self_service_and_bound_authorization.sql"
 ).read_text()
 for function_name, signature in {
-    "device_security_my_list_devices": r"\\(integer,\\s*integer\\)",
-    "device_security_my_list_events": r"\\(uuid,\\s*integer,\\s*integer\\)",
-    "device_security_my_revoke_device": r"\\(uuid,\\s*text\\)",
-    "device_security_revoke_all_my_devices": r"\\(text\\)",
-    "device_security_admin_list_events": r"\\(uuid,\\s*integer,\\s*integer\\)",
+    "device_security_my_list_devices": r"\(integer,\s*integer\)",
+    "device_security_my_list_events": r"\(uuid,\s*integer,\s*integer\)",
+    "device_security_my_revoke_device": r"\(uuid,\s*text\)",
+    "device_security_revoke_all_my_devices": r"\(text\)",
+    "device_security_admin_list_events": r"\(uuid,\s*integer,\s*integer\)",
 }.items():
     assert re.search(
-        rf"REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+public\\.{function_name}{signature}\\s+FROM\\s+PUBLIC,\\s*anon,\\s*service_role\\s*;",
+        rf"REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.{function_name}{signature}\s+FROM\s+PUBLIC,\s*anon,\s*service_role\s*;",
         DEVICE_SELF_SERVICE_MIGRATION, re.IGNORECASE | re.DOTALL
     ), f"PUBLIC/anon/service_role must not execute {function_name}"
 
