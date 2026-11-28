@@ -67,6 +67,25 @@ class DeviceRegistrationCoordinatorTest {
     }
 
     @Test
+    fun sessionProofUsesBearerSessionAndDoesNotCreateOrRotateKey() = runBlocking {
+        val keys = FakeKeys()
+        val verifier = FakeVerifier(challenge)
+        val coordinator = createCoordinator(keys, verifier, enabled = true)
+
+        val result = coordinator.proveCurrentSession(
+            accessToken,
+            "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+        )
+
+        assertEquals("active", result.trustStatus)
+        assertEquals(0, keys.createCalls)
+        assertEquals(1, keys.signCalls)
+        assertTrue(keys.lastMessage.contains(sessionId))
+        assertEquals(1, verifier.sessionIssueCalls)
+        assertEquals(1, verifier.sessionVerifyCalls)
+    }
+
+    @Test
     fun malformedAccessTokenCannotSupplyAnUntrustedSessionId() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
@@ -177,6 +196,8 @@ class DeviceRegistrationCoordinatorTest {
     private class FakeVerifier(private val challenge: DeviceProofChallenge) : DeviceProofVerifierOperations {
         var issueCalls = 0
         var verifyCalls = 0
+        var sessionIssueCalls = 0
+        var sessionVerifyCalls = 0
         var lastAccessToken = ""
         var lastSignature = ""
 
@@ -184,6 +205,31 @@ class DeviceRegistrationCoordinatorTest {
             issueCalls++
             lastAccessToken = accessToken
             return challenge
+        }
+
+        override suspend fun issueSessionProofChallenge(accessToken: String, deviceId: String): DeviceProofChallenge {
+            sessionIssueCalls++
+            lastAccessToken = accessToken
+            return challenge.copy(
+                purpose = "session_proof",
+                deviceUid = deviceId,
+            )
+        }
+
+        override suspend fun verifySessionProof(
+            accessToken: String,
+            challenge: DeviceProofChallenge,
+            signatureDerBase64Url: String,
+        ): DeviceProofVerification {
+            sessionVerifyCalls++
+            lastAccessToken = accessToken
+            lastSignature = signatureDerBase64Url
+            return DeviceProofVerification(
+                deviceId = "d2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+                deviceUid = "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+                trustStatus = "active",
+                verifiedAt = "2026-11-28T15:00:00Z",
+            )
         }
 
         override suspend fun verifyRegistration(
