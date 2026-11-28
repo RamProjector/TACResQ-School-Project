@@ -23,6 +23,7 @@ internal object DeviceRegistrationPolicy {
 internal class DeviceRegistrationCoordinator(
     private val keyStore: DeviceProofKeyOperations,
     private val verifier: DeviceProofVerifierOperations,
+    private val deleteLocalKeyAfterRevocation: () -> Unit,
     private val enabled: Boolean = DeviceRegistrationPolicy.ENABLED,
 ) {
     suspend fun register(
@@ -94,6 +95,6 @@ internal class DeviceRegistrationCoordinator(
         check(result.trustStatus == "revoked" && !result.authSessionsTerminated) {
             "Server-side device revocation was not confirmed; the local key was retained."
         }
-        keyStore.deleteForRecovery()
+        deleteLocalKeyAfterRevocation()
     }
 }
