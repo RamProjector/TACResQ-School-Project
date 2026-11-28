@@ -590,6 +590,19 @@ try {
   assert.equal(alphaRevocationState.auth_session_exists, true, "registry revocation must not delete the Auth session");
   assert.equal(Number(alphaRevocationState.self_revoke_events), 1, "concurrent revocation must append exactly one event");
   assertBoundDeviceCheckpointRejects(alphaRevocationSession, "revoked device binding");
+  const sosAfterDeviceRevocation = await rpc(alphaRevocationSession, "api_create_incident_v4", {
+    p_type: "medical",
+    p_description: "Synthetic SOS availability test after device registry revocation",
+    p_latitude: 11.244,
+    p_longitude: 125.003,
+    p_accuracy_m: 5,
+    p_location_notes: "Disposable local integration fixture",
+    p_location_recorded_at: new Date().toISOString(),
+    p_location_source: "gps",
+    p_client_request_id: crypto.randomUUID(),
+  });
+  assert.equal(sosAfterDeviceRevocation.status, 200,
+    "requester SOS must remain available from a still-authenticated session after device revocation");
   const replayedRevocation = await rpc(alphaRevocationSession, "device_security_my_revoke_device", {
     p_device_id: alphaDeviceId, p_reason: "Owner repeated the revoke request",
   });
@@ -614,7 +627,17 @@ try {
   )`);
   assert.ok(!sosDefinition.includes("tacresq_require_bound_device_session"),
     "requester SOS creation must remain independent of device registration and attestation");
-  console.log("PASS: requester SOS RPC remains outside device-bound authorization");
+  const dispatchDefinitions = psql(`
+    SELECT string_agg(pg_get_functiondef(p.oid), E'\\n')
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public'
+      AND p.proname IN ('api_claim_incident','api_update_incident_status',
+        'api_assign_incident_team','api_set_incident_claimable')
+  `);
+  assert.ok(dispatchDefinitions.length > 0, "expected the existing dispatch RPC inventory");
+  assert.ok(!dispatchDefinitions.includes("tacresq_require_bound_device_session"),
+    "emergency dispatch operations must remain independent of device registration and attestation");
+  console.log("PASS: requester SOS and emergency dispatch remain outside device-bound authorization");
 
   // Exercise the shared Admin MFA helper with synthetic local JWT claims. This
   // validates the database guard logic, not a hosted Auth factor enrollment.
