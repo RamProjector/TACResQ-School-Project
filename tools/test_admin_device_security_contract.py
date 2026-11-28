@@ -112,3 +112,11 @@ for token in (
     "api_create_incident_v4",
 ):
     assert token in local_integration, f"missing local device-security integration coverage: {token}"
+for token in (
+    "assertAdminRevokeReasonRejected",
+    "adminRevokeDevice",
+    "admin_device_security",
+    "sosAfterDeviceRevocation",
+    "dispatchDefinitions",
+):
+    assert token in local_integration, f"missing Admin revocation/emergency-availability integration coverage: {token}"
