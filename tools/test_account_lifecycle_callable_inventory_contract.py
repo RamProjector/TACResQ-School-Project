@@ -57,7 +57,7 @@ assert "api_callable_count <> 38" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 38/27/11" in callable_runtime_contract
 
-assert "38 authenticated-callable public api functions after the legacy requester-create execute revocation" in crosswalk
+assert "branch target is now 38 authenticated-callable public api functions" in crosswalk
 assert "not an automated proof" in crosswalk or "not proof" in crosswalk
 assert "call-graph" in review
 assert (ROOT / "docs/security/admin-account-suspension-rpc-review-batch-23-private-callable-definer-source-trace.md").is_file()
