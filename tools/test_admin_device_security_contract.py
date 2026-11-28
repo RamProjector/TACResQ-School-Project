@@ -78,7 +78,7 @@ key_store = (root / "app/src/main/java/com/tacresq/app/data/local/DeviceProofKey
 verifier = (root / "app/src/main/java/com/tacresq/app/data/remote/DeviceProofVerifierApi.kt").read_text()
 assert "const val ENABLED = false" in staged
 assert "DeviceRegistrationPolicy.ENABLED" in staged
-assert "session_id" in staged and "JSONObject" in staged
+assert "session_id" in staged and "JsonParser" in staged
 assert "authSessionId: String" not in staged
 assert "recoverRegisteredKey" in staged and "keyStore.deleteForRecovery()" in staged
 assert "Server-side device revocation was not confirmed" in staged
