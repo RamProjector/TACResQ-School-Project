@@ -40,7 +40,7 @@ assert "api_create_incident_v4" not in self_service
 assert "api_update_my_incident" not in self_service
 assert "api_claim_incident" not in self_service
 assert "api_set_incident_claimable" not in self_service
-assert "requester SOS" not in self_service.lower() or "emergency_access_preserved" in self_service
+assert "api_create_incident_v4" not in self_service and "emergency_access_preserved" in self_service
 runtime = (root / "tools/test_admin_device_security.sql").read_text()
 assert "device_self_service_contract" in runtime
 assert "tacresq_require_bound_device_session" in runtime
