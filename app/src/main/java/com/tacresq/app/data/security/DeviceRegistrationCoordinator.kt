@@ -54,9 +54,10 @@ internal class DeviceRegistrationCoordinator(
         check(enabled) {
             "Device registration is paused until the hosted verifier and recovery controls are approved."
         }
+        val sessionId = sessionIdFromAccessToken(accessToken)
         val publicKey = keyStore.getOrCreatePublicKey()
         val challenge = verifier.issueRegistrationChallenge(accessToken)
-        val message = DeviceProofMessage.build(challenge, sessionIdFromAccessToken(accessToken))
+        val message = DeviceProofMessage.build(challenge, sessionId)
         val signature = keyStore.sign(message)
         val signatureBase64Url = Base64.getUrlEncoder().withoutPadding().encodeToString(signature)
         // Do not log or persist the proof message, signature, access token, or private key.
@@ -75,8 +76,9 @@ internal class DeviceRegistrationCoordinator(
         check(enabled) {
             "Device proof is paused until the hosted verifier and recovery controls are approved."
         }
+        val sessionId = sessionIdFromAccessToken(accessToken)
         val challenge = verifier.issueSessionProofChallenge(accessToken, deviceId)
-        val message = DeviceProofMessage.build(challenge, sessionIdFromAccessToken(accessToken))
+        val message = DeviceProofMessage.build(challenge, sessionId)
         val signature = keyStore.sign(message)
         val signatureBase64Url = Base64.getUrlEncoder().withoutPadding().encodeToString(signature)
         return verifier.verifySessionProof(accessToken, challenge, signatureBase64Url)
