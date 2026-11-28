@@ -498,7 +498,14 @@ try {
   psql(`UPDATE auth.sessions SET not_after = clock_timestamp() - interval '1 second'
          WHERE id = '${alphaSecondSession.sessionId}'::uuid`);
   assertBoundDeviceCheckpointRejects(alphaSecondSession, "expired Auth session");
-  console.log("PASS: stale device-bound Auth sessions are rejected by the server checkpoint");
+  assert.equal((await rpc(alphaSecondSession, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 })).status, 403);
+  assert.equal((await rpc(alphaSecondSession, "device_security_my_revoke_device", {
+    p_device_id: alphaDeviceId, p_reason: "Attempted with expired Auth session",
+  })).status, 403);
+  assert.equal((await rpc(alphaSecondSession, "device_security_revoke_all_my_devices", {
+    p_reason: "Attempted with expired Auth session",
+  })).status, 403);
+  console.log("PASS: expired provider-side Auth sessions cannot read or mutate device security state");
 
   const invalidReason = await rpc(alphaRevocationSession, "device_security_my_revoke_device", {
     p_device_id: alphaDeviceId, p_reason: "lost",
