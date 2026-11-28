@@ -60,7 +60,7 @@ internal class DeviceProofVerifierApi private constructor(
         return issue(accessToken, DeviceProofPurpose.SESSION_PROOF, normalizedDeviceId)
     }
 
-    suspend fun verifyRegistration(
+    override suspend fun verifyRegistration(
         accessToken: String,
         challenge: DeviceProofChallenge,
         signatureDerBase64Url: String,
