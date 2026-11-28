@@ -135,6 +135,7 @@ PENDING = {
     # PR #370: private verifier foundation; requires an out-of-band login secret and is not deployed.
     "20261127090000_device_verifier_trusted_db_boundary.sql",
     "20261128100000_admin_device_security_inventory_and_revocation.sql",
+    "20261128110000_user_device_self_service_and_bound_authorization.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
