@@ -58,6 +58,16 @@ assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 38/27/11" in callable_runtime_contract
 
 assert "branch target is now 38 authenticated-callable public api functions" in crosswalk
+for required in (
+    "device_security_my_list_devices(integer, integer)",
+    "device_security_my_list_events(uuid, integer, integer)",
+    "device_security_my_revoke_device(uuid, text)",
+    "device_security_revoke_all_my_devices(text)",
+    "device_security_admin_list_events(uuid, integer, integer)",
+    "complete callable security definer signature inventory from 27 to 32",
+    "private.tacresq_require_bound_device_session()",
+):
+    assert required in crosswalk, f"Device security callable crosswalk is incomplete: {required}"
 assert "not an automated proof" in crosswalk or "not proof" in crosswalk
 assert "call-graph" in review
 assert (ROOT / "docs/security/admin-account-suspension-rpc-review-batch-23-private-callable-definer-source-trace.md").is_file()
