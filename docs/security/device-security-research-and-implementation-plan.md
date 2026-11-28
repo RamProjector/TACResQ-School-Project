@@ -718,12 +718,13 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - Requester SOS creation/update/cancellation, responder dispatch progress, incident claiming, location reporting, chat, and notifications are not made dependent on device proof. No attestation verdict is a prerequisite for emergency reporting or dispatch.
 - The Android Keystore manager, canonical proof-message builder, and verifier transport remain isolated. The verifier must not be called from login, SOS, dispatch, chat, or notification flows until hosted verifier role/pooler identity/TLS, recovery, and independent review are approved.
 - Added the owner-facing My Devices panel to the Android Profile screen, backed by authenticated Supabase RPCs. It provides inventory, per-device event history, reason-required self-revocation, and account-wide lost-device recovery. New registration remains visibly paused; the existing Keystore/proof transport is still not called from login, SOS, dispatch, chat, or notifications. Android UI acceptance and physical-device proof execution remain pending.
+- Added a staged Android DeviceRegistrationCoordinator that composes the existing Keystore, canonical proof-message builder, and verifier transport behind a compile-time false-by-default policy. It is not injected into app flows. Local-key deletion requires a successful server-side registry revocation response; failed network calls, invalidated keys, and mismatched server responses retain the key. JVM tests cover disabled enrollment and recovery failure/success semantics.
 - The new migration is repository-only. No hosted migration, Auth setting, database credential, Edge Function deployment, Render setting, production data, or user session was changed.
 
 ### Required validation still in progress
 
 - Clean PostgreSQL replay and RPC grant checks for the new migration.
-- SQL/source regression checks for owner isolation, AAL2/TOTP, reason validation, idempotent/replayed revocation, stale session and revoked binding denial, and recovery/SOS separation.
+- SQL/source regression checks for owner isolation, AAL2/TOTP, reason validation, idempotent/replayed revocation, stale session and revoked binding denial, and recovery/SOS separation. The disposable local verifier integration suite now exercises owner inventory isolation, owner-only event history, invalid reasons, concurrent self-revocation, idempotent replay, stale Auth-session denial, revoked-binding denial, account-wide recovery, retained Auth sessions, SOS RPC separation, and synthetic database AAL2/TOTP claims.
 - Admin browser acceptance of the event-history interaction.
 - Concurrency validation for simultaneous sensitive checkpoint and revocation, including lock ordering and retry behavior.
 - Physical Android execution, hosted pooler identity/TLS, manual Admin UI acceptance, and independent human security/maintainer review remain external release gates.
