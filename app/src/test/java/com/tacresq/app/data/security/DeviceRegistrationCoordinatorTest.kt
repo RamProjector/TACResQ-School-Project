@@ -116,7 +116,7 @@ class DeviceRegistrationCoordinatorTest {
     fun recoveryRetainsKeyWhenServerRevocationFails() = runBlocking {
         val keys = FakeKeys()
         val coordinator = createCoordinator(keys, FakeVerifier(challenge), enabled = true)
-        assertFailsWith<IllegalStateException> {
+        expectFailure(IllegalStateException::class.java) {
             coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner")
         }
         assertEquals(0, keys.deleteCalls)
@@ -140,7 +140,7 @@ class DeviceRegistrationCoordinatorTest {
         val coordinator = createCoordinator(keys, FakeVerifier(challenge), enabled = true) { id, _ ->
             DeviceRevocationResult(id, "revoked", authSessionsTerminated = true)
         }
-        assertFailsWith<IllegalStateException> {
+        expectFailure(IllegalStateException::class.java) {
             coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner")
         }
         assertEquals(0, keys.deleteCalls)
