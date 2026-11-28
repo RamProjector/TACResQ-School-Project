@@ -394,8 +394,12 @@ try {
   assert.equal(expiredAttempt.status, 400, "expired challenge must be rejected");
   console.log("PASS: expired challenge is rejected");
 
-  // Four more challenges bring this session to five within 15 minutes.
-  for (let i = 0; i < 3; i++) await issue(bravo, "session_proof", bravoDevice);
+  // Bind the recovery session, then keep the same total challenge count for
+  // the existing per-session rate-limit boundary.
+  const bravoSessionChallenge = await issue(bravo, "session_proof", bravoDevice);
+  const bravoSessionProof = await signedRequest(bravo, bravoSessionChallenge, bravoPair, bravoPublicKey);
+  assert.equal((await invoke(bravo, bravoSessionProof.payload)).status, 200);
+  for (let i = 0; i < 2; i++) await issue(bravo, "session_proof", bravoDevice);
   const limited = await invoke(bravo, { action: "issue", purpose: "session_proof", deviceId: bravoDevice });
   assert.equal(limited.status, 429, "persistent per-session issuance limit must reject the sixth challenge");
   console.log("PASS: persistent per-session challenge issuance limit is enforced");
@@ -558,6 +562,9 @@ try {
   const adminRegistration = await invoke(admin, adminRegistrationProof.payload);
   assert.equal(adminRegistration.status, 200, "Admin device registration fixture should be verified");
   const adminDeviceId = adminRegistration.data.device_id;
+  const adminSessionChallenge = await issue(admin, "session_proof", adminDeviceId);
+  const adminSessionProof = await signedRequest(admin, adminSessionChallenge, adminPair, adminPublicKey);
+  assert.equal((await invoke(admin, adminSessionProof.payload)).status, 200);
   assertAdminMfaGuard(admin, "aal2", "totp", true);
 
   const adminSelfRevocation = await rpc(admin, "device_security_my_revoke_device", {
