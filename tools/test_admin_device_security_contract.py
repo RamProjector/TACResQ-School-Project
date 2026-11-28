@@ -62,4 +62,12 @@ for token in (
     assert token in android_ui, f"missing Android device-management UI: {token}"
 assert "MyDevicesPanel(repository = repository, userId = user.id)" in android_root
 assert "DeviceProofVerifierApi" not in android_ui
-assert "tacresq_require_bound_device_session" not in (root / "supabase/migrations/20261128110000_user_device_self_service_and_bound_authorization.sql").read_text().split("CREATE OR REPLACE FUNCTION public.api_admin_revoke_device_binding",1)[0].split("CREATE OR REPLACE FUNCTION public.device_security_admin_list_events",1)[0]
+for emergency_rpc in (
+    "CREATE OR REPLACE FUNCTION public.api_create_incident_v4",
+    "CREATE OR REPLACE FUNCTION public.api_update_my_incident",
+    "CREATE OR REPLACE FUNCTION public.api_claim_incident",
+    "CREATE OR REPLACE FUNCTION public.api_set_incident_claimable",
+    "CREATE OR REPLACE FUNCTION public.api_update_incident_status",
+):
+    assert emergency_rpc not in self_service, f"device checkpoint must not alter emergency/dispatch RPC: {emergency_rpc}"
+assert "PERFORM private.tacresq_require_bound_device_session()" in self_service
