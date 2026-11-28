@@ -30,7 +30,7 @@ internal interface DeviceProofKeyOperations {
     fun deleteForRecovery()
 }
 
-class DeviceProofKeyStore : DeviceProofKeyOperations {
+internal class DeviceProofKeyStore : DeviceProofKeyOperations {
     @Synchronized
     override fun getOrCreatePublicKey(): DeviceProofPublicKey {
         try {
