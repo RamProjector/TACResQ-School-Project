@@ -8,6 +8,7 @@ import com.tacresq.app.data.remote.DeviceProofVerifierOperations
 import com.tacresq.app.data.remote.DeviceProofVerifierApi
 import com.tacresq.app.data.remote.DeviceProofVerification
 import com.tacresq.app.data.remote.DeviceRevocationResult
+import com.tacresq.app.data.repo.TacRepository
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import com.google.gson.JsonParser
@@ -25,16 +26,20 @@ internal object DeviceRegistrationPolicy {
 internal class DeviceRegistrationCoordinator(
     private val keyStore: DeviceProofKeyOperations,
     private val verifier: DeviceProofVerifierOperations,
+    private val revokeServerBinding: suspend (String, String) -> DeviceRevocationResult,
     private val deleteLocalKeyAfterRevocation: () -> Unit,
     private val enabled: Boolean = DeviceRegistrationPolicy.ENABLED,
 ) {
     companion object {
         /** Builds the complete client transport without enabling or invoking it. */
-        fun createDormant(): DeviceRegistrationCoordinator {
+        fun createDormant(repository: TacRepository): DeviceRegistrationCoordinator {
             val keyStore = DeviceProofKeyStore()
             return DeviceRegistrationCoordinator(
                 keyStore = keyStore,
                 verifier = DeviceProofVerifierApi.create(),
+                revokeServerBinding = { deviceId, reason ->
+                    repository.revokeMyDevice(deviceId, reason).getOrElse { throw it }
+                },
                 deleteLocalKeyAfterRevocation = keyStore::deleteForRecovery,
             )
         }
@@ -102,10 +107,9 @@ internal class DeviceRegistrationCoordinator(
     suspend fun recoverRegisteredKey(
         deviceId: String,
         reason: String,
-        revokeOnServer: suspend (String, String) -> DeviceRevocationResult,
     ) {
         require(reason.trim().length in 10..500) { "Recovery reason must contain 10 to 500 characters." }
-        val result = revokeOnServer(deviceId, reason.trim())
+        val result = revokeServerBinding(deviceId, reason.trim())
         check(result.trustStatus == "revoked" && !result.authSessionsTerminated) {
             "Server-side device revocation was not confirmed; the local key was retained."
         }
