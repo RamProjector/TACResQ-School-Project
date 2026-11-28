@@ -27,7 +27,6 @@ import javax.crypto.SecretKeyFactory
 internal interface DeviceProofKeyOperations {
     fun getOrCreatePublicKey(): DeviceProofPublicKey
     fun sign(message: ByteArray): ByteArray
-    fun deleteForRecovery()
 }
 
 internal class DeviceProofKeyStore : DeviceProofKeyOperations {
@@ -76,7 +75,7 @@ internal class DeviceProofKeyStore : DeviceProofKeyOperations {
      * association; this method never rotates or replaces a registered key.
      */
     @Synchronized
-    override fun deleteForRecovery() {
+    internal fun deleteForRecovery() {
         keyStore().deleteEntry(KEY_ALIAS)
     }
 
