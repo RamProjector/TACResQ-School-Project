@@ -112,7 +112,7 @@ def main() -> None:
     )
     staged_source = staged_coordinator.read_text(encoding="utf-8")
     require("const val ENABLED = false" in staged_source, "staged device registration must remain disabled by default")
-    require("fun createDormant()" in staged_source, "staged coordinator must compose the real Keystore and verifier transport")
+    require("fun createDormant(repository: TacRepository)" in staged_source, "staged coordinator must compose the real Keystore and verifier transport")
     app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
     require("DeviceRegistrationCoordinator(" not in app_root, "staged registration must not be wired into active app flows")
 
