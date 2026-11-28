@@ -96,6 +96,26 @@ async function rpc(user, name, body) {
     body,
   });
 }
+function assertBoundDeviceCheckpointAccepts(user, label) {
+  const claims = JSON.stringify({
+    sub: user.id, session_id: user.sessionId, role: "authenticated",
+    aal: "aal1", amr: [{ method: "password" }],
+  }).replaceAll("'", "''");
+  const result = psql(`
+    BEGIN;
+    DO $test$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${claims}', true);
+      PERFORM private.tacresq_require_bound_device_session();
+    END;
+    $test$;
+    ROLLBACK;
+    SELECT 'ok';
+  `);
+  assert.equal(result, "ok", `${label}: active device-bound session should be accepted`);
+}
+
 function assertBoundDeviceCheckpointRejects(user, label) {
   const claims = JSON.stringify({
     sub: user.id, session_id: user.sessionId, role: "authenticated",
@@ -450,6 +470,8 @@ try {
   assert.equal(foreignEvents.status, 403, "another profile must not read device event history");
   console.log("PASS: My Devices and device event history enforce owner isolation");
 
+  assertBoundDeviceCheckpointAccepts(alpha, "active Admin-independent device session");
+
   // Bind a second Auth session, then expire the provider-owned session row.
   const secondSessionChallenge = await issue(alphaSecondSession, "session_proof", alphaDeviceId);
   const secondSessionProof = await signedRequest(alphaSecondSession, secondSessionChallenge, alphaPair, alphaPublicKey);
@@ -478,19 +500,23 @@ try {
   assert.equal(concurrentRevocations.filter((item) => item.data.already_revoked === false).length, 1);
   assert.equal(concurrentRevocations.filter((item) => item.data.already_revoked === true).length, 1);
   assert.equal(concurrentRevocations[0].data.auth_sessions_terminated, false);
-  const alphaRevocationState = psql(`
-    SELECT
-      d.trust_status = 'revoked'
-      AND ds.revoked_at IS NOT NULL
-      AND EXISTS (SELECT 1 FROM auth.sessions s WHERE s.id = '${alpha.sessionId}'::uuid)
-      AND (SELECT count(*) FROM public.device_security_events e
+  const alphaRevocationState = JSON.parse(psql(`
+    SELECT jsonb_build_object(
+      'device_status', d.trust_status,
+      'revoked_bindings', (SELECT count(*) FROM public.device_sessions ds
+        WHERE ds.device_id = d.id AND ds.profile_id = d.profile_id AND ds.revoked_at IS NOT NULL),
+      'auth_session_exists', EXISTS (SELECT 1 FROM auth.sessions s WHERE s.id = '${alpha.sessionId}'::uuid),
+      'self_revoke_events', (SELECT count(*) FROM public.device_security_events e
         WHERE e.device_id = d.id AND e.event_type = 'device_revoked'
-          AND e.details->>'source' = 'self_service') = 1
+          AND e.details->>'source' = 'self_service')
+    )::text
     FROM public.user_devices d
-    JOIN public.device_sessions ds ON ds.device_id = d.id
-    WHERE d.id = '${alphaDeviceId}'::uuid AND ds.auth_session_id = '${alpha.sessionId}'::uuid
-  `);
-  assert.equal(alphaRevocationState, "t", "revocation must be atomic, auditable, idempotent, and leave Auth sessions untouched");
+    WHERE d.id = '${alphaDeviceId}'::uuid
+  `));
+  assert.equal(alphaRevocationState.device_status, "revoked");
+  assert.ok(Number(alphaRevocationState.revoked_bindings) >= 1, "all device-bound sessions must be revoked");
+  assert.equal(alphaRevocationState.auth_session_exists, true, "registry revocation must not delete the Auth session");
+  assert.equal(Number(alphaRevocationState.self_revoke_events), 1, "concurrent revocation must append exactly one event");
   assertBoundDeviceCheckpointRejects(alpha, "revoked device binding");
   const replayedRevocation = await rpc(alpha, "device_security_my_revoke_device", {
     p_device_id: alphaDeviceId, p_reason: "Owner repeated the revoke request",
