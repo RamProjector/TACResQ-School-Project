@@ -44,6 +44,8 @@ private fun deviceDate(value: String?): String {
 fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     val scope = rememberCoroutineScope()
     var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
+    var totalDevices by remember(userId) { mutableStateOf(0) }
+    var loadingMoreDevices by remember { mutableStateOf(false) }
     var loading by remember(userId) { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -54,6 +56,8 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     var recoveryReason by remember { mutableStateOf("") }
     var historyDevice by remember { mutableStateOf<MyDeviceRecord?>(null) }
     var history by remember { mutableStateOf<List<MyDeviceEvent>>(emptyList()) }
+    var historyTotal by remember { mutableStateOf(0) }
+    var historyLoadingMore by remember { mutableStateOf(false) }
     var historyLoading by remember { mutableStateOf(false) }
 
     fun refresh() {
@@ -62,6 +66,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             error = null
             repository.myDevices().onSuccess { page ->
                 devices = page.devices
+                totalDevices = page.totalCount
             }.onFailure { failure ->
                 error = failure.message ?: "Your device inventory could not be loaded."
                 devices = emptyList()
@@ -110,9 +115,11 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = {
                                     historyDevice = device
+                                    history = emptyList()
+                                    historyTotal = 0
                                     historyLoading = true
                                     scope.launch {
-                                        repository.myDeviceEvents(device.deviceId).onSuccess { history = it.events }
+                                        repository.myDeviceEvents(device.deviceId).onSuccess { history = it.events; historyTotal = it.totalCount }
                                             .onFailure { error = it.message ?: "Device history is unavailable." }
                                         historyLoading = false
                                     }
@@ -129,6 +136,22 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                         }
                     }
                 }
+                if (devices.size < totalDevices) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                loadingMoreDevices = true
+                                repository.myDevices(limit = 25, offset = devices.size).onSuccess { page ->
+                                    devices = devices + page.devices
+                                    totalDevices = page.totalCount
+                                }.onFailure { error = it.message ?: "More devices could not be loaded." }
+                                loadingMoreDevices = false
+                            }
+                        },
+                        enabled = !loadingMoreDevices,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (loadingMoreDevices) "Loading…" else "Load more devices") }
+                }
             }
 
             if (historyDevice != null) {
@@ -142,7 +165,22 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                         event.reason?.takeIf { it.isNotBlank() }?.let { Text("Reason: $it", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
-                TextButton(onClick = { historyDevice = null; history = emptyList() }) { Text("Close history") }
+                if (history.size < historyTotal && !historyLoading) {
+                    TextButton(
+                        onClick = {
+                            val device = historyDevice ?: return@TextButton
+                            scope.launch {
+                                historyLoadingMore = true
+                                repository.myDeviceEvents(device.deviceId, limit = 25, offset = history.size)
+                                    .onSuccess { history = history + it.events; historyTotal = it.totalCount }
+                                    .onFailure { error = it.message ?: "Older events could not be loaded." }
+                                historyLoadingMore = false
+                            }
+                        },
+                        enabled = !historyLoadingMore,
+                    ) { Text(if (historyLoadingMore) "Loading…" else "Load older events") }
+                }
+                TextButton(onClick = { historyDevice = null; history = emptyList(); historyTotal = 0 }) { Text("Close history") }
             }
 
             if (devices.isNotEmpty()) {
