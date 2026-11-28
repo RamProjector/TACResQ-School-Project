@@ -40,7 +40,7 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "25 authenticated-callable public security definer functions" in crosswalk
+assert "27 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_admin_set_account_status" in crosswalk
@@ -55,9 +55,9 @@ callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inven
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
 assert "api_callable_count <> 38" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 36/25/11" in callable_runtime_contract
+assert "expected 38/27/11" in callable_runtime_contract
 
-assert "36 authenticated-callable public api functions after the legacy requester-create execute revocation" in crosswalk
+assert "38 authenticated-callable public api functions after the legacy requester-create execute revocation" in crosswalk
 assert "not an automated proof" in crosswalk or "not proof" in crosswalk
 assert "call-graph" in review
 assert (ROOT / "docs/security/admin-account-suspension-rpc-review-batch-23-private-callable-definer-source-trace.md").is_file()
