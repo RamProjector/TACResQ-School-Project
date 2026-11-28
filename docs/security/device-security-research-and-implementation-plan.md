@@ -721,10 +721,36 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - Added a staged Android DeviceRegistrationCoordinator that composes the existing Keystore, canonical proof-message builder, and verifier transport behind a compile-time false-by-default policy. It is not injected into app flows. Local-key deletion requires a successful server-side registry revocation response; failed network calls, invalidated keys, and mismatched server responses retain the key. JVM tests cover disabled enrollment and recovery failure/success semantics.
 - The new migration is repository-only. No hosted migration, Auth setting, database credential, Edge Function deployment, Render setting, production data, or user session was changed.
 
-### Required validation still in progress
+### Exact-head validation result — 2026-11-29
 
-- Clean PostgreSQL replay and RPC grant checks for the new migration.
-- SQL/source regression checks for owner isolation, AAL2/TOTP, reason validation, idempotent/replayed revocation, stale session and revoked binding denial, and recovery/SOS separation. The disposable local verifier integration suite now exercises owner inventory isolation, owner-only event history, invalid reasons, concurrent self-revocation, idempotent replay, stale Auth-session denial, revoked-binding denial, account-wide recovery, retained Auth sessions, SOS RPC separation, and synthetic database AAL2/TOTP claims.
-- Admin browser acceptance of the event-history interaction.
-- Concurrency validation for simultaneous sensitive checkpoint and revocation, including lock ordering and retry behavior.
-- Physical Android execution, hosted pooler identity/TLS, manual Admin UI acceptance, and independent human security/maintainer review remain external release gates.
+**Implementation commit validated:** `8a1cbb05a9f823834e06867cd961c393254eef0e` on `docs/admin-ips-ui-master-plan` / PR #370. All available repository automation completed successfully at this exact source commit.
+
+#### Completed implementation evidence
+
+- **Owner-facing My Devices:** authenticated owner-derived inventory, bounded pagination, per-device details, owner-only verification/security event history, reason-required self-revocation, and account-wide lost-device recovery. The RPCs derive the caller from `auth.uid()`; they do not accept client-supplied profile, Auth-session, event, or trust-state decisions.
+- **Admin Device Security:** AAL2/TOTP-protected inventory, search and trust-state filters, bounded pages, per-device verification/security-event history, and reason-required revocation. Revocation appends a sourced `device_security_events` audit record and is also represented in the Admin audit source inventory.
+- **Bound-session enforcement:** the shared Admin MFA guard verifies the current provider-side `auth.sessions` row and rejects a device-bound Admin session when its device is revoked/restricted, its binding is revoked/expired, or the Auth session has expired. The checks lock the relevant rows while authorizing the sensitive Admin checkpoint. Private Auth/device helper functions are not directly executable by API roles.
+- **Auth-session semantics:** device revocation marks registry records and bindings revoked; it does **not** delete or terminate the underlying Supabase Auth session. Endpoints without the reviewed bound-device checkpoint may still accept a cryptographically valid, unexpired JWT. This is not global JWT invalidation.
+- **Staged Android integration:** owner-facing device management is integrated into the Profile UI. The isolated Keystore/P-256 proof coordinator, canonical proof-message builder, and verifier transport remain behind a compile-time false-by-default policy and are not injected into login, SOS, dispatch, chat, or notification flows. Local key deletion occurs only after server-confirmed registry revocation with the expected Auth-session semantics.
+- **Emergency availability:** requester SOS was exercised successfully using a still-authenticated session after its device registration was revoked. The integration test also asserts that the reviewed dispatch RPC definitions remain outside the device-bound proof checkpoint.
+
+#### Exact-head automated test evidence
+
+- **TACResQ CI — success:** source contracts; Admin portal browser exercise; Android demo-debug, Supabase-debug, and release APK builds; Android JVM tests; Android Lint; Android instrumentation-test compilation; clean PostgreSQL migration replay; full local Supabase migration replay; Laravel/dashboard integration.
+- **Local Supabase device-verifier integration — success:** owner inventory/event isolation; foreign-user and foreign-session rejection; P-256 registration proof; challenge replay rejection; exactly-one-winner concurrent proof consumption; transaction rollback on event-write failure; expired challenge and issuance-rate limits; stale/expired Auth-session rejection; revoked-binding denial; concurrent self-revocation and idempotent replay; lost-device recovery while retaining the Auth session; SOS availability after revocation; Admin AAL2/TOTP enforcement; short-reason rejection; Admin revocation audit event; rejection of the same Admin session after its bound device is revoked.
+- **RPC grant contract — success:** migration replay and callable/privilege boundaries, including private Auth/device checkpoint helper access.
+- **TACResQ Security — success:** repository security guardrails, CodeQL Android, and CodeQL Web/GitHub Actions.
+- **TACResQ QA — success.**
+- **TACResQ Frontend Review — success.**
+- **Read-only profile verification contract — success.**
+
+#### Remaining external release gates
+
+- Android instrumentation tests were compiled but **not executed** on a physical device or emulator.
+- Android release-signature verification was skipped because release signing credentials were not configured.
+- Hosted Supabase transaction-pooler identity/TLS and the hosted verifier trust boundary have not been validated.
+- The migration and verifier Edge Function have **not** been deployed to production. No production Auth setting, database credential, Render configuration, Edge Function, migration, deployment, or production data was changed.
+- Manual Admin UI acceptance and independent human security/maintainer review remain pending. Browser tests and prototype capture are not substitutes for either.
+- Device registration/proof remains intentionally dormant until the hosted verifier trust boundary, recovery controls, and independent review are approved by the owner.
+
+**Disposition:** application implementation and repository automation are complete for this feature slice; production activation and the external acceptance gates above remain pending. Keep PR #370 open and unmerged until the required human/owner approvals are obtained.
