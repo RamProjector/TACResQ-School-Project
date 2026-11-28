@@ -648,8 +648,8 @@ try {
   assertAdminMfaGuard(admin, "aal1", "totp", false);
   assertAdminMfaGuard(admin, "aal2", "password", false);
 
-  const adminPair = createKeyPair();
-  const adminPublicKey = adminPair.publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const adminPair = await makeKeyPair();
+  const adminPublicKey = Buffer.from(await webcrypto.subtle.exportKey("spki", adminPair.publicKey)).toString("base64");
   const adminRegistrationChallenge = await issue(admin, "registration");
   const adminRegistrationProof = await signedRequest(admin, adminRegistrationChallenge, adminPair, adminPublicKey);
   const adminRegistration = await invoke(admin, adminRegistrationProof.payload);
