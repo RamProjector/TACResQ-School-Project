@@ -25,7 +25,7 @@ class DeviceRegistrationCoordinatorTest {
         purpose = "registration",
         profileId = "42",
         deviceUid = "-",
-        expiresAt = "2026-11-28T15:00:00Z",
+        expiresAt = "2026-11-29T15:00:00Z",
     )
 
     @Test
@@ -228,7 +228,7 @@ class DeviceRegistrationCoordinatorTest {
                 deviceId = "d2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
                 deviceUid = "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
                 trustStatus = "active",
-                verifiedAt = "2026-11-28T15:00:00Z",
+                verifiedAt = "2026-11-29T15:00:00Z",
             )
         }
 
@@ -248,7 +248,7 @@ class DeviceRegistrationCoordinatorTest {
                 deviceId = "d2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
                 deviceUid = "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
                 trustStatus = "active",
-                verifiedAt = "2026-11-28T15:00:00Z",
+                verifiedAt = "2026-11-29T15:00:00Z",
             )
         }
     }
