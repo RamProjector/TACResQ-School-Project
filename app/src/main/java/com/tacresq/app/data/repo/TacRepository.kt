@@ -18,6 +18,11 @@ import com.tacresq.app.data.model.toCachedRequesterIncidentStatus
 import com.tacresq.app.data.remote.AuthResponse
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.TacAssignmentHistoryApi
+import com.tacresq.app.data.remote.TacDeviceSecurityApi
+import com.tacresq.app.data.remote.MyDevicePage
+import com.tacresq.app.data.remote.MyDeviceEventPage
+import com.tacresq.app.data.remote.DeviceRevocationResult
+import com.tacresq.app.data.remote.DeviceRecoveryResult
 import com.tacresq.app.data.remote.AssignIncidentTeamRequest
 import com.tacresq.app.data.remote.CreateIncidentRequest
 import com.tacresq.app.data.remote.DutyStatusRequest
@@ -166,6 +171,34 @@ class TacRepository(
         require(incidentId > 0) { "Incident ID must be positive." }
         require(limit in 1..100) { "Assignment history page size must be between 1 and 100." }
         historyApi.incidentAssignmentHistory(incidentId, limit)
+    }
+
+    suspend fun myDevices(limit: Int = 25, offset: Int = 0): Result<MyDevicePage> = call {
+        val deviceApi = api as? TacDeviceSecurityApi
+            ?: throw ApiException("Device management is not available with the configured backend.")
+        require(limit in 1..50 && offset in 0..10000) { "Device page is outside the supported range." }
+        deviceApi.myDevices(limit, offset)
+    }
+
+    suspend fun myDeviceEvents(deviceId: String, limit: Int = 25, offset: Int = 0): Result<MyDeviceEventPage> = call {
+        val deviceApi = api as? TacDeviceSecurityApi
+            ?: throw ApiException("Device management is not available with the configured backend.")
+        require(deviceId.isNotBlank() && limit in 1..50 && offset in 0..10000) { "Device event page is invalid." }
+        deviceApi.myDeviceEvents(deviceId, limit, offset)
+    }
+
+    suspend fun revokeMyDevice(deviceId: String, reason: String): Result<DeviceRevocationResult> = call {
+        val deviceApi = api as? TacDeviceSecurityApi
+            ?: throw ApiException("Device management is not available with the configured backend.")
+        require(reason.trim().length in 10..500) { "Reason must contain 10 to 500 characters." }
+        deviceApi.revokeMyDevice(deviceId, reason)
+    }
+
+    suspend fun recoverLostDevices(reason: String): Result<DeviceRecoveryResult> = call {
+        val deviceApi = api as? TacDeviceSecurityApi
+            ?: throw ApiException("Device recovery is not available with the configured backend.")
+        require(reason.trim().length in 10..500) { "Recovery reason must contain 10 to 500 characters." }
+        deviceApi.recoverLostDevices(reason)
     }
 
     override suspend fun myNotifications(limit: Int): Result<List<UserNotification>> = call {
