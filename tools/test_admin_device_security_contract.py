@@ -44,3 +44,22 @@ assert "requester SOS" not in self_service.lower() or "emergency_access_preserve
 runtime = (root / "tools/test_admin_device_security.sql").read_text()
 assert "device_self_service_contract" in runtime
 assert "tacresq_require_bound_device_session" in runtime
+
+android_api = (root / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+android_contract = (root / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
+android_ui = (root / "app/src/main/java/com/tacresq/app/ui/MyDevicesPanel.kt").read_text()
+android_root = (root / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
+for token in (
+    "TacDeviceSecurityApi", "device_security_my_list_devices",
+    "device_security_my_list_events", "device_security_my_revoke_device",
+    "device_security_revoke_all_my_devices", "authSessionsTerminated",
+):
+    assert token in android_api + android_contract, f"missing Android device API contract: {token}"
+for token in (
+    "My Devices", "Lost-device recovery", "View history", "Revoke all devices",
+    "New device registration is currently paused", "requester SOS and emergency access remain available",
+):
+    assert token in android_ui, f"missing Android device-management UI: {token}"
+assert "MyDevicesPanel(repository = repository, userId = user.id)" in android_root
+assert "DeviceProofVerifierApi" not in android_ui
+assert "tacresq_require_bound_device_session" not in (root / "supabase/migrations/20261128110000_user_device_self_service_and_bound_authorization.sql").read_text().split("CREATE OR REPLACE FUNCTION public.api_admin_revoke_device_binding",1)[0].split("CREATE OR REPLACE FUNCTION public.device_security_admin_list_events",1)[0]
