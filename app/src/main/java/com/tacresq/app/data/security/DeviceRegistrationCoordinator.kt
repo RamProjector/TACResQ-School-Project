@@ -71,6 +71,17 @@ internal class DeviceRegistrationCoordinator(
         )
     }
 
+    suspend fun proveCurrentSession(accessToken: String, deviceId: String): DeviceProofVerification {
+        check(enabled) {
+            "Device proof is paused until the hosted verifier and recovery controls are approved."
+        }
+        val challenge = verifier.issueSessionProofChallenge(accessToken, deviceId)
+        val message = DeviceProofMessage.build(challenge, sessionIdFromAccessToken(accessToken))
+        val signature = keyStore.sign(message)
+        val signatureBase64Url = Base64.getUrlEncoder().withoutPadding().encodeToString(signature)
+        return verifier.verifySessionProof(accessToken, challenge, signatureBase64Url)
+    }
+
     private fun sessionIdFromAccessToken(accessToken: String): String {
         require(accessToken.isNotBlank() && accessToken.length <= 8192 && accessToken.none(Char::isWhitespace)) {
             "A valid authenticated access token is required."
