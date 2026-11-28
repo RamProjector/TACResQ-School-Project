@@ -560,15 +560,17 @@ try {
 
   // Concurrent requests serialize on the device row. One performs the state
   // transition; the other observes the terminal state and returns idempotently.
+  const alphaConcurrentSession = await createAdditionalSession(alpha);
   const concurrentRevocations = await Promise.all([
     rpc(alphaRevocationSession, "device_security_my_revoke_device", {
       p_device_id: alphaDeviceId, p_reason: "Owner reported this device lost",
     }),
-    rpc(alpha, "device_security_my_revoke_device", {
+    rpc(alphaConcurrentSession, "device_security_my_revoke_device", {
       p_device_id: alphaDeviceId, p_reason: "Owner reported this device lost",
     }),
   ]);
-  assert.ok(concurrentRevocations.every((item) => item.status === 200));
+  assert.ok(concurrentRevocations.every((item) => item.status === 200),
+    `concurrent revocation requests must both complete idempotently: ${JSON.stringify(concurrentRevocations.map((item) => ({ status: item.status, data: item.data }))) }`);
   assert.equal(concurrentRevocations.filter((item) => item.data.already_revoked === false).length, 1);
   assert.equal(concurrentRevocations.filter((item) => item.data.already_revoked === true).length, 1);
   assert.equal(concurrentRevocations[0].data.auth_sessions_terminated, false);
