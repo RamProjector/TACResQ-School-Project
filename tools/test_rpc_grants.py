@@ -372,8 +372,6 @@ assert "IN SCHEMA storage" not in PG17_MAINTAIN_MIGRATION, (
 
 SERVICE_ROLE_ADMIN_MIGRATION = Path(
     "supabase/migrations/20261126160000_revoke_service_role_admin_audit_access.sql"
-).read_text() + Path(
-    "supabase/migrations/20261128100000_admin_device_security_inventory_and_revocation.sql"
 ).read_text()
 assert re.search(
     r"REVOKE\s+ALL\s+PRIVILEGES\s+ON\s+TABLE\s+"
@@ -390,8 +388,6 @@ ADMIN_SERVICE_ROLE_FUNCTIONS = {
     "api_admin_analytics_summary": r"\(timestamptz,\s*timestamptz\)",
     "api_admin_analytics_summary_internal": r"\(timestamptz,\s*timestamptz\)",
     "api_admin_list_account_lifecycle_events": r"\(integer,\s*integer\)",
-    "api_admin_list_device_security": r"\(integer,\s*integer,\s*text,\s*text\)",
-    "api_admin_revoke_device_binding": r"\(uuid,\s*text\)",
     "api_admin_list_audit_logs": r"\(integer\)",
     "api_admin_list_audit_logs_internal": r"\(integer\)",
     "api_admin_list_audit_logs_page": r"\(integer,\s*integer,\s*text,\s*text,\s*timestamptz,\s*timestamptz,\s*bigint,\s*bigint\)",
@@ -403,6 +399,18 @@ ADMIN_SERVICE_ROLE_FUNCTIONS = {
     "api_admin_set_user_role": r"\(bigint,\s*text,\s*text\)",
     "api_admin_set_user_role_internal": r"\(bigint,\s*text,\s*text\)",
 }
+DEVICE_SERVICE_ROLE_MIGRATION = Path(
+    "supabase/migrations/20261128100000_admin_device_security_inventory_and_revocation.sql"
+).read_text()
+for function_name, signature in {
+    "api_admin_list_device_security": r"\(integer,\s*integer,\s*text,\s*text\)",
+    "api_admin_revoke_device_binding": r"\(uuid,\s*text\)",
+}.items():
+    assert re.search(
+        rf"REVOKE\s+EXECUTE\s+ON\s+FUNCTION\s+public\.{function_name}{signature}\s+FROM\s+service_role\s*;",
+        DEVICE_SERVICE_ROLE_MIGRATION, re.IGNORECASE | re.DOTALL
+    ), f"service_role must not retain direct EXECUTE on {function_name}"
+
 for function_name, signature in ADMIN_SERVICE_ROLE_FUNCTIONS.items():
     revoke = re.compile(
         rf"REVOKE\s+EXECUTE\s+ON\s+FUNCTION\s+public\.{function_name}{signature}\s+FROM\s+service_role\s*;",
