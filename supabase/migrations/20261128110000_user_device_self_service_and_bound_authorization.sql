@@ -147,6 +147,9 @@ BEGIN
      OR char_length(btrim(p_reason)) NOT BETWEEN 10 AND 500 THEN
     RAISE EXCEPTION 'A device and a reason between 10 and 500 characters are required' USING ERRCODE='22023';
   END IF;
+  IF NOT private.tacresq_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Active Auth session required' USING ERRCODE='42501';
+  END IF;
   SELECT p.id INTO v_profile_id FROM public.profiles p WHERE p.auth_user_id=auth.uid() AND p.account_status='active';
   IF v_profile_id IS NULL THEN RAISE EXCEPTION 'Active account required' USING ERRCODE='42501'; END IF;
   SELECT d.trust_status INTO v_status FROM public.user_devices d
@@ -176,6 +179,9 @@ DECLARE v_profile_id bigint; v_now timestamptz; v_devices integer; v_bindings in
 BEGIN
   IF auth.uid() IS NULL OR p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 10 AND 500 THEN
     RAISE EXCEPTION 'A recovery reason between 10 and 500 characters is required' USING ERRCODE='22023';
+  END IF;
+  IF NOT private.tacresq_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Active Auth session required' USING ERRCODE='42501';
   END IF;
   SELECT p.id INTO v_profile_id FROM public.profiles p
    WHERE p.auth_user_id=auth.uid() AND p.account_status='active' FOR SHARE;
