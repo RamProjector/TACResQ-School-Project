@@ -32,7 +32,7 @@ class DeviceRegistrationCoordinatorTest {
     fun registrationIsDisabledByDefaultAndDoesNotCreateKey() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
-        val coordinator = DeviceRegistrationCoordinator(keys, verifier)
+        val coordinator = DeviceRegistrationCoordinator(keys, verifier, { keys.deleteForRecovery() })
 
         assertFalse(DeviceRegistrationPolicy.ENABLED)
         assertFailsWith<IllegalStateException> {
@@ -46,7 +46,7 @@ class DeviceRegistrationCoordinatorTest {
     fun enabledStagedFlowSignsCanonicalMessageAndVerifiesWithoutLoggingMaterial() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
-        val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
+        val coordinator = DeviceRegistrationCoordinator(keys, verifier, { keys.deleteForRecovery() }, enabled = true)
 
         val result = coordinator.register(
             accessToken = accessToken,
@@ -97,7 +97,7 @@ class DeviceRegistrationCoordinatorTest {
     @Test
     fun recoveryRetainsKeyWhenServerRevocationFails() = runBlocking {
         val keys = FakeKeys()
-        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), enabled = true)
+        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), { keys.deleteForRecovery() }, enabled = true)
         assertFailsWith<IllegalStateException> {
             coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner") { _, _ ->
                 error("network unavailable")
@@ -157,7 +157,7 @@ class DeviceRegistrationCoordinatorTest {
             return byteArrayOf(0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01)
         }
 
-        override fun deleteForRecovery() {
+        fun deleteForRecovery() {
             deleteCalls++
         }
     }
