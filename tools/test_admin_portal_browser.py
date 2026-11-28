@@ -233,6 +233,14 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             })
             return
 
+        if "/rest/v1/rpc/device_security_admin_list_events" in url:
+            fulfill_json(route, {
+                "events": [],
+                "total_count": 0,
+                "observed_at": datetime.now().astimezone().isoformat(),
+            })
+            return
+
         if "/rest/v1/rpc/api_admin_list_investigation_events" in url:
             fulfill_json(route, {
                 "contract_version": "session_trace_v1",
