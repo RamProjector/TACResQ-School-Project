@@ -98,7 +98,7 @@ internal class DeviceProofVerifierApi private constructor(
         )
     }
 
-    suspend fun verifySessionProof(
+    override suspend fun verifySessionProof(
         accessToken: String,
         challenge: DeviceProofChallenge,
         signatureDerBase64Url: String,
