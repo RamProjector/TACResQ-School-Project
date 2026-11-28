@@ -511,6 +511,12 @@ try {
   assert.equal(psql(`SELECT EXISTS(SELECT 1 FROM auth.sessions WHERE id = '${bravo.sessionId}'::uuid)`), "t");
   assertBoundDeviceCheckpointRejects(bravo, "lost-device recovery");
   console.log("PASS: lost-device recovery preserves the account Auth session and emergency-access invariant");
+  const sosDefinition = psql(`SELECT pg_get_functiondef(
+    'public.api_create_incident_v4(text,text,double precision,double precision,real,text,timestamp with time zone,text,uuid)'::regprocedure
+  )`);
+  assert.ok(!sosDefinition.includes("tacresq_require_bound_device_session"),
+    "requester SOS creation must remain independent of device registration and attestation");
+  console.log("PASS: requester SOS RPC remains outside device-bound authorization");
 
   // Exercise the shared Admin MFA helper with synthetic local JWT claims. This
   // validates the database guard logic, not a hosted Auth factor enrollment.
