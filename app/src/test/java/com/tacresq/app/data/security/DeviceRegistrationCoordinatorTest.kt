@@ -70,7 +70,7 @@ class DeviceRegistrationCoordinatorTest {
     fun malformedAccessTokenCannotSupplyAnUntrustedSessionId() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
-        val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
+        val coordinator = DeviceRegistrationCoordinator(keys, verifier, { keys.deleteForRecovery() }, enabled = true)
 
         assertFailsWith<IllegalArgumentException> {
             coordinator.register("not-a-jwt", "Phone", "Model", "1.0")
@@ -109,7 +109,7 @@ class DeviceRegistrationCoordinatorTest {
     @Test
     fun recoveryDeletesKeyOnlyAfterRegistryRevocationConfirmed() = runBlocking {
         val keys = FakeKeys()
-        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), enabled = true)
+        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), { keys.deleteForRecovery() }, enabled = true)
         coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner") { id, reason ->
             assertEquals("device-id", id)
             assertEquals("Lost phone, reported by owner", reason)
