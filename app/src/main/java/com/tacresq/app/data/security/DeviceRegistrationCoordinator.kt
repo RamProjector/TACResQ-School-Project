@@ -6,7 +6,9 @@ import com.tacresq.app.data.remote.DeviceProofMessage
 import com.tacresq.app.data.remote.DeviceProofVerifierOperations
 import com.tacresq.app.data.remote.DeviceProofVerification
 import com.tacresq.app.data.remote.DeviceRevocationResult
+import java.nio.charset.StandardCharsets
 import java.util.Base64
+import org.json.JSONObject
 
 /**
  * Staged enrollment coordinator. It is deliberately not injected into AppRoot,
@@ -25,7 +27,6 @@ internal class DeviceRegistrationCoordinator(
 ) {
     suspend fun register(
         accessToken: String,
-        authSessionId: String,
         deviceName: String,
         deviceModel: String?,
         appVersion: String?,
@@ -35,7 +36,7 @@ internal class DeviceRegistrationCoordinator(
         }
         val publicKey = keyStore.getOrCreatePublicKey()
         val challenge = verifier.issueRegistrationChallenge(accessToken)
-        val message = DeviceProofMessage.build(challenge, authSessionId)
+        val message = DeviceProofMessage.build(challenge, sessionIdFromAccessToken(accessToken))
         val signature = keyStore.sign(message)
         val signatureBase64Url = Base64.getUrlEncoder().withoutPadding().encodeToString(signature)
         // Do not log or persist the proof message, signature, access token, or private key.
@@ -48,6 +49,24 @@ internal class DeviceRegistrationCoordinator(
             deviceModel = deviceModel,
             appVersion = appVersion,
         )
+    }
+
+    private fun sessionIdFromAccessToken(accessToken: String): String {
+        require(accessToken.isNotBlank() && accessToken.length <= 8192 && accessToken.none(Char::isWhitespace)) {
+            "A valid authenticated access token is required."
+        }
+        val parts = accessToken.split('.')
+        require(parts.size == 3) { "Authenticated access token is malformed." }
+        val payload = try {
+            Base64.getUrlDecoder().decode(parts[1])
+        } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("Authenticated access token payload is malformed.")
+        }
+        val sessionId = JSONObject(String(payload, StandardCharsets.UTF_8)).optString("session_id")
+        require(sessionId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) {
+            "Authenticated access token does not contain a valid session identifier."
+        }
+        return sessionId.lowercase()
     }
 
     /**
