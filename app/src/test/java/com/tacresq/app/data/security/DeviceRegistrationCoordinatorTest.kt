@@ -17,6 +17,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DeviceRegistrationCoordinatorTest {
+    private val sessionId = "a2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21"
+    private val accessToken = jwtWithSessionId(sessionId)
     private val challenge = DeviceProofChallenge(
         challengeId = "a2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
         challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 7 }),
@@ -34,7 +36,7 @@ class DeviceRegistrationCoordinatorTest {
 
         assertFalse(DeviceRegistrationPolicy.ENABLED)
         assertFailsWith<IllegalStateException> {
-            coordinator.register("access-token", "a2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21", "Phone", "Model", "1.0")
+            coordinator.register(accessToken, "Phone", "Model", "1.0")
         }
         assertEquals(0, keys.createCalls)
         assertEquals(0, verifier.issueCalls)
@@ -47,8 +49,7 @@ class DeviceRegistrationCoordinatorTest {
         val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
 
         val result = coordinator.register(
-            accessToken = "access-token",
-            authSessionId = "a2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+            accessToken = accessToken,
             deviceName = "Test phone",
             deviceModel = "Synthetic",
             appVersion = "1.0",
@@ -59,9 +60,23 @@ class DeviceRegistrationCoordinatorTest {
         assertEquals(1, keys.signCalls)
         assertEquals(1, verifier.issueCalls)
         assertEquals(1, verifier.verifyCalls)
-        assertEquals("access-token", verifier.lastAccessToken)
+        assertEquals(accessToken, verifier.lastAccessToken)
+        assertTrue(keys.lastMessage.contains(sessionId))
         assertTrue(verifier.lastSignature.isNotBlank())
         assertFalse(keys.deleteCalls > 0)
+    }
+
+    @Test
+    fun malformedAccessTokenCannotSupplyAnUntrustedSessionId() = runBlocking {
+        val keys = FakeKeys()
+        val verifier = FakeVerifier(challenge)
+        val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
+
+        assertFailsWith<IllegalArgumentException> {
+            coordinator.register("not-a-jwt", "Phone", "Model", "1.0")
+        }
+        assertEquals(0, keys.createCalls)
+        assertEquals(0, verifier.issueCalls)
     }
 
     @Test
@@ -115,11 +130,19 @@ class DeviceRegistrationCoordinatorTest {
         assertEquals(0, keys.deleteCalls)
     }
 
+
+    private fun jwtWithSessionId(sessionId: String): String {
+        val payload = """{"sub":"00000000-0000-4000-8000-000000000042","session_id":"$sessionId"}"""
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray())
+        return "header.$encoded.signature"
+    }
+
     private class FakeKeys : DeviceProofKeyOperations {
         var createCalls = 0
         var signCalls = 0
         var deleteCalls = 0
         var failSigning = false
+        var lastMessage = ""
 
         override fun getOrCreatePublicKey(): DeviceProofPublicKey {
             createCalls++
@@ -128,6 +151,7 @@ class DeviceRegistrationCoordinatorTest {
 
         override fun sign(message: ByteArray): ByteArray {
             signCalls++
+            lastMessage = message.toString(Charsets.UTF_8)
             if (failSigning) throw DeviceProofKeyStoreException("Synthetic key failure")
             assertTrue(message.isNotEmpty())
             return byteArrayOf(0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01)
