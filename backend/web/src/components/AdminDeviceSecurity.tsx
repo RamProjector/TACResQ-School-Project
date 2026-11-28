@@ -3,7 +3,9 @@ import { AlertTriangle, LoaderCircle, RefreshCw, Search, ShieldAlert, ShieldChec
 import {
   getAdminDeviceSecurityPage,
   revokeAdminDeviceBinding,
+  getAdminDeviceSecurityEvents,
   type AdminDeviceSecurityRecord,
+  type AdminDeviceSecurityEvent,
 } from "@/lib/supabase";
 import "./AdminDeviceSecurity.css";
 
@@ -30,6 +32,9 @@ export default function AdminDeviceSecurity() {
   const [notice, setNotice] = useState<string | null>(null);
   const [observedAt, setObservedAt] = useState<string | null>(null);
   const [sessionSemantics, setSessionSemantics] = useState("");
+  const [historyDevice, setHistoryDevice] = useState<AdminDeviceSecurityRecord | null>(null);
+  const [historyEvents, setHistoryEvents] = useState<AdminDeviceSecurityEvent[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -50,6 +55,21 @@ export default function AdminDeviceSecurity() {
   }, [offset, query, filter]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function showHistory(device: AdminDeviceSecurityRecord) {
+    setHistoryDevice(device);
+    setHistoryLoading(true);
+    setError(null);
+    try {
+      const page = await getAdminDeviceSecurityEvents(device.device_id, 50, 0);
+      setHistoryEvents(page.events);
+    } catch (cause) {
+      setHistoryEvents([]);
+      setError(cause instanceof Error ? cause.message : "Verification history is unavailable.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
 
   async function revoke() {
     if (!selected || reason.trim().length < 10 || reason.trim().length > 500 || busyId) return;
@@ -115,15 +135,38 @@ export default function AdminDeviceSecurity() {
                 <div><dt>Associated session records</dt><dd>{device.associated_session_records}</dd></div>
                 <div><dt>Last security event</dt><dd>{formatDate(device.last_security_event_at)}</dd></div>
               </dl>
-              {device.trust_status !== "revoked" && (
-                <button className="admin-device-security__revoke" type="button" onClick={() => { setSelected(device); setReason(""); }}>
-                  Revoke device registration
-                </button>
-              )}
+              <div className="admin-device-security__device-actions">
+                <button type="button" onClick={() => { void showHistory(device); }}>Verification history</button>
+                {device.trust_status !== "revoked" && (
+                  <button className="admin-device-security__revoke" type="button" onClick={() => { setSelected(device); setReason(""); }}>
+                    Revoke device registration
+                  </button>
+                )}
+              </div>
               {device.revoked_at && <p className="admin-device-security__revoked">Revoked {formatDate(device.revoked_at)} · {device.revoked_reason || "No reason recorded"}</p>}
             </article>
           ))}
         </div>}
+
+      {historyDevice && (
+        <section className="admin-device-security__history" aria-labelledby="admin-device-history-title">
+          <div className="admin-device-security__device-head">
+            <div><h3 id="admin-device-history-title">Verification history · {historyDevice.device_name}</h3><span>Server-recorded events for this device</span></div>
+            <button type="button" onClick={() => { setHistoryDevice(null); setHistoryEvents([]); }}>Close history</button>
+          </div>
+          {historyLoading ? <p role="status">Loading event history…</p>
+            : historyEvents.length === 0 ? <p>No verification or security events are recorded for this device.</p>
+            : <ol className="admin-device-security__events">
+              {historyEvents.map((event) => (
+                <li key={event.event_id}>
+                  <div><strong>{event.event_type.replaceAll("_", " ")}</strong><span>{event.severity} · {formatDate(event.occurred_at)}</span></div>
+                  {event.reason && <p>Reason: {event.reason}</p>}
+                  <small>{event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
+                </li>
+              ))}
+            </ol>}
+        </section>
+      )}
 
       <div className="admin-device-security__pagination">
         <span>{total} device record{total === 1 ? "" : "s"} · {observedAt ? "Retrieved " + formatDate(observedAt) : "Not yet retrieved"}</span>
@@ -132,7 +175,7 @@ export default function AdminDeviceSecurity() {
       </div>
 
       {sessionSemantics && <p className="admin-device-security__footnote">{sessionSemantics}</p>}
-      <p className="admin-device-security__warning"><AlertTriangle size={15} /> Registry revocation is not Supabase Auth session termination. Existing access tokens may remain usable on endpoints that do not enforce device state. This feature does not yet establish universal session invalidation or activate device checks in SOS, dispatch, messaging, or other operational flows.</p>
+      <p className="admin-device-security__warning"><AlertTriangle size={15} /> Device revocation does not terminate the underlying Supabase Auth session. A bound session is rejected at reviewed device-sensitive checkpoints, but endpoints without that checkpoint may still accept an unexpired token. Device checks are not applied to SOS or emergency dispatch.</p>
 
       {selected && (
         <div className="admin-device-security__dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setSelected(null); }}>
