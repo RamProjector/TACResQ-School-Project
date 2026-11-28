@@ -15,6 +15,11 @@ DECLARE
     'public.api_admin_list_auth_sessions_page(bigint,integer,timestamp with time zone,uuid)',
     'public.api_admin_list_device_security(integer,integer,text,text)',
     'public.api_admin_revoke_device_binding(uuid,text)',
+    'public.device_security_admin_list_events(uuid,integer,integer)',
+    'public.device_security_my_list_devices(integer,integer)',
+    'public.device_security_my_list_events(uuid,integer,integer)',
+    'public.device_security_my_revoke_device(uuid,text)',
+    'public.device_security_revoke_all_my_devices(text)',
     'public.api_admin_list_audit_logs(integer)',
     'public.api_admin_list_audit_logs_page(integer,integer,text,text,timestamp with time zone,timestamp with time zone,bigint,bigint)',
     'public.api_admin_list_investigation_events(integer,integer,text,text,text,timestamp with time zone,timestamp with time zone,bigint,bigint,bigint)',
@@ -192,8 +197,8 @@ BEGIN
     RAISE EXCEPTION 'Admin device-security RPCs must be pinned SECURITY DEFINER functions guarded by Admin MFA';
   END IF;
 
-  IF cardinality(expected_signatures) <> 27 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain exactly 25 classified signatures; found %',
+  IF cardinality(expected_signatures) <> 32 OR cardinality(expected_invoker_signatures) <> 11 THEN
+    RAISE EXCEPTION 'Inventory contract must contain exactly 32 callable definer signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
