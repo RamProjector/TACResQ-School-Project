@@ -1,0 +1,234 @@
+package com.tacresq.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.tacresq.app.data.remote.MyDeviceEvent
+import com.tacresq.app.data.remote.MyDeviceRecord
+import com.tacresq.app.data.repo.TacRepository
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private fun deviceDate(value: String?): String {
+    if (value.isNullOrBlank()) return "Not recorded"
+    return runCatching {
+        DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a")
+            .withZone(ZoneId.of("Asia/Manila"))
+            .format(Instant.parse(value))
+    }.getOrDefault("Time unavailable")
+}
+
+@Composable
+fun MyDevicesPanel(repository: TacRepository, userId: Long) {
+    val scope = rememberCoroutineScope()
+    var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
+    var loading by remember(userId) { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<MyDeviceRecord?>(null) }
+    var reason by remember { mutableStateOf("") }
+    var recoveryOpen by remember { mutableStateOf(false) }
+    var recoveryReason by remember { mutableStateOf("") }
+    var historyDevice by remember { mutableStateOf<MyDeviceRecord?>(null) }
+    var history by remember { mutableStateOf<List<MyDeviceEvent>>(emptyList()) }
+    var historyLoading by remember { mutableStateOf(false) }
+
+    fun refresh() {
+        scope.launch {
+            loading = true
+            error = null
+            repository.myDevices().onSuccess { page ->
+                devices = page.devices
+            }.onFailure { failure ->
+                error = failure.message ?: "Your device inventory could not be loaded."
+                devices = emptyList()
+            }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(userId) { refresh() }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("My Devices", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Review device registrations linked to your account. A device name is descriptive; TACResQ does not display private keys, hardware serials, or session tokens.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
+            if (notice != null) Text(notice!!, color = MaterialTheme.colorScheme.primary)
+            if (loading) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator()
+                    Text("Loading your devices…")
+                }
+            } else if (devices.isEmpty()) {
+                Text("No device registrations are recorded for this account.")
+            } else {
+                devices.forEach { device ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(device.deviceName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Text(device.trustStatus.replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text("${device.platform} · ${device.deviceModel ?: "Model not recorded"}")
+                            Text("App ${device.appVersion ?: "unknown"} · Registered ${deviceDate(device.registeredAt)}", style = MaterialTheme.typography.bodySmall)
+                            Text("Last seen ${deviceDate(device.lastSeenAt)} · Last verified ${deviceDate(device.lastVerifiedAt)}", style = MaterialTheme.typography.bodySmall)
+                            Text("${device.activeSessionBindings} active registry session binding(s)", style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    historyDevice = device
+                                    historyLoading = true
+                                    scope.launch {
+                                        repository.myDeviceEvents(device.deviceId).onSuccess { history = it.events }
+                                            .onFailure { error = it.message ?: "Device history is unavailable." }
+                                        historyLoading = false
+                                    }
+                                }) { Text("View history") }
+                                if (device.trustStatus != "revoked") {
+                                    OutlinedButton(onClick = { selected = device; reason = "" }, enabled = !busy) {
+                                        Text("Revoke")
+                                    }
+                                }
+                            }
+                            if (device.revokedAt != null) {
+                                Text("Revoked ${deviceDate(device.revokedAt)} · ${device.revokedReason ?: "No reason recorded"}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (historyDevice != null) {
+                Text("Security history · ${historyDevice!!.deviceName}", style = MaterialTheme.typography.titleSmall)
+                if (historyLoading) Text("Loading history…")
+                else if (history.isEmpty()) Text("No device security events are recorded.")
+                else history.forEach { event ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(event.eventType.replace('_', ' ').replaceFirstChar { it.uppercase() })
+                        Text("${event.severity} · ${deviceDate(event.createdAt)}", style = MaterialTheme.typography.bodySmall)
+                        event.reason?.takeIf { it.isNotBlank() }?.let { Text("Reason: $it", style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+                TextButton(onClick = { historyDevice = null; history = emptyList() }) { Text("Close history") }
+            }
+
+            if (devices.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { recoveryReason = ""; recoveryOpen = true },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Lost a device? Revoke all devices") }
+            }
+            Text(
+                "New device registration is currently paused while the server verifier trust boundary is reviewed. This does not affect SOS or emergency dispatch.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { refresh() }, enabled = !loading && !busy) { Text("Refresh devices") }
+        }
+    }
+
+    if (selected != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) selected = null },
+            title = { Text("Revoke ${selected!!.deviceName}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This revokes the device registration and its registry session bindings. It does not terminate Supabase Auth sessions.")
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it.take(500) },
+                        label = { Text("Reason (10–500 characters)") },
+                        minLines = 3,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = reason.trim().length in 10..500 && !busy,
+                    onClick = {
+                        val device = selected ?: return@Button
+                        busy = true
+                        scope.launch {
+                            repository.revokeMyDevice(device.deviceId, reason).onSuccess {
+                                notice = "Device registration revoked. Existing Auth sessions were not terminated."
+                                selected = null
+                                refresh()
+                            }.onFailure { error = it.message ?: "Device revocation failed." }
+                            busy = false
+                        }
+                    },
+                ) { Text(if (busy) "Revoking…" else "Confirm revocation") }
+            },
+            dismissButton = { TextButton(onClick = { selected = null }, enabled = !busy) { Text("Cancel") } },
+        )
+    }
+
+    if (recoveryOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) recoveryOpen = false },
+            title = { Text("Lost-device recovery") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Use this from a device you currently control after signing in to your account. All registered devices and their registry bindings will be revoked. Your account remains signed in; requester SOS and emergency access remain available.")
+                    OutlinedTextField(
+                        value = recoveryReason,
+                        onValueChange = { recoveryReason = it.take(500) },
+                        label = { Text("Recovery reason (10–500 characters)") },
+                        minLines = 3,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = recoveryReason.trim().length in 10..500 && !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            repository.recoverLostDevices(recoveryReason).onSuccess { result ->
+                                notice = "${result.revokedDevices} device(s) revoked. Supabase Auth sessions were not terminated; emergency access remains available."
+                                recoveryOpen = false
+                                refresh()
+                            }.onFailure { error = it.message ?: "Lost-device recovery failed." }
+                            busy = false
+                        }
+                    },
+                ) { Text(if (busy) "Recovering…" else "Revoke all devices") }
+            },
+            dismissButton = { TextButton(onClick = { recoveryOpen = false }, enabled = !busy) { Text("Cancel") } },
+        )
+    }
+}
