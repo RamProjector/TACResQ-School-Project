@@ -34,6 +34,7 @@ BEGIN
   RETURN FOUND;
 END;
 $function$;
+REVOKE ALL ON FUNCTION private.tacresq_current_auth_session_valid() FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE OR REPLACE FUNCTION private.tacresq_require_bound_device_session()
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
