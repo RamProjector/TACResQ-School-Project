@@ -27,6 +27,14 @@ BEGIN
      OR position('public.device_sessions' IN definition)=0 THEN
     RAISE EXCEPTION 'Inventory lacks MFA guard or expected registry sources';
   END IF;
+  SELECT lower(pg_get_functiondef('private.tacresq_require_admin_mfa()'::regprocedure))
+    INTO definition;
+  IF position('tacresq_require_bound_device_session' IN definition)=0
+     OR position('aal2' IN definition)=0
+     OR position('totp' IN definition)=0 THEN
+    RAISE EXCEPTION 'Shared Admin MFA helper must require AAL2/TOTP and enforce bound-device authorization';
+  END IF;
+
   SELECT lower(pg_get_functiondef('public.api_admin_revoke_device_binding(uuid,text)'::regprocedure))
     INTO definition;
   IF position('tacresq_require_admin_mfa' IN definition)=0
