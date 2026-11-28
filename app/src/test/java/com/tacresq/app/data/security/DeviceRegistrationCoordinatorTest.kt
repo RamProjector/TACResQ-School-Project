@@ -86,7 +86,7 @@ class DeviceRegistrationCoordinatorTest {
         val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
 
         assertFailsWith<DeviceProofKeyStoreException> {
-            coordinator.register("access-token", "a2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21", "Phone", "Model", "1.0")
+            coordinator.register(accessToken, "Phone", "Model", "1.0")
         }
         assertEquals(1, keys.createCalls)
         assertEquals(1, keys.signCalls)
