@@ -456,14 +456,31 @@ try {
 
   // Owner inventory and event history must derive identity from auth.uid and
   // never accept a client-selected profile/session/event identity.
-  const alphaPage = await rpc(alpha, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 });
+  const staleInventory = await rpc(alpha, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 });
+  assert.equal(staleInventory.status, 403, "signed-out Auth sessions must not read My Devices");
+  const staleSelfRevoke = await rpc(alpha, "device_security_my_revoke_device", {
+    p_device_id: alphaDeviceId, p_reason: "Attempted with a signed-out token",
+  });
+  assert.equal(staleSelfRevoke.status, 403, "signed-out Auth sessions must not revoke devices");
+  const staleRecovery = await rpc(alpha, "device_security_revoke_all_my_devices", {
+    p_reason: "Attempted with a signed-out token",
+  });
+  assert.equal(staleRecovery.status, 403, "signed-out Auth sessions must not invoke lost-device recovery");
+
+  const alphaRevocationSession = await createAdditionalSession(alpha);
+  const alphaRevocationChallenge = await issue(alphaRevocationSession, "session_proof", alphaDeviceId);
+  const alphaRevocationProof = await signedRequest(alphaRevocationSession, alphaRevocationChallenge, alphaPair, alphaPublicKey);
+  assert.equal((await invoke(alphaRevocationSession, alphaRevocationProof.payload)).status, 200);
+  assertBoundDeviceCheckpointAccepts(alphaRevocationSession, "active device-bound session");
+
+  const alphaPage = await rpc(alphaRevocationSession, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 });
   const bravoPage = await rpc(bravo, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 });
   assert.equal(alphaPage.status, 200, "owner device inventory should be available");
   assert.equal(bravoPage.status, 200, "second owner device inventory should be available");
   assert.ok(alphaPage.data.devices.some((device) => device.device_id === alphaDeviceId));
   assert.ok(!alphaPage.data.devices.some((device) => device.device_id === bravoDevice));
   assert.ok(bravoPage.data.devices.some((device) => device.device_id === bravoDevice));
-  const alphaEvents = await rpc(alpha, "device_security_my_list_events", {
+  const alphaEvents = await rpc(alphaRevocationSession, "device_security_my_list_events", {
     p_device_id: alphaDeviceId, p_limit: 25, p_offset: 0,
   });
   assert.equal(alphaEvents.status, 200);
@@ -474,8 +491,6 @@ try {
   assert.equal(foreignEvents.status, 403, "another profile must not read device event history");
   console.log("PASS: My Devices and device event history enforce owner isolation");
 
-  assertBoundDeviceCheckpointAccepts(alpha, "active Admin-independent device session");
-
   // Bind a second Auth session, then expire the provider-owned session row.
   const secondSessionChallenge = await issue(alphaSecondSession, "session_proof", alphaDeviceId);
   const secondSessionProof = await signedRequest(alphaSecondSession, secondSessionChallenge, alphaPair, alphaPublicKey);
@@ -485,7 +500,7 @@ try {
   assertBoundDeviceCheckpointRejects(alphaSecondSession, "expired Auth session");
   console.log("PASS: stale device-bound Auth sessions are rejected by the server checkpoint");
 
-  const invalidReason = await rpc(alpha, "device_security_my_revoke_device", {
+  const invalidReason = await rpc(alphaRevocationSession, "device_security_my_revoke_device", {
     p_device_id: alphaDeviceId, p_reason: "lost",
   });
   assert.equal(invalidReason.status, 400, "self-revocation must reject a reason shorter than 10 characters");
@@ -493,7 +508,7 @@ try {
   // Concurrent requests serialize on the device row. One performs the state
   // transition; the other observes the terminal state and returns idempotently.
   const concurrentRevocations = await Promise.all([
-    rpc(alpha, "device_security_my_revoke_device", {
+    rpc(alphaRevocationSession, "device_security_my_revoke_device", {
       p_device_id: alphaDeviceId, p_reason: "Owner reported this device lost",
     }),
     rpc(alpha, "device_security_my_revoke_device", {
@@ -509,7 +524,7 @@ try {
       'device_status', d.trust_status,
       'revoked_bindings', (SELECT count(*) FROM public.device_sessions ds
         WHERE ds.device_id = d.id AND ds.profile_id = d.profile_id AND ds.revoked_at IS NOT NULL),
-      'auth_session_exists', EXISTS (SELECT 1 FROM auth.sessions s WHERE s.id = '${alpha.sessionId}'::uuid),
+      'auth_session_exists', EXISTS (SELECT 1 FROM auth.sessions s WHERE s.id = '${alphaRevocationSession.sessionId}'::uuid),
       'self_revoke_events', (SELECT count(*) FROM public.device_security_events e
         WHERE e.device_id = d.id AND e.event_type = 'device_revoked'
           AND e.details->>'source' = 'self_service')
@@ -521,8 +536,8 @@ try {
   assert.ok(Number(alphaRevocationState.revoked_bindings) >= 1, "all device-bound sessions must be revoked");
   assert.equal(alphaRevocationState.auth_session_exists, true, "registry revocation must not delete the Auth session");
   assert.equal(Number(alphaRevocationState.self_revoke_events), 1, "concurrent revocation must append exactly one event");
-  assertBoundDeviceCheckpointRejects(alpha, "revoked device binding");
-  const replayedRevocation = await rpc(alpha, "device_security_my_revoke_device", {
+  assertBoundDeviceCheckpointRejects(alphaRevocationSession, "revoked device binding");
+  const replayedRevocation = await rpc(alphaRevocationSession, "device_security_my_revoke_device", {
     p_device_id: alphaDeviceId, p_reason: "Owner repeated the revoke request",
   });
   assert.equal(replayedRevocation.status, 200);
