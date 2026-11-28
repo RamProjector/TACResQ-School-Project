@@ -49,7 +49,7 @@ assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "14 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "11 authenticated-callable application api invoker functions after the legacy requester-create execute revocation" in crosswalk
+assert "targets 38 authenticated-callable public api functions: 27 definers and 11 invokers" in crosswalk
 assert "38 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
