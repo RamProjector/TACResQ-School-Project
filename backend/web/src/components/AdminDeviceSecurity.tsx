@@ -35,6 +35,8 @@ export default function AdminDeviceSecurity() {
   const [historyDevice, setHistoryDevice] = useState<AdminDeviceSecurityRecord | null>(null);
   const [historyEvents, setHistoryEvents] = useState<AdminDeviceSecurityEvent[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyTotal, setHistoryTotal] = useState(0);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -63,11 +65,27 @@ export default function AdminDeviceSecurity() {
     try {
       const page = await getAdminDeviceSecurityEvents(device.device_id, 50, 0);
       setHistoryEvents(page.events);
+      setHistoryTotal(page.total_count);
     } catch (cause) {
       setHistoryEvents([]);
       setError(cause instanceof Error ? cause.message : "Verification history is unavailable.");
     } finally {
       setHistoryLoading(false);
+    }
+  }
+
+  async function loadOlderHistory() {
+    if (!historyDevice || historyLoadingMore || historyEvents.length >= historyTotal) return;
+    setHistoryLoadingMore(true);
+    setError(null);
+    try {
+      const page = await getAdminDeviceSecurityEvents(historyDevice.device_id, 50, historyEvents.length);
+      setHistoryEvents((current) => [...current, ...page.events]);
+      setHistoryTotal(page.total_count);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Older verification history is unavailable.");
+    } finally {
+      setHistoryLoadingMore(false);
     }
   }
 
@@ -165,6 +183,11 @@ export default function AdminDeviceSecurity() {
                 </li>
               ))}
             </ol>}
+          {historyEvents.length < historyTotal && (
+            <button type="button" onClick={() => { void loadOlderHistory(); }} disabled={historyLoadingMore}>
+              {historyLoadingMore ? "Loading…" : "Load older events"}
+            </button>
+          )}
         </section>
       )}
 
