@@ -1,9 +1,11 @@
 package com.tacresq.app.data.security
 
 import com.tacresq.app.data.local.DeviceProofKeyOperations
+import com.tacresq.app.data.local.DeviceProofKeyStore
 import com.tacresq.app.data.remote.DeviceProofChallenge
 import com.tacresq.app.data.remote.DeviceProofMessage
 import com.tacresq.app.data.remote.DeviceProofVerifierOperations
+import com.tacresq.app.data.remote.DeviceProofVerifierApi
 import com.tacresq.app.data.remote.DeviceProofVerification
 import com.tacresq.app.data.remote.DeviceRevocationResult
 import java.nio.charset.StandardCharsets
@@ -25,7 +27,19 @@ internal class DeviceRegistrationCoordinator(
     private val verifier: DeviceProofVerifierOperations,
     private val deleteLocalKeyAfterRevocation: () -> Unit,
     private val enabled: Boolean = DeviceRegistrationPolicy.ENABLED,
-) {
+ ) {
+    companion object {
+        /** Builds the complete client transport without enabling or invoking it. */
+        fun createDormant(): DeviceRegistrationCoordinator {
+            val keyStore = DeviceProofKeyStore()
+            return DeviceRegistrationCoordinator(
+                keyStore = keyStore,
+                verifier = DeviceProofVerifierApi.create(),
+                deleteLocalKeyAfterRevocation = keyStore::deleteForRecovery,
+            )
+        }
+    }
+
     suspend fun register(
         accessToken: String,
         deviceName: String,
