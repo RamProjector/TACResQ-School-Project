@@ -698,3 +698,32 @@ The exact result applies to the source commit above. It does not prove physical-
 The new migration is repository-only and remains unapplied to the connected Supabase project. No production database, Auth configuration, verifier credential, Edge Function, Render setting, deployment, or user data was changed. Keep the device verifier dormant. Requester SOS and emergency dispatch remain independent of device registration, attestation, and integrity verdicts.
 
 **Validation status:** automated checks for the implementation commit are running; do not mark this feature as validated until the latest exact-head Source checks, RPC grant contract, PostgreSQL migration replay, Admin browser suite, security analysis, and build checks finish. Physical-device execution, hosted pooler identity/TLS, manual Admin acceptance, and independent security review remain separate later gates.
+
+
+## 13. Owner device management, recovery, event history, and bound-session checkpoints — 2026-11-28
+
+### Implemented in the PR branch (not deployed)
+
+- Added owner-scoped device_security_my_list_devices and device_security_my_list_events RPCs. Both derive the profile from auth.uid() and reject devices not owned by that profile. Their projections omit public keys, device UIDs, Auth session IDs, IP addresses, bearer tokens, and verifier payloads.
+- Added reason-required device_security_my_revoke_device and device_security_revoke_all_my_devices recovery RPCs. Both revoke registry bindings and append server-generated security events in the same transaction. Lost-device recovery explicitly reports auth_sessions_terminated=false and emergency_access_preserved=true; it does not sign the user out or disable requester SOS.
+- Added protected device_security_admin_list_events history RPC, guarded by the shared active-Admin AAL2/TOTP helper. The Admin revocation RPC now also checks a device-bound Admin session before changing the registry.
+- Added private.tacresq_require_bound_device_session() as an internal checkpoint. For an existing session binding it validates the current Auth session row, device status, binding revocation, and binding expiry under a consistent device-then-binding lock order. A revoked/expired binding is rejected at the reviewed Admin device-security mutation and event-history checkpoints. Sessions with no device binding remain compatible while registration is dormant.
+- Added SQL/source contracts for ownership, grants, MFA, reason validation, event audit, Auth-session semantics, stale/revoked bindings, and the emergency-access recovery invariant.
+- The Admin Device Security page now requests and renders per-device verification/security event history.
+
+### Deliberate limitations and safety boundary
+
+- This is NOT global invalidation of all existing Supabase JWTs. Auth sessions are not deleted, and auth.sessions is not mutated. Endpoints without the bound-device checkpoint may continue to accept a still-valid JWT. Additional sensitive RPCs, Storage, Edge Functions, and Laravel/Sanctum paths require separate call-graph review before adding the checkpoint.
+- The checkpoint is optional for legacy sessions with no device binding. This preserves existing users while the verifier is dormant; it does not imply device registration is active or that an unbound session has been attested.
+- Requester SOS creation/update/cancellation, responder dispatch progress, incident claiming, location reporting, chat, and notifications are not made dependent on device proof. No attestation verdict is a prerequisite for emergency reporting or dispatch.
+- The Android Keystore manager, canonical proof-message builder, and verifier transport remain isolated. The verifier must not be called from login, SOS, dispatch, chat, or notification flows until hosted verifier role/pooler identity/TLS, recovery, and independent review are approved.
+- The current mobile Profile screen integration, Android registration enrollment UX, and physical-device proof execution remain acceptance work unless separately validated by later commits.
+- The new migration is repository-only. No hosted migration, Auth setting, database credential, Edge Function deployment, Render setting, production data, or user session was changed.
+
+### Required validation still in progress
+
+- Clean PostgreSQL replay and RPC grant checks for the new migration.
+- SQL/source regression checks for owner isolation, AAL2/TOTP, reason validation, idempotent/replayed revocation, stale session and revoked binding denial, and recovery/SOS separation.
+- Admin browser acceptance of the event-history interaction.
+- Concurrency validation for simultaneous sensitive checkpoint and revocation, including lock ordering and retry behavior.
+- Physical Android execution, hosted pooler identity/TLS, manual Admin UI acceptance, and independent human security/maintainer review remain external release gates.
