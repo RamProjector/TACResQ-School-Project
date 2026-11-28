@@ -2,7 +2,7 @@ package com.tacresq.app.data.security
 
 import com.tacresq.app.data.local.DeviceProofKeyOperations
 import com.tacresq.app.data.local.DeviceProofKeySecurityLevel
-import com.tacresq.app.data.local.DeviceProofKeyStoreException
+import com.tacresq.app.data.local.DeviceProofKeyInvalidatedException
 import com.tacresq.app.data.local.DeviceProofPublicKey
 import com.tacresq.app.data.remote.DeviceProofChallenge
 import com.tacresq.app.data.remote.DeviceProofVerifierOperations
@@ -85,7 +85,7 @@ class DeviceRegistrationCoordinatorTest {
         val verifier = FakeVerifier(challenge)
         val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
 
-        assertFailsWith<DeviceProofKeyStoreException> {
+        assertFailsWith<DeviceProofKeyInvalidatedException> {
             coordinator.register(accessToken, "Phone", "Model", "1.0")
         }
         assertEquals(1, keys.createCalls)
@@ -151,8 +151,8 @@ class DeviceRegistrationCoordinatorTest {
 
         override fun sign(message: ByteArray): ByteArray {
             signCalls++
-            lastMessage = message.toString(Charsets.UTF_8)
-            if (failSigning) throw DeviceProofKeyStoreException("Synthetic key failure")
+            lastMessage = String(message, Charsets.UTF_8)
+            if (failSigning) throw DeviceProofKeyInvalidatedException(IllegalStateException("Synthetic key invalidation"))
             assertTrue(message.isNotEmpty())
             return byteArrayOf(0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01)
         }
