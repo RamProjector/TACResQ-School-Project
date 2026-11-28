@@ -80,6 +80,7 @@ BEGIN
   SELECT lower(pg_get_functiondef('public.device_security_my_list_devices(integer,integer)'::regprocedure))
     INTO definition;
   IF position('p.auth_user_id=auth.uid()' IN definition)=0
+     OR position('tacresq_current_auth_session_valid' IN definition)=0
      OR position('p.account_status=''active''' IN definition)=0
      OR position('public.user_devices' IN definition)=0
      OR position('public.device_sessions' IN definition)=0 THEN
@@ -89,6 +90,7 @@ BEGIN
   SELECT lower(pg_get_functiondef('public.device_security_my_list_events(uuid,integer,integer)'::regprocedure))
     INTO definition;
   IF position('p.auth_user_id=auth.uid()' IN definition)=0
+     OR position('tacresq_current_auth_session_valid' IN definition)=0
      OR position('d.profile_id=v_profile_id' IN definition)=0 THEN
     RAISE EXCEPTION 'My Devices event history must enforce device ownership';
   END IF;
