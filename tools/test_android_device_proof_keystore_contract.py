@@ -59,12 +59,14 @@ def main() -> None:
     # device-level test gates are approved. A future integration must update
     # this contract rather than silently wiring proof into emergency flows.
     app_sources = list((ROOT / "app/src/main").rglob("*.kt"))
+    staged_coordinator = ROOT / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt"
+    staged_reference = staged_coordinator.relative_to(ROOT).as_posix()
     key_references = [
         path.relative_to(ROOT).as_posix()
         for path in app_sources
         if path != SOURCE and "DeviceProofKeyStore" in path.read_text(encoding="utf-8")
     ]
-    require(not key_references, f"device proof key manager must remain isolated from app flows: {key_references}")
+    require(key_references == [staged_reference], f"Keystore may only be composed by the dormant registration coordinator: {key_references}")
 
     verifier_api = ROOT / "app/src/main/java/com/tacresq/app/data/remote/DeviceProofVerifierApi.kt"
     require(verifier_api.is_file(), "isolated device verifier transport must be present")
@@ -86,7 +88,7 @@ def main() -> None:
         for path in app_sources
         if path != verifier_api and "DeviceProofVerifierApi" in path.read_text(encoding="utf-8")
     ]
-    require(not verifier_references, f"device verifier transport must remain dormant until hosted/device gates pass: {verifier_references}")
+    require(verifier_references == [staged_reference], f"verifier transport may only be composed by the dormant registration coordinator: {verifier_references}")
 
     message_builder = ROOT / "app/src/main/java/com/tacresq/app/data/remote/DeviceProofMessage.kt"
     require(message_builder.is_file(), "canonical Android device proof message builder must be present")
@@ -104,13 +106,13 @@ def main() -> None:
         for path in app_sources
         if path != message_builder and "DeviceProofMessage.build" in path.read_text(encoding="utf-8")
     ]
-    staged_coordinator = ROOT / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt"
     require(
-        message_references == [staged_coordinator.relative_to(ROOT).as_posix()],
+        message_references == [staged_reference],
         f"canonical proof builder may only be called by the staged registration coordinator: {message_references}",
     )
     staged_source = staged_coordinator.read_text(encoding="utf-8")
     require("const val ENABLED = false" in staged_source, "staged device registration must remain disabled by default")
+    require("fun createDormant()" in staged_source, "staged coordinator must compose the real Keystore and verifier transport")
     app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
     require("DeviceRegistrationCoordinator(" not in app_root, "staged registration must not be wired into active app flows")
 
