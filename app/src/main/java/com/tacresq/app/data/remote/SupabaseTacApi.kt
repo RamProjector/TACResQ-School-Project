@@ -35,7 +35,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacChatApi, TacAssignmentHistoryApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi {
     override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
         auth.login(body)
     }
@@ -140,6 +140,42 @@ class SupabaseTacApi private constructor(
     override suspend fun recordLocation(body: ResponderLocationRequest): Long {
         val request = RecordLocationRpc(body.incidentId, body.latitude, body.longitude, body.accuracyM, body.recordedAt)
         return if (bridgeRpc != null) bridgeRpc.recordLocation(request) else rpc.recordLocation(request)
+    }
+
+    override suspend fun myDevices(limit: Int, offset: Int): MyDevicePage {
+        require(limit in 1..50 && offset in 0..10000) { "Device page is outside the supported range." }
+        return rpc.myDevices(DevicePageRpc(limit, offset))
+    }
+
+    override suspend fun myDeviceEvents(deviceId: String, limit: Int, offset: Int): MyDeviceEventPage {
+        require(deviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) {
+            "Device identifier must be a canonical UUID."
+        }
+        require(limit in 1..50 && offset in 0..10000) { "Device event page is outside the supported range." }
+        return rpc.myDeviceEvents(DeviceEventsRpc(deviceId.lowercase(), limit, offset))
+    }
+
+    override suspend fun revokeMyDevice(deviceId: String, reason: String): DeviceRevocationResult {
+        require(deviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) {
+            "Device identifier must be a canonical UUID."
+        }
+        val normalized = reason.trim()
+        require(normalized.length in 10..500) { "Reason must contain 10 to 500 characters." }
+        val result = rpc.revokeMyDevice(RevokeDeviceRpc(deviceId.lowercase(), normalized))
+        require(result.trustStatus == "revoked" && !result.authSessionsTerminated) {
+            "The server did not confirm registry-only revocation."
+        }
+        return result
+    }
+
+    override suspend fun recoverLostDevices(reason: String): DeviceRecoveryResult {
+        val normalized = reason.trim()
+        require(normalized.length in 10..500) { "Recovery reason must contain 10 to 500 characters." }
+        val result = rpc.recoverLostDevices(RecoverDevicesRpc(normalized))
+        require(!result.authSessionsTerminated && result.emergencyAccessPreserved) {
+            "The server did not confirm the safe lost-device recovery contract."
+        }
+        return result
     }
 
     override suspend fun myNotifications(limit: Int): List<UserNotification> {
@@ -450,6 +486,18 @@ private interface SupabaseRpcWire {
     @POST("rest/v1/rpc/api_record_location_v2")
     suspend fun recordLocation(@Body body: RecordLocationRpc): Long
 
+    @POST("rest/v1/rpc/device_security_my_list_devices")
+    suspend fun myDevices(@Body body: DevicePageRpc): MyDevicePage
+
+    @POST("rest/v1/rpc/device_security_my_list_events")
+    suspend fun myDeviceEvents(@Body body: DeviceEventsRpc): MyDeviceEventPage
+
+    @POST("rest/v1/rpc/device_security_my_revoke_device")
+    suspend fun revokeMyDevice(@Body body: RevokeDeviceRpc): DeviceRevocationResult
+
+    @POST("rest/v1/rpc/device_security_revoke_all_my_devices")
+    suspend fun recoverLostDevices(@Body body: RecoverDevicesRpc): DeviceRecoveryResult
+
     @POST("rest/v1/rpc/api_my_notifications")
     suspend fun myNotifications(@Body body: NotificationsLimitRpc): List<UserNotification>
 
@@ -524,6 +572,20 @@ private data class RecordLocationRpc(
     @SerializedName("p_accuracy_m") val accuracyM: Float?,
     @SerializedName("p_recorded_at") val recordedAt: String,
 )
+private data class DevicePageRpc(
+    @SerializedName("p_limit") val limit: Int,
+    @SerializedName("p_offset") val offset: Int,
+)
+private data class DeviceEventsRpc(
+    @SerializedName("p_device_id") val deviceId: String,
+    @SerializedName("p_limit") val limit: Int,
+    @SerializedName("p_offset") val offset: Int,
+)
+private data class RevokeDeviceRpc(
+    @SerializedName("p_device_id") val deviceId: String,
+    @SerializedName("p_reason") val reason: String,
+)
+private data class RecoverDevicesRpc(@SerializedName("p_reason") val reason: String)
 private data class NotificationsLimitRpc(@SerializedName("p_limit") val limit: Int)
 private data class NotificationByIdRpc(@SerializedName("p_notification_id") val notificationId: Long)
 private data class MarkNotificationReadRpc(@SerializedName("p_notification_id") val notificationId: Long)
