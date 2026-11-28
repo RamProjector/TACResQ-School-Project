@@ -399,3 +399,18 @@ The five privileged implementation helpers listed above returned authenticated E
 The Admin device registry inventory and reason-required registry-binding revocation add two authenticated-callable public SECURITY DEFINER entry points: `api_admin_list_device_security(integer,integer,text,text)` and `api_admin_revoke_device_binding(uuid,text)`. Both are included in the shared active-Admin/AAL2/TOTP callable inventory, use `search_path=pg_catalog`, deny anon/PUBLIC/service_role EXECUTE, and are covered by the clean-replay catalog contract. The updated callable baseline is 38 public API functions: 27 SECURITY DEFINER and 11 SECURITY INVOKER.
 
 The revocation RPC marks the device registry record and associated registry bindings revoked and appends a device-security event. It does **not** terminate Supabase Auth sessions, and it does not establish universal device-state enforcement for existing access JWTs. The Admin UI states this limitation. User self-service device management, recovery, and reviewed server-side sensitive-operation enforcement remain outstanding. The verifier remains dormant and no hosted state was changed.
+
+
+## Device-security callable additions — 2026-11-28
+
+The public device self-service and Admin event-history entry points are intentionally named with the device_security_ prefix rather than api_. They are still authenticated-callable public SECURITY DEFINER functions and are explicitly inventoried by tools/test_account_suspension_definer_inventory.sql:
+
+- device_security_my_list_devices(integer, integer)
+- device_security_my_list_events(uuid, integer, integer)
+- device_security_my_revoke_device(uuid, text)
+- device_security_revoke_all_my_devices(text)
+- device_security_admin_list_events(uuid, integer, integer)
+
+These five functions increase the complete callable SECURITY DEFINER signature inventory from 27 to 32. The established 38/27/11 application API baseline remains unchanged because its count is specifically restricted to public functions prefixed api_; the five device_security_ entry points are tracked separately in the explicit expected-signature inventory.
+
+The private.tacresq_require_bound_device_session() checkpoint is not client-executable. It is tracked in the internal private implementation inventory and is called by the shared private.tacresq_require_admin_mfa() helper. This means existing Admin RPCs already using the shared MFA guard also reject a revoked, expired, or stale device-bound Admin session. The helper returns without a device restriction for legacy sessions with no device binding while device enrollment remains disabled.
