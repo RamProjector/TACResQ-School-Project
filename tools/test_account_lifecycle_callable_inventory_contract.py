@@ -490,7 +490,7 @@ for required in (
     "public.api_dependency_health()",
     "public.api_set_duty_status(text)",
     "left(p.proname, 4) = 'api_'",
-    "api_callable_count <> 36",
+    "api_callable_count <> 38",
     "api_invoker_count <> 11",
 ):
     assert required in definer_inventory, f"Application callable inventory is incomplete: {required}"
@@ -528,6 +528,7 @@ for required in (
     "private.tacresq_can_access_incident_chat(bigint,bigint)",
     "private.tacresq_record_location_v2_internal",
     "private.tacresq_current_auth_session_valid()",
+    "private.tacresq_require_bound_device_session()",
     "private.tacresq_release_incident_assignment_internal",
     "internal private implementation must remain non-client-executable",
 ):
