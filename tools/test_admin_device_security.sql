@@ -8,7 +8,9 @@ BEGIN
   IF NOT has_function_privilege('authenticated','public.api_admin_list_device_security(integer,integer,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.api_admin_revoke_device_binding(uuid,text)','EXECUTE')
      OR has_function_privilege('anon','public.api_admin_list_device_security(integer,integer,text,text)','EXECUTE')
-     OR has_function_privilege('anon','public.api_admin_revoke_device_binding(uuid,text)','EXECUTE') THEN
+     OR has_function_privilege('anon','public.api_admin_revoke_device_binding(uuid,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.api_admin_list_device_security(integer,integer,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.api_admin_revoke_device_binding(uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'Admin device-security RPC grants are incorrect';
   END IF;
   SELECT EXISTS (

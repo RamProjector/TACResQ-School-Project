@@ -41,6 +41,8 @@ ACTIVE_CLIENT_RPCS = {
     "api_admin_list_audit_logs",
     "api_admin_list_audit_logs_page",
     "api_admin_analytics_summary",
+    "api_admin_list_device_security",
+    "api_admin_revoke_device_binding",
     "api_active_responder_locations",
     "api_all_incidents",
     "api_assign_incident",
@@ -156,7 +158,7 @@ bridge_rpc_list = re.findall(r"'(api_[a-z0-9_]+)'", bridge_block.group(1), re.IG
 bridge_rpcs = set(bridge_rpc_list)
 assert bridge_rpcs, "Render bridge allowlist must not be empty"
 assert len(bridge_rpc_list) == len(bridge_rpcs), "Duplicate RPC in Render bridge allowlist"
-assert not (bridge_rpcs & {"api_admin_list_users", "api_admin_list_users_page", "api_admin_set_user_role", "api_admin_set_account_status", "api_admin_list_account_lifecycle_events", "api_admin_list_investigation_events", "api_admin_list_audit_logs", "api_admin_list_audit_logs_page", "api_admin_analytics_summary"}), "Admin RPCs must not be exposed through the separate Laravel/Sanctum bridge"
+assert not (bridge_rpcs & {"api_admin_list_users", "api_admin_list_users_page", "api_admin_set_user_role", "api_admin_set_account_status", "api_admin_list_account_lifecycle_events", "api_admin_list_investigation_events", "api_admin_list_audit_logs", "api_admin_list_audit_logs_page", "api_admin_analytics_summary", "api_admin_list_device_security", "api_admin_revoke_device_binding"}), "Admin RPCs must not be exposed through the separate Laravel/Sanctum bridge"
 unknown_bridge_rpcs = bridge_rpcs - ACTIVE_CLIENT_RPCS
 assert not unknown_bridge_rpcs, (
     "Render bridge exposes RPCs outside the reviewed/grant-checked inventory: "
@@ -370,6 +372,8 @@ assert "IN SCHEMA storage" not in PG17_MAINTAIN_MIGRATION, (
 
 SERVICE_ROLE_ADMIN_MIGRATION = Path(
     "supabase/migrations/20261126160000_revoke_service_role_admin_audit_access.sql"
+).read_text() + Path(
+    "supabase/migrations/20261128100000_admin_device_security_inventory_and_revocation.sql"
 ).read_text()
 assert re.search(
     r"REVOKE\s+ALL\s+PRIVILEGES\s+ON\s+TABLE\s+"
@@ -386,6 +390,8 @@ ADMIN_SERVICE_ROLE_FUNCTIONS = {
     "api_admin_analytics_summary": r"\(timestamptz,\s*timestamptz\)",
     "api_admin_analytics_summary_internal": r"\(timestamptz,\s*timestamptz\)",
     "api_admin_list_account_lifecycle_events": r"\(integer,\s*integer\)",
+    "api_admin_list_device_security": r"\(integer,\s*integer,\s*text,\s*text\)",
+    "api_admin_revoke_device_binding": r"\(uuid,\s*text\)",
     "api_admin_list_audit_logs": r"\(integer\)",
     "api_admin_list_audit_logs_internal": r"\(integer\)",
     "api_admin_list_audit_logs_page": r"\(integer,\s*integer,\s*text,\s*text,\s*timestamptz,\s*timestamptz,\s*bigint,\s*bigint\)",

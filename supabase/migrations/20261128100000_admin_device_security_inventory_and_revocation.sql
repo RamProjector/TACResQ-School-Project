@@ -104,11 +104,15 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.api_admin_list_device_security(integer, integer, text, text)
-  FROM PUBLIC, anon, service_role;
+  FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.api_admin_list_device_security(integer, integer, text, text)
+  FROM service_role;
 GRANT EXECUTE ON FUNCTION public.api_admin_list_device_security(integer, integer, text, text)
   TO authenticated;
 REVOKE ALL ON FUNCTION public.api_admin_revoke_device_binding(uuid, text)
-  FROM PUBLIC, anon, service_role;
+  FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.api_admin_revoke_device_binding(uuid, text)
+  FROM service_role;
 GRANT EXECUTE ON FUNCTION public.api_admin_revoke_device_binding(uuid, text)
   TO authenticated;
 
