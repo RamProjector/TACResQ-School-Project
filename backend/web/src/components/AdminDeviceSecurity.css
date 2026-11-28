@@ -30,3 +30,13 @@
 .admin-device-security__dialog textarea{width:100%;resize:vertical;border:1px solid var(--admin-border,#d9dee7);padding:10px;background:transparent;color:inherit}
 .admin-device-security__close{position:absolute;right:12px;top:12px;border:0;background:transparent;color:inherit;cursor:pointer}
 @media(max-width:720px){.admin-device-security__controls,.admin-device-security__device dl{grid-template-columns:1fr}.admin-device-security__heading,.admin-device-security__device-head,.admin-device-security__pagination{align-items:flex-start;flex-direction:column}.admin-device-security__pagination>div{width:100%}.admin-device-security__pagination button{flex:1}}
+
+.admin-device-security__device-actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-device-security__device-actions button,.admin-device-security__history button{border:1px solid var(--admin-border,#d9dee7);background:transparent;color:inherit;padding:7px 10px;cursor:pointer}
+.admin-device-security__history{display:grid;gap:12px;border:1px solid var(--admin-border,#d9dee7);padding:14px}
+.admin-device-security__history h3{margin:0;font-size:.95rem}
+.admin-device-security__events{display:grid;gap:10px;margin:0;padding-left:22px}
+.admin-device-security__events li{padding:10px;border-left:2px solid var(--admin-border,#d9dee7)}
+.admin-device-security__events li>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.admin-device-security__events span,.admin-device-security__events small{color:var(--admin-muted,#667085);font-size:.78rem}
+.admin-device-security__events p{margin:6px 0;font-size:.82rem}
