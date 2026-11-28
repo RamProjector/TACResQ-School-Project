@@ -82,6 +82,8 @@ type TacruDatabase = {
       api_admin_list_audit_logs_page: { Args: { p_limit: number; p_offset: number; p_query: string; p_action: string; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null }; Returns: { events: AdminAuditEvent[]; total_count: number } };
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
       api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
+      api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
+      api_admin_revoke_device_binding: { Args: { p_device_id: string; p_reason: string }; Returns: Record<string, unknown> };
       api_admin_list_investigation_events: { Args: { p_limit: number; p_offset: number; p_query: string; p_category: AdminInvestigationCategory; p_source: AdminInvestigationSource; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null; p_incident_id: number | null }; Returns: AdminInvestigationPage };
       api_admin_analytics_summary: { Args: { p_from: string; p_to: string }; Returns: AdminAnalyticsSummary };
       api_dependency_health: { Args: Record<string, never>; Returns: string };
@@ -680,4 +682,62 @@ export async function getAdminDependencyHealth(): Promise<AdminDependencyHealth>
     supabase_auth: auth,
     supabase_database: database,
   };
+}
+
+
+export interface AdminDeviceSecurityRecord {
+  device_id: string;
+  profile_id: number;
+  account_name: string;
+  account_email: string;
+  account_role: string;
+  device_name: string;
+  platform: string;
+  device_model: string | null;
+  app_version: string | null;
+  key_algorithm: string;
+  trust_status: "pending" | "active" | "restricted" | "revoked";
+  registered_at: string;
+  last_seen_at: string | null;
+  last_verified_at: string | null;
+  revoked_at: string | null;
+  revoked_reason: string | null;
+  associated_session_records: number;
+  last_security_event_at: string | null;
+}
+export interface AdminDeviceSecurityPage {
+  devices: AdminDeviceSecurityRecord[];
+  total_count: number;
+  observed_at: string;
+  source: "device_registry";
+  session_semantics: string;
+}
+export async function getAdminDeviceSecurityPage(
+  limit = 25,
+  offset = 0,
+  query = "",
+  status: "all" | "active" | "restricted" | "revoked" | "pending" = "all",
+): Promise<AdminDeviceSecurityPage> {
+  const { data, error } = await getSupabase().rpc("api_admin_list_device_security", {
+    p_limit: limit, p_offset: offset, p_query: query, p_status: status,
+  });
+  throwAdminError(error);
+  if (!data || typeof data !== "object") throw new Error("The device inventory returned an invalid response.");
+  const value = data as unknown as Record<string, unknown>;
+  if (!Array.isArray(value.devices) || typeof value.total_count !== "number"
+      || typeof value.observed_at !== "string" || value.source !== "device_registry"
+      || typeof value.session_semantics !== "string") {
+    throw new Error("The device inventory response did not match its contract.");
+  }
+  return value as unknown as AdminDeviceSecurityPage;
+}
+export async function revokeAdminDeviceBinding(deviceId: string, reason: string): Promise<void> {
+  const { data, error } = await getSupabase().rpc("api_admin_revoke_device_binding", {
+    p_device_id: deviceId, p_reason: reason,
+  });
+  throwAdminError(error);
+  if (!data || typeof data !== "object" || (data as Record<string, unknown>).trust_status !== "revoked"
+      || (data as Record<string, unknown>).auth_sessions_terminated !== false) {
+    throw new Error("The device revocation response could not be verified.");
+  }
 }

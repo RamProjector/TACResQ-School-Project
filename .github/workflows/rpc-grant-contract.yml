@@ -54,5 +54,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tools/test_core_table_privileges.sql
       - name: Verify backend-only device registry privileges
         run: psql -v ON_ERROR_STOP=1 -f tools/test_device_security_privileges.sql
+      - name: Verify Admin device inventory and revocation contracts
+        run: psql -v ON_ERROR_STOP=1 -f tools/test_admin_device_security.sql
       - name: Verify GPS RPC privileges and authorization at runtime
         run: psql -v ON_ERROR_STOP=1 -f tools/test_location_rpc_security.sql

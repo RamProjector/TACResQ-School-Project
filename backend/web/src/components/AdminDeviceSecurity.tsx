@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, LoaderCircle, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import {
+  getAdminDeviceSecurityPage,
+  revokeAdminDeviceBinding,
+  type AdminDeviceSecurityRecord,
+} from "@/lib/supabase";
+import "./AdminDeviceSecurity.css";
+
+function formatDate(value: string | null) {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Time unavailable";
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
+  }).format(date);
+}
+
+export default function AdminDeviceSecurity() {
+  const [devices, setDevices] = useState<AdminDeviceSecurityRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "active" | "restricted" | "revoked" | "pending">("all");
+  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<AdminDeviceSecurityRecord | null>(null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [observedAt, setObservedAt] = useState<string | null>(null);
+  const [sessionSemantics, setSessionSemantics] = useState("");
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await getAdminDeviceSecurityPage(25, offset, query.trim(), filter);
+      setDevices(page.devices);
+      setTotal(page.total_count);
+      setObservedAt(page.observed_at);
+      setSessionSemantics(page.session_semantics);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Device inventory is unavailable.");
+      setDevices([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [offset, query, filter]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function revoke() {
+    if (!selected || reason.trim().length < 10 || reason.trim().length > 500 || busyId) return;
+    setBusyId(selected.device_id);
+    setError(null);
+    setNotice(null);
+    try {
+      await revokeAdminDeviceBinding(selected.device_id, reason.trim());
+      setNotice("Device registration revoked and associated registry bindings marked revoked. Existing Supabase Auth sessions were not terminated.");
+      setSelected(null);
+      setReason("");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Device registration could not be revoked.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="admin-device-security" aria-labelledby="admin-device-security-title" aria-busy={loading}>
+      <div className="admin-device-security__heading">
+        <div>
+          <p className="admin-eyebrow">DEVICE REGISTRY</p>
+          <h2 id="admin-device-security-title"><ShieldAlert size={19} /> Device security</h2>
+          <p>Review registered device metadata and revoke a device registration with an auditable reason.</p>
+        </div>
+        <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={loading}>
+          <RefreshCw size={15} className={loading ? "admin-spin" : ""} /> Refresh
+        </button>
+      </div>
+
+      <div className="admin-device-security__controls">
+        <label>
+          <span>Search devices or accounts</span>
+          <span className="admin-device-security__search"><Search size={15} /><input value={query} onChange={(event) => { setQuery(event.target.value); setOffset(0); }} maxLength={120} placeholder="Name, model, account, or device ID" /></span>
+        </label>
+        <label>
+          <span>Trust state</span>
+          <select value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setOffset(0); }}>
+            <option value="all">All states</option><option value="active">Active</option><option value="restricted">Restricted</option><option value="pending">Pending</option><option value="revoked">Revoked</option>
+          </select>
+        </label>
+      </div>
+
+      {error && <p className="admin-device-security__message admin-device-security__message--error" role="alert"><AlertTriangle size={15} /> {error}</p>}
+      {notice && <p className="admin-device-security__message" role="status"><ShieldCheck size={15} /> {notice}</p>}
+
+      {loading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading protected device records…</p>
+        : devices.length === 0 ? <p className="admin-device-security__empty">No device records match this filter. An empty registry does not prove that no devices are in use.</p>
+        : <div className="admin-device-security__list">
+          {devices.map((device) => (
+            <article className="admin-device-security__device" key={device.device_id}>
+              <div className="admin-device-security__device-head">
+                <div><strong>{device.device_name}</strong><span>{device.account_name} · {device.account_email}</span></div>
+                <span className={"admin-device-security__state admin-device-security__state--" + device.trust_status}>{device.trust_status}</span>
+              </div>
+              <dl>
+                <div><dt>Platform</dt><dd>{device.platform} · {device.device_model || "Model not recorded"}</dd></div>
+                <div><dt>App / key</dt><dd>{device.app_version || "Version unknown"} · {device.key_algorithm}</dd></div>
+                <div><dt>Registered</dt><dd>{formatDate(device.registered_at)}</dd></div>
+                <div><dt>Last seen / verified</dt><dd>{formatDate(device.last_seen_at)} / {formatDate(device.last_verified_at)}</dd></div>
+                <div><dt>Associated session records</dt><dd>{device.associated_session_records}</dd></div>
+                <div><dt>Last security event</dt><dd>{formatDate(device.last_security_event_at)}</dd></div>
+              </dl>
+              {device.trust_status !== "revoked" && (
+                <button className="admin-device-security__revoke" type="button" onClick={() => { setSelected(device); setReason(""); }}>
+                  Revoke device registration
+                </button>
+              )}
+              {device.revoked_at && <p className="admin-device-security__revoked">Revoked {formatDate(device.revoked_at)} · {device.revoked_reason || "No reason recorded"}</p>}
+            </article>
+          ))}
+        </div>}
+
+      <div className="admin-device-security__pagination">
+        <span>{total} device record{total === 1 ? "" : "s"} · {observedAt ? "Retrieved " + formatDate(observedAt) : "Not yet retrieved"}</span>
+        <div><button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous</button>
+          <button type="button" disabled={offset + devices.length >= total || loading} onClick={() => setOffset(offset + 25)}>Next</button></div>
+      </div>
+
+      {sessionSemantics && <p className="admin-device-security__footnote">{sessionSemantics}</p>}
+      <p className="admin-device-security__warning"><AlertTriangle size={15} /> Registry revocation is not Supabase Auth session termination. Existing access tokens may remain usable on endpoints that do not enforce device state. This feature does not yet establish universal session invalidation or activate device checks in SOS, dispatch, messaging, or other operational flows.</p>
+
+      {selected && (
+        <div className="admin-device-security__dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setSelected(null); }}>
+          <section className="admin-device-security__dialog" role="dialog" aria-modal="true" aria-labelledby="admin-device-revoke-title">
+            <button className="admin-device-security__close" type="button" aria-label="Close" onClick={() => setSelected(null)} disabled={!!busyId}><X size={18} /></button>
+            <p className="admin-eyebrow">CONFIRM DEVICE ACTION</p>
+            <h3 id="admin-device-revoke-title">Revoke {selected.device_name}?</h3>
+            <p>This marks the device registration and its associated registry bindings as revoked. It does not sign out or terminate the account’s Supabase Auth sessions.</p>
+            <label htmlFor="admin-device-revoke-reason">Reason (10–500 characters)</label>
+            <textarea id="admin-device-revoke-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={4} />
+            <div className="admin-device-security__dialog-actions">
+              <button type="button" onClick={() => setSelected(null)} disabled={!!busyId}>Cancel</button>
+              <button type="button" onClick={() => { void revoke(); }} disabled={reason.trim().length < 10 || !!busyId}>{busyId ? "Revoking…" : "Confirm revocation"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}
