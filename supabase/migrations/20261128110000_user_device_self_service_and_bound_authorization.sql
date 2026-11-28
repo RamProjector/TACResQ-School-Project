@@ -45,6 +45,38 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION private.tacresq_require_bound_device_session() FROM PUBLIC,anon,authenticated,service_role;
 
+-- All privileged Admin RPCs that reuse the shared MFA helper now also reject
+-- revoked, expired, or stale device-bound Admin sessions. Legacy unbound
+-- Admin sessions remain compatible while enrollment is intentionally dormant.
+CREATE OR REPLACE FUNCTION private.tacresq_require_admin_mfa()
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL
+     OR (auth.jwt()->>'aal') IS DISTINCT FROM 'aal2'
+     OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(coalesce(auth.jwt()->'amr','[]'::jsonb)) AS method
+       WHERE CASE jsonb_typeof(method)
+         WHEN 'object' THEN method->>'method'
+         WHEN 'string' THEN method #>> '{}'
+         ELSE NULL
+       END='totp'
+     ) THEN
+    RAISE EXCEPTION 'Administrator TOTP verification required' USING ERRCODE='42501';
+  END IF;
+  IF NOT private.tacresq_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Active administrator session required' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.profiles p
+   WHERE p.auth_user_id=auth.uid() AND p.role='admin' AND p.account_status='active'
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Active administrator access required' USING ERRCODE='42501';
+  END IF;
+  PERFORM private.tacresq_require_bound_device_session();
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.device_security_my_list_devices(p_limit integer DEFAULT 25,p_offset integer DEFAULT 0)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
 AS $function$
