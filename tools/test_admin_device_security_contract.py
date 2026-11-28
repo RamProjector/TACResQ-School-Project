@@ -23,3 +23,24 @@ assert "api_admin_list_device_security" in supabase and "api_admin_revoke_device
 assert "/rest/v1/rpc/api_admin_list_device_security" in browser
 assert "Device security" in browser and "No device records match this filter." in browser
 print("Admin device-security UI and RPC source contracts passed.")
+
+
+# Owner-facing self-service, lost-device recovery, event history, and bound-session
+# authorization must be implemented in executable SQL rather than UI-only flags.
+self_service = (root / "supabase/migrations/20261128110000_user_device_self_service_and_bound_authorization.sql").read_text()
+for token in (
+    "device_security_my_list_devices", "device_security_my_list_events",
+    "device_security_my_revoke_device", "device_security_revoke_all_my_devices",
+    "device_security_admin_list_events", "tacresq_require_bound_device_session",
+    "auth.sessions", "FOR SHARE", "lost_device_recovery",
+    "emergency_access_preserved", "auth_sessions_terminated",
+):
+    assert token in self_service, f"missing device self-service/server authorization contract: {token}"
+assert "api_create_incident_v4" not in self_service
+assert "api_update_my_incident" not in self_service
+assert "api_claim_incident" not in self_service
+assert "api_set_incident_claimable" not in self_service
+assert "requester SOS" not in self_service.lower() or "emergency_access_preserved" in self_service
+runtime = (root / "tools/test_admin_device_security.sql").read_text()
+assert "device_self_service_contract" in runtime
+assert "tacresq_require_bound_device_session" in runtime
