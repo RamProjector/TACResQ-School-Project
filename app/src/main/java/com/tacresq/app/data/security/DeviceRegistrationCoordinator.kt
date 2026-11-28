@@ -8,7 +8,7 @@ import com.tacresq.app.data.remote.DeviceProofVerification
 import com.tacresq.app.data.remote.DeviceRevocationResult
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import org.json.JSONObject
+import com.google.gson.JsonParser
 
 /**
  * Staged enrollment coordinator. It is deliberately not injected into AppRoot,
@@ -62,7 +62,17 @@ internal class DeviceRegistrationCoordinator(
         } catch (_: IllegalArgumentException) {
             throw IllegalArgumentException("Authenticated access token payload is malformed.")
         }
-        val sessionId = JSONObject(String(payload, StandardCharsets.UTF_8)).optString("session_id")
+        val claims = try {
+            JsonParser.parseString(String(payload, StandardCharsets.UTF_8)).asJsonObject
+        } catch (_: RuntimeException) {
+            throw IllegalArgumentException("Authenticated access token claims are malformed.")
+        }
+        val sessionClaim = claims.get("session_id")
+        val sessionId = if (sessionClaim?.isJsonPrimitive == true && sessionClaim.asJsonPrimitive.isString) {
+            sessionClaim.asString
+        } else {
+            ""
+        }
         require(sessionId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) {
             "Authenticated access token does not contain a valid session identifier."
         }
