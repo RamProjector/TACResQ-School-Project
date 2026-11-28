@@ -23,11 +23,24 @@ import java.util.concurrent.TimeUnit
  * device-level tests, and recovery controls must be approved before a caller
  * is added to an operational flow.
  */
+internal interface DeviceProofVerifierOperations {
+    suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge
+    override suspend fun verifyRegistration(
+        accessToken: String,
+        challenge: DeviceProofChallenge,
+        signatureDerBase64Url: String,
+        publicKeySpkiBase64: String,
+        deviceName: String,
+        deviceModel: String?,
+        appVersion: String?,
+    ): DeviceProofVerification
+}
+
 class DeviceProofVerifierApi private constructor(
     private val wire: DeviceProofVerifierWire,
     private val publishableKey: String,
-) {
-    suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge =
+) : DeviceProofVerifierOperations {
+    override suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge =
         issue(accessToken, DeviceProofPurpose.REGISTRATION, null)
 
     suspend fun issueSessionProofChallenge(
