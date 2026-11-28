@@ -32,7 +32,7 @@ class DeviceRegistrationCoordinatorTest {
     fun registrationIsDisabledByDefaultAndDoesNotCreateKey() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
-        val coordinator = DeviceRegistrationCoordinator(keys, verifier, { keys.deleteForRecovery() })
+        val coordinator = createCoordinator(keys, verifier)
 
         assertFalse(DeviceRegistrationPolicy.ENABLED)
         assertFailsWith<IllegalStateException> {
@@ -46,7 +46,7 @@ class DeviceRegistrationCoordinatorTest {
     fun enabledStagedFlowSignsCanonicalMessageAndVerifiesWithoutLoggingMaterial() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
-        val coordinator = DeviceRegistrationCoordinator(keys, verifier, { keys.deleteForRecovery() }, enabled = true)
+        val coordinator = createCoordinator(keys, verifier, enabled = true)
 
         val result = coordinator.register(
             accessToken = accessToken,
@@ -97,11 +97,9 @@ class DeviceRegistrationCoordinatorTest {
     @Test
     fun recoveryRetainsKeyWhenServerRevocationFails() = runBlocking {
         val keys = FakeKeys()
-        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), { keys.deleteForRecovery() }, enabled = true)
+        val coordinator = createCoordinator(keys, FakeVerifier(challenge), enabled = true)
         assertFailsWith<IllegalStateException> {
-            coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner") { _, _ ->
-                error("network unavailable")
-            }
+            coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner")
         }
         assertEquals(0, keys.deleteCalls)
     }
@@ -130,6 +128,20 @@ class DeviceRegistrationCoordinatorTest {
         assertEquals(0, keys.deleteCalls)
     }
 
+
+
+    private fun createCoordinator(
+        keys: FakeKeys,
+        verifier: FakeVerifier,
+        enabled: Boolean = false,
+        revoke: suspend (String, String) -> DeviceRevocationResult = { _, _ -> error("No server revocation configured") },
+    ) = DeviceRegistrationCoordinator(
+        keyStore = keys,
+        verifier = verifier,
+        revokeServerBinding = revoke,
+        deleteLocalKeyAfterRevocation = keys::deleteForRecovery,
+        enabled = enabled,
+    )
 
     private fun jwtWithSessionId(sessionId: String): String {
         val payload = """{"sub":"00000000-0000-4000-8000-000000000042","session_id":"$sessionId"}"""
