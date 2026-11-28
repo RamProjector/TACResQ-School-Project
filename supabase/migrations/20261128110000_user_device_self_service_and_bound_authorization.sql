@@ -15,10 +15,26 @@ DECLARE
   v_session_id uuid;
 BEGIN
   v_auth_user_id := auth.uid();
-  IF v_auth_user_id IS NULL THEN RETURN false; END IF;
+  IF v_auth_user_id IS NULL THEN
+    RETURN false;
+  END IF;
   v_session_id_text := auth.jwt() ->> 'session_id';
   IF v_session_id_text IS NULL
-     OR v_session_id_text !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+     OR v_session_id_text !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     OR lower(v_session_id_text) = '00000000-0000-0000-0000-000000000000' THEN
+    RETURN false;
+  END IF;
+  v_session_id := v_session_id_text::uuid;
+  PERFORM 1
+    FROM auth.sessions AS s
+   WHERE s.id = v_session_id
+     AND s.user_id = v_auth_user_id
+     AND (s.not_after IS NULL OR s.not_after > clock_timestamp())
+   FOR SHARE;
+  RETURN FOUND;
+END;
+$function$;
+
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
 AS $function$
 DECLARE
