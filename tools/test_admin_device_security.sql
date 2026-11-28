@@ -69,6 +69,14 @@ BEGIN
 
   SELECT lower(pg_get_functiondef('private.tacresq_current_auth_session_valid()'::regprocedure))
     INTO definition;
+  IF has_function_privilege('anon','private.tacresq_current_auth_session_valid()','EXECUTE')
+     OR has_function_privilege('authenticated','private.tacresq_current_auth_session_valid()','EXECUTE')
+     OR has_function_privilege('service_role','private.tacresq_current_auth_session_valid()','EXECUTE')
+     OR has_function_privilege('anon','private.tacresq_require_bound_device_session()','EXECUTE')
+     OR has_function_privilege('authenticated','private.tacresq_require_bound_device_session()','EXECUTE')
+     OR has_function_privilege('service_role','private.tacresq_require_bound_device_session()','EXECUTE') THEN
+    RAISE EXCEPTION 'Private Auth/device checkpoint helpers must not be directly executable by API roles';
+  END IF;
   IF position('not_after' IN definition)=0 THEN
     RAISE EXCEPTION 'Current Auth-session guard must reject provider-expired sessions';
   END IF;
