@@ -104,7 +104,15 @@ def main() -> None:
         for path in app_sources
         if path != message_builder and "DeviceProofMessage.build" in path.read_text(encoding="utf-8")
     ]
-    require(not message_references, f"canonical device proof builder must remain dormant until hosted/device gates pass: {message_references}")
+    staged_coordinator = ROOT / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt"
+    require(
+        message_references == [staged_coordinator.relative_to(ROOT).as_posix()],
+        f"canonical proof builder may only be called by the staged registration coordinator: {message_references}",
+    )
+    staged_source = staged_coordinator.read_text(encoding="utf-8")
+    require("const val ENABLED = false" in staged_source, "staged device registration must remain disabled by default")
+    app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
+    require("DeviceRegistrationCoordinator(" not in app_root, "staged registration must not be wired into active app flows")
 
     print("PASS: Android Keystore, verifier transport, and canonical message builder remain isolated and separately tested")
 
