@@ -71,8 +71,8 @@ BEGIN
 
   SELECT lower(pg_get_functiondef('public.device_security_my_list_devices(integer,integer)'::regprocedure))
     INTO definition;
-  IF position('p.auth_user_id = auth.uid()' IN definition)=0
-     OR position('p.account_status = ''active''' IN definition)=0
+  IF position('p.auth_user_id=auth.uid()' IN definition)=0
+     OR position('p.account_status=''active''' IN definition)=0
      OR position('public.user_devices' IN definition)=0
      OR position('public.device_sessions' IN definition)=0 THEN
     RAISE EXCEPTION 'My Devices inventory must derive owner from auth.uid and filter by profile';
