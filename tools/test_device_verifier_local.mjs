@@ -168,6 +168,52 @@ function psql(sql, url = dbUrl) {
     env: { ...process.env, PGOPTIONS: "-c client_min_messages=warning" },
   }).trim();
 }
+
+function assertAdminRevokeReasonRejected(user, deviceId) {
+  const claims = JSON.stringify({
+    sub: user.id, session_id: user.sessionId, role: "authenticated",
+    aal: "aal2", amr: [{ method: "totp" }],
+  }).replaceAll("'", "''");
+  const result = psql(`
+    BEGIN;
+    DO $test$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${claims}', true);
+      BEGIN
+        PERFORM public.api_admin_revoke_device_binding('${deviceId}'::uuid, 'lost');
+        RAISE EXCEPTION 'expected Admin reason validation to reject a short reason';
+      EXCEPTION WHEN SQLSTATE '22023' THEN
+        NULL;
+      END;
+    END;
+    $test$;
+    ROLLBACK;
+    SELECT 'ok';
+  `);
+  assert.equal(result, "ok", "Admin device revocation must reject a reason shorter than 10 characters");
+  assert.equal(psql(`SELECT trust_status FROM public.user_devices WHERE id='${deviceId}'::uuid`), "active",
+    "invalid Admin reason must not mutate the device");
+}
+
+function adminRevokeDevice(user, deviceId, reason) {
+  const claims = JSON.stringify({
+    sub: user.id, session_id: user.sessionId, role: "authenticated",
+    aal: "aal2", amr: [{ method: "totp" }],
+  }).replaceAll("'", "''");
+  const result = psql(`
+    BEGIN;
+    DO $claims$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${claims}', true);
+    END;
+    $claims$;
+    SELECT public.api_admin_revoke_device_binding('${deviceId}'::uuid, '${reason.replaceAll("'", "''")}')::text;
+    COMMIT;
+  `);
+  return JSON.parse(result);
+}
 function derInteger(input) {
   let first = 0;
   while (first < input.length - 1 && input[first] === 0) first++;
@@ -589,13 +635,15 @@ try {
   assert.equal((await invoke(admin, adminSessionProof.payload)).status, 200);
   assertAdminMfaGuard(admin, "aal2", "totp", true);
 
-  const adminSelfRevocation = await rpc(admin, "device_security_my_revoke_device", {
-    p_device_id: adminDeviceId, p_reason: "Admin reported this device lost",
-  });
-  assert.equal(adminSelfRevocation.status, 200);
-  assert.equal(adminSelfRevocation.data.auth_sessions_terminated, false);
+  assertAdminRevokeReasonRejected(admin, adminDeviceId);
+  const adminRevocation = adminRevokeDevice(admin, adminDeviceId, "Admin verified the registered device was lost");
+  assert.equal(adminRevocation.trust_status, "revoked");
+  assert.equal(adminRevocation.auth_sessions_terminated, false);
+  assert.equal(psql(`SELECT details->>'source' FROM public.device_security_events
+    WHERE device_id='${adminDeviceId}'::uuid AND event_type='device_revoked'
+    ORDER BY id DESC LIMIT 1`), "admin_device_security", "Admin revocation must append a sourced audit event");
   assertAdminMfaGuard(admin, "aal2", "totp", false);
-  console.log("PASS: Admin RPC requires AAL2/TOTP and rejects the same bound session after device revocation");
+  console.log("PASS: Admin revocation requires AAL2/TOTP and a valid reason, writes an audit event, and rejects the revoked bound session");
 } finally {
   await cleanup();
 }
