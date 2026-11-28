@@ -46,6 +46,7 @@ assert "device_self_service_contract" in runtime
 assert "tacresq_require_bound_device_session" in runtime
 
 android_api = (root / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+android_repository = (root / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 android_contract = (root / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
 android_ui = (root / "app/src/main/java/com/tacresq/app/ui/MyDevicesPanel.kt").read_text()
 android_root = (root / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
@@ -62,6 +63,9 @@ for token in (
     assert token in android_ui, f"missing Android device-management UI: {token}"
 assert "MyDevicesPanel(repository = repository, userId = user.id)" in android_root
 assert "DeviceProofVerifierApi" not in android_ui
+assert "result.authSessionsTerminated" in android_repository
+assert "result.emergencyAccessPreserved" in android_repository
+assert "result.trustStatus != \"revoked\"" in android_repository
 for emergency_rpc in (
     "CREATE OR REPLACE FUNCTION public.api_create_incident_v4",
     "CREATE OR REPLACE FUNCTION public.api_update_my_incident",
