@@ -2419,3 +2419,13 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **PR / safety:** PR #370 remains open and unmerged. No hosted Supabase migration, role/password, Auth setting, Edge Function, Render configuration, production deployment, or user data changed. The session inventory remains read-only; Admin AAL2/TOTP and server-side session checks are unchanged; no SOS/emergency flow was changed.
 - **Remaining gates:** manual Admin UI acceptance; physical/emulator instrumentation execution; hosted Supabase transaction-pooler identity/TLS and verifier rollout under explicit owner approval; independent human security/maintainer review; controlled deployment/rollback approval. Keep the device verifier dormant and never make it a requester SOS prerequisite.
 - **Next:** Continue with the next source-backed Admin IPS/security gap on this same PR branch. Do not merge until the broad PR history, human review, and applicable hosted/manual release gates are accepted.
+
+ 
+## 2026-11-29 — PR #370 deferred device-security implementation checkpoint
+
+- Implemented and committed the owner-facing My Devices inventory/details/event history, self-service revocation, and lost-device recovery; protected Admin device inventory/search/filter/event history/reason-required revocation and audit events; bound-session checks at the shared Admin AAL2/TOTP authorization checkpoint; and dormant Android registration/proof/recovery primitives.
+- Device registry revocation does not terminate Supabase Auth sessions. Device-bound Admin sessions are denied at reviewed Admin checkpoints after revocation/expiry. Requester SOS and dispatch remain independent of device attestation.
+- The Android registration coordinator remains disabled by default and is not wired into login, SOS, dispatch, chat, or notification flows.
+- Exact implementation source commit `8a1cbb05a9f823834e06867cd961c393254eef0e` passed TACResQ CI, full local Supabase verifier integration, clean PostgreSQL replay, Laravel/dashboard integration, RPC grant contract, TACResQ Security/CodeQL, QA, Frontend Review, and read-only profile verification. Android JVM tests, Lint, instrumentation-test compilation, demo/Supabase debug builds, and release APK build passed.
+- Release-signature verification was skipped because signing credentials are not configured. Physical-device/emulator execution, hosted transaction-pooler identity/TLS, manual Admin UI acceptance, and independent human security/maintainer review remain pending.
+- No production migration, Auth setting, verifier Edge Function, database credential, Render configuration, deployment, or production data was changed. PR #370 remains open and unmerged pending external acceptance and owner approval.
