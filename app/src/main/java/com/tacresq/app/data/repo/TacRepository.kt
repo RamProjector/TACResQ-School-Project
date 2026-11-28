@@ -190,15 +190,29 @@ class TacRepository(
     suspend fun revokeMyDevice(deviceId: String, reason: String): Result<DeviceRevocationResult> = call {
         val deviceApi = api as? TacDeviceSecurityApi
             ?: throw ApiException("Device management is not available with the configured backend.")
+        require(deviceId.isNotBlank()) { "A device identifier is required." }
         require(reason.trim().length in 10..500) { "Reason must contain 10 to 500 characters." }
-        deviceApi.revokeMyDevice(deviceId, reason)
+        val result = deviceApi.revokeMyDevice(deviceId, reason.trim())
+        if (!result.deviceId.equals(deviceId, ignoreCase = true)
+            || result.trustStatus != "revoked"
+            || result.authSessionsTerminated
+        ) {
+            throw ApiException("The server did not confirm registry revocation with the expected Auth-session semantics.")
+        }
+        result
     }
 
     suspend fun recoverLostDevices(reason: String): Result<DeviceRecoveryResult> = call {
         val deviceApi = api as? TacDeviceSecurityApi
             ?: throw ApiException("Device recovery is not available with the configured backend.")
         require(reason.trim().length in 10..500) { "Recovery reason must contain 10 to 500 characters." }
-        deviceApi.recoverLostDevices(reason)
+        val result = deviceApi.recoverLostDevices(reason.trim())
+        if (result.revokedDevices < 0 || result.revokedSessionBindings < 0
+            || result.authSessionsTerminated || !result.emergencyAccessPreserved
+        ) {
+            throw ApiException("The server recovery response did not preserve the expected Auth-session and emergency-access boundaries.")
+        }
+        result
     }
 
     override suspend fun myNotifications(limit: Int): Result<List<UserNotification>> = call {
