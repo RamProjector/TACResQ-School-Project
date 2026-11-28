@@ -107,23 +107,23 @@ class DeviceRegistrationCoordinatorTest {
     @Test
     fun recoveryDeletesKeyOnlyAfterRegistryRevocationConfirmed() = runBlocking {
         val keys = FakeKeys()
-        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), { keys.deleteForRecovery() }, enabled = true)
-        coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner") { id, reason ->
+        val coordinator = createCoordinator(keys, FakeVerifier(challenge), enabled = true) { id, reason ->
             assertEquals("device-id", id)
             assertEquals("Lost phone, reported by owner", reason)
             DeviceRevocationResult(id, "revoked", authSessionsTerminated = false)
         }
+        coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner")
         assertEquals(1, keys.deleteCalls)
     }
 
     @Test
     fun recoveryDoesNotDeleteKeyIfServerClaimsAuthTermination() = runBlocking {
         val keys = FakeKeys()
-        val coordinator = DeviceRegistrationCoordinator(keys, FakeVerifier(challenge), { keys.deleteForRecovery() }, enabled = true)
+        val coordinator = createCoordinator(keys, FakeVerifier(challenge), enabled = true) { id, _ ->
+            DeviceRevocationResult(id, "revoked", authSessionsTerminated = true)
+        }
         assertFailsWith<IllegalStateException> {
-            coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner") { id, _ ->
-                DeviceRevocationResult(id, "revoked", authSessionsTerminated = true)
-            }
+            coordinator.recoverRegisteredKey("device-id", "Lost phone, reported by owner")
         }
         assertEquals(0, keys.deleteCalls)
     }
