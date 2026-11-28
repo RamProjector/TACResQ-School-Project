@@ -10,11 +10,10 @@ import com.tacresq.app.data.remote.DeviceProofVerification
 import com.tacresq.app.data.remote.DeviceRevocationResult
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class DeviceRegistrationCoordinatorTest {
     private val sessionId = "a2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21"
@@ -35,7 +34,7 @@ class DeviceRegistrationCoordinatorTest {
         val coordinator = createCoordinator(keys, verifier)
 
         assertFalse(DeviceRegistrationPolicy.ENABLED)
-        assertFailsWith<IllegalStateException> {
+        expectFailure(IllegalStateException::class.java) {
             coordinator.register(accessToken, "Phone", "Model", "1.0")
         }
         assertEquals(0, keys.createCalls)
@@ -91,7 +90,7 @@ class DeviceRegistrationCoordinatorTest {
         val verifier = FakeVerifier(challenge)
         val coordinator = createCoordinator(keys, verifier, enabled = true)
 
-        assertFailsWith<IllegalArgumentException> {
+        expectFailure(IllegalArgumentException::class.java) {
             coordinator.register("not-a-jwt", "Phone", "Model", "1.0")
         }
         assertEquals(0, keys.createCalls)
@@ -104,7 +103,7 @@ class DeviceRegistrationCoordinatorTest {
         val verifier = FakeVerifier(challenge)
         val coordinator = createCoordinator(keys, verifier, enabled = true)
 
-        assertFailsWith<DeviceProofKeyInvalidatedException> {
+        expectFailure(DeviceProofKeyInvalidatedException::class.java) {
             coordinator.register(accessToken, "Phone", "Model", "1.0")
         }
         assertEquals(1, keys.createCalls)
@@ -148,6 +147,21 @@ class DeviceRegistrationCoordinatorTest {
     }
 
 
+
+    private suspend fun expectFailure(
+        expected: Class<out Throwable>,
+        block: suspend () -> Unit,
+    ) {
+        var failure: Throwable? = null
+        try {
+            block()
+        } catch (caught: Throwable) {
+            failure = caught
+        }
+        if (failure == null || !expected.isInstance(failure)) {
+            throw AssertionError("Expected ${expected.simpleName}, got ${failure?.javaClass?.simpleName ?: "no exception"}", failure)
+        }
+    }
 
     private fun createCoordinator(
         keys: FakeKeys,
