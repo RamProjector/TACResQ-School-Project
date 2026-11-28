@@ -83,6 +83,9 @@ AS $function$
 DECLARE v_profile_id bigint; v_devices jsonb; v_total bigint;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  IF NOT private.tacresq_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Active Auth session required' USING ERRCODE='42501';
+  END IF;
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 50 OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 10000 THEN
     RAISE EXCEPTION 'Invalid device inventory page' USING ERRCODE='22023';
   END IF;
@@ -118,6 +121,9 @@ AS $function$
 DECLARE v_profile_id bigint; v_events jsonb; v_total bigint;
 BEGIN
   IF auth.uid() IS NULL OR p_device_id IS NULL THEN RAISE EXCEPTION 'Authentication and device are required' USING ERRCODE='42501'; END IF;
+  IF NOT private.tacresq_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Active Auth session required' USING ERRCODE='42501';
+  END IF;
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 50 OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 10000 THEN
     RAISE EXCEPTION 'Invalid event history page' USING ERRCODE='22023';
   END IF;
