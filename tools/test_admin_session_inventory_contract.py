@@ -295,7 +295,7 @@ for marker in (
     'navigateToSection("audit", relatedReference)',
     "Auth audit-log database persistence is enabled",
     "external provider logs are not read here",
-    "trusted server writer, which is not implemented yet",
+    "trusted device-verifier writer exists in this branch but is not deployed in the connected project",
 ):
     assert marker in admin_console_source, f"Security preview does not link related activity: {marker}"
 assert 'className="admin-security-event-reference"' in admin_console_source
