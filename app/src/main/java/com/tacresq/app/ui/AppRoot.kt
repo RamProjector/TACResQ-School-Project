@@ -336,6 +336,7 @@ fun AppRoot(
                                 else RoleSectionScreen(
                                     destination, user, responderLogout, vmState.incidents,
                                     notificationsVm = notificationsVm,
+                                    repository = container.repository,
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
