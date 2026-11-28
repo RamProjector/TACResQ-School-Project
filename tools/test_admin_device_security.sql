@@ -96,6 +96,7 @@ BEGIN
   SELECT lower(pg_get_functiondef('public.device_security_my_revoke_device(uuid,text)'::regprocedure))
     INTO definition;
   IF position('char_length(btrim(p_reason)) not between 10 and 500' IN definition)=0
+     OR position('tacresq_current_auth_session_valid' IN definition)=0
      OR position('public.device_sessions' IN definition)=0
      OR position('public.device_security_events' IN definition)=0
      OR position('auth_sessions_terminated' IN definition)=0 THEN
@@ -105,6 +106,7 @@ BEGIN
   SELECT lower(pg_get_functiondef('public.device_security_revoke_all_my_devices(text)'::regprocedure))
     INTO definition;
   IF position('lost_device_recovery' IN definition)=0
+     OR position('tacresq_current_auth_session_valid' IN definition)=0
      OR position('emergency_access_preserved' IN definition)=0
      OR position('auth_sessions_terminated' IN definition)=0 THEN
     RAISE EXCEPTION 'Lost-device recovery must be auditable, preserve emergency access, and state Auth-session semantics';
