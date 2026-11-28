@@ -88,6 +88,60 @@ async function invoke(user, body) {
     body,
   });
 }
+
+async function rpc(user, name, body) {
+  return request(`${api}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { ...authHeaders, Authorization: `Bearer ${user.token}` },
+    body,
+  });
+}
+function assertBoundDeviceCheckpointRejects(user, label) {
+  const claims = JSON.stringify({
+    sub: user.id, session_id: user.sessionId, role: "authenticated",
+    aal: "aal1", amr: [{ method: "password" }],
+  }).replaceAll("'", "''");
+  const result = psql(`
+    BEGIN;
+    DO $test$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${claims}', true);
+      BEGIN
+        PERFORM private.tacresq_require_bound_device_session();
+        RAISE EXCEPTION 'expected bound-device denial for ${label}';
+      EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+      END;
+    END;
+    $test$;
+    ROLLBACK;
+    SELECT 'ok';
+  `);
+  assert.equal(result, "ok", `${label}: revoked/stale device binding must be denied`);
+}
+function assertAdminMfaGuard(user, aal, method, shouldPass) {
+  const claims = JSON.stringify({
+    sub: user.id, session_id: user.sessionId, role: "authenticated",
+    aal, amr: method ? [{ method }] : [{ method: "password" }],
+  }).replaceAll("'", "''");
+  const call = shouldPass
+    ? "PERFORM private.tacresq_require_admin_mfa();"
+    : "BEGIN PERFORM private.tacresq_require_admin_mfa(); RAISE EXCEPTION 'unexpected Admin MFA acceptance'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;";
+  const result = psql(`
+    BEGIN;
+    DO $test$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${claims}', true);
+      ${call}
+    END;
+    $test$;
+    ROLLBACK;
+    SELECT 'ok';
+  `);
+  assert.equal(result, "ok", `Admin MFA guard mismatch for aal=${aal}, amr=${method}`);
+}
 function psql(sql, url = dbUrl) {
   return execFileSync("psql", [url, "-X", "-v", "ON_ERROR_STOP=1", "-q", "-t", "-A", "-c", sql], {
     encoding: "utf8",
@@ -373,7 +427,99 @@ try {
   // persisted with the device row, not an arbitrary client-selected value.
   const storedUid = psql(`SELECT device_uid::text FROM public.user_devices WHERE id = '${alphaDeviceId}'::uuid`);
   assert.equal(storedUid, alphaDeviceUid);
+
   console.log("PASS: device UID is generated and persisted by the database");
+
+  // Owner inventory and event history must derive identity from auth.uid and
+  // never accept a client-selected profile/session/event identity.
+  const alphaPage = await rpc(alpha, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 });
+  const bravoPage = await rpc(bravo, "device_security_my_list_devices", { p_limit: 25, p_offset: 0 });
+  assert.equal(alphaPage.status, 200, "owner device inventory should be available");
+  assert.equal(bravoPage.status, 200, "second owner device inventory should be available");
+  assert.ok(alphaPage.data.devices.some((device) => device.device_id === alphaDeviceId));
+  assert.ok(!alphaPage.data.devices.some((device) => device.device_id === bravoDevice));
+  assert.ok(bravoPage.data.devices.some((device) => device.device_id === bravoDevice));
+  const alphaEvents = await rpc(alpha, "device_security_my_list_events", {
+    p_device_id: alphaDeviceId, p_limit: 25, p_offset: 0,
+  });
+  assert.equal(alphaEvents.status, 200);
+  assert.ok(alphaEvents.data.events.length > 0);
+  const foreignEvents = await rpc(bravo, "device_security_my_list_events", {
+    p_device_id: alphaDeviceId, p_limit: 25, p_offset: 0,
+  });
+  assert.equal(foreignEvents.status, 403, "another profile must not read device event history");
+  console.log("PASS: My Devices and device event history enforce owner isolation");
+
+  // Bind a second Auth session, then expire the provider-owned session row.
+  const secondSessionChallenge = await issue(alphaSecondSession, "session_proof", alphaDeviceId);
+  const secondSessionProof = await signedRequest(alphaSecondSession, secondSessionChallenge, alphaPair, alphaPublicKey);
+  assert.equal((await invoke(alphaSecondSession, secondSessionProof.payload)).status, 200);
+  psql(`UPDATE auth.sessions SET not_after = clock_timestamp() - interval '1 second'
+         WHERE id = '${alphaSecondSession.sessionId}'::uuid`);
+  assertBoundDeviceCheckpointRejects(alphaSecondSession, "expired Auth session");
+  console.log("PASS: stale device-bound Auth sessions are rejected by the server checkpoint");
+
+  const invalidReason = await rpc(alpha, "device_security_my_revoke_device", {
+    p_device_id: alphaDeviceId, p_reason: "lost",
+  });
+  assert.equal(invalidReason.status, 400, "self-revocation must reject a reason shorter than 10 characters");
+
+  // Concurrent requests serialize on the device row. One performs the state
+  // transition; the other observes the terminal state and returns idempotently.
+  const concurrentRevocations = await Promise.all([
+    rpc(alpha, "device_security_my_revoke_device", {
+      p_device_id: alphaDeviceId, p_reason: "Owner reported this device lost",
+    }),
+    rpc(alpha, "device_security_my_revoke_device", {
+      p_device_id: alphaDeviceId, p_reason: "Owner reported this device lost",
+    }),
+  ]);
+  assert.ok(concurrentRevocations.every((item) => item.status === 200));
+  assert.equal(concurrentRevocations.filter((item) => item.data.already_revoked === false).length, 1);
+  assert.equal(concurrentRevocations.filter((item) => item.data.already_revoked === true).length, 1);
+  assert.equal(concurrentRevocations[0].data.auth_sessions_terminated, false);
+  const alphaRevocationState = psql(`
+    SELECT
+      d.trust_status = 'revoked'
+      AND ds.revoked_at IS NOT NULL
+      AND EXISTS (SELECT 1 FROM auth.sessions s WHERE s.id = '${alpha.sessionId}'::uuid)
+      AND (SELECT count(*) FROM public.device_security_events e
+        WHERE e.device_id = d.id AND e.event_type = 'device_revoked'
+          AND e.details->>'source' = 'self_service') = 1
+    FROM public.user_devices d
+    JOIN public.device_sessions ds ON ds.device_id = d.id
+    WHERE d.id = '${alphaDeviceId}'::uuid AND ds.auth_session_id = '${alpha.sessionId}'::uuid
+  `);
+  assert.equal(alphaRevocationState, "t", "revocation must be atomic, auditable, idempotent, and leave Auth sessions untouched");
+  assertBoundDeviceCheckpointRejects(alpha, "revoked device binding");
+  const replayedRevocation = await rpc(alpha, "device_security_my_revoke_device", {
+    p_device_id: alphaDeviceId, p_reason: "Owner repeated the revoke request",
+  });
+  assert.equal(replayedRevocation.status, 200);
+  assert.equal(replayedRevocation.data.already_revoked, true, "replayed revocation must be idempotent");
+  console.log("PASS: reason validation, concurrent revocation, replay, Auth-session semantics, and revoked-device denial");
+
+  // Lost-device recovery revokes all of this account's registry bindings but
+  // leaves its Auth session intact and reports emergency access as preserved.
+  const recovery = await rpc(bravo, "device_security_revoke_all_my_devices", {
+    p_reason: "Owner cannot access the previously registered phone",
+  });
+  assert.equal(recovery.status, 200, `lost-device recovery failed: ${JSON.stringify(recovery.data)}`);
+  assert.equal(recovery.data.auth_sessions_terminated, false);
+  assert.equal(recovery.data.emergency_access_preserved, true);
+  assert.ok(recovery.data.revoked_devices >= 1);
+  assert.equal(psql(`SELECT EXISTS(SELECT 1 FROM auth.sessions WHERE id = '${bravo.sessionId}'::uuid)`), "t");
+  assertBoundDeviceCheckpointRejects(bravo, "lost-device recovery");
+  console.log("PASS: lost-device recovery preserves the account Auth session and emergency-access invariant");
+
+  // Exercise the shared Admin MFA helper with synthetic local JWT claims. This
+  // validates the database guard logic, not a hosted Auth factor enrollment.
+  const admin = await createUser("admin-device");
+  psql(`UPDATE public.profiles SET role = 'admin' WHERE auth_user_id = '${admin.id}'::uuid`);
+  assertAdminMfaGuard(admin, "aal1", "totp", false);
+  assertAdminMfaGuard(admin, "aal2", "password", false);
+  assertAdminMfaGuard(admin, "aal2", "totp", true);
+  console.log("PASS: Admin RPC guard requires active Admin, AAL2, and TOTP claim");
 } finally {
   await cleanup();
 }
