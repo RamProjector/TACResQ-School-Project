@@ -34,6 +34,12 @@ internal interface DeviceProofVerifierOperations {
         deviceModel: String?,
         appVersion: String?,
     ): DeviceProofVerification
+    suspend fun issueSessionProofChallenge(accessToken: String, deviceId: String): DeviceProofChallenge
+    override suspend fun verifySessionProof(
+        accessToken: String,
+        challenge: DeviceProofChallenge,
+        signatureDerBase64Url: String,
+    ): DeviceProofVerification
 }
 
 internal class DeviceProofVerifierApi private constructor(
@@ -43,7 +49,7 @@ internal class DeviceProofVerifierApi private constructor(
     override suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge =
         issue(accessToken, DeviceProofPurpose.REGISTRATION, null)
 
-    suspend fun issueSessionProofChallenge(
+    override suspend fun issueSessionProofChallenge(
         accessToken: String,
         deviceId: String,
     ): DeviceProofChallenge {
