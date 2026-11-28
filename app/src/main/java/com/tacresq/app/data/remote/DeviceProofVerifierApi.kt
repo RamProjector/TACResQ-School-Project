@@ -35,7 +35,7 @@ internal interface DeviceProofVerifierOperations {
         appVersion: String?,
     ): DeviceProofVerification
     suspend fun issueSessionProofChallenge(accessToken: String, deviceId: String): DeviceProofChallenge
-    override suspend fun verifySessionProof(
+    suspend fun verifySessionProof(
         accessToken: String,
         challenge: DeviceProofChallenge,
         signatureDerBase64Url: String,
