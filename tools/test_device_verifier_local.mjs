@@ -126,8 +126,8 @@ function assertAdminMfaGuard(user, aal, method, shouldPass) {
     aal, amr: method ? [{ method }] : [{ method: "password" }],
   }).replaceAll("'", "''");
   const call = shouldPass
-    ? "PERFORM private.tacresq_require_admin_mfa();"
-    : "BEGIN PERFORM private.tacresq_require_admin_mfa(); RAISE EXCEPTION 'unexpected Admin MFA acceptance'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;";
+    ? "PERFORM public.device_security_admin_list_events(NULL, 50, 0);"
+    : "BEGIN PERFORM public.device_security_admin_list_events(NULL, 50, 0); RAISE EXCEPTION 'unexpected Admin MFA acceptance'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;";
   const result = psql(`
     BEGIN;
     DO $test$
@@ -524,8 +524,23 @@ try {
   psql(`UPDATE public.profiles SET role = 'admin' WHERE auth_user_id = '${admin.id}'::uuid`);
   assertAdminMfaGuard(admin, "aal1", "totp", false);
   assertAdminMfaGuard(admin, "aal2", "password", false);
+
+  const adminPair = createKeyPair();
+  const adminPublicKey = adminPair.publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const adminRegistrationChallenge = await issue(admin, "registration");
+  const adminRegistrationProof = await signedRequest(admin, adminRegistrationChallenge, adminPair, adminPublicKey);
+  const adminRegistration = await invoke(admin, adminRegistrationProof.payload);
+  assert.equal(adminRegistration.status, 200, "Admin device registration fixture should be verified");
+  const adminDeviceId = adminRegistration.data.device_id;
   assertAdminMfaGuard(admin, "aal2", "totp", true);
-  console.log("PASS: Admin RPC guard requires active Admin, AAL2, and TOTP claim");
+
+  const adminSelfRevocation = await rpc(admin, "device_security_my_revoke_device", {
+    p_device_id: adminDeviceId, p_reason: "Admin reported this device lost",
+  });
+  assert.equal(adminSelfRevocation.status, 200);
+  assert.equal(adminSelfRevocation.data.auth_sessions_terminated, false);
+  assertAdminMfaGuard(admin, "aal2", "totp", false);
+  console.log("PASS: Admin RPC requires AAL2/TOTP and rejects the same bound session after device revocation");
 } finally {
   await cleanup();
 }
