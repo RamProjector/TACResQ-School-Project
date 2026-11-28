@@ -35,6 +35,7 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.tacresq_require_bound_device_session()
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
 AS $function$
 DECLARE
