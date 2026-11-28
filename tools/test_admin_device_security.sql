@@ -37,3 +37,83 @@ BEGIN
   END IF;
 END;
 $admin_device_security_contract$;
+
+
+DO $device_self_service_contract$
+DECLARE definition text;
+BEGIN
+  FOREACH definition IN ARRAY ARRAY[
+    'public.device_security_my_list_devices(integer,integer)',
+    'public.device_security_my_list_events(uuid,integer,integer)',
+    'public.device_security_my_revoke_device(uuid,text)',
+    'public.device_security_revoke_all_my_devices(text)',
+    'public.device_security_admin_list_events(uuid,integer,integer)'
+  ] LOOP
+    IF to_regprocedure(definition) IS NULL THEN
+      RAISE EXCEPTION 'Missing device self-service/event RPC: %', definition;
+    END IF;
+    IF NOT has_function_privilege('authenticated', definition, 'EXECUTE')
+       OR has_function_privilege('anon', definition, 'EXECUTE')
+       OR has_function_privilege('service_role', definition, 'EXECUTE') THEN
+      RAISE EXCEPTION 'Unexpected grants on device RPC: %', definition;
+    END IF;
+  END LOOP;
+
+  SELECT lower(pg_get_functiondef('private.tacresq_require_bound_device_session()'::regprocedure))
+    INTO definition;
+  IF position('public.device_sessions' IN definition)=0
+     OR position('public.user_devices' IN definition)=0
+     OR position('auth.sessions' IN definition)=0
+     OR position('revoked' IN definition)=0
+     OR position('expires_at' IN definition)=0 THEN
+    RAISE EXCEPTION 'Bound-device checkpoint must validate device, binding, and current Auth-session state';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('public.device_security_my_list_devices(integer,integer)'::regprocedure))
+    INTO definition;
+  IF position('p.auth_user_id = auth.uid()' IN definition)=0
+     OR position('p.account_status = ''active''' IN definition)=0
+     OR position('public.user_devices' IN definition)=0
+     OR position('public.device_sessions' IN definition)=0 THEN
+    RAISE EXCEPTION 'My Devices inventory must derive owner from auth.uid and filter by profile';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('public.device_security_my_list_events(uuid,integer,integer)'::regprocedure))
+    INTO definition;
+  IF position('p.auth_user_id = auth.uid()' IN definition)=0
+     OR position('d.profile_id = v_profile_id' IN definition)=0 THEN
+    RAISE EXCEPTION 'My Devices event history must enforce device ownership';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('public.device_security_my_revoke_device(uuid,text)'::regprocedure))
+    INTO definition;
+  IF position('char_length(btrim(p_reason)) not between 10 and 500' IN definition)=0
+     OR position('public.device_sessions' IN definition)=0
+     OR position('public.device_security_events' IN definition)=0
+     OR position('auth_sessions_terminated' IN definition)=0 THEN
+    RAISE EXCEPTION 'Self-revocation must validate reason, revoke bindings, and audit without claiming Auth termination';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('public.device_security_revoke_all_my_devices(text)'::regprocedure))
+    INTO definition;
+  IF position('lost_device_recovery' IN definition)=0
+     OR position('emergency_access_preserved' IN definition)=0
+     OR position('auth_sessions_terminated' IN definition)=0 THEN
+    RAISE EXCEPTION 'Lost-device recovery must be auditable, preserve emergency access, and state Auth-session semantics';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('public.device_security_admin_list_events(uuid,integer,integer)'::regprocedure))
+    INTO definition;
+  IF position('tacresq_require_admin_mfa' IN definition)=0
+     OR position('tacresq_require_bound_device_session' IN definition)=0
+     OR position('public.device_security_events' IN definition)=0 THEN
+    RAISE EXCEPTION 'Admin event history must enforce AAL2/TOTP and bound-session authorization';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('public.api_admin_revoke_device_binding(uuid,text)'::regprocedure))
+    INTO definition;
+  IF position('tacresq_require_bound_device_session' IN definition)=0 THEN
+    RAISE EXCEPTION 'Admin revocation must reject revoked/stale device-bound Admin sessions';
+  END IF;
+END;
+$device_self_service_contract$;
