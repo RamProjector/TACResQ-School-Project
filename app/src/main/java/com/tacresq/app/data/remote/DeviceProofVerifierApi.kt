@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
  */
 internal interface DeviceProofVerifierOperations {
     suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge
-    override suspend fun verifyRegistration(
+    suspend fun verifyRegistration(
         accessToken: String,
         challenge: DeviceProofChallenge,
         signatureDerBase64Url: String,
@@ -36,7 +36,7 @@ internal interface DeviceProofVerifierOperations {
     ): DeviceProofVerification
 }
 
-class DeviceProofVerifierApi private constructor(
+internal class DeviceProofVerifierApi private constructor(
     private val wire: DeviceProofVerifierWire,
     private val publishableKey: String,
 ) : DeviceProofVerifierOperations {
