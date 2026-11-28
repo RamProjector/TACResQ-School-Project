@@ -83,7 +83,7 @@ class DeviceRegistrationCoordinatorTest {
     fun invalidatedOrBrokenKeyDoesNotTriggerAutomaticDeletionOrReplacement() = runBlocking {
         val keys = FakeKeys().apply { failSigning = true }
         val verifier = FakeVerifier(challenge)
-        val coordinator = DeviceRegistrationCoordinator(keys, verifier, enabled = true)
+        val coordinator = DeviceRegistrationCoordinator(keys, verifier, { keys.deleteForRecovery() }, enabled = true)
 
         assertFailsWith<DeviceProofKeyInvalidatedException> {
             coordinator.register(accessToken, "Phone", "Model", "1.0")
