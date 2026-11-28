@@ -6,6 +6,7 @@ client = (root / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text
 styles = (root / "backend/web/src/components/AdminDeviceSecurity.css").read_text()
 console = (root / "backend/web/src/pages/AdminConsole.tsx").read_text()
 supabase = (root / "backend/web/src/lib/supabase.ts").read_text()
+browser = (root / "tools/test_admin_portal_browser.py").read_text()
 
 for token in ("tacresq_require_admin_mfa", "api_admin_list_device_security", "api_admin_revoke_device_binding",
               "device_security_events", "revoked_session_bindings", "auth_sessions_terminated"):
@@ -19,4 +20,6 @@ for token in ("getAdminDeviceSecurityPage", "revokeAdminDeviceBinding", "reason.
 assert "grid-template-columns:1fr" in styles
 assert "AdminDeviceSecurity" in console
 assert "api_admin_list_device_security" in supabase and "api_admin_revoke_device_binding" in supabase
+assert "/rest/v1/rpc/api_admin_list_device_security" in browser
+assert "Device security" in browser and "No device records match this filter." in browser
 print("Admin device-security UI and RPC source contracts passed.")

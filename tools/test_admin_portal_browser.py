@@ -223,6 +223,16 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             })
             return
 
+        if "/rest/v1/rpc/api_admin_list_device_security" in url:
+            fulfill_json(route, {
+                "devices": [],
+                "total_count": 0,
+                "observed_at": datetime.now().astimezone().isoformat(),
+                "source": "device_registry",
+                "session_semantics": "Associated session counts are registry records only; they do not prove active Auth sessions and this reader does not terminate Supabase Auth sessions.",
+            })
+            return
+
         if "/rest/v1/rpc/api_admin_list_investigation_events" in url:
             fulfill_json(route, {
                 "contract_version": "session_trace_v1",
@@ -469,6 +479,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     # transparent when a workflow is guidance-only rather than live-connected.
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security").click()
     expect(page.get_by_role("heading", name="Security overview")).to_be_visible()
+    expect(page.get_by_role("heading", name="Device security")).to_be_visible()
+    expect(page.get_by_text("No device records match this filter.")).to_be_visible(timeout=10000)
     expect(page.get_by_role("heading", name="Recent authentication and device-security events")).to_be_visible()
     expect(page.get_by_role("heading", name="Admin access review")).to_be_visible()
     expect(page.get_by_text("Elevated (AAL2)")).to_be_visible(timeout=10000)
