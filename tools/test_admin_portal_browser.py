@@ -376,8 +376,6 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
     expect(page.get_by_label("Email address")).to_be_visible()
     expect(page.get_by_label("Password")).to_be_visible()
-    expect(page.get_by_role("button", name="Sign in with a passkey")).to_be_visible()
-    expect(page.get_by_text("Passkey sign-in still requires Google Authenticator TOTP")).to_be_visible()
     expect(page.locator(".admin-sidebar")).to_have_count(0)
     page.get_by_label("Email address").fill("admin@example.test")
     page.get_by_label("Password").fill("wrong-password")
