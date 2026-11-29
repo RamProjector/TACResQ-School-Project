@@ -42,6 +42,9 @@ assert "Device security" in browser and "Test Android Device" in browser
 assert "Verification history could not be loaded" in browser and "Retry history" in browser
 assert "No verification or security events are recorded for this device." in browser
 assert "Device inventory could not be loaded" in browser
+assert "api_admin_revoke_device_binding" in browser
+assert "Approved device ownership recovery" in browser
+assert "Admin device revocation requires a reason" in browser
 # Inventory and event-history requests can overlap when filters change, the
 # Admin switches devices, or a protected page is closed. Older responses must
 # never overwrite the latest visible query/device state.
