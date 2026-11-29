@@ -285,7 +285,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                 actionError = null
                                 selected = null
                                 refresh()
-                            }.onFailure { actionError = "Device revocation could not be confirmed. Close this dialog and refresh the inventory before retrying." }
+                            }.onFailure { actionError = "Device revocation could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." }
                             busy = false
                         }
                     },
@@ -322,7 +322,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                 actionError = null
                                 recoveryOpen = false
                                 refresh()
-                            }.onFailure { actionError = "Lost-device recovery could not be confirmed. Close this dialog and refresh the inventory before retrying." }
+                            }.onFailure { actionError = "Lost-device recovery could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." }
                             busy = false
                         }
                     },
