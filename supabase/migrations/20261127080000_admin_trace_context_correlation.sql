@@ -483,7 +483,7 @@ BEGIN
     SELECT
       'api-operation:' || o.id::text,
       'api_operation_logs',
-      'operations',
+      CASE WHEN o.provider = 'laravel_auth' THEN 'authentication' ELSE 'operations' END,
       o.operation,
       o.created_at,
       actor.id,
