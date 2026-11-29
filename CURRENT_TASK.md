@@ -2429,3 +2429,14 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - Exact implementation source commit `8a1cbb05a9f823834e06867cd961c393254eef0e` passed TACResQ CI, full local Supabase verifier integration, clean PostgreSQL replay, Laravel/dashboard integration, RPC grant contract, TACResQ Security/CodeQL, QA, Frontend Review, and read-only profile verification. Android JVM tests, Lint, instrumentation-test compilation, demo/Supabase debug builds, and release APK build passed.
 - Release-signature verification was skipped because signing credentials are not configured. Physical-device/emulator execution, hosted transaction-pooler identity/TLS, manual Admin UI acceptance, and independent human security/maintainer review remain pending.
 - No production migration, Auth setting, verifier Edge Function, database credential, Render configuration, deployment, or production data was changed. PR #370 remains open and unmerged pending external acceptance and owner approval.
+
+
+## 2026-11-29 — Admin device-security request-race correction
+
+- **Branch:** `docs/admin-ips-ui-master-plan`, existing PR #370 only.
+- **Finding:** Admin device inventory and event-history RPCs could complete out of order after search/filter/page changes, device switching, or closing the history view. Older results could replace the current view and stale requests could clear a newer request's loading state.
+- **Implementation:** Added inventory and event-history generation guards, invalidated inventory reads on effect cleanup/unmount, invalidated event-history reads on device change/close, and constrained history pagination to the current request generation and expected offset.
+- **Regression test:** Extended `tools/test_admin_device_security_contract.py` with source-contract assertions for the stale-response guards and invalidation paths.
+- **Commits:** `1d4008c065789956ada42d00519deb9e006ade9d` (Admin UI); `41d691ebdf3402a6e01e0e213b97b8a21021f614` (regression contract).
+- **Validation:** File writes were confirmed by GitHub. The exact-head CI and browser tests have not yet been checked for the new head; do not claim them passed until verified. No local test/build was executed in this chat.
+- **Safety:** No database/RPC changes, production Supabase/Render changes, deployment, or merge. Device registration remains disabled by default; requester SOS and emergency dispatch remain independent of device attestation.
