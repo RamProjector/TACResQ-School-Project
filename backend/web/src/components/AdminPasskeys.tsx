@@ -166,7 +166,7 @@ export default function AdminPasskeys() {
   async function confirmRemove(factor: WebAuthnFactor) {
     if (registering || busyId || pendingRemovalId !== factor.id) return;
     const code = totpCode.trim();
-    if (!/^\\d{6}$/.test(code)) {
+    if (!/^\d{6}$/.test(code)) {
       setError("Enter the current six-digit Google Authenticator code to remove this factor.");
       return;
     }
@@ -227,7 +227,7 @@ export default function AdminPasskeys() {
                 <div className="admin-passkeys__remove-confirm">
                   <label htmlFor={`admin-webauthn-totp-${item.id}`}>Google Authenticator code</label>
                   <div className="admin-passkeys__remove-confirm-row">
-                    <input id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="6-digit code" />
+                    <input id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" />
                     <button type="button" className="admin-settings-save" onClick={() => { void confirmRemove(item); }} disabled={busyId === item.id || totpCode.length !== 6}>{busyId === item.id ? "Verifying…" : "Confirm removal"}</button>
                     <button type="button" className="admin-filter-reset" onClick={() => { setPendingRemovalId(null); setTotpCode(""); }} disabled={busyId === item.id}>Cancel</button>
                   </div>
