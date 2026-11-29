@@ -197,6 +197,14 @@ internal class PlayIntegrityVerificationCoordinator(
     private val tokenProvider: PlayIntegrityTokenProvider,
     private val verifier: PlayIntegrityVerifierOperations,
 ) {
+    companion object {
+        fun create(context: Context, cloudProjectNumber: Long): PlayIntegrityVerificationCoordinator =
+            PlayIntegrityVerificationCoordinator(
+                tokenProvider = PlayIntegrityTokenProvider(context, cloudProjectNumber),
+                verifier = PlayIntegrityVerifierApi.create(),
+            )
+    }
+
     suspend fun verifyCurrentDevice(
         accessToken: String,
         deviceId: String,
