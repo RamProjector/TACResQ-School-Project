@@ -266,12 +266,20 @@ Deno.serve(async (request: Request) => {
         authSessionId: auth.authSessionId,
         deviceUid: context.device_uid,
       });
-      const verdict = await verifyPlayIntegrityToken({
-        integrityToken: payload.integrityToken,
-        expectedPackageName: PLAY_INTEGRITY_PACKAGE_NAME,
-        expectedRequestHash: requestHash,
-        serviceAccountJson: playIntegrityServiceAccount,
-      });
+      let verdict;
+      try {
+        verdict = await verifyPlayIntegrityToken({
+          integrityToken: payload.integrityToken,
+          expectedPackageName: PLAY_INTEGRITY_PACKAGE_NAME,
+          expectedRequestHash: requestHash,
+          serviceAccountJson: playIntegrityServiceAccount,
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === "Play Integrity token does not match the active challenge") {
+          return json({ error: "Play Integrity token is invalid or stale" }, 400);
+        }
+        throw error;
+      }
       const result = await completeIntegrityCheck(
         auth.authUserId,
         auth.authSessionId,
