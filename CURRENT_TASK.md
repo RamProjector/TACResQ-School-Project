@@ -2662,3 +2662,18 @@ Release-signature verification was skipped because signing credentials were not 
 
 - Closed a concrete Admin Device Security acceptance gap: account roles were present in the validated RPC record but were not visible in the device inventory card. The Admin card now shows the account role beside the account name/email.
 - Added a source-contract assertion and a Chromium Admin portal browser assertion for the visible role label. No new privileged fields or RPC permissions were introduced.
+
+
+## 2026-11-29 — Admin browser passkey credential management
+
+- **Objective:** Continue the WebAuthn/passkey portion of the device-security plan without weakening the existing Admin MFA boundary.
+- **Implementation in PR #370 / docs/admin-ips-ui-master-plan:**
+  - Added AdminPasskeys.tsx and responsive CSS for owner-scoped passkey registration, inventory, rename, and removal.
+  - Enabled the documented experimental Supabase JS passkey API and mounted the manager in the Admin Security workspace.
+  - Added secure-context/WebAuthn capability checks, 120-character friendly-name validation, confirmation before deletion, safe error mapping, and explicit copy that passkeys do not replace Google Authenticator TOTP.
+  - Added source-contract assertions for the lifecycle APIs, no secret-key Admin API use, and continued TOTP/AAL2 enforcement.
+- **Research boundary:** Supabase's current passkey APIs are experimental and describe passwordless sign-in credentials. The stable MFA guide does not establish this API as an Admin second factor. This implementation is therefore passkey credential management only, not phishing-resistant step-up or device-registry binding.
+- **Commits:** 6f8e16892bdda0ea6bd55ecfd8c7b483e582c846 (component), 62ddfb90dfd4f0b97b7721601a7a936408e8a0c3 (styles), 4a9ddaa38f3e3db27c2ab2160ccad844dd604972 (client opt-in), ea8537e3f77ab473ef6a01715a6b0f791b0a564a (Admin integration), and 35bed5fcf7802a1068e095f8030dd15a90660a50 (source contract).
+- **Validation:** GitHub accepted all source commits. Exact-head CI/build/browser validation has not yet been checked after this slice; no local test or build pass is claimed.
+- **Safety:** Existing TOTP/AAL2 requirements are unchanged. No production Supabase Auth configuration, RP settings, secrets, device registry, Render configuration, production data, SOS/dispatch workflow, or deployment was changed. Passkey enrollment may fail until the owner enables the feature and configures the relying party.
+- **Next:** Validate the exact PR head and fix any CI/build/browser failures. Then investigate a separately reviewed WebAuthn step-up design that integrates with TACResQ's trusted device/session policy rather than misrepresenting Supabase's experimental passwordless credential API as MFA.
