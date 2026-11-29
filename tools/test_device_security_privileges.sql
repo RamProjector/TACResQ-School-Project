@@ -359,6 +359,13 @@ BEGIN
     RAISE EXCEPTION 'WebAuthn step-up authorization helper must remain private to trusted SECURITY DEFINER wrappers';
   END IF;
 
+  IF has_function_privilege('authenticated', 'private.api_admin_set_account_status_webauthn_internal(bigint,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.api_admin_set_account_status_webauthn_internal(bigint,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Preserved private account/device mutation implementations must not be directly callable by clients';
+  END IF;
+
   IF NOT has_function_privilege('authenticated', 'public.api_admin_revoke_device_binding(uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated Admin device-revocation wrapper must remain callable through its WebAuthn-enforcing guard';
   END IF;
