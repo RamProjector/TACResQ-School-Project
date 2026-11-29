@@ -108,3 +108,19 @@ Before enabling any new collector:
 - `supabase/migrations/20261122050811_api_operation_audit_and_fk_indexes.sql`
 
 This is a source-code review, not verification of the live Supabase project's Auth log configuration or retention settings.
+
+
+## 2026-11-29 — Live Supabase Auth audit-source verification
+
+A read-only check of the connected `TACResQ-School-Project` Supabase project established the following:
+
+- The project is active and healthy in `ap-southeast-1`.
+- The provider-owned `auth.audit_log_entries` table exists but currently contains **zero rows**.
+- The Supabase unified log stream exposes an `auth_audit_logs` source. A last-24-hour aggregate returned two events: one `token_refreshed` and one `token_revoked`, both timestamped 2026-11-28 11:34:33 UTC. No user IDs, email addresses, IP addresses, or user-agent values were retrieved for this check.
+- These external log-stream records are distinct from rows persisted in `auth.audit_log_entries`. The existing Admin investigation SQL adapter reads the Postgres table; it therefore does not currently ingest the two external-stream records.
+
+Supabase documents that Auth audit events are available in external log storage, while Postgres persistence is an optional setting controlled under Authentication → Audit Logs. See the [Supabase Auth Audit Logs documentation](https://supabase.com/docs/guides/auth/audit-logs).
+
+**Disposition:** the project has an external Auth audit log source, but Postgres-backed Auth event persistence is not demonstrated by the current database state. Do not claim the Admin investigation feed provides complete Supabase Auth history. The database-persistence toggle, retention, and event coverage must be verified in the project dashboard. This check did not change that setting, create a log drain, deploy a collector, or alter production schema/data.
+
+**Next implementation gate:** after owner approval of an ingestion destination and retention policy, choose either (a) enable the supported Postgres audit-log storage option and verify new rows arrive, or (b) configure an approved log drain/collector. Then add a bounded, source-preserving reader that correlates only provider-authoritative user/event/request identifiers and excludes unnecessary IP/user-agent/payload data. Do not attempt to query the external log stream from application code using ChatGPT-only connector credentials.
