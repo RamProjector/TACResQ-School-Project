@@ -307,4 +307,12 @@ assert "auth.admin.passkey" not in passkeys, "browser passkey management must no
 assert "experimental: { passkey: true }" in supabase, "Supabase experimental passkey APIs must be explicitly opted into"
 assert "AdminPasskeys" in console
 assert ".admin-passkeys__item" in passkeys_css and "@media(max-width:640px)" in passkeys_css
+for token in (
+    'name="Browser passkeys"',
+    'page.locator(".admin-passkeys")',
+    'Google Authenticator TOTP',
+    'Add a passkey',
+    "Admin Security renders optional passkey management without replacing TOTP/AAL2",
+):
+    assert token in browser, f"missing Chromium passkey-management assertion: {token}"
 print("Admin passkey lifecycle and TOTP-preservation source contracts passed.")
