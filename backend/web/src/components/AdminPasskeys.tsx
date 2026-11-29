@@ -245,7 +245,7 @@ export default function AdminPasskeys() {
           <button className="admin-settings-save" type="button" onClick={() => { void register(); }} disabled={registering || loading || Boolean(busyId) || !webAuthnAvailable()}><Plus size={15} /> {registering ? "Registering…" : "Register passkey"}</button>
         </div>
       </div>
-      <p className="admin-panel__footnote">Supabase Auth WebAuthn MFA is experimental. The project owner must enable WebAuthn factor enrollment and verification and configure the relying-party ID and allowed HTTPS origins to match this portal. This code derives the RP ID from the current hostname and sends the current origin. No hosted Auth configuration is changed here.</p>
+      <p className="admin-panel__footnote">Supabase Auth WebAuthn MFA is experimental. The project owner must enable WebAuthn factor enrollment and verification and configure the relying-party ID and allowed HTTPS origins to match this portal. The frontend may set VITE_TACRESQ_WEBAUTHN_RP_ID to override the current hostname; the current origin is sent to Auth. No hosted Auth configuration is changed here.</p>
     </section>
   );
 }
