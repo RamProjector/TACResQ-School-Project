@@ -15,7 +15,8 @@ assert "char_length(btrim(p_reason)) NOT BETWEEN 10 AND 500" in migration
 assert "REVOKE ALL" in migration and "FROM PUBLIC, anon;" in migration
 assert "REVOKE EXECUTE" in migration and "FROM service_role;" in migration
 for token in ("getAdminDeviceSecurityPage", "revokeAdminDeviceBinding", "reason.trim().length < 10",
-              "Existing Supabase Auth sessions were not terminated", "aria-modal=\"true\""):
+              "Existing Supabase Auth sessions were not terminated", "aria-modal=\"true\"",
+              "device.account_role.replaceAll(\"_\", \" \")", "Account role:"):
     assert token in client, f"missing Admin device UI contract: {token}"
 assert "grid-template-columns:1fr" in styles
 assert "AdminDeviceSecurity" in console
