@@ -265,6 +265,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             reason = str(params.get("p_reason", "")).strip()
             if (
                 params.get("p_device_id") != managed_device["device_id"]
+                or reason != "Approved device ownership recovery"
                 or len(reason) < 10 or len(reason) > 500
                 or managed_device["trust_status"] == "revoked"
             ):
