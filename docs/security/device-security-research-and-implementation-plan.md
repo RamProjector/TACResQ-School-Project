@@ -288,6 +288,16 @@ This is a deliberately conservative first rollout. If later threat modeling iden
 
 **Scope decision:** keep this verifier as an isolated, unused registration/session-proof service until the above gates pass. Do not add device-proof parameters to emergency/dispatch RPCs or turn device recognition into an SOS prerequisite.
 
+### 2026-11-29 implementation status update
+
+The original gate list above is a historical planning checkpoint. The following repository work has since landed on PR #370:
+
+- **Implemented in repository:** Android Keystore P-256 key manager and proof transport; user-facing My Devices inventory/history/self-revocation/lost-device recovery; Admin device inventory/history/reason-required device-binding revocation; security-event correlation and audit; Play Integrity Standard verifier slice; and WebAuthn MFA step-up for high-risk Admin role changes, account suspension/reactivation, and device-binding revocation.
+- **Not the same as provider-session termination:** Admin device revocation invalidates TACResQ device-session bindings. It does not claim to revoke every Supabase Auth session on that user's account. A separate Auth-session termination/revocation workflow remains subject to its own reviewed policy.
+- **Still outstanding:** browser enrollment into TACResQ's private device registry and browser device/session lifecycle binding; wiring Android proof/Play Integrity into an approved end-user/device-registration flow; provider-side WebAuthn MFA enablement and real platform-authenticator/hardware-key ceremony testing; hosted transaction-pooler identity/TLS validation and dedicated verifier credential provisioning; physical Android instrumentation execution; trusted per-IP rate limiting; independent security review; manual Admin acceptance; and explicit deployment approval.
+- **Policy remains dormant:** no device proof is required for requester SOS, emergency location submission, chat, responder claim, or dispatcher assignment. WebAuthn MFA is an additional Admin step-up and does not replace TOTP/AAL2. No hosted migration, Auth configuration, secret, role password, Edge Function, Render setting, or production data was changed.
+
+The implementation status is deliberately split: repository code and local test coverage may be complete for a slice while hosted configuration, physical-device evidence, human review, and activation remain pending.
 
 ## 14. Cryptographic runtime feasibility (repository-only review)
 
