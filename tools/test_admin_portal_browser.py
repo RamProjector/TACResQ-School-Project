@@ -67,6 +67,14 @@ def fixture_session(aal: str = "aal1") -> dict[str, Any]:
                 "status": "verified",
                 "created_at": "2026-01-01T00:00:00.000Z",
                 "updated_at": "2026-01-01T00:00:00.000Z",
+            }, {
+                "id": "browser-test-webauthn-factor",
+                "friendly_name": "Browser test passkey",
+                "factor_type": "webauthn",
+                "status": "verified",
+                "created_at": "2026-02-01T00:00:00.000Z",
+                "updated_at": "2026-02-01T00:00:00.000Z",
+                "last_challenged_at": "2026-02-01T00:00:00.000Z",
             }],
             "created_at": "2026-01-01T00:00:00.000Z",
         },
@@ -546,7 +554,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     passkey_panel = page.locator(".admin-passkeys")
     expect(passkey_panel).to_contain_text("Google Authenticator TOTP")
     expect(passkey_panel.get_by_role("button", name="Register passkey")).to_be_visible()
-    completed.append("Admin Security renders WebAuthn MFA step-up without replacing TOTP/AAL2")
+    expect(passkey_panel.get_by_text("Browser test passkey")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    passkey_panel.get_by_role("button", name="Remove WebAuthn factor Browser test passkey").click()
+    expect(passkey_panel.get_by_label("Google Authenticator code")).to_be_visible()
+    expect(passkey_panel.get_by_role("button", name="Confirm removal")).to_be_disabled()
+    passkey_panel.get_by_role("button", name="Cancel").click()
+    completed.append("Admin Security renders WebAuthn MFA and requires fresh TOTP to remove a lost passkey")
     expect(page.get_by_role("heading", name="Device security")).to_be_visible()
     device_panel = page.locator(".admin-device-security")
     expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
