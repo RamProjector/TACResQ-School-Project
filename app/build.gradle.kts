@@ -115,7 +115,7 @@ dependencies {
     add("implementation", "com.squareup.retrofit2:converter-gson:3.0.0")
     add("implementation", "com.squareup.okhttp3:logging-interceptor:5.5.1")
 
-    add("implementation", "com.google.android.gms:play-services-location:21.4.0")
+    add("implementation", "com.google.android.gms:play-services-location:21.4.0")\n    add("implementation", "com.google.android.play:integrity:1.6.0")
     // Firebase project configuration is supplied per environment; no credentials are committed.
     add("implementation", "com.google.firebase:firebase-messaging:26.0.1")
     // Open-source vector renderer; OpenFreeMap supplies the Liberty style without an API key.
