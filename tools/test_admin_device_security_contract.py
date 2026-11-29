@@ -198,4 +198,10 @@ assert "else if (historyError != null)" in android_ui
 assert "Text(\"Retry device inventory\")" in android_ui
 assert "Text(\"Retry history\")" in android_ui
 assert "if (devices.isNotEmpty() || error != null)" in android_ui
+assert ".message" not in android_ui
+assert "Your device inventory could not be loaded. Check your connection and retry." in android_ui
+assert "Device history could not be loaded. Check your connection and retry." in android_ui
+assert "Device revocation could not be confirmed. Refresh the inventory before retrying." in android_ui
+assert "Lost-device recovery could not be confirmed. Refresh your inventory before retrying." not in android_ui
+assert "Lost-device recovery could not be confirmed. Refresh the inventory before retrying." in android_ui
 assert "onFailure { historyError = it.message ?: \"Device history is unavailable.\" }" in android_ui
