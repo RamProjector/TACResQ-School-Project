@@ -100,7 +100,7 @@ GRANT EXECUTE ON FUNCTION public.device_security_revoke_all_my_devices(text)
   TO authenticated;
 
 COMMENT ON FUNCTION private.tacresq_require_recent_authentication() IS
-  'Requires a verified JWT auth_time using the provider-owned auth.sessions.created_at for the JWT-bound session, within five minutes (with 30 seconds of clock skew), for destructive device self-service actions.';
+  'Requires the JWT-bound provider Auth session to have been created within five minutes (with 30 seconds of clock skew) for destructive device self-service actions.';
 COMMENT ON FUNCTION public.device_security_my_revoke_device(uuid, text) IS
   'Owner-only device revocation with a five-minute recent-authentication requirement; preserves the underlying ownership, audit, and session-binding checks.';
 COMMENT ON FUNCTION public.device_security_revoke_all_my_devices(text) IS
