@@ -545,6 +545,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Device security")).to_be_visible()
     device_panel = page.locator(".admin-device-security")
     expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
+    expect(device_panel.get_by_text("Account role: requester")).to_be_visible()
     expect(device_panel.locator(".admin-device-security__footnote")).to_be_visible()
 
     # A failed history request must not be rendered as an empty successful history.
