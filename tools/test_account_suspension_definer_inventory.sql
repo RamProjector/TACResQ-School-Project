@@ -200,6 +200,21 @@ BEGIN
     RAISE EXCEPTION 'Admin device-security RPCs must be pinned SECURITY DEFINER functions guarded by Admin MFA';
   END IF;
 
+  -- The three highest-risk Admin mutations must be protected by the
+  -- fresh WebAuthn step-up wrapper while the helper itself stays private.
+  IF EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_proc AS p
+     WHERE p.oid IN (
+       to_regprocedure('public.api_admin_set_user_role(bigint,text,text)'),
+       to_regprocedure('public.api_admin_set_account_status(bigint,text,text,text)'),
+       to_regprocedure('public.api_admin_revoke_device_binding(uuid,text)')
+     )
+       AND p.prosrc NOT LIKE '%private.tacresq_require_recent_admin_webauthn_step_up()%'
+  ) THEN
+    RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
+  END IF;
+
   IF cardinality(expected_signatures) <> 32 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain exactly 32 callable definer signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
