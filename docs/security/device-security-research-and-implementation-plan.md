@@ -884,3 +884,6 @@ Android device revocation and lost-device recovery now render their unconfirmed-
 ## 2026-11-29 — Independent device and event pagination failure states
 
 My Devices now tracks device-page and event-history pagination failures independently from the initial inventory/history read errors. Each retry clears only its own error, and a successful retry removes that error without leaving stale failure copy visible. The source contract asserts the account-keyed states and their local rendering. Commits: `620c762afedf401b2e2de297cd8cf4d002dad57a` and `b34fe763cc2e379864135733d9554e90fa7fef4f`. Exact-head CI remains pending.
+## 2026-11-29 — Pagination contract syntax correction
+
+The first CI run for the new independent pagination-state assertions failed before executing the device-security contract because the generated Python string literals escaped embedded Kotlin quotes incorrectly. The assertions were rewritten with single-quoted Python literals. This was a test-harness syntax failure, not an Android compilation failure. Fix commit: `fc695587ddcb2ed0a73ef96ea665682cf3e60053`. Re-run exact-head CI before claiming validation.
