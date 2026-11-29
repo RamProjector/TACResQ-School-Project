@@ -2575,3 +2575,11 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `31f44c43d04073cb8f8cefe31e69da746b648058`, `6940b871570048f8c5600841c4c7b55a6cf432e1`, `897ef50cfdadfb76068b3ec08b3066cb81cb0a8d`, and `201ac3b5728696f161bef4961d07eae320554ade`.
 - **Validation:** Source fetch confirmed the UI and contract updates. Exact-head CI remains pending; no local Android build/test execution is claimed.
 - **Safety:** No RPC semantics, authentication, device trust policy, production database, Auth session, SOS/dispatch flow, or deployment was changed.
+## 2026-11-29 — Keep revocation and recovery failures visible in their dialogs
+
+- **Finding:** Device revocation and lost-device recovery failures were stored in the page-level error state behind an open modal. The user could miss the outcome message while the confirmation dialog remained in front.
+- **Implementation:** Added account-keyed action error state rendered inside both confirmation dialogs. Failures now explain that the result could not be confirmed and direct the user to close the dialog and refresh before retrying; errors clear when a new action begins, succeeds, or is dismissed.
+- **Regression coverage:** Extended the device-security source contract to require the account-keyed action-error state, both in-dialog render locations, and the unconfirmed-outcome copy.
+- **Commits:** `a2de52883e9f22ae33b305555965f8427204154c` (Android UI); `8cd65be5cea1ed40b81d6167a213d8d8234954d8` (regression contract).
+- **Validation:** GitHub source updates accepted; exact-head CI pending. No local Android build/test execution is claimed.
+- **Safety:** No RPC, auth/session, device trust, emergency workflow, production database, or deployment behavior changed.
