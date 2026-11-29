@@ -263,7 +263,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             title = { Text("Revoke ${selected!!.deviceName}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This revokes the device registration and its registry session bindings. It does not terminate Supabase Auth sessions.")
+                    Text("This revokes the device registration and its registry session bindings. Sign in again within the last five minutes before confirming. It does not terminate Supabase Auth sessions.")
                     actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedTextField(
                         value = reason,
@@ -301,7 +301,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             title = { Text("Lost-device recovery") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Use this from a device you currently control after signing in to your account. All registered devices and their registry bindings will be revoked. Your account remains signed in; requester SOS and emergency access remain available.")
+                    Text("Use this from a device you currently control after signing in again within the last five minutes. All registered devices and their registry bindings will be revoked. Your account remains signed in; requester SOS and emergency access remain available.")
                     actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedTextField(
                         value = recoveryReason,
