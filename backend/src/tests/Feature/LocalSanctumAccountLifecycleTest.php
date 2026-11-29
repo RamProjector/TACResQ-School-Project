@@ -94,6 +94,38 @@ class LocalSanctumAccountLifecycleTest extends TestCase
             ]);
     }
 
+    public function test_suspended_local_account_access_denial_emits_metadata_only_auth_event(): void
+    {
+        $user = $this->createLocalUser();
+        $token = $user->createToken('suspended-access-audit')->plainTextToken;
+        DB::table('users')->where('id', $user->id)->update([
+            'is_suspended' => true,
+            'suspended_at' => now(),
+            'suspension_reason' => 'Synthetic audit test suspension',
+        ]);
+
+        $this->withToken($token)->getJson('/api/me')->assertForbidden();
+
+        Http::assertSent(function ($request): bool {
+            $payload = $request->data();
+
+            return $request->method() === 'POST'
+                && $request->url() === 'https://tacresq-audit.example.test/rest/v1/api_operation_logs'
+                && ($payload['provider'] ?? null) === 'laravel_auth'
+                && ($payload['operation'] ?? null) === 'auth.suspended_account_access'
+                && ($payload['source'] ?? null) === 'render_api'
+                && ($payload['outcome'] ?? null) === 'rejected'
+                && ($payload['http_status'] ?? null) === 403
+                && ($payload['actor_auth_user_id'] ?? null) === null
+                && ($payload['auth_session_id'] ?? null) === null
+                && !array_key_exists('email', $payload)
+                && !array_key_exists('password', $payload)
+                && !array_key_exists('access_token', $payload)
+                && !array_key_exists('user_id', $payload);
+        });
+        Http::assertSentCount(1);
+    }
+
     public function test_existing_local_accounts_remain_active_by_default(): void
     {
         $user = $this->createLocalUser();
