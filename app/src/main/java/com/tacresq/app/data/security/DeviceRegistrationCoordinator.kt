@@ -79,7 +79,15 @@ internal class DeviceRegistrationCoordinator(
         val message = DeviceProofMessage.build(challenge, sessionId)
         val signature = keyStore.sign(message)
         val signatureBase64Url = Base64.getUrlEncoder().withoutPadding().encodeToString(signature)
-        return verifier.verifySessionProof(accessToken, challenge, signatureBase64Url)
+        val result = verifier.verifySessionProof(accessToken, challenge, signatureBase64Url)
+        check(
+            result.deviceId.equals(deviceId, ignoreCase = true)
+                && result.deviceUid.equals(challenge.deviceUid, ignoreCase = true)
+                && result.trustStatus == "active"
+        ) {
+            "Device verifier returned a mismatched session binding."
+        }
+        return result
     }
 
     private fun sessionIdFromAccessToken(accessToken: String): String {
