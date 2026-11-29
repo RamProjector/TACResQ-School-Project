@@ -307,7 +307,14 @@ assert "auth.admin.passkey" not in passkeys, "browser passkey management must no
 assert "experimental: { passkey: true }" in supabase, "Supabase experimental passkey APIs must be explicitly opted into"
 assert "AdminPasskeys" in console
 assert ".admin-passkeys__item" in passkeys_css and "@media(max-width:640px)" in passkeys_css
+login = (root / "backend/web/src/pages/Home.tsx").read_text()
+login_css = (root / "backend/web/src/index.css").read_text()
+assert "auth.signInWithPasskey()" in login
+assert "Passkey sign-in still requires Google Authenticator TOTP" in login
+assert ".login-passkey-button" in login_css and ".login-passkey-note" in login_css
 for token in (
+    'Sign in with a passkey',
+    "Passkey sign-in still requires Google Authenticator TOTP",
     'name="Browser passkeys"',
     'page.locator(".admin-passkeys")',
     'Google Authenticator TOTP',
