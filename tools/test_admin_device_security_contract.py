@@ -77,6 +77,21 @@ assert "api_update_my_incident" not in self_service
 assert "api_claim_incident" not in self_service
 assert "api_set_incident_claimable" not in self_service
 assert "api_create_incident_v4" not in self_service and "emergency_access_preserved" in self_service
+# The verifier must validate the database-returned challenge context before
+# dereferencing it or constructing a signed message. Unknown/malformed
+# context is a bounded client rejection, not an unhandled 500.
+verifier_edge = (root / "supabase/functions/tacresq-device-verifier/index.ts").read_text()
+for token in (
+    "function isChallengeContext(value: unknown)",
+    "Number.isSafeInteger(profileId)",
+    "context.challenge_id !== payload.challengeId",
+    "context.auth_session_id !== auth.authSessionId",
+    "Date.parse(context.expires_at) <= Date.now()",
+    'context.key_algorithm === "ES256"',
+    'return json({ error: "Device proof is invalid or unavailable" }, 400)',
+):
+    assert token in verifier_edge, f"missing verifier challenge-context validation: {token}"
+
 runtime = (root / "tools/test_admin_device_security.sql").read_text()
 assert "device_self_service_contract" in runtime
 assert "tacresq_require_bound_device_session" in runtime
