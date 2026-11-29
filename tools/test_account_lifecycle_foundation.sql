@@ -618,7 +618,7 @@ $suspended_dispatcher_directory_contract$;
 RESET ROLE;
 
 -- The website transition is authenticated-callable only. Its own function
--- body enforces AAL2/TOTP and current active-Admin state on every invocation.
+-- body enforces active Admin + current session + AAL2/TOTP; mutations additionally require fresh WebAuthn.
 DO $transition_rpc_exposure$
 BEGIN
   IF NOT has_function_privilege('authenticated', 'public.api_admin_set_account_status(bigint, text, text, text)', 'EXECUTE')
