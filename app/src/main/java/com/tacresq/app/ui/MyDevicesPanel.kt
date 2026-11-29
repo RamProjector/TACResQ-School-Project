@@ -49,6 +49,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
     var totalDevices by remember(userId) { mutableStateOf(0) }
     var loadingMoreDevices by remember(userId) { mutableStateOf(false) }
+    var devicesMoreError by remember(userId) { mutableStateOf<String?>(null) }
     var loading by remember(userId) { mutableStateOf(true) }
     var busy by remember(userId) { mutableStateOf(false) }
     var error by remember(userId) { mutableStateOf<String?>(null) }
@@ -61,6 +62,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     var history by remember(userId) { mutableStateOf<List<MyDeviceEvent>>(emptyList()) }
     var historyTotal by remember(userId) { mutableStateOf(0) }
     var historyLoadingMore by remember(userId) { mutableStateOf(false) }
+    var historyMoreError by remember(userId) { mutableStateOf<String?>(null) }
     var historyLoading by remember(userId) { mutableStateOf(false) }
     var historyError by remember(userId) { mutableStateOf<String?>(null) }
     var actionError by remember(userId) { mutableStateOf<String?>(null) }
@@ -69,6 +71,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
         val requestId = deviceRequestGeneration.incrementAndGet()
         loading = true
         loadingMoreDevices = false
+        devicesMoreError = null
         error = null
         scope.launch {
             val result = repository.myDevices()
@@ -92,6 +95,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
         historyTotal = 0
         historyLoading = false
         historyLoadingMore = false
+        historyMoreError = null
         historyError = null
     }
 
@@ -101,6 +105,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
         history = emptyList()
         historyTotal = 0
         historyLoadingMore = false
+        historyMoreError = null
         historyLoading = true
         historyError = null
         scope.launch {
@@ -168,18 +173,21 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     }
                 }
                 if (devices.size < totalDevices) {
+                    devicesMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedButton(
                         onClick = {
                             val requestId = deviceRequestGeneration.get()
                             val expectedOffset = devices.size
                             loadingMoreDevices = true
+                            devicesMoreError = null
                             scope.launch {
                                 val result = repository.myDevices(limit = 25, offset = expectedOffset)
                                 if (requestId == deviceRequestGeneration.get() && devices.size == expectedOffset) {
                                     result.onSuccess { page ->
                                         devices = devices + page.devices
                                         totalDevices = page.totalCount
-                                    }.onFailure { error = "More devices could not be loaded. Retry to continue." }
+                                        devicesMoreError = null
+                                    }.onFailure { devicesMoreError = "More devices could not be loaded. Retry to continue." }
                                 }
                                 if (requestId == deviceRequestGeneration.get()) loadingMoreDevices = false
                             }
@@ -205,19 +213,24 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     }
                 }
                 if (history.size < historyTotal && !historyLoading) {
+                    historyMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     TextButton(
                         onClick = {
                             val device = historyDevice ?: return@TextButton
                             val requestId = historyRequestGeneration.get()
                             val expectedOffset = history.size
                             historyLoadingMore = true
+                            historyMoreError = null
                             scope.launch {
                                 val result = repository.myDeviceEvents(device.deviceId, limit = 25, offset = expectedOffset)
                                 if (requestId == historyRequestGeneration.get()
                                     && historyDevice?.deviceId == device.deviceId
                                     && history.size == expectedOffset) {
-                                    result.onSuccess { history = history + it.events; historyTotal = it.totalCount }
-                                        .onFailure { error = "Older device events could not be loaded. Retry to continue." }
+                                    result.onSuccess {
+                                        history = history + it.events
+                                        historyTotal = it.totalCount
+                                        historyMoreError = null
+                                    }.onFailure { historyMoreError = "Older device events could not be loaded. Retry to continue." }
                                 }
                                 if (requestId == historyRequestGeneration.get()) historyLoadingMore = false
                             }
