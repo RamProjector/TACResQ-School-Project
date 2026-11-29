@@ -428,6 +428,14 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <p className="admin-panel__footnote">This section is independently paginated and reads only trusted account-status transitions through the protected database reader.</p>
       </section>
 
+      <div className="audit-page__presets" role="group" aria-label="Investigation views">
+        <span>Quick views</span>
+        <button type="button" aria-pressed={category === "all" && source === "all" && query === ""} onClick={() => { setPage(0); setCategory("all"); setSource("all"); setQuery(""); }}>All activity</button>
+        <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("failure"); }}>API failures</button>
+        <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "rejected"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected"); }}>API rejections</button>
+      </div>
+      <p className="audit-page__preset-note">API failure and rejection views use the existing Laravel API-operation audit source only. They do not include direct Android/browser Supabase requests or every application error.</p>
+
       <div className="audit-page__filters">
         <label className="admin-search audit-page__search">
           <Search size={16} />
