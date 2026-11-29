@@ -111,7 +111,17 @@ BEGIN
     RAISE EXCEPTION 'My Devices event history must enforce device ownership';
   END IF;
 
+  -- The public entrypoints are narrow recent-auth wrappers. Preserve and
+  -- inspect the original owner/session/audit implementation in the private
+  -- functions they delegate to.
   SELECT lower(pg_get_functiondef('public.device_security_my_revoke_device(uuid,text)'::regprocedure))
+    INTO definition;
+  IF position('tacresq_require_recent_authentication' IN definition)=0
+     OR position('device_security_my_revoke_device_unchecked' IN definition)=0 THEN
+    RAISE EXCEPTION 'Self-revocation entrypoint must enforce recent authentication before delegation';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('private.device_security_my_revoke_device_unchecked(uuid,text)'::regprocedure))
     INTO definition;
   IF position('char_length(btrim(p_reason)) not between 10 and 500' IN definition)=0
      OR position('tacresq_current_auth_session_valid' IN definition)=0
@@ -124,11 +134,28 @@ BEGIN
 
   SELECT lower(pg_get_functiondef('public.device_security_revoke_all_my_devices(text)'::regprocedure))
     INTO definition;
+  IF position('tacresq_require_recent_authentication' IN definition)=0
+     OR position('device_security_revoke_all_my_devices_unchecked' IN definition)=0 THEN
+    RAISE EXCEPTION 'Lost-device recovery entrypoint must enforce recent authentication before delegation';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('private.device_security_revoke_all_my_devices_unchecked(text)'::regprocedure))
+    INTO definition;
   IF position('lost_device_recovery' IN definition)=0
      OR position('tacresq_current_auth_session_valid' IN definition)=0
      OR position('emergency_access_preserved' IN definition)=0
      OR position('auth_sessions_terminated' IN definition)=0 THEN
     RAISE EXCEPTION 'Lost-device recovery must be auditable, preserve emergency access, and state Auth-session semantics';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('private.tacresq_require_recent_authentication()'::regprocedure))
+    INTO definition;
+  IF position('auth.sessions' IN definition)=0
+     OR position('session_id' IN definition)=0
+     OR position('created_at' IN definition)=0
+     OR position('interval ''5 minutes''' IN definition)=0
+     OR position('not_after' IN definition)=0 THEN
+    RAISE EXCEPTION 'Recent-auth guard must enforce provider-owned active session age';
   END IF;
 
   SELECT lower(pg_get_functiondef('public.device_security_admin_list_events(uuid,integer,integer)'::regprocedure))
