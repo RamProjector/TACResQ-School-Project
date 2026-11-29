@@ -60,3 +60,15 @@ Required phrases for this gate are intentional: `ApiOperationAuditLogger`, `FcmN
 **Acceptance:** The Admin can close the session inventory immediately after opening it, including while the read is pending. Reopening starts a fresh first-page request; an earlier response cannot repopulate a closed or newly opened view. The change does not modify the RPC, grants, session semantics, or any operational Android/SOS flow.
 
 **Validation boundary:** Static contract and exact-head CI are required. A successful build/source test is not a manual browser acceptance run. No hosted Supabase/Render change is authorized or required for this UI-only correction.
+
+## Section 76 — Global Admin device-security event stream
+
+**Observed gap:** The Security workspace exposed device event history only after an administrator selected a device. The existing `device_security_admin_list_events(p_device_id, p_limit, p_offset)` RPC already supports a global query when `p_device_id IS NULL`; the SQL projection is bounded, newest-first, and protected by the existing Admin MFA and bound-session checks. No new table, RPC, policy, or event writer is required for the global view.
+
+**Implementation:** The Admin Device Security workspace now loads the global stream independently from the device inventory and per-device history. It presents a separate Security events & alerts section with source timestamp, bounded pagination, event type, available account label, shortened device reference, severity, reason where the backend projection permits it, and Auth-session-termination semantics. Loading, empty, unavailable, retry, and pagination states are separate. Request-generation guards prevent older page responses from replacing a newer offset or an unmounted view.
+
+**Interpretation and limits:** The view is a global browser over the existing `device_security_events` source, not a new IDS detection engine or a complete system-wide alert feed. Event severity is the trusted writer's classification, not a confirmed compromise verdict. Empty results do not establish absence of suspicious activity. It does not cover provider Auth logs, every direct Android/browser request, generic application exceptions, FCM receipt, or network-level intrusion telemetry. It does not automatically restrict, suspend, or revoke anything.
+
+**Acceptance:** The Admin portal browser fixture supplies one synthetic global `suspicious_activity` event and verifies severity, reason, source display, and total count. Existing per-device history outage/retry coverage remains independent. Source contracts assert the null-device RPC call, pagination bounds, freshness/error/empty state, and stale-response guard. CI must be checked on the final exact PR head; browser fixtures use intercepted Supabase responses and are not hosted production acceptance.
+
+**Deployment boundary:** UI and test changes only. No migration, grant, RLS policy, trusted writer, production data, Auth setting, Render setting, or deployment changed.
