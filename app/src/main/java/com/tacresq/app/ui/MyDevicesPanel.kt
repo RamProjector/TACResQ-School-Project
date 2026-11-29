@@ -28,6 +28,7 @@ import com.tacresq.app.data.remote.MyDeviceRecord
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -43,6 +44,8 @@ private fun deviceDate(value: String?): String {
 @Composable
 fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     val scope = rememberCoroutineScope()
+    val deviceRequestGeneration = remember(userId) { AtomicLong(0L) }
+    val historyRequestGeneration = remember(userId) { AtomicLong(0L) }
     var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
     var totalDevices by remember(userId) { mutableStateOf(0) }
     var loadingMoreDevices by remember { mutableStateOf(false) }
@@ -61,18 +64,32 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     var historyLoading by remember { mutableStateOf(false) }
 
     fun refresh() {
+        val requestId = deviceRequestGeneration.incrementAndGet()
+        loading = true
+        loadingMoreDevices = false
+        error = null
         scope.launch {
-            loading = true
-            error = null
-            repository.myDevices().onSuccess { page ->
+            val result = repository.myDevices()
+            if (requestId != deviceRequestGeneration.get()) return@launch
+            result.onSuccess { page ->
                 devices = page.devices
                 totalDevices = page.totalCount
             }.onFailure { failure ->
                 error = failure.message ?: "Your device inventory could not be loaded."
                 devices = emptyList()
+                totalDevices = 0
             }
             loading = false
         }
+    }
+
+    fun closeHistory() {
+        historyRequestGeneration.incrementAndGet()
+        historyDevice = null
+        history = emptyList()
+        historyTotal = 0
+        historyLoading = false
+        historyLoadingMore = false
     }
 
     LaunchedEffect(userId) { refresh() }
@@ -114,12 +131,16 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                             Text("${device.activeSessionBindings} active registry session binding(s)", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = {
+                                    val requestId = historyRequestGeneration.incrementAndGet()
                                     historyDevice = device
                                     history = emptyList()
                                     historyTotal = 0
+                                    historyLoadingMore = false
                                     historyLoading = true
                                     scope.launch {
-                                        repository.myDeviceEvents(device.deviceId).onSuccess { history = it.events; historyTotal = it.totalCount }
+                                        val result = repository.myDeviceEvents(device.deviceId)
+                                        if (requestId != historyRequestGeneration.get()) return@launch
+                                        result.onSuccess { history = it.events; historyTotal = it.totalCount }
                                             .onFailure { error = it.message ?: "Device history is unavailable." }
                                         historyLoading = false
                                     }
@@ -139,16 +160,21 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                 if (devices.size < totalDevices) {
                     OutlinedButton(
                         onClick = {
+                            val requestId = deviceRequestGeneration.get()
+                            val expectedOffset = devices.size
+                            loadingMoreDevices = true
                             scope.launch {
-                                loadingMoreDevices = true
-                                repository.myDevices(limit = 25, offset = devices.size).onSuccess { page ->
-                                    devices = devices + page.devices
-                                    totalDevices = page.totalCount
-                                }.onFailure { error = it.message ?: "More devices could not be loaded." }
-                                loadingMoreDevices = false
+                                val result = repository.myDevices(limit = 25, offset = expectedOffset)
+                                if (requestId == deviceRequestGeneration.get() && devices.size == expectedOffset) {
+                                    result.onSuccess { page ->
+                                        devices = devices + page.devices
+                                        totalDevices = page.totalCount
+                                    }.onFailure { error = it.message ?: "More devices could not be loaded." }
+                                }
+                                if (requestId == deviceRequestGeneration.get()) loadingMoreDevices = false
                             }
                         },
-                        enabled = !loadingMoreDevices,
+                        enabled = !loadingMoreDevices && !loading,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (loadingMoreDevices) "Loading…" else "Load more devices") }
                 }
@@ -169,18 +195,24 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     TextButton(
                         onClick = {
                             val device = historyDevice ?: return@TextButton
+                            val requestId = historyRequestGeneration.get()
+                            val expectedOffset = history.size
+                            historyLoadingMore = true
                             scope.launch {
-                                historyLoadingMore = true
-                                repository.myDeviceEvents(device.deviceId, limit = 25, offset = history.size)
-                                    .onSuccess { history = history + it.events; historyTotal = it.totalCount }
-                                    .onFailure { error = it.message ?: "Older events could not be loaded." }
-                                historyLoadingMore = false
+                                val result = repository.myDeviceEvents(device.deviceId, limit = 25, offset = expectedOffset)
+                                if (requestId == historyRequestGeneration.get()
+                                    && historyDevice?.deviceId == device.deviceId
+                                    && history.size == expectedOffset) {
+                                    result.onSuccess { history = history + it.events; historyTotal = it.totalCount }
+                                        .onFailure { error = it.message ?: "Older events could not be loaded." }
+                                }
+                                if (requestId == historyRequestGeneration.get()) historyLoadingMore = false
                             }
                         },
                         enabled = !historyLoadingMore,
                     ) { Text(if (historyLoadingMore) "Loading…" else "Load older events") }
                 }
-                TextButton(onClick = { historyDevice = null; history = emptyList(); historyTotal = 0 }) { Text("Close history") }
+                TextButton(onClick = { closeHistory() }) { Text("Close history") }
             }
 
             if (devices.isNotEmpty()) {
