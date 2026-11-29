@@ -811,3 +811,13 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Exact-head validation before the ordering follow-up:** On head b1aa2af386c600034a835b22f1fd5faa9f58a86d, all six primary workflow groups completed successfully: TACResQ CI, TACResQ Security (both CodeQL analyses and repository guardrails), TACResQ QA, RPC grant contract, Frontend Review, and read-only profile verification. Source checks and the Admin browser exercise passed; Android JVM tests, instrumentation-test compilation, Lint, demo/Supabase debug APKs, release APK build, clean PostgreSQL replay, local Supabase replay, and Laravel/dashboard integration passed. Release signature verification was skipped because signing credentials were not configured; instrumentation tests were compiled, not executed on a physical device/emulator.
 - **Validation boundary:** The new owner inventory ordering change and its regression assertion are committed after that successful head and require a fresh exact-head CI run. No local tests were executed in this chat.
 - **Safety:** No hosted Supabase migration, Render configuration, deployment, user data, or merge state changed. PR #370 remains open and unmerged.
+
+
+## 2026-11-29 — Admin device snapshot failure-state correctness
+
+- **Finding:** When a protected Admin device-inventory RPC failed after a previous successful read, the component cleared the visible device rows and count but retained the previous `observed_at` timestamp and session-semantics text. This could make a failed refresh look as though the stale snapshot metadata described the current empty result.
+- **Implementation:** The latest-request error branch now clears both snapshot metadata fields alongside the failed inventory rows/count. Stale-response generation guards remain in place, so an obsolete request cannot clear metadata belonging to a newer successful request.
+- **Regression contract:** Extended `tools/test_admin_device_security_contract.py` to assert that the failure branch clears `observed_at` and session semantics.
+- **Commits:** `37aa25d3ae0afeeeb43a6686826bbc15873b54e6` (Admin UI fix); `40fdad0f3c48fdd18dc2bcf4a4c1efdccccb540f` (regression contract).
+- **Validation boundary:** All six workflow groups passed on the immediately preceding exact head `6440d744ef87bbb9c0a98afb4f91a069e0840543`. This UI fix and its source-contract assertion are newer and require their own exact-head workflow run. No local tests were executed in this chat.
+- **Safety:** No database/RPC semantics, production Supabase/Render configuration, user data, deployments, or PR merge state changed. PR #370 remains open and unmerged.
