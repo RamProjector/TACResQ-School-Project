@@ -388,6 +388,7 @@ assert "ApiOperationAuditLogger" in middleware_source
 assert "'auth.suspended_account_access'" in middleware_source
 assert "'laravel_auth'" in middleware_source and "'rejected'" in middleware_source
 assert "test_suspended_local_account_access_denial_emits_metadata_only_auth_event" in feature
+assert "test_suspended_account_denial_remains_enforced_when_audit_delivery_fails" in feature
 assert "withoutMiddleware('account.active')" in routes
 
 
