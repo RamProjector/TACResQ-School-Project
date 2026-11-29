@@ -115,6 +115,19 @@ for token in (
     "history.size == expectedOffset",
     "loadingMoreDevices = false",
     "historyLoadingMore = false",
+    "var loadingMoreDevices by remember(userId)",
+    "var busy by remember(userId)",
+    "var error by remember(userId)",
+    "var notice by remember(userId)",
+    "var selected by remember(userId)",
+    "var reason by remember(userId)",
+    "var recoveryOpen by remember(userId)",
+    "var recoveryReason by remember(userId)",
+    "var historyDevice by remember(userId)",
+    "var history by remember(userId)",
+    "var historyTotal by remember(userId)",
+    "var historyLoadingMore by remember(userId)",
+    "var historyLoading by remember(userId)",
 ):
     assert token in android_ui, f"missing Android My Devices stale-response protection: {token}"
 for emergency_rpc in (
