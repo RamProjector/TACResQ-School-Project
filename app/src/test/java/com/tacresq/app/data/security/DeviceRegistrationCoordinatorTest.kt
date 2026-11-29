@@ -85,6 +85,23 @@ class DeviceRegistrationCoordinatorTest {
     }
 
     @Test
+    fun mismatchedSessionProofDeviceResultIsRejected() = runBlocking {
+        val keys = FakeKeys()
+        val verifier = FakeVerifier(challenge).apply {
+            sessionResultDeviceId = "d2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21"
+        }
+        val coordinator = createCoordinator(keys, verifier, enabled = true)
+
+        expectFailure(IllegalStateException::class.java) {
+            coordinator.proveCurrentSession(
+                accessToken,
+                "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+            )
+        }
+        assertEquals(1, verifier.sessionVerifyCalls)
+    }
+
+    @Test
     fun malformedAccessTokenCannotSupplyAnUntrustedSessionId() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
@@ -203,6 +220,8 @@ class DeviceRegistrationCoordinatorTest {
         var sessionVerifyCalls = 0
         var lastAccessToken = ""
         var lastSignature = ""
+        var requestedSessionDeviceId = ""
+        var sessionResultDeviceId: String? = null
 
         override suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge {
             issueCalls++
@@ -213,6 +232,7 @@ class DeviceRegistrationCoordinatorTest {
         override suspend fun issueSessionProofChallenge(accessToken: String, deviceId: String): DeviceProofChallenge {
             sessionIssueCalls++
             lastAccessToken = accessToken
+            requestedSessionDeviceId = deviceId
             return challenge.copy(
                 purpose = "session_proof",
                 deviceUid = deviceId,
@@ -228,7 +248,7 @@ class DeviceRegistrationCoordinatorTest {
             lastAccessToken = accessToken
             lastSignature = signatureDerBase64Url
             return DeviceProofVerification(
-                deviceId = "d2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+                deviceId = sessionResultDeviceId ?: requestedSessionDeviceId,
                 deviceUid = "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
                 trustStatus = "active",
                 verifiedAt = "2026-11-29T15:00:00Z",
