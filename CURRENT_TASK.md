@@ -2607,3 +2607,40 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `853f3636c3f87aea47dc84eb1d405eafcc757cb5`, `ad85cad4048280efd7832bb1835e21918b3285b9`, `0f8c8d43f5675c12088bca38207b48e5b7e26c13`, `4a162a9ecb7244b2ddb0d433d63bd39b8f90bba0`, `78802860b62c79241fbece393efc3cb8aa4613bf`, and `da6450c285505867285e4177c5a782f47ac8b3c7`.
 - **Validation:** Source and test files re-fetched after writes. Exact-head CI and disposable local Supabase verifier integration are pending; no test pass is claimed yet.
 - **Safety:** Migration is committed to PR #370 only. No hosted Supabase migration, role password, Edge Function deployment, secrets, Render configuration, production data, or enrollment activation was changed.
+
+## 2026-11-29 — Device-security and authentication-audit implementation closeout
+
+**Validated code head:** `2bb1d0c780208aa8e044479e9a0faeb889402e86` on the existing `docs/admin-ips-ui-master-plan` branch / PR #370.
+
+### Additional implementation in this continuation
+
+- Laravel's suspended-account middleware now emits a metadata-only `laravel_auth / auth.suspended_account_access` rejection event through the existing bounded, server-only, fail-open audit writer.
+- Added Laravel feature coverage for the suspended-access event payload and for preserving the actual 403 suspension denial when audit delivery returns HTTP 503.
+- Added source-contract coverage for the new middleware event and regression tests.
+- Android's staged device session-proof coordinator now rejects a verifier response whose returned device ID or installation UUID does not match the device requested and the UUID in the server-issued challenge.
+- Added JVM regression tests for mismatched device IDs and mismatched installation UUIDs. Device registration remains disabled by default and is not wired into login, SOS, dispatch, chat, notifications, or Admin workflows.
+
+### Exact-head validation
+
+All seven major workflow groups completed successfully on the exact code head above:
+
+- TACResQ CI — success. Source checks and real Chromium Admin portal exercise passed; Android JVM tests passed; Android instrumentation tests compiled; Android Lint passed; demo-mode and Supabase-mode debug APKs and the release APK built successfully; clean PostgreSQL migration replay and Laravel/dashboard integration passed.
+- RPC grant contract — success.
+- TACResQ Security — success. Repository security guardrails and CodeQL Android + Web/GitHub Actions passed.
+- TACResQ QA — success. Prototype capture and local-stack stress smoke passed; neither is manual Admin UI acceptance.
+- TACResQ Frontend Review — success.
+- Read-only profile verification — success.
+- TACResQ Render live smoke — success.
+
+Release-signature verification was skipped because signing credentials were not configured. Android instrumentation tests were compiled, not executed on a physical device/emulator.
+
+### Remaining release gates
+
+- Verify the dedicated verifier database login's `session_user` identity and TLS through the hosted Supabase transaction pooler.
+- Provision the hosted verifier login/routines and deploy the Edge Function only after explicit owner approval and a verified rollback plan.
+- Perform physical-device/emulator Keystore and server-verifier execution; do not infer this from JVM tests or instrumentation compilation.
+- Keep device registration paused until hosted trust-boundary verification and independent security review are complete.
+- Complete manual Admin UI acceptance and independent human security/maintainer review.
+- Preserve the emergency invariant: requester SOS and dispatch must remain usable without device enrollment or attestation.
+
+**Disposition:** PR #370 remains open, unmerged, and mergeable. No human review submissions or inline review threads were recorded at this checkpoint. No hosted Supabase migration, Auth setting, verifier secret/deployment, Render configuration, production data, or production service was changed.
