@@ -15,6 +15,8 @@ middleware = (ROOT / "backend/src/app/Http/Middleware/EnsureLocalAccountIsActive
 routes = (ROOT / "backend/src/routes/api.php").read_text()
 bootstrap = (ROOT / "backend/src/bootstrap/app.php").read_text()
 feature = (ROOT / "backend/src/tests/Feature/LocalSanctumAccountLifecycleTest.php").read_text()
+auth_audit_feature = (ROOT / "backend/src/tests/Feature/LaravelAuthOperationAuditTest.php").read_text()
+auth_audit_migration = (ROOT / "supabase/migrations/20261129120000_add_laravel_auth_audit_provider.sql").read_text()
 workflow = (ROOT / ".github/workflows/ci.yml").read_text()
 recorder = (ROOT / "backend/src/app/Services/LocalAccountLifecycleRecorder.php").read_text()
 admin_reauth = (ROOT / "backend/src/app/Http/Middleware/EnsureLocalAdminReauthenticated.php").read_text()
@@ -115,6 +117,22 @@ assert "test_previously_used_totp_value_is_rejected_even_if_a_later_step_collide
 assert "test_ci_can_require_the_lifecycle_suite_to_use_postgresql" in feature
 assert "TACRESQ_REQUIRE_POSTGRES_LIFECYCLE=1" in workflow
 assert "php artisan test --filter=LocalSanctumAccountLifecycleTest" in workflow
+
+# Laravel/Sanctum lifecycle events are source-scoped metadata telemetry only.
+for operation in ("auth.login", "auth.register", "auth.logout", "auth.logout_all", "auth.change_password"):
+    assert operation in routes, f"Missing Laravel auth operation instrumentation: {operation}"
+assert "laravel_auth" in routes
+assert "DROP CONSTRAINT IF EXISTS api_operation_logs_provider_check" in auth_audit_migration
+assert "laravel_auth" in auth_audit_migration
+assert "test_login_success_and_credential_rejection_emit_metadata_only_events" in auth_audit_feature
+assert "test_registration_success_and_duplicate_rejection_emit_events_without_identity_data" in auth_audit_feature
+assert "test_logout_and_logout_all_emit_separate_success_events" in auth_audit_feature
+assert "test_password_change_success_and_rejected_current_password_emit_events" in auth_audit_feature
+assert "test_login_rate_limit_rejection_is_recorded_without_account_identifier" in auth_audit_feature
+assert "!array_key_exists('email', $payload)" in auth_audit_feature
+assert "!array_key_exists('password', $payload)" in auth_audit_feature
+assert "!array_key_exists('access_token', $payload)" in auth_audit_feature
+assert "test_laravel_auth_operation_audit.sql" in (ROOT / "tools/test_supabase_migration_replay.sh").read_text()
 
 print("Local Sanctum lifecycle guard and append-only audit contracts passed.")
 
