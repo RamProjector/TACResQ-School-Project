@@ -754,3 +754,12 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - Device registration/proof remains intentionally dormant until the hosted verifier trust boundary, recovery controls, and independent review are approved by the owner.
 
 **Disposition:** application implementation and repository automation are complete for this feature slice; production activation and the external acceptance gates above remain pending. Keep PR #370 open and unmerged until the required human/owner approvals are obtained.
+
+
+## 2026-11-29 — Admin device-security stale-response correctness
+
+- **Source finding:** `AdminDeviceSecurity.tsx` issued a new protected inventory RPC whenever search, trust-state filter, or page offset changed. The requests were not ordered or cancelled. A slow earlier response could therefore overwrite the latest filter/search results. Device event-history requests had the same race when an administrator opened another device or closed the history panel while a read was pending.
+- **Implementation:** Added monotonically increasing request generations for inventory and event history. Only the latest inventory request may update records, totals, freshness metadata, errors, or loading state. The effect invalidates in-flight work on dependency changes and unmount. Selecting another device or closing history invalidates the previous event request; pagination responses are accepted only for the current history generation and expected page length.
+- **Regression coverage:** Extended `tools/test_admin_device_security_contract.py` to require both generation guards, unmount invalidation, and history-close invalidation.
+- **Commits:** UI fix `1d4008c065789956ada42d00519deb9e006ade9d`; source-contract test `41d691ebdf3402a6e01e0e213b97b8a21021f614`.
+- **Validation boundary:** GitHub connector confirmed both file commits on the existing PR branch. Automated Source checks/builds must run against the final branch head; this chat-side edit did not execute the Python contract test, TypeScript build, or browser test locally. No RPC, migration, authorization policy, Android flow, production Supabase state, Render configuration, or deployment changed.
