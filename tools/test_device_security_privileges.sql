@@ -57,6 +57,16 @@ BEGIN
     RAISE EXCEPTION 'Device/session/challenge/integrity ownership constraints are missing or unvalidated';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.device_challenges'::regclass
+      AND conname = 'device_challenges_purpose_check'
+      AND convalidated
+      AND position('integrity_check' IN pg_get_constraintdef(oid)) > 0
+  ) THEN
+    RAISE EXCEPTION 'Device challenge purpose constraint must explicitly allow the integrity-check purpose';
+  END IF;
+
   -- Input bounds and short challenge lifetimes are enforced by PostgreSQL,
   -- not left to individual verifier implementations.
   IF (
