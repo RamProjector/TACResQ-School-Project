@@ -86,7 +86,14 @@ export default function AdminPasskeys() {
     ]);
     if (factorsError) throw factorsError;
     if (assuranceError) throw assuranceError;
-    if (assurance?.currentLevel !== "aal2") throw new Error("Complete Google Authenticator verification before managing WebAuthn factors.");
+    const currentMethods = assurance?.currentAuthenticationMethods ?? [];
+    const usedTotp = currentMethods.some((method) =>
+      typeof method === "string" ? method === "totp" :
+        typeof method === "object" && method !== null && "method" in method && method.method === "totp"
+    );
+    if (assurance?.currentLevel !== "aal2" || !usedTotp) {
+      throw new Error("Complete Google Authenticator verification before managing WebAuthn factors.");
+    }
     const totpFactor = (factors?.totp ?? []).find((factor) => factor.status === "verified");
     if (!totpFactor) throw new Error("A verified Google Authenticator TOTP factor must remain enrolled for Admin access.");
     return totpFactor.id;
