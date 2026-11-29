@@ -181,7 +181,7 @@ export default function AdminDeviceSecurity() {
           {devices.map((device) => (
             <article className="admin-device-security__device" key={device.device_id}>
               <div className="admin-device-security__device-head">
-                <div><strong>{device.device_name}</strong><span>{device.account_name} · {device.account_email}</span></div>
+                <div><strong>{device.device_name}</strong><span>{device.account_name} · {device.account_email}</span><span className="admin-device-security__account-role">Account role: {device.account_role.replaceAll("_", " ")}</span></div>
                 <span className={"admin-device-security__state admin-device-security__state--" + device.trust_status}>{device.trust_status}</span>
               </div>
               <dl>
