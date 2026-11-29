@@ -32,6 +32,7 @@ import { Brand } from "@/components/Brand";
 import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSecurityStatus from "@/components/AdminSecurityStatus";
 import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
+import AdminPasskeys from "@/components/AdminPasskeys";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
 import {
   getAdminAnalyticsSummary,
@@ -1674,6 +1675,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
             </section>
             <AdminSecurityStatus />
+            <AdminPasskeys />
             <AdminDeviceSecurity />
             <section className="admin-panel admin-security-events" aria-labelledby="admin-security-events-title" aria-busy={authenticationEventsLoading}>
               <div className="admin-panel__heading">
