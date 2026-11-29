@@ -182,7 +182,7 @@ async function playIntegrityRequestHash(challenge, sessionId) {
     String(challenge.profile_id),
     sessionId.toLowerCase(),
     challenge.device_uid.toLowerCase(),
-  ].join("\\n");
+  ].join("\n");
   const digest = new Uint8Array(await webcrypto.subtle.digest("SHA-256", Buffer.from(canonical, "utf8")));
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
