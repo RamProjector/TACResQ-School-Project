@@ -33,7 +33,7 @@ $onlyRoles = static function (Request $request, array $roles): void {
     abort_unless(in_array($request->user()->role, $roles, true), 403, 'You are not allowed to perform this action.');
 };
 $auditAuthOperation = static function (string $operation, string $outcome, int $status, int $startedAt): void {
-    app(\\App\\ApiOperationAuditLogger::class)->record(
+    app(\App\ApiOperationAuditLogger::class)->record(
         'laravel_auth', $operation, $outcome, $status,
         (int) ((hrtime(true) - $startedAt) / 1_000_000),
     );
