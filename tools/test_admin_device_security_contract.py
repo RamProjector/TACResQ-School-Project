@@ -307,6 +307,8 @@ for token in (
     assert token in passkeys, f"missing WebAuthn MFA lifecycle/step-up behavior: {token}"
 assert "auth.passkey." not in passkeys, "WebAuthn MFA must not be confused with passwordless passkey credentials"
 assert "experimental: { passkey: true }" not in supabase, "MFA WebAuthn must not rely on passwordless passkey opt-in"
+assert 'error.message?.toLowerCase().includes("webauthn")' in supabase
+assert "Verify a registered WebAuthn passkey in Admin Security" in supabase
 assert "AdminPasskeys" in console
 assert ".admin-passkeys__item" in passkeys_css and "@media(max-width:640px)" in passkeys_css
 for token in (
