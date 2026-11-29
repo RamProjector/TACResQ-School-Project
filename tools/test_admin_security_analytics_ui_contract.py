@@ -118,5 +118,8 @@ assert "expected-status compare-and-set" in SECURITY
 assert "atomic lifecycle audit" in SECURITY
 assert "not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path" in SECURITY
 assert "Already-issued access JWTs are not globally revoked by this action" in SECURITY
+assert "device-verifier and Play Integrity outcomes" in SECURITY
+assert "Hosted deployment, physical-device execution, and complete event coverage across every client path remain unverified." in SECURITY
+assert "no trusted server-side writer currently creates these events" not in SECURITY
 assert "EXECUTE remains revoked from client roles" not in SECURITY
 assert "No suspend/reactivate action is exposed here." not in SECURITY
