@@ -198,8 +198,8 @@ assert "var devicesMoreError by remember(userId)" in android_ui
 assert "var historyMoreError by remember(userId)" in android_ui
 assert "devicesMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }" in android_ui
 assert "historyMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }" in android_ui
-assert ".onFailure { devicesMoreError = \\"More devices could not be loaded. Retry to continue.\\" }" in android_ui
-assert ".onFailure { historyMoreError = \\"Older device events could not be loaded. Retry to continue.\\" }" in android_ui
+assert '.onFailure { devicesMoreError = "More devices could not be loaded. Retry to continue." }' in android_ui
+assert '.onFailure { historyMoreError = "Older device events could not be loaded. Retry to continue." }' in android_ui
 assert "var actionError by remember(userId)" in android_ui
 assert android_ui.count("actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }") == 2
 assert "else if (historyError != null)" in android_ui
@@ -211,4 +211,4 @@ assert "Your device inventory could not be loaded. Check your connection and ret
 assert "Device history could not be loaded. Check your connection and retry." in android_ui
 assert "Device revocation could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
 assert "Lost-device recovery could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
-assert ".onFailure { historyError = \\"Device history could not be loaded. Check your connection and retry.\\" }" in android_ui
+assert '.onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }' in android_ui
