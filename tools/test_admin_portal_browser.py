@@ -98,7 +98,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     managed_lifecycle_events: list[dict[str, Any]] = []
     device_inventory_calls = 0
     device_event_history_calls = 0
-    device_revocation_calls = 0
     managed_device: dict[str, Any] = {
         "device_id": "11111111-2222-4333-8444-555555555555",
         "profile_id": 1003,
@@ -130,7 +129,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     }
 
     def handle(route: Route) -> None:
-        nonlocal device_inventory_calls, device_event_history_calls, device_revocation_calls
+        nonlocal device_inventory_calls, device_event_history_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -262,7 +261,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/api_admin_revoke_device_binding" in url:
-            device_revocation_calls += 1
             params = request.post_data_json or {}
             reason = str(params.get("p_reason", "")).strip()
             if (
