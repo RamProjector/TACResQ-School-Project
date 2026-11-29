@@ -359,7 +359,7 @@ for marker in (
     "database event writers: integrated",
     "date boundaries and displayed times use Asia/Manila",
     "Laravel API operations",
-    "No trusted server-side event writer is implemented yet",
+    "The branch includes trusted verifier, Play Integrity, and owner/Admin revocation writers",
     "an empty result is not a device-health signal",
     "the shared Android and browser Supabase transports now generate one per request",
     "FCM delivery attempts",
