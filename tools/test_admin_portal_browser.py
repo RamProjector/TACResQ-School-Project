@@ -108,6 +108,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     }
 
     def handle(route: Route) -> None:
+        nonlocal device_inventory_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -225,7 +226,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/api_admin_list_device_security" in url:
-            nonlocal device_inventory_calls
             device_inventory_calls += 1
             if device_inventory_calls > 1:
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device inventory outage"}, status=500)
