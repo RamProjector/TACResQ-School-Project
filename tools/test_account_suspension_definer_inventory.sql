@@ -181,7 +181,7 @@ BEGIN
   END IF;
 
   -- Admin device inventory and registry revocation must use the shared
-  -- active-Admin/AAL2/TOTP guard and a pinned execution search path.
+  -- active-Admin/AAL2/TOTP guard; device revocation also requires recent WebAuthn.
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p
     WHERE p.oid IN (
