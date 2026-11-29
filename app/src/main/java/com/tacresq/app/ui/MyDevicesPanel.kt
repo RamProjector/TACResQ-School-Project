@@ -62,6 +62,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     var historyTotal by remember(userId) { mutableStateOf(0) }
     var historyLoadingMore by remember(userId) { mutableStateOf(false) }
     var historyLoading by remember(userId) { mutableStateOf(false) }
+    var historyError by remember(userId) { mutableStateOf<String?>(null) }
 
     fun refresh() {
         val requestId = deviceRequestGeneration.incrementAndGet()
@@ -90,6 +91,24 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
         historyTotal = 0
         historyLoading = false
         historyLoadingMore = false
+        historyError = null
+    }
+
+    fun loadHistory(device: MyDeviceRecord) {
+        val requestId = historyRequestGeneration.incrementAndGet()
+        historyDevice = device
+        history = emptyList()
+        historyTotal = 0
+        historyLoadingMore = false
+        historyLoading = true
+        historyError = null
+        scope.launch {
+            val result = repository.myDeviceEvents(device.deviceId)
+            if (requestId != historyRequestGeneration.get()) return@launch
+            result.onSuccess { history = it.events; historyTotal = it.totalCount }
+                .onFailure { historyError = it.message ?: "Device history is unavailable." }
+            historyLoading = false
+        }
     }
 
     LaunchedEffect(userId) { refresh() }
@@ -112,6 +131,10 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     CircularProgressIndicator()
                     Text("Loading your devices…")
                 }
+            } else if (error != null) {
+                OutlinedButton(onClick = { refresh() }, enabled = !loading && !busy) {
+                    Text("Retry device inventory")
+                }
             } else if (devices.isEmpty()) {
                 Text("No device registrations are recorded for this account.")
             } else {
@@ -130,21 +153,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                             Text("Last seen ${deviceDate(device.lastSeenAt)} · Last verified ${deviceDate(device.lastVerifiedAt)}", style = MaterialTheme.typography.bodySmall)
                             Text("${device.activeSessionBindings} active registry session binding(s)", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = {
-                                    val requestId = historyRequestGeneration.incrementAndGet()
-                                    historyDevice = device
-                                    history = emptyList()
-                                    historyTotal = 0
-                                    historyLoadingMore = false
-                                    historyLoading = true
-                                    scope.launch {
-                                        val result = repository.myDeviceEvents(device.deviceId)
-                                        if (requestId != historyRequestGeneration.get()) return@launch
-                                        result.onSuccess { history = it.events; historyTotal = it.totalCount }
-                                            .onFailure { error = it.message ?: "Device history is unavailable." }
-                                        historyLoading = false
-                                    }
-                                }) { Text("View history") }
+                                TextButton(onClick = { loadHistory(device) }) { Text("View history") }
                                 if (device.trustStatus != "revoked") {
                                     OutlinedButton(onClick = { selected = device; reason = "" }, enabled = !busy) {
                                         Text("Revoke")
@@ -183,7 +192,10 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             if (historyDevice != null) {
                 Text("Security history · ${historyDevice!!.deviceName}", style = MaterialTheme.typography.titleSmall)
                 if (historyLoading) Text("Loading history…")
-                else if (history.isEmpty()) Text("No device security events are recorded.")
+                else if (historyError != null) {
+                    Text(historyError!!, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { historyDevice?.let { loadHistory(it) } }) { Text("Retry history") }
+                } else if (history.isEmpty()) Text("No device security events are recorded.")
                 else history.forEach { event ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(event.eventType.replace('_', ' ').replaceFirstChar { it.uppercase() })
