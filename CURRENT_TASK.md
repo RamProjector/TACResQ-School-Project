@@ -2498,3 +2498,5 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `37aa25d3ae0afeeeb43a6686826bbc15873b54e6` (Admin UI fix); `40fdad0f3c48fdd18dc2bcf4a4c1efdccccb540f` (regression contract).
 - **Validation boundary:** All six workflow groups passed on the immediately preceding exact head `6440d744ef87bbb9c0a98afb4f91a069e0840543`. This UI fix and its source-contract assertion are newer and require their own exact-head workflow run. No local tests were executed in this chat.
 - **Safety:** No database/RPC semantics, production Supabase/Render configuration, user data, deployments, or PR merge state changed. PR #370 remains open and unmerged.
+
+- **Browser regression coverage:** Extended `tools/test_admin_portal_browser.py` with a deterministic two-request fixture: the first Admin device inventory read succeeds and the next refresh returns a synthetic HTTP 500. The real Chromium Admin portal test now asserts the alert is visible and stale retrieval/session-semantics metadata is cleared. Commit: `060b09e1c586690359b318c6238914a25be80370`.
