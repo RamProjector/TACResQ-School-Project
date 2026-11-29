@@ -126,6 +126,8 @@ for emergency_rpc in (
 assert "PERFORM private.tacresq_require_bound_device_session()" in self_service
 assert "ORDER BY e.created_at DESC,e.id DESC" in self_service
 assert "jsonb_agg(item ORDER BY occurred_at DESC,event_id DESC)" in self_service
+assert "jsonb_agg(x.item ORDER BY x.registered_at DESC,x.device_id DESC)" in self_service
+assert "d.id AS device_id" in self_service
 
 staged = (root / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt").read_text()
 staged_tests = (root / "app/src/test/java/com/tacresq/app/data/security/DeviceRegistrationCoordinatorTest.kt").read_text()
