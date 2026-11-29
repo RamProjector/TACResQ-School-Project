@@ -32,6 +32,12 @@ export default function AdminDeviceSecurity() {
   const [notice, setNotice] = useState<string | null>(null);
   const [observedAt, setObservedAt] = useState<string | null>(null);
   const [sessionSemantics, setSessionSemantics] = useState("");
+  const [securityEvents, setSecurityEvents] = useState<AdminDeviceSecurityEvent[]>([]);
+  const [securityEventsTotal, setSecurityEventsTotal] = useState(0);
+  const [securityEventsOffset, setSecurityEventsOffset] = useState(0);
+  const [securityEventsLoading, setSecurityEventsLoading] = useState(true);
+  const [securityEventsError, setSecurityEventsError] = useState<string | null>(null);
+  const [securityEventsObservedAt, setSecurityEventsObservedAt] = useState<string | null>(null);
   const [historyDevice, setHistoryDevice] = useState<AdminDeviceSecurityRecord | null>(null);
   const [historyEvents, setHistoryEvents] = useState<AdminDeviceSecurityEvent[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -43,6 +49,7 @@ export default function AdminDeviceSecurity() {
   // response from replacing a newer filter/search result or another device's history.
   const inventoryRequestRef = useRef(0);
   const historyRequestRef = useRef(0);
+  const securityEventsRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const requestId = ++inventoryRequestRef.current;
@@ -73,6 +80,38 @@ export default function AdminDeviceSecurity() {
     void refresh();
     return () => { inventoryRequestRef.current += 1; };
   }, [refresh]);
+
+  const refreshSecurityEvents = useCallback(async () => {
+    const requestId = ++securityEventsRequestRef.current;
+    setSecurityEventsLoading(true);
+    setSecurityEventsError(null);
+    setSecurityEvents([]);
+    setSecurityEventsTotal(0);
+    setSecurityEventsObservedAt(null);
+    try {
+      // A null device ID asks the existing protected RPC for the global,
+      // newest-first device-security event stream. It does not create alerts
+      // or infer a threat from an empty event source.
+      const page = await getAdminDeviceSecurityEvents(null, 25, securityEventsOffset);
+      if (requestId !== securityEventsRequestRef.current) return;
+      setSecurityEvents(page.events);
+      setSecurityEventsTotal(page.total_count);
+      setSecurityEventsObservedAt(page.observed_at);
+    } catch {
+      if (requestId !== securityEventsRequestRef.current) return;
+      setSecurityEvents([]);
+      setSecurityEventsTotal(0);
+      setSecurityEventsObservedAt(null);
+      setSecurityEventsError("Security events could not be loaded. Check your access and connection, then retry.");
+    } finally {
+      if (requestId === securityEventsRequestRef.current) setSecurityEventsLoading(false);
+    }
+  }, [securityEventsOffset]);
+
+  useEffect(() => {
+    void refreshSecurityEvents();
+    return () => { securityEventsRequestRef.current += 1; };
+  }, [refreshSecurityEvents]);
 
   async function showHistory(device: AdminDeviceSecurityRecord) {
     const requestId = ++historyRequestRef.current;
@@ -158,6 +197,49 @@ export default function AdminDeviceSecurity() {
           <RefreshCw size={15} className={loading ? "admin-spin" : ""} /> Refresh
         </button>
       </div>
+
+      <section className="admin-device-security__global-events" aria-labelledby="admin-device-security-events-title" aria-busy={securityEventsLoading}>
+        <div className="admin-device-security__events-heading">
+          <div>
+            <p className="admin-eyebrow">GLOBAL EVENT STREAM</p>
+            <h3 id="admin-device-security-events-title">Security events &amp; alerts</h3>
+            <p>Server-recorded device-security events across registered devices. Severity is the event writer's classification, not a confirmed compromise verdict.</p>
+          </div>
+          <div className="admin-device-security__events-actions">
+            <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
+            <button type="button" onClick={() => { void refreshSecurityEvents(); }} disabled={securityEventsLoading}>
+              <RefreshCw size={14} className={securityEventsLoading ? "admin-spin" : ""} /> Refresh events
+            </button>
+          </div>
+        </div>
+        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={() => { void refreshSecurityEvents(); }}>Retry events</button></p>}
+        {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading global security events…</p>
+          : securityEventsError ? null
+          : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events were returned by the integrated source. This is not proof that no suspicious activity occurred.</p>
+          : <ol className="admin-device-security__global-list">
+            {securityEvents.map((event) => (
+              <li key={event.event_id}>
+                <div className="admin-device-security__global-main">
+                  <strong>{event.event_type.replaceAll("_", " ")}</strong>
+                  <span>{event.account_name || (event.profile_id ? "Account " + event.profile_id : "Account not identified")}</span>
+                  {event.reason && <p>{event.reason}</p>}
+                  <small>{event.device_id ? "Device · " + event.device_id.slice(-8) : "No device reference"} · {event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
+                </div>
+                <div className="admin-device-security__global-meta">
+                  <span className={"admin-device-security__severity admin-device-security__severity--" + event.severity}>{event.severity}</span>
+                  <time dateTime={event.occurred_at}>{formatDate(event.occurred_at)}</time>
+                </div>
+              </li>
+            ))}
+          </ol>}
+        <div className="admin-device-security__events-pagination">
+          <span>{securityEventsTotal} recorded event{securityEventsTotal === 1 ? "" : "s"} · page {Math.floor(securityEventsOffset / 25) + 1}</span>
+          <div>
+            <button type="button" disabled={securityEventsOffset === 0 || securityEventsLoading} onClick={() => setSecurityEventsOffset(Math.max(0, securityEventsOffset - 25))}>Previous</button>
+            <button type="button" disabled={securityEventsOffset + securityEvents.length >= securityEventsTotal || securityEventsLoading} onClick={() => setSecurityEventsOffset(securityEventsOffset + 25)}>Next</button>
+          </div>
+        </div>
+      </section>
 
       <div className="admin-device-security__controls">
         <label>
