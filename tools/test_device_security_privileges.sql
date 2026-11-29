@@ -362,7 +362,9 @@ BEGIN
   IF has_function_privilege('authenticated', 'private.api_admin_set_account_status_webauthn_internal(bigint,text,text,text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.api_admin_set_account_status_webauthn_internal(bigint,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)', 'EXECUTE') THEN
+     OR has_function_privilege('anon', 'private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.api_admin_set_account_status_webauthn_internal(bigint,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Preserved private account/device mutation implementations must not be directly callable by clients';
   END IF;
 
