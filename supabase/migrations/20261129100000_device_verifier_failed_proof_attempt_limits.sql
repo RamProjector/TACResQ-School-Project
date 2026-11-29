@@ -30,16 +30,26 @@ BEGIN
     RAISE EXCEPTION 'Verified Auth context and challenge are required' USING ERRCODE = '22023';
   END IF;
 
-  -- Keep lock order consistent with challenge issuance and account suspension:
-  -- active profile, live Auth session, then the single challenge row.
-  SELECT p.id
-    INTO v_profile_id
-    FROM public.profiles AS p
-   WHERE p.auth_user_id = p_auth_user_id
+  -- Match the verifier completion lock order (challenge + profile,
+  -- followed by the provider-owned Auth session) to avoid a proof/failure
+  -- accounting deadlock under concurrent submissions.
+  SELECT p.id, c.device_id, c.purpose
+    INTO v_profile_id, v_device_id, v_purpose
+    FROM public.device_challenges AS c
+    JOIN public.profiles AS p
+      ON p.id = c.profile_id
+     AND p.auth_user_id = p_auth_user_id
      AND p.account_status = 'active'
-   FOR SHARE;
+   WHERE c.id = p_challenge_id
+     AND c.auth_session_id = p_auth_session_id
+     AND c.consumed_at IS NULL
+     AND c.expires_at > clock_timestamp()
+     AND c.failed_attempts < 3
+   FOR UPDATE OF c, p;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Active TACResQ profile required' USING ERRCODE = '42501';
+    -- Do not reveal whether a challenge belongs to another user/session,
+    -- has expired, or has already been consumed.
+    RAISE EXCEPTION 'Challenge is invalid or unavailable' USING ERRCODE = '42501';
   END IF;
 
   PERFORM 1
@@ -50,22 +60,6 @@ BEGIN
    FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Active Auth session required' USING ERRCODE = '42501';
-  END IF;
-
-  SELECT c.device_id, c.purpose
-    INTO v_device_id, v_purpose
-    FROM public.device_challenges AS c
-   WHERE c.id = p_challenge_id
-     AND c.profile_id = v_profile_id
-     AND c.auth_session_id = p_auth_session_id
-     AND c.consumed_at IS NULL
-     AND c.expires_at > clock_timestamp()
-     AND c.failed_attempts < 3
-   FOR UPDATE;
-  IF NOT FOUND THEN
-    -- Do not reveal whether a challenge belongs to another user/session,
-    -- has expired, or has already been consumed.
-    RAISE EXCEPTION 'Challenge is invalid or unavailable' USING ERRCODE = '42501';
   END IF;
 
   UPDATE public.device_challenges AS c
