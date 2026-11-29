@@ -203,4 +203,4 @@ assert "Your device inventory could not be loaded. Check your connection and ret
 assert "Device history could not be loaded. Check your connection and retry." in android_ui
 assert "Device revocation could not be confirmed. Refresh the inventory before retrying." in android_ui
 assert "Lost-device recovery could not be confirmed. Refresh the inventory before retrying." in android_ui
-assert "onFailure { historyError = it.message ?: \"Device history is unavailable.\" }" in android_ui
+assert ".onFailure { historyError = \\"Device history could not be loaded. Check your connection and retry.\\" }" in android_ui
