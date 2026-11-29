@@ -175,3 +175,18 @@ References:
 - https://supabase.com/docs/guides/observability/advanced-log-filtering
 - https://supabase.com/changelog/53230-correlated-logs
 - https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+
+
+---
+
+## 2026-11-29 addendum — Laravel/Sanctum authentication operation coverage
+
+The Laravel/Sanctum adapter now emits metadata-only `api_operation_logs` records with `provider='laravel_auth'` for successful login, registration, logout, logout-all, and password-change operations. It also records selected source-level rejections: invalid credentials, duplicate registration, incorrect current password, and explicit rate-limit responses. The provider CHECK constraint is extended by forward migration `20261129120000_add_laravel_auth_audit_provider.sql`.
+
+The writer reuses the existing server-only Supabase secret, 250 ms bounded timeout, sanitized local warning behavior, and fail-open semantics. No local Laravel user ID or email is stored because there is no authoritative mapping from that separate account domain to Supabase Auth UUIDs. Passwords, password hashes, bearer tokens, request bodies, and user-provided identifiers are not included.
+
+**Coverage boundary:** this does not capture validation exceptions before route logic, unexpected database exceptions, all middleware denials, local Admin TOTP enrollment/verification, or the direct Supabase Auth flows used by Android and Admin web. It does not turn `api_operation_logs` into a complete authentication ledger, and it does not provide proof of provider-side Auth event retention. Those sources remain separate and require their own supported ingestion path.
+
+**Regression coverage:** `LaravelAuthOperationAuditTest.php` checks success/rejection outcomes and excludes credential/identity payload fields; `tools/test_laravel_auth_operation_audit.sql` verifies the database accepts the explicit source and rejects unknown providers. These tests are part of the existing Laravel integration and clean migration replay gates.
+
+No production migration, Render setting, Supabase secret, Auth configuration, or deployment was changed.
