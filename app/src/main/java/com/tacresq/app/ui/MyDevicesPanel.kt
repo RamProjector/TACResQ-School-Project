@@ -63,6 +63,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     var historyLoadingMore by remember(userId) { mutableStateOf(false) }
     var historyLoading by remember(userId) { mutableStateOf(false) }
     var historyError by remember(userId) { mutableStateOf<String?>(null) }
+    var actionError by remember(userId) { mutableStateOf<String?>(null) }
 
     fun refresh() {
         val requestId = deviceRequestGeneration.incrementAndGet()
@@ -155,7 +156,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { loadHistory(device) }) { Text("View history") }
                                 if (device.trustStatus != "revoked") {
-                                    OutlinedButton(onClick = { selected = device; reason = "" }, enabled = !busy) {
+                                    OutlinedButton(onClick = { selected = device; reason = ""; actionError = null }, enabled = !busy) {
                                         Text("Revoke")
                                     }
                                 }
@@ -229,7 +230,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
 
             if (devices.isNotEmpty() || error != null) {
                 OutlinedButton(
-                    onClick = { recoveryReason = ""; recoveryOpen = true },
+                    onClick = { recoveryReason = ""; recoveryOpen = true; actionError = null },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Lost a device? Revoke all devices") }
@@ -245,11 +246,12 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
 
     if (selected != null) {
         AlertDialog(
-            onDismissRequest = { if (!busy) selected = null },
+            onDismissRequest = { if (!busy) { selected = null; actionError = null } },
             title = { Text("Revoke ${selected!!.deviceName}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("This revokes the device registration and its registry session bindings. It does not terminate Supabase Auth sessions.")
+                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedTextField(
                         value = reason,
                         onValueChange = { reason = it.take(500) },
@@ -267,25 +269,27 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                         scope.launch {
                             repository.revokeMyDevice(device.deviceId, reason).onSuccess {
                                 notice = "Device registration revoked. Existing Auth sessions were not terminated."
+                                actionError = null
                                 selected = null
                                 refresh()
-                            }.onFailure { error = "Device revocation could not be confirmed. Refresh the inventory before retrying." }
+                            }.onFailure { actionError = "Device revocation could not be confirmed. Close this dialog and refresh the inventory before retrying." }
                             busy = false
                         }
                     },
                 ) { Text(if (busy) "Revoking…" else "Confirm revocation") }
             },
-            dismissButton = { TextButton(onClick = { selected = null }, enabled = !busy) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { selected = null; actionError = null }, enabled = !busy) { Text("Cancel") } },
         )
     }
 
     if (recoveryOpen) {
         AlertDialog(
-            onDismissRequest = { if (!busy) recoveryOpen = false },
+            onDismissRequest = { if (!busy) { recoveryOpen = false; actionError = null } },
             title = { Text("Lost-device recovery") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Use this from a device you currently control after signing in to your account. All registered devices and their registry bindings will be revoked. Your account remains signed in; requester SOS and emergency access remain available.")
+                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedTextField(
                         value = recoveryReason,
                         onValueChange = { recoveryReason = it.take(500) },
@@ -302,15 +306,16 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                         scope.launch {
                             repository.recoverLostDevices(recoveryReason).onSuccess { result ->
                                 notice = "${result.revokedDevices} device(s) revoked. Supabase Auth sessions were not terminated; emergency access remains available."
+                                actionError = null
                                 recoveryOpen = false
                                 refresh()
-                            }.onFailure { error = "Lost-device recovery could not be confirmed. Refresh the inventory before retrying." }
+                            }.onFailure { actionError = "Lost-device recovery could not be confirmed. Close this dialog and refresh the inventory before retrying." }
                             busy = false
                         }
                     },
                 ) { Text(if (busy) "Recovering…" else "Revoke all devices") }
             },
-            dismissButton = { TextButton(onClick = { recoveryOpen = false }, enabled = !busy) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { recoveryOpen = false; actionError = null }, enabled = !busy) { Text("Cancel") } },
         )
     }
 }
