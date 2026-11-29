@@ -296,6 +296,7 @@ for token in (
     "auth.mfa.getAuthenticatorAssuranceLevel()",
     "factor.factor_type === \"webauthn\"",
     "window.isSecureContext",
+    "VITE_TACRESQ_WEBAUTHN_RP_ID",
     '"PublicKeyCredential" in window',
     "friendlyName.length > 120",
     "mfa_web_authn_enroll_not_enabled",
