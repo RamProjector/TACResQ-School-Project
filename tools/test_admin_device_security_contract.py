@@ -194,6 +194,8 @@ for token in (
 # My Devices must not present failed inventory/history reads as successful empty results.
 assert android_ui.index("else if (error != null)") < android_ui.index("No device registrations are recorded for this account.")
 assert "var historyError by remember(userId)" in android_ui
+assert "var actionError by remember(userId)" in android_ui
+assert android_ui.count("actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }") == 2
 assert "else if (historyError != null)" in android_ui
 assert "Text(\"Retry device inventory\")" in android_ui
 assert "Text(\"Retry history\")" in android_ui
@@ -201,6 +203,6 @@ assert "if (devices.isNotEmpty() || error != null)" in android_ui
 assert ".message" not in android_ui
 assert "Your device inventory could not be loaded. Check your connection and retry." in android_ui
 assert "Device history could not be loaded. Check your connection and retry." in android_ui
-assert "Device revocation could not be confirmed. Refresh the inventory before retrying." in android_ui
-assert "Lost-device recovery could not be confirmed. Refresh the inventory before retrying." in android_ui
+assert "Device revocation could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
+assert "Lost-device recovery could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
 assert ".onFailure { historyError = \\"Device history could not be loaded. Check your connection and retry.\\" }" in android_ui
