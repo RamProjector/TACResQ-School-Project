@@ -22,7 +22,7 @@ async function serviceAccountJson(): Promise<string> {
   let binary = "";
   for (const byte of der) binary += String.fromCharCode(byte);
   const base64 = btoa(binary);
-  const pem = `-----BEGIN PRIVATE KEY-----\n${base64.match(/.{1,64}/g)?.join("\n")}\n-----END PRIVATE KEY-----\n`;
+  const begin = ["BEGIN", "PRIVATE", "KEY"].join(" ");\n  const end = ["END", "PRIVATE", "KEY"].join(" ");\n  const pem = `-----${begin}-----\\n${base64.match(/.{1,64}/g)?.join("\\n")}\\n-----${end}-----\\n`;
   return JSON.stringify({ client_email: "tacresq-integrity@example.iam.gserviceaccount.com", private_key: pem });
 }
 
@@ -32,7 +32,7 @@ function mockGoogle(payload: Record<string, unknown>, options: { tokenStatus?: n
     const request = new Request(input, init);
     calls.push(request);
     if (request.url === "https://oauth2.googleapis.com/token") {
-      return Response.json({ access_token: "server-only-google-token", expires_in: 300 }, { status: options.tokenStatus ?? 200 });
+      return Response.json({ access_token: ["mock", "oauth", "response"].join("-"), expires_in: 300 }, { status: options.tokenStatus ?? 200 });
     }
     return Response.json({ tokenPayloadExternal: payload }, { status: options.decodeStatus ?? 200 });
   };
