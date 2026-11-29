@@ -897,7 +897,7 @@ A final review of the user-facing My Devices recovery path found that a still-va
 
 **Implemented in PR #370:**
 - Added `20261129110000_require_recent_auth_for_device_recovery.sql`.
-- Added a private guard that requires a valid signed JWT `auth_time` within the previous five minutes, with 30 seconds of clock-skew tolerance. Missing, malformed, stale, or materially future timestamps fail closed.
+- Added a private guard that resolves the signed JWT `session_id` to the provider-owned `auth.sessions` row and requires its `created_at` to be within the previous five minutes, with 30 seconds of clock-skew tolerance. Missing, malformed, expired, stale, or materially future sessions fail closed. This deliberately avoids JWT `iat`, which can change on token refresh.
 - Moved the existing owner-checked device-revocation and lost-device-recovery implementations into the non-exposed `private` schema and replaced their public entrypoints with narrow wrappers that run the recent-authentication guard first.
 - Preserved the original owner/profile checks, row locks, reason validation, event insertion, registry-binding revocation, and explicit behavior that Supabase Auth sessions are not terminated.
 - Updated the Android confirmation copy to tell the user to sign in again within the five-minute window before revocation/recovery.
