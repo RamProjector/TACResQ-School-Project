@@ -36,6 +36,22 @@ for token in (
 ):
     assert token in admin_ui, f"missing stale-response protection in Admin device UI: {token}"
 
+for token in (
+    "function isRecord(value: unknown)",
+    "function isDeviceSecurityUuid(value: unknown)",
+    "function isDeviceSecurityTimestamp(value: unknown)",
+    "function isAdminDeviceSecurityRecord(value: unknown)",
+    "function isAdminDeviceSecurityEvent(value: unknown)",
+    "Number.isSafeInteger(value.total_count)",
+    "value.devices.every(isAdminDeviceSecurityRecord)",
+    "value.events.every(isAdminDeviceSecurityEvent)",
+    "duplicate device identifiers",
+    "duplicate event identifiers",
+    "data.device_id !== deviceId",
+    "data.auth_sessions_terminated !== false",
+):
+    assert token in supabase, f"missing runtime validation for Admin device-security RPC data: {token}"
+
 print("Admin device-security UI and RPC source contracts passed.")
 
 
