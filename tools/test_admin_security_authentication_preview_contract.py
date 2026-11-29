@@ -21,7 +21,8 @@ assert 'event.details.severity' in console
 assert 'severity.toUpperCase()' in console
 assert 'event.details.auth_session_id' in console
 assert 'Session · {authSessionId.slice(-8)}' in console
-assert 'the device-security writer is not implemented' in console
+assert 'The trusted device-verifier writer exists in this branch but is not deployed in the connected project.' in console
+assert 'device-verifier and Play Integrity outcomes' in (root / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
 assert 'use Activity log to search linked events' in console
 
 # Prevent stale responses from replacing a newer refresh or a different page.
