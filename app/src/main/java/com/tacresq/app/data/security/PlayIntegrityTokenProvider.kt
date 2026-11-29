@@ -1,8 +1,10 @@
 package com.tacresq.app.data.security
 
 import android.content.Context
+import com.google.android.gms.common.api.ApiException
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityManager
+import com.google.android.play.core.integrity.model.StandardIntegrityErrorCode
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -43,13 +45,31 @@ internal class PlayIntegrityTokenProvider(
                     .build(),
             ).await().also { tokenProvider = it }
         }
-        return prepared.request(
-            StandardIntegrityManager.StandardIntegrityTokenRequest.builder()
-                .setRequestHash(requestHash)
-                .build(),
-        ).await().token().also { token ->
-            check(token.isNotBlank()) { "Play Integrity returned an empty token." }
+        return try {
+            prepared.request(tokenRequest(requestHash)).await().token().also(::requireToken)
+        } catch (error: ApiException) {
+            if (error.statusCode != StandardIntegrityErrorCode.INTEGRITY_TOKEN_PROVIDER_INVALID) {
+                throw error
+            }
+            // Google explicitly requires a fresh provider when the cached one expires.
+            val refreshed = prepareMutex.withLock {
+                manager.prepareIntegrityToken(
+                    StandardIntegrityManager.PrepareIntegrityTokenRequest.builder()
+                        .setCloudProjectNumber(cloudProjectNumber)
+                        .build(),
+                ).await().also { tokenProvider = it }
+            }
+            refreshed.request(tokenRequest(requestHash)).await().token().also(::requireToken)
         }
+    }
+
+    private fun tokenRequest(requestHash: String) =
+        StandardIntegrityManager.StandardIntegrityTokenRequest.builder()
+            .setRequestHash(requestHash)
+            .build()
+
+    private fun requireToken(token: String) {
+        check(token.isNotBlank()) { "Play Integrity returned an empty token." }
     }
 
     companion object {
