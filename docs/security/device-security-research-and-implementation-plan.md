@@ -780,3 +780,13 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Strict timestamp follow-up:** device/event timestamps now require an ISO-8601 date-time with an explicit UTC marker or numeric offset before Date.parse is accepted; the regression contract checks for the strict timestamp pattern. Commits: c08cb0994748de2445c4ccf0d37d45af05a78771 and 055379bb4f17a24c503b236b85d057e3a4fedf1b.
 
 - **Input-boundary follow-up:** Admin device inventory, event-history, and revocation helpers now reject invalid page sizes/offsets, oversized queries, malformed device UUIDs, and invalid reason lengths before issuing RPCs; the inventory query is trimmed before transmission. Regression contract assertions cover these bounds. Commits: 9a48384191c557babae5b57d5cfc032ed24f7cb9 and 696aab8b277cc5fe043b65f79c0e07a92b6a18fc.
+
+
+## 2026-11-29 — Deterministic device event-history pagination
+
+- **Finding:** Owner and Admin device-event queries selected pages with a stable timestamp-plus-event-ID order, but their JSON aggregation reordered rows by timestamp only. Events sharing the same timestamp could therefore be returned in an unstable order across refreshes, undermining reliable history pagination.
+- **Implementation:** Both owner and Admin event-history JSON aggregates now preserve the deterministic descending timestamp and event-ID order. The Admin subquery carries the event ID solely as an ordering key; it is not added to the exposed event payload.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to assert both the stable SQL ordering and aggregate order.
+- **Commits:** 994c3945fa122118fa77504b256104e39e832bef (migration); 296ef97f41e27ec2a15e169abd8735b0a6238f3e (regression contract).
+- **Validation:** Source writes confirmed; no local SQL replay or contract execution in this chat. No hosted migration was applied.
+- **Safety:** No event fields or authorization semantics changed. No production Supabase/Render state was changed; requester SOS and dispatch remain unaffected.
