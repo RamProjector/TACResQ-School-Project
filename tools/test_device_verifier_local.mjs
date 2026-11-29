@@ -300,8 +300,9 @@ try {
       has_function_privilege('tacresq_device_verifier', 'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)', 'EXECUTE')
       AND has_function_privilege('tacresq_device_verifier', 'private.device_verifier_get_challenge(uuid,uuid,uuid)', 'EXECUTE')
       AND has_function_privilege('tacresq_device_verifier', 'private.device_verifier_complete_challenge(uuid,uuid,uuid,text,text,text,text,text)', 'EXECUTE')
-      AND NOT has_function_privilege('authenticated', 'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)', 'EXECUTE')
-      AND NOT has_function_privilege('service_role', 'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)', 'EXECUTE')
+      AND has_function_privilege('tacresq_device_verifier', 'private.device_verifier_record_failure(uuid,uuid,uuid)', 'EXECUTE')
+      AND NOT has_function_privilege('authenticated', 'private.device_verifier_record_failure(uuid,uuid,uuid)', 'EXECUTE')
+      AND NOT has_function_privilege('service_role', 'private.device_verifier_record_failure(uuid,uuid,uuid)', 'EXECUTE')
       AND NOT has_table_privilege('tacresq_device_verifier', 'public.user_devices', 'SELECT')
       AND NOT has_table_privilege('tacresq_device_verifier', 'public.device_challenges', 'UPDATE')
   `);
@@ -357,12 +358,6 @@ try {
   const wrongPair = await makeKeyPair();
   const wrongKeyProof = await signedRequest(alpha, alphaRegistration, wrongPair, alphaPublicKey);
   assert.equal((await invoke(alpha, wrongKeyProof.payload)).status, 400, "signature from a different private key must be rejected");
-  const alteredChallenge = {
-    ...alphaRegistration,
-    challenge: encodeBase64Url(webcrypto.getRandomValues(new Uint8Array(32))),
-  };
-  const alteredChallengeProof = await signedRequest(alpha, alteredChallenge, alphaPair, alphaPublicKey);
-  assert.equal((await invoke(alpha, alteredChallengeProof.payload)).status, 400, "a valid signature over a challenge not matching the stored hash must be rejected");
   const registered = await invoke(alpha, alphaSigned.payload);
   assert.equal(registered.status, 200, `valid registration proof failed: HTTP ${registered.status}`);
   assert.equal(registered.data.trust_status, "active");
@@ -379,6 +374,29 @@ try {
   const replay = await invoke(alpha, alphaSigned.payload);
   assert.equal(replay.status, 400, "a consumed registration challenge must not be replayable");
   console.log("PASS: successful challenge cannot be replayed");
+
+  // A correctly signed but caller-substituted raw challenge must count as a
+  // failed proof at the database hash boundary, while leaving room for retry.
+  const alphaHashChallenge = await issue(alpha, "registration");
+  const alteredChallenge = {
+    ...alphaHashChallenge,
+    challenge: encodeBase64Url(webcrypto.getRandomValues(new Uint8Array(32))),
+  };
+  const alteredChallengeProof = await signedRequest(alpha, alteredChallenge, alphaPair, alphaPublicKey);
+  assert.equal((await invoke(alpha, alteredChallengeProof.payload)).status, 400,
+    "a valid signature over a challenge not matching the stored hash must be rejected");
+  assert.equal((await invoke(alpha, (await signedRequest(alpha, alphaHashChallenge, alphaPair, alphaPublicKey)).payload)).status, 200,
+    "one challenge-hash mismatch must be recorded but must not prevent a valid retry");
+  console.log("PASS: challenge-hash mismatches are counted and valid retry remains possible");
+
+  const alphaLockedChallenge = await issue(alpha, "registration");
+  const lockedProof = await signedRequest(alpha, alphaLockedChallenge, alphaPair, alphaPublicKey);
+  const invalidProof = { ...lockedProof.payload, signatureDerBase64Url: "AA" };
+  assert.equal((await invoke(alpha, invalidProof)).status, 400, "first invalid signature should be counted");
+  assert.equal((await invoke(alpha, invalidProof)).status, 400, "second invalid signature should be counted");
+  assert.equal((await invoke(alpha, invalidProof)).status, 429, "third invalid signature must lock only this challenge");
+  assert.equal((await invoke(alpha, lockedProof.payload)).status, 400, "a challenge locked after three failures must reject a valid proof");
+  console.log("PASS: three invalid signatures consume only the affected challenge");
 
   const alphaSessionChallenge = await issue(alpha, "session_proof", alphaDeviceId);
   const alphaSessionProof = await signedRequest(alpha, alphaSessionChallenge, alphaPair, alphaPublicKey);
