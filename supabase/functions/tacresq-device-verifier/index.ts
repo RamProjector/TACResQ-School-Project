@@ -221,6 +221,12 @@ Deno.serve(async (request: Request) => {
       auth.authSessionId,
       payload.challengeId,
     );
+    if (!isChallengeContext(context)
+        || context.challenge_id !== payload.challengeId
+        || context.auth_session_id !== auth.authSessionId
+        || Date.parse(context.expires_at) <= Date.now()) {
+      return json({ error: "Device proof is invalid or unavailable" }, 400);
+    }
     const proposedKey = context.purpose === "registration"
       ? payload.publicKeySpkiBase64
       : context.public_key;
