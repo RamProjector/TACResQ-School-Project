@@ -40,6 +40,7 @@ for token in (
     "function isRecord(value: unknown)",
     "function isDeviceSecurityUuid(value: unknown)",
     "function isDeviceSecurityTimestamp(value: unknown)",
+    "T\\d{2}:\\d{2}:\\d{2}",
     "function isAdminDeviceSecurityRecord(value: unknown)",
     "function isAdminDeviceSecurityEvent(value: unknown)",
     "Number.isSafeInteger(value.total_count)",
