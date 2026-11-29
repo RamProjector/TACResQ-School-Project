@@ -52,6 +52,8 @@ export default function AdminPasskeys() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState("");
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -83,9 +85,9 @@ export default function AdminPasskeys() {
     if (factorsError) throw factorsError;
     if (assuranceError) throw assuranceError;
     if (assurance?.currentLevel !== "aal2") throw new Error("Complete Google Authenticator verification before managing WebAuthn factors.");
-    if (!(factors?.totp ?? []).some((factor) => factor.status === "verified")) {
-      throw new Error("A verified Google Authenticator TOTP factor must remain enrolled for Admin access.");
-    }
+    const totpFactor = (factors?.totp ?? []).find((factor) => factor.status === "verified");
+    if (!totpFactor) throw new Error("A verified Google Authenticator TOTP factor must remain enrolled for Admin access.");
+    return totpFactor.id;
   }
 
   async function register() {
@@ -152,28 +154,40 @@ export default function AdminPasskeys() {
     }
   }
 
-  async function remove(factor: WebAuthnFactor) {
+  function requestRemove(factor: WebAuthnFactor) {
     if (registering || busyId) return;
-    if (!window.confirm("Remove this WebAuthn MFA factor? Google Authenticator TOTP will remain required for Admin access.")) return;
+    if (!window.confirm("Remove this WebAuthn MFA factor? You will need a fresh Google Authenticator code. TOTP will remain enrolled.")) return;
+    setPendingRemovalId(factor.id);
+    setTotpCode("");
+    setError(null);
+    setNotice(null);
+  }
+
+  async function confirmRemove(factor: WebAuthnFactor) {
+    if (registering || busyId || pendingRemovalId !== factor.id) return;
+    const code = totpCode.trim();
+    if (!/^\\d{6}$/.test(code)) {
+      setError("Enter the current six-digit Google Authenticator code to remove this factor.");
+      return;
+    }
     setBusyId(factor.id);
     setError(null);
     setNotice(null);
     try {
-      await ensureTotpAal2();
-      if (factor.status === "verified") {
-        if (!webAuthnAvailable()) throw new Error("Use a supported browser on HTTPS to verify this passkey before removal.");
-        const { error: verifyError } = await getSupabase().auth.mfa.webauthn.authenticate({
-          factorId: factor.id,
-          webauthn: relyingParty(),
-        });
-        if (verifyError) throw verifyError;
-      }
+      const totpFactorId = await ensureTotpAal2();
+      const { error: challengeError } = await getSupabase().auth.mfa.challengeAndVerify({
+        factorId: totpFactorId,
+        code,
+      });
+      if (challengeError) throw challengeError;
       const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId: factor.id });
       if (unenrollError) throw unenrollError;
-      setNotice("WebAuthn factor removed. Your Google Authenticator TOTP factor was not changed.");
+      setPendingRemovalId(null);
+      setTotpCode("");
+      setNotice("WebAuthn factor removed after fresh Google Authenticator verification. Your TOTP factor remains enrolled.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error && (cause.message.startsWith("Use a supported") || cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
+      setError(cause instanceof Error && (cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
         ? cause.message
         : safeWebAuthnError(cause));
     } finally {
@@ -207,8 +221,19 @@ export default function AdminPasskeys() {
               </div>
               <div className="admin-passkeys__item-actions">
                 {item.status === "verified" && <button type="button" className="admin-filter-reset" onClick={() => { void verifyForStepUp(item); }} disabled={registering || Boolean(busyId)}>{busyId === item.id ? "Verifying…" : "Verify for protected actions"}</button>}
-                <button className="admin-filter-reset admin-passkeys__remove" type="button" onClick={() => { void remove(item); }} disabled={registering || Boolean(busyId)} aria-label={`Remove WebAuthn factor ${item.friendly_name || item.id}`}><Trash2 size={15} /> Remove</button>
+                <button className="admin-filter-reset admin-passkeys__remove" type="button" onClick={() => { requestRemove(item); }} disabled={registering || Boolean(busyId)} aria-label={`Remove WebAuthn factor ${item.friendly_name || item.id}`}><Trash2 size={15} /> Remove</button>
               </div>
+              {pendingRemovalId === item.id && (
+                <div className="admin-passkeys__remove-confirm">
+                  <label htmlFor={`admin-webauthn-totp-${item.id}`}>Google Authenticator code</label>
+                  <div className="admin-passkeys__remove-confirm-row">
+                    <input id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="6-digit code" />
+                    <button type="button" className="admin-settings-save" onClick={() => { void confirmRemove(item); }} disabled={busyId === item.id || totpCode.length !== 6}>{busyId === item.id ? "Verifying…" : "Confirm removal"}</button>
+                    <button type="button" className="admin-filter-reset" onClick={() => { setPendingRemovalId(null); setTotpCode(""); }} disabled={busyId === item.id}>Cancel</button>
+                  </div>
+                  <small>A fresh TOTP challenge is required so a lost passkey can be removed safely. This action never removes your Google Authenticator factor.</small>
+                </div>
+              )}
             </article>
           ))}
         </div>
