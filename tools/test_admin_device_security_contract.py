@@ -315,7 +315,7 @@ assert ".login-passkey-button" in login_css and ".login-passkey-note" in login_c
 for token in (
     'Sign in with a passkey',
     "Passkey sign-in still requires Google Authenticator TOTP",
-    'name="Browser passkeys"',
+    'get_by_role("heading", name="Browser passkeys")',
     'page.locator(".admin-passkeys")',
     'Google Authenticator TOTP',
     'Add a passkey',
