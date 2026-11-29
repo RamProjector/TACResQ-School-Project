@@ -670,9 +670,9 @@ def run_browser_tests(browser: Browser) -> list[str]:
 
     # Confirm a successful refresh first, then force a separate failure so
     # the stale snapshot timestamp and session interpretation are cleared.
-    device_panel.get_by_role("button", name="Refresh").click()
+    device_panel.get_by_role("button", name="Refresh", exact=True).click()
     expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
-    device_panel.get_by_role("button", name="Refresh").click()
+    device_panel.get_by_role("button", name="Refresh", exact=True).click()
     expect(device_panel.get_by_role("alert")).to_contain_text("Device inventory could not be loaded", timeout=10000)
     expect(device_panel.get_by_role("alert")).not_to_contain_text("Synthetic device inventory outage")
     expect(device_panel.get_by_text("Not yet retrieved")).to_be_visible()
