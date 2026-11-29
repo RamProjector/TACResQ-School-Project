@@ -142,5 +142,9 @@ class LaravelAuthOperationAuditTest extends TestCase
 
         $this->assertAuthEvent('auth.login', 'rejected', 429);
         Http::assertSentCount(1);
+
+        // RateLimiter uses the shared cache across feature-test classes. Do not
+        // leak this deliberate exhausted bucket into unrelated account tests.
+        RateLimiter::clear($ipKey);
     }
 }
