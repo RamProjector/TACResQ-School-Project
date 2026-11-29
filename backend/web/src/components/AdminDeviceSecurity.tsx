@@ -37,6 +37,8 @@ export default function AdminDeviceSecurity() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyMoreError, setHistoryMoreError] = useState<string | null>(null);
   // Supabase RPCs do not expose AbortSignal. Generation guards prevent an older
   // response from replacing a newer filter/search result or another device's history.
   const inventoryRequestRef = useRef(0);
@@ -55,7 +57,7 @@ export default function AdminDeviceSecurity() {
       setSessionSemantics(page.session_semantics);
     } catch (cause) {
       if (requestId !== inventoryRequestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Device inventory is unavailable.");
+      setError("Device inventory could not be loaded. Check your access and connection, then retry.");
       setDevices([]);
       setTotal(0);
       // Do not leave a previous successful snapshot timestamp or session
@@ -79,7 +81,8 @@ export default function AdminDeviceSecurity() {
     setHistoryTotal(0);
     setHistoryLoadingMore(false);
     setHistoryLoading(true);
-    setError(null);
+    setHistoryError(null);
+    setHistoryMoreError(null);
     try {
       const page = await getAdminDeviceSecurityEvents(device.device_id, 50, 0);
       if (requestId !== historyRequestRef.current) return;
@@ -88,7 +91,7 @@ export default function AdminDeviceSecurity() {
     } catch (cause) {
       if (requestId !== historyRequestRef.current) return;
       setHistoryEvents([]);
-      setError(cause instanceof Error ? cause.message : "Verification history is unavailable.");
+      setHistoryError("Verification history could not be loaded. Check your access and connection, then retry.");
     } finally {
       if (requestId === historyRequestRef.current) setHistoryLoading(false);
     }
@@ -100,7 +103,7 @@ export default function AdminDeviceSecurity() {
     const deviceId = historyDevice.device_id;
     const currentLength = historyEvents.length;
     setHistoryLoadingMore(true);
-    setError(null);
+    setHistoryMoreError(null);
     try {
       const page = await getAdminDeviceSecurityEvents(deviceId, 50, currentLength);
       if (requestId !== historyRequestRef.current) return;
@@ -108,7 +111,7 @@ export default function AdminDeviceSecurity() {
       setHistoryTotal(page.total_count);
     } catch (cause) {
       if (requestId !== historyRequestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Older verification history is unavailable.");
+      setHistoryMoreError("Older verification events could not be loaded. Retry to continue.");
     } finally {
       if (requestId === historyRequestRef.current) setHistoryLoadingMore(false);
     }
@@ -126,7 +129,7 @@ export default function AdminDeviceSecurity() {
       setReason("");
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Device registration could not be revoked.");
+      setError("The revocation result could not be confirmed. Refresh the device inventory before trying again.");
     } finally {
       setBusyId(null);
     }
@@ -139,6 +142,8 @@ export default function AdminDeviceSecurity() {
     setHistoryTotal(0);
     setHistoryLoading(false);
     setHistoryLoadingMore(false);
+    setHistoryError(null);
+    setHistoryMoreError(null);
   }
 
   return (
@@ -207,6 +212,7 @@ export default function AdminDeviceSecurity() {
             <button type="button" onClick={closeHistory}>Close history</button>
           </div>
           {historyLoading ? <p role="status">Loading event history…</p>
+            : historyError ? <p className="admin-device-security__message admin-device-security__message--error" role="alert">{historyError} <button type="button" onClick={() => { void showHistory(historyDevice); }}>Retry history</button></p>
             : historyEvents.length === 0 ? <p>No verification or security events are recorded for this device.</p>
             : <ol className="admin-device-security__events">
               {historyEvents.map((event) => (
@@ -217,9 +223,10 @@ export default function AdminDeviceSecurity() {
                 </li>
               ))}
             </ol>}
-          {historyEvents.length < historyTotal && (
+          {historyMoreError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{historyMoreError}</p>}
+          {historyEvents.length < historyTotal && !historyError && (
             <button type="button" onClick={() => { void loadOlderHistory(); }} disabled={historyLoadingMore}>
-              {historyLoadingMore ? "Loading…" : "Load older events"}
+              {historyLoadingMore ? "Loading…" : historyMoreError ? "Retry older events" : "Load older events"}
             </button>
           )}
         </section>
