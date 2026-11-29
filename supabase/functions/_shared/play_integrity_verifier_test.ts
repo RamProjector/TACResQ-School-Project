@@ -3,7 +3,6 @@ import {
   verifyPlayIntegrityToken,
 } from "./play_integrity_verifier.ts";
 
-const encoder = new TextEncoder();
 const now = Date.parse("2026-11-29T10:00:00.000Z");
 const context = {
   challengeId: "123e4567-e89b-42d3-a456-426614174000",
