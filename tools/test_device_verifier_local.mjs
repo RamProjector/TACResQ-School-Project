@@ -715,6 +715,16 @@ try {
     false, "missing provider Auth session", crypto.randomUUID(),
   );
   assertRecentAuthWrapper(
+    bravo, 0,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    false, "missing JWT session_id claim", null,
+  );
+  assertRecentAuthWrapper(
+    bravo, 0,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    false, "malformed JWT session_id claim", "not-a-uuid",
+  );
+  assertRecentAuthWrapper(
     alphaRevocationSession, -301,
     `public.device_security_my_revoke_device('${alphaDeviceId}'::uuid, 'Recent authentication contract test')`,
     false, "stale self-revocation Auth session",
