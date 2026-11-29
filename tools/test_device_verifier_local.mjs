@@ -226,11 +226,48 @@ function assertRecentAuthWrapper(user, createdAtOffsetSeconds, sqlCall, shouldPa
   assert.equal(result, "ok", `${label}: recent-authentication wrapper contract mismatch`);
 }
 
-function assertAdminRevokeReasonRejected(user, deviceId) {
+function adminWebAuthnClaims(user) {
+  return JSON.stringify({
+    sub: user.id,
+    session_id: user.sessionId,
+    role: "authenticated",
+    aal: "aal2",
+    amr: [
+      { method: "totp" },
+      { method: "mfa/webauthn", timestamp: String(Math.floor(Date.now() / 1000)) },
+    ],
+  }).replaceAll("'", "''");
+}
+
+function assertAdminWebAuthnStepUpRequired(user, deviceId) {
   const claims = JSON.stringify({
     sub: user.id, session_id: user.sessionId, role: "authenticated",
     aal: "aal2", amr: [{ method: "totp" }],
   }).replaceAll("'", "''");
+  const result = psql(`
+    BEGIN;
+    DO $test$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${claims}', true);
+      BEGIN
+        PERFORM public.api_admin_revoke_device_binding('${deviceId}'::uuid, 'Admin verified the registered device was lost');
+        RAISE EXCEPTION 'expected WebAuthn step-up denial for TOTP-only Admin session';
+      EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+      END;
+    END;
+    $test$;
+    ROLLBACK;
+    SELECT 'ok';
+  `);
+  assert.equal(result, "ok", "TOTP-only Admin session must not revoke a device without recent WebAuthn");
+  assert.equal(psql(`SELECT trust_status FROM public.user_devices WHERE id='${deviceId}'::uuid`), "active",
+    "WebAuthn step-up denial must leave the device unchanged");
+}
+
+function assertAdminRevokeReasonRejected(user, deviceId) {
+  const claims = adminWebAuthnClaims(user);
   const result = psql(`
     BEGIN;
     DO $test$
@@ -254,10 +291,7 @@ function assertAdminRevokeReasonRejected(user, deviceId) {
 }
 
 function adminRevokeDevice(user, deviceId, reason) {
-  const claims = JSON.stringify({
-    sub: user.id, session_id: user.sessionId, role: "authenticated",
-    aal: "aal2", amr: [{ method: "totp" }],
-  }).replaceAll("'", "''");
+  const claims = adminWebAuthnClaims(user);
   const result = psql(`
     BEGIN;
     DO $claims$
@@ -886,6 +920,7 @@ try {
   const adminSessionProof = await signedRequest(admin, adminSessionChallenge, adminPair, adminPublicKey);
   assert.equal((await invoke(admin, adminSessionProof.payload)).status, 200);
   assertAdminMfaGuard(admin, "aal2", "totp", true);
+  assertAdminWebAuthnStepUpRequired(admin, adminDeviceId);
 
   assertAdminRevokeReasonRejected(admin, adminDeviceId);
   const adminRevocation = adminRevokeDevice(admin, adminDeviceId, "Admin verified the registered device was lost");
