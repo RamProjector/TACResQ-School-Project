@@ -21,9 +21,10 @@ function safeWebAuthnError(error: unknown) {
   if (code === "mfa_webauthn_verify_not_enabled") return "WebAuthn MFA verification is disabled in the connected Supabase Auth project. The project owner must enable verification before passkeys can be used.";
   if (code === "mfa_factor_name_conflict") return "A factor with this name already exists. Choose a different name.";
   if (code === "too_many_enrolled_mfa_factors") return "This account has reached the MFA factor limit. Remove an unused factor before adding another.";
-  if (code === "mfa_challenge_expired" || code === "webauthn_challenge_expired") return "The WebAuthn challenge expired. Start the verification again.";
+  if (code === "mfa_challenge_expired" || code === "webauthn_challenge_expired" || code === "webauthn_challenge_not_found") return "The WebAuthn challenge expired or is no longer available. Start the verification again.";
   if (code === "mfa_verification_failed" || code === "mfa_verification_rejected" || code === "webauthn_verification_failed") return "The authenticator response could not be verified. No security change was made.";
   if (code === "webauthn_credential_not_found") return "The authenticator credential is no longer available. Use Google Authenticator to remove the stale factor and register a replacement.";
+  if (code === "webauthn_credential_exists") return "This authenticator is already registered to your account. Use the existing factor instead of registering it again.";
   if (code === "insufficient_aal") return "Complete your Google Authenticator verification again before managing security factors.";
   return "The WebAuthn operation could not be completed. Refresh the factor list and try again.";
 }
