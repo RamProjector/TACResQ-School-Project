@@ -36,6 +36,9 @@ if (verifierConnection?.username !== "tacresq_device_verifier"
     || verifierConnection.hostname !== "host.docker.internal") {
   throw new Error("Refusing to test a verifier database connection outside the dedicated local login");
 }
+const verifierHostConnection = new URL(verifierDbUrl);
+verifierHostConnection.hostname = "127.0.0.1";
+const verifierHostDbUrl = verifierHostConnection.toString();
 const authHeaders = { apikey: anon, "Content-Type": "application/json" };
 const adminHeaders = { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json" };
 const createdUsers = [];
@@ -170,7 +173,7 @@ function psql(sql, url = dbUrl) {
 }
 
 function verifierPsql(sql) {
-  return psql(`SET SESSION AUTHORIZATION tacresq_device_verifier; ${sql}; RESET SESSION AUTHORIZATION;`);
+  return psql(sql, verifierHostDbUrl);
 }
 
 async function playIntegrityRequestHash(challenge, sessionId) {
