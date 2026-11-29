@@ -266,7 +266,7 @@ Deno.serve(async (request: Request) => {
         authSessionId: auth.authSessionId,
         deviceUid: context.device_uid,
       });
-      let verdict;
+      let verdict: Awaited<ReturnType<typeof verifyPlayIntegrityToken>>;
       try {
         verdict = await verifyPlayIntegrityToken({
           integrityToken: payload.integrityToken,
