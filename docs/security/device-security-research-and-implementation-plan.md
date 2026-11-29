@@ -881,3 +881,6 @@ The Android My Devices UI no longer renders repository/provider exception messag
 ## 2026-11-29 — In-dialog device action failure feedback
 
 Android device revocation and lost-device recovery now render their unconfirmed-outcome errors inside the active confirmation dialog, rather than only behind it in the page-level status area. The action error is account-keyed and clears on retry, success, or dismissal. Regression coverage asserts both dialog render locations and the safe copy. Commits: `a2de52883e9f22ae33b305555965f8427204154c` and `8cd65be5cea1ed40b81d6167a213d8d8234954d8`. Exact-head CI remains pending.
+## 2026-11-29 — Independent device and event pagination failure states
+
+My Devices now tracks device-page and event-history pagination failures independently from the initial inventory/history read errors. Each retry clears only its own error, and a successful retry removes that error without leaving stale failure copy visible. The source contract asserts the account-keyed states and their local rendering. Commits: `620c762afedf401b2e2de297cd8cf4d002dad57a` and `b34fe763cc2e379864135733d9554e90fa7fef4f`. Exact-head CI remains pending.
