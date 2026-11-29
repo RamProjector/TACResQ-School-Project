@@ -763,3 +763,6 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Regression coverage:** Extended `tools/test_admin_device_security_contract.py` to require both generation guards, unmount invalidation, and history-close invalidation.
 - **Commits:** UI fix `1d4008c065789956ada42d00519deb9e006ade9d`; source-contract test `41d691ebdf3402a6e01e0e213b97b8a21021f614`.
 - **Validation boundary:** GitHub connector confirmed both file commits on the existing PR branch. Automated Source checks/builds must run against the final branch head; this chat-side edit did not execute the Python contract test, TypeScript build, or browser test locally. No RPC, migration, authorization policy, Android flow, production Supabase state, Render configuration, or deployment changed.
+
+- **Follow-up edge case:** switching to a different device while an older history-page request was pending could leave the shared "load older" busy flag set after the stale request was correctly ignored. The device-switch path now resets that flag; the source contract asserts the reset.
+- **Follow-up commits:** `3a84241e312c62b65479163298aacf7556724f07` (reset pagination state on device switch); `109609437a544585943ae37c63082f151925d8c6` (regression assertion).
