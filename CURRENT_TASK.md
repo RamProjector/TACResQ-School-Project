@@ -2664,16 +2664,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Added a source-contract assertion and a Chromium Admin portal browser assertion for the visible role label. No new privileged fields or RPC permissions were introduced.
 
 
-## 2026-11-29 — Admin browser passkey credential management
+## 2026-11-29 — Admin WebAuthn MFA step-up
 
-- **Objective:** Continue the WebAuthn/passkey portion of the device-security plan without weakening the existing Admin MFA boundary.
-- **Implementation in PR #370 / docs/admin-ips-ui-master-plan:**
-  - Added AdminPasskeys.tsx and responsive CSS for owner-scoped passkey registration, inventory, rename, and removal.
-  - Enabled the documented experimental Supabase JS passkey API and mounted the manager in the Admin Security workspace.
-  - Added secure-context/WebAuthn capability checks, 120-character friendly-name validation, confirmation before deletion, safe error mapping, and explicit copy that passkeys do not replace Google Authenticator TOTP.
-  - Added source-contract assertions for the lifecycle APIs, no secret-key Admin API use, and continued TOTP/AAL2 enforcement.
-- **Research boundary:** Supabase's current passkey APIs are experimental and describe passwordless sign-in credentials. The stable MFA guide does not establish this API as an Admin second factor. This implementation is therefore passkey credential management only, not phishing-resistant step-up or device-registry binding.
-- **Commits:** 6f8e16892bdda0ea6bd55ecfd8c7b483e582c846 (component), 62ddfb90dfd4f0b97b7721601a7a936408e8a0c3 (styles), 4a9ddaa38f3e3db27c2ab2160ccad844dd604972 (client opt-in), ea8537e3f77ab473ef6a01715a6b0f791b0a564a (Admin integration), and 35bed5fcf7802a1068e095f8030dd15a90660a50 (source contract).
-- **Validation:** GitHub accepted all source commits. Exact-head CI/build/browser validation has not yet been checked after this slice; no local test or build pass is claimed.
-- **Safety:** Existing TOTP/AAL2 requirements are unchanged. No production Supabase Auth configuration, RP settings, secrets, device registry, Render configuration, production data, SOS/dispatch workflow, or deployment was changed. Passkey enrollment may fail until the owner enables the feature and configures the relying party.
-- **Next:** Validate the exact PR head and fix any CI/build/browser failures. Then investigate a separately reviewed WebAuthn step-up design that integrates with TACResQ's trusted device/session policy rather than misrepresenting Supabase's experimental passwordless credential API as MFA.
+- **Correction:** The earlier passwordless-passkey-only conclusion was incomplete. The installed @supabase/supabase-js 2.119.2 client exposes auth.mfa.webauthn as a separate MFA API, with the signed AMR method mfa/webauthn. The implementation now uses that MFA API, not auth.passkey.
+- **Admin UI:** Added WebAuthn factor registration, inventory, step-up verification, and safe removal to the Admin Security workspace. It checks browser secure-context support, verified TOTP and AAL2 prerequisites, 120-character factor names, and requires a fresh WebAuthn ceremony before removing a verified factor.
+- **Server enforcement:** Added supabase/migrations/20261129140000_admin_webauthn_step_up.sql. The private guard calls the existing active-Admin/current-Auth-session/AAL2/TOTP helper, then requires a mfa/webauthn AMR timestamp within five minutes (30 seconds future skew). Applied to role changes, account suspension/reactivation, and Admin device revocation. Original lifecycle/revocation implementations are preserved behind private functions; the step-up helper has no client grants.
+- **Tests:** Migration replay now asserts TOTP-only and stale WebAuthn proofs are denied, while a fresh WebAuthn proof authorizes role changes, account lifecycle transitions, and device revocation. Added helper-grant, migration-history, Admin UI, and browser panel contracts.
+- **Hosted prerequisite:** Supabase Auth defaults WebAuthn MFA enrollment/verification to disabled. The owner must enable GOTRUE_MFA_WEBAUTHN_ENROLL_ENABLED and GOTRUE_MFA_WEBAUTHN_VERIFY_ENABLED and set GOTRUE_WEBAUTHN_RP_ID, GOTRUE_WEBAUTHN_RP_DISPLAY_NAME, and GOTRUE_WEBAUTHN_RP_ORIGINS for the stable production origin. No hosted Auth configuration, production secrets, or migration deployment was changed.
+- **Status:** Code is staged on PR #370. Exact-head CI/migration replay/browser smoke are pending; real platform-authenticator/hardware-key ceremonies and independent human security review remain outstanding. Do not claim the entire device-security plan complete or enable registration until those gates pass.
