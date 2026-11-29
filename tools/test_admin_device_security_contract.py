@@ -285,26 +285,28 @@ for token in (
     assert token in recent_auth, f"missing recent-authentication recovery boundary: {token}"
 
 
-# Browser passkeys are optional Supabase Auth credentials, not a replacement for
-# the Admin TOTP/AAL2 factor. Keep their lifecycle owner-scoped and out of the
-# server-secret/admin APIs from the browser.
+# Admin WebAuthn is a Supabase MFA factor (not the passwordless passkey API).
 passkeys = (root / "backend/web/src/components/AdminPasskeys.tsx").read_text()
 passkeys_css = (root / "backend/web/src/components/AdminPasskeys.css").read_text()
 for token in (
-    "auth.registerPasskey()",
-    "auth.passkey.list()",
-    "auth.passkey.update({ passkeyId, friendlyName })",
-    "auth.passkey.delete({ passkeyId: passkey.id })",
+    "auth.mfa.webauthn.register({",
+    "auth.mfa.webauthn.authenticate({",
+    "auth.mfa.unenroll({ factorId: factor.id })",
+    "auth.mfa.listFactors()",
+    "auth.mfa.getAuthenticatorAssuranceLevel()",
+    "factor.factor_type === \"webauthn\"",
     "window.isSecureContext",
     '"PublicKeyCredential" in window',
     "friendlyName.length > 120",
-    "Google Authenticator requirement remains in place",
-    "does not remove your Google Authenticator factor",
-    "safePasskeyError",
+    "mfa_web_authn_enroll_not_enabled",
+    "mfa_web_authn_verify_not_enabled",
+    "Google Authenticator TOTP remains mandatory",
+    "within five minutes",
+    "safeWebAuthnError",
 ):
-    assert token in passkeys, f"missing owner-scoped WebAuthn/passkey behavior: {token}"
-assert "auth.admin.passkey" not in passkeys, "browser passkey management must not use secret-key admin APIs"
-assert "experimental: { passkey: true }" in supabase, "Supabase experimental passkey APIs must be explicitly opted into"
+    assert token in passkeys, f"missing WebAuthn MFA lifecycle/step-up behavior: {token}"
+assert "auth.passkey." not in passkeys, "WebAuthn MFA must not be confused with passwordless passkey credentials"
+assert "experimental: { passkey: true }" not in supabase, "MFA WebAuthn must not rely on passwordless passkey opt-in"
 assert "AdminPasskeys" in console
 assert ".admin-passkeys__item" in passkeys_css and "@media(max-width:640px)" in passkeys_css
 for token in (
@@ -312,7 +314,6 @@ for token in (
     'page.locator(".admin-passkeys")',
     'Google Authenticator TOTP',
     'Add a passkey',
-    "Admin Security renders optional passkey management without replacing TOTP/AAL2",
 ):
-    assert token in browser, f"missing Chromium passkey-management assertion: {token}"
-print("Admin passkey lifecycle and TOTP-preservation source contracts passed.")
+    assert token in browser, f"missing Chromium WebAuthn panel assertion: {token}"
+print("Admin WebAuthn MFA and TOTP-preservation source contracts passed.")
