@@ -845,3 +845,5 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Commits:** `2e5ee6d87a9d44d1983d9b4adc7963ef59439b61` (Android state isolation); `f5f789ad72417df6a35eb9354b5554f719df68e6` (source contract).
 - **Validation boundary:** Android JVM/Compose compilation and source contracts must run on the latest exact head; no local Android build or physical-device test was executed in this chat.
 - **Safety:** This is client-state isolation only. It does not change authentication, roles, database permissions, device registration activation, SOS/dispatch behavior, production configuration, or PR merge state.
+
+- **StrictMode test determinism:** The Admin portal mounts under React `StrictMode`, which intentionally replays mount effects in development. The synthetic inventory outage fixture now allows both initial effect requests and fails the explicit subsequent refresh, ensuring the browser regression tests the intended failure path rather than StrictMode's development replay. Commit: `6f7559edd0f915bc748faad2b96f0b6dcfc3af2c`.
