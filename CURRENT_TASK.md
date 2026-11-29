@@ -2477,3 +2477,14 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** 7ddbec1c25f686cafa177668d607d7691985aeab (Android UI); a7930fe1233284d67a19cdb920eac028201734b2 (regression contract).
 - **Validation:** GitHub source writes confirmed. No local Android build, JVM test, or instrumentation execution was run in this chat. Exact-head TACResQ CI will validate source contracts and Android builds; physical-device/emulator testing remains a separate gate.
 - **Safety:** No Android admin role was added, no device verifier was activated, and SOS/dispatch workflows were not changed.
+
+
+## 2026-11-29 — Exact-head validation and My Devices ordering follow-up
+
+- **Timestamp validator correction:** The first source-check run exposed an over-escaped digit class in the ISO-8601 timestamp regex. Corrected the TypeScript regex so it matches numeric date/time components; the existing Python source contract now passes on the corrected source.
+- **Stable owner inventory pagination:** Found that My Devices selected a page in timestamp-plus-device-ID order but JSON aggregation sorted only by timestamp. The owner inventory now carries the device ID as an internal ordering key and aggregates by registered timestamp descending plus device ID descending. The ID is already part of the public device record and no additional sensitive field was exposed.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to assert the stable owner inventory order.
+- **Commits:** b1aa2af386c600034a835b22f1fd5faa9f58a86d (timestamp regex correction); 092d7f03fa55a3ddb5438047f118304a185ac6c8 (inventory ordering); 74a0f65c9e8b193d3c52d7d181124d88ca98092a (ordering regression assertion).
+- **Exact-head validation before the ordering follow-up:** On head b1aa2af386c600034a835b22f1fd5faa9f58a86d, all six primary workflow groups completed successfully: TACResQ CI, TACResQ Security (both CodeQL analyses and repository guardrails), TACResQ QA, RPC grant contract, Frontend Review, and read-only profile verification. Source checks and the Admin browser exercise passed; Android JVM tests, instrumentation-test compilation, Lint, demo/Supabase debug APKs, release APK build, clean PostgreSQL replay, local Supabase replay, and Laravel/dashboard integration passed. Release signature verification was skipped because signing credentials were not configured; instrumentation tests were compiled, not executed on a physical device/emulator.
+- **Validation boundary:** The new owner inventory ordering change and its regression assertion are committed after that successful head and require a fresh exact-head CI run. No local tests were executed in this chat.
+- **Safety:** No hosted Supabase migration, Render configuration, deployment, user data, or merge state changed. PR #370 remains open and unmerged.
