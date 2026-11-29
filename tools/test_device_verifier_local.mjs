@@ -352,11 +352,19 @@ try {
   })).status, 400, "another session belonging to the same Auth user must not retrieve this challenge");
   console.log("PASS: cross-user and cross-session challenge lookups are rejected");
 
-  const alphaSigned = await signedRequest(alpha, alphaRegistration, alphaPair, alphaPublicKey);
-  const badSignature = { ...alphaSigned.payload, signatureDerBase64Url: encodeBase64Url(new Uint8Array([1, 2, 3])) };
-  assert.equal((await invoke(alpha, badSignature)).status, 400, "malformed signature must be rejected");
+  // A correctly signed but caller-substituted raw challenge must count as a
+  // failed proof at the database hash boundary, while leaving room for retry.
+  const alphaHashChallenge = await issue(alpha, "registration");
+  const alphaSigned = await signedRequest(alpha, alphaHashChallenge, alphaPair, alphaPublicKey);
+  const alteredChallenge = {
+    ...alphaHashChallenge,
+    challenge: encodeBase64Url(webcrypto.getRandomValues(new Uint8Array(32))),
+  };
+  const alteredChallengeProof = await signedRequest(alpha, alteredChallenge, alphaPair, alphaPublicKey);
+  assert.equal((await invoke(alpha, alteredChallengeProof.payload)).status, 400,
+    "a valid signature over a challenge not matching the stored hash must be rejected");
   const wrongPair = await makeKeyPair();
-  const wrongKeyProof = await signedRequest(alpha, alphaRegistration, wrongPair, alphaPublicKey);
+  const wrongKeyProof = await signedRequest(alpha, alphaHashChallenge, wrongPair, alphaPublicKey);
   assert.equal((await invoke(alpha, wrongKeyProof.payload)).status, 400, "signature from a different private key must be rejected");
   const registered = await invoke(alpha, alphaSigned.payload);
   assert.equal(registered.status, 200, `valid registration proof failed: HTTP ${registered.status}`);
@@ -374,28 +382,15 @@ try {
   const replay = await invoke(alpha, alphaSigned.payload);
   assert.equal(replay.status, 400, "a consumed registration challenge must not be replayable");
   console.log("PASS: successful challenge cannot be replayed");
+  console.log("PASS: challenge-hash mismatch and wrong-key signatures are counted; valid retry remains possible");
 
-  // A correctly signed but caller-substituted raw challenge must count as a
-  // failed proof at the database hash boundary, while leaving room for retry.
-  const alphaHashChallenge = await issue(alpha, "registration");
-  const alteredChallenge = {
-    ...alphaHashChallenge,
-    challenge: encodeBase64Url(webcrypto.getRandomValues(new Uint8Array(32))),
-  };
-  const alteredChallengeProof = await signedRequest(alpha, alteredChallenge, alphaPair, alphaPublicKey);
-  assert.equal((await invoke(alpha, alteredChallengeProof.payload)).status, 400,
-    "a valid signature over a challenge not matching the stored hash must be rejected");
-  assert.equal((await invoke(alpha, (await signedRequest(alpha, alphaHashChallenge, alphaPair, alphaPublicKey)).payload)).status, 200,
-    "one challenge-hash mismatch must be recorded but must not prevent a valid retry");
-  console.log("PASS: challenge-hash mismatches are counted and valid retry remains possible");
-
-  const alphaLockedChallenge = await issue(alpha, "registration");
-  const lockedProof = await signedRequest(alpha, alphaLockedChallenge, alphaPair, alphaPublicKey);
+  const alphaLockedChallenge = await issue(alphaSecondSession, "registration");
+  const lockedProof = await signedRequest(alphaSecondSession, alphaLockedChallenge, alphaPair, alphaPublicKey);
   const invalidProof = { ...lockedProof.payload, signatureDerBase64Url: "AA" };
-  assert.equal((await invoke(alpha, invalidProof)).status, 400, "first invalid signature should be counted");
-  assert.equal((await invoke(alpha, invalidProof)).status, 400, "second invalid signature should be counted");
-  assert.equal((await invoke(alpha, invalidProof)).status, 429, "third invalid signature must lock only this challenge");
-  assert.equal((await invoke(alpha, lockedProof.payload)).status, 400, "a challenge locked after three failures must reject a valid proof");
+  assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 400, "first invalid signature should be counted");
+  assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 400, "second invalid signature should be counted");
+  assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 429, "third invalid signature must lock only this challenge");
+  assert.equal((await invoke(alphaSecondSession, lockedProof.payload)).status, 400, "a challenge locked after three failures must reject a valid proof");
   console.log("PASS: three invalid signatures consume only the affected challenge");
 
   const alphaSessionChallenge = await issue(alpha, "session_proof", alphaDeviceId);
