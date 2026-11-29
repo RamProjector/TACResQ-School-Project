@@ -100,6 +100,14 @@ for token in (
 runtime = (root / "tools/test_admin_device_security.sql").read_text()
 assert "device_self_service_contract" in runtime
 assert "tacresq_require_bound_device_session" in runtime
+for token in (
+    "tacresq_require_recent_authentication",
+    "device_security_my_revoke_device_unchecked",
+    "device_security_revoke_all_my_devices_unchecked",
+    "auth.sessions",
+    "interval ''5 minutes''",
+):
+    assert token in runtime, f"missing runtime recent-auth recovery contract: {token}"
 
 android_api = (root / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 android_repository = (root / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
