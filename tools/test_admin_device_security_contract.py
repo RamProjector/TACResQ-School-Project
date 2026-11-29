@@ -20,6 +20,23 @@ for token in ("getAdminDeviceSecurityPage", "revokeAdminDeviceBinding", "reason.
 assert "grid-template-columns:1fr" in styles
 assert "AdminDeviceSecurity" in console
 assert "api_admin_list_device_security" in supabase and "api_admin_revoke_device_binding" in supabase
+# A failed history read must never render as a successful empty history. Keep
+# inventory/history/pagination errors separate and avoid surfacing raw provider
+# exceptions in the privileged Admin interface.
+for token in (
+    "const [historyError, setHistoryError] = useState<string | null>(null)",
+    "const [historyMoreError, setHistoryMoreError] = useState<string | null>(null)",
+    "setHistoryError(\"Verification history could not be loaded.",
+    "setHistoryMoreError(\"Older verification events could not be loaded.",
+    "historyError ? <p",
+    "Retry history",
+    "historyMoreError ? \"Retry older events\"",
+    "The revocation result could not be confirmed.",
+    "Device inventory could not be loaded.",
+):
+    assert token in client, f"missing privacy-safe Admin device error state: {token}"
+assert "cause.message" not in client, "Admin device UI must not surface raw provider exception text"
+assert "historyError ? <p" in client, "failed event history must not be presented as an empty successful result"
 assert "/rest/v1/rpc/api_admin_list_device_security" in browser
 assert "Device security" in browser and "No device records match this filter." in browser
 # Inventory and event-history requests can overlap when filters change, the
