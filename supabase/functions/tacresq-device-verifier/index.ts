@@ -14,6 +14,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   },
 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ISO_TIMESTAMP = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$/;
 const MAX_BODY_BYTES = 8192;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -49,9 +50,11 @@ type ChallengeContext = {
 function isChallengeContext(value: unknown): value is ChallengeContext {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const context = value as Record<string, unknown>;
-  const profileId = typeof context.profile_id === "number" || typeof context.profile_id === "string"
-    ? Number(context.profile_id)
-    : NaN;
+  const profileId = typeof context.profile_id === "number"
+    ? context.profile_id
+    : typeof context.profile_id === "string" && /^[1-9]\\d*$/.test(context.profile_id)
+      ? Number(context.profile_id)
+      : NaN;
   if (!Number.isSafeInteger(profileId) || profileId <= 0
       || typeof context.challenge_id !== "string" || !UUID.test(context.challenge_id)
       || (context.purpose !== "registration" && context.purpose !== "session_proof")
@@ -60,7 +63,8 @@ function isChallengeContext(value: unknown): value is ChallengeContext {
       || (context.device_id !== null && (typeof context.device_id !== "string" || !UUID.test(context.device_id)))
       || (context.public_key !== null && (typeof context.public_key !== "string" || context.public_key.length > 1024))
       || (context.key_algorithm !== null && context.key_algorithm !== "ES256")
-      || typeof context.expires_at !== "string" || !Number.isFinite(Date.parse(context.expires_at))) {
+      || typeof context.expires_at !== "string" || !ISO_TIMESTAMP.test(context.expires_at)
+      || !Number.isFinite(Date.parse(context.expires_at))) {
     return false;
   }
   if (context.purpose === "registration") {
