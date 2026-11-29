@@ -27,6 +27,7 @@ function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [passkeySubmitting, setPasskeySubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -40,6 +41,28 @@ function LoginScreen() {
       setError(cause instanceof Error ? cause.message : "Sign-in did not complete. Check your details and try again.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handlePasskeySignIn() {
+    if (passkeySubmitting || !window.isSecureContext || !("PublicKeyCredential" in window) || !navigator.credentials) {
+      if (!window.isSecureContext || !("PublicKeyCredential" in window) || !navigator.credentials) {
+        setError("Passkey sign-in requires a supported browser on HTTPS. You can still sign in with your email and password.");
+      }
+      return;
+    }
+    setPasskeySubmitting(true);
+    setError(null);
+    try {
+      const auth = getSupabase().auth as unknown as {
+        signInWithPasskey: () => Promise<{ error: Error | null }>;
+      };
+      const { error: authError } = await auth.signInWithPasskey();
+      if (authError) throw authError;
+    } catch {
+      setError("Passkey sign-in could not be completed. Check that Passkeys are enabled for this Supabase project, or use your email and password.");
+    } finally {
+      setPasskeySubmitting(false);
     }
   }
 
@@ -104,6 +127,10 @@ function LoginScreen() {
               {submitting ? <><LoaderCircle size={17} className="spin" /> Verifying access…</> : <>Open admin portal <ArrowUpRight size={17} /></>}
             </button>
           </form>
+          <button className="button button--quiet button--wide login-passkey-button" type="button" onClick={() => { void handlePasskeySignIn(); }} disabled={submitting || passkeySubmitting}>
+            {passkeySubmitting ? <><LoaderCircle size={17} className="spin" /> Checking passkey…</> : <> <ShieldAlert size={17} /> Sign in with a passkey</>}
+          </button>
+          <p className="login-passkey-note">Passkey sign-in still requires Google Authenticator TOTP before administrator access is granted.</p>
           <div className="login-access-note"><BadgeCheck size={17} /><p>This portal is for administrator accounts. Dispatchers should use the TACResQ Android app to handle emergency requests.</p></div>
         </div>
         <p className="login-footnote">TACRESQ · ADMIN PORTAL</p>
