@@ -189,3 +189,11 @@ for token in (
     "dispatchDefinitions",
 ):
     assert token in local_integration, f"missing Admin revocation/emergency-availability integration coverage: {token}"
+
+# My Devices must not present failed inventory/history reads as successful empty results.
+assert android_ui.index("else if (error != null)") < android_ui.index("No device registrations are recorded for this account.")
+assert "var historyError by remember(userId)" in android_ui
+assert "else if (historyError != null)" in android_ui
+assert "Text(\"Retry device inventory\")" in android_ui
+assert "Text(\"Retry history\")" in android_ui
+assert "onFailure { historyError = it.message ?: \"Device history is unavailable.\" }" in android_ui
