@@ -191,7 +191,10 @@ BEGIN
       AND (
         NOT p.prosecdef
         OR NOT (coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog'])
-        OR p.prosrc NOT LIKE '%private.tacresq_require_admin_mfa()%'
+        OR (
+          p.prosrc NOT LIKE '%private.tacresq_require_admin_mfa()%'
+          AND p.prosrc NOT LIKE '%private.tacresq_require_recent_admin_webauthn_step_up()%'
+        )
       )
   ) THEN
     RAISE EXCEPTION 'Admin device-security RPCs must be pinned SECURITY DEFINER functions guarded by Admin MFA';
