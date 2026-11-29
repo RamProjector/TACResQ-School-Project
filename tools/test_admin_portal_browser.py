@@ -106,6 +106,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     managed_lifecycle_events: list[dict[str, Any]] = []
     device_inventory_calls = 0
     device_event_history_calls = 0
+    global_device_event_calls = 0
     managed_device: dict[str, Any] = {
         "device_id": "11111111-2222-4333-8444-555555555555",
         "profile_id": 1003,
@@ -293,6 +294,27 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/device_security_admin_list_events" in url:
+            params = request.post_data_json or {}
+            if params.get("p_device_id") is None:
+                global_device_event_calls += 1
+                fulfill_json(route, {
+                    "events": [{
+                        "event_id": 9001,
+                        "device_id": managed_device["device_id"],
+                        "profile_id": managed_device["profile_id"],
+                        "account_name": managed_device["account_name"],
+                        "account_email": managed_device["account_email"],
+                        "event_type": "suspicious_activity",
+                        "severity": "high",
+                        "occurred_at": "2026-11-29T10:00:00+08:00",
+                        "reason": "Synthetic repeated proof failures",
+                        "source": "device_verifier",
+                        "auth_sessions_terminated": False,
+                    }],
+                    "total_count": 1,
+                    "observed_at": datetime.now().astimezone().isoformat(),
+                })
+                return
             device_event_history_calls += 1
             if device_event_history_calls == 1:
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device history outage"}, status=500)
@@ -566,6 +588,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
     expect(device_panel.get_by_text("Account role: requester")).to_be_visible()
     expect(device_panel.locator(".admin-device-security__footnote")).to_be_visible()
+    global_events = device_panel.locator(".admin-device-security__global-events")
+    expect(global_events.get_by_role("heading", name="Security events & alerts")).to_be_visible()
+    expect(global_events.get_by_text("suspicious activity")).to_be_visible(timeout=10000)
+    expect(global_events.get_by_text("high", exact=True)).to_be_visible()
+    expect(global_events.get_by_text("Synthetic repeated proof failures")).to_be_visible()
+    expect(global_events.get_by_text("1 recorded event")).to_be_visible()
+    completed.append("Security Center loads the protected global device-event stream and displays source severity and evidence")
 
     # A failed history request must not be rendered as an empty successful history.
     device_panel.get_by_role("button", name="Verification history").click()
