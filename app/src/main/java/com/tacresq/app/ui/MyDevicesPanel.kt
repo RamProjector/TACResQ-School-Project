@@ -48,20 +48,20 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     val historyRequestGeneration = remember(userId) { AtomicLong(0L) }
     var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
     var totalDevices by remember(userId) { mutableStateOf(0) }
-    var loadingMoreDevices by remember { mutableStateOf(false) }
+    var loadingMoreDevices by remember(userId) { mutableStateOf(false) }
     var loading by remember(userId) { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<MyDeviceRecord?>(null) }
-    var reason by remember { mutableStateOf("") }
-    var recoveryOpen by remember { mutableStateOf(false) }
-    var recoveryReason by remember { mutableStateOf("") }
-    var historyDevice by remember { mutableStateOf<MyDeviceRecord?>(null) }
-    var history by remember { mutableStateOf<List<MyDeviceEvent>>(emptyList()) }
-    var historyTotal by remember { mutableStateOf(0) }
-    var historyLoadingMore by remember { mutableStateOf(false) }
-    var historyLoading by remember { mutableStateOf(false) }
+    var busy by remember(userId) { mutableStateOf(false) }
+    var error by remember(userId) { mutableStateOf<String?>(null) }
+    var notice by remember(userId) { mutableStateOf<String?>(null) }
+    var selected by remember(userId) { mutableStateOf<MyDeviceRecord?>(null) }
+    var reason by remember(userId) { mutableStateOf("") }
+    var recoveryOpen by remember(userId) { mutableStateOf(false) }
+    var recoveryReason by remember(userId) { mutableStateOf("") }
+    var historyDevice by remember(userId) { mutableStateOf<MyDeviceRecord?>(null) }
+    var history by remember(userId) { mutableStateOf<List<MyDeviceEvent>>(emptyList()) }
+    var historyTotal by remember(userId) { mutableStateOf(0) }
+    var historyLoadingMore by remember(userId) { mutableStateOf(false) }
+    var historyLoading by remember(userId) { mutableStateOf(false) }
 
     fun refresh() {
         val requestId = deviceRequestGeneration.incrementAndGet()
