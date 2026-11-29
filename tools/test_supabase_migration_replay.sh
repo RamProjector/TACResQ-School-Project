@@ -1210,6 +1210,27 @@ BEGIN
     RAISE EXCEPTION 'Successful role change must write exactly one matching audit event, found %', audit_count;
   END IF;
 
+  -- Account lifecycle transitions use the same recent WebAuthn step-up
+  -- wrapper and must restore the fixture state after the assertion.
+  changed := public.api_admin_set_account_status(
+    target_profile_id,
+    'active',
+    'suspended',
+    'WebAuthn step-up integration test suspension.'
+  );
+  IF changed->>'account_status' <> 'suspended' OR changed->>'status' <> 'changed' THEN
+    RAISE EXCEPTION 'Fresh WebAuthn did not authorize the account suspension wrapper: %', changed;
+  END IF;
+  changed := public.api_admin_set_account_status(
+    target_profile_id,
+    'suspended',
+    'active',
+    'WebAuthn step-up integration test reactivation.'
+  );
+  IF changed->>'account_status' <> 'active' OR changed->>'status' <> 'changed' THEN
+    RAISE EXCEPTION 'Fresh WebAuthn did not authorize the account reactivation wrapper: %', changed;
+  END IF;
+
   -- Even an Admin cannot promote, demote, or edit an Admin account through this RPC.
   denied := false;
   BEGIN
