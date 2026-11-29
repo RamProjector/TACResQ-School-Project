@@ -172,7 +172,7 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'event_type',e.event_type,'severity',e.severity,'created_at',e.created_at,
     'reason',CASE WHEN e.event_type IN ('device_revoked','session_revoked') THEN left(coalesce(e.details->>'reason',''),500) ELSE NULL END
-  ) ORDER BY e.created_at DESC),'[]'::jsonb) INTO v_events
+  ) ORDER BY e.created_at DESC,e.id DESC),'[]'::jsonb) INTO v_events
   FROM (SELECT e.* FROM public.device_security_events e
     WHERE e.profile_id=v_profile_id AND e.device_id=p_device_id
     ORDER BY e.created_at DESC,e.id DESC LIMIT p_limit OFFSET p_offset) e;
@@ -265,7 +265,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid device event history page' USING ERRCODE='22023';
   END IF;
   SELECT count(*) INTO v_total FROM public.device_security_events e WHERE p_device_id IS NULL OR e.device_id=p_device_id;
-  SELECT coalesce(jsonb_agg(item ORDER BY occurred_at DESC),'[]'::jsonb) INTO v_events FROM (
+  SELECT coalesce(jsonb_agg(item ORDER BY occurred_at DESC,event_id DESC),'[]'::jsonb) INTO v_events FROM (
     SELECT jsonb_build_object('event_id',e.id,'device_id',e.device_id,'profile_id',e.profile_id,
       'account_name',p.name,'account_email',p.email,'event_type',e.event_type,'severity',e.severity,
       'occurred_at',e.created_at,
@@ -273,7 +273,7 @@ BEGIN
         THEN left(coalesce(e.details->>'reason',''),500) ELSE NULL END,
       'source',left(coalesce(e.details->>'source','verifier'),80),
       'auth_sessions_terminated',CASE WHEN e.details->>'auth_sessions_terminated'='true' THEN true ELSE false END
-    ) AS item,e.created_at AS occurred_at
+    ) AS item,e.created_at AS occurred_at,e.id AS event_id
     FROM public.device_security_events e LEFT JOIN public.profiles p ON p.id=e.profile_id
     WHERE p_device_id IS NULL OR e.device_id=p_device_id
     ORDER BY e.created_at DESC,e.id DESC LIMIT p_limit OFFSET p_offset
