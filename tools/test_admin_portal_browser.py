@@ -97,6 +97,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     """Intercept only the known Auth/RPC endpoints used by this flow."""
     managed_lifecycle_events: list[dict[str, Any]] = []
     device_inventory_calls = 0
+    device_event_history_calls = 0
     managed_user: dict[str, Any] = {
         "id": 1002,
         "name": "Test Requester",
@@ -108,7 +109,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     }
 
     def handle(route: Route) -> None:
-        nonlocal device_inventory_calls
+        nonlocal device_inventory_calls, device_event_history_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -231,8 +232,27 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device inventory outage"}, status=500)
                 return
             fulfill_json(route, {
-                "devices": [],
-                "total_count": 0,
+                "devices": [{
+                    "device_id": "11111111-2222-4333-8444-555555555555",
+                    "profile_id": 1003,
+                    "account_name": "Device Owner",
+                    "account_email": "device-owner@example.test",
+                    "account_role": "requester",
+                    "device_name": "Test Android Device",
+                    "platform": "android",
+                    "device_model": "Pixel",
+                    "app_version": "1.0.0",
+                    "key_algorithm": "ES256",
+                    "trust_status": "active",
+                    "registered_at": "2026-11-28T10:00:00.000Z",
+                    "last_seen_at": None,
+                    "last_verified_at": None,
+                    "revoked_at": None,
+                    "revoked_reason": None,
+                    "associated_session_records": 1,
+                    "last_security_event_at": None,
+                }],
+                "total_count": 1,
                 "observed_at": datetime.now().astimezone().isoformat(),
                 "source": "device_registry",
                 "session_semantics": "Associated session counts are registry records only; they do not prove active Auth sessions and this reader does not terminate Supabase Auth sessions.",
@@ -240,6 +260,10 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/device_security_admin_list_events" in url:
+            device_event_history_calls += 1
+            if device_event_history_calls == 1:
+                fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device history outage"}, status=500)
+                return
             fulfill_json(route, {
                 "events": [],
                 "total_count": 0,
@@ -494,11 +518,23 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security").click()
     expect(page.get_by_role("heading", name="Security overview")).to_be_visible()
     expect(page.get_by_role("heading", name="Device security")).to_be_visible()
-    expect(page.get_by_text("No device records match this filter.")).to_be_visible(timeout=10000)
     device_panel = page.locator(".admin-device-security")
+    expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
     expect(device_panel.locator(".admin-device-security__footnote")).to_be_visible()
+
+    # A failed history request must not be rendered as an empty successful history.
+    device_panel.get_by_role("button", name="Verification history").click()
+    expect(device_panel.get_by_role("alert")).to_contain_text("Verification history could not be loaded", timeout=10000)
+    expect(device_panel.get_by_role("alert")).not_to_contain_text("Synthetic device history outage")
+    device_panel.get_by_role("button", name="Retry history").click()
+    expect(device_panel.get_by_text("No verification or security events are recorded for this device.")).to_be_visible(timeout=10000)
+    completed.append("device history distinguishes failed reads from a verified empty event list and retries safely")
+
+    # Refresh once successfully, then force a failure to ensure stale snapshot metadata is cleared.
     device_panel.get_by_role("button", name="Refresh").click()
-    expect(device_panel.get_by_role("alert")).to_contain_text("unexpected response (PGRST000)", timeout=10000)
+    expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
+    device_panel.get_by_role("button", name="Refresh").click()
+    expect(device_panel.get_by_role("alert")).to_contain_text("Device inventory could not be loaded", timeout=10000)
     expect(device_panel.get_by_role("alert")).not_to_contain_text("Synthetic device inventory outage")
     expect(device_panel.get_by_text("Not yet retrieved")).to_be_visible()
     expect(device_panel.locator(".admin-device-security__footnote")).to_have_count(0)
