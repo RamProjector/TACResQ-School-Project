@@ -194,6 +194,12 @@ for token in (
 # My Devices must not present failed inventory/history reads as successful empty results.
 assert android_ui.index("else if (error != null)") < android_ui.index("No device registrations are recorded for this account.")
 assert "var historyError by remember(userId)" in android_ui
+assert "var devicesMoreError by remember(userId)" in android_ui
+assert "var historyMoreError by remember(userId)" in android_ui
+assert "devicesMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }" in android_ui
+assert "historyMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }" in android_ui
+assert ".onFailure { devicesMoreError = \\"More devices could not be loaded. Retry to continue.\\" }" in android_ui
+assert ".onFailure { historyMoreError = \\"Older device events could not be loaded. Retry to continue.\\" }" in android_ui
 assert "var actionError by remember(userId)" in android_ui
 assert android_ui.count("actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }") == 2
 assert "else if (historyError != null)" in android_ui
