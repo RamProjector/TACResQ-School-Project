@@ -294,7 +294,7 @@ for token in (
     "auth.registerPasskey()",
     "auth.passkey.list()",
     "auth.passkey.update({ passkeyId, friendlyName })",
-    "auth.passkey.delete({ passkeyId })",
+    "auth.passkey.delete({ passkeyId: passkey.id })",
     "window.isSecureContext",
     '"PublicKeyCredential" in window',
     "friendlyName.length > 120",
