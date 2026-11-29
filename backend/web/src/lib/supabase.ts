@@ -713,6 +713,61 @@ export interface AdminDeviceSecurityPage {
   source: "device_registry";
   session_semantics: string;
 }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isDeviceSecurityUuid(value: unknown): value is string {
+  return typeof value === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+function isDeviceSecurityTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function isNullableBoundedText(value: unknown, maxLength: number): value is string | null {
+  return value === null || (typeof value === "string" && value.length <= maxLength);
+}
+
+function isAdminDeviceSecurityRecord(value: unknown): value is AdminDeviceSecurityRecord {
+  if (!isRecord(value)) return false;
+  return isDeviceSecurityUuid(value.device_id)
+    && Number.isSafeInteger(value.profile_id) && (value.profile_id as number) > 0
+    && typeof value.account_name === "string" && value.account_name.length > 0 && value.account_name.length <= 255
+    && typeof value.account_email === "string" && value.account_email.length > 0 && value.account_email.length <= 320
+    && typeof value.account_role === "string" && value.account_role.length > 0 && value.account_role.length <= 32
+    && typeof value.device_name === "string" && value.device_name.length > 0 && value.device_name.length <= 120
+    && typeof value.platform === "string" && value.platform.length > 0 && value.platform.length <= 32
+    && isNullableBoundedText(value.device_model, 120)
+    && isNullableBoundedText(value.app_version, 80)
+    && typeof value.key_algorithm === "string" && value.key_algorithm.length > 0 && value.key_algorithm.length <= 32
+    && ["pending", "active", "restricted", "revoked"].includes(String(value.trust_status))
+    && isDeviceSecurityTimestamp(value.registered_at)
+    && (value.last_seen_at === null || isDeviceSecurityTimestamp(value.last_seen_at))
+    && (value.last_verified_at === null || isDeviceSecurityTimestamp(value.last_verified_at))
+    && (value.revoked_at === null || isDeviceSecurityTimestamp(value.revoked_at))
+    && isNullableBoundedText(value.revoked_reason, 500)
+    && Number.isSafeInteger(value.associated_session_records)
+    && (value.associated_session_records as number) >= 0
+    && (value.last_security_event_at === null || isDeviceSecurityTimestamp(value.last_security_event_at));
+}
+
+function isAdminDeviceSecurityEvent(value: unknown): value is AdminDeviceSecurityEvent {
+  if (!isRecord(value)) return false;
+  return Number.isSafeInteger(value.event_id) && (value.event_id as number) > 0
+    && (value.device_id === null || isDeviceSecurityUuid(value.device_id))
+    && (value.profile_id === null || (Number.isSafeInteger(value.profile_id) && (value.profile_id as number) > 0))
+    && isNullableBoundedText(value.account_name, 255)
+    && isNullableBoundedText(value.account_email, 320)
+    && typeof value.event_type === "string" && value.event_type.length > 0 && value.event_type.length <= 80
+    && ["info", "warning", "high", "critical"].includes(String(value.severity))
+    && isDeviceSecurityTimestamp(value.occurred_at)
+    && isNullableBoundedText(value.reason, 500)
+    && typeof value.source === "string" && value.source.length > 0 && value.source.length <= 80
+    && typeof value.auth_sessions_terminated === "boolean";
+}
+
 export async function getAdminDeviceSecurityPage(
   limit = 25,
   offset = 0,
@@ -723,12 +778,20 @@ export async function getAdminDeviceSecurityPage(
     p_limit: limit, p_offset: offset, p_query: query, p_status: status,
   });
   throwAdminError(error);
-  if (!data || typeof data !== "object") throw new Error("The device inventory returned an invalid response.");
-  const value = data as unknown as Record<string, unknown>;
-  if (!Array.isArray(value.devices) || typeof value.total_count !== "number"
-      || typeof value.observed_at !== "string" || value.source !== "device_registry"
-      || typeof value.session_semantics !== "string") {
+  if (!isRecord(data)) throw new Error("The device inventory returned an invalid response.");
+  const value = data;
+  if (!Array.isArray(value.devices) || !Number.isSafeInteger(value.total_count)
+      || (value.total_count as number) < 0 || value.devices.length > limit
+      || (value.total_count as number) < offset + value.devices.length
+      || !isDeviceSecurityTimestamp(value.observed_at) || value.source !== "device_registry"
+      || typeof value.session_semantics !== "string" || value.session_semantics.length > 1000
+      || !value.devices.every(isAdminDeviceSecurityRecord)) {
     throw new Error("The device inventory response did not match its contract.");
+  }
+  const deviceIds = new Set<string>();
+  for (const device of value.devices) {
+    if (deviceIds.has(device.device_id)) throw new Error("The device inventory returned duplicate device identifiers.");
+    deviceIds.add(device.device_id);
   }
   return value as unknown as AdminDeviceSecurityPage;
 }
@@ -737,8 +800,12 @@ export async function revokeAdminDeviceBinding(deviceId: string, reason: string)
     p_device_id: deviceId, p_reason: reason,
   });
   throwAdminError(error);
-  if (!data || typeof data !== "object" || (data as Record<string, unknown>).trust_status !== "revoked"
-      || (data as Record<string, unknown>).auth_sessions_terminated !== false) {
+  if (!isRecord(data) || data.device_id !== deviceId || data.trust_status !== "revoked"
+      || data.auth_sessions_terminated !== false
+      || typeof data.already_revoked !== "boolean"
+      || !Number.isSafeInteger(data.revoked_session_bindings)
+      || (data.revoked_session_bindings as number) < 0
+      || (data.revoked_at !== undefined && !isDeviceSecurityTimestamp(data.revoked_at))) {
     throw new Error("The device revocation response could not be verified.");
   }
 }
@@ -771,10 +838,19 @@ export async function getAdminDeviceSecurityEvents(
     p_device_id: deviceId, p_limit: limit, p_offset: offset,
   });
   throwAdminError(error);
-  if (!data || typeof data !== "object") throw new Error("Device event history returned an invalid response.");
-  const value = data as unknown as Record<string, unknown>;
-  if (!Array.isArray(value.events) || typeof value.total_count !== "number" || typeof value.observed_at !== "string") {
+  if (!isRecord(data)) throw new Error("Device event history returned an invalid response.");
+  const value = data;
+  if (!Array.isArray(value.events) || !Number.isSafeInteger(value.total_count)
+      || (value.total_count as number) < 0 || value.events.length > limit
+      || (value.total_count as number) < offset + value.events.length
+      || !isDeviceSecurityTimestamp(value.observed_at)
+      || !value.events.every(isAdminDeviceSecurityEvent)) {
     throw new Error("Device event history did not match its response contract.");
+  }
+  const eventIds = new Set<number>();
+  for (const event of value.events) {
+    if (eventIds.has(event.event_id)) throw new Error("Device event history returned duplicate event identifiers.");
+    eventIds.add(event.event_id);
   }
   return value as unknown as AdminDeviceSecurityEventPage;
 }
