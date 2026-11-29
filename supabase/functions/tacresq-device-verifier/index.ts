@@ -5,6 +5,11 @@ import {
   verifyP256DeviceSignature,
 } from "../_shared/device_proof_crypto.mjs";
 
+import {
+  buildPlayIntegrityRequestHash,
+  verifyPlayIntegrityToken,
+} from "../_shared/play_integrity_verifier.ts";
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: {
