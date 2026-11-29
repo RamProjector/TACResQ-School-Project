@@ -292,6 +292,8 @@ for token in (
     "auth.mfa.webauthn.register({",
     "auth.mfa.webauthn.authenticate({",
     "auth.mfa.unenroll({ factorId: factor.id })",
+    "auth.mfa.challengeAndVerify({",
+    "fresh Google Authenticator verification",
     "auth.mfa.listFactors()",
     "auth.mfa.getAuthenticatorAssuranceLevel()",
     "factor.factor_type === \"webauthn\"",
