@@ -776,8 +776,14 @@ export async function getAdminDeviceSecurityPage(
   query = "",
   status: "all" | "active" | "restricted" | "revoked" | "pending" = "all",
 ): Promise<AdminDeviceSecurityPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50
+      || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000
+      || typeof query !== "string" || query.length > 120
+      || !["all", "active", "restricted", "revoked", "pending"].includes(status)) {
+    throw new Error("The device inventory filters are outside the allowed range.");
+  }
   const { data, error } = await getSupabase().rpc("api_admin_list_device_security", {
-    p_limit: limit, p_offset: offset, p_query: query, p_status: status,
+    p_limit: limit, p_offset: offset, p_query: query.trim(), p_status: status,
   });
   throwAdminError(error);
   if (!isRecord(data)) throw new Error("The device inventory returned an invalid response.");
@@ -798,8 +804,12 @@ export async function getAdminDeviceSecurityPage(
   return value as unknown as AdminDeviceSecurityPage;
 }
 export async function revokeAdminDeviceBinding(deviceId: string, reason: string): Promise<void> {
+  if (!isDeviceSecurityUuid(deviceId) || typeof reason !== "string"
+      || reason.trim().length < 10 || reason.trim().length > 500) {
+    throw new Error("A valid device and a reason between 10 and 500 characters are required.");
+  }
   const { data, error } = await getSupabase().rpc("api_admin_revoke_device_binding", {
-    p_device_id: deviceId, p_reason: reason,
+    p_device_id: deviceId, p_reason: reason.trim(),
   });
   throwAdminError(error);
   if (!isRecord(data) || data.device_id !== deviceId || data.trust_status !== "revoked"
@@ -836,6 +846,11 @@ export async function getAdminDeviceSecurityEvents(
   limit = 50,
   offset = 0,
 ): Promise<AdminDeviceSecurityEventPage> {
+  if ((deviceId !== null && !isDeviceSecurityUuid(deviceId))
+      || !Number.isSafeInteger(limit) || limit < 1 || limit > 100
+      || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000) {
+    throw new Error("The device event-history filters are outside the allowed range.");
+  }
   const { data, error } = await getSupabase().rpc("device_security_admin_list_events", {
     p_device_id: deviceId, p_limit: limit, p_offset: offset,
   });
