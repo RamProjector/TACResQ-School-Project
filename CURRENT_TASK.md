@@ -2443,3 +2443,13 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 
 - **Follow-up edge case:** switching to a different device while an older history-page request was pending could leave the shared "load older" busy flag set after the stale request was correctly ignored. The device-switch path now resets that flag; the source contract asserts the reset.
 - **Follow-up commits:** `3a84241e312c62b65479163298aacf7556724f07` (reset pagination state on device switch); `109609437a544585943ae37c63082f151925d8c6` (regression assertion).
+
+
+## 2026-11-29 — Admin device-security RPC payload validation
+
+- **Finding:** The Admin device inventory and event-history client helpers checked only top-level JSON shapes. They cast nested RPC values directly to TypeScript interfaces, allowing malformed UUIDs, invalid timestamps, unsafe/fractional counts, duplicate identifiers, and malformed event fields to reach UI rendering. The revocation helper also did not verify that the RPC response referred to the requested device or included a valid binding count/idempotency flag.
+- **Implementation:** Added runtime guards for device/event records, canonical UUID shape, timestamps, bounded nullable text, enum values, safe integer counts, page-size/offset consistency, duplicate identifiers, and revocation response identity/semantics. Invalid responses now fail closed with a controlled contract error instead of being treated as typed data.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to require the validators and response invariants.
+- **Commits:** f7a85e8692079d0b6ad6c2f1624eefbae986e327 (runtime validation); 1dd55a56d69e40cd274fb1a38f961b91887712d9 (regression contract).
+- **Validation:** GitHub source writes were confirmed. No local TypeScript build or Python contract test was executed in this chat. Exact-head CI has not yet returned a run for the latest commit; do not claim the changes passed CI until checked.
+- **Safety:** No SQL/RPC semantics, production Supabase/Render settings, user data, deployments, or merge state changed. Device revocation continues to report auth_sessions_terminated=false; no false session-termination guarantee was introduced.
