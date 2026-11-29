@@ -158,7 +158,6 @@ export async function initializeSupabase(): Promise<boolean> {
       autoRefreshToken: true,
       detectSessionInUrl: true,
       persistSession: true,
-      experimental: { passkey: true },
     },
     global: {
       fetch: traceAwareFetch,
