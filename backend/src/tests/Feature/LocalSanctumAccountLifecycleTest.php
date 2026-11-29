@@ -21,6 +21,10 @@ class LocalSanctumAccountLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config([
+            'tacru.supabase_url' => 'https://tacresq-audit.example.test',
+            'tacru.supabase_secret_key' => 'synthetic-server-secret',
+        ]);
         Http::fake(['*' => Http::response(null, 201)]);
     }
 
