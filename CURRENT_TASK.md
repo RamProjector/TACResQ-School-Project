@@ -2467,3 +2467,13 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** 994c3945fa122118fa77504b256104e39e832bef (migration); 296ef97f41e27ec2a15e169abd8735b0a6238f3e (regression contract).
 - **Validation:** Source writes confirmed; no local SQL replay or contract execution in this chat. No hosted migration was applied.
 - **Safety:** No event fields or authorization semantics changed. No production Supabase/Render state was changed; requester SOS and dispatch remain unaffected.
+
+
+## 2026-11-29 — Android My Devices stale-response protection
+
+- **Finding:** The Compose My Devices panel allowed overlapping inventory refresh/page requests and event-history requests. A late response from a previously selected device could replace the current history, repopulate a closed history panel, append older events to the wrong device, or leave pagination state stale.
+- **Implementation:** Added per-account inventory and history request generations. Refresh invalidates older inventory/page reads; pagination appends only when the generation and expected offset still match; opening another device and closing history invalidate older history requests; loading flags reset on the current view transition.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to require generation guards, device identity checks, offset checks, and close/reset behavior.
+- **Commits:** 7ddbec1c25f686cafa177668d607d7691985aeab (Android UI); a7930fe1233284d67a19cdb920eac028201734b2 (regression contract).
+- **Validation:** GitHub source writes confirmed. No local Android build, JVM test, or instrumentation execution was run in this chat. Exact-head TACResQ CI will validate source contracts and Android builds; physical-device/emulator testing remains a separate gate.
+- **Safety:** No Android admin role was added, no device verifier was activated, and SOS/dispatch workflows were not changed.
