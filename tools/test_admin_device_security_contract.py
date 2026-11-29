@@ -237,8 +237,10 @@ assert '.onFailure { historyError = "Device history could not be loaded. Check y
 recent_auth = (root / "supabase/migrations/20261129110000_require_recent_auth_for_device_recovery.sql").read_text()
 for token in (
     "tacresq_require_recent_authentication",
-    "auth.jwt() ->> 'auth_time'",
-    "v_auth_time < v_now - 300",
+    "auth.jwt() ->> 'session_id'",
+    "FROM auth.sessions AS s",
+    "s.created_at",
+    "v_created_at < v_now - interval '5 minutes'",
     "device_security_my_revoke_device_unchecked",
     "device_security_revoke_all_my_devices_unchecked",
     "PERFORM private.tacresq_require_recent_authentication()",
