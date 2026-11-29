@@ -232,3 +232,17 @@ assert "Device history could not be loaded. Check your connection and retry." in
 assert "Device revocation could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
 assert "Lost-device recovery could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
 assert '.onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }' in android_ui
+
+
+recent_auth = (root / "supabase/migrations/20261129110000_require_recent_auth_for_device_recovery.sql").read_text()
+for token in (
+    "tacresq_require_recent_authentication",
+    "auth.jwt() ->> 'auth_time'",
+    "v_auth_time < v_now - 300",
+    "device_security_my_revoke_device_unchecked",
+    "device_security_revoke_all_my_devices_unchecked",
+    "PERFORM private.tacresq_require_recent_authentication()",
+    "GRANT EXECUTE ON FUNCTION public.device_security_my_revoke_device(uuid, text)",
+    "GRANT EXECUTE ON FUNCTION public.device_security_revoke_all_my_devices(text)",
+):
+    assert token in recent_auth, f"missing recent-authentication recovery boundary: {token}"
