@@ -102,6 +102,23 @@ class DeviceRegistrationCoordinatorTest {
     }
 
     @Test
+    fun mismatchedSessionProofDeviceUidIsRejected() = runBlocking {
+        val keys = FakeKeys()
+        val verifier = FakeVerifier(challenge).apply {
+            sessionResultDeviceUid = "c2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21"
+        }
+        val coordinator = createCoordinator(keys, verifier, enabled = true)
+
+        expectFailure(IllegalStateException::class.java) {
+            coordinator.proveCurrentSession(
+                accessToken,
+                "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+            )
+        }
+        assertEquals(1, verifier.sessionVerifyCalls)
+    }
+
+    @Test
     fun malformedAccessTokenCannotSupplyAnUntrustedSessionId() = runBlocking {
         val keys = FakeKeys()
         val verifier = FakeVerifier(challenge)
@@ -222,6 +239,7 @@ class DeviceRegistrationCoordinatorTest {
         var lastSignature = ""
         var requestedSessionDeviceId = ""
         var sessionResultDeviceId: String? = null
+        var sessionResultDeviceUid: String? = null
 
         override suspend fun issueRegistrationChallenge(accessToken: String): DeviceProofChallenge {
             issueCalls++
@@ -249,7 +267,7 @@ class DeviceRegistrationCoordinatorTest {
             lastSignature = signatureDerBase64Url
             return DeviceProofVerification(
                 deviceId = sessionResultDeviceId ?: requestedSessionDeviceId,
-                deviceUid = "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
+                deviceUid = sessionResultDeviceUid ?: "b2b6b2e2-9a5d-4d7c-8c13-1d3e7b4a6f21",
                 trustStatus = "active",
                 verifiedAt = "2026-11-29T15:00:00Z",
             )
