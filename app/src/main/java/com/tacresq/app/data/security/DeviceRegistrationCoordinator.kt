@@ -110,11 +110,6 @@ internal class DeviceRegistrationCoordinator(
         return sessionId.lowercase()
     }
 
-    /**
-     * A registered local key is deleted only after the server confirms registry
-     * revocation. Failed network calls, rejected reasons, and Auth-session state
-     * never cause automatic local key replacement or deletion.
-     */
     /** Revokes an owned registry binding; local-key deletion requires a separately persisted local binding ID. */
     suspend fun revokeDeviceBinding(deviceId: String, reason: String): DeviceRevocationResult {
         require(deviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) {
