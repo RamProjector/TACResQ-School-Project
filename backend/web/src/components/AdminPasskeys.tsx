@@ -43,7 +43,7 @@ function webAuthnAvailable() {
 }
 
 function relyingParty() {
-  const configuredRpId = (import.meta.env as Record<string, string | undefined>).VITE_TACRESQ_WEBAUTHN_RP_ID?.trim();
+  const configuredRpId = (import.meta.env as unknown as Record<string, string | undefined>).VITE_TACRESQ_WEBAUTHN_RP_ID?.trim();
   return { rpId: configuredRpId || window.location.hostname, rpOrigins: [window.location.origin] };
 }
 
