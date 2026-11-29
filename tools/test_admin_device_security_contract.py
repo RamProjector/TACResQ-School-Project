@@ -38,7 +38,10 @@ for token in (
 assert "cause.message" not in client, "Admin device UI must not surface raw provider exception text"
 assert "historyError ? <p" in client, "failed event history must not be presented as an empty successful result"
 assert "/rest/v1/rpc/api_admin_list_device_security" in browser
-assert "Device security" in browser and "No device records match this filter." in browser
+assert "Device security" in browser and "Test Android Device" in browser
+assert "Verification history could not be loaded" in browser and "Retry history" in browser
+assert "No verification or security events are recorded for this device." in browser
+assert "Device inventory could not be loaded" in browser
 # Inventory and event-history requests can overlap when filters change, the
 # Admin switches devices, or a protected page is closed. Older responses must
 # never overwrite the latest visible query/device state.
