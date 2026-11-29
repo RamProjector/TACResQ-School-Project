@@ -140,6 +140,8 @@ PENDING = {
     "20261129110000_require_recent_auth_for_device_recovery.sql",
     # PR #370: Laravel/Sanctum authentication operation source; repository-only until approval.
     "20261129120000_add_laravel_auth_audit_provider.sql",
+    # PR #370: Play Integrity verifier migration; repository-only until rollout approval.
+    "20261129120000_play_integrity_verifier_boundary.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -181,6 +183,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # PR #370: recent-authentication guard for destructive device recovery; repository-only until approval.
     "20261129110000_require_recent_auth_for_device_recovery.sql",
     "20261129120000_add_laravel_auth_audit_provider.sql",
+    # PR #370: Play Integrity challenge/persistence routines; not deployed to hosted Supabase.
+    "20261129120000_play_integrity_verifier_boundary.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
