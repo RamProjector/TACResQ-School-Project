@@ -95,6 +95,8 @@ assert "ApiOperationAuditLogger::class" in admin_reauth
 assert "assertAdminReauthenticationAudit('success', 200)" in feature
 assert "assertAdminReauthenticationAudit('rejected', 403)" in feature
 assert "assertAdminReauthenticationAudit('rejected', 429)" in feature
+assert "test_local_admin_malformed_reauthentication_emits_metadata_only_rejection" in feature
+assert "assertAdminReauthenticationAudit('rejected', 422)" in feature
 assert "!array_key_exists('password', $payload)" in feature
 assert "!array_key_exists('totp_code', $payload)" in feature
 assert "test_local_admin_sensitive_action_rejects_non_admin_even_with_correct_password" in feature
