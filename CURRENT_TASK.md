@@ -2542,3 +2542,12 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 **Release/test limitations:** Android instrumentation tests were compiled, not executed on a physical device/emulator. Release signing verification was skipped because signing credentials were not configured; the release APK build is not claimed to be signed. Hosted Supabase transaction-pooler `session_user` identity/TLS, hosted verifier provisioning/deployment, manual Admin UI acceptance, independent human security/maintainer review, and approved rollout/rollback remain external release gates.
 
 **Disposition:** The repository-side device-security implementation and automated validation pass on the exact code head above. Keep the verifier disabled and device enrollment paused until hosted trust-boundary and human approvals are completed. PR #370 remains open and unmerged. No production Supabase schema/data/Auth setting, Render configuration, Edge Function, secret, or deployment was changed.
+
+## 2026-11-29 — My Devices failure and empty-state separation
+
+- **Finding:** The Android My Devices screen showed the empty-inventory message after a failed inventory request because the error branch and empty branch rendered independently. Device-history request failures also left an empty event list that was rendered as “No device security events are recorded.” These states could mislead an account owner into treating an unavailable source as a verified empty result.
+- **Implementation:** Inventory failures now render a dedicated retry action before the empty state. Device-history loading now uses a separate account-keyed error state, clears it when switching/closing devices, and offers a retry for the selected device. A failed history request no longer renders the successful empty-history message.
+- **Regression contract:** Extended `tools/test_admin_device_security_contract.py` to assert error-state precedence, separate account-keyed history error state, and both retry affordances.
+- **Commits:** `bfda65e9f744dc104ae07c823565c100f2f1cf2d` (Android UI); `874be26ce51de9947941f023b6a598965f66c018` (regression contract).
+- **Validation:** GitHub source writes and a subsequent source fetch confirmed the new UI and contract content. Exact-head CI has not yet been observed for this change; no local Android build or test execution is claimed.
+- **Safety:** No device registration policy, Auth session behavior, server authorization, Supabase migration, Render configuration, production data, SOS/dispatch flow, or deployment was changed.
