@@ -137,6 +137,7 @@ PENDING = {
     "20261128100000_admin_device_security_inventory_and_revocation.sql",
     "20261128110000_user_device_self_service_and_bound_authorization.sql",
     "20261129100000_device_verifier_failed_proof_attempt_limits.sql",
+    "20261129110000_require_recent_auth_for_device_recovery.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -175,6 +176,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
 
     # PR #370: verifier challenge failure accounting; repository-only until approval.
     "20261129100000_device_verifier_failed_proof_attempt_limits.sql",
+    # PR #370: recent-authentication guard for destructive device recovery; repository-only until approval.
+    "20261129110000_require_recent_auth_for_device_recovery.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
