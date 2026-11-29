@@ -46,6 +46,32 @@ type ChallengeContext = {
   expires_at: string;
 };
 
+function isChallengeContext(value: unknown): value is ChallengeContext {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const context = value as Record<string, unknown>;
+  const profileId = typeof context.profile_id === "number" || typeof context.profile_id === "string"
+    ? Number(context.profile_id)
+    : NaN;
+  if (!Number.isSafeInteger(profileId) || profileId <= 0
+      || typeof context.challenge_id !== "string" || !UUID.test(context.challenge_id)
+      || (context.purpose !== "registration" && context.purpose !== "session_proof")
+      || typeof context.auth_session_id !== "string" || !UUID.test(context.auth_session_id)
+      || typeof context.device_uid !== "string" || context.device_uid.length < 1
+      || context.device_uid.length > 128
+      || (context.device_id !== null && (typeof context.device_id !== "string" || !UUID.test(context.device_id)))
+      || (context.public_key !== null && (typeof context.public_key !== "string" || context.public_key.length > 1024))
+      || (context.key_algorithm !== null && context.key_algorithm !== "ES256")
+      || typeof context.expires_at !== "string" || !Number.isFinite(Date.parse(context.expires_at))) {
+    return false;
+  }
+  if (context.purpose === "registration") {
+    return context.device_id === null && context.public_key === null && context.key_algorithm === null;
+  }
+  return typeof context.device_id === "string"
+    && typeof context.public_key === "string" && context.public_key.length > 0
+    && context.key_algorithm === "ES256";
+}
+
 async function readJsonBounded(request: Request): Promise<Record<string, unknown> | null> {
   const declared = request.headers.get("content-length");
   if (declared && /^\d+$/.test(declared) && Number(declared) > MAX_BODY_BYTES) return null;
