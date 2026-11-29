@@ -19,7 +19,9 @@ const MAX_BODY_BYTES = 24576;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
-const databaseUrl = Deno.env.get("TACRESQ_DEVICE_VERIFIER_DATABASE_URL") ?? "";\nconst playIntegrityServiceAccount = Deno.env.get("TACRESQ_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON") ?? "";\nconst PLAY_INTEGRITY_PACKAGE_NAME = "com.tacresq.app";
+const databaseUrl = Deno.env.get("TACRESQ_DEVICE_VERIFIER_DATABASE_URL") ?? "";
+const playIntegrityServiceAccount = Deno.env.get("TACRESQ_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON") ?? "";
+const PLAY_INTEGRITY_PACKAGE_NAME = "com.tacresq.app";
 
 if (!supabaseUrl || !publishableKey || !databaseUrl) {
   throw new Error("Device verifier server configuration is incomplete");
