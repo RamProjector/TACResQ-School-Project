@@ -110,6 +110,14 @@ INSERT INTO public.api_operation_logs (
     'supabase', 'rpc.api_units', 'render_api', 'failure',
     503, 241, 'sb-rpc-request-fixture-410', 'upstream_unavailable',
     'ffffffffffffffffffffffffffffffff'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000412',
+    NULL,
+    NULL,
+    'laravel_auth', 'auth.login', 'render_api', 'rejected',
+    422, 3, NULL, NULL,
+    NULL
   );
 
 INSERT INTO auth.users (id, email, raw_user_meta_data)
@@ -257,6 +265,7 @@ DECLARE
   v_page jsonb;
   v_by_correlation jsonb;
   v_auth_page jsonb;
+  v_laravel_auth_page jsonb;
   v_admin_profile_id bigint;
   v_rejected boolean := false;
 BEGIN
@@ -287,6 +296,27 @@ BEGIN
           AND NOT (rows.event -> 'details' ? 'payload')
      ) THEN
     RAISE EXCEPTION 'Native Supabase Auth audit adapter lost provenance, actor mapping, or privacy minimization: %', v_auth_page;
+  END IF;
+
+  v_laravel_auth_page := public.api_admin_list_investigation_events(
+    10, 0, '', 'authentication', 'api_operation_logs',
+    NULL, NULL, NULL, NULL, NULL
+  );
+  IF v_laravel_auth_page ->> 'total_count' <> '1'
+     OR jsonb_array_length(v_laravel_auth_page -> 'events') <> 1
+     OR NOT EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(v_laravel_auth_page -> 'events') AS rows(event)
+        WHERE rows.event ->> 'source' = 'api_operation_logs'
+          AND rows.event ->> 'category' = 'authentication'
+          AND rows.event ->> 'event_type' = 'auth.login'
+          AND rows.event ->> 'actor_user_id' IS NULL
+          AND rows.event -> 'details' ->> 'provider' = 'laravel_auth'
+          AND rows.event -> 'details' ->> 'outcome' = 'rejected'
+          AND rows.event -> 'details' ->> 'recording_source' = 'render_api'
+          AND NOT (rows.event -> 'details' ? 'auth_session_id')
+     ) THEN
+    RAISE EXCEPTION 'Laravel/Sanctum auth event was not isolated in the Admin authentication category: %', v_laravel_auth_page;
   END IF;
 
   v_page := public.api_admin_list_investigation_events(
