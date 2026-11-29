@@ -303,6 +303,8 @@ for token in (
     "friendlyName.length > 120",
     "mfa_webauthn_enroll_not_enabled",
     "mfa_webauthn_verify_not_enabled",
+    "webauthn_credential_exists",
+    "webauthn_credential_not_found",
     "Google Authenticator TOTP remains mandatory",
     "within five minutes",
     "safeWebAuthnError",
