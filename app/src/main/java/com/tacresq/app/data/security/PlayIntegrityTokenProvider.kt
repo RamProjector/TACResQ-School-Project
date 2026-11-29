@@ -3,7 +3,6 @@ package com.tacresq.app.data.security
 import android.content.Context
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityManager
-import com.google.android.play.core.integrity.StandardIntegrityTokenRequest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -45,7 +44,7 @@ internal class PlayIntegrityTokenProvider(
             ).await().also { tokenProvider = it }
         }
         return prepared.request(
-            StandardIntegrityTokenRequest.builder()
+            StandardIntegrityManager.StandardIntegrityTokenRequest.builder()
                 .setRequestHash(requestHash)
                 .build(),
         ).await().token().also { token ->
