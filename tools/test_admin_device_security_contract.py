@@ -129,6 +129,7 @@ assert "PERFORM private.tacresq_require_bound_device_session()" in self_service
 assert "ORDER BY e.created_at DESC,e.id DESC" in self_service
 assert "jsonb_agg(item ORDER BY occurred_at DESC,event_id DESC)" in self_service
 assert "jsonb_agg(x.item ORDER BY x.registered_at DESC,x.device_id DESC)" in self_service
+assert self_service.count("WHERE p.auth_user_id=auth.uid() AND p.account_status='active' FOR SHARE;") == 4
 assert "d.id AS device_id" in self_service
 
 staged = (root / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt").read_text()
