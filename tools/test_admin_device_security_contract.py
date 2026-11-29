@@ -217,6 +217,7 @@ for token in (
     "registrationIsDisabledByDefaultAndDoesNotCreateKey",
     "sessionProofUsesBearerSessionAndDoesNotCreateOrRotateKey",
     "mismatchedSessionProofDeviceResultIsRejected",
+    "mismatchedSessionProofDeviceUidIsRejected",
     "revokingAnotherDeviceDoesNotDeleteThisInstallationsKey",
     "mismatchedServerRevocationResultDoesNotChangeLocalKey",
 ):
