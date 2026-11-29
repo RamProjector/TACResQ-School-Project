@@ -1235,7 +1235,7 @@ BEGIN
   INSERT INTO public.user_devices (
     profile_id, device_name, platform, public_key, key_algorithm, trust_status
   ) VALUES (
-    target_profile_id, 'WebAuthn step-up fixture', 'web', 'test-public-key', 'ES256', 'active'
+    target_profile_id, 'WebAuthn step-up fixture', 'web', repeat('A', 64), 'ES256', 'active'
   ) RETURNING id INTO test_device_id;
   changed := public.api_admin_revoke_device_binding(
     test_device_id,
