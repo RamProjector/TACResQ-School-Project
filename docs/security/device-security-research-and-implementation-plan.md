@@ -945,7 +945,7 @@ The Admin Device Security inventory already returned and runtime-validated the a
 
 ## 2026-11-29 — Supabase WebAuthn MFA step-up implementation
 
-The first passkey slice was corrected after checking the exact installed Supabase Auth JS version. The repository uses @supabase/supabase-js 2.119.2, whose Auth client exposes the dedicated MFA WebAuthn API. This is distinct from the experimental passwordless passkey API (auth.passkey).
+The first passkey slice was corrected after checking the exact installed Supabase Auth JS version. The repository uses @supabase/supabase-js 2.119.2, whose pinned Auth client source exposes the dedicated MFA WebAuthn API. This is distinct from the experimental passwordless passkey API (auth.passkey). Treat WebAuthn MFA itself as experimental: the general JavaScript MFA guide still lists TOTP and phone as stable factors, and the installed WebAuthn MFA surface must not be treated as a stable hosted capability until the project owner confirms provider support and completes a real ceremony.
 
 **Implemented in PR #370:**
 
