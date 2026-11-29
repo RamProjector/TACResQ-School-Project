@@ -314,7 +314,7 @@ BEGIN
           AND rows.event -> 'details' ->> 'provider' = 'laravel_auth'
           AND rows.event -> 'details' ->> 'outcome' = 'rejected'
           AND rows.event -> 'details' ->> 'recording_source' = 'render_api'
-          AND NOT (rows.event -> 'details' ? 'auth_session_id')
+          AND rows.event -> 'details' ->> 'auth_session_id' IS NULL
      ) THEN
     RAISE EXCEPTION 'Laravel/Sanctum auth event was not isolated in the Admin authentication category: %', v_laravel_auth_page;
   END IF;
