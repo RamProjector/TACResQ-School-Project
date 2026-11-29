@@ -53,7 +53,6 @@ final class EnsureLocalAdminReauthenticated
             // Malformed step-up attempts must not bypass the same throttle or
             // return cacheable validation details from a privileged boundary.
             RateLimiter::hit($key, 900);
-            $audit('rejected', 422);
 
             if (RateLimiter::tooManyAttempts($key, 5)) {
                 $audit('rejected', 429);
@@ -62,6 +61,7 @@ final class EnsureLocalAdminReauthenticated
                     ->header('Cache-Control', 'no-store, private');
             }
 
+            $audit('rejected', 422);
             return response()->json([
                 'message' => $exception->getMessage(),
                 'errors' => $exception->errors(),
