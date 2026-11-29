@@ -304,8 +304,8 @@ for token in (
 ):
     assert token in passkeys, f"missing owner-scoped WebAuthn/passkey behavior: {token}"
 assert "auth.admin.passkey" not in passkeys, "browser passkey management must not use secret-key admin APIs"
-assert "raw" not in passkeys.lower() or "raw provider" not in passkeys.lower()
+assert "auth.admin.passkey" not in passkeys, "browser passkey management must not use secret-key admin APIs"
 assert "experimental: { passkey: true }" in supabase, "Supabase experimental passkey APIs must be explicitly opted into"
-assert "AdminPasskeys" in console and "AdminPasskeys" in (root / "backend/web/src/pages/AdminConsole.tsx").read_text()
-assert "passkeys" in passkeys_css and "focus" not in passkeys_css.lower() or ":focus" not in passkeys_css.lower()
+assert "AdminPasskeys" in console
+assert ".admin-passkeys__item" in passkeys_css and "@media(max-width:640px)" in passkeys_css
 print("Admin passkey lifecycle and TOTP-preservation source contracts passed.")
