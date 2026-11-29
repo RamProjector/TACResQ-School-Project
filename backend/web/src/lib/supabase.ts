@@ -214,6 +214,9 @@ export async function assignIncident(incidentId: number, unitId: number): Promis
 
 function throwAdminError(error: { code?: string; message?: string } | null) {
   if (!error) return;
+  if (error.code === "42501" && error.message?.toLowerCase().includes("webauthn")) {
+    throw new Error("Verify a registered WebAuthn passkey in Admin Security, then retry this protected action within five minutes. Google Authenticator TOTP remains required.");
+  }
   if (error.code === "42501") throw new Error("Administrator access and a verified authenticator session are required.");
   if (error.code === "22023") throw new Error(error.message || "The requested administrative change is not valid.");
   if (error.code === "P0002") throw new Error("The selected account could not be found.");
