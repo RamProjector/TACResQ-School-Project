@@ -127,6 +127,22 @@ class LaravelAuthOperationAuditTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_malformed_authentication_requests_emit_metadata_only_rejection_events(): void
+    {
+        $this->postJson('/api/login', [])->assertUnprocessable();
+        $this->assertAuthEvent('auth.login', 'rejected', 422);
+
+        $this->postJson('/api/register', ['name' => 'Incomplete'])->assertUnprocessable();
+        $this->assertAuthEvent('auth.register', 'rejected', 422);
+
+        $user = $this->user('audit-invalid-password-change@example.test');
+        $token = $user->createToken('audit-invalid-password-change')->plainTextToken;
+        $this->withToken($token)->postJson('/api/change-password', [])->assertUnprocessable();
+        $this->assertAuthEvent('auth.change_password', 'rejected', 422);
+
+        Http::assertSentCount(3);
+    }
+
     public function test_login_rate_limit_rejection_is_recorded_without_account_identifier(): void
     {
         $ipKey = 'auth-login-ip:'.hash('sha256', (string) request()->ip());
