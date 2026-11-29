@@ -169,6 +169,37 @@ function psql(sql, url = dbUrl) {
   }).trim();
 }
 
+function assertRecentAuthWrapper(user, authTime, sqlCall, shouldPass, label) {
+  const claims = {
+    sub: user.id,
+    session_id: user.sessionId,
+    role: "authenticated",
+    ...(authTime === null ? {} : { auth_time: authTime }),
+  };
+  const serialized = JSON.stringify(claims).replaceAll("'", "''");
+  const invocation = shouldPass
+    ? `PERFORM ${sqlCall};`
+    : `BEGIN
+         PERFORM ${sqlCall};
+         RAISE EXCEPTION 'expected recent-authentication denial for ${label}';
+       EXCEPTION WHEN insufficient_privilege THEN
+         NULL;
+       END;`;
+  const result = psql(`
+    BEGIN;
+    DO $test$
+    BEGIN
+      PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
+      PERFORM set_config('request.jwt.claims', '${serialized}', true);
+      ${invocation}
+    END;
+    $test$;
+    ROLLBACK;
+    SELECT 'ok';
+  `);
+  assert.equal(result, "ok", `${label}: recent-authentication wrapper contract mismatch`);
+}
+
 function assertAdminRevokeReasonRejected(user, deviceId) {
   const claims = JSON.stringify({
     sub: user.id, session_id: user.sessionId, role: "authenticated",
@@ -654,6 +685,37 @@ try {
   assert.equal(replayedRevocation.status, 200);
   assert.equal(replayedRevocation.data.already_revoked, true, "replayed revocation must be idempotent");
   console.log("PASS: reason validation, concurrent revocation, replay, Auth-session semantics, and revoked-device denial");
+
+  // Destructive self-service recovery must require a fresh auth_time, not
+  // merely a still-valid bearer token. Run wrapper calls in rolled-back SQL
+  // transactions so the negative/positive gate checks do not mutate fixtures.
+  const nowEpoch = Math.floor(Date.now() / 1000);
+  assertRecentAuthWrapper(
+    bravo, nowEpoch - 301,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    false, "stale auth_time",
+  );
+  assertRecentAuthWrapper(
+    bravo, nowEpoch + 60,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    false, "future auth_time",
+  );
+  assertRecentAuthWrapper(
+    bravo, null,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    false, "missing auth_time",
+  );
+  assertRecentAuthWrapper(
+    bravo, nowEpoch,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    true, "recent auth_time",
+  );
+  assertRecentAuthWrapper(
+    alphaRevocationSession, nowEpoch - 301,
+    `public.device_security_my_revoke_device('${alphaDeviceId}'::uuid, 'Recent authentication contract test')`,
+    false, "stale self-revocation auth_time",
+  );
+  console.log("PASS: device self-revocation and lost-device recovery require recent auth_time");
 
   // Lost-device recovery revokes all of this account's registry bindings but
   // leaves its Auth session intact and reports emergency access as preserved.
