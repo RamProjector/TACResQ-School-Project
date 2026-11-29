@@ -1085,6 +1085,11 @@ BEGIN
      OR has_table_privilege('authenticated', 'public.admin_audit_logs', 'DELETE') THEN
     RAISE EXCEPTION 'Authenticated clients must not directly mutate Admin audit rows';
   END IF;
+  IF has_function_privilege('anon', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'WebAuthn step-up helper must not be directly callable by client or service roles';
+  END IF;
 
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000128', true);
   PERFORM set_config(
