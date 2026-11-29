@@ -394,3 +394,9 @@ The Security workspace now includes a global, newest-first event stream alongsid
 The global stream is separate from the per-device Verification history panel. A zero-row response means the integrated `device_security_events` source returned no matching rows; it does not prove that no suspicious activity occurred. A failed read is shown as an error with an explicit retry, not as an empty result. Severity is the event writer's classification and is not a confirmed compromise verdict. The view does not create detections, change device trust, suspend accounts, or revoke Auth sessions.
 
 The database RPC remains the authorization boundary. The browser does not query the device-security table directly or receive public keys, proof material, tokens, or raw verifier payloads. The global view does not imply that all authentication, API, network, or application errors are covered by this device-event source.
+
+## Activity Log API failure and rejection views
+
+The Activity Log offers quick views for **API failures** and **API rejections**. Both reuse the existing TOTP/AAL2-protected investigation reader and restrict results to the `api_operation_logs` source. The failure view searches the recorded `failure` outcome; the rejection view searches the recorded `rejected` outcome. The event details retain the allowlisted provider, operation, outcome, HTTP status, duration, error code, and correlation/session references where present.
+
+These views cover Laravel bridge/worker telemetry only. They do not include direct Android or browser Supabase calls, direct Storage operations, provider Auth external logs, or every application exception. The API-operation audit writer is best-effort and may be absent if its server-side configuration is unavailable. An empty result is not proof that no errors occurred. Use the source and date filters to narrow the records; do not interpret this as a complete error-monitoring or alerting service.
