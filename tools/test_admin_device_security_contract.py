@@ -229,8 +229,8 @@ assert "if (devices.isNotEmpty() || error != null)" in android_ui
 assert ".message" not in android_ui
 assert "Your device inventory could not be loaded. Check your connection and retry." in android_ui
 assert "Device history could not be loaded. Check your connection and retry." in android_ui
-assert "Device revocation could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
-assert "Lost-device recovery could not be confirmed. Close this dialog and refresh the inventory before retrying." in android_ui
+assert "Device revocation could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." in android_ui
+assert "Lost-device recovery could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." in android_ui
 assert '.onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }' in android_ui
 
 
