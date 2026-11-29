@@ -823,3 +823,5 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Safety:** No database/RPC semantics, production Supabase/Render configuration, user data, deployments, or PR merge state changed. PR #370 remains open and unmerged.
 
 - **Browser regression coverage:** Extended `tools/test_admin_portal_browser.py` with a deterministic two-request fixture: the first Admin device inventory read succeeds and the next refresh returns a synthetic HTTP 500. The real Chromium Admin portal test now asserts the alert is visible and stale retrieval/session-semantics metadata is cleared. Commit: `060b09e1c586690359b318c6238914a25be80370`.
+
+- **Browser fixture follow-up:** Kept the Python `nonlocal` counter declaration at the top of the route-handler function so the stateful failure fixture remains syntactically valid and explicit. Commit: `f1c07261397ed9dd3f3c3b5908a182349927a6f6`.
