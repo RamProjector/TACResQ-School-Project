@@ -227,7 +227,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                 TextButton(onClick = { closeHistory() }) { Text("Close history") }
             }
 
-            if (devices.isNotEmpty()) {
+            if (devices.isNotEmpty() || error != null) {
                 OutlinedButton(
                     onClick = { recoveryReason = ""; recoveryOpen = true },
                     enabled = !busy,
