@@ -426,4 +426,23 @@ assert "to authenticated" in investigation_migration.split(
     "grant execute on function public.api_admin_list_investigation_events(", 1
 )[1].split(";", 1)[0], "Investigation RPC must remain authenticated-callable through its MFA-checked body"
 
-print("Admin TOTP, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")
+webauthn_step_up = (ROOT / "supabase/migrations/20261129140000_admin_webauthn_step_up.sql").read_text().lower()
+for marker in (
+    "private.tacresq_require_recent_admin_webauthn_step_up",
+    "perform private.tacresq_require_admin_mfa()",
+    "auth.jwt() -> 'amr'",
+    "amr.value ->> 'method' = 'mfa/webauthn'",
+    "v_now - interval '5 minutes'",
+    "v_now + interval '30 seconds'",
+    "public.api_admin_set_user_role(",
+    "public.api_admin_set_account_status(",
+    "public.api_admin_revoke_device_binding(",
+    "api_admin_set_account_status_webauthn_internal",
+    "api_admin_revoke_device_binding_webauthn_internal",
+    "to authenticated",
+):
+    assert marker in webauthn_step_up, f"Missing WebAuthn step-up migration contract: {marker}"
+assert "mfa/webauthn" in webauthn_step_up and "totp" not in webauthn_step_up.split("create or replace function private.tacresq_require_recent_admin_webauthn_step_up", 1)[1].split("$function$;", 1)[0], "WebAuthn helper must delegate TOTP/AAL2 enforcement to the shared Admin MFA guard"
+assert "experimental: { passkey: true }" not in (ROOT / "backend/web/src/lib/supabase.ts").read_text(), "MFA WebAuthn must not depend on passwordless passkey opt-in"
+
+print("Admin TOTP + WebAuthn step-up, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")
