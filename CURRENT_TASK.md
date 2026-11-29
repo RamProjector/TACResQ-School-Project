@@ -2455,3 +2455,5 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Safety:** No SQL/RPC semantics, production Supabase/Render settings, user data, deployments, or merge state changed. Device revocation continues to report auth_sessions_terminated=false; no false session-termination guarantee was introduced.
 
 - **Strict timestamp follow-up:** device/event timestamps now require an ISO-8601 date-time with an explicit UTC marker or numeric offset before Date.parse is accepted; the regression contract checks for the strict timestamp pattern. Commits: c08cb0994748de2445c4ccf0d37d45af05a78771 and 055379bb4f17a24c503b236b85d057e3a4fedf1b.
+
+- **Input-boundary follow-up:** Admin device inventory, event-history, and revocation helpers now reject invalid page sizes/offsets, oversized queries, malformed device UUIDs, and invalid reason lengths before issuing RPCs; the inventory query is trimmed before transmission. Regression contract assertions cover these bounds. Commits: 9a48384191c557babae5b57d5cfc032ed24f7cb9 and 696aab8b277cc5fe043b65f79c0e07a92b6a18fc.
