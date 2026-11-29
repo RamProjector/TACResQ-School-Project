@@ -2567,3 +2567,11 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `4685590de85a9590aa704a0e83e77c4d04128153`, `7ab5b81e9c9e8ba6c2ec62193a9a2eca29d07980`, `10dcf2b8ebe9f9fee65bee977a351e1c99c04f63`, `db6c89d07318a2d5e1dd7559ba6e92a4e3cfe2c8`, `c4dec14ac42e60027d528a3afa7c5cec87ecbb23`, `54c214faa33e8590a4f6e151849cde79330397cf`, and `31c318a38b18c7bf6d13993b18c725b3a063a878`.
 - **Validation:** GitHub source fetch confirmed the coordinator, JVM test, and source-contract changes. Exact-head CI has not yet completed; no local Android build/test execution is claimed.
 - **Safety:** The default-false registration policy remains unchanged. No hosted verifier, production database, Auth session, Render configuration, SOS/dispatch flow, or deployment was changed.
+## 2026-11-29 — Sanitize Android My Devices operation errors
+
+- **Finding:** My Devices rendered exception messages from repository failures directly. Even though the repository has general error normalization, device-management UI should not rely on provider/PostgREST error text remaining free of internal details.
+- **Implementation:** Replaced raw exception-message rendering for inventory, history, pagination, revocation, and lost-device recovery with bounded user-safe messages. Revocation/recovery errors explicitly say the outcome could not be confirmed and instruct the user to refresh before retrying, avoiding a false claim that the server-side mutation definitely failed.
+- **Regression coverage:** The device-security source contract now rejects `.message` access in MyDevicesPanel and requires the sanitized failure messages.
+- **Commits:** `31f44c43d04073cb8f8cefe31e69da746b648058`, `6940b871570048f8c5600841c4c7b55a6cf432e1`, `897ef50cfdadfb76068b3ec08b3066cb81cb0a8d`, and `201ac3b5728696f161bef4961d07eae320554ade`.
+- **Validation:** Source fetch confirmed the UI and contract updates. Exact-head CI remains pending; no local Android build/test execution is claimed.
+- **Safety:** No RPC semantics, authentication, device trust policy, production database, Auth session, SOS/dispatch flow, or deployment was changed.
