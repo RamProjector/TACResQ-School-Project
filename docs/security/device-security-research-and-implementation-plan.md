@@ -878,3 +878,6 @@ Review of the staged `DeviceRegistrationCoordinator` found that deleting the loc
 ## 2026-11-29 — Privacy-safe My Devices error handling
 
 The Android My Devices UI no longer renders repository/provider exception messages directly. Inventory, history, pagination, revocation, and recovery failures use bounded user-safe copy. Revocation/recovery messages distinguish an unconfirmed outcome from a confirmed failure and ask the user to refresh before retrying. The source contract rejects `.message` access in this UI and asserts the safe messages. Commits: `31f44c43d04073cb8f8cefe31e69da746b648058`, `6940b871570048f8c5600841c4c7b55a6cf432e1`, `897ef50cfdadfb76068b3ec08b3066cb81cb0a8d`, and `201ac3b5728696f161bef4961d07eae320554ade`. Exact-head CI remains pending.
+## 2026-11-29 — In-dialog device action failure feedback
+
+Android device revocation and lost-device recovery now render their unconfirmed-outcome errors inside the active confirmation dialog, rather than only behind it in the page-level status area. The action error is account-keyed and clears on retry, success, or dismissal. Regression coverage asserts both dialog render locations and the safe copy. Commits: `a2de52883e9f22ae33b305555965f8427204154c` and `8cd65be5cea1ed40b81d6167a213d8d8234954d8`. Exact-head CI remains pending.
