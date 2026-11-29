@@ -681,7 +681,15 @@ RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000995', false);
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000995","session_id":"10000000-0000-4000-8000-000000000995","aal":"aal2","amr":[{"method":"totp"}]}',
+  jsonb_build_object(
+    'sub', '00000000-0000-4000-8000-000000000995',
+    'session_id', '10000000-0000-4000-8000-000000000995',
+    'aal', 'aal2',
+    'amr', jsonb_build_array(
+      jsonb_build_object('method', 'totp', 'timestamp', extract(epoch FROM clock_timestamp())::bigint),
+      jsonb_build_object('method', 'mfa/webauthn', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)
+    )
+  )::text,
   false
 );
 
