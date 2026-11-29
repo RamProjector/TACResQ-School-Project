@@ -126,3 +126,11 @@ Supabase documents that Auth audit events are available in external log storage,
 **Disposition:** the project has an external Auth audit log source, but Postgres-backed Auth event persistence is not demonstrated by the current database state. Do not claim the Admin investigation feed provides complete Supabase Auth history. The database-persistence toggle, retention, and event coverage must be verified in the project dashboard. This check did not change that setting, create a log drain, deploy a collector, or alter production schema/data.
 
 **Next implementation gate:** after owner approval of an ingestion destination and retention policy, choose either (a) enable the supported Postgres audit-log storage option and verify new rows arrive, or (b) configure an approved log drain/collector. Then add a bounded, source-preserving reader that correlates only provider-authoritative user/event/request identifiers and excludes unnecessary IP/user-agent/payload data. Do not attempt to query the external log stream from application code using ChatGPT-only connector credentials.
+
+## 2026-11-29 — Suspended local Sanctum access-denial events
+
+The Laravel account.active middleware now emits a metadata-only laravel_auth / auth.suspended_account_access rejected operation event whenever an already-authenticated local Sanctum account is denied because its current account state is suspended. The event uses the existing server-only, bounded, fail-open audit writer. It deliberately does not identify the local Laravel account as a Supabase Auth UUID and does not include email, local user ID, credentials, token material, or request payloads.
+
+The middleware denial remains authoritative even if audit delivery is unavailable: the event write cannot turn a suspended request into an allowed request or make SOS/dispatch functionality depend on the audit service. The feature test exercises the real middleware route and asserts the metadata-only event contract; the source contract requires this denial instrumentation.
+
+This source does not capture unauthenticated requests rejected before Sanctum resolves a user, every framework-level exception, direct Supabase Android/browser Auth events, or all direct database authorization denials. Those remain separate collection boundaries; no completeness claim is made.
