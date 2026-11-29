@@ -384,6 +384,15 @@ try {
   console.log("PASS: successful challenge cannot be replayed");
   console.log("PASS: challenge-hash mismatch and wrong-key signatures are counted; valid retry remains possible");
 
+  const unavailableChallenge = await invoke(alphaSecondSession, {
+    action: "verify",
+    challengeId: "00000000-0000-4000-8000-000000000000",
+    challenge: "AA",
+    signatureDerBase64Url: "AA",
+  });
+  assert.equal(unavailableChallenge.status, 400,
+    "an unknown or unavailable challenge must return a bounded proof rejection, not a server error");
+
   const alphaLockedChallenge = await issue(alphaSecondSession, "registration");
   const lockedProof = await signedRequest(alphaSecondSession, alphaLockedChallenge, alphaPair, alphaPublicKey);
   const invalidProof = { ...lockedProof.payload, signatureDerBase64Url: "AA" };
