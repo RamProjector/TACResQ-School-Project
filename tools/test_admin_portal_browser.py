@@ -530,8 +530,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(device_panel.get_by_text("No verification or security events are recorded for this device.")).to_be_visible(timeout=10000)
     completed.append("device history distinguishes failed reads from a verified empty event list and retries safely")
 
-    # The isolated browser app may mount effects twice in development mode;
-    # the fixture allows those initial reads, then forces the explicit refresh to fail.
+    # Confirm a successful refresh first, then force a separate failure so
+    # the stale snapshot timestamp and session interpretation are cleared.
+    device_panel.get_by_role("button", name="Refresh").click()
+    expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
     device_panel.get_by_role("button", name="Refresh").click()
     expect(device_panel.get_by_role("alert")).to_contain_text("Device inventory could not be loaded", timeout=10000)
     expect(device_panel.get_by_role("alert")).not_to_contain_text("Synthetic device inventory outage")
