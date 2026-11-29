@@ -129,6 +129,7 @@ assert "test_registration_success_and_duplicate_rejection_emit_events_without_id
 assert "test_logout_and_logout_all_emit_separate_success_events" in auth_audit_feature
 assert "test_password_change_success_and_rejected_current_password_emit_events" in auth_audit_feature
 assert "test_login_rate_limit_rejection_is_recorded_without_account_identifier" in auth_audit_feature
+assert "RateLimiter::clear($ipKey)" in auth_audit_feature, "Deliberate rate-limit fixture must not leak its exhausted bucket into other feature tests"
 assert "!array_key_exists('email', $payload)" in auth_audit_feature
 assert "!array_key_exists('password', $payload)" in auth_audit_feature
 assert "!array_key_exists('access_token', $payload)" in auth_audit_feature
