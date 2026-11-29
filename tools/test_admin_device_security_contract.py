@@ -33,6 +33,8 @@ for token in (
     "return () => { inventoryRequestRef.current += 1; }",
     "function closeHistory()", "historyRequestRef.current += 1",
     "setHistoryLoadingMore(false)",
+    "setObservedAt(null)",
+    "setSessionSemantics(\"\")",
 ):
     assert token in admin_ui, f"missing stale-response protection in Admin device UI: {token}"
 
