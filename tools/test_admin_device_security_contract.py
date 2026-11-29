@@ -283,3 +283,29 @@ for token in (
     "GRANT EXECUTE ON FUNCTION public.device_security_revoke_all_my_devices(text)",
 ):
     assert token in recent_auth, f"missing recent-authentication recovery boundary: {token}"
+
+
+# Browser passkeys are optional Supabase Auth credentials, not a replacement for
+# the Admin TOTP/AAL2 factor. Keep their lifecycle owner-scoped and out of the
+# server-secret/admin APIs from the browser.
+passkeys = (root / "backend/web/src/components/AdminPasskeys.tsx").read_text()
+passkeys_css = (root / "backend/web/src/components/AdminPasskeys.css").read_text()
+for token in (
+    "auth.registerPasskey()",
+    "auth.passkey.list()",
+    "auth.passkey.update({ passkeyId, friendlyName })",
+    "auth.passkey.delete({ passkeyId })",
+    "window.isSecureContext",
+    '"PublicKeyCredential" in window',
+    "friendlyName.length > 120",
+    "Google Authenticator requirement remains in place",
+    "does not remove your Google Authenticator factor",
+    "safePasskeyError",
+):
+    assert token in passkeys, f"missing owner-scoped WebAuthn/passkey behavior: {token}"
+assert "auth.admin.passkey" not in passkeys, "browser passkey management must not use secret-key admin APIs"
+assert "raw" not in passkeys.lower() or "raw provider" not in passkeys.lower()
+assert "experimental: { passkey: true }" in supabase, "Supabase experimental passkey APIs must be explicitly opted into"
+assert "AdminPasskeys" in console and "AdminPasskeys" in (root / "backend/web/src/pages/AdminConsole.tsx").read_text()
+assert "passkeys" in passkeys_css and "focus" not in passkeys_css.lower() or ":focus" not in passkeys_css.lower()
+print("Admin passkey lifecycle and TOTP-preservation source contracts passed.")
