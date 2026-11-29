@@ -129,9 +129,9 @@ BEGIN
    WHERE p.auth_user_id=auth.uid() AND p.account_status='active';
   IF v_profile_id IS NULL THEN RAISE EXCEPTION 'Active account required' USING ERRCODE='42501'; END IF;
   SELECT count(*) INTO v_total FROM public.user_devices d WHERE d.profile_id=v_profile_id;
-  SELECT coalesce(jsonb_agg(x.item ORDER BY x.registered_at DESC),'[]'::jsonb) INTO v_devices
+  SELECT coalesce(jsonb_agg(x.item ORDER BY x.registered_at DESC,x.device_id DESC),'[]'::jsonb) INTO v_devices
   FROM (
-    SELECT d.registered_at,jsonb_build_object(
+    SELECT d.registered_at,d.id AS device_id,jsonb_build_object(
       'device_id',d.id,'device_name',d.device_name,'platform',d.platform,
       'device_model',d.device_model,'app_version',d.app_version,'trust_status',d.trust_status,
       'registered_at',d.registered_at,'last_seen_at',d.last_seen_at,
