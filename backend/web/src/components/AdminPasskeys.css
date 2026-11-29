@@ -30,3 +30,14 @@
   .admin-passkeys__list { padding-inline:0; }
   .admin-passkeys__register { padding-inline:14px; }
 }
+
+.admin-passkeys__remove-confirm { display:grid; gap:8px; width:100%; margin:4px 0 0 46px; padding:12px; border:1px solid #ead9bd; border-radius:6px; background:#fffaf1; }
+.admin-passkeys__remove-confirm > label { color:#6c583b; font-size:var(--admin-font-xs); font-weight:700; }
+.admin-passkeys__remove-confirm-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.admin-passkeys__remove-confirm-row input { width:140px; min-height:36px; padding:0 10px; border:1px solid #d9c7a8; border-radius:5px; color:#40575a; background:#fff; font-size:var(--admin-font-sm); letter-spacing:.12em; }
+.admin-passkeys__remove-confirm > small { color:#7b6a52; font-size:var(--admin-font-xs); line-height:1.5; }
+@media(max-width:640px) {
+  .admin-passkeys__remove-confirm { margin-left:14px; }
+  .admin-passkeys__remove-confirm-row { align-items:stretch; }
+  .admin-passkeys__remove-confirm-row input { width:100%; }
+}
