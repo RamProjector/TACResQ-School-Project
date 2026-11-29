@@ -82,6 +82,24 @@ BEGIN
     RAISE EXCEPTION 'Device registry metadata, payload-size, and challenge-lifetime constraints are missing or unvalidated';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_attribute
+     WHERE attrelid = 'public.device_challenges'::regclass
+       AND attname = 'failed_attempts'
+       AND attnotnull
+       AND NOT attisdropped
+  ) OR NOT EXISTS (
+    SELECT 1
+      FROM pg_constraint
+     WHERE conrelid = 'public.device_challenges'::regclass
+       AND conname = 'device_challenges_failed_attempts_check'
+       AND convalidated
+       AND position('3' IN pg_get_constraintdef(oid)) > 0
+  ) THEN
+    RAISE EXCEPTION 'Per-challenge failed-proof counter and maximum must be enforced';
+  END IF;
+
   -- Verify the actual CHECK expressions, not only their constraint names.
   -- This catches accidental weakening while retaining the migration-history contract.
   FOR constraint_contract IN
@@ -150,7 +168,8 @@ BEGIN
        AND p.oid NOT IN (
          'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)'::regprocedure,
          'private.device_verifier_get_challenge(uuid,uuid,uuid)'::regprocedure,
-         'private.device_verifier_complete_challenge(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+         'private.device_verifier_complete_challenge(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure,
+         'private.device_verifier_record_failure(uuid,uuid,uuid)'::regprocedure
        )
   ) THEN
     RAISE EXCEPTION 'Dedicated verifier role can execute an unapproved private function';
@@ -170,6 +189,11 @@ BEGIN
        'tacresq_device_verifier',
        'private.device_verifier_complete_challenge(uuid,uuid,uuid,text,text,text,text,text)',
        'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'tacresq_device_verifier',
+       'private.device_verifier_record_failure(uuid,uuid,uuid)',
+       'EXECUTE'
      ) THEN
     RAISE EXCEPTION 'Dedicated device verifier role is missing a required private function grant';
   END IF;
@@ -185,6 +209,21 @@ BEGIN
   END LOOP;
 
   IF has_function_privilege(
+       'authenticated',
+       'private.device_verifier_record_failure(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role',
+       'private.device_verifier_record_failure(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'private.device_verifier_record_failure(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
        'authenticated',
        'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)',
        'EXECUTE'
