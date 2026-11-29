@@ -126,7 +126,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid device inventory page' USING ERRCODE='22023';
   END IF;
   SELECT p.id INTO v_profile_id FROM public.profiles p
-   WHERE p.auth_user_id=auth.uid() AND p.account_status='active';
+   WHERE p.auth_user_id=auth.uid() AND p.account_status='active' FOR SHARE;
   IF v_profile_id IS NULL THEN RAISE EXCEPTION 'Active account required' USING ERRCODE='42501'; END IF;
   SELECT count(*) INTO v_total FROM public.user_devices d WHERE d.profile_id=v_profile_id;
   SELECT coalesce(jsonb_agg(x.item ORDER BY x.registered_at DESC,x.device_id DESC),'[]'::jsonb) INTO v_devices
@@ -164,7 +164,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid event history page' USING ERRCODE='22023';
   END IF;
   SELECT p.id INTO v_profile_id FROM public.profiles p
-   WHERE p.auth_user_id=auth.uid() AND p.account_status='active';
+   WHERE p.auth_user_id=auth.uid() AND p.account_status='active' FOR SHARE;
   IF v_profile_id IS NULL OR NOT EXISTS(SELECT 1 FROM public.user_devices d WHERE d.id=p_device_id AND d.profile_id=v_profile_id) THEN
     RAISE EXCEPTION 'Owned device required' USING ERRCODE='42501';
   END IF;
@@ -192,7 +192,7 @@ BEGIN
   IF NOT private.tacresq_current_auth_session_valid() THEN
     RAISE EXCEPTION 'Active Auth session required' USING ERRCODE='42501';
   END IF;
-  SELECT p.id INTO v_profile_id FROM public.profiles p WHERE p.auth_user_id=auth.uid() AND p.account_status='active';
+  SELECT p.id INTO v_profile_id FROM public.profiles p WHERE p.auth_user_id=auth.uid() AND p.account_status='active' FOR SHARE;
   IF v_profile_id IS NULL THEN RAISE EXCEPTION 'Active account required' USING ERRCODE='42501'; END IF;
   SELECT d.trust_status INTO v_status FROM public.user_devices d
    WHERE d.id=p_device_id AND d.profile_id=v_profile_id FOR UPDATE;
