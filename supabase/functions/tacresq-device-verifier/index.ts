@@ -56,8 +56,7 @@ function isChallengeContext(value: unknown): value is ChallengeContext {
       || typeof context.challenge_id !== "string" || !UUID.test(context.challenge_id)
       || (context.purpose !== "registration" && context.purpose !== "session_proof")
       || typeof context.auth_session_id !== "string" || !UUID.test(context.auth_session_id)
-      || typeof context.device_uid !== "string" || context.device_uid.length < 1
-      || context.device_uid.length > 128
+      || typeof context.device_uid !== "string" || !UUID.test(context.device_uid)
       || (context.device_id !== null && (typeof context.device_id !== "string" || !UUID.test(context.device_id)))
       || (context.public_key !== null && (typeof context.public_key !== "string" || context.public_key.length > 1024))
       || (context.key_algorithm !== null && context.key_algorithm !== "ES256")
