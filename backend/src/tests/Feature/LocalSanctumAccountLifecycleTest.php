@@ -47,10 +47,13 @@ class LocalSanctumAccountLifecycleTest extends TestCase
 
     public function test_ci_can_require_the_lifecycle_suite_to_use_postgresql(): void
     {
+        $driver = DB::connection()->getDriverName();
+        $this->assertContains($driver, ['sqlite', 'pgsql'], 'The lifecycle suite must run on a supported relational test database.');
+
         if (getenv('TACRESQ_REQUIRE_POSTGRES_LIFECYCLE') === '1') {
             $this->assertSame(
                 'pgsql',
-                DB::connection()->getDriverName(),
+                $driver,
                 'The required lifecycle audit CI run must execute against PostgreSQL, not silently skip PostgreSQL-only guards.',
             );
         }
