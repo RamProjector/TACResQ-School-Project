@@ -349,3 +349,19 @@ BEGIN
   END IF;
 END;
 $device_registry_privilege_contract$;
+
+
+DO $admin_webauthn_step_up_privileges$
+BEGIN
+  IF has_function_privilege('PUBLIC', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.tacresq_require_recent_admin_webauthn_step_up()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'WebAuthn step-up authorization helper must remain private to trusted SECURITY DEFINER wrappers';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.api_admin_revoke_device_binding(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated Admin device-revocation wrapper must remain callable through its WebAuthn-enforcing guard';
+  END IF;
+END;
+$admin_webauthn_step_up_privileges$;
