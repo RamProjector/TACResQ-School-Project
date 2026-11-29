@@ -2714,3 +2714,16 @@ Release-signature verification was skipped because signing credentials were not 
 - **Validation:** Source files were re-fetched and inspected. Exact-head CI was triggered for `19b2370628693a774792b78ebf7c26f6e12fe78c`; TACResQ CI, Security, QA, and RPC grant contract were still running at the last poll, while Render smoke, Frontend Review, and read-only profile verification had completed successfully. Documentation commits require a fresh exact-head validation. No local execution of Playwright or TypeScript build is claimed.
 - **Safety:** No backend RPC/schema/grant/RLS changes, production database writes, Supabase/Render settings, deployments, or user-data changes.
 - **Next:** Inspect exact-head CI and repair any regression before proceeding to the next IPS UI slice. Keep PR #370 open and unmerged pending manual acceptance and independent review.
+
+## 2026-11-29 — Admin IPS API error investigation quick views
+
+- **Objective:** Add an Errors investigation entry point without creating a parallel telemetry system.
+- **Finding:** The existing protected `api_admin_list_investigation_events` feed supports `category=operations`, `source=api_operation_logs`, and text matching against the minimized JSON details. The API-operation projection includes `outcome`, HTTP status, duration, provider, operation, error code, and correlation references. The source is Laravel bridge/worker telemetry only.
+- **Implementation:** Added Activity Log quick views for API failures (`outcome=failure`) and API rejections (`outcome=rejected`). Both reuse the existing RPC and existing pagination/date/identity filters. The operator can return to All activity. No backend schema, RPC, grant, or writer changed.
+- **Regression coverage:** Updated `tools/test_admin_portal_browser.py` with intercepted failure/rejection fixtures and assertions for event summaries, error codes, active quick-view state, and return to All activity. Extended `tools/test_admin_audit_filter_contract.py` for the exact source/category/query filters and coverage warning.
+- **Documentation:** Updated the Admin operator guide and Section 77 of `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`.
+- **Commits:** `16730b4270501ef506316b9dcc3c69e685b5d299` (view); `f0e997b002da01985556ee52a056f198217c241d` (styles); `0d7e27984608911dd091ce634c8e8615b19ef870` (browser coverage); `f1e324df2bbaa725594e029ff76a6f8fa7b99de6` (source contract). Documentation commits follow.
+- **Interpretation:** These quick views are not a complete Errors console or real-time alerting service. They cover Laravel operation telemetry only. Direct Android/browser Supabase and Storage calls, external Auth logs, and generic application exceptions remain outside this source. An empty result does not prove that no errors occurred.
+- **Validation:** Source files were re-fetched and inspected. The new exact-head workflows must be checked after documentation commits; no local TypeScript/Playwright execution is claimed.
+- **Safety:** No backend schema/RPC/grant/RLS changes, production database writes, provider settings, secrets, or deployments.
+- **Next:** Validate the combined global security-event and API error views on the final exact PR head, then continue with remaining Admin IPS UI coverage gaps. Keep PR #370 open and unmerged until checks and human acceptance/review gates pass.
