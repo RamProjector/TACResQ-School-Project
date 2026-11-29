@@ -98,6 +98,27 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     managed_lifecycle_events: list[dict[str, Any]] = []
     device_inventory_calls = 0
     device_event_history_calls = 0
+    device_revocation_calls = 0
+    managed_device: dict[str, Any] = {
+        "device_id": "11111111-2222-4333-8444-555555555555",
+        "profile_id": 1003,
+        "account_name": "Device Owner",
+        "account_email": "device-owner@example.test",
+        "account_role": "requester",
+        "device_name": "Test Android Device",
+        "platform": "android",
+        "device_model": "Pixel",
+        "app_version": "1.0.0",
+        "key_algorithm": "ES256",
+        "trust_status": "active",
+        "registered_at": "2026-11-28T10:00:00.000Z",
+        "last_seen_at": None,
+        "last_verified_at": None,
+        "revoked_at": None,
+        "revoked_reason": None,
+        "associated_session_records": 1,
+        "last_security_event_at": None,
+    }
     managed_user: dict[str, Any] = {
         "id": 1002,
         "name": "Test Requester",
@@ -109,7 +130,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     }
 
     def handle(route: Route) -> None:
-        nonlocal device_inventory_calls, device_event_history_calls
+        nonlocal device_inventory_calls, device_event_history_calls, device_revocation_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -228,34 +249,39 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
 
         if "/rest/v1/rpc/api_admin_list_device_security" in url:
             device_inventory_calls += 1
-            if device_inventory_calls > 2:
+            if device_inventory_calls > 3:
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device inventory outage"}, status=500)
                 return
             fulfill_json(route, {
-                "devices": [{
-                    "device_id": "11111111-2222-4333-8444-555555555555",
-                    "profile_id": 1003,
-                    "account_name": "Device Owner",
-                    "account_email": "device-owner@example.test",
-                    "account_role": "requester",
-                    "device_name": "Test Android Device",
-                    "platform": "android",
-                    "device_model": "Pixel",
-                    "app_version": "1.0.0",
-                    "key_algorithm": "ES256",
-                    "trust_status": "active",
-                    "registered_at": "2026-11-28T10:00:00.000Z",
-                    "last_seen_at": None,
-                    "last_verified_at": None,
-                    "revoked_at": None,
-                    "revoked_reason": None,
-                    "associated_session_records": 1,
-                    "last_security_event_at": None,
-                }],
+                "devices": [dict(managed_device)],
                 "total_count": 1,
                 "observed_at": datetime.now().astimezone().isoformat(),
                 "source": "device_registry",
                 "session_semantics": "Associated session counts are registry records only; they do not prove active Auth sessions and this reader does not terminate Supabase Auth sessions.",
+            })
+            return
+
+        if "/rest/v1/rpc/api_admin_revoke_device_binding" in url:
+            device_revocation_calls += 1
+            params = request.post_data_json or {}
+            reason = str(params.get("p_reason", "")).strip()
+            if (
+                params.get("p_device_id") != managed_device["device_id"]
+                or len(reason) < 10 or len(reason) > 500
+                or managed_device["trust_status"] == "revoked"
+            ):
+                fulfill_json(route, {"code": "22023", "message": "Invalid synthetic device revocation"}, status=400)
+                return
+            managed_device["trust_status"] = "revoked"
+            managed_device["revoked_at"] = datetime.now().astimezone().isoformat()
+            managed_device["revoked_reason"] = reason
+            fulfill_json(route, {
+                "device_id": managed_device["device_id"],
+                "trust_status": "revoked",
+                "auth_sessions_terminated": False,
+                "already_revoked": False,
+                "revoked_session_bindings": 1,
+                "revoked_at": managed_device["revoked_at"],
             })
             return
 
@@ -529,6 +555,21 @@ def run_browser_tests(browser: Browser) -> list[str]:
     device_panel.get_by_role("button", name="Retry history").click()
     expect(device_panel.get_by_text("No verification or security events are recorded for this device.")).to_be_visible(timeout=10000)
     completed.append("device history distinguishes failed reads from a verified empty event list and retries safely")
+
+    # Exercise the protected Admin revocation flow with a reason and a
+    # server-confirmed response before testing stale-snapshot failure handling.
+    device_panel.get_by_role("button", name="Revoke device registration").click()
+    revoke_dialog = device_panel.get_by_role("dialog")
+    confirm_revoke = revoke_dialog.get_by_role("button", name="Confirm revocation")
+    expect(confirm_revoke).to_be_disabled()
+    revoke_dialog.get_by_label("Reason (10–500 characters)").fill("Approved device ownership recovery")
+    expect(confirm_revoke).to_be_enabled()
+    confirm_revoke.click()
+    expect(device_panel.get_by_text(
+        "Device registration revoked and associated registry bindings marked revoked. Existing Supabase Auth sessions were not terminated."
+    )).to_be_visible(timeout=10000)
+    expect(device_panel.locator(".admin-device-security__state")).to_have_text("revoked")
+    completed.append("Admin device revocation requires a reason, confirms the protected RPC result, and refreshes trust state")
 
     # Confirm a successful refresh first, then force a separate failure so
     # the stale snapshot timestamp and session interpretation are cleared.
