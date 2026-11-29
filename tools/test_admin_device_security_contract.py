@@ -329,4 +329,35 @@ for token in (
     'fresh TOTP to remove a lost passkey',
 ):
     assert token in browser, f"missing Chromium WebAuthn panel assertion: {token}"
+# The Security Center must load the global protected event stream, not only
+# the history for a selected device. Keep its loading/error/empty states,
+# pagination, severity labels, and stale-response protection independent.
+for token in (
+    'getAdminDeviceSecurityEvents(null, 25, securityEventsOffset)',
+    'const [securityEvents, setSecurityEvents]',
+    'const [securityEventsTotal, setSecurityEventsTotal]',
+    'const [securityEventsError, setSecurityEventsError]',
+    'const [securityEventsObservedAt, setSecurityEventsObservedAt]',
+    'securityEventsRequestRef',
+    'requestId !== securityEventsRequestRef.current',
+    'Security events &amp; alerts',
+    'GLOBAL EVENT STREAM',
+    'event.severity',
+    'securityEventsOffset + securityEvents.length >= securityEventsTotal',
+    'No device-security events were returned by the integrated source.',
+    'Security events could not be loaded.',
+    'admin-device-security__severity--critical',
+):
+    assert token in client or token in styles, f"missing global Admin security-event UI contract: {token}"
+for token in (
+    'global_device_event_calls',
+    'params.get("p_device_id") is None',
+    '"event_type": "suspicious_activity"',
+    '"severity": "high"',
+    'Security events & alerts',
+    'Synthetic repeated proof failures',
+    '1 recorded event',
+):
+    assert token in browser, f"missing browser fixture/acceptance for global security events: {token}"
+
 print("Admin WebAuthn MFA and TOTP-preservation source contracts passed.")
