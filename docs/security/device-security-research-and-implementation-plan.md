@@ -776,3 +776,5 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Commits:** f7a85e8692079d0b6ad6c2f1624eefbae986e327 (runtime validation); 1dd55a56d69e40cd274fb1a38f961b91887712d9 (regression contract).
 - **Validation:** GitHub source writes were confirmed. No local TypeScript build or Python contract test was executed in this chat. Exact-head CI has not yet returned a run for the latest commit; do not claim the changes passed CI until checked.
 - **Safety:** No SQL/RPC semantics, production Supabase/Render settings, user data, deployments, or merge state changed. Device revocation continues to report auth_sessions_terminated=false; no false session-termination guarantee was introduced.
+
+- **Strict timestamp follow-up:** device/event timestamps now require an ISO-8601 date-time with an explicit UTC marker or numeric offset before Date.parse is accepted; the regression contract checks for the strict timestamp pattern. Commits: c08cb0994748de2445c4ccf0d37d45af05a78771 and 055379bb4f17a24c503b236b85d057e3a4fedf1b.
