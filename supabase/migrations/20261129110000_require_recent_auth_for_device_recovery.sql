@@ -10,22 +10,37 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
 DECLARE
-  v_auth_time_text text;
-  v_auth_time bigint;
-  v_now bigint;
+  v_session_id_text text;
+  v_session_id uuid;
+  v_created_at timestamptz;
+  v_now timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
-  v_auth_time_text := auth.jwt() ->> 'auth_time';
-  IF v_auth_time_text IS NULL OR v_auth_time_text !~ '^[0-9]{1,12}$' THEN
+  -- Use the provider-owned session creation time rather than JWT iat. Token
+  -- refreshes change iat but must never renew the five-minute reauth window.
+  v_session_id_text := auth.jwt() ->> 'session_id';
+  BEGIN
+    v_session_id := v_session_id_text::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
     RAISE EXCEPTION 'Recent authentication required' USING ERRCODE = '42501';
-  END IF;
+  END;
 
-  v_auth_time := v_auth_time_text::bigint;
-  v_now := floor(extract(epoch FROM clock_timestamp()))::bigint;
-  IF v_auth_time > v_now + 30 OR v_auth_time < v_now - 300 THEN
+  v_now := clock_timestamp();
+  SELECT s.created_at
+    INTO v_created_at
+    FROM auth.sessions AS s
+   WHERE s.id = v_session_id
+     AND s.user_id = auth.uid()
+     AND (s.not_after IS NULL OR s.not_after > v_now)
+   FOR SHARE;
+
+  IF NOT FOUND
+     OR v_created_at IS NULL
+     OR v_created_at > v_now + interval '30 seconds'
+     OR v_created_at < v_now - interval '5 minutes' THEN
     RAISE EXCEPTION 'Recent authentication required' USING ERRCODE = '42501';
   END IF;
 END;
@@ -85,7 +100,7 @@ GRANT EXECUTE ON FUNCTION public.device_security_revoke_all_my_devices(text)
   TO authenticated;
 
 COMMENT ON FUNCTION private.tacresq_require_recent_authentication() IS
-  'Requires a verified JWT auth_time within the previous five minutes (with 30 seconds of clock skew) for destructive device self-service actions.';
+  'Requires a verified JWT auth_time using the provider-owned auth.sessions.created_at for the JWT-bound session, within five minutes (with 30 seconds of clock skew), for destructive device self-service actions.';
 COMMENT ON FUNCTION public.device_security_my_revoke_device(uuid, text) IS
   'Owner-only device revocation with a five-minute recent-authentication requirement; preserves the underlying ownership, audit, and session-binding checks.';
 COMMENT ON FUNCTION public.device_security_revoke_all_my_devices(text) IS
