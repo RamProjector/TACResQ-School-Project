@@ -126,6 +126,20 @@ class LocalSanctumAccountLifecycleTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_suspended_account_denial_remains_enforced_when_audit_delivery_fails(): void
+    {
+        Http::fake(['*' => Http::response(null, 503)]);
+        $user = $this->createLocalUser();
+        $token = $user->createToken('suspended-access-audit-outage')->plainTextToken;
+        DB::table('users')->where('id', $user->id)->update(['is_suspended' => true]);
+
+        $this->withToken($token)->getJson('/api/me')->assertForbidden()
+            ->assertExactJson([
+                'message' => 'This local TACResQ account is suspended. Contact an administrator for assistance.',
+            ]);
+        Http::assertSentCount(1);
+    }
+
     public function test_existing_local_accounts_remain_active_by_default(): void
     {
         $user = $this->createLocalUser();
