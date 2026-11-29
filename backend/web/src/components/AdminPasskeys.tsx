@@ -43,7 +43,8 @@ function webAuthnAvailable() {
 }
 
 function relyingParty() {
-  return { rpId: window.location.hostname, rpOrigins: [window.location.origin] };
+  const configuredRpId = (import.meta.env as Record<string, string | undefined>).VITE_TACRESQ_WEBAUTHN_RP_ID?.trim();
+  return { rpId: configuredRpId || window.location.hostname, rpOrigins: [window.location.origin] };
 }
 
 export default function AdminPasskeys() {
