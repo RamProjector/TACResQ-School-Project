@@ -727,7 +727,7 @@ try {
   assertRecentAuthWrapper(
     bravo, 0,
     "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
-    false, "another account's Auth session", alphaRevocationSession.sessionId,
+    false, "foreign account Auth session", alphaRevocationSession.sessionId,
   );
   assertRecentAuthWrapper(
     alphaRevocationSession, -301,
