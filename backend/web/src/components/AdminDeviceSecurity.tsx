@@ -58,6 +58,10 @@ export default function AdminDeviceSecurity() {
       setError(cause instanceof Error ? cause.message : "Device inventory is unavailable.");
       setDevices([]);
       setTotal(0);
+      // Do not leave a previous successful snapshot timestamp or session
+      // interpretation visible after the current protected read has failed.
+      setObservedAt(null);
+      setSessionSemantics("");
     } finally {
       if (requestId === inventoryRequestRef.current) setLoading(false);
     }
