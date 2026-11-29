@@ -1125,6 +1125,65 @@ BEGIN
   END IF;
 
 
+  -- AAL2/TOTP alone is not enough for high-risk Admin mutations.
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_user_role(
+      target_profile_id,
+      'dispatcher',
+      'TOTP-only attempt must be denied by WebAuthn step-up.'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Admin role change accepted AAL2/TOTP without a WebAuthn assertion';
+  END IF;
+
+  -- A stale WebAuthn assertion must not satisfy the five-minute step-up window.
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object(
+      'session_id', '10000000-0000-4000-8000-000000000128',
+      'aal', 'aal2',
+      'amr', jsonb_build_array(
+        jsonb_build_object('method', 'password', 'timestamp', 1),
+        jsonb_build_object('method', 'totp', 'timestamp', 2),
+        jsonb_build_object('method', 'mfa/webauthn', 'timestamp', 1)
+      )
+    )::text,
+    true
+  );
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_user_role(
+      target_profile_id,
+      'dispatcher',
+      'Stale WebAuthn attempt must be denied.'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Admin role change accepted a stale WebAuthn assertion';
+  END IF;
+
+  -- Supabase Auth emits the mfa/webauthn AMR timestamp after the verified
+  -- WebAuthn ceremony. Only a recent signed AMR entry satisfies this guard.
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object(
+      'session_id', '10000000-0000-4000-8000-000000000128',
+      'aal', 'aal2',
+      'amr', jsonb_build_array(
+        jsonb_build_object('method', 'password', 'timestamp', 1),
+        jsonb_build_object('method', 'totp', 'timestamp', 2),
+        jsonb_build_object('method', 'mfa/webauthn', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)
+      )
+    )::text,
+    true
+  );
+
   changed := public.api_admin_set_user_role(
     target_profile_id,
     'dispatcher',
