@@ -32,8 +32,15 @@ $incidentJson = static function (Incident $incident): array {
 $onlyRoles = static function (Request $request, array $roles): void {
     abort_unless(in_array($request->user()->role, $roles, true), 403, 'You are not allowed to perform this action.');
 };
+$auditAuthOperation = static function (string $operation, string $outcome, int $status, int $startedAt): void {
+    app(\\App\\ApiOperationAuditLogger::class)->record(
+        'laravel_auth', $operation, $outcome, $status,
+        (int) ((hrtime(true) - $startedAt) / 1_000_000),
+    );
+};
 
-Route::post('/login', function (Request $request) use ($userJson) {
+Route::post('/login', function (Request $request) use ($userJson, $auditAuthOperation) {
+    $startedAt = hrtime(true);
     $credentials = $request->validate([
         'email' => ['required', 'string', 'email', 'max:255'],
         // Match the legacy registration and password-change input ceiling so
@@ -49,6 +56,7 @@ Route::post('/login', function (Request $request) use ($userJson) {
     // A generous source ceiling complements the stricter per-account/source
     // bucket and avoids overly aggressive limits on carrier-grade NAT networks.
     if (RateLimiter::tooManyAttempts($ipKey, 120)) {
+        $auditAuthOperation('auth.login', 'rejected', 429, $startedAt);
         return response()->json(['message' => 'Too many sign-in attempts. Please retry shortly.'], 429)
             ->header('Retry-After', (string) RateLimiter::availableIn($ipKey))
             ->header('Cache-Control', 'no-store, private');
@@ -56,6 +64,7 @@ Route::post('/login', function (Request $request) use ($userJson) {
     RateLimiter::hit($ipKey, 60);
 
     if (RateLimiter::tooManyAttempts($accountKey, 5)) {
+        $auditAuthOperation('auth.login', 'rejected', 429, $startedAt);
         return response()->json(['message' => 'Too many sign-in attempts. Please retry shortly.'], 429)
             ->header('Retry-After', (string) RateLimiter::availableIn($accountKey))
             ->header('Cache-Control', 'no-store, private');
@@ -64,25 +73,31 @@ Route::post('/login', function (Request $request) use ($userJson) {
     $user = User::whereRaw('LOWER(email) = ?', [$normalizedEmail])->first();
     if (!$user || !Hash::check($credentials['password'], $user->password)) {
         RateLimiter::hit($accountKey, 900);
+        $auditAuthOperation('auth.login', 'rejected', 422, $startedAt);
         return response()->json(['message' => 'The provided credentials are incorrect.'], 422)
             ->header('Cache-Control', 'no-store, private');
     }
 
     RateLimiter::clear($accountKey);
     if ($user->is_suspended) {
+        $auditAuthOperation('auth.login', 'rejected', 403, $startedAt);
         return response()->json([
             'message' => 'This local TACResQ account is suspended. Contact an administrator for assistance.',
         ], 403)->header('Cache-Control', 'no-store, private');
     }
-    return response()->json(['token' => $user->createToken('android')->plainTextToken, 'user' => $userJson($user)])
+    $token = $user->createToken('android')->plainTextToken;
+    $auditAuthOperation('auth.login', 'success', 200, $startedAt);
+    return response()->json(['token' => $token, 'user' => $userJson($user)])
         ->header('Cache-Control', 'no-store, private');
 });
 
-Route::post('/register', function (Request $request) use ($userJson) {
+Route::post('/register', function (Request $request) use ($userJson, $auditAuthOperation) {
+    $startedAt = hrtime(true);
     // Registration is public by design, but account creation must be bounded
     // before validation/database work to reduce automated signup abuse.
     $registrationKey = 'auth-register-ip:'.hash('sha256', (string) $request->ip());
     if (RateLimiter::tooManyAttempts($registrationKey, 10)) {
+        $auditAuthOperation('auth.register', 'rejected', 429, $startedAt);
         return response()->json(['message' => 'Too many registration attempts. Please retry later.'], 429)
             ->header('Retry-After', (string) RateLimiter::availableIn($registrationKey))
             ->header('Cache-Control', 'no-store, private');
@@ -98,26 +113,36 @@ Route::post('/register', function (Request $request) use ($userJson) {
 
     // Normalize before lookup so case variants cannot create separate accounts.
     $existing = User::whereRaw('LOWER(email) = ?', [$data['email']])->exists();
-    abort_if($existing, 422, 'Unable to create an account with these details.');
+    if ($existing) {
+        $auditAuthOperation('auth.register', 'rejected', 422, $startedAt);
+        abort(422, 'Unable to create an account with these details.');
+    }
 
     $user = User::create([...$data, 'password' => Hash::make($data['password']), 'role' => 'requester', 'duty_status' => null]);
-    return response()->json(['token' => $user->createToken('android')->plainTextToken, 'user' => $userJson($user)], 201)
+    $token = $user->createToken('android')->plainTextToken;
+    $auditAuthOperation('auth.register', 'success', 201, $startedAt);
+    return response()->json(['token' => $token, 'user' => $userJson($user)], 201)
         ->header('Cache-Control', 'no-store, private');
 });
 
-Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($userJson, $incidentJson, $onlyRoles) {
-    Route::post('/logout', fn (Request $request) => tap(
-        response()->noContent()->header('Cache-Control', 'no-store, private'),
-        fn () => $request->user()->currentAccessToken()?->delete()
-    ))->withoutMiddleware('account.active');
+Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($userJson, $incidentJson, $onlyRoles, $auditAuthOperation) {
+    Route::post('/logout', function (Request $request) use ($auditAuthOperation) {
+        $startedAt = hrtime(true);
+        $request->user()->currentAccessToken()?->delete();
+        $auditAuthOperation('auth.logout', 'success', 204, $startedAt);
+        return response()->noContent()->header('Cache-Control', 'no-store, private');
+    })->withoutMiddleware('account.active');
     // Self-service recovery control: invalidate every Sanctum personal access
     // token for this account, including the token used for this request.
-    Route::post('/logout-all', function (Request $request) {
+    Route::post('/logout-all', function (Request $request) use ($auditAuthOperation) {
+        $startedAt = hrtime(true);
         $request->user()->tokens()->delete();
+        $auditAuthOperation('auth.logout_all', 'success', 200, $startedAt);
         return response()->json(['message' => 'All Laravel API tokens have been revoked.'], 200)
             ->header('Cache-Control', 'no-store, private');
     })->middleware('throttle:10,1')->withoutMiddleware('account.active');
-    Route::post('/change-password', function (Request $request) use ($userJson) {
+    Route::post('/change-password', function (Request $request) use ($userJson, $auditAuthOperation) {
+        $startedAt = hrtime(true);
         $data = $request->validate([
             'current_password' => ['required', 'string', 'max:72'],
             'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
@@ -126,6 +151,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
         $attemptKey = 'auth-password-change:'.hash('sha256', (string) $user->getAuthIdentifier());
 
         if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
+            $auditAuthOperation('auth.change_password', 'rejected', 429, $startedAt);
             return response()->json(['message' => 'Too many password-change attempts. Please retry later.'], 429)
                 ->header('Retry-After', (string) RateLimiter::availableIn($attemptKey))
                 ->header('Cache-Control', 'no-store, private');
@@ -133,11 +159,13 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
 
         if (!Hash::check($data['current_password'], $user->password)) {
             RateLimiter::hit($attemptKey, 900);
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt);
             return response()->json(['message' => 'The current password is incorrect.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
 
         if (Hash::check($data['password'], $user->password)) {
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt);
             return response()->json(['message' => 'Choose a password different from your current password.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
@@ -149,6 +177,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
         $user->tokens()->delete();
         $token = $user->createToken('android')->plainTextToken;
         RateLimiter::clear($attemptKey);
+        $auditAuthOperation('auth.change_password', 'success', 200, $startedAt);
 
         return response()->json(['token' => $token, 'user' => $userJson($user->fresh())], 200)
             ->header('Cache-Control', 'no-store, private');
