@@ -2512,3 +2512,13 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `195be39fb5fbfdbb55b6ab9b7b3eb67af22ab721` (SQL authorization fix); `a3d21eff3528678a438dd7879b278fa169d5f708` (runtime SQL contract); `98d0998192d5b0cde5946cc1b32726c4b1bf7bc6` (source contract).
 - **Validation boundary:** The migration and runtime SQL test must pass fresh clean PostgreSQL/Supabase replay on the new head. No hosted migration or production profile change was performed.
 - **Safety:** This only serializes device self-service authorization against account-status changes. It does not alter SOS/dispatch RPCs, Auth-session termination semantics, device-verifier activation, production data, Render configuration, or PR merge state.
+
+
+## 2026-11-29 — Isolate Android My Devices state when accounts change
+
+- **Finding:** `MyDevicesPanel` keyed its inventory lists and request-generation counters by `userId`, but several sensitive UI states were remembered without that key. If an account changed while the composable remained mounted, the previous account's selected-device revocation dialog, device-history selection/events, recovery reason/dialog, notices, errors, or busy/loading state could remain visible in the new account's panel.
+- **Implementation:** Keyed every account-scoped My Devices state holder by `userId`, including selected device, history device/events/count/loading flags, recovery dialog/reason, revocation reason/selection, notices/errors, and pagination/busy state. Existing request generations remain account-keyed, so stale requests from the previous account cannot populate the new account's UI state.
+- **Regression contract:** Extended `tools/test_admin_device_security_contract.py` to assert the account key on all sensitive state holders.
+- **Commits:** `2e5ee6d87a9d44d1983d9b4adc7963ef59439b61` (Android state isolation); `f5f789ad72417df6a35eb9354b5554f719df68e6` (source contract).
+- **Validation boundary:** Android JVM/Compose compilation and source contracts must run on the latest exact head; no local Android build or physical-device test was executed in this chat.
+- **Safety:** This is client-state isolation only. It does not change authentication, roles, database permissions, device registration activation, SOS/dispatch behavior, production configuration, or PR merge state.
