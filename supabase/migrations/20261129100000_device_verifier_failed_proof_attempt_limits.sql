@@ -89,6 +89,7 @@ BEGIN
     'proof_rejected',
     'warning',
     pg_catalog.jsonb_build_object(
+      'challenge_id', p_challenge_id,
       'purpose', v_purpose,
       'failed_attempts', v_attempts,
       'challenge_locked', v_attempts >= 3,
