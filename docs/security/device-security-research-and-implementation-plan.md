@@ -890,3 +890,20 @@ The first CI run for the new independent pagination-state assertions failed befo
 ## 2026-11-29 — Failed proof-attempt throttling
 
 The Edge verifier now counts malformed signatures, incorrect signatures, and caller-substituted raw challenges rejected by the persisted challenge-hash check. A dedicated verifier-only private database function increments `device_challenges.failed_attempts` atomically and appends a metadata-only `proof_rejected` event. Three failures consume only the affected challenge and return HTTP 429; neither the account nor device is locked. The failure routine follows the challenge/profile/session row-lock order used by proof completion, and is excluded from all client/service-role grants. Disposable integration coverage now checks wrong-key and altered-challenge retries, three-attempt lockout, and privilege boundaries. Migration: `20261129100000_device_verifier_failed_proof_attempt_limits.sql`. Exact-head CI and local Supabase integration are pending.
+
+## 2026-11-29 addendum — Recent authentication for destructive device recovery
+
+A final review of the user-facing My Devices recovery path found that a still-valid Supabase Auth session was sufficient to revoke one device or every registered device. That met ownership/session checks but did not satisfy the plan's explicit requirement for reauthentication before high-impact device-trust changes.
+
+**Implemented in PR #370:**
+- Added `20261129110000_require_recent_auth_for_device_recovery.sql`.
+- Added a private guard that requires a valid signed JWT `auth_time` within the previous five minutes, with 30 seconds of clock-skew tolerance. Missing, malformed, stale, or materially future timestamps fail closed.
+- Moved the existing owner-checked device-revocation and lost-device-recovery implementations into the non-exposed `private` schema and replaced their public entrypoints with narrow wrappers that run the recent-authentication guard first.
+- Preserved the original owner/profile checks, row locks, reason validation, event insertion, registry-binding revocation, and explicit behavior that Supabase Auth sessions are not terminated.
+- Updated the Android confirmation copy to tell the user to sign in again within the five-minute window before revocation/recovery.
+- Extended the local device-verifier integration suite to exercise stale, future, missing, and fresh `auth_time` values against the public recovery wrapper, plus stale-auth denial for single-device revocation. The checks execute in rolled-back transactions.
+- Extended the static device-security contract to require the migration and guard wiring.
+
+**Security boundary:** this is recent primary authentication, not a new MFA factor and not proof of device possession. Admin device actions continue to require the existing AAL2/TOTP gate. Requester SOS and dispatch paths remain unchanged. No Supabase Auth session is deleted, no production migration was applied, and no hosted setting or secret was changed.
+
+**Validation:** awaiting exact-head CI for the new migration replay, local Supabase integration tests, and Android/web checks. Do not treat the new guard as validated until those exact-head runs pass.
