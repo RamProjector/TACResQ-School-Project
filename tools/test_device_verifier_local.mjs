@@ -169,14 +169,18 @@ function psql(sql, url = dbUrl) {
   }).trim();
 }
 
-function assertRecentAuthWrapper(user, authTime, sqlCall, shouldPass, label) {
+function assertRecentAuthWrapper(user, createdAtOffsetSeconds, sqlCall, shouldPass, label, sessionId = user.sessionId) {
   const claims = {
     sub: user.id,
-    session_id: user.sessionId,
+    session_id: sessionId,
     role: "authenticated",
-    ...(authTime === null ? {} : { auth_time: authTime }),
   };
   const serialized = JSON.stringify(claims).replaceAll("'", "''");
+  const adjustSession = sessionId === user.sessionId
+    ? `UPDATE auth.sessions
+          SET created_at = clock_timestamp() + make_interval(secs => ${createdAtOffsetSeconds})
+        WHERE id = '${sessionId}'::uuid AND user_id = '${user.id}'::uuid;`
+    : "";
   const invocation = shouldPass
     ? `PERFORM ${sqlCall};`
     : `BEGIN
@@ -191,6 +195,7 @@ function assertRecentAuthWrapper(user, authTime, sqlCall, shouldPass, label) {
     BEGIN
       PERFORM set_config('request.jwt.claim.sub', '${user.id}', true);
       PERFORM set_config('request.jwt.claims', '${serialized}', true);
+      ${adjustSession}
       ${invocation}
     END;
     $test$;
@@ -689,31 +694,30 @@ try {
   // Destructive self-service recovery must require a fresh auth_time, not
   // merely a still-valid bearer token. Run wrapper calls in rolled-back SQL
   // transactions so the negative/positive gate checks do not mutate fixtures.
-  const nowEpoch = Math.floor(Date.now() / 1000);
   assertRecentAuthWrapper(
-    bravo, nowEpoch - 301,
+    bravo, -301,
     "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
-    false, "stale auth_time",
+    false, "stale Auth session",
   );
   assertRecentAuthWrapper(
-    bravo, nowEpoch + 60,
+    bravo, 60,
     "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
-    false, "future auth_time",
+    false, "future Auth session creation time",
   );
   assertRecentAuthWrapper(
-    bravo, null,
+    bravo, 0,
     "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
-    false, "missing auth_time",
+    true, "recent Auth session",
   );
   assertRecentAuthWrapper(
-    bravo, nowEpoch,
+    bravo, 0,
     "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
-    true, "recent auth_time",
+    false, "missing provider Auth session", crypto.randomUUID(),
   );
   assertRecentAuthWrapper(
-    alphaRevocationSession, nowEpoch - 301,
+    alphaRevocationSession, -301,
     `public.device_security_my_revoke_device('${alphaDeviceId}'::uuid, 'Recent authentication contract test')`,
-    false, "stale self-revocation auth_time",
+    false, "stale self-revocation Auth session",
   );
   console.log("PASS: device self-revocation and lost-device recovery require recent auth_time");
 
