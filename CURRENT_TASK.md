@@ -2559,3 +2559,11 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `e79a90a6a86666db156ac327330630c1ead8b7a8` (Android UI); `8a1475d68ff945680e32e1b069454c3993c2705f` (regression contract).
 - **Validation:** Source updates were accepted by GitHub. Exact-head CI is pending; no local build/test execution is claimed.
 - **Safety:** No recovery RPC semantics, Auth-session termination behavior, emergency access, verifier activation, production database, or deployment was changed.
+## 2026-11-29 — Prevent remote device revocation from deleting the local Keystore key
+
+- **Finding:** The staged coordinator's key-recovery helper could delete this installation's Keystore key after revoking any supplied device ID. The app does not yet persist an authoritative mapping between the local key and its server device UUID; comparing two caller-supplied IDs would not establish that mapping.
+- **Implementation:** Replaced the ambiguous key-recovery helper with `revokeDeviceBinding`, which validates the canonical device ID, requires a reason, and verifies the server returns the same revoked device with `auth_sessions_terminated=false`. It never deletes local Keystore material. The internal Keystore deletion hook remains unused until a trusted local device-ID mapping is persisted.
+- **Regression coverage:** JVM tests assert that revoking another device and receiving a mismatched server result do not delete the local key. Updated the Python source contract to enforce the no-delete boundary.
+- **Commits:** `4685590de85a9590aa704a0e83e77c4d04128153`, `7ab5b81e9c9e8ba6c2ec62193a9a2eca29d07980`, `10dcf2b8ebe9f9fee65bee977a351e1c99c04f63`, `db6c89d07318a2d5e1dd7559ba6e92a4e3cfe2c8`, `c4dec14ac42e60027d528a3afa7c5cec87ecbb23`, `54c214faa33e8590a4f6e151849cde79330397cf`, and `31c318a38b18c7bf6d13993b18c725b3a063a878`.
+- **Validation:** GitHub source fetch confirmed the coordinator, JVM test, and source-contract changes. Exact-head CI has not yet completed; no local Android build/test execution is claimed.
+- **Safety:** The default-false registration policy remains unchanged. No hosted verifier, production database, Auth session, Render configuration, SOS/dispatch flow, or deployment was changed.
