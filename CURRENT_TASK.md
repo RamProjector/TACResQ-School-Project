@@ -2502,3 +2502,13 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Browser regression coverage:** Extended `tools/test_admin_portal_browser.py` with a deterministic two-request fixture: the first Admin device inventory read succeeds and the next refresh returns a synthetic HTTP 500. The real Chromium Admin portal test now asserts the alert is visible and stale retrieval/session-semantics metadata is cleared. Commit: `060b09e1c586690359b318c6238914a25be80370`.
 
 - **Browser fixture follow-up:** Kept the Python `nonlocal` counter declaration at the top of the route-handler function so the stateful failure fixture remains syntactically valid and explicit. Commit: `f1c07261397ed9dd3f3c3b5908a182349927a6f6`.
+
+
+## 2026-11-29 — Serialize owner device actions against account suspension
+
+- **Finding:** The My Devices inventory, event-history, and single-device self-revocation RPCs checked `profiles.account_status='active'` but did not lock the owner profile row. A concurrent account suspension could therefore commit between the active-account check and later statements in the same RPC, allowing a read or registry mutation to continue after the account had become suspended.
+- **Implementation:** Added `FOR SHARE` to the owner-profile lookup in all three RPCs. The lost-device recovery RPC already used this lock. This makes the active-account authorization check stable for the duration of each device operation and serializes it with profile status updates.
+- **Regression coverage:** The disposable SQL runtime contract now requires `FOR SHARE` in the inventory, history, and single-device revoke function definitions. The Python source contract asserts all four owner device RPCs use the lock.
+- **Commits:** `195be39fb5fbfdbb55b6ab9b7b3eb67af22ab721` (SQL authorization fix); `a3d21eff3528678a438dd7879b278fa169d5f708` (runtime SQL contract); `98d0998192d5b0cde5946cc1b32726c4b1bf7bc6` (source contract).
+- **Validation boundary:** The migration and runtime SQL test must pass fresh clean PostgreSQL/Supabase replay on the new head. No hosted migration or production profile change was performed.
+- **Safety:** This only serializes device self-service authorization against account-status changes. It does not alter SOS/dispatch RPCs, Auth-session termination semantics, device-verifier activation, production data, Render configuration, or PR merge state.
