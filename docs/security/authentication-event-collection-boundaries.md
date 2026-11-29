@@ -75,6 +75,8 @@ Keep provider authentication events, application authorization/security events, 
 
 This does not capture validation exceptions rejected before route decision points, failures before the route closure executes, or every middleware denial. It does not instrument direct Android/Admin-web Supabase Auth flows, refresh-token lifecycle, provider MFA events, or direct Supabase authorization denials. Keep those as separate provider-source and enforcement-boundary work; do not infer missing events or identity.
 
+**Admin step-up extension added 2026-11-29:** the Laravel local Admin reauthentication middleware now records success, invalid/malformed credential rejection, role/suspension denial, and rate-limit outcomes as `laravel_auth` / `auth.admin_reauthentication` metadata events. The same bounded fail-open writer is used. It intentionally does not persist the local Laravel numeric user ID as a Supabase Auth identity, nor the password/TOTP input. Tests cover successful step-up, invalid TOTP, and throttled attempts. These events prove only the local Laravel Admin step-up result; they do not represent Supabase TOTP/AAL2 events in the Admin web client.
+
 For direct Supabase RPC and PostgREST paths, record authorization denials at the trusted database/API enforcement boundary. A client-side error toast or browser callback is not authoritative evidence that a privileged action was denied.
 
 ### Phase 5 — validate operational safety
