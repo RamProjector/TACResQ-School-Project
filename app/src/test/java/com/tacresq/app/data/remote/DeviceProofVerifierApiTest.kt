@@ -222,7 +222,7 @@ class DeviceProofVerifierApiTest {
     )
 
     companion object {
-        private val ACCESS_TOKEN = listOf("synthetic", "jwt", "access-token").joinToString(".")
+        private const val ACCESS_TOKEN = "synthetic.jwt.access-token"
         private const val PUBLISHABLE_KEY = "sb_publishable_test_key"
         private const val CHALLENGE_ID = "123e4567-e89b-42d3-a456-426614174000"
         private const val CHALLENGE = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
