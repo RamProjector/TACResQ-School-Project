@@ -22,6 +22,19 @@ assert "AdminDeviceSecurity" in console
 assert "api_admin_list_device_security" in supabase and "api_admin_revoke_device_binding" in supabase
 assert "/rest/v1/rpc/api_admin_list_device_security" in browser
 assert "Device security" in browser and "No device records match this filter." in browser
+# Inventory and event-history requests can overlap when filters change, the
+# Admin switches devices, or a protected page is closed. Older responses must
+# never overwrite the latest visible query/device state.
+admin_ui = (root / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
+for token in (
+    "useRef", "inventoryRequestRef", "historyRequestRef",
+    "requestId !== inventoryRequestRef.current",
+    "requestId !== historyRequestRef.current",
+    "return () => { inventoryRequestRef.current += 1; }",
+    "function closeHistory()", "historyRequestRef.current += 1",
+):
+    assert token in admin_ui, f"missing stale-response protection in Admin device UI: {token}"
+
 print("Admin device-security UI and RPC source contracts passed.")
 
 
