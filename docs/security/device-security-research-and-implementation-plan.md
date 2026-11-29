@@ -847,3 +847,5 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **Safety:** This is client-state isolation only. It does not change authentication, roles, database permissions, device registration activation, SOS/dispatch behavior, production configuration, or PR merge state.
 
 - **StrictMode test determinism:** The Admin portal mounts under React `StrictMode`, which intentionally replays mount effects in development. The synthetic inventory outage fixture now allows both initial effect requests and fails the explicit subsequent refresh, ensuring the browser regression tests the intended failure path rather than StrictMode's development replay. Commit: `6f7559edd0f915bc748faad2b96f0b6dcfc3af2c`.
+
+- **Browser test correction from CI evidence:** The first failure-state browser run correctly exercised the outage but the Admin RPC error sanitizer intentionally replaced the raw provider message with a safe generic `PGRST000` message. Updated the browser assertion to require the sanitized message and explicitly reject leakage of the synthetic provider detail. Commit: `ffd956123c65d832e7ecce34930629212b209dd3`.
