@@ -164,9 +164,8 @@ assert "DeviceProofKeyOperations" in key_store and "DeviceProofVerifierOperation
 for token in (
     "registrationIsDisabledByDefaultAndDoesNotCreateKey",
     "sessionProofUsesBearerSessionAndDoesNotCreateOrRotateKey",
-    "recoveryRetainsKeyWhenServerRevocationFails",
-    "recoveryDeletesKeyOnlyAfterRegistryRevocationConfirmed",
-    "recoveryDoesNotDeleteKeyIfServerClaimsAuthTermination",
+    "revokingAnotherDeviceDoesNotDeleteThisInstallationsKey",
+    "mismatchedServerRevocationResultDoesNotChangeLocalKey",
 ):
     assert token in staged_tests, f"missing staged registration/recovery test: {token}"
 
