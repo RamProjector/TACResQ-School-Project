@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 $userJson = static fn (User $user) => [
     'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
@@ -41,12 +42,17 @@ $auditAuthOperation = static function (string $operation, string $outcome, int $
 
 Route::post('/login', function (Request $request) use ($userJson, $auditAuthOperation) {
     $startedAt = hrtime(true);
-    $credentials = $request->validate([
-        'email' => ['required', 'string', 'email', 'max:255'],
-        // Match the legacy registration and password-change input ceiling so
-        // oversized credential strings are rejected before hashing work.
-        'password' => ['required', 'string', 'max:72'],
-    ]);
+    try {
+        $credentials = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            // Match the legacy registration and password-change input ceiling so
+            // oversized credential strings are rejected before hashing work.
+            'password' => ['required', 'string', 'max:72'],
+        ]);
+    } catch (ValidationException $exception) {
+        $auditAuthOperation('auth.login', 'rejected', 422, $startedAt);
+        throw $exception;
+    }
     $normalizedEmail = mb_strtolower(trim($credentials['email']));
     // Combine account and source to slow targeted guessing without allowing one
     // hostile network to lock the account for every legitimate user.
@@ -104,10 +110,15 @@ Route::post('/register', function (Request $request) use ($userJson, $auditAuthO
     }
     RateLimiter::hit($registrationKey, 900);
 
-    $data = $request->validate([
-        'name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'max:255'],
-        'phone' => ['nullable', 'string', 'max:40'], 'password' => ['required', 'string', 'min:8', 'max:72'],
-    ]);
+    try {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:40'], 'password' => ['required', 'string', 'min:8', 'max:72'],
+        ]);
+    } catch (ValidationException $exception) {
+        $auditAuthOperation('auth.register', 'rejected', 422, $startedAt);
+        throw $exception;
+    }
     $data['name'] = trim($data['name']);
     $data['email'] = mb_strtolower(trim($data['email']));
 
@@ -143,10 +154,15 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
     })->middleware('throttle:10,1')->withoutMiddleware('account.active');
     Route::post('/change-password', function (Request $request) use ($userJson, $auditAuthOperation) {
         $startedAt = hrtime(true);
-        $data = $request->validate([
-            'current_password' => ['required', 'string', 'max:72'],
-            'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
-        ]);
+        try {
+            $data = $request->validate([
+                'current_password' => ['required', 'string', 'max:72'],
+                'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
+            ]);
+        } catch (ValidationException $exception) {
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt);
+            throw $exception;
+        }
         $user = $request->user();
         $attemptKey = 'auth-password-change:'.hash('sha256', (string) $user->getAuthIdentifier());
 
