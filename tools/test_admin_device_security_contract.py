@@ -50,6 +50,9 @@ for token in (
     "duplicate event identifiers",
     "data.device_id !== deviceId",
     "data.auth_sessions_terminated !== false",
+    "device inventory filters are outside the allowed range",
+    "device event-history filters are outside the allowed range",
+    "reason.trim().length < 10",
 ):
     assert token in supabase, f"missing runtime validation for Admin device-security RPC data: {token}"
 
