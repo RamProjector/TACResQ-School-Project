@@ -73,6 +73,7 @@ export default function AdminDeviceSecurity() {
     setHistoryDevice(device);
     setHistoryEvents([]);
     setHistoryTotal(0);
+    setHistoryLoadingMore(false);
     setHistoryLoading(true);
     setError(null);
     try {
