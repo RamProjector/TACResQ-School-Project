@@ -4,7 +4,7 @@
 
 Do not treat Laravel's `/login` and `/register` routes as the system-wide authentication audit source. The current Android client and Admin web portal authenticate directly with Supabase Auth. A Laravel-only implementation would therefore produce incomplete coverage while appearing more comprehensive than it is.
 
-This document records the repository-level implementation boundary and a safe sequence for extending authentication-event visibility. It does not change runtime behavior, database schemas, Supabase configuration, or production services.
+This document records the repository-level implementation boundary and the safe sequence for extending authentication-event visibility. The Laravel/Sanctum adapter now emits bounded metadata-only operation events through the existing server-side logger. This does not change the separate Supabase Auth flows used by Android and Admin web, and it does not establish complete authentication-event coverage.
 
 ## Verified client and server paths
 
@@ -12,12 +12,12 @@ This document records the repository-level implementation boundary and a safe se
 |---|---|---|
 | Android | `SupabaseTacApi.login()` calls the Supabase Auth wire client's login operation; `register()` calls `auth/v1/signup`. | These requests go directly to Supabase Auth and do not pass through Laravel's `ApiOperationAuditLogger`. |
 | Admin web | `Home.tsx` calls `getSupabase().auth.signInWithPassword()`; the Supabase client persists and refreshes its session. | Sign-in and session lifecycle events are not written by the Laravel audit logger. |
-| Laravel adapter | `POST /login`, `POST /register`, `POST /logout`, `POST /logout-all`, and `POST /change-password` are implemented in `backend/src/routes/api.php`. | These routes cover the Laravel/Sanctum adapter only. Their presence does not prove that the active Android or web authentication flow uses them. |
+| Laravel adapter | `POST /login`, `POST /register`, `POST /logout`, `POST /logout-all`, and `POST /change-password` are implemented in `backend/src/routes/api.php`. | These routes now emit `laravel_auth` metadata events for successful outcomes and selected credential/rate-limit rejections. They cover this adapter only; they do not prove that active Android or web authentication uses these routes. |
 | Laravel Supabase bridge | `SupabaseBridge::getUser()` validates a supplied token with Supabase Auth and records an `auth.get_user` provider operation. | This records bridge validation outcomes, not the original password sign-in, signup, refresh, or direct-client sign-out event. |
 
 ## Existing event sources are not interchangeable
 
-- `api_operation_logs` is metadata-only telemetry for selected Laravel-mediated provider and RPC operations. It is not a complete authentication-event ledger.
+- `api_operation_logs` is metadata-only operation telemetry. Its `laravel_auth` provider now records Laravel/Sanctum login, registration, logout, logout-all, and password-change outcomes; this remains a source-scoped adapter record, not a complete authentication-event ledger or a general business-action ledger.
 - `admin_audit_logs` currently records administrator role changes. It is not a general account-security history.
 - Supabase Auth's own audit/event facilities are the natural source to investigate for direct-client authentication lifecycle events. Their persistence, event coverage, retention, exportability, and access controls must be verified in the actual project configuration; repository code alone does not establish those live settings.
 - Incident status/assignment history and FCM delivery attempts remain operational records, not authentication events.
@@ -71,7 +71,9 @@ Keep provider authentication events, application authorization/security events, 
 
 ### Phase 4 — cover server-enforced actions
 
-For Laravel-mediated operations, add narrowly scoped events at the actual decision points for successful and rejected login, signup, logout/session revocation, and password change. Reuse the existing fail-open metadata-only logging principles, but define event semantics separately from generic provider-operation telemetry.
+**Laravel/Sanctum adapter implementation added 2026-11-29:** the five routes now emit `provider=laravel_auth` operation events for successful login, registration, logout, logout-all, and password change, plus rejected invalid credentials, duplicate registration, incorrect current password, and explicit rate-limit responses. Events use the existing bounded, fail-open server-only writer and include only operation/outcome/status/duration/correlation metadata. The event deliberately has no local Laravel user ID or email because no immutable mapping to Supabase Auth UUIDs exists. The provider CHECK constraint is extended by forward migration `20261129120000`; clean replay executes `tools/test_laravel_auth_operation_audit.sql`. Laravel feature tests assert event outcomes and absence of credential/identity payload fields.
+
+This does not capture validation exceptions rejected before route decision points, failures before the route closure executes, or every middleware denial. It does not instrument direct Android/Admin-web Supabase Auth flows, refresh-token lifecycle, provider MFA events, or direct Supabase authorization denials. Keep those as separate provider-source and enforcement-boundary work; do not infer missing events or identity.
 
 For direct Supabase RPC and PostgREST paths, record authorization denials at the trusted database/API enforcement boundary. A client-side error toast or browser callback is not authoritative evidence that a privileged action was denied.
 
