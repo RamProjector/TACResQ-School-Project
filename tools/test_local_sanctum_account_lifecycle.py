@@ -384,6 +384,10 @@ middleware_source = middleware
 assert middleware_source.index("if ($user !== null && (bool) $user->is_suspended)") < middleware_source.index("return $next($request)")
 assert "], 403)->header('Cache-Control', 'no-store, private')" in middleware_source
 assert "contact an administrator" in middleware_source.lower()
+assert "ApiOperationAuditLogger" in middleware_source
+assert "'auth.suspended_account_access'" in middleware_source
+assert "'laravel_auth'" in middleware_source and "'rejected'" in middleware_source
+assert "test_suspended_local_account_access_denial_emits_metadata_only_auth_event" in feature
 assert "withoutMiddleware('account.active')" in routes
 
 
