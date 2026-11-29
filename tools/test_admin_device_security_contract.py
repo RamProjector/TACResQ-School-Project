@@ -208,6 +208,7 @@ assert "revokeDeviceBinding" in staged
 assert "deleteLocalKeyAfterRevocation" not in staged
 assert "local-key deletion requires a separately persisted local binding ID" in staged
 assert "proveCurrentSession" in staged
+assert "mismatched session binding" in staged
 assert "Server-side device revocation was not confirmed" in staged
 assert "DeviceRegistrationCoordinator(" not in android_root
 assert "DeviceProofVerifierApi.create()" not in android_root
@@ -215,6 +216,7 @@ assert "DeviceProofKeyOperations" in key_store and "DeviceProofVerifierOperation
 for token in (
     "registrationIsDisabledByDefaultAndDoesNotCreateKey",
     "sessionProofUsesBearerSessionAndDoesNotCreateOrRotateKey",
+    "mismatchedSessionProofDeviceResultIsRejected",
     "revokingAnotherDeviceDoesNotDeleteThisInstallationsKey",
     "mismatchedServerRevocationResultDoesNotChangeLocalKey",
 ):
