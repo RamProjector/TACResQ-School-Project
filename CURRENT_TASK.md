@@ -2656,3 +2656,9 @@ Release-signature verification was skipped because signing credentials were not 
 - **Exact-head validation:** PR head `88566654d524556dfa9e1ec9c4b53d316fe2b528` passed TACResQ CI, RPC grant contract, TACResQ Security (repository guardrails and both CodeQL analyses), TACResQ QA, Frontend Review, read-only profile verification, and Render live smoke. CI passed all source checks, Admin Chromium browser tests, Android JVM tests, instrumentation-test compilation, Android Lint, demo/Supabase debug APKs, release APK build/artifact collection, full local Supabase migration/verifier integration, clean PostgreSQL replay, and Laravel/dashboard integration.
 - **Limitations:** Android instrumentation was compiled but not executed on a physical device/emulator. Release-signature verification was skipped without signing credentials. Hosted Supabase transaction-pooler identity/TLS, hosted verifier deployment, manual Admin UI acceptance, and independent human security/maintainer review remain outstanding.
 - **Safety:** Device registration/proof remains disabled by default. No production Supabase migration, Auth setting, verifier credential/Edge Function, Render configuration, deployment, or production data was changed. Requester SOS and emergency dispatch remain independent of device enrollment/attestation. PR #370 remains open and unmerged pending external gates.
+
+
+## 2026-11-29 — Admin device investigation completeness
+
+- Closed a concrete Admin Device Security acceptance gap: account roles were present in the validated RPC record but were not visible in the device inventory card. The Admin card now shows the account role beside the account name/email.
+- Added a source-contract assertion and a Chromium Admin portal browser assertion for the visible role label. No new privileged fields or RPC permissions were introduced.
