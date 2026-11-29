@@ -27,7 +27,6 @@ internal class DeviceRegistrationCoordinator(
     private val keyStore: DeviceProofKeyOperations,
     private val verifier: DeviceProofVerifierOperations,
     private val revokeServerBinding: suspend (String, String) -> DeviceRevocationResult,
-    private val deleteLocalKeyAfterRevocation: () -> Unit,
     private val enabled: Boolean = DeviceRegistrationPolicy.ENABLED,
 ) {
     companion object {
@@ -40,7 +39,6 @@ internal class DeviceRegistrationCoordinator(
                 revokeServerBinding = { deviceId, reason ->
                     repository.revokeMyDevice(deviceId, reason).getOrElse { throw it }
                 },
-                deleteLocalKeyAfterRevocation = keyStore::deleteForRecovery,
             )
         }
     }
@@ -117,7 +115,7 @@ internal class DeviceRegistrationCoordinator(
      * revocation. Failed network calls, rejected reasons, and Auth-session state
      * never cause automatic local key replacement or deletion.
      */
-    /** Revokes any owned registry binding without touching this installation's local key. */
+    /** Revokes an owned registry binding; local-key deletion requires a separately persisted local binding ID. */
     suspend fun revokeDeviceBinding(deviceId: String, reason: String): DeviceRevocationResult {
         require(deviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) {
             "A canonical device identifier is required."
@@ -126,23 +124,8 @@ internal class DeviceRegistrationCoordinator(
         val result = revokeServerBinding(deviceId, reason.trim())
         check(result.deviceId.equals(deviceId, ignoreCase = true)
             && result.trustStatus == "revoked" && !result.authSessionsTerminated) {
-            "Server-side device revocation was not confirmed; the local key was retained."
+            "Server-side device revocation was not confirmed; no local key was changed."
         }
         return result
-    }
-
-    /** Delete this installation's key only when the revoked registry ID is proven to be its own. */
-    suspend fun recoverCurrentDeviceKey(
-        deviceId: String,
-        currentDeviceId: String,
-        reason: String,
-    ) {
-        require(deviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))
-            && currentDeviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))
-            && deviceId.equals(currentDeviceId, ignoreCase = true)) {
-            "Local key recovery is allowed only for this installation's matching device binding."
-        }
-        revokeDeviceBinding(deviceId, reason)
-        deleteLocalKeyAfterRevocation()
     }
 }
