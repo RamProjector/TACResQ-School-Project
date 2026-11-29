@@ -142,6 +142,8 @@ PENDING = {
     "20261129120000_add_laravel_auth_audit_provider.sql",
     # PR #370: Play Integrity verifier migration; repository-only until rollout approval.
     "20261129130000_play_integrity_verifier_boundary.sql",
+    # PR #370: WebAuthn MFA step-up for high-risk Admin mutations; owner config still required.
+    "20261129140000_admin_webauthn_step_up.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -185,6 +187,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261129120000_add_laravel_auth_audit_provider.sql",
     # PR #370: Play Integrity challenge/persistence routines; not deployed to hosted Supabase.
     "20261129130000_play_integrity_verifier_boundary.sql",
+    # PR #370: WebAuthn MFA step-up; not deployed to hosted Supabase.
+    "20261129140000_admin_webauthn_step_up.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
