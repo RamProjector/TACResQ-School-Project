@@ -2440,3 +2440,6 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `1d4008c065789956ada42d00519deb9e006ade9d` (Admin UI); `41d691ebdf3402a6e01e0e213b97b8a21021f614` (regression contract).
 - **Validation:** File writes were confirmed by GitHub. The exact-head CI and browser tests have not yet been checked for the new head; do not claim them passed until verified. No local test/build was executed in this chat.
 - **Safety:** No database/RPC changes, production Supabase/Render changes, deployment, or merge. Device registration remains disabled by default; requester SOS and emergency dispatch remain independent of device attestation.
+
+- **Follow-up edge case:** switching to a different device while an older history-page request was pending could leave the shared "load older" busy flag set after the stale request was correctly ignored. The device-switch path now resets that flag; the source contract asserts the reset.
+- **Follow-up commits:** `3a84241e312c62b65479163298aacf7556724f07` (reset pagination state on device switch); `109609437a544585943ae37c63082f151925d8c6` (regression assertion).
