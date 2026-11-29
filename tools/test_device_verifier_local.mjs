@@ -169,6 +169,24 @@ function psql(sql, url = dbUrl) {
   }).trim();
 }
 
+function verifierPsql(sql) {
+  return psql(`SET SESSION AUTHORIZATION tacresq_device_verifier; ${sql}; RESET SESSION AUTHORIZATION;`);
+}
+
+async function playIntegrityRequestHash(challenge, sessionId) {
+  const canonical = [
+    "TACRESQ-PLAY-INTEGRITY",
+    "v1",
+    challenge.challenge_id.toLowerCase(),
+    challenge.challenge,
+    String(challenge.profile_id),
+    sessionId.toLowerCase(),
+    challenge.device_uid.toLowerCase(),
+  ].join("\\n");
+  const digest = new Uint8Array(await webcrypto.subtle.digest("SHA-256", Buffer.from(canonical, "utf8")));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function assertRecentAuthWrapper(user, createdAtOffsetSeconds, sqlCall, shouldPass, label, sessionId = user.sessionId) {
   const claims = {
     sub: user.id,
@@ -468,6 +486,88 @@ try {
   assert.equal(concurrent.filter((item) => item.status === 200).length, 1, "exactly one concurrent proof must consume the challenge");
   assert.equal(concurrent.filter((item) => item.status === 400).length, 1, "the losing concurrent proof must be rejected");
   console.log("PASS: concurrent duplicate proofs have exactly one winner");
+
+  // Exercise the Play Integrity database boundary as the dedicated verifier
+  // login. The provider decode itself is covered by deterministic mock tests.
+  const integrityChallenge = JSON.parse(verifierPsql(`
+    SELECT private.device_verifier_issue_integrity_challenge(
+      '${alpha.id}'::uuid, '${alpha.sessionId}'::uuid, '${alphaDeviceId}'::uuid
+    )::text
+  `));
+  assert.equal(integrityChallenge.purpose, "integrity_check");
+  assert.equal(integrityChallenge.device_id, alphaDeviceId);
+  const integrityHash = await playIntegrityRequestHash(integrityChallenge, alpha.sessionId);
+  const integrityTimestamp = new Date().toISOString();
+  const integrityResult = JSON.parse(verifierPsql(`
+    SELECT private.device_verifier_complete_integrity_check(
+      '${alpha.id}'::uuid,
+      '${alpha.sessionId}'::uuid,
+      '${integrityChallenge.challenge_id}'::uuid,
+      '${integrityChallenge.challenge}',
+      '${integrityHash}',
+      true,
+      true,
+      '${integrityTimestamp}'::timestamptz
+    )::text
+  `));
+  assert.equal(integrityResult.verdict, "pass");
+  assert.equal(integrityResult.device_id, alphaDeviceId);
+  const persistedIntegrity = JSON.parse(psql(`
+    SELECT jsonb_build_object(
+      'provider', provider,
+      'verdict', verdict,
+      'app_recognized', app_recognized,
+      'device_integrity', device_integrity
+    )::text
+    FROM public.device_integrity_checks
+    WHERE id = ${integrityResult.integrity_check_id}
+  `));
+  assert.deepEqual(persistedIntegrity, {
+    provider: "play_integrity",
+    verdict: "pass",
+    app_recognized: true,
+    device_integrity: true,
+  });
+  let replayRejected = false;
+  try {
+    verifierPsql(`
+      SELECT private.device_verifier_complete_integrity_check(
+        '${alpha.id}'::uuid, '${alpha.sessionId}'::uuid,
+        '${integrityChallenge.challenge_id}'::uuid,
+        '${integrityChallenge.challenge}', '${integrityHash}',
+        true, true, '${integrityTimestamp}'::timestamptz
+      )
+    `);
+  } catch {
+    replayRejected = true;
+  }
+  assert.equal(replayRejected, true, "a consumed Play Integrity challenge must not be reusable");
+
+  const failedIntegrityChallenge = JSON.parse(verifierPsql(`
+    SELECT private.device_verifier_issue_integrity_challenge(
+      '${alpha.id}'::uuid, '${alpha.sessionId}'::uuid, '${alphaDeviceId}'::uuid
+    )::text
+  `));
+  const failedIntegrityHash = await playIntegrityRequestHash(failedIntegrityChallenge, alpha.sessionId);
+  const failedIntegrity = JSON.parse(verifierPsql(`
+    SELECT private.device_verifier_complete_integrity_check(
+      '${alpha.id}'::uuid,
+      '${alpha.sessionId}'::uuid,
+      '${failedIntegrityChallenge.challenge_id}'::uuid,
+      '${failedIntegrityChallenge.challenge}',
+      '${failedIntegrityHash}',
+      false,
+      false,
+      clock_timestamp()
+    )::text
+  `));
+  assert.equal(failedIntegrity.verdict, "fail");
+  assert.equal(psql(`
+    SELECT count(*) FROM public.device_security_events
+    WHERE device_id = '${alphaDeviceId}'::uuid
+      AND event_type = 'integrity_failed'
+  `), "1");
+  console.log("PASS: Play Integrity challenges are bound to the active device session, atomically consumed, replay rejected, and minimal pass/fail verdicts audited");
 
   const bravoPair = await makeKeyPair();
   const bravoPublicKey = Buffer.from(await webcrypto.subtle.exportKey("spki", bravoPair.publicKey)).toString("base64");
