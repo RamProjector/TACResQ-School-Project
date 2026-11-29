@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, LoaderCircle, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import {
   getAdminDeviceSecurityPage,
@@ -37,55 +37,75 @@ export default function AdminDeviceSecurity() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const [historyTotal, setHistoryTotal] = useState(0);
+  // Supabase RPCs do not expose AbortSignal. Generation guards prevent an older
+  // response from replacing a newer filter/search result or another device's history.
+  const inventoryRequestRef = useRef(0);
+  const historyRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++inventoryRequestRef.current;
     setLoading(true);
     setError(null);
     try {
       const page = await getAdminDeviceSecurityPage(25, offset, query.trim(), filter);
+      if (requestId !== inventoryRequestRef.current) return;
       setDevices(page.devices);
       setTotal(page.total_count);
       setObservedAt(page.observed_at);
       setSessionSemantics(page.session_semantics);
     } catch (cause) {
+      if (requestId !== inventoryRequestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Device inventory is unavailable.");
       setDevices([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (requestId === inventoryRequestRef.current) setLoading(false);
     }
   }, [offset, query, filter]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    return () => { inventoryRequestRef.current += 1; };
+  }, [refresh]);
 
   async function showHistory(device: AdminDeviceSecurityRecord) {
+    const requestId = ++historyRequestRef.current;
     setHistoryDevice(device);
+    setHistoryEvents([]);
+    setHistoryTotal(0);
     setHistoryLoading(true);
     setError(null);
     try {
       const page = await getAdminDeviceSecurityEvents(device.device_id, 50, 0);
+      if (requestId !== historyRequestRef.current) return;
       setHistoryEvents(page.events);
       setHistoryTotal(page.total_count);
     } catch (cause) {
+      if (requestId !== historyRequestRef.current) return;
       setHistoryEvents([]);
       setError(cause instanceof Error ? cause.message : "Verification history is unavailable.");
     } finally {
-      setHistoryLoading(false);
+      if (requestId === historyRequestRef.current) setHistoryLoading(false);
     }
   }
 
   async function loadOlderHistory() {
     if (!historyDevice || historyLoadingMore || historyEvents.length >= historyTotal) return;
+    const requestId = historyRequestRef.current;
+    const deviceId = historyDevice.device_id;
+    const currentLength = historyEvents.length;
     setHistoryLoadingMore(true);
     setError(null);
     try {
-      const page = await getAdminDeviceSecurityEvents(historyDevice.device_id, 50, historyEvents.length);
-      setHistoryEvents((current) => [...current, ...page.events]);
+      const page = await getAdminDeviceSecurityEvents(deviceId, 50, currentLength);
+      if (requestId !== historyRequestRef.current) return;
+      setHistoryEvents((current) => current.length === currentLength ? [...current, ...page.events] : current);
       setHistoryTotal(page.total_count);
     } catch (cause) {
+      if (requestId !== historyRequestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Older verification history is unavailable.");
     } finally {
-      setHistoryLoadingMore(false);
+      if (requestId === historyRequestRef.current) setHistoryLoadingMore(false);
     }
   }
 
@@ -105,6 +125,15 @@ export default function AdminDeviceSecurity() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  function closeHistory() {
+    historyRequestRef.current += 1;
+    setHistoryDevice(null);
+    setHistoryEvents([]);
+    setHistoryTotal(0);
+    setHistoryLoading(false);
+    setHistoryLoadingMore(false);
   }
 
   return (
@@ -170,7 +199,7 @@ export default function AdminDeviceSecurity() {
         <section className="admin-device-security__history" aria-labelledby="admin-device-history-title">
           <div className="admin-device-security__device-head">
             <div><h3 id="admin-device-history-title">Verification history · {historyDevice.device_name}</h3><span>Server-recorded events for this device</span></div>
-            <button type="button" onClick={() => { setHistoryDevice(null); setHistoryEvents([]); }}>Close history</button>
+            <button type="button" onClick={closeHistory}>Close history</button>
           </div>
           {historyLoading ? <p role="status">Loading event history…</p>
             : historyEvents.length === 0 ? <p>No verification or security events are recorded for this device.</p>
