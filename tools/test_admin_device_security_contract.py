@@ -88,7 +88,7 @@ for token in (
     "!ISO_TIMESTAMP.test(context.expires_at)",
     "^[1-9]\\d*$",
     "typeof context.device_uid !== \"string\"",
-    \"(context.purpose === \\"registration\\" ? context.device_uid !== \\"-\\" : !UUID.test(context.device_uid))\",
+    "(context.purpose === \"registration\" ? context.device_uid !== \"-\" : !UUID.test(context.device_uid))",
     "context.challenge_id !== payload.challengeId",
     "context.auth_session_id !== auth.authSessionId",
     "Date.parse(context.expires_at) <= Date.now()",
