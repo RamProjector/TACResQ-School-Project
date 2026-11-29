@@ -3,32 +3,28 @@ import { AlertCircle, Fingerprint, LoaderCircle, Plus, RefreshCw, ShieldCheck, T
 import { getSupabase } from "@/lib/supabase";
 import "./AdminPasskeys.css";
 
-type PasskeyRecord = {
+type WebAuthnFactor = {
   id: string;
-  friendly_name?: string | null;
+  factor_type: "webauthn";
+  friendly_name?: string;
+  status: "verified" | "unverified";
   created_at: string;
-  last_used_at?: string | null;
+  updated_at: string;
+  last_challenged_at?: string;
 };
 
-type PasskeyAuth = {
-  registerPasskey: () => Promise<{ data: PasskeyRecord | null; error: Error | null }>;
-  passkey?: {
-    list: () => Promise<{ data: PasskeyRecord[] | null; error: Error | null }>;
-    update: (input: { passkeyId: string; friendlyName: string }) => Promise<{ error: Error | null }>;
-    delete: (input: { passkeyId: string }) => Promise<{ error: Error | null }>;
-  };
-};
-
-function safePasskeyError(error: unknown) {
+function safeWebAuthnError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error
     ? String((error as { code?: unknown }).code ?? "")
     : "";
-  if (code === "passkey_disabled") return "Passkeys are not enabled in the connected Supabase Auth project. An owner must configure the relying-party settings before enrollment.";
-  if (code === "too_many_passkeys") return "This account has reached the passkey limit. Remove an unused passkey before adding another.";
-  if (code === "webauthn_credential_exists") return "This passkey is already registered to this account.";
-  if (code === "webauthn_challenge_expired") return "The passkey request expired. Try again.";
-  if (code === "webauthn_verification_failed") return "The authenticator response could not be verified. No passkey was added.";
-  return "The passkey operation could not be completed. Refresh the list and try again.";
+  if (code === "mfa_web_authn_enroll_not_enabled") return "WebAuthn MFA enrollment is disabled in the connected Supabase Auth project. The project owner must enable it before a passkey can be registered.";
+  if (code === "mfa_web_authn_verify_not_enabled") return "WebAuthn MFA verification is disabled in the connected Supabase Auth project. The project owner must enable verification before passkeys can be used.";
+  if (code === "mfa_factor_name_conflict") return "A factor with this name already exists. Choose a different name.";
+  if (code === "too_many_enrolled_mfa_factors") return "This account has reached the MFA factor limit. Remove an unused factor before adding another.";
+  if (code === "mfa_challenge_expired") return "The WebAuthn challenge expired. Start the verification again.";
+  if (code === "mfa_verification_failed") return "The authenticator response could not be verified. No security change was made.";
+  if (code === "insufficient_aal") return "Complete your Google Authenticator verification again before managing security factors.";
+  return "The WebAuthn operation could not be completed. Refresh the factor list and try again.";
 }
 
 function formatDate(value: string | null | undefined) {
@@ -42,33 +38,32 @@ function formatDate(value: string | null | undefined) {
   }).format(date);
 }
 
+function webAuthnAvailable() {
+  return window.isSecureContext && "PublicKeyCredential" in window && Boolean(navigator.credentials);
+}
+
+function relyingParty() {
+  return { rpId: window.location.hostname, rpOrigins: [window.location.origin] };
+}
+
 export default function AdminPasskeys() {
-  const [items, setItems] = useState<PasskeyRecord[]>([]);
+  const [items, setItems] = useState<WebAuthnFactor[]>([]);
+  const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [available, setAvailable] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [names, setNames] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const auth = getSupabase().auth as unknown as PasskeyAuth;
-      if (!auth.passkey?.list) {
-        setAvailable(false);
-        setItems([]);
-        return;
-      }
-      const { data, error: listError } = await auth.passkey.list();
+      const { data, error: listError } = await getSupabase().auth.mfa.listFactors();
       if (listError) throw listError;
-      if (!Array.isArray(data)) throw new Error("Invalid passkey list response");
-      setAvailable(true);
-      setItems(data);
-      setNames(Object.fromEntries(data.map((item) => [item.id, item.friendly_name ?? ""])));
+      setItems((data?.all ?? []).filter((factor): factor is WebAuthnFactor => factor.factor_type === "webauthn"));
     } catch {
-      setError("Passkey credentials could not be loaded. Refresh to retry.");
+      setError("MFA factors could not be loaded. Refresh to retry.");
     } finally {
       setLoading(false);
     }
@@ -78,108 +73,151 @@ export default function AdminPasskeys() {
     void load();
   }, [load]);
 
-  async function register() {
-    if (busy) return;
-    if (!window.isSecureContext || !("PublicKeyCredential" in window) || !navigator.credentials) {
-      setError("This browser cannot use passkeys here. Use a supported browser on HTTPS, or continue with your existing authenticator.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const auth = getSupabase().auth as unknown as PasskeyAuth;
-      const { data, error: registerError } = await auth.registerPasskey();
-      if (registerError) throw registerError;
-      if (!data?.id) throw new Error("Passkey registration was not confirmed");
-      setNotice("Passkey registered. Your existing Google Authenticator requirement remains in place for Admin access.");
-      await load();
-    } catch (cause) {
-      setError(safePasskeyError(cause));
-    } finally {
-      setBusy(false);
+  async function ensureTotpAal2() {
+    const auth = getSupabase().auth;
+    const [{ data: factors, error: factorsError }, { data: assurance, error: assuranceError }] = await Promise.all([
+      auth.mfa.listFactors(),
+      auth.mfa.getAuthenticatorAssuranceLevel(),
+    ]);
+    if (factorsError) throw factorsError;
+    if (assuranceError) throw assuranceError;
+    if (assurance?.currentLevel !== "aal2") throw new Error("Complete Google Authenticator verification before managing WebAuthn factors.");
+    if (!(factors?.totp ?? []).some((factor) => factor.status === "verified")) {
+      throw new Error("A verified Google Authenticator TOTP factor must remain enrolled for Admin access.");
     }
   }
 
-  async function rename(passkeyId: string) {
-    if (busy) return;
-    const friendlyName = (names[passkeyId] ?? "").trim();
+  async function register() {
+    if (registering || busyId) return;
+    if (!webAuthnAvailable()) {
+      setError("WebAuthn requires a supported browser on HTTPS. Use a platform authenticator or security key.");
+      return;
+    }
+    const friendlyName = name.trim();
     if (!friendlyName || friendlyName.length > 120) {
       setError("Enter a passkey name between 1 and 120 characters.");
       return;
     }
-    setBusy(true);
+    setRegistering(true);
     setError(null);
     setNotice(null);
     try {
-      const auth = getSupabase().auth as unknown as PasskeyAuth;
-      if (!auth.passkey?.update) throw new Error("Passkey management is unavailable");
-      const { error: updateError } = await auth.passkey.update({ passkeyId, friendlyName });
-      if (updateError) throw updateError;
-      setNotice("Passkey name updated.");
+      await ensureTotpAal2();
+      const { data, error: registerError } = await getSupabase().auth.mfa.webauthn.register({
+        friendlyName,
+        webauthn: relyingParty(),
+      });
+      if (registerError) throw registerError;
+      if (!data?.access_token) throw new Error("WebAuthn enrollment was not confirmed");
+      setName("");
+      setNotice("WebAuthn MFA factor registered and verified. Google Authenticator TOTP remains mandatory; protected Admin mutations require a fresh WebAuthn proof as well.");
       await load();
     } catch (cause) {
-      setError(safePasskeyError(cause));
+      setError(cause instanceof Error && cause.message.startsWith("Complete Google")
+        ? cause.message
+        : cause instanceof Error && cause.message.startsWith("A verified Google")
+          ? cause.message
+          : safeWebAuthnError(cause));
     } finally {
-      setBusy(false);
+      setRegistering(false);
     }
   }
 
-  async function remove(passkey: PasskeyRecord) {
-    if (busy) return;
-    if (!window.confirm("Remove this passkey from your TACResQ account? This does not remove your Google Authenticator factor.")) return;
-    setBusy(true);
+  async function verifyForStepUp(factor: WebAuthnFactor) {
+    if (registering || busyId) return;
+    if (!webAuthnAvailable()) {
+      setError("WebAuthn requires a supported browser on HTTPS.");
+      return;
+    }
+    setBusyId(factor.id);
     setError(null);
     setNotice(null);
     try {
-      const auth = getSupabase().auth as unknown as PasskeyAuth;
-      if (!auth.passkey?.delete) throw new Error("Passkey management is unavailable");
-      const { error: deleteError } = await auth.passkey.delete({ passkeyId: passkey.id });
-      if (deleteError) throw deleteError;
-      setNotice("Passkey removed from this account.");
+      await ensureTotpAal2();
+      const { data, error: verifyError } = await getSupabase().auth.mfa.webauthn.authenticate({
+        factorId: factor.id,
+        webauthn: relyingParty(),
+      });
+      if (verifyError) throw verifyError;
+      if (!data?.access_token) throw new Error("WebAuthn verification was not confirmed");
+      setNotice("WebAuthn verified for this session. The database accepts the proof for protected Admin role, account-lifecycle, and device-revocation mutations for five minutes, alongside AAL2 and TOTP.");
       await load();
     } catch (cause) {
-      setError(safePasskeyError(cause));
+      setError(safeWebAuthnError(cause));
     } finally {
-      setBusy(false);
+      setBusyId(null);
+    }
+  }
+
+  async function remove(factor: WebAuthnFactor) {
+    if (registering || busyId) return;
+    if (!window.confirm("Remove this WebAuthn MFA factor? Google Authenticator TOTP will remain required for Admin access.")) return;
+    setBusyId(factor.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await ensureTotpAal2();
+      if (factor.status === "verified") {
+        if (!webAuthnAvailable()) throw new Error("Use a supported browser on HTTPS to verify this passkey before removal.");
+        const { error: verifyError } = await getSupabase().auth.mfa.webauthn.authenticate({
+          factorId: factor.id,
+          webauthn: relyingParty(),
+        });
+        if (verifyError) throw verifyError;
+      }
+      const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId: factor.id });
+      if (unenrollError) throw unenrollError;
+      setNotice("WebAuthn factor removed. Your Google Authenticator TOTP factor was not changed.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error && (cause.message.startsWith("Use a supported") || cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
+        ? cause.message
+        : safeWebAuthnError(cause));
+    } finally {
+      setBusyId(null);
     }
   }
 
   return (
-    <section className="admin-panel admin-passkeys" aria-labelledby="admin-passkeys-title" aria-busy={loading || busy}>
+    <section className="admin-panel admin-passkeys" aria-labelledby="admin-passkeys-title" aria-busy={loading || registering || Boolean(busyId)}>
       <div className="admin-panel__heading">
-        <div><p className="admin-eyebrow">PHISHING-RESISTANT CREDENTIALS</p><h2 id="admin-passkeys-title"><Fingerprint size={19} /> Browser passkeys</h2></div>
-        <button className="admin-refresh" type="button" onClick={() => { void load(); }} disabled={loading || busy}><RefreshCw size={14} /> Refresh</button>
+        <div><p className="admin-eyebrow">ADDITIONAL MFA · WEBAUTHN</p><h2 id="admin-passkeys-title"><Fingerprint size={19} /> WebAuthn passkeys</h2></div>
+        <button className="admin-refresh" type="button" onClick={() => { void load(); }} disabled={loading || registering || Boolean(busyId)}><RefreshCw size={14} /> Refresh</button>
       </div>
-      <p className="admin-passkeys__intro">Manage passkeys registered with Supabase Auth for this administrator account. Passkeys can support passwordless sign-in, but this experimental Supabase feature is not treated as an Admin second factor in this release.</p>
-      <div className="admin-passkeys__assurance"><ShieldCheck size={17} /><span>Google Authenticator TOTP and server-verified AAL2 remain mandatory for privileged Admin access. Adding or removing a passkey does not change that requirement.</span></div>
+      <p className="admin-passkeys__intro">Register a platform passkey or hardware security key as an additional Supabase MFA factor. This is separate from passwordless sign-in and does not replace the existing Google Authenticator requirement.</p>
+      <div className="admin-passkeys__assurance"><ShieldCheck size={17} /><span>Admin access still requires AAL2 with a verified TOTP factor. Role changes, account suspension/reactivation, and Admin device revocation also require a fresh WebAuthn assertion from the current session within five minutes.</span></div>
       {error && <p className="admin-passkeys__message admin-passkeys__message--error" role="alert"><AlertCircle size={16} />{error}</p>}
       {notice && <p className="admin-passkeys__message admin-passkeys__message--success" role="status">{notice}</p>}
-      {!available ? (
-        <p className="admin-passkeys__empty">Passkey management is not available in this client build.</p>
-      ) : loading ? (
-        <p className="admin-passkeys__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading registered passkeys…</p>
+      {!webAuthnAvailable() && <p className="admin-passkeys__message admin-passkeys__message--warning">This browser or connection does not currently support WebAuthn. Use HTTPS and a supported browser to register or verify a passkey.</p>}
+      {loading ? (
+        <p className="admin-passkeys__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading registered WebAuthn factors…</p>
       ) : items.length === 0 ? (
-        <p className="admin-passkeys__empty">No passkeys are registered to this account.</p>
+        <p className="admin-passkeys__empty">No WebAuthn MFA factors are registered to this administrator account.</p>
       ) : (
         <div className="admin-passkeys__list">
           {items.map((item) => (
             <article className="admin-passkeys__item" key={item.id}>
               <div className="admin-passkeys__item-icon"><Fingerprint size={18} /></div>
               <div className="admin-passkeys__item-content">
-                <strong>{item.friendly_name || "Passkey"}</strong>
-                <small>Added {formatDate(item.created_at)} · Last used {formatDate(item.last_used_at)}</small>
-                <label className="admin-passkeys__rename"><span className="sr-only">Passkey name</span><input aria-label={`Name for passkey ${item.id}`} maxLength={120} value={names[item.id] ?? ""} onChange={(event) => setNames((current) => ({ ...current, [item.id]: event.target.value }))} /><button type="button" className="admin-filter-reset" onClick={() => { void rename(item.id); }} disabled={busy || (names[item.id] ?? "").trim() === (item.friendly_name ?? "")}>Save name</button></label>
+                <strong>{item.friendly_name || "WebAuthn passkey"}</strong>
+                <small>{item.status === "verified" ? "Verified MFA factor" : "Enrollment incomplete"} · Added {formatDate(item.created_at)} · Last challenged {formatDate(item.last_challenged_at)}</small>
               </div>
-              <button className="admin-filter-reset admin-passkeys__remove" type="button" onClick={() => { void remove(item); }} disabled={busy} aria-label={`Remove passkey ${item.friendly_name || item.id}`}><Trash2 size={15} /> Remove</button>
+              <div className="admin-passkeys__item-actions">
+                {item.status === "verified" && <button type="button" className="admin-filter-reset" onClick={() => { void verifyForStepUp(item); }} disabled={registering || Boolean(busyId)}>{busyId === item.id ? "Verifying…" : "Verify for protected actions"}</button>}
+                <button className="admin-filter-reset admin-passkeys__remove" type="button" onClick={() => { void remove(item); }} disabled={registering || Boolean(busyId)} aria-label={`Remove WebAuthn factor ${item.friendly_name || item.id}`}><Trash2 size={15} /> Remove</button>
+              </div>
             </article>
           ))}
         </div>
       )}
-      <div className="admin-passkeys__actions">
-        <button className="admin-settings-save" type="button" onClick={() => { void register(); }} disabled={busy || loading || !available}><Plus size={15} /> {busy ? "Working…" : "Add a passkey"}</button>
+      <div className="admin-passkeys__register">
+        <label htmlFor="admin-webauthn-name">New passkey name</label>
+        <div className="admin-passkeys__register-row">
+          <input id="admin-webauthn-name" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Office security key" />
+          <button className="admin-settings-save" type="button" onClick={() => { void register(); }} disabled={registering || loading || Boolean(busyId) || !webAuthnAvailable()}><Plus size={15} /> {registering ? "Registering…" : "Register passkey"}</button>
+        </div>
       </div>
-      <p className="admin-panel__footnote">Passkeys are stored and verified by Supabase Auth, not in TACResQ device-registry tables. Enrollment also requires the Supabase project owner to enable Passkeys and configure a stable relying-party ID and HTTPS origins. Do not change the relying-party ID after enrollment; doing so invalidates existing credentials.</p>
+      <p className="admin-panel__footnote">Supabase Auth WebAuthn MFA is experimental. The project owner must enable WebAuthn factor enrollment and verification and configure the relying-party ID and allowed HTTPS origins to match this portal. This code derives the RP ID from the current hostname and sends the current origin. No hosted Auth configuration is changed here.</p>
     </section>
   );
 }
