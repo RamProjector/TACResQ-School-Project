@@ -175,7 +175,7 @@ for marker in (
     'setCategory("operations"); setSource("api_operation_logs"); setQuery("failure")',
     'setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected")',
     'API failure and rejection views use the existing Laravel API-operation audit source only.',
-    'does not include direct Android/browser Supabase requests or every application error.',
+    'do not include direct Android/browser Supabase requests or every application error.',
 ):
     assert marker in AUDIT_PAGE, f"Missing bounded API issue quick-view behavior: {marker}"
 for marker in (
