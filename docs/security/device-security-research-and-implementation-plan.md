@@ -849,3 +849,19 @@ The new migration is repository-only and remains unapplied to the connected Supa
 - **StrictMode test determinism:** The Admin portal mounts under React `StrictMode`, which intentionally replays mount effects in development. The synthetic inventory outage fixture now allows both initial effect requests and fails the explicit subsequent refresh, ensuring the browser regression tests the intended failure path rather than StrictMode's development replay. Commit: `6f7559edd0f915bc748faad2b96f0b6dcfc3af2c`.
 
 - **Browser test correction from CI evidence:** The first failure-state browser run correctly exercised the outage but the Admin RPC error sanitizer intentionally replaced the raw provider message with a safe generic `PGRST000` message. Updated the browser assertion to require the sanitized message and explicitly reject leakage of the synthetic provider detail. Commit: `ffd956123c65d832e7ecce34930629212b209dd3`.
+
+
+## 2026-11-29 — Exact-head validation after device-security correctness fixes
+
+**Validated code head:** `1da477ee57ece5b254e1af3d81c6746a68055ff5` on the existing `docs/admin-ips-ui-master-plan` branch / PR #370. All six workflow groups completed successfully:
+
+- **TACResQ CI** (`46232930006`) — success. All 161 Source checks passed, including the real Chromium Admin portal browser test for failed device-inventory refresh and sanitized error handling; advisory prototype checks passed; Android demo-debug and Supabase-debug APK builds passed; Android JVM unit tests passed; Android instrumentation tests compiled; Android Lint passed; release APK build passed; clean PostgreSQL migration replay passed; local Supabase migration/verifier integration passed; Laravel/dashboard integration passed.
+- **RPC grant contract** (`46232930035`) — success, including Admin device inventory/revocation, device self-service, owner-profile row-lock assertions, and database privilege/runtime contracts.
+- **TACResQ Security** (`46232930033`) — success. Repository security guardrails and CodeQL Android + Web/GitHub Actions passed.
+- **TACResQ QA** (`46232930060`) — success. Prototype screen capture and local-stack stress smoke test passed; neither is manual Admin acceptance.
+- **TACResQ Frontend Review** (`46232930068`) — success.
+- **Read-only profile verification** (`46232930056`) — success.
+
+**Release/test limitations:** Android instrumentation tests were compiled, not executed on a physical device/emulator. Release signing verification was skipped because signing credentials were not configured; the release APK build is not claimed to be signed. Hosted Supabase transaction-pooler `session_user` identity/TLS, hosted verifier provisioning/deployment, manual Admin UI acceptance, independent human security/maintainer review, and approved rollout/rollback remain external release gates.
+
+**Disposition:** The repository-side device-security implementation and automated validation pass on the exact code head above. Keep the verifier disabled and device enrollment paused until hosted trust-boundary and human approvals are completed. PR #370 remains open and unmerged. No production Supabase schema/data/Auth setting, Render configuration, Edge Function, secret, or deployment was changed.
