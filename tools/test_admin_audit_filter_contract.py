@@ -164,3 +164,24 @@ for marker in (
     "idFilterError",
 ):
     assert marker in AUDIT_PAGE, f"Missing server-backed audit identifier filter contract: {marker}"
+
+# Quick investigation views reuse the existing protected feed and constrain
+# the query to the Laravel API-operation source. They do not create an error
+# table or imply coverage of direct Android/browser Supabase calls.
+for marker in (
+    'className="audit-page__presets"',
+    'aria-label="Investigation views"',
+    'aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"}',
+    'setCategory("operations"); setSource("api_operation_logs"); setQuery("failure")',
+    'setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected")',
+    'API failure and rejection views use the existing Laravel API-operation audit source only.',
+    'does not include direct Android/browser Supabase requests or every application error.',
+):
+    assert marker in AUDIT_PAGE, f"Missing bounded API issue quick-view behavior: {marker}"
+for marker in (
+    ".audit-page__presets",
+    'button[aria-pressed="true"]',
+    ".audit-page__preset-note",
+):
+    assert marker in ADMIN_CSS, f"Missing accessible API issue quick-view styling: {marker}"
+
