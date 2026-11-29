@@ -55,7 +55,7 @@ export default function AdminDeviceSecurity() {
       setTotal(page.total_count);
       setObservedAt(page.observed_at);
       setSessionSemantics(page.session_semantics);
-    } catch (cause) {
+    } catch {
       if (requestId !== inventoryRequestRef.current) return;
       setError("Device inventory could not be loaded. Check your access and connection, then retry.");
       setDevices([]);
@@ -88,7 +88,7 @@ export default function AdminDeviceSecurity() {
       if (requestId !== historyRequestRef.current) return;
       setHistoryEvents(page.events);
       setHistoryTotal(page.total_count);
-    } catch (cause) {
+    } catch {
       if (requestId !== historyRequestRef.current) return;
       setHistoryEvents([]);
       setHistoryError("Verification history could not be loaded. Check your access and connection, then retry.");
@@ -109,7 +109,7 @@ export default function AdminDeviceSecurity() {
       if (requestId !== historyRequestRef.current) return;
       setHistoryEvents((current) => current.length === currentLength ? [...current, ...page.events] : current);
       setHistoryTotal(page.total_count);
-    } catch (cause) {
+    } catch {
       if (requestId !== historyRequestRef.current) return;
       setHistoryMoreError("Older verification events could not be loaded. Retry to continue.");
     } finally {
@@ -128,7 +128,7 @@ export default function AdminDeviceSecurity() {
       setSelected(null);
       setReason("");
       await refresh();
-    } catch (cause) {
+    } catch {
       setError("The revocation result could not be confirmed. Refresh the device inventory before trying again.");
     } finally {
       setBusyId(null);
