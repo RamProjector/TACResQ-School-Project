@@ -76,7 +76,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                 devices = page.devices
                 totalDevices = page.totalCount
             }.onFailure { failure ->
-                error = failure.message ?: "Your device inventory could not be loaded."
+                error = "Your device inventory could not be loaded. Check your connection and retry."
                 devices = emptyList()
                 totalDevices = 0
             }
@@ -106,7 +106,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             val result = repository.myDeviceEvents(device.deviceId)
             if (requestId != historyRequestGeneration.get()) return@launch
             result.onSuccess { history = it.events; historyTotal = it.totalCount }
-                .onFailure { historyError = it.message ?: "Device history is unavailable." }
+                .onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }
             historyLoading = false
         }
     }
@@ -178,7 +178,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                     result.onSuccess { page ->
                                         devices = devices + page.devices
                                         totalDevices = page.totalCount
-                                    }.onFailure { error = it.message ?: "More devices could not be loaded." }
+                                    }.onFailure { error = "More devices could not be loaded. Retry to continue." }
                                 }
                                 if (requestId == deviceRequestGeneration.get()) loadingMoreDevices = false
                             }
@@ -216,7 +216,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                     && historyDevice?.deviceId == device.deviceId
                                     && history.size == expectedOffset) {
                                     result.onSuccess { history = history + it.events; historyTotal = it.totalCount }
-                                        .onFailure { error = it.message ?: "Older events could not be loaded." }
+                                        .onFailure { error = "Older device events could not be loaded. Retry to continue." }
                                 }
                                 if (requestId == historyRequestGeneration.get()) historyLoadingMore = false
                             }
@@ -269,7 +269,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                 notice = "Device registration revoked. Existing Auth sessions were not terminated."
                                 selected = null
                                 refresh()
-                            }.onFailure { error = it.message ?: "Device revocation failed." }
+                            }.onFailure { error = "Device revocation could not be confirmed. Refresh the inventory before retrying." }
                             busy = false
                         }
                     },
@@ -304,7 +304,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                 notice = "${result.revokedDevices} device(s) revoked. Supabase Auth sessions were not terminated; emergency access remains available."
                                 recoveryOpen = false
                                 refresh()
-                            }.onFailure { error = it.message ?: "Lost-device recovery failed." }
+                            }.onFailure { error = "Lost-device recovery could not be confirmed. Refresh the inventory before retrying." }
                             busy = false
                         }
                     },
