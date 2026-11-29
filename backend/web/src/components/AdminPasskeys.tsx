@@ -143,7 +143,9 @@ export default function AdminPasskeys() {
       setNotice("WebAuthn verified for this session. The database accepts the proof for protected Admin role, account-lifecycle, and device-revocation mutations for five minutes, alongside AAL2 and TOTP.");
       await load();
     } catch (cause) {
-      setError(safeWebAuthnError(cause));
+      setError(cause instanceof Error && (cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
+        ? cause.message
+        : safeWebAuthnError(cause));
     } finally {
       setBusyId(null);
     }
