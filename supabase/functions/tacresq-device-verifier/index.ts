@@ -153,6 +153,32 @@ async function complete(
   return rows[0]?.result;
 }
 
+function databaseErrorCode(error: unknown): string {
+  return error && typeof error === "object" && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+}
+
+async function recordFailedProof(
+  authUserId: string,
+  authSessionId: string,
+  challengeId: string,
+): Promise<number> {
+  try {
+    const rows = await db`
+      select private.device_verifier_record_failure(
+        ${authUserId}::uuid, ${authSessionId}::uuid, ${challengeId}::uuid
+      ) as attempts
+    `;
+    return Number(rows[0]?.attempts ?? 0);
+  } catch (error) {
+    // A concurrent successful proof, expiry, or prior lock can make the
+    // challenge unavailable before failure accounting obtains its row lock.
+    if (databaseErrorCode(error) === "42501") return 0;
+    throw error;
+  }
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   let auth: { authUserId: string; authSessionId: string };
@@ -219,12 +245,45 @@ Deno.serve(async (request: Request) => {
         message,
       });
     } catch {
-      return json({ error: "Device proof could not be verified" }, 400);
+      const attempts = await recordFailedProof(
+        auth.authUserId,
+        auth.authSessionId,
+        context.challenge_id,
+      );
+      return attempts >= 3
+        ? json({ error: "Too many invalid proofs. Request a new device challenge." }, 429)
+        : json({ error: "Device proof could not be verified" }, 400);
     }
-    if (!valid) return json({ error: "Device proof could not be verified" }, 400);
+    if (!valid) {
+      const attempts = await recordFailedProof(
+        auth.authUserId,
+        auth.authSessionId,
+        context.challenge_id,
+      );
+      return attempts >= 3
+        ? json({ error: "Too many invalid proofs. Request a new device challenge." }, 429)
+        : json({ error: "Device proof could not be verified" }, 400);
+    }
 
-    const result = await complete(auth.authUserId, auth.authSessionId, payload);
-    return json(result);
+    try {
+      const result = await complete(auth.authUserId, auth.authSessionId, payload);
+      return json(result);
+    } catch (error) {
+      // A cryptographically valid signature over a caller-substituted raw
+      // challenge fails the database hash comparison. Count that as a failed
+      // proof too; other transactional failures remain service errors.
+      if (databaseErrorCode(error) === "42501") {
+        const attempts = await recordFailedProof(
+          auth.authUserId,
+          auth.authSessionId,
+          context.challenge_id,
+        );
+        if (attempts >= 3) {
+          return json({ error: "Too many invalid proofs. Request a new device challenge." }, 429);
+        }
+      }
+      throw error;
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const sqlState = error && typeof error === "object" && "code" in error
