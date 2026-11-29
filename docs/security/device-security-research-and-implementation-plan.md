@@ -931,3 +931,19 @@ The newly added failed-proof attempt counter and recent-authentication recovery 
 ## 2026-11-29 — Admin device inventory account-role visibility
 
 The Admin Device Security inventory already returned and runtime-validated the account role from the protected RPC, but the device card omitted it. The card now displays the role alongside the account identity, with a compact visual treatment. This closes the research acceptance requirement to show the account role during device investigation without adding any new privileged data source or expanding the RPC payload. The source-contract test and Chromium Admin portal browser test now assert the role is visible. This is a presentation-only correction; it does not change authorization, session semantics, or device trust decisions.
+
+
+## 2026-11-29 — Browser passkey credential-management slice
+
+A repository-side Admin passkey-management slice is now staged in PR #370:
+
+- The Admin security workspace includes a self-service browser passkey panel backed by Supabase Auth's documented auth.registerPasskey() and auth.passkey.list/update/delete APIs.
+- The Supabase JS client explicitly opts into the experimental passkey API. The panel checks secure-context/WebAuthn browser support, bounds friendly names to 120 characters, displays credential creation/last-use metadata, requires explicit confirmation before removal, and normalizes provider failures into bounded user-facing messages.
+- Browser code uses only the signed-in user's passkey-management APIs. It does not use the Supabase secret-key Admin passkey endpoints, create a parallel credential store, or persist credential public keys in TACResQ application tables.
+- Existing Google Authenticator TOTP and server-side AAL2 + TOTP authorization remain mandatory. Adding/removing a passkey does not enroll, remove, or satisfy the TOTP factor. No login fallback or privileged-operation policy was changed.
+
+**Research limitation:** Supabase's current passkey feature is explicitly experimental and documents passkeys as a passwordless sign-in credential. The stable MFA guide still documents TOTP and phone verification as the second-factor methods; the available passkey API must not be described as a phishing-resistant second factor or as completed WebAuthn step-up enforcement. The Supabase project owner must enable Passkeys and configure a stable RP ID plus HTTPS origins before hosted registration can succeed. Changing the RP ID invalidates existing passkeys.
+
+**Validation status:** A source-contract test was added for owner-scoped registration/list/rename/delete, secure-context gating, bounded naming, no secret-key Admin API use, and preservation of TOTP. Exact-head CI and browser execution are pending; no local build/test pass is claimed by this entry.
+
+**Still outstanding:** A separately reviewed WebAuthn step-up factor that is actually represented in a server-verifiable assurance policy; binding browser credentials to TACResQ's private device registry and session lifecycle; recent-authentication/reauthentication policy for credential deletion; hosted Supabase RP configuration and real-browser ceremony tests. Do not weaken TOTP/AAL2 or claim passkeys complete the research-plan WebAuthn step-up requirement.
