@@ -72,13 +72,13 @@ BEGIN
         OR (conrelid = 'public.device_sessions'::regclass
             AND conname IN ('device_sessions_expiry_check', 'device_sessions_revocation_consistency_check'))
         OR (conrelid = 'public.device_challenges'::regclass
-            AND conname = 'device_challenges_max_lifetime_check')
+            AND conname IN ('device_challenges_max_lifetime_check', 'device_challenges_failed_attempts_check'))
         OR (conrelid = 'public.device_security_events'::regclass
             AND conname = 'device_security_events_details_size_check')
         OR (conrelid = 'public.device_integrity_checks'::regclass
             AND conname = 'device_integrity_checks_summary_size_check')
       )
-  ) <> 9 THEN
+  ) <> 10 THEN
     RAISE EXCEPTION 'Device registry metadata, payload-size, and challenge-lifetime constraints are missing or unvalidated';
   END IF;
 
@@ -111,6 +111,7 @@ BEGIN
         ('device_sessions', 'device_sessions_expiry_check', 'expires_at', 'created_at'),
         ('device_sessions', 'device_sessions_revocation_consistency_check', 'revoked_at', 'revoke_reason'),
         ('device_challenges', 'device_challenges_max_lifetime_check', 'expires_at', 'created_at'),
+        ('device_challenges', 'device_challenges_failed_attempts_check', 'failed_attempts', '3'),
         ('device_security_events', 'device_security_events_details_size_check', 'details', '8192'),
         ('device_integrity_checks', 'device_integrity_checks_summary_size_check', 'result_summary', '4096')
       ) AS contracts(table_name, constraint_name, required_token_one, required_token_two)
