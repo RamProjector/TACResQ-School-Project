@@ -40,3 +40,5 @@
 .admin-device-security__events li>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .admin-device-security__events span,.admin-device-security__events small{color:var(--admin-muted,#667085);font-size:.78rem}
 .admin-device-security__events p{margin:6px 0;font-size:.82rem}
+
+.admin-device-security__account-role{font-size:.76rem!important;text-transform:capitalize;color:var(--admin-muted,#667085);letter-spacing:.01em}
