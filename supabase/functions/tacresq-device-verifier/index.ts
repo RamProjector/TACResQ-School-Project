@@ -14,7 +14,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   },
 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ISO_TIMESTAMP = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$/;
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const MAX_BODY_BYTES = 8192;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -52,7 +52,7 @@ function isChallengeContext(value: unknown): value is ChallengeContext {
   const context = value as Record<string, unknown>;
   const profileId = typeof context.profile_id === "number"
     ? context.profile_id
-    : typeof context.profile_id === "string" && /^[1-9]\\d*$/.test(context.profile_id)
+    : typeof context.profile_id === "string" && /^[1-9]\d*$/.test(context.profile_id)
       ? Number(context.profile_id)
       : NaN;
   if (!Number.isSafeInteger(profileId) || profileId <= 0
