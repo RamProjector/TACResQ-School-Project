@@ -1246,6 +1246,11 @@ BEGIN
     RAISE EXCEPTION 'Fresh WebAuthn did not authorize Admin device revocation: %', changed;
   END IF;
 
+  -- The disposable replay fixture must not leave an owner FK behind for the
+  -- subsequent profile cleanup. Remove its synthetic event and registry row.
+  DELETE FROM public.device_security_events WHERE device_id = test_device_id;
+  DELETE FROM public.user_devices WHERE id = test_device_id;
+
   -- Even an Admin cannot promote, demote, or edit an Admin account through this RPC.
   denied := false;
   BEGIN
