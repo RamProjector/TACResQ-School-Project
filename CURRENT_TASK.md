@@ -2583,3 +2583,11 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `a2de52883e9f22ae33b305555965f8427204154c` (Android UI); `8cd65be5cea1ed40b81d6167a213d8d8234954d8` (regression contract).
 - **Validation:** GitHub source updates accepted; exact-head CI pending. No local Android build/test execution is claimed.
 - **Safety:** No RPC, auth/session, device trust, emergency workflow, production database, or deployment behavior changed.
+## 2026-11-29 — Separate My Devices pagination errors from inventory and history state
+
+- **Finding:** Failed “Load more devices” and “Load older events” requests reused the page-level error state. A successful retry could leave the stale error visible, and one list's retry could clear or obscure the other list's failure.
+- **Implementation:** Added independent account-keyed pagination error states for device inventory and event history. Each state clears on its own retry/success and on the corresponding refresh/close/device-switch transition; errors render beside the relevant pagination action.
+- **Regression coverage:** Extended the source contract to require both account-keyed states, their local render locations, and safe error messages.
+- **Commits:** `620c762afedf401b2e2de297cd8cf4d002dad57a` (Android UI); `b34fe763cc2e379864135733d9554e90fa7fef4f` (regression contract).
+- **Validation:** Source fetch confirmed the state and contract additions. Exact-head CI remains pending; no local Android build/test execution is claimed.
+- **Safety:** No backend pagination, ownership, authorization, device trust, production database, Auth session, or emergency flow changed.
