@@ -153,7 +153,9 @@ assert "const val ENABLED = false" in staged
 assert "DeviceRegistrationPolicy.ENABLED" in staged
 assert "session_id" in staged and "JsonParser" in staged
 assert "authSessionId: String" not in staged
-assert "recoverRegisteredKey" in staged and "deleteLocalKeyAfterRevocation()" in staged
+assert "recoverCurrentDeviceKey" in staged and "revokeDeviceBinding" in staged
+assert "deviceId.equals(currentDeviceId, ignoreCase = true)" in staged
+assert "deleteLocalKeyAfterRevocation()" in staged
 assert "proveCurrentSession" in staged
 assert "Server-side device revocation was not confirmed" in staged
 assert "DeviceRegistrationCoordinator(" not in android_root
