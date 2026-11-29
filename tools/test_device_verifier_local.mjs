@@ -725,6 +725,11 @@ try {
     false, "malformed JWT session_id claim", "not-a-uuid",
   );
   assertRecentAuthWrapper(
+    bravo, 0,
+    "public.device_security_revoke_all_my_devices('Recent authentication contract test')",
+    false, "another account's Auth session", alphaRevocationSession.sessionId,
+  );
+  assertRecentAuthWrapper(
     alphaRevocationSession, -301,
     `public.device_security_my_revoke_device('${alphaDeviceId}'::uuid, 'Recent authentication contract test')`,
     false, "stale self-revocation Auth session",
