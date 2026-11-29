@@ -32,6 +32,7 @@ for token in (
     "requestId !== historyRequestRef.current",
     "return () => { inventoryRequestRef.current += 1; }",
     "function closeHistory()", "historyRequestRef.current += 1",
+    "setHistoryLoadingMore(false)",
 ):
     assert token in admin_ui, f"missing stale-response protection in Admin device UI: {token}"
 
