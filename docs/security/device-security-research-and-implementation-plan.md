@@ -907,3 +907,22 @@ A final review of the user-facing My Devices recovery path found that a still-va
 **Security boundary:** this is recent primary authentication, not a new MFA factor and not proof of device possession. Admin device actions continue to require the existing AAL2/TOTP gate. Requester SOS and dispatch paths remain unchanged. No Supabase Auth session is deleted, no production migration was applied, and no hosted setting or secret was changed.
 
 **Validation:** awaiting exact-head CI for the new migration replay, local Supabase integration tests, and Android/web checks. Do not treat the new guard as validated until those exact-head runs pass.
+
+
+## 2026-11-29 — Failed-proof throttling and recent-auth recovery validation closeout
+
+**Validated documentation/source head:** `88566654d524556dfa9e1ec9c4b53d316fe2b528` on PR #370. The latest exact-head automation completed successfully:
+
+- TACResQ CI — success: all source contracts, Chromium Admin portal browser suite, Android JVM tests, Android instrumentation-test compilation, Android Lint, demo-mode and Supabase-mode debug APKs, release APK build/artifact collection, clean PostgreSQL migration replay, full disposable local Supabase migration/verifier integration, and Laravel/dashboard integration.
+- RPC grant contract — success.
+- TACResQ Security — success: repository security guardrails and both CodeQL analyses (Android; Web/GitHub Actions).
+- TACResQ QA — success: prototype capture and local-stack stress smoke.
+- TACResQ Frontend Review — success.
+- Read-only profile verification contract — success.
+- TACResQ Render live smoke — success.
+
+The newly added failed-proof attempt counter and recent-authentication recovery migration are therefore covered by the exact-head source checks, local migration replay, verifier integration, PostgreSQL replay, and privilege contract. Three failed proofs consume only the affected challenge; they do not lock the account or device. Device self-revocation and lost-device recovery require a provider-owned Auth session created within the previous five minutes (30-second clock-skew allowance), not a refreshable JWT `iat` value.
+
+**Validation limitations remain:** Android instrumentation tests were compiled, not run on a physical device/emulator. Release-signature verification was skipped because signing credentials were not configured. Hosted Supabase transaction-pooler `session_user` identity/TLS and hosted verifier deployment remain unverified. Manual Admin UI acceptance and independent human security/maintainer review remain outstanding.
+
+**Disposition:** the repository-side feature slice is implemented and its available automated validation passed on the exact head above. Do not enable device registration, deploy the verifier/migrations, or merge until hosted trust-boundary verification, explicit owner rollout approval, and independent human review are complete. Preserve the invariant that requester SOS and dispatch do not depend on device enrollment or attestation. No production Supabase or Render state was changed.
