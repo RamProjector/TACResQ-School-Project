@@ -72,3 +72,13 @@ Required phrases for this gate are intentional: `ApiOperationAuditLogger`, `FcmN
 **Acceptance:** The Admin portal browser fixture supplies one synthetic global `suspicious_activity` event and verifies severity, reason, source display, and total count. Existing per-device history outage/retry coverage remains independent. Source contracts assert the null-device RPC call, pagination bounds, freshness/error/empty state, and stale-response guard. CI must be checked on the final exact PR head; browser fixtures use intercepted Supabase responses and are not hosted production acceptance.
 
 **Deployment boundary:** UI and test changes only. No migration, grant, RLS policy, trusted writer, production data, Auth setting, Render setting, or deployment changed.
+
+## Section 77 — Activity Log API failure and rejection quick views
+
+**Observed requirement:** The Admin IPS requires a usable Errors investigation surface. The existing protected investigation feed already includes `api_operation_logs`, whose metadata projection contains outcome, HTTP status, duration, provider, operation, error code, and correlation references. The source is written by Laravel bridge/worker paths and does not cover direct Android/browser Supabase requests or all application exceptions.
+
+**Implementation:** Added quick views to Activity Log for `API failures` and `API rejections`. They set the existing category to `operations`, source to `api_operation_logs`, and query to the exact recorded outcome token (`failure` or `rejected`). The operator can return to All activity and continue using the existing source/date/actor/target/incident filters and bounded pagination. No new table, RPC, schema, or grant was added.
+
+**Coverage boundary:** This is a source-bounded investigation view, not a complete Errors console or real-time alerting service. It covers Laravel operation telemetry only; direct Android/browser Supabase and Storage operations, external Auth logs, and generic application exceptions remain outside the source. API-operation writes are best-effort. Zero rows do not establish that no errors occurred.
+
+**Acceptance:** Chromium browser fixtures return separate synthetic failure and rejection records through the existing RPC and verify both quick views, their error codes, active state, and return to All activity. Source contracts verify the exact filter combination and coverage warning. These tests use intercepted fixtures and do not prove live telemetry ingestion.
