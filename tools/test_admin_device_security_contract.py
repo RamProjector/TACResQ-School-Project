@@ -196,4 +196,5 @@ assert "var historyError by remember(userId)" in android_ui
 assert "else if (historyError != null)" in android_ui
 assert "Text(\"Retry device inventory\")" in android_ui
 assert "Text(\"Retry history\")" in android_ui
+assert "if (devices.isNotEmpty() || error != null)" in android_ui
 assert "onFailure { historyError = it.message ?: \"Device history is unavailable.\" }" in android_ui
