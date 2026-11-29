@@ -441,7 +441,18 @@ run_admin_suspension_and_hold() {
 \set VERBOSITY verbose
 SELECT set_config('application_name', '$app_name', false);
 SELECT set_config('request.jwt.claim.sub', '$suspension_admin_uuid', false);
-SELECT set_config('request.jwt.claims', '{"session_id":"$suspension_admin_session_id","aal":"aal2","amr":[{"method":"totp"}]}', false);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'session_id', '$suspension_admin_session_id',
+    'aal', 'aal2',
+    'amr', jsonb_build_array(
+      jsonb_build_object('method', 'totp', 'timestamp', extract(epoch FROM clock_timestamp())::bigint),
+      jsonb_build_object('method', 'mfa/webauthn', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)
+    )
+  )::text,
+  false
+);
 BEGIN;
 SELECT public.api_admin_set_account_status($target_profile_id, 'active', 'suspended', 'Disposable concurrency regression');
 SELECT pg_sleep(4);
@@ -458,7 +469,18 @@ run_admin_suspension_once() {
 \set VERBOSITY verbose
 SELECT set_config('application_name', '$app_name', false);
 SELECT set_config('request.jwt.claim.sub', '$suspension_admin_uuid', false);
-SELECT set_config('request.jwt.claims', '{"session_id":"$suspension_admin_session_id","aal":"aal2","amr":[{"method":"totp"}]}', false);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'session_id', '$suspension_admin_session_id',
+    'aal', 'aal2',
+    'amr', jsonb_build_array(
+      jsonb_build_object('method', 'totp', 'timestamp', extract(epoch FROM clock_timestamp())::bigint),
+      jsonb_build_object('method', 'mfa/webauthn', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)
+    )
+  )::text,
+  false
+);
 BEGIN;
 SELECT public.api_admin_set_account_status($target_profile_id, 'active', 'suspended', 'Disposable concurrency regression');
 COMMIT;
