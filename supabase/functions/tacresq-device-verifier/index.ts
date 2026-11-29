@@ -19,7 +19,7 @@ const MAX_BODY_BYTES = 8192;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
-const databaseUrl = Deno.env.get("TACRESQ_DEVICE_VERIFIER_DATABASE_URL") ?? "";
+const databaseUrl = Deno.env.get("TACRESQ_DEVICE_VERIFIER_DATABASE_URL") ?? "";\nconst playIntegrityServiceAccount = Deno.env.get("TACRESQ_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON") ?? "";\nconst PLAY_INTEGRITY_PACKAGE_NAME = "com.tacresq.app";
 
 if (!supabaseUrl || !publishableKey || !databaseUrl) {
   throw new Error("Device verifier server configuration is incomplete");
@@ -222,6 +222,69 @@ Deno.serve(async (request: Request) => {
   if (!payload) return json({ error: "Invalid or oversized request body" }, 400);
 
   try {
+    if (payload.action === "issue_integrity_challenge") {
+      if (typeof payload.deviceId !== "string" || !UUID.test(payload.deviceId)) {
+        return json({ error: "Invalid device identifier" }, 400);
+      }
+      return json(await issueIntegrityChallenge(
+        auth.authUserId,
+        auth.authSessionId,
+        payload.deviceId,
+      ));
+    }
+
+    if (payload.action === "verify_integrity") {
+      if (!playIntegrityServiceAccount) {
+        return json({ error: "Device integrity verification is not configured" }, 503);
+      }
+      if (typeof payload.challengeId !== "string" || !UUID.test(payload.challengeId)
+          || typeof payload.challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(payload.challenge)
+          || typeof payload.integrityToken !== "string" || payload.integrityToken.length < 1
+          || payload.integrityToken.length > 16384) {
+        return json({ error: "Invalid integrity verification request" }, 400);
+      }
+      const context = await getIntegrityChallenge(
+        auth.authUserId,
+        auth.authSessionId,
+        payload.challengeId,
+      );
+      if (!context
+          || context.challenge_id !== payload.challengeId
+          || context.purpose !== "integrity_check"
+          || context.auth_session_id !== auth.authSessionId
+          || typeof context.profile_id !== "string"
+          || typeof context.device_uid !== "string"
+          || !UUID.test(context.device_uid)
+          || typeof context.expires_at !== "string"
+          || Date.parse(context.expires_at) <= Date.now()) {
+        return json({ error: "Integrity challenge is invalid or unavailable" }, 400);
+      }
+      const requestHash = await buildPlayIntegrityRequestHash({
+        challengeId: payload.challengeId,
+        challenge: payload.challenge,
+        profileId: context.profile_id,
+        authSessionId: auth.authSessionId,
+        deviceUid: context.device_uid,
+      });
+      const verdict = await verifyPlayIntegrityToken({
+        integrityToken: payload.integrityToken,
+        expectedPackageName: PLAY_INTEGRITY_PACKAGE_NAME,
+        expectedRequestHash: requestHash,
+        serviceAccountJson: playIntegrityServiceAccount,
+      });
+      const result = await completeIntegrityCheck(
+        auth.authUserId,
+        auth.authSessionId,
+        payload.challengeId,
+        payload.challenge,
+        requestHash,
+        verdict.appRecognized,
+        verdict.deviceIntegrity,
+        verdict.requestTimestamp,
+      );
+      return json(result);
+    }
+
     if (payload.action === "issue") {
       if (payload.purpose !== "registration" && payload.purpose !== "session_proof") {
         return json({ error: "Unsupported proof purpose" }, 400);
