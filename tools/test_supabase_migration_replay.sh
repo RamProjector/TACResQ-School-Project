@@ -1056,6 +1056,7 @@ DECLARE
   admin_profile_id bigint;
   target_profile_id bigint;
   attacker_profile_id bigint;
+  test_device_id uuid;
   changed jsonb;
   role_after_attempt text;
   audit_count integer;
@@ -1229,6 +1230,20 @@ BEGIN
   );
   IF changed->>'account_status' <> 'active' OR changed->>'status' <> 'changed' THEN
     RAISE EXCEPTION 'Fresh WebAuthn did not authorize the account reactivation wrapper: %', changed;
+  END IF;
+
+  INSERT INTO public.user_devices (
+    profile_id, device_name, platform, public_key, key_algorithm, trust_status
+  ) VALUES (
+    target_profile_id, 'WebAuthn step-up fixture', 'web', 'test-public-key', 'ES256', 'active'
+  ) RETURNING id INTO test_device_id;
+  changed := public.api_admin_revoke_device_binding(
+    test_device_id,
+    'WebAuthn step-up integration test device revocation.'
+  );
+  IF changed->>'trust_status' <> 'revoked'
+     OR changed->>'auth_sessions_terminated' <> 'false' THEN
+    RAISE EXCEPTION 'Fresh WebAuthn did not authorize Admin device revocation: %', changed;
   END IF;
 
   -- Even an Admin cannot promote, demote, or edit an Admin account through this RPC.
