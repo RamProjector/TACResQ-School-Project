@@ -138,7 +138,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     }
 
     def handle(route: Route) -> None:
-        nonlocal device_inventory_calls, device_event_history_calls
+        nonlocal device_inventory_calls, device_event_history_calls, global_device_event_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
