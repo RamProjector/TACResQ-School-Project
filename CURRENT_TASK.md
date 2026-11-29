@@ -2591,3 +2591,9 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `620c762afedf401b2e2de297cd8cf4d002dad57a` (Android UI); `b34fe763cc2e379864135733d9554e90fa7fef4f` (regression contract).
 - **Validation:** Source fetch confirmed the state and contract additions. Exact-head CI remains pending; no local Android build/test execution is claimed.
 - **Safety:** No backend pagination, ownership, authorization, device trust, production database, Auth session, or emergency flow changed.
+## 2026-11-29 — Repair pagination-contract Python quoting
+
+- **Validation finding:** Exact-head TACResQ CI source checks reached the Admin device-security contract and failed with a Python `SyntaxError` in the two new pagination-message assertions. The Android build had not failed; the source contract could not parse.
+- **Correction:** Rewrote the assertions with single-quoted Python literals around the embedded double-quoted Kotlin strings. Also normalized the history-error assertion to the same quoting form.
+- **Commit:** `fc695587ddcb2ed0a73ef96ea665682cf3e60053`.
+- **Validation:** The failing log was inspected and the source file re-fetched after correction. A new exact-head CI run is required; no pass is claimed yet.
