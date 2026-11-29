@@ -327,6 +327,42 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/api_admin_list_investigation_events" in url:
+            params = request.post_data_json or {}
+            query = str(params.get("p_query", ""))
+            source = str(params.get("p_source", "all"))
+            if source == "api_operation_logs" and query in {"failure", "rejected"}:
+                outcome = query
+                event_id = "api-operation:701" if outcome == "failure" else "api-operation:702"
+                status = 503 if outcome == "failure" else 403
+                error_code = "UPSTREAM_UNAVAILABLE" if outcome == "failure" else "AUTH_DENIED"
+                fulfill_json(route, {
+                    "contract_version": "session_trace_v1",
+                    "events": [{
+                        "event_id": event_id,
+                        "source": "api_operation_logs",
+                        "category": "operations",
+                        "event_type": "auth.get_user",
+                        "occurred_at": "2026-11-29T10:30:00+08:00",
+                        "actor_user_id": None,
+                        "actor_label": "System / service operation",
+                        "target_user_id": None,
+                        "target_label": None,
+                        "incident_id": None,
+                        "summary": f"API operation auth.get_user ({outcome})",
+                        "details": {
+                            "correlation_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+                            "provider": "supabase",
+                            "operation": "auth.get_user",
+                            "outcome": outcome,
+                            "http_status": status,
+                            "duration_ms": 1200,
+                            "error_code": error_code,
+                            "recording_source": "render_api",
+                        },
+                    }],
+                    "total_count": 1,
+                })
+                return
             fulfill_json(route, {
                 "contract_version": "session_trace_v1",
                 "events": [],
@@ -552,6 +588,17 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.locator(".audit-event-card__details").get_by_text("Temporary account suspension")).to_be_visible()
     expect(page.locator(".audit-event-card__details").get_by_text("Account access reinstated")).to_be_visible()
     completed.append("activity log loads investigation activity and displays both validated account lifecycle records")
+    page.get_by_role("button", name="API failures").click()
+    expect(page.get_by_text("API operation auth.get_user (failure)")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("UPSTREAM_UNAVAILABLE")).to_be_visible()
+    expect(page.get_by_text("API failures", exact=True)).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="API rejections").click()
+    expect(page.get_by_text("API operation auth.get_user (rejected)")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("AUTH_DENIED")).to_be_visible()
+    expect(page.get_by_text("API rejections", exact=True)).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="All activity").click()
+    expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
+    completed.append("Activity Log exposes bounded API failure and rejection views from existing Laravel operation telemetry")
 
     # Aggregate analytics and CSV export use validated reporting data only.
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Analytics & reports").click()
