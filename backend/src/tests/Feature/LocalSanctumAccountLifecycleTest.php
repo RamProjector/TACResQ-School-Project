@@ -916,6 +916,26 @@ class LocalSanctumAccountLifecycleTest extends TestCase
 
 
 
+    public function test_local_admin_malformed_reauthentication_emits_metadata_only_rejection(): void
+    {
+        $admin = User::create([
+            'name' => 'Malformed Step-up Admin',
+            'email' => 'malformed-step-up@example.test',
+            'password' => 'synthetic-test-password',
+            'role' => 'admin',
+        ]);
+        Sanctum::actingAs($admin);
+        $this->registerLocalAdminReauthenticationTestRoute();
+
+        $this->postJson('/_test/local-admin-sensitive-action', [
+            'current_password' => 'synthetic-test-password',
+            'totp_code' => 'not-a-code',
+        ])->assertUnprocessable();
+
+        $this->assertAdminReauthenticationAudit('rejected', 422);
+        Http::assertSentCount(1);
+    }
+
     public function test_local_admin_sensitive_action_rejects_incorrect_totp_code(): void
     {
         $admin = User::create([
