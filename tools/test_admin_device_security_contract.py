@@ -109,6 +109,8 @@ for emergency_rpc in (
 ):
     assert emergency_rpc not in self_service, f"device checkpoint must not alter emergency/dispatch RPC: {emergency_rpc}"
 assert "PERFORM private.tacresq_require_bound_device_session()" in self_service
+assert "ORDER BY e.created_at DESC,e.id DESC" in self_service
+assert "jsonb_agg(item ORDER BY occurred_at DESC,event_id DESC)" in self_service
 
 staged = (root / "app/src/main/java/com/tacresq/app/data/security/DeviceRegistrationCoordinator.kt").read_text()
 staged_tests = (root / "app/src/test/java/com/tacresq/app/data/security/DeviceRegistrationCoordinatorTest.kt").read_text()
