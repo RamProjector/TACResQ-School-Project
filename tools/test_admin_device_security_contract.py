@@ -100,6 +100,21 @@ assert "DeviceProofVerifierApi" not in android_ui
 assert "result.authSessionsTerminated" in android_repository
 assert "result.emergencyAccessPreserved" in android_repository
 assert "result.trustStatus != \"revoked\"" in android_repository
+for token in (
+    "AtomicLong",
+    "deviceRequestGeneration",
+    "historyRequestGeneration",
+    "requestId != deviceRequestGeneration.get()",
+    "requestId != historyRequestGeneration.get()",
+    "fun closeHistory()",
+    "historyRequestGeneration.incrementAndGet()",
+    "historyDevice?.deviceId == device.deviceId",
+    "devices.size == expectedOffset",
+    "history.size == expectedOffset",
+    "loadingMoreDevices = false",
+    "historyLoadingMore = false",
+):
+    assert token in android_ui, f"missing Android My Devices stale-response protection: {token}"
 for emergency_rpc in (
     "CREATE OR REPLACE FUNCTION public.api_create_incident_v4",
     "CREATE OR REPLACE FUNCTION public.api_update_my_incident",
