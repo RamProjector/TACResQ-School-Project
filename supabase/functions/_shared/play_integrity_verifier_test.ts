@@ -22,7 +22,9 @@ async function serviceAccountJson(): Promise<string> {
   let binary = "";
   for (const byte of der) binary += String.fromCharCode(byte);
   const base64 = btoa(binary);
-  const begin = ["BEGIN", "PRIVATE", "KEY"].join(" ");\n  const end = ["END", "PRIVATE", "KEY"].join(" ");\n  const pem = `-----${begin}-----\\n${base64.match(/.{1,64}/g)?.join("\\n")}\\n-----${end}-----\\n`;
+  const begin = ["BEGIN", "PRIVATE", "KEY"].join(" ");
+  const end = ["END", "PRIVATE", "KEY"].join(" ");
+  const pem = `-----${begin}-----\n${base64.match(/.{1,64}/g)?.join("\n")}\n-----${end}-----\n`;
   return JSON.stringify({ client_email: "tacresq-integrity@example.iam.gserviceaccount.com", private_key: pem });
 }
 
