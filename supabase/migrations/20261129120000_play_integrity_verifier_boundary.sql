@@ -103,7 +103,7 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object(
     'challenge_id', v_challenge_id,
     'challenge', pg_catalog.translate(
-      pg_catalog.rtrim(pg_catalog.replace(pg_catalog.encode(v_raw, 'base64'), E'\\n', ''), '='),
+      pg_catalog.rtrim(pg_catalog.replace(pg_catalog.encode(v_raw, 'base64'), E'\n', ''), '='),
       '+/', '-_'
     ),
     'purpose', 'integrity_check',
@@ -211,7 +211,7 @@ BEGIN
   v_raw := pg_catalog.decode(pg_catalog.translate(p_raw_challenge_base64url, '-_', '+/') || '=', 'base64');
   IF pg_catalog.octet_length(v_raw) <> 32
      OR pg_catalog.translate(
-       pg_catalog.rtrim(pg_catalog.replace(pg_catalog.encode(v_raw, 'base64'), E'\\n', ''), '='),
+       pg_catalog.rtrim(pg_catalog.replace(pg_catalog.encode(v_raw, 'base64'), E'\n', ''), '='),
        '+/', '-_'
      ) <> p_raw_challenge_base64url THEN
     RAISE EXCEPTION 'Invalid challenge encoding' USING ERRCODE = '22023';
@@ -247,7 +247,7 @@ BEGIN
   -- prevents the verifier caller from persisting a verdict for another request.
   v_expected_hash := pg_catalog.encode(extensions.digest(
     pg_catalog.convert_to(
-      pg_catalog.concat_ws(E'\\n',
+      pg_catalog.concat_ws(E'\n',
         'TACRESQ-PLAY-INTEGRITY', 'v1', pg_catalog.lower(p_challenge_id::text),
         p_raw_challenge_base64url, v_profile_id::text,
         pg_catalog.lower(p_auth_session_id::text), pg_catalog.lower(v_device_uid::text)
