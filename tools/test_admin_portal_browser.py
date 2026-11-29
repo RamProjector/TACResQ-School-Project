@@ -96,6 +96,7 @@ def fulfill_json(route: Route, payload: Any, *, status: int = 200) -> None:
 def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str = "aal1") -> None:
     """Intercept only the known Auth/RPC endpoints used by this flow."""
     managed_lifecycle_events: list[dict[str, Any]] = []
+    device_inventory_calls = 0
     managed_user: dict[str, Any] = {
         "id": 1002,
         "name": "Test Requester",
@@ -224,6 +225,11 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/api_admin_list_device_security" in url:
+            nonlocal device_inventory_calls
+            device_inventory_calls += 1
+            if device_inventory_calls > 1:
+                fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device inventory outage"}, status=500)
+                return
             fulfill_json(route, {
                 "devices": [],
                 "total_count": 0,
@@ -489,6 +495,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Security overview")).to_be_visible()
     expect(page.get_by_role("heading", name="Device security")).to_be_visible()
     expect(page.get_by_text("No device records match this filter.")).to_be_visible(timeout=10000)
+    device_panel = page.locator(".admin-device-security")
+    expect(device_panel.locator(".admin-device-security__footnote")).to_be_visible()
+    device_panel.get_by_role("button", name="Refresh").click()
+    expect(device_panel.get_by_role("alert")).to_contain_text("Synthetic device inventory outage", timeout=10000)
+    expect(device_panel.get_by_text("Not yet retrieved")).to_be_visible()
+    expect(device_panel.locator(".admin-device-security__footnote")).to_have_count(0)
+    completed.append("failed device inventory refresh clears stale snapshot timestamp and session semantics")
     expect(page.get_by_role("heading", name="Recent authentication and device-security events")).to_be_visible()
     expect(page.get_by_role("heading", name="Admin access review")).to_be_visible()
     expect(page.get_by_text("Elevated (AAL2)")).to_be_visible(timeout=10000)
