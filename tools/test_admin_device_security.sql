@@ -96,6 +96,7 @@ BEGIN
   IF position('p.auth_user_id=auth.uid()' IN definition)=0
      OR position('tacresq_current_auth_session_valid' IN definition)=0
      OR position('p.account_status=''active''' IN definition)=0
+     OR position('for share' IN definition)=0
      OR position('public.user_devices' IN definition)=0
      OR position('public.device_sessions' IN definition)=0 THEN
     RAISE EXCEPTION 'My Devices inventory must derive owner from auth.uid and filter by profile';
@@ -105,6 +106,7 @@ BEGIN
     INTO definition;
   IF position('p.auth_user_id=auth.uid()' IN definition)=0
      OR position('tacresq_current_auth_session_valid' IN definition)=0
+     OR position('for share' IN definition)=0
      OR position('d.profile_id=v_profile_id' IN definition)=0 THEN
     RAISE EXCEPTION 'My Devices event history must enforce device ownership';
   END IF;
@@ -113,6 +115,7 @@ BEGIN
     INTO definition;
   IF position('char_length(btrim(p_reason)) not between 10 and 500' IN definition)=0
      OR position('tacresq_current_auth_session_valid' IN definition)=0
+     OR position('for share' IN definition)=0
      OR position('public.device_sessions' IN definition)=0
      OR position('public.device_security_events' IN definition)=0
      OR position('auth_sessions_terminated' IN definition)=0 THEN
