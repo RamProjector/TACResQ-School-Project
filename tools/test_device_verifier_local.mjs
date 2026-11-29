@@ -391,7 +391,28 @@ try {
   assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 400, "second invalid signature should be counted");
   assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 429, "third invalid signature must lock only this challenge");
   assert.equal((await invoke(alphaSecondSession, lockedProof.payload)).status, 400, "a challenge locked after three failures must reject a valid proof");
-  console.log("PASS: three invalid signatures consume only the affected challenge");
+  const lockedState = JSON.parse(psql(`
+    SELECT jsonb_build_object(
+      'failed_attempts', c.failed_attempts,
+      'consumed', c.consumed_at IS NOT NULL,
+      'rejected_events', (
+        SELECT count(*) FROM public.device_security_events e
+         WHERE e.profile_id = c.profile_id
+           AND e.auth_session_id = c.auth_session_id
+           AND e.event_type = 'proof_rejected'
+           AND e.details->>'challenge_id' = c.id::text
+      ),
+      'account_active', p.account_status = 'active'
+    )::text
+      FROM public.device_challenges c
+      JOIN public.profiles p ON p.id = c.profile_id
+     WHERE c.id = '${alphaLockedChallenge.challenge_id}'::uuid
+  `));
+  assert.equal(Number(lockedState.failed_attempts), 3, "database must persist exactly three failed attempts");
+  assert.equal(lockedState.consumed, true, "third failure must consume the challenge");
+  assert.equal(Number(lockedState.rejected_events), 3, "each failed proof must append one correlated event");
+  assert.equal(lockedState.account_active, true, "challenge lockout must not suspend the account");
+  console.log("PASS: three invalid signatures consume only the affected challenge and append correlated events without account lockout");
 
   const alphaSessionChallenge = await issue(alpha, "session_proof", alphaDeviceId);
   const alphaSessionProof = await signedRequest(alpha, alphaSessionChallenge, alphaPair, alphaPublicKey);
