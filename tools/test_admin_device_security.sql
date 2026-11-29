@@ -37,11 +37,18 @@ BEGIN
 
   SELECT lower(pg_get_functiondef('public.api_admin_revoke_device_binding(uuid,text)'::regprocedure))
     INTO definition;
+  IF position('tacresq_require_recent_admin_webauthn_step_up' IN definition)=0
+     OR position('private.api_admin_revoke_device_binding_webauthn_internal' IN definition)=0 THEN
+    RAISE EXCEPTION 'Admin device revocation wrapper must require recent WebAuthn MFA before delegation';
+  END IF;
+
+  SELECT lower(pg_get_functiondef('private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)'::regprocedure))
+    INTO definition;
   IF position('tacresq_require_admin_mfa' IN definition)=0
      OR position('char_length(btrim(p_reason)) not between 10 and 500' IN definition)=0
      OR position('public.device_security_events' IN definition)=0
      OR position('auth_sessions_terminated' IN definition)=0 THEN
-    RAISE EXCEPTION 'Revocation must be guarded, reason-required, audited, and explicit about Auth-session semantics';
+    RAISE EXCEPTION 'Private revocation implementation must preserve the Admin MFA guard, reason, audit, and Auth-session semantics';
   END IF;
 END;
 $admin_device_security_contract$;
@@ -166,10 +173,10 @@ BEGIN
     RAISE EXCEPTION 'Admin event history must enforce AAL2/TOTP and bound-session authorization';
   END IF;
 
-  SELECT lower(pg_get_functiondef('public.api_admin_revoke_device_binding(uuid,text)'::regprocedure))
+  SELECT lower(pg_get_functiondef('private.api_admin_revoke_device_binding_webauthn_internal(uuid,text)'::regprocedure))
     INTO definition;
   IF position('tacresq_require_bound_device_session' IN definition)=0 THEN
-    RAISE EXCEPTION 'Admin revocation must reject revoked/stale device-bound Admin sessions';
+    RAISE EXCEPTION 'Admin revocation implementation must reject revoked/stale device-bound Admin sessions';
   END IF;
 END;
 $device_self_service_contract$;
