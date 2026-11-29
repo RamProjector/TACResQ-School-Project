@@ -2551,3 +2551,11 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - **Commits:** `bfda65e9f744dc104ae07c823565c100f2f1cf2d` (Android UI); `874be26ce51de9947941f023b6a598965f66c018` (regression contract).
 - **Validation:** GitHub source writes and a subsequent source fetch confirmed the new UI and contract content. Exact-head CI has not yet been observed for this change; no local Android build or test execution is claimed.
 - **Safety:** No device registration policy, Auth session behavior, server authorization, Supabase migration, Render configuration, production data, SOS/dispatch flow, or deployment was changed.
+## 2026-11-29 — Preserve lost-device recovery during inventory outage
+
+- **Finding:** The owner recovery action was only rendered when the device inventory contained at least one row. If the inventory read failed and the UI correctly cleared stale rows, the user lost access to the all-device recovery operation precisely when the inventory was unavailable.
+- **Implementation:** The lost-device recovery action now remains available when inventory loading has failed, while remaining hidden for a successfully loaded empty inventory. The server-side recovery RPC remains the authority and still records its result; no client-side device count is trusted.
+- **Regression contract:** Added a source assertion requiring the recovery action to remain visible when inventory state is an error.
+- **Commits:** `e79a90a6a86666db156ac327330630c1ead8b7a8` (Android UI); `8a1475d68ff945680e32e1b069454c3993c2705f` (regression contract).
+- **Validation:** Source updates were accepted by GitHub. Exact-head CI is pending; no local build/test execution is claimed.
+- **Safety:** No recovery RPC semantics, Auth-session termination behavior, emergency access, verifier activation, production database, or deployment was changed.
