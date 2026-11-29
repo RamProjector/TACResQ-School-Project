@@ -170,7 +170,10 @@ BEGIN
          'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)'::regprocedure,
          'private.device_verifier_get_challenge(uuid,uuid,uuid)'::regprocedure,
          'private.device_verifier_complete_challenge(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure,
-         'private.device_verifier_record_failure(uuid,uuid,uuid)'::regprocedure
+         'private.device_verifier_record_failure(uuid,uuid,uuid)'::regprocedure,
+         'private.device_verifier_issue_integrity_challenge(uuid,uuid,uuid)'::regprocedure,
+         'private.device_verifier_get_integrity_challenge(uuid,uuid,uuid)'::regprocedure,
+         'private.device_verifier_complete_integrity_check(uuid,uuid,uuid,text,text,boolean,boolean,timestamptz)'::regprocedure
        )
   ) THEN
     RAISE EXCEPTION 'Dedicated verifier role can execute an unapproved private function';
@@ -194,6 +197,21 @@ BEGIN
      OR NOT has_function_privilege(
        'tacresq_device_verifier',
        'private.device_verifier_record_failure(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'tacresq_device_verifier',
+       'private.device_verifier_issue_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'tacresq_device_verifier',
+       'private.device_verifier_get_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'tacresq_device_verifier',
+       'private.device_verifier_complete_integrity_check(uuid,uuid,uuid,text,text,boolean,boolean,timestamptz)',
        'EXECUTE'
      ) THEN
     RAISE EXCEPTION 'Dedicated device verifier role is missing a required private function grant';
@@ -237,6 +255,51 @@ BEGIN
      OR has_function_privilege(
        'anon',
        'private.device_verifier_issue_challenge(uuid,uuid,text,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated',
+       'private.device_verifier_issue_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role',
+       'private.device_verifier_issue_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'private.device_verifier_issue_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated',
+       'private.device_verifier_get_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role',
+       'private.device_verifier_get_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'private.device_verifier_get_integrity_challenge(uuid,uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated',
+       'private.device_verifier_complete_integrity_check(uuid,uuid,uuid,text,text,boolean,boolean,timestamptz)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role',
+       'private.device_verifier_complete_integrity_check(uuid,uuid,uuid,text,text,boolean,boolean,timestamptz)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'private.device_verifier_complete_integrity_check(uuid,uuid,uuid,text,text,boolean,boolean,timestamptz)',
        'EXECUTE'
      ) THEN
     RAISE EXCEPTION 'A client or service_role can invoke the private device verifier';
