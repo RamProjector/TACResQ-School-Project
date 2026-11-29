@@ -319,6 +319,9 @@ for token in (
     'page.locator(".admin-passkeys")',
     'Google Authenticator TOTP',
     'Register passkey',
+    'get_by_label("Google Authenticator code")',
+    'Confirm removal',
+    'fresh TOTP to remove a lost passkey',
 ):
     assert token in browser, f"missing Chromium WebAuthn panel assertion: {token}"
 print("Admin WebAuthn MFA and TOTP-preservation source contracts passed.")
