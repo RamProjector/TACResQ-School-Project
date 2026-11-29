@@ -926,3 +926,8 @@ The newly added failed-proof attempt counter and recent-authentication recovery 
 **Validation limitations remain:** Android instrumentation tests were compiled, not run on a physical device/emulator. Release-signature verification was skipped because signing credentials were not configured. Hosted Supabase transaction-pooler `session_user` identity/TLS and hosted verifier deployment remain unverified. Manual Admin UI acceptance and independent human security/maintainer review remain outstanding.
 
 **Disposition:** the repository-side feature slice is implemented and its available automated validation passed on the exact head above. Do not enable device registration, deploy the verifier/migrations, or merge until hosted trust-boundary verification, explicit owner rollout approval, and independent human review are complete. Preserve the invariant that requester SOS and dispatch do not depend on device enrollment or attestation. No production Supabase or Render state was changed.
+
+
+## 2026-11-29 — Admin device inventory account-role visibility
+
+The Admin Device Security inventory already returned and runtime-validated the account role from the protected RPC, but the device card omitted it. The card now displays the role alongside the account identity, with a compact visual treatment. This closes the research acceptance requirement to show the account role during device investigation without adding any new privileged data source or expanding the RPC payload. The source-contract test and Chromium Admin portal browser test now assert the role is visible. This is a presentation-only correction; it does not change authorization, session semantics, or device trust decisions.
