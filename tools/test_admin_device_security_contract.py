@@ -84,6 +84,7 @@ verifier_edge = (root / "supabase/functions/tacresq-device-verifier/index.ts").r
 for token in (
     "function isChallengeContext(value: unknown)",
     "Number.isSafeInteger(profileId)",
+    "typeof context.device_uid !== \"string\" || !UUID.test(context.device_uid)",
     "context.challenge_id !== payload.challengeId",
     "context.auth_session_id !== auth.authSessionId",
     "Date.parse(context.expires_at) <= Date.now()",
