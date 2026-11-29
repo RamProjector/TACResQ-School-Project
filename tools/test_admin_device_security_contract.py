@@ -310,10 +310,10 @@ assert "experimental: { passkey: true }" not in supabase, "MFA WebAuthn must not
 assert "AdminPasskeys" in console
 assert ".admin-passkeys__item" in passkeys_css and "@media(max-width:640px)" in passkeys_css
 for token in (
-    'get_by_role("heading", name="Browser passkeys")',
+    'get_by_role("heading", name="WebAuthn passkeys")',
     'page.locator(".admin-passkeys")',
     'Google Authenticator TOTP',
-    'Add a passkey',
+    'Register passkey',
 ):
     assert token in browser, f"missing Chromium WebAuthn panel assertion: {token}"
 print("Admin WebAuthn MFA and TOTP-preservation source contracts passed.")
