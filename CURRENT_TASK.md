@@ -2912,3 +2912,14 @@ Release-signature verification was skipped because signing credentials were not 
 - The test verifies the only audit-table operation is the bounded read-only GET and rejects POST/PATCH/PUT/DELETE requests.
 - Commit: `66eb9dd548cb253590010cc8762148c55924c7af`.
 - **Validation:** source and test added; execution is pending exact-head CI. No local Laravel test runner was available through the GitHub connector. No hosted Supabase, Render, secret, grant, migration, or deployment was changed.
+
+
+## 2026-11-30 — Admin device-revocation dialog keyboard accessibility
+
+- The privileged device-revocation confirmation previously exposed an ARIA modal role but did not manage keyboard focus. Keyboard users could tab into controls behind the modal, and Escape did not close a pending confirmation.
+- The dialog now moves focus into its first available control, traps Tab/Shift+Tab within its focusable controls, closes on Escape only while no revocation RPC is in flight, and restores focus to the device action that opened it.
+- Added an accessible description association and regression assertions in the Admin device-security source contract.
+- Extended the real Chromium Admin browser exercise to verify initial focus, Escape dismissal and focus restoration, and both ends of the modal's keyboard focus loop before confirming the mocked protected revocation.
+- Implementation commit: `b04ce6d349811c115a1caeb6ca4bed8ba0cacb32`; source-contract commit: `08796e36a7f8ee2919254e652aeadcd67f5ca23b`; browser regression commit: `dc387c97531ed8d4b52af4a3a411db1aad559651`.
+- **Validation:** source and browser tests are committed but have not yet run on the exact current head. Do not claim keyboard acceptance until the Playwright Chromium check passes.
+- No RPC, migration, authorization rule, database, Auth factor, device/session state, production secret, hosted setting, Render deployment, or Android operational flow changed. Requester SOS and emergency dispatch remain unaffected.
