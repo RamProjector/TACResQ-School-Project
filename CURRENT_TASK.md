@@ -3341,3 +3341,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added an explicit GitHub Actions variable gate: the database backup job runs only when `POSTGRES_BACKUP_ENABLED=true`. Until the off-site destination, credentials, and offline age-key custody are configured, scheduled and manual invocations skip the backup job rather than producing repeated expected failures.
 - Updated the database-only runbook with the activation variable and exact enablement sequence. Setting the variable is an owner-controlled activation step; it does not itself prove a successful backup.
 - No credentials were read or configured, no backup was run, and no production database was touched. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Attachment safeguards refresh race and error privacy
+
+- Added a monotonically increasing request generation to the Attachment safeguards refresh. If operators trigger overlapping refreshes, only the newest completed request may update the inventory, upload telemetry, deletion telemetry, and loading states; unmount invalidates in-flight results.
+- Replaced raw PostgREST/provider exception text in upload/deletion/inventory error surfaces with actionable generic messages, preventing schema/provider internals from being reflected into the privileged UI.
+- The three readers remain independently loaded through `Promise.allSettled`; one source failure does not hide successful results from the others. No tests/builds/lint/CI were run.
