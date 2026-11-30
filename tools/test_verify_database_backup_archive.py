@@ -2,9 +2,7 @@
 """Regression tests for safe, offline PostgreSQL backup archive verification."""
 from __future__ import annotations
 
-import importlib.util
 import io
-import os
 import stat
 import sys
 import tarfile
@@ -145,7 +143,7 @@ class DatabaseBackupArchiveTests(unittest.TestCase):
                     info.size = len(payload)
                     output.addfile(info, io.BytesIO(payload))
             destination = root / "recovery"
-            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            with self.assertRaisesRegex(ValueError, "component integrity mismatch: data.sql"):
                 safe_unpack(tampered, destination, EXPECTED_PROJECT_REF)
             self.assertEqual(list(destination.iterdir()), [])
 
