@@ -3653,3 +3653,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Hardened the database-only backup runner: after each role, schema, and row-data dump, it now parses the private Supabase CLI diagnostic log and requires a `Target:` line containing the exact hostname from `SUPABASE_DB_URL`. If the CLI resolves the local stack or fails to identify the expected remote host, packaging/encryption/upload stop.
 - This directly addresses Supabase CLI v3's local-by-default database command behavior; `--remote=<database-url>` is explicit and the CLI reports its resolved target. The backup workflow remains opt-in and was not enabled because destination credentials/configuration are not confirmed.
 - Commit: `6578bd47`. No database connection or backup was attempted; no production state changed.
+
+
+## 2026-12-01 — Repair stale FCM delivery disclosure assertion
+
+- Exact-head Source checks for the device-session correlation work exposed an unrelated stale Admin investigation assertion. The UI correctly distinguishes provider acceptance, device delivery, and user receipt, while the source contract still required the previous sentence about device receipt and acknowledgement.
+- Updated the assertion to match the current visible disclosure; no product behavior or event semantics changed.
+- Commit: `ecc0ff9f`. Re-run all exact-head workflows; no production state changed.
