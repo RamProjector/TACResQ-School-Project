@@ -111,7 +111,7 @@ export default function AdminAttachmentInventory() {
         <>
           <div className="admin-attachment-live__status" role="status">
             {bucket.exists ? (
-              <><ShieldCheck size={17} /><strong>{bucket.is_public === false ? "Private bucket present" : bucket.is_public === true ? "Public bucket detected" : "Bucket present; visibility unavailable"}</strong></>
+              <>{bucket.is_public === false ? <ShieldCheck size={17} /> : <AlertTriangle size={17} />}<strong>{bucket.is_public === false ? "Private bucket present" : bucket.is_public === true ? "Public bucket detected" : "Bucket present; visibility unavailable"}</strong></>
             ) : (
               <><AlertTriangle size={17} /><strong>Expected attachment bucket is missing</strong></>
             )}
@@ -136,6 +136,20 @@ export default function AdminAttachmentInventory() {
             <div><span>Lifecycle configuration</span><strong>{bucket.has_lifecycle_configuration === null ? "Not reported" : bucket.has_lifecycle_configuration ? "Present" : "Absent"}</strong></div>
             <div><span>Oldest object</span><strong>{formatDate(objects.oldest_object_created_at)}</strong></div>
             <div><span>Newest object</span><strong>{formatDate(objects.newest_object_created_at)}</strong></div>
+          </div>
+
+          <div className="admin-attachment-live__signals" aria-label="Inventory warning breakdown">
+            <div><span>Path ownership mismatches</span><strong>{formatCount(objects.path_owner_mismatch_count)}</strong></div>
+            <div><span>Message metadata mismatches</span><strong>{formatCount(objects.message_metadata_mismatch_count)}</strong></div>
+            <div><span>Reservation metadata mismatches</span><strong>{formatCount(objects.reservation_metadata_mismatch_count)}</strong></div>
+            <div><span>Invalid object path shapes</span><strong>{formatCount(objects.invalid_path_shape_count)}</strong></div>
+            <div><span>Missing / invalid sizes</span><strong>{formatCount(objects.missing_or_invalid_size_count)}</strong></div>
+            <div><span>Over-limit objects</span><strong>{formatCount(objects.over_limit_size_count)}</strong></div>
+            <div><span>Unsupported MIME metadata</span><strong>{formatCount(objects.unsupported_mime_type_count)}</strong></div>
+            <div><span>Active reservations without objects</span><strong>{formatCount(reservations.active_reservation_without_object_count)}</strong></div>
+            <div><span>Expired unconsumed reservations</span><strong>{formatCount(reservations.expired_unconsumed_reservation_count)}</strong></div>
+            <div><span>Expired reservations without objects</span><strong>{formatCount(reservations.expired_reservation_without_object_count)}</strong></div>
+            <div><span>Consumed reservations without messages</span><strong>{formatCount(reservations.consumed_reservation_without_message_count)}</strong></div>
           </div>
 
           <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
