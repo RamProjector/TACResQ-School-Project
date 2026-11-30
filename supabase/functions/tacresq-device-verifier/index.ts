@@ -4,6 +4,7 @@ import {
   buildDeviceProofMessage,
   verifyP256DeviceSignature,
 } from "../_shared/device_proof_crypto.mjs";
+import { validateDeviceVerifierClaims } from "../_shared/device_verifier_jwt.mjs";
 
 import {
   buildPlayIntegrityRequestHash,
@@ -41,7 +42,6 @@ const db = postgres(databaseUrl, {
   ssl: localDatabase ? false : "require",
 });
 
-type Claims = { iss?: unknown; aud?: unknown; sub?: unknown; session_id?: unknown; role?: unknown; exp?: unknown };
 type ChallengeContext = {
   challenge_id: string;
   purpose: "registration" | "session_proof";
@@ -131,19 +131,9 @@ async function verifiedClaims(request: Request): Promise<{
   // For legacy symmetric signing keys the SDK asks Auth to verify the token.
   const { data, error } = await authClient.auth.getClaims(match[1]);
   if (error || !data?.claims) throw new Error("unauthorized");
-  const claims = data.claims as Claims;
-  const expectedIssuer = new URL("/auth/v1", supabaseUrl).toString();
-  const audience = claims.aud;
-  const hasAuthenticatedAudience = audience === "authenticated"
-    || (Array.isArray(audience) && audience.includes("authenticated"));
-  if (claims.iss !== expectedIssuer || !hasAuthenticatedAudience
-      || typeof claims.sub !== "string" || !UUID.test(claims.sub)
-      || typeof claims.session_id !== "string" || !UUID.test(claims.session_id)
-      || claims.role !== "authenticated"
-      || typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) {
-    throw new Error("unauthorized");
-  }
-  return { authUserId: claims.sub, authSessionId: claims.session_id };
+  const verified = validateDeviceVerifierClaims(data.claims, supabaseUrl);
+  if (!verified) throw new Error("unauthorized");
+  return verified;
 }
 
 // postgres.js cannot parameterize an identifier. Keep the function names
