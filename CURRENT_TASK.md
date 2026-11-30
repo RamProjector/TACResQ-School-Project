@@ -2859,3 +2859,10 @@ Release-signature verification was skipped because signing credentials were not 
 - The audit logger now accepts an explicit, validated local actor ID override. Authenticated logout, logout-all, and password-change routes capture the local account ID from the authenticated request and pass it into the writer; the numeric ID remains in `actor_local_user_id`, never in Supabase Auth UUID/session fields.
 - The fix is covered by the existing feature assertions for logout, logout-all, successful and rejected password changes, and malformed authenticated password-change requests. The first failing run had 219 passing tests and 2 failures; the new commit's full CI is running and must confirm the correction.
 - No schema, hosted migration, account, token, secret, production data, or deployment was changed.
+
+## 2026-11-30 — Attribute suspended-account denial events to local actor
+
+- The Laravel `account.active` middleware already emitted a metadata-only denial event when a valid Sanctum token belonged to a suspended local account, but it omitted the actor identifier even though the middleware had the authenticated local user.
+- The middleware now passes that verified numeric `users.id` to the audit writer's dedicated `actor_local_user_id` field. The feature test asserts the expected local actor while continuing to require null Supabase Auth UUID/session fields and omission of email, password, token, and raw user-id payload fields.
+- The denial remains enforced independently of telemetry delivery; no emergency path is made dependent on the audit sink.
+- No schema, hosted migration, production data, secret, token state, or deployment changed.
