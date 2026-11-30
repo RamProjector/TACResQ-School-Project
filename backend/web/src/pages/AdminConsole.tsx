@@ -827,8 +827,20 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         getAdminInvestigationEventsPage(10, target, "", "all", "all", null, null, null, userId, null),
       ]);
       if (requestId !== accountActivityRequestVersion.current) return;
-      accountActivityOffsets.current = { actor: actor + asActor.events.length, target: target + asTarget.events.length };
-      setAccountActivityHasMore(asActor.total_count > accountActivityOffsets.current.actor || asTarget.total_count > accountActivityOffsets.current.target);
+      const actorNextOffset = actor + asActor.events.length;
+      const targetNextOffset = target + asTarget.events.length;
+      accountActivityOffsets.current = { actor: actorNextOffset, target: targetNextOffset };
+      const hasMoreActor = asActor.total_count > actorNextOffset;
+      const hasMoreTarget = asTarget.total_count > targetNextOffset;
+      const madeProgress = asActor.events.length > 0 || asTarget.events.length > 0;
+      // Offset pages are not a frozen snapshot. If both source reads return
+      // empty pages while their totals still advertise more rows (for example,
+      // after concurrent deletions), stop paging instead of offering an
+      // endless button that repeatedly requests the same offsets.
+      setAccountActivityHasMore(madeProgress && (hasMoreActor || hasMoreTarget));
+      if (!madeProgress && (hasMoreActor || hasMoreTarget)) {
+        setAccountActivityError("No additional rows were returned. The source totals may have changed; refresh the activity timeline before continuing.");
+      }
       setAccountActivityEvents((current) => {
         const merged = new Map(current.map((event) => [event.event_id, event]));
         for (const event of [...asActor.events, ...asTarget.events]) merged.set(event.event_id, event);
