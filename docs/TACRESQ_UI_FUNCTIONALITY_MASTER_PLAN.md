@@ -368,3 +368,8 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Added `20261201030000_admin_directory_email_masking.sql` after the existing phone-field minimization migration. The private Admin directory implementation continues to filter on the raw stored email internally but emits only a one-character masked hint in the RPC response. The browser and confirmation dialogs no longer receive the full email address.
 - Retains the existing public AAL2/TOTP wrapper and private function EXECUTE restrictions. Existing phone removal remains in force.
 - The source-contract regression assertions are authored but not run. The migration is staged in PR #370 only and has not been applied to Supabase. Do not claim the hosted Admin directory is masked until approved deployment and runtime verification.
+
+## Section 116 — Activity Log export tooltip
+
+- Corrected the “Export all matches” button tooltip so it displays the configured export cap dynamically instead of showing a literal JSX placeholder.
+- Added a source-contract assertion; not run. No export behavior or backend logic changed.
