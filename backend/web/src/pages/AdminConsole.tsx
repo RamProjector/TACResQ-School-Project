@@ -334,7 +334,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       if (requestId !== authenticationEventsRequest.current) return;
       setRecentAuthenticationEvents(result.events);
       setAuthenticationEventsLoadedAt(new Date().toISOString());
-    } catch (cause) {
+    } catch {
       if (requestId !== authenticationEventsRequest.current) return;
       setAuthenticationEventsError("Authentication activity could not be loaded. Check Admin access and connection, then retry.");
     } finally {
@@ -365,7 +365,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setTodayActivityEvents(result.events);
       setTodayActivityCount(result.total_count);
       setTodayActivityLoadedAt(new Date().toISOString());
-    } catch (cause) {
+    } catch {
       if (requestId !== todayActivityRequest.current) return;
       setTodayActivityEvents([]);
       setTodayActivityCount(null);
@@ -808,7 +808,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         [...uniqueEvents.values()]
           .sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at)),
       );
-    } catch (cause) {
+    } catch {
       if (requestId !== accountActivityRequestVersion.current) return;
       setAccountActivityEvents([]);
       setAccountActivityError("Recent account activity is unavailable. Check Admin access and connection, then retry.");
@@ -848,7 +848,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         for (const event of [...asActor.events, ...asTarget.events]) merged.set(event.event_id, event);
         return [...merged.values()].sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at));
       });
-    } catch (cause) {
+    } catch {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older account activity could not be loaded. Refresh the account history and retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoadingMore(false);
@@ -906,7 +906,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       if (history.events.length === 0 && nextOffset < history.total_count) {
         setLifecycleHistoryError("No additional rows were returned. The source total may have changed; refresh the user directory before continuing.");
       }
-    } catch (cause) {
+    } catch {
       if (requestId === lifecycleHistoryRequest.current) {
         setLifecycleHistoryError("Older account lifecycle events could not be loaded. Refresh the account history and retry.");
       }
@@ -981,7 +981,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           }
         })
         .catch((cause: unknown) => {
-          if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError(cause instanceof Error ? cause.message : "Account lifecycle history is unavailable.");
+          if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError("Account lifecycle history is unavailable. Check Admin access and connection, then retry.");
         })
         .finally(() => {
           if (historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
@@ -1061,7 +1061,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       .catch((cause: unknown) => {
         if (!active) return;
         setAnalytics(null);
-        setAnalyticsError(cause instanceof Error ? cause.message : "Analytics could not be loaded.");
+        setAnalyticsError("Analytics could not be loaded. Check Admin access and connection, then retry.");
       })
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
@@ -1153,12 +1153,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setRoleToast({ type: "success", message: lifecycleTarget.name + " was " + (nextStatus === "suspended" ? "suspended" : "reactivated") + ". The action was recorded in lifecycle history." });
       await refresh();
     } catch (cause) {
-      if (cause instanceof Error && cause.message.includes("changed by another administrator")) {
+      const concurrentChange = cause instanceof Error && cause.message.includes("changed by another administrator");
+      if (concurrentChange) {
         setLifecycleTarget(null);
         setReason("");
         await refresh();
       }
-      setRoleToast({ type: "error", message: "The account status change could not be confirmed. Refresh the directory and retry if the status is unchanged." });
+      setRoleToast({ type: "error", message: concurrentChange ? "Another administrator changed this account first. The directory has been refreshed." : "The account status change could not be confirmed. Refresh the directory and retry if the status is unchanged." });
     } finally {
       roleChangeInFlight.current = false;
       setSaving(false);
@@ -1200,7 +1201,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setTarget(null);
       setReason("");
       await refresh();
-    } catch (cause) {
+    } catch {
       setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." });
     } finally {
       roleChangeInFlight.current = false;
