@@ -3711,3 +3711,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The Edge Function now requires exact `iss === new URL("/auth/v1", SUPABASE_URL)` and an `aud` value containing exactly the authenticated audience (string or supported array form), in addition to its existing subject/session/role/expiry checks.
 - Added a source contract and wired it into CI. Commits: function `ded154c7`; test `c4fb6a8c`; CI `1bd48e0e`.
 - The function remains source-only until the hosted verifier database role/connection secret and Play Integrity service account are configured and deployment is explicitly approved.
+
+- Extracted the project/issuer/audience/role/expiry/subject/session checks into `supabase/functions/_shared/device_verifier_jwt.mjs`, used directly by the Edge Function, and added Node unit cases for valid string/array audiences, cross-project issuer, anonymous/wrong audience, expiry, malformed UUIDs, role mismatch, and invalid project URL. CI now runs both the source-wiring contract and runtime unit tests. Commits: helper `d055ac52`; tests `d8fdc8c4`; function wiring `f917aa3b`; source contract `a5ce41a1`; CI `b34a8f9a`.
