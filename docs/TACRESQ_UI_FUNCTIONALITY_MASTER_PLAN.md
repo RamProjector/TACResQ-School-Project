@@ -378,3 +378,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Aligned the source-inventory contract with the twelve Activity Log readers currently represented in the UI. Added explicit expected entries for FCM delivery attempts and incident-chat uploads.
 - Incident-chat deletion telemetry remains a separate Attachment safeguards reader, not an Activity Log source. The assertion was added but not run.
+
+
+## Section 118 — Safe database-backup archive verification
+
+- Added `tools/verify_database_backup_archive.py` to replace generic archive extraction in the PostgreSQL-only restore procedure. It requires exactly one each of the three SQL components and the manifest, rejects traversal/nested paths, duplicate entries, links and non-regular members, and writes only into a new or empty recovery directory.
+- The helper verifies the embedded SHA-256 component manifest and project reference before declaring the decrypted archive structurally intact. The runbook now uses this verifier instead of `tar -x`.
+- This is archive-structure and component-integrity verification only. It does not parse or execute SQL, validate extension/role compatibility, or establish that a database restore succeeds. An isolated restore drill remains mandatory. No backup was executed and no tests/builds/lint/CI were run.
