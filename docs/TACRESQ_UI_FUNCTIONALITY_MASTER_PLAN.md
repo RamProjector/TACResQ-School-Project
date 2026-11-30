@@ -96,3 +96,10 @@ Required phrases for this gate are intentional: `ApiOperationAuditLogger`, `FcmN
 ### Section 78 follow-up — both missing audit sink configuration cases
 
 The Laravel regression coverage now exercises both missing configuration dimensions independently: missing server key with URL present, and missing URL with server key present. Each case asserts a single warning with only the two boolean presence flags and confirms that no network write is attempted. This remains a code-level diagnostic test; it does not establish hosted configuration or successful delivery.
+
+
+## Section 79 — Audit-sink read-denial diagnostic contract
+
+The explicit read-only `tacru:dependency-health --live` probe of `api_operation_logs` now has a regression test for an HTTP 403 response. The test confirms that a denied table read is reported as `unavailable`, provider response details and both Supabase keys remain absent from CLI output, and the only audit-table request is the bounded GET of `?select=id&limit=0`. It also asserts that no POST, PATCH, PUT, or DELETE request is sent.
+
+This is a diagnostic-contract test only. A successful GET proves reachability and SELECT permission, not INSERT permission or audit event delivery. A 403 does not establish why production access is denied; hosted configuration and grants must be investigated through the approved read-only/deployment process. The command remains fail-safe and returns a sanitized component status without exposing provider error bodies. No hosted database, secret, grant, Render configuration, or deployment was changed.
