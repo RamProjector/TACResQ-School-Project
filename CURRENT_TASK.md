@@ -3695,3 +3695,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Hardened the backup target verifier to parse the CLI's resolved endpoint and compare the hostname exactly (not substring-match). Added a regression case for a hostile hostname that merely contains the expected host as a suffix. The test fixture uses no password-shaped value. Follow-up commits: `25250836`, `636a3bfd`, `5285fcf3`, `760e6069`.
 
 - The database backup runner now re-verifies the freshly generated manifest against all three dump components and the expected project reference before creating the archive. A mismatch fails closed before encryption/upload. Commit: `eaba5d0b`.
+
+- Further reduced secret exposure in the backup guard: the helper now reads the database URL from the already-exported environment variable instead of receiving the credential-bearing URL again as a process argument. Its test harness supplies the fixture through an isolated subprocess environment. Commits: `77bd3b88`, `3c5d3608`, `64703979`.
