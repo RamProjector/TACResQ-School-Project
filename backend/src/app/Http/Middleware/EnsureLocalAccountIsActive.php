@@ -20,6 +20,7 @@ class EnsureLocalAccountIsActive
                 'rejected',
                 403,
                 0,
+                actorLocalUserIdOverride: (int) $user->getAuthIdentifier(),
             );
 
             return response()->json([
