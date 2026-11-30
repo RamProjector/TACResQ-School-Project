@@ -1,85 +1,158 @@
 from pathlib import Path
+import re
 
-source = Path("backend/web/src/pages/AdminConsole.tsx").read_text()
-styles = Path("backend/web/src/pages/AdminConsole.css").read_text()
+console = Path("backend/web/src/pages/AdminConsole.tsx").read_text()
+console_styles = Path("backend/web/src/pages/AdminConsole.css").read_text()
 inventory = Path("backend/web/src/components/AdminAttachmentInventory.tsx").read_text()
 inventory_styles = Path("backend/web/src/components/AdminAttachmentInventory.css").read_text()
-inventory_sql = Path("tools/report_incident_chat_attachment_inventory.sql").read_text()
+client = Path("backend/web/src/lib/supabase.ts").read_text()
+inventory_sql = Path("supabase/migrations/20261130230000_admin_attachment_inventory_rpc.sql").read_text()
+upload_sql = Path("supabase/migrations/20261130235000_admin_incident_chat_upload_telemetry.sql").read_text()
+deletion_sql = Path("supabase/migrations/20261201010000_admin_incident_chat_deletion_telemetry.sql").read_text()
 
-# Attachment safeguards are an internal view of the consolidated Data & continuity workspace.
-assert 'type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "help";' in source
-assert 'type AdminContinuityPage = "recovery" | "attachments";' in source
-assert '{ id: "recovery", label: "Data & continuity", icon: HardDrive }' in source
-assert 'const [continuityPage, setContinuityPage]' in source
-assert 'url.searchParams.set("adminPage", page);' in source
-assert 'continuityPage === "attachments"' in source
-assert 'id="admin-attachment-title"' in source
-assert 'if (route === "attachments") return "recovery";' in source
+# The attachment workspace is nested in the Data & continuity route and is
+# backed by the dedicated protected live inventory component.
+assert 'type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "help";' in console
+assert 'type AdminContinuityPage = "recovery" | "attachments";' in console
+assert '{ id: "recovery", label: "Data & continuity", icon: HardDrive }' in console
+assert 'continuityPage === "attachments"' in console
+assert 'id="admin-attachment-title"' in console
+assert 'if (route === "attachments") return "recovery";' in console
+assert 'import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";' in console
+assert "<AdminAttachmentInventory />" in console
+assert "PRIVATE INCIDENT MEDIA" in console
+assert "This Admin workspace is not a media browser." in console
 
-# Show the exact evidence boundary and staged rollout caveat.
+# Live inventory UI: bucket configuration, policy drift, object/reference
+# aggregates, reservation consistency, and independently bounded telemetry.
 for marker in (
-    "Live metadata inventory",
-    "Read-only aggregate metadata from Supabase Storage",
-    "Upload/download success telemetry, byte-level integrity checks",
-    "incident-chat-attachments",
-    "No cleanup schedule",
-    "approved retention period",
-    "Object bytes not verified",
-    "does not download or hash object bytes",
-    "Real Storage acceptance",
-    "Retention decision",
-):
-    assert marker in source, f"Missing attachment storage boundary: {marker}"
-
-for marker in (
-    "PROTECTED LIVE INVENTORY",
-    "Incident-chat Storage snapshot",
-    "getAdminAttachmentInventory()",
-    "getAdminIncidentChatUploadEventsPage(10, 0)",
-    "getAdminIncidentChatDeletionEventsPage(10, 0)",
+    'getAdminAttachmentInventory()',
+    'getAdminIncidentChatUploadEventsPage(10, 0)',
+    'getAdminIncidentChatDeletionEventsPage(10, 0)',
+    "Live attachment inventory could not be loaded.",
+    "Trusted upload telemetry could not be loaded.",
+    "Trusted deletion telemetry could not be loaded.",
+    "Private bucket present",
+    "Public bucket detected",
     "Stored objects",
     "Referenced objects",
     "Unreferenced objects",
+    "Pending uploads",
+    "Unreserved orphan candidates",
+    "Messages missing objects",
+    "Reservation records",
+    "Reservation warning signals",
     "Storage policy contract",
     "Unexpected client policies",
+    "Additional Storage buckets",
     "Configured maximum",
     "Allowed MIME types",
+    "Versioning",
+    "Lifecycle configuration",
+    "Path ownership mismatches",
+    "Message metadata mismatches",
+    "Reservation metadata mismatches",
+    "Invalid object path shapes",
+    "Missing / invalid sizes",
+    "Over-limit objects",
+    "Unsupported MIME metadata",
     "Successful upload events",
     "Storage object deletion events",
-    "does not record downloads",
+    "does not download or hash object bytes",
     "does not identify the deleted object path",
-    "This inventory does not download or hash object bytes",
 ):
-    assert marker in inventory, f"Missing live attachment inventory behavior: {marker}"
+    assert marker in inventory, f"Missing live attachment inventory capability: {marker}"
 
-assert "incident-chat-attachments" in inventory_sql
-assert "storage.objects" in inventory_sql
-assert "bucket_is_public" in inventory_sql
-    assert marker in source, f"Missing attachment storage boundary: {marker}"
-
-for required_link in (
-    "incident-chat-attachment-lifecycle-review.md",
-    "incident-chat-upload-reservation-design.md",
-    "report_incident_chat_attachment_inventory.sql",
-    "storage-object-backup-procedure.md",
-):
-    assert required_link in source, f"Missing attachment operator reference: {required_link}"
-
-# This is not an unrestricted media browser or cleanup control.
+# The component must not expose file browsing, signed URLs, object paths,
+# download controls, destructive cleanup, or policy mutation.
 for forbidden in (
-    "View all attachments",
-    "Download attachment",
+    "createSignedUrl(",
+    "download(",
     "Delete orphaned objects",
     "Clean up storage",
     "Enable reservation enforcement",
+    "object_path",
+    "attachment_path",
+    "signed_url",
 ):
-    assert forbidden not in source, f"Unapproved attachment action exposed: {forbidden}"
+    assert forbidden not in inventory, f"Unapproved attachment data/action exposed: {forbidden}"
 
-assert ".admin-attachment-live__metrics" in inventory_styles
-assert ".admin-attachment-live__details" in inventory_styles
-assert "@media (max-width: 900px)" in inventory_styles
+# The browser uses only the three named RPC readers and validates their
+# bounded, typed response contracts before rendering any metadata.
+for marker in (
+    'rpc("api_admin_incident_chat_attachment_inventory")',
+    'rpc("api_admin_list_incident_chat_upload_events"',
+    'rpc("api_admin_list_incident_chat_deletion_events"',
+    'inventory_semantics !== "live_metadata_aggregate_not_byte_integrity_verified"',
+    'telemetry_semantics !== "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity"',
+    'telemetry_semantics !== "storage_object_delete_metadata_only_not_download_or_byte_integrity"',
+    "p_limit: limit, p_offset: offset",
+    "raw.bucket_id !== \"incident-chat-attachments\"",
+):
+    assert marker in client, f"Missing typed attachment RPC client contract: {marker}"
+
+# Inventory RPC is an MFA-gated, stable read-only aggregate. Its result must
+# not contain object names, paths, reservation IDs, message content or bytes.
+for marker in (
+    "STABLE",
+    "SECURITY DEFINER",
+    "SET search_path = pg_catalog",
+    "PERFORM private.tacresq_require_admin_mfa();",
+    "FROM storage.objects o",
+    "FROM public.incident_messages m",
+    "FROM private.incident_chat_upload_reservations r",
+    "'inventory_semantics', 'live_metadata_aggregate_not_byte_integrity_verified'",
+    "REVOKE ALL ON FUNCTION public.api_admin_incident_chat_attachment_inventory()",
+    "GRANT EXECUTE ON FUNCTION public.api_admin_incident_chat_attachment_inventory()",
+):
+    assert marker in inventory_sql, f"Missing protected inventory SQL contract: {marker}"
+inventory_body = inventory_sql.split("AS $function$", 1)[1].split("$function$;", 1)[0]
+for forbidden in (
+    "'object_path'",
+    "'attachment_path'",
+    "'signed_url'",
+    "'message_content'",
+    "'coordinates'",
+    "INSERT INTO",
+    "UPDATE ",
+    "DELETE FROM",
+):
+    assert forbidden.lower() not in inventory_body.lower(), (
+        f"Inventory RPC must not expose or mutate attachment data: {forbidden}"
+    )
+
+# Upload/deletion telemetry stores metadata only, is append-only, and records
+# Storage events at the database boundary. Reader RPCs enforce Admin MFA and
+# hard bounds; telemetry failure is explicitly non-blocking and may be lossy.
+for migration, table, trigger, function, semantics in (
+    (upload_sql, "incident_chat_upload_events", "AFTER INSERT ON storage.objects",
+     "api_admin_list_incident_chat_upload_events", "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity"),
+    (deletion_sql, "incident_chat_deletion_events", "AFTER DELETE ON storage.objects",
+     "api_admin_list_incident_chat_deletion_events", "storage_object_delete_metadata_only_not_download_or_byte_integrity"),
+):
+    assert f"CREATE TABLE public.{table}" in migration
+    assert "ENABLE ROW LEVEL SECURITY" in migration
+    assert "REVOKE ALL PRIVILEGES ON TABLE public." + table in migration
+    assert "immutable" in migration.lower()
+    assert trigger in migration
+    assert f"CREATE OR REPLACE FUNCTION public.{function}" in migration
+    reader_body = migration.split(f"CREATE OR REPLACE FUNCTION public.{function}", 1)[1].split("$function$;", 1)[0]
+    assert "PERFORM private.tacresq_require_admin_mfa();" in reader_body
+    assert "NOT BETWEEN 1 AND 100" in reader_body
+    assert "NOT BETWEEN 0 AND 100000" in reader_body
+    assert semantics in reader_body
+    assert "object_path" not in reader_body
+    assert "signed_url" not in reader_body
+    assert "RAISE WARNING" in migration and "WHEN OTHERS" in migration
+
+# UI styling must retain the established panel and remain usable at narrow
+# widths; the live component owns its own responsive grid rules.
+assert "admin-attachment-grid" in console_styles
+assert "admin-attachment-metrics" in console_styles
+assert "@media" in console_styles
+assert "admin-attachment-live__metrics" in inventory_styles
+assert "admin-attachment-live__details" in inventory_styles
 assert "@media (max-width: 560px)" in inventory_styles
+assert "grid-template-columns: 1fr;" in inventory_styles
 
-print("PASS: Admin attachment storage workspace is privacy-bounded, evidence-aware, read-only, and responsive.")
-assert 'placeholder="Search workspaces, roles, security, reports, recovery, storage…"' in source
-assert "recovery, or storage." in source
+print("PASS: Admin attachment workspace is live, MFA-protected, aggregate-only, bounded, append-only for telemetry, non-destructive, and responsive.")
