@@ -193,3 +193,8 @@ The Admin device-security readers now validate the ordering guarantees already e
 ## 90. Recovery evidence printable-input enforcement
 
 The recovery evidence form now rejects ASCII control characters (including DEL) in both evidence references and operator notes before submission. This closes a browser-side validation gap where the prior reference pattern did not reliably represent the intended control-character range and notes were only length-bounded. Existing database URL exclusions, protected RPC validation, and server response checks remain in place. This is input hygiene, not secret detection or provider-artifact verification. Implementation commit: `89803235e6da07b7c6b10b0dbf01f7da998017d9`. No tests/builds were run; no production state was changed.
+
+
+## 91. Role-change confirmation revalidates account lifecycle state
+
+The User Management role-change confirmation now re-reads the selected account and requires both its role and account status to match the values shown when the confirmation dialog opened. If another administrator suspends/reactivates the account while the role dialog is open, the pending role change is abandoned, the dialog/reason are cleared, and the directory is refreshed for review. This closes a stale-confirmation gap without changing the protected role RPC or allowing role changes to be inferred from stale client state. Implementation commit: `ff9a30bab41db39df2d64dc7158fd472abf9dbe1`. No tests/builds were run; no production state was changed.
