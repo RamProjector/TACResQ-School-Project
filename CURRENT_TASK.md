@@ -3602,3 +3602,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added both append-only recovery-evidence RPC signatures (record and list) to the reviewed inventory, expanded the exact callable totals, and included both in the direct pinned-search-path/Admin-MFA guard assertion.
 - The record RPC is an intentional append-only operator attestation, not proof of provider backup/restore state; its actor remains derived from `auth.uid()` and its writes remain subject to AAL2/TOTP.
 - Validation boundary: correction committed to PR #370; exact-head PostgreSQL 17 RPC grant replay must be rerun. No production database or provider state was changed.
+
+
+## 2026-12-01 — Reconcile suspended-account write guards for late-created tables
+
+- Exact-head PostgreSQL replay found that the account-lifecycle foundation contract failed because the upload/deletion telemetry tables were created after the original one-time public-table trigger installer. The installer correctly covered tables existing at its migration timestamp, but these later tables lacked the suspended-account write guard.
+- Added idempotent migration `20261201050000_reconcile_suspended_account_write_guards.sql` to reapply the existing private trigger function across the complete current `public` table inventory. It does not change the guard's security semantics or function privileges; it closes the migration-order gap for all tables created before this reconciliation migration.
+- Commit: `bc98121e32325992d811517f5e32e2d1e3cf5b55`.
+- Validation boundary: exact-head PostgreSQL 17 replay and account-lifecycle/RPC contracts must rerun. No production database changes.
