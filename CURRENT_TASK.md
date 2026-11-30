@@ -3254,3 +3254,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added a no-progress stop when the source returns an empty page while its total still reports older records, including the initial page. The UI now asks the operator to refresh instead of exposing a non-working pagination control.
 - The displayed unique-event count remains distinct from the source offset and total. Concurrent writes can still shift offset pages; no frozen snapshot is claimed.
 - No tests, builds, lint, or CI were run, as requested.
+
+## 2026-12-01 — Device-security history pagination safety
+
+- Device-specific verification history now tracks the source offset independently from the number of unique events rendered.
+- A source page that returns no rows or overlaps already displayed event IDs stops older-page navigation and tells the operator to reopen the history for a fresh paging position.
+- Failed or inconsistent subsequent pages no longer leave a permanently retryable control targeting the same unsafe offset. Reopening the history obtains a new first page.
+- Offset pagination remains sensitive to concurrent writes and is not represented as a frozen snapshot. No tests, builds, lint, or CI were run.
