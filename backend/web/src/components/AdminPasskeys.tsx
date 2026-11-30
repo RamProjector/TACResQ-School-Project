@@ -49,27 +49,22 @@ function parseWebAuthnFactors(value: unknown): WebAuthnFactor[] {
     // WebAuthn. Still validate the collection envelope before filtering so a
     // malformed row cannot silently disappear from the security inventory.
     if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
-      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0) {
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0 ||
+      !("id" in candidate) || typeof candidate.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
+      !("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified") ||
+      ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string")) {
       throw new Error("The authenticator inventory contains an invalid factor record.");
     }
-    if (candidate.factor_type !== "webauthn") continue;
-    if (!("id" in candidate) || typeof candidate.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id)) {
-      throw new Error("The authenticator inventory contains an invalid passkey identifier.");
-    }
     const normalizedId = candidate.id.toLowerCase();
-    if (seenIds.has(normalizedId)) throw new Error("The authenticator inventory contains duplicate passkey identifiers.");
+    if (seenIds.has(normalizedId)) throw new Error("The authenticator inventory contains duplicate factor identifiers.");
     seenIds.add(normalizedId);
-    if (!("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
-      throw new Error("The authenticator inventory contains an invalid passkey status.");
-    }
+    if (candidate.factor_type !== "webauthn") continue;
     if (!("created_at" in candidate) || typeof candidate.created_at !== "string" || !Number.isFinite(Date.parse(candidate.created_at))) {
       throw new Error("The authenticator inventory contains an invalid passkey creation time.");
     }
     if (!("updated_at" in candidate) || typeof candidate.updated_at !== "string" || !Number.isFinite(Date.parse(candidate.updated_at))) {
       throw new Error("The authenticator inventory contains an invalid passkey update time.");
-    }
-    if ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string") {
-      throw new Error("The authenticator inventory contains an invalid passkey name.");
     }
     if ("last_challenged_at" in candidate && candidate.last_challenged_at !== null &&
       (typeof candidate.last_challenged_at !== "string" || !Number.isFinite(Date.parse(candidate.last_challenged_at)))) {
