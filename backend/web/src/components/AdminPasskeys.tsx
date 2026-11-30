@@ -45,7 +45,14 @@ function parseWebAuthnFactors(value: unknown): WebAuthnFactor[] {
   const seenIds = new Set<string>();
   const factors: WebAuthnFactor[] = [];
   for (const candidate of value) {
-    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) || candidate.factor_type !== "webauthn") continue;
+    // Supabase returns every enrolled MFA factor in `all`, not only
+    // WebAuthn. Still validate the collection envelope before filtering so a
+    // malformed row cannot silently disappear from the security inventory.
+    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0) {
+      throw new Error("The authenticator inventory contains an invalid factor record.");
+    }
+    if (candidate.factor_type !== "webauthn") continue;
     if (!("id" in candidate) || typeof candidate.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id)) {
       throw new Error("The authenticator inventory contains an invalid passkey identifier.");
     }
