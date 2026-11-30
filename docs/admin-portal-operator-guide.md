@@ -117,6 +117,10 @@ Overview dependency reachability, User Management, Reports, and Security include
 - Use **Change role** separately when a role correction is necessary. The existing confirmation, fresh account read, database authorization, and audit-reason requirements remain in force.
 
 
+## Activity Log CSV exports
+
+The Activity Log provides two exports. **Export this page** downloads the currently loaded page (up to 25 events). **Export all matches** re-reads every page using the same search, category, source, date, actor, target, and incident filters, with a 2,000-event ceiling. Larger result sets are refused rather than silently truncated; narrow the filters and retry. If the total count changes while the export is being collected, the export is cancelled to avoid presenting a visibly inconsistent result as complete. The CSV includes event reference, UTC timestamp, source, category, event type, actor, target, incident reference, and summary; expanded technical details and the separate account-lifecycle history are excluded. This is an operator investigation convenience, not a complete immutable audit archive or personal-data export. Because events can change while pages are fetched, treat it as a point-in-time best-effort export and preserve provider-side records for formal retention.
+
 ## Activity Log date-range shortcuts
 
 The Activity Log includes **7 days**, **30 days**, and **90 days** quick ranges. Each preset includes the current Manila calendar date and the preceding calendar days, and updates the existing server-side date filters. The selected range is exposed with an accessible pressed state. Manual From/To dates remain available, and Clear filters removes the date range along with the other active filters. These shortcuts do not change the event sources or expand audit coverage.
