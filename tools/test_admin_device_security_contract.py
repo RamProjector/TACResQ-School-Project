@@ -492,4 +492,6 @@ for token in (
 ):
     assert token in client, f"missing device alert session-correlation UI: {token}"
 assert client.count("onFindRelated(event.auth_session_id!)") >= 2, "global and per-device history must both link to Auth-session activity"
+assert 'const headers = ["event_id", "occurred_at", "event_type", "severity", "account_name", "profile_id", "device_id", "reason", "source", "auth_sessions_terminated", "trace_id", "auth_session_id"]' in client
+assert "event.source, event.auth_sessions_terminated, event.trace_id, event.auth_session_id," in client
 
