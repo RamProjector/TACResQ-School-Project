@@ -90,6 +90,21 @@ export interface AdminAttachmentInventory {
   };
   inventory_semantics: "live_metadata_aggregate_not_byte_integrity_verified";
 }
+export interface AdminAttachmentUploadEvent {
+  event_id: number;
+  actor_profile_id: number | null;
+  actor_name: string;
+  bucket_id: "incident-chat-attachments";
+  object_size_bytes: number | null;
+  mime_type: string | null;
+  created_at: string;
+}
+export interface AdminAttachmentUploadEventsPage {
+  events: AdminAttachmentUploadEvent[];
+  total_count: number;
+  observed_at: string;
+  telemetry_semantics: "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity";
+}
 export interface AdminAuthSession { session_id: string; created_at: string | null; updated_at: string | null; last_refreshed_at: string | null; aal: string | null; not_after: string | null; record_status: "record_present"; validity_assessment: "not_evaluated"; }
 export interface AdminAuthSessionCursor { created_at: string | null; session_id: string; }
 export interface AdminAuthSessionPage { items: AdminAuthSession[]; has_more: boolean; next_cursor: AdminAuthSessionCursor | null; source: "supabase_auth_sessions"; source_status: "available"; observed_at: string; status_semantics: string; }
@@ -150,6 +165,7 @@ type TacruDatabase = {
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
       api_admin_record_recovery_evidence: { Args: { p_evidence_type: AdminRecoveryEvidenceType; p_provider: AdminRecoveryEvidenceProvider; p_evidence_reference: string; p_artifact_sha256: string | null; p_observed_at: string; p_note: string }; Returns: Record<string, unknown> };
       api_admin_list_recovery_evidence: { Args: { p_limit: number; p_offset: number; p_provider: string }; Returns: AdminRecoveryEvidencePage };
+      api_admin_list_incident_chat_upload_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentUploadEventsPage };
       api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
       api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
       api_admin_revoke_device_binding: { Args: { p_device_id: string; p_reason: string }; Returns: Record<string, unknown> };
@@ -592,6 +608,62 @@ export async function getAdminAttachmentInventory(): Promise<AdminAttachmentInve
     throw new Error("The live attachment inventory reports objects for a missing bucket.");
   }
   return data as unknown as AdminAttachmentInventory;
+}
+
+export async function getAdminIncidentChatUploadEventsPage(
+  limit: number,
+  offset: number,
+): Promise<AdminAttachmentUploadEventsPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+    throw new Error("The attachment upload event page is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_incident_chat_upload_events", {
+    p_limit: limit, p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Trusted upload telemetry is unavailable until migration 20261130235000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.telemetry_semantics !== "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity"
+    || !Array.isArray(data.events)
+    || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
+    || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || !isDeviceSecurityTimestamp(data.observed_at)) {
+    throw new Error("The trusted upload telemetry service returned an invalid page.");
+  }
+  const events: AdminAttachmentUploadEvent[] = [];
+  const ids = new Set<number>();
+  let previous: AdminAttachmentUploadEvent | null = null;
+  for (const raw of data.events) {
+    if (!isRecord(raw)
+      || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
+      || (raw.actor_profile_id !== null
+        && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
+      || typeof raw.actor_name !== "string" || raw.actor_name.length > 200
+      || raw.bucket_id !== "incident-chat-attachments"
+      || (raw.object_size_bytes !== null
+        && (!Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0))
+      || (raw.mime_type !== null
+        && (typeof raw.mime_type !== "string" || raw.mime_type.length > 127
+          || !/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/.test(raw.mime_type)))
+      || !isDeviceSecurityTimestamp(raw.created_at)
+      || ids.has(raw.event_id as number)) {
+      throw new Error("The trusted upload telemetry service returned an invalid event.");
+    }
+    const event = raw as unknown as AdminAttachmentUploadEvent;
+    if (previous) {
+      const priorTime = Date.parse(previous.created_at);
+      const currentTime = Date.parse(event.created_at);
+      if (currentTime > priorTime || (currentTime === priorTime && event.event_id >= previous.event_id)) {
+        throw new Error("The trusted upload telemetry page is not in newest-first order.");
+      }
+    }
+    ids.add(event.event_id);
+    events.push(event);
+    previous = event;
+  }
+  return data as unknown as AdminAttachmentUploadEventsPage;
 }
 
 export async function getAdminRecoveryEvidencePage(
