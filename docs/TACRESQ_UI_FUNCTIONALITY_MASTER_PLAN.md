@@ -555,3 +555,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - WebAuthn and TOTP inventory parsers canonicalize UUIDs to lowercase when checking duplicate factor identities. Case-variant spellings of the same UUID can no longer bypass duplicate detection.
 - The original provider ID remains the value used for display and Supabase operations. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## Section 144 — Validate MFA gate TOTP inventory
+
+- Admin login MFA preparation validates the full Supabase factor-list envelope before selecting verified TOTP factors. Malformed entries, invalid/empty factor types, malformed or case-duplicate TOTP UUIDs, unsupported statuses, and invalid optional friendly names fail closed.
+- Only verified TOTP factors are offered for the challenge. Existing login, enrollment, AAL2 confirmation, and sign-out behavior is unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
