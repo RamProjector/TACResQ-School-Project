@@ -3269,3 +3269,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The trigger is fail-open so telemetry failure does not block emergency attachment cleanup; missing events remain possible and must be monitored from database warnings.
 - Added a bounded Admin + AAL2/TOTP RPC and strict frontend response validation. The attachment safeguards panel now displays recent deletion events independently of inventory and upload telemetry.
 - This is object-row deletion evidence only. It does not capture downloads, prove byte erasure, establish cryptographic integrity, or provide backup/restore proof. Migration is staged in this PR and has not been applied to production. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Global device-security event paging guard
+
+- The global device-security event stream now offers a next page only when the current 25-row source page is full and the reported total indicates more rows.
+- A short or empty page with a larger total pauses further offset paging and explains that the operator should refresh the stream. This avoids skipping unknown rows or repeatedly requesting a stale offset after concurrent source changes.
+- The source remains offset-based and does not provide a transactionally frozen snapshot. No tests, builds, lint, or CI were run.
