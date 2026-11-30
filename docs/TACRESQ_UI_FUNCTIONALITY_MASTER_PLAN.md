@@ -207,3 +207,8 @@ The read-only incident-chat attachment inventory now returns one aggregate row e
 ## 93. Recovery evidence operator-note database enforcement
 
 A forward migration adds a `NOT VALID` CHECK constraint rejecting control characters in recovery evidence notes. PostgreSQL enforces the constraint for new and updated rows while preserving historical rows without an unapproved rewrite or backfill. This complements the form validation and ensures writes through the protected RPC or other database paths cannot persist new control-character notes. Existing historical rows are not certified by this constraint until a separately approved validation/backfill. Implementation migration: `20261130220000_admin_recovery_evidence_note_controls.sql`. The migration is staged in PR only and has not been applied to production. No tests/builds were run.
+
+
+## 94. Recovery evidence reader character validation correction
+
+Corrected the browser-side recovery evidence response validator to use actual ASCII control-character ranges (including DEL), rather than a double-escaped character class that could reject ordinary characters while failing to express the intended range. The reader now applies the printable-character check to evidence references, notes, and administrator labels. Its HTTP(S)-URL checks now use a correctly escaped slash expression. This is important for both accepting valid historical evidence and rejecting malformed or unsafe text from a compromised/malformed response. Implementation commits: `57866b8fe83560a1918997a55d89d08c4f264e2e`, `18398030012316fd97da49bd3b4d3e01a3c5ba76`, and `352164edb55f8ab761c860ee21b2921ce42cc8cc`. No tests/builds were run.
