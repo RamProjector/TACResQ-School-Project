@@ -3717,3 +3717,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Exact-head CI ran the new backup guard tests and found a test-only mismatch: the assertion expected `tar -czf`, while the runner correctly uses `tar -C "$WORK_DIR" -czf`. Updated the assertion to match the actual command while retaining the ordering check that manifest verification precedes archiving. Commit: `b0fac979`.
 
 - Backup upload verification now checks S3-compatible object metadata (encrypted SHA-256, expected project ref, and backup-format version) in addition to ContentLength and a full remote download/hash comparison. The offline backup-runner contract asserts these metadata checks exist. Commits: runner `5a122e04`; test `8de8841d`.
+
+- Corrected the S3 JMESPath selectors for hyphenated metadata keys to use quoted identifiers (`Metadata."project-ref"` and `Metadata."backup-format"`), and aligned the backup regression assertion. Commits: runner `cdfae508`; test `74d0408e`.
