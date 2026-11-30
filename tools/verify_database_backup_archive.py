@@ -40,6 +40,10 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
             names = [member.name for member in members]
             if len(names) != len(set(names)) or set(names) != EXPECTED_FILES:
                 raise ValueError("archive must contain each expected backup file exactly once")
+            required_bytes = sum(member.size for member in members)
+            available_bytes = shutil.disk_usage(destination_resolved).free
+            if required_bytes > available_bytes:
+                raise ValueError("recovery directory does not have enough free space for the archive contents")
             for member in members:
                 # Require a plain basename and a regular file. Reject directory,
                 # symlink, hardlink, device, FIFO, sparse, and nested members.
@@ -48,7 +52,8 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
                         or "/" in member.name or "\\" in member.name
                         or not member.isreg()
                         or member.issym() or member.islnk()
-                        or member.isdev() or member.isfifo()):
+                        or member.isdev() or member.isfifo()
+                        or getattr(member, "sparse", None) is not None):
                     raise ValueError(f"unsupported archive member: {member.name!r}")
                 if member.size <= 0:
                     raise ValueError(f"empty archive member: {member.name}")
