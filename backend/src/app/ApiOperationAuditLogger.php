@@ -9,6 +9,8 @@ use Throwable;
 
 final class ApiOperationAuditLogger
 {
+    private static bool $missingConfigurationWarningLogged = false;
+
     // Bound best-effort telemetry on emergency request paths. One audit write
     // can wait at most 250 ms; Auth plus RPC may incur two such attempts.
     /**
@@ -29,6 +31,17 @@ final class ApiOperationAuditLogger
         $baseUrl = rtrim((string) config('tacru.supabase_url'), '/');
         $secret = trim((string) config('tacru.supabase_secret_key'));
         if ($baseUrl === '' || $secret === '') {
+            // The sink is intentionally fail-open, but a silent skip makes a
+            // missing Render secret indistinguishable from an idle service.
+            // Emit one sanitized warning per PHP worker/process, never the key.
+            if (!self::$missingConfigurationWarningLogged) {
+                self::$missingConfigurationWarningLogged = true;
+                Log::warning('TACResQ API operation audit sink is not configured', [
+                    'supabase_url_configured' => $baseUrl !== '',
+                    'server_key_configured' => $secret !== '',
+                ]);
+            }
+
             return;
         }
 
