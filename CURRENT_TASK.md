@@ -3125,3 +3125,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Updated Admin help and operator copy to distinguish live aggregate metadata from unqueried RLS policy definitions, upload/download outcomes, byte integrity, backup freshness, and restore verification.
 - Commits: `92db9f6d91ed1c1ec3a60b1a6a18d9f2dff4e7d8`, `5152d52ab194b21ce1b522cd87138aa1e4157695`, `c61054d7658371b61d7f614f32e018bc6ecc1262`, `e7eee7700020d5588f21423f8c5c95386b1e4125`.
 - **Testing intentionally not run**, per request. No hosted migration was applied.
+
+
+## 2026-11-30 — Live Storage policy contract visibility
+
+- Extended the protected live attachment inventory to check the reviewed authenticated INSERT/SELECT policy definitions, required active-profile and incident-membership predicates, unexpected permissive client policies, additional buckets, and expected bucket privacy/size/MIME configuration.
+- The Admin panel displays the policy-contract result and warning counts without exposing raw policy expressions or object paths.
+- This is a catalog-level contract check, not per-object runtime authorization proof.
+- Commits: `6e3f123befa2c6fc5e1e9984e3106f0eb953e57d`, `ea9552fac836938497dbe2623890c7b9b1c0df08`, `4f8f01c4ad35eaad134829b72b0c694c8824e3e9`, `20fd3ef90f746ceba97f4b6d81ea772a88d3455b`.
+- **Testing intentionally not run**, per request. The migration remains staged and unapplied to production.
