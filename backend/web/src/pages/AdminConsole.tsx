@@ -472,6 +472,44 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const normalizedHelpQuery = helpQuery.trim().toLocaleLowerCase();
   const preferencesDirty = JSON.stringify(preferences) !== JSON.stringify(savedPreferences);
 
+  // Keep browser-local workspace preferences coherent across multiple Admin
+  // tabs. Never overwrite an unsaved edit in this tab with another tab's save.
+  useEffect(() => {
+    const syncPreferences = (event: StorageEvent) => {
+      if (event.key !== ADMIN_PREFERENCES_KEY && event.key !== null) return;
+      let next = DEFAULT_ADMIN_PREFERENCES;
+      if (event.newValue !== null) {
+        try {
+          const parsed = JSON.parse(event.newValue) as Partial<AdminPreferences>;
+          next = {
+            density: parsed.density === "compact" ? "compact" : "comfortable",
+            reducedMotion: parsed.reducedMotion === true,
+            highContrast: parsed.highContrast === true,
+            contextualHelp: parsed.contextualHelp !== false,
+            directoryPageSize: parsed.directoryPageSize === 10 || parsed.directoryPageSize === 25 || parsed.directoryPageSize === 50 || parsed.directoryPageSize === 100
+              ? parsed.directoryPageSize
+              : DEFAULT_ADMIN_PREFERENCES.directoryPageSize,
+          };
+        } catch {
+          setPreferencesError("Another Admin tab stored invalid display preferences. Your current settings were kept.");
+          return;
+        }
+      }
+      if (preferencesDirty) {
+        setPreferencesError("Display preferences changed in another Admin tab. Save your edits to overwrite them, or discard your edits to use the other tab's settings.");
+        return;
+      }
+      setPreferences(next);
+      setSavedPreferences(next);
+      setPageSize(next.directoryPageSize);
+      setPage(0);
+      setPreferencesError(null);
+      setNotice("Display preferences were synchronized from another Admin tab.");
+    };
+    window.addEventListener("storage", syncPreferences);
+    return () => window.removeEventListener("storage", syncPreferences);
+  }, [preferencesDirty]);
+
   function confirmDiscardPreferenceChanges() {
     if (!preferencesDirty) return true;
     const discard = window.confirm("You have unsaved Admin display preferences. Leave this page and discard those changes?");
