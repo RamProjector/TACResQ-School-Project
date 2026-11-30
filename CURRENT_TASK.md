@@ -3662,3 +3662,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Commit: `ecc0ff9f`. Re-run all exact-head workflows; no production state changed.
 
 - Follow-up source-test inspection clarified the FCM disclosure assertion belongs to `AuditLogsPage.tsx` (the unified Activity Log), not the Admin Console preview. The contract now matches the exact Activity Log wording about provider acceptance versus handset receipt/acknowledgement. Commit: `91242719`.
+
+
+## 2026-12-01 — Repair migration-history inventory after security migrations
+
+- Exact-head CI found that the repository migration-history contract had not classified ten recently added forward migrations. The files are already represented as pending/repository-only in the branch's migration evidence; the static inventory omitted their names from both `PENDING` and `UNAPPLIED_FORWARD_MIGRATIONS`.
+- Added the ten migration filenames to both reviewed sets so the contract continues to distinguish applied-source baseline, version aliases, unapplied draft, and unapplied forward migrations. No migration was applied to hosted Supabase and no live ledger was modified.
+- Commit: `56911379`. CI has been restarted by the source update and must be checked at the new exact head.
