@@ -181,7 +181,9 @@ export default function AdminPasskeys() {
         webauthn: relyingParty(),
       });
       if (registerError) throw registerError;
-      if (!data?.access_token) throw new Error("WebAuthn enrollment was not confirmed");
+      if (typeof data?.access_token !== "string" || data.access_token.length === 0) {
+        throw new Error("WebAuthn enrollment was not confirmed");
+      }
       setName("");
       setNotice("WebAuthn MFA factor registered and verified. Google Authenticator TOTP remains mandatory; protected Admin mutations require a fresh WebAuthn proof as well.");
       await load();
@@ -214,7 +216,9 @@ export default function AdminPasskeys() {
         webauthn: relyingParty(),
       });
       if (verifyError) throw verifyError;
-      if (!data?.access_token) throw new Error("WebAuthn verification was not confirmed");
+      if (typeof data?.access_token !== "string" || data.access_token.length === 0) {
+        throw new Error("WebAuthn verification was not confirmed");
+      }
       setNotice("WebAuthn verified for this session. The database accepts the proof for protected Admin role, account-lifecycle, and device-revocation mutations for five minutes, alongside AAL2 and TOTP.");
       await load();
     } catch (cause) {
