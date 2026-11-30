@@ -326,3 +326,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The ledger does not retain object paths, filenames, message content, signed URLs, or object bytes. Its trigger is fail-open to avoid making emergency attachment cleanup dependent on telemetry availability; database warning monitoring is therefore still required.
 - A bounded Admin + AAL2/TOTP RPC exposes a strict newest-first page. The attachment safeguards panel shows deletion events separately from successful upload events and live object inventory.
 - This does not record downloads, prove that a recipient opened an attachment, prove secure byte erasure, or verify cryptographic integrity or backups. The migration is staged only and has not been applied to production. No tests/builds/lint/CI were run.
+
+## Section 110 — Global device-security event paging guard
+
+- The global device-security stream enables its next-page action only after a full 25-row page when the source count indicates additional rows.
+- If a short or empty page conflicts with the reported remaining count, further offset paging is paused and the UI asks the operator to refresh rather than skip records or repeat an unsafe offset.
+- The global stream remains offset-based, not a transactionally frozen snapshot. No production changes. No tests/builds/lint/CI were run.
