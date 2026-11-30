@@ -420,3 +420,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The investigation feed, account lifecycle history, and all-matching CSV export now use bounded failure messages rather than exposing raw Supabase/PostgREST exception strings.
 - Filter validation and pagination-specific messages remain available; only unexpected backend failure details are suppressed.
 - No Activity Log query scope, export behavior, cap, or audit-source coverage changed. No tests/builds/lint/CI were run.
+
+
+## Section 124 — Authentication session cursor progression
+
+- The protected Auth-session reader validates input cursors before issuing the RPC and rejects continuation cursors that repeat or move backwards in the newest-first ordering (creation timestamp descending, session UUID descending, null timestamps last).
+- This complements exact last-row/cursor matching and within-page duplicate detection, preventing a faulty or stale backend page from trapping operators in a repeated Next-page sequence.
+- The UI remains read-only: this does not assess live token validity or revoke Auth sessions. No tests/builds/lint/CI were run.
