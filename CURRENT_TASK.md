@@ -3618,3 +3618,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The source-only callable inventory contract still expected the pre-attachment/recovery RPC baseline of 38 public API functions (27 definers + 11 invokers). Updated it and the current security crosswalk to the reviewed 43-function baseline (32 definers + 11 invokers), including the 5 new protected attachment/recovery readers/writer.
 - Commits: `1987b72e` (masked directory assertion), `43b1d951` (callable source contract), `6f773192` (crosswalk counts).
 - Validation boundary: exact-head RPC grant contract, QA source checks, clean PostgreSQL replay, and security checks must complete again. No production Supabase/Render state changed.
+
+
+## 2026-12-01 — Align investigation UI rollout contract with truthful device-verifier disclosure
+
+- The next QA source pass reached the Admin investigation contract and found a stale copy assertion that expected a previous summary claiming the trusted verifier, Play Integrity, and revocation writers were already included in the feed. The current UI correctly discloses the narrower deployment boundary: the trusted device-verifier writer exists in this branch but is not deployed in the connected project, and device events appear only after coordinated deployment.
+- Updated the source contract to assert the actual user-visible deployment disclosure rather than reintroducing an overclaim.
+- Commit: `b0db49327d8141a9af078b54f93c7c2e1b5457f6`.
+- Validation boundary: exact-head QA source checks and the complete Admin browser review must rerun.
