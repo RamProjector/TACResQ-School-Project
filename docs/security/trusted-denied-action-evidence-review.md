@@ -120,3 +120,17 @@ This is intentionally separate from `actor_auth_user_id` (Supabase Auth UUID) an
 **Boundary:** the new migration is branch-only and is not applied to hosted Supabase. It does not add browser-side Supabase actor attribution or capture PostgREST permission-denial events. Those still require a supported trusted server-side ingestion/correlation path.
 
 The subsequent Admin investigation-feed migration now projects that value as a distinct `Laravel local account #N` actor label and exposes it in bounded technical details. It deliberately does not map the numeric local ID into the Supabase profile actor filter. The projection retains the existing Admin MFA/AAL2-protected RPC boundary. The migration remains branch-only pending clean replay and review.
+
+
+### Render audit-writer follow-up — 2026-11-30 (read-only)
+
+A second read-only query was made against the TACResQ Render web service (srv-db8s5kfavr4c73c5dft0) for 2026-11-29 00:00 UTC through 2026-11-30 11:30 UTC:
+
+- Application logs filtered for the text `audit`: zero matching records.
+- Application logs filtered for warning/error severities: zero matching records.
+- Service metadata still identifies the production deployment source as branch `main`, with automatic deploy on commit. PR #370 is not deployed by this service.
+- Render's service metadata response does not expose environment-variable names or values, so this query does not establish whether the server-only Supabase URL/key are configured.
+
+**Interpretation:** the empty filtered result is not evidence that the audit sink is healthy or unhealthy. The logger may not have been invoked during the window, may not have emitted a warning, or may not be configured. Do not change Render environment variables or deploy the PR as a diagnostic shortcut. The next safe proof remains a separately approved boolean-only configuration-presence check or a controlled synthetic server-side write with a verified cleanup/retention plan. Keep the audit path fail-open and independent of emergency-response operations.
+
+No Render configuration, deployment, Supabase secret, database schema, or production data was changed.
