@@ -23,7 +23,7 @@ Workflow: `.github/workflows/postgres-database-backup.yml`
 - Runs daily at 18:00 UTC (02:00 Philippines time).
 - Can also be started manually using GitHub Actions `workflow_dispatch`.
 - Uses Supabase CLI `3.3.0`, pinned through `supabase/setup-cli`.
-- Uses a GitHub-hosted Ubuntu 24.04 runner.
+- Uses a GitHub-hosted Ubuntu 24.04 runner with Docker available, because Supabase CLI runs its database dump container through Docker.
 - Does not run on pull requests.
 - Does not upload plaintext SQL or ordinary GitHub Actions artifacts.
 - Never deletes or overwrites older backup objects. Every run writes a timestamped, run-specific key.
@@ -67,7 +67,7 @@ After all secrets and variables are configured:
 4. Record the run URL, backup object key, encrypted size, SHA-256, and UTC timestamp in the restricted recovery register.
 5. Do not call the process operational until the first scheduled run also succeeds and an isolated restore has been reviewed.
 
-The script is `tools/backup_supabase_postgres.sh`. It validates the project-specific Session pooler URL and TLS mode, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, rejects an empty encrypted result, and removes temporary plaintext files when the job exits.
+The script is `tools/backup_supabase_postgres.sh`. It verifies the Docker daemon is available, validates the project-specific Session pooler URL and TLS mode, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, rejects an empty encrypted result, and removes temporary plaintext files when the job exits.
 
 ## Offline verification and restore
 
