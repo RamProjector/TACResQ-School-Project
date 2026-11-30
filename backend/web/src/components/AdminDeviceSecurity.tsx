@@ -489,9 +489,13 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <section className="admin-device-security__history" aria-labelledby="admin-device-history-title">
           <div className="admin-device-security__device-head">
             <div><h3 id="admin-device-history-title">Verification history · {historyDevice.device_name}</h3><span>Server-recorded events for this device</span></div>
-            <div className="admin-device-security__history-actions">\n              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export all history"}</button>\n              <button type="button" onClick={closeHistory}>Close history</button>\n            </div>
+            <div className="admin-device-security__history-actions">
+              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export all history"}</button>
+              <button type="button" onClick={closeHistory}>Close history</button>
+            </div>
           </div>
-          {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}\n          <p className="admin-device-security__events-export-note">Export is capped at 2,000 events and validates each page. The source does not provide a transactionally frozen snapshot.</p>
+          {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}
+          <p className="admin-device-security__events-export-note">Export is capped at 2,000 events and validates each page. The source does not provide a transactionally frozen snapshot.</p>
           {historyLoading ? <p role="status">Loading event history…</p>
             : historyError ? <p className="admin-device-security__message admin-device-security__message--error" role="alert">{historyError} <button type="button" onClick={() => { void showHistory(historyDevice); }}>Retry history</button></p>
             : historyEvents.length === 0 ? <p>No verification or security events are recorded for this device.</p>
