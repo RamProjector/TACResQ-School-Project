@@ -319,3 +319,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Device-specific verification history maintains a source-row offset separately from the rendered event count. This prevents deduplication or concurrent source changes from repeatedly requesting the same page.
 - Empty or overlapping pages stop further pagination and instruct the operator to reopen the history for a fresh paging position. Invalid or failed subsequent pages likewise stop unsafe retries at the same cursor.
 - This remains best-effort offset pagination and is not a transactionally frozen snapshot. No production changes. No tests/builds/lint/CI were run.
+
+## Section 109 — Trusted incident attachment deletion telemetry
+
+- Added a server-side `storage.objects` AFTER DELETE trigger for the private incident-chat bucket. It writes an immutable metadata-only event containing verified actor/session context when available, bucket ID, metadata-declared size and MIME, and server timestamp.
+- The ledger does not retain object paths, filenames, message content, signed URLs, or object bytes. Its trigger is fail-open to avoid making emergency attachment cleanup dependent on telemetry availability; database warning monitoring is therefore still required.
+- A bounded Admin + AAL2/TOTP RPC exposes a strict newest-first page. The attachment safeguards panel shows deletion events separately from successful upload events and live object inventory.
+- This does not record downloads, prove that a recipient opened an attachment, prove secure byte erasure, or verify cryptographic integrity or backups. The migration is staged only and has not been applied to production. No tests/builds/lint/CI were run.
