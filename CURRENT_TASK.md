@@ -1,3 +1,12 @@
+## 2026-12-01 — Clean up backup-factor enrollments that finish after navigation
+
+- Added a mounted-state guard to the Admin MFA status component. If the Supabase TOTP enrollment request resolves after the operator has navigated away, the newly created pending factor is immediately passed to best-effort `unenroll` rather than being stored in an already-unmounted component with no teardown opportunity.
+- The normal pending-factor cleanup remains in place for enrollments that completed while the view was mounted. Failed cleanup is not represented as success; the next factor inventory remains authoritative.
+- This closes the race where unmount cleanup could run before the enrollment RPC returned its new factor ID. No hosted Auth settings or factor records were changed.
+- No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Require fresh TOTP challenge before removing an Admin authenticator
 
 - Corrected the Admin MFA factor-removal flow: it now requires a six-digit Google Authenticator code and calls Supabase `challengeAndVerify` against a currently verified TOTP factor before unenrolling the selected factor.
