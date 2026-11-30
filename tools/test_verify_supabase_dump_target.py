@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "tools/verify_supabase_dump_target.py"
-DATABASE_URL = "postgresql://postgres.kttguamhznoflzagfutr:secret@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+DATABASE_URL = "postgresql://postgres.kttguamhznoflzagfutr@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
 
 
 class RemoteDumpTargetTests(unittest.TestCase):
