@@ -3777,3 +3777,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added seven offline regression scenarios covering valid archives, wrong-project manifests, path traversal, duplicate members, symlinks, unsafe destinations, and tampered component hashes. CI now runs this suite without needing age identities, S3 credentials, or a database.
 - This is an offline archive-integrity preflight only; it does not decrypt, connect to a database, execute SQL, restore Auth/Storage, or constitute an isolated restore drill. No provider backup was run.
 - Commits: tests `0af8056f`; CI `104e0bd6`. The verifier source is included on this PR branch.
+
+- Documented the offline archive verification command and its boundary in `docs/security/postgres-logical-backup-procedure.md`: it is a preflight after operator decryption, not a database restore or proof of Auth/Storage recovery. Commit: `df7fbf0a`.
