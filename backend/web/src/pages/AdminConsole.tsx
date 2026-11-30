@@ -336,7 +336,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setAuthenticationEventsLoadedAt(new Date().toISOString());
     } catch (cause) {
       if (requestId !== authenticationEventsRequest.current) return;
-      setAuthenticationEventsError(cause instanceof Error ? cause.message : "Authentication activity could not be loaded.");
+      setAuthenticationEventsError("Authentication activity could not be loaded. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === authenticationEventsRequest.current) setAuthenticationEventsLoading(false);
     }
@@ -369,7 +369,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       if (requestId !== todayActivityRequest.current) return;
       setTodayActivityEvents([]);
       setTodayActivityCount(null);
-      setTodayActivityError(cause instanceof Error ? cause.message : "Today's recorded activity is unavailable.");
+      setTodayActivityError("Today's recorded activity is unavailable. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === todayActivityRequest.current) setTodayActivityLoading(false);
     }
@@ -811,7 +811,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     } catch (cause) {
       if (requestId !== accountActivityRequestVersion.current) return;
       setAccountActivityEvents([]);
-      setAccountActivityError(cause instanceof Error ? cause.message : "Recent account activity is unavailable.");
+      setAccountActivityError("Recent account activity is unavailable. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoading(false);
     }
@@ -849,7 +849,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         return [...merged.values()].sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at));
       });
     } catch (cause) {
-      if (requestId === accountActivityRequestVersion.current) setAccountActivityError(cause instanceof Error ? cause.message : "Older account activity could not be loaded.");
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older account activity could not be loaded. Refresh the account history and retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoadingMore(false);
     }
@@ -908,7 +908,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       }
     } catch (cause) {
       if (requestId === lifecycleHistoryRequest.current) {
-        setLifecycleHistoryError(cause instanceof Error ? cause.message : "Older account lifecycle events could not be loaded.");
+        setLifecycleHistoryError("Older account lifecycle events could not be loaded. Refresh the account history and retry.");
       }
     } finally {
       if (requestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
@@ -1034,7 +1034,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setDirectoryResultsKey(null);
       // Dependency health is fetched independently and may still be valid
       // even when the account-directory RPC fails.
-      const message = cause instanceof Error ? cause.message : "The Admin service could not load its data.";
+      const message = "The Admin directory could not be loaded. Check Admin access and connection, then retry.";
       setDirectoryError(message);
       setError(message);
     } finally {
@@ -1158,7 +1158,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         setReason("");
         await refresh();
       }
-      setRoleToast({ type: "error", message: cause instanceof Error ? cause.message : "The account status change could not be confirmed." });
+      setRoleToast({ type: "error", message: "The account status change could not be confirmed. Refresh the directory and retry if the status is unchanged." });
     } finally {
       roleChangeInFlight.current = false;
       setSaving(false);
@@ -1201,7 +1201,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setReason("");
       await refresh();
     } catch (cause) {
-      setRoleToast({ type: "error", message: cause instanceof Error ? cause.message : "The role change was not saved." });
+      setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." });
     } finally {
       roleChangeInFlight.current = false;
       setSaving(false);
