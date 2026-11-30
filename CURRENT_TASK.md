@@ -2944,3 +2944,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Trace IDs remain request-correlation metadata only; they are not identity, session proof, authorization, or evidence of compromise.
 - The browser test's keyboard focus-loop assertion was also corrected to send keys through the page keyboard rather than re-focusing the dialog locator before each keypress.
 - This migration is staged in PR #370 only. No hosted Supabase schema/data, Render configuration, or production deployment was changed. Exact-head CI must pass before this change is considered validated.
+
+
+## 2026-11-30 — Migration inventory regression repaired
+
+- Exact-head CI caught that the new Admin device trace-correlation migration had not yet been classified in the repository's explicit pending/unapplied migration inventory.
+- Added `20261130120000_admin_device_security_trace_correlation.sql` to both the reviewed pending set and the forward-migration set in `tools/test_migration_history_alignment.py`.
+- This is a repository classification only. It does not assert that the migration is applied to hosted Supabase and does not authorize deployment.
+- Fix committed as `c9f0aaff4b88122690df903deb2840e5a5e0ee0f`. The failed source-check run belongs to the previous PR head; a fresh exact-head run is required.
