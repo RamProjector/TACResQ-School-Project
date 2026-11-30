@@ -3369,3 +3369,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The investigation feed, account lifecycle history, and all-matching CSV export now show bounded retry guidance instead of raw Supabase/PostgREST exception messages.
 - Export failure feedback remains actionable without reflecting backend exception details or schema/provider text into the Admin page.
 - No query, export cap, pagination, authorization, or audit-source semantics changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Authentication session cursor progression guard
+
+- Hardened `getAdminAuthSessionsPage` to validate caller-supplied cursors before making the protected RPC call: session ID must be a UUID and the optional creation timestamp must parse as a finite date.
+- For subsequent pages, the returned continuation cursor must advance strictly beyond the incoming cursor in the declared newest-first order (timestamp descending, then session UUID descending, with null timestamps last). Repeated or backwards cursors are rejected with refresh guidance instead of allowing a Next-page loop to repeat the same records indefinitely.
+- Existing checks still require the returned cursor to match the final row exactly and reject duplicate session IDs within each page. No session validity or revocation is inferred. No tests/builds/lint/CI were run.
