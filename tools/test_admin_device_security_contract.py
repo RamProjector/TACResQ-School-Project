@@ -434,3 +434,25 @@ assert "revokeRequestInFlightRef.current = true;" in revoke_handler
 assert "revokeRequestInFlightRef.current = false;" in revoke_handler
 assert revoke_handler.index("revokeRequestInFlightRef.current = true;") < revoke_handler.index("await revokeAdminDeviceBinding(")
 assert revoke_handler.index("revokeRequestInFlightRef.current = false;") > revoke_handler.index("finally {")
+
+# The privileged revocation confirmation must be keyboard-operable: focus is
+# moved into the dialog, trapped while open, Escape is ignored during an
+# in-flight mutation, and focus returns to the initiating device action.
+for token in (
+    "const revokeDialogRef = useRef<HTMLElement | null>(null);",
+    "const revokeTriggerRef = useRef<HTMLButtonElement | null>(null);",
+    "revokeTriggerRef.current?.focus();",
+    "revokeDialogRef.current;",
+    'dialog.querySelectorAll<HTMLElement>(focusableSelector)',
+    'event.key === "Escape"',
+    "if (!revokeRequestInFlightRef.current) setSelected(null);",
+    'event.key !== "Tab"',
+    "dialog.contains(document.activeElement)",
+    'document.addEventListener("keydown", handleDialogKeyDown)',
+    'document.removeEventListener("keydown", handleDialogKeyDown)',
+    "revokeTriggerRef.current = event.currentTarget;",
+    "ref={revokeDialogRef}",
+    'aria-describedby="admin-device-revoke-description"',
+    'id="admin-device-revoke-description"',
+):
+    assert token in client, f"missing accessible Admin device-revocation dialog behavior: {token}"
