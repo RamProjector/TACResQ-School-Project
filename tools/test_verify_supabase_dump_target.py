@@ -23,8 +23,8 @@ class BackupRunnerWiringTests(unittest.TestCase):
         self.assertNotIn("supabase db reset", script)
         self.assertNotIn("supabase db push", script)
         self.assertIn("Metadata.sha256", script)
-        self.assertIn("Metadata.project-ref", script)
-        self.assertIn("Metadata.backup-format", script)
+        self.assertIn("Metadata.\\"project-ref\\"", script)
+        self.assertIn("Metadata.\\"backup-format\\"", script)
         self.assertIn("remote_sha256_metadata", script)
 
 
