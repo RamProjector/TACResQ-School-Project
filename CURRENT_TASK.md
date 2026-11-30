@@ -2961,8 +2961,10 @@ Release-signature verification was skipped because signing credentials were not 
 
 - Added repository-only migration `20261130150000_admin_fcm_delivery_investigation.sql`, extending the existing TOTP/AAL2-protected, bounded Admin investigation reader with a minimized `fcm_delivery_attempts` projection.
 - Added the FCM delivery source to the web investigation type contract and source selector; added a **Push delivery** quick view.
-- Exposed recipient profile and notification reference, attempt count, status, last-attempt/update timestamp, next retry time, and sanitized error code. Device tokens and provider payloads remain server-only.
+- Exposed recipient profile and notification reference, attempt count, status, last-attempt/update timestamp, next retry time, and sanitized error code. Added separate **Push delivery** and **Push failures** quick views; failed, permanently failed, and invalid-token ledger rows normalize to a searchable failure event while preserving the exact status in details. Device tokens and provider payloads remain server-only.
 - Updated the Admin Security coverage inventory, Admin page implementation plan, and operator guide. Explicitly distinguishes provider acceptance from handset receipt/display/acknowledgement and does not claim Render worker scheduling or physical-device delivery is verified.
 - Classified the new migration in both the pending and unapplied-forward migration inventories.
 - Commits: `b5a16932804c55f8fc07c0648913ede2396eaca6` (migration), `3a88f6d37bf55e0d8c89e8b527c5ddcc94dbaafa` (migration inventory), `aa9bdb3493b5913b6d3be13026ac7674680533f6` (web types), `91b7eb760286a40fc62752c27d83be3fcf8be2c5` (Activity Log UI), `083e197e82367d9c098ea91fa3a4888a9f5caead` (category label), `3d8da4bed6139ddef3238e56cd1dbae489747a30` (Security status), `a3c3329e7c0aef342756fc2d24f63d7fd3cbe764` (feature plan), and `fcf228ff5bdca379d0ed842552bdd4412ab57cda` (operator guide).
 - **Testing intentionally not run**, per user request. Migration replay, frontend type/build, and runtime behavior remain unverified. The migration is staged in PR #370 only; no production Supabase or Render change was made.
+
+- Follow-up quick-view commits: `db334f4c2e0f2fc39c4dd6299085626ad78bdf42` (normalized delivery failure event projection) and `630d4b67a02bf3ebbc8af9e485c87a564eeae341` (Push failures UI filter).
