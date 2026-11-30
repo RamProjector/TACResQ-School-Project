@@ -322,8 +322,22 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device history outage"}, status=500)
                 return
             fulfill_json(route, {
-                "events": [],
-                "total_count": 0,
+                "events": [{
+                    "event_id": 9002,
+                    "device_id": managed_device["device_id"],
+                    "profile_id": managed_device["profile_id"],
+                    "account_name": managed_device["account_name"],
+                    "account_email": managed_device["account_email"],
+                    "event_type": "session_revoked",
+                    "severity": "high",
+                    "occurred_at": "2026-11-29T09:59:00+08:00",
+                    "reason": "Synthetic session revocation",
+                    "source": "device_verifier",
+                    "auth_sessions_terminated": True,
+                    "trace_id": "1123456789abcdef0123456789abcdef",
+                    "auth_session_id": "22222222-3333-4444-8555-666666666666",
+                }],
+                "total_count": 1,
                 "observed_at": datetime.now().astimezone().isoformat(),
             })
             return
@@ -655,7 +669,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(device_panel.get_by_role("alert")).to_contain_text("Verification history could not be loaded", timeout=10000)
     expect(device_panel.get_by_role("alert")).not_to_contain_text("Synthetic device history outage")
     device_panel.get_by_role("button", name="Retry history").click()
-    expect(device_panel.get_by_text("No verification or security events are recorded for this device.")).to_be_visible(timeout=10000)
+    expect(device_panel.get_by_text("session revoked")).to_be_visible(timeout=10000)
+    history_panel = device_panel.locator(".admin-device-security__history")
+    expect(history_panel.get_by_text("Auth sessions terminated: Yes")).to_be_visible()
+    expect(history_panel.get_by_role("button", name="Find session activity")).to_be_visible()
     completed.append("device history distinguishes failed reads from a verified empty event list and retries safely")
 
     # Exercise the protected Admin revocation flow with a reason and a
