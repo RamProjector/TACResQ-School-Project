@@ -3186,3 +3186,6 @@ The export control wiring was subsequently corrected, and a synchronous in-fligh
 - Captures server-side object-row creation, actor UUID when available, metadata size/MIME, bucket, and timestamp. Does not store paths, filenames, message content, coordinates, URLs, or bytes.
 - Telemetry begins only after migration deployment; no historical backfill. It does not prove downloads, recipient opens, byte integrity, or backup/restore.
 - Migration is staged in PR #370 only; not applied to production. No tests/builds/lint/CI were run.
+
+
+The Storage trigger is deliberately fail-open: if telemetry persistence fails, the attachment insert continues and a sanitized SQLSTATE warning is emitted. Consequently the event stream is best-effort and cannot be treated as complete without monitoring database warnings. This preserves the emergency chat upload path over telemetry completeness. Commit: `6a20b5d823085fb7a88264ef86738096c2ed6f4a`.
