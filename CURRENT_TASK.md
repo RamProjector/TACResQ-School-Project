@@ -3320,3 +3320,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Fixed the all-matching export button tooltip in `backend/web/src/pages/AuditLogsPage.tsx`: the configured 2,000-event cap now renders as a JavaScript template interpolation rather than literal brace text.
 - Added a source-contract assertion in `tools/test_admin_investigation_events_contract.py` for the rendered cap and rejection of the stale literal placeholder. Not executed under the current no-tests instruction.
 - No data/query/export semantics changed. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Activity Log source inventory contract alignment
+
+- Updated `tools/test_admin_investigation_events_contract.py` to expect all twelve currently integrated readers, including FCM delivery attempts and incident-chat upload events. The visible source list already contained these entries and correctly stated twelve readers; the source-contract expectation had remained at ten.
+- Kept incident-chat deletion events out of the Activity Log inventory: deletion telemetry is shown separately in Attachment safeguards and is not currently a reader in the investigation feed.
+- Updated source contract only; not executed. No tests/builds/lint/CI were run.
