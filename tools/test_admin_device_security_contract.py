@@ -457,3 +457,16 @@ for token in (
     'id="admin-device-revoke-description"',
 ):
     assert token in client, f"missing accessible Admin device-revocation dialog behavior: {token}"
+
+# The global Admin device-event reader exposes only a validated W3C trace ID
+# alongside its minimized event metadata, enabling cross-feed request lookup.
+trace_migration = (root / "supabase/migrations/20261130120000_admin_device_security_trace_correlation.sql").read_text()
+for token in (
+    "device_security_admin_list_events",
+    "PERFORM private.tacresq_require_admin_mfa()",
+    "PERFORM private.tacresq_require_bound_device_session()",
+    "'trace_id'",
+    "e.trace_id ~ '^[0-9a-f]{32}$'",
+    "trace IDs are not identity or authorization",
+):
+    assert token in trace_migration, f"missing protected device-event trace correlation: {token}"
