@@ -3134,3 +3134,11 @@ Release-signature verification was skipped because signing credentials were not 
 - This is a catalog-level contract check, not per-object runtime authorization proof.
 - Commits: `6e3f123befa2c6fc5e1e9984e3106f0eb953e57d`, `ea9552fac836938497dbe2623890c7b9b1c0df08`, `4f8f01c4ad35eaad134829b72b0c694c8824e3e9`, `20fd3ef90f746ceba97f4b6d81ea772a88d3455b`.
 - **Testing intentionally not run**, per request. The migration remains staged and unapplied to production.
+
+
+## 2026-11-30 — Admin workspace and device-event consistency
+
+- Admin display preferences now synchronize between open Admin tabs. A receiving tab applies another tab's saved density, accessibility, and account-page-size settings only when it has no unsaved edits; otherwise it preserves the local edits and explains the conflict.
+- Device-security global and per-device event readers now reject malformed timestamps, duplicate IDs, invalid totals, non-descending event order, and cross-page overlap/reversal. Global pagination retains the prior page boundary so adjacent pages are checked as one continuous newest-first timeline.
+- Commits: `5f18dfb2b7ef83bab94f60e820869ddd0d261cb7`, `e7c11097b68285a215ac65bb6d325e1d90710b18`, `4bc701e6b1b60dda9cbba0e5bd3b9d20f1c8ad45`.
+- **Testing intentionally not run**, per request. TypeScript compilation, SQL compatibility, and browser behavior remain unverified; no production Supabase or Render state was changed.
