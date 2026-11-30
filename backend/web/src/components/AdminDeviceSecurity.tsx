@@ -51,6 +51,7 @@ export default function AdminDeviceSecurity() {
   const inventoryRequestRef = useRef(0);
   const historyRequestRef = useRef(0);
   const historyMoreRequestRef = useRef(false);
+  const revokeRequestInFlightRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -182,7 +183,11 @@ export default function AdminDeviceSecurity() {
   }
 
   async function revoke() {
-    if (!selected || reason.trim().length < 10 || reason.trim().length > 500 || busyId) return;
+    // React state updates are asynchronous; acquire synchronously so a rapid
+    // double activation cannot issue two privileged revocation RPCs.
+    if (!selected || reason.trim().length < 10 || reason.trim().length > 500
+      || busyId || revokeRequestInFlightRef.current) return;
+    revokeRequestInFlightRef.current = true;
     setBusyId(selected.device_id);
     setError(null);
     setNotice(null);
@@ -195,6 +200,7 @@ export default function AdminDeviceSecurity() {
     } catch {
       setError("The revocation result could not be confirmed. Refresh the device inventory before trying again.");
     } finally {
+      revokeRequestInFlightRef.current = false;
       setBusyId(null);
     }
   }
