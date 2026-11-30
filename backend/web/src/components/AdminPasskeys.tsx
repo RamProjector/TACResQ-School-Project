@@ -40,6 +40,46 @@ function formatDate(value: string | null | undefined) {
   }).format(date);
 }
 
+function parseWebAuthnFactors(value: unknown): WebAuthnFactor[] {
+  if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
+  const seenIds = new Set<string>();
+  const factors: WebAuthnFactor[] = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) || candidate.factor_type !== "webauthn") continue;
+    if (!("id" in candidate) || typeof candidate.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id)) {
+      throw new Error("The authenticator inventory contains an invalid passkey identifier.");
+    }
+    if (seenIds.has(candidate.id)) throw new Error("The authenticator inventory contains duplicate passkey identifiers.");
+    seenIds.add(candidate.id);
+    if (!("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
+      throw new Error("The authenticator inventory contains an invalid passkey status.");
+    }
+    if (!("created_at" in candidate) || typeof candidate.created_at !== "string" || !Number.isFinite(Date.parse(candidate.created_at))) {
+      throw new Error("The authenticator inventory contains an invalid passkey creation time.");
+    }
+    if (!("updated_at" in candidate) || typeof candidate.updated_at !== "string" || !Number.isFinite(Date.parse(candidate.updated_at))) {
+      throw new Error("The authenticator inventory contains an invalid passkey update time.");
+    }
+    if ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string") {
+      throw new Error("The authenticator inventory contains an invalid passkey name.");
+    }
+    if ("last_challenged_at" in candidate && candidate.last_challenged_at !== null &&
+      (typeof candidate.last_challenged_at !== "string" || !Number.isFinite(Date.parse(candidate.last_challenged_at)))) {
+      throw new Error("The authenticator inventory contains an invalid passkey verification time.");
+    }
+    factors.push({
+      id: candidate.id,
+      factor_type: "webauthn",
+      friendly_name: typeof candidate.friendly_name === "string" ? candidate.friendly_name : undefined,
+      status: candidate.status,
+      created_at: candidate.created_at,
+      updated_at: candidate.updated_at,
+      last_challenged_at: typeof candidate.last_challenged_at === "string" ? candidate.last_challenged_at : undefined,
+    });
+  }
+  return factors;
+}
+
 function webAuthnAvailable() {
   return window.isSecureContext && "PublicKeyCredential" in window && Boolean(navigator.credentials);
 }
@@ -77,7 +117,7 @@ export default function AdminPasskeys() {
       const { data, error: listError } = await getSupabase().auth.mfa.listFactors();
       if (listError) throw listError;
       if (requestId !== loadRequestRef.current) return;
-      setItems((data?.all ?? []).filter((factor): factor is WebAuthnFactor => factor.factor_type === "webauthn"));
+      setItems(parseWebAuthnFactors(data?.all));
     } catch {
       if (requestId !== loadRequestRef.current) return;
       setItems([]);
