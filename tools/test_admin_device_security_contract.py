@@ -470,3 +470,6 @@ for token in (
     "trace IDs are not identity or authorization",
 ):
     assert token in trace_migration, f"missing protected device-event trace correlation: {token}"
+
+assert "trace_id: string | null;" in client
+assert 'value.trace_id === null || (typeof value.trace_id === "string" && /^[0-9a-f]{32}$/.test(value.trace_id))' in client
