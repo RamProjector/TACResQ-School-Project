@@ -2866,3 +2866,9 @@ Release-signature verification was skipped because signing credentials were not 
 - The middleware now passes that verified numeric `users.id` to the audit writer's dedicated `actor_local_user_id` field. The feature test asserts the expected local actor while continuing to require null Supabase Auth UUID/session fields and omission of email, password, token, and raw user-id payload fields.
 - The denial remains enforced independently of telemetry delivery; no emergency path is made dependent on the audit sink.
 - No schema, hosted migration, production data, secret, token state, or deployment changed.
+
+## 2026-11-30 — Assert local actor attribution for Admin step-up events
+
+- Expanded the Laravel Admin reauthentication feature contract to assert that successful, malformed, invalid-TOTP, and rate-limited step-up events carry the authenticated local Admin ID in `actor_local_user_id` while keeping Supabase Auth UUID and session fields null.
+- This verifies the logger's existing request-authenticated local actor extraction for the step-up middleware; no client-supplied identity is accepted and no new identity mapping is introduced.
+- No runtime behavior, schema, hosted configuration, production data, or deployment changed.
