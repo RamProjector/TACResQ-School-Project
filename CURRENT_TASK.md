@@ -3046,3 +3046,5 @@ Release-signature verification was skipped because signing credentials were not 
 - This is defense-in-depth at the Admin client boundary; the protected RPC and staged database constraints remain authoritative. It does not prove provider backup existence, artifact-byte integrity, or successful restore.
 - Commit: `db53567d60612f4ce36781e3f4d401d30884650e` (client validation), `9b703e40ad88202ce31c52e32c500334cb1c663c` (master plan).
 - **Testing intentionally not run**, per user request. TypeScript compilation, browser behavior, and live RPC compatibility remain unverified. No hosted Supabase or Render state was changed.
+
+- Follow-up: the insert client now verifies the returned note and observation timestamp against the submitted values and requires a positive actor profile ID before treating the RPC response as a confirmed save. Commit: `76e0be7a5279b875647f78b62da3bcccb56d68c8`. This remains untested; no production state was changed.
