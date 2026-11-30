@@ -2852,3 +2852,10 @@ Release-signature verification was skipped because signing credentials were not 
 - Added a shared synchronous in-flight ref. Registration, step-up authentication, and factor removal acquire it before awaiting provider operations and release it in finally; the removal prompt also refuses to open while another factor action is active.
 - Added source-contract assertions for acquisition/release and all three action paths.
 - This prevents duplicate client-side ceremonies but does not replace server-side MFA/WebAuthn checks or make experimental hosted WebAuthn available. Exact-head CI and browser tests remain required. No Auth factor, hosted setting, database, secret, or deployment was changed.
+
+## 2026-11-30 — Preserve authenticated local actor during Auth audit writes
+
+- The exact-head Laravel/dashboard integration run exposed two failures in `LaravelAuthOperationAuditTest`: logout and password-change audit payloads did not carry the expected local actor ID after the route's credential/token mutation sequence.
+- The audit logger now accepts an explicit, validated local actor ID override. Authenticated logout, logout-all, and password-change routes capture the local account ID from the authenticated request and pass it into the writer; the numeric ID remains in `actor_local_user_id`, never in Supabase Auth UUID/session fields.
+- The fix is covered by the existing feature assertions for logout, logout-all, successful and rejected password changes, and malformed authenticated password-change requests. The first failing run had 219 passing tests and 2 failures; the new commit's full CI is running and must confirm the correction.
+- No schema, hosted migration, account, token, secret, production data, or deployment was changed.
