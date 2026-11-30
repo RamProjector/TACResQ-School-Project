@@ -141,3 +141,12 @@ The Activity Log now includes the server-only `fcm_delivery_attempts` ledger as 
 The web client adds an **FCM delivery attempts** source and **Push delivery** / **Push failures** quick views. Failed, permanently failed, and invalid-token outcomes receive a normalized searchable failure event type while retaining the original ledger status in the details. This is delivery telemetry, not a business audit event. `sent` means the provider accepted the message; it does not prove handset receipt, display, or user acknowledgement. The view cannot start the worker, retry delivery, change recipient eligibility, or suppress emergency notifications. Render worker scheduling and physical-device delivery remain separate deployment gates.
 
 The migration is repository-only and classified as unapplied in the migration inventory. No hosted Supabase schema/data, Render configuration, worker schedule, FCM credential, notification, or production deployment was changed. This implementation was committed without running tests at the user's request; migration replay, frontend build, and runtime behavior remain unverified.
+
+
+## 84. Trusted Laravel role-denial capture (2026-11-30)
+
+The shared Laravel API role-gate helper now writes a metadata-only `authorization.role_denied` event through the existing server-side API-operation audit sink before returning 403. It retains the local Laravel numeric actor identity in `actor_local_user_id`, distinct from Supabase Auth UUID and Auth session UUID fields. The Activity Log adds a **Role denials** quick view.
+
+Existing Laravel admin re-authentication and suspended-account middleware also emit rejected operation events. These records are best-effort and only cover their respective Laravel paths. They do not establish complete denied-action coverage across direct browser/Android Supabase calls, PostgREST, every privileged RPC, unauthenticated requests, or non-Laravel middleware. The UI and Security inventory state these limits explicitly. No client-side denial logger was added.
+
+No schema or hosted configuration was changed. The audit writer's live delivery remains unverified. Per user request, tests were not run; source/runtime behavior remains unverified.
