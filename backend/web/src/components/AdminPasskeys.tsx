@@ -56,8 +56,9 @@ function parseWebAuthnFactors(value: unknown): WebAuthnFactor[] {
     if (!("id" in candidate) || typeof candidate.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id)) {
       throw new Error("The authenticator inventory contains an invalid passkey identifier.");
     }
-    if (seenIds.has(candidate.id)) throw new Error("The authenticator inventory contains duplicate passkey identifiers.");
-    seenIds.add(candidate.id);
+    const normalizedId = candidate.id.toLowerCase();
+    if (seenIds.has(normalizedId)) throw new Error("The authenticator inventory contains duplicate passkey identifiers.");
+    seenIds.add(normalizedId);
     if (!("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
       throw new Error("The authenticator inventory contains an invalid passkey status.");
     }
