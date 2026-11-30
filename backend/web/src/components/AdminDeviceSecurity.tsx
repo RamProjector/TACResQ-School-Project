@@ -69,6 +69,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const historyMoreRequestRef = useRef(false);
   const revokeRequestInFlightRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
+  const securityEventsCursorRef = useRef<{ offset: number; last: AdminDeviceSecurityEvent | null } | null>(null);
   const revokeDialogRef = useRef<HTMLElement | null>(null);
   const revokeTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -179,7 +180,10 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       const page = await getAdminDeviceSecurityEvents(null, 25, securityEventsOffset);
       if (requestId !== securityEventsRequestRef.current) return;
       if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The security event count is inconsistent.");
-      assertNewestFirst(page.events);
+      const previousPage = securityEventsCursorRef.current;
+      const previousLast = offset > 0 && previousPage?.offset === offset - 25 ? previousPage.last ?? undefined : undefined;
+      assertNewestFirst(page.events, previousLast);
+      securityEventsCursorRef.current = { offset, last: page.events[page.events.length - 1] ?? previousLast ?? null };
       setSecurityEvents(page.events);
       setSecurityEventsTotal(page.total_count);
       setSecurityEventsObservedAt(page.observed_at);
@@ -188,6 +192,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       setSecurityEvents([]);
       setSecurityEventsTotal(0);
       setSecurityEventsObservedAt(null);
+      securityEventsCursorRef.current = null;
       setSecurityEventsError("Security events could not be loaded. Check your access and connection, then retry.");
     } finally {
       if (requestId === securityEventsRequestRef.current) setSecurityEventsLoading(false);
