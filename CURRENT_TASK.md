@@ -3541,3 +3541,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Admin login MFA preparation now parses the complete factor inventory before any early return for an already-AAL2 session. The gate enters the portal only when the session reports TOTP authentication and the validated inventory still contains at least one verified TOTP factor.
 - If the session claims AAL2/TOTP but the factor inventory is malformed or contains no verified TOTP factor, the gate fails closed or follows the existing verified-factor/enrollment path rather than accepting the session solely from its assurance claim.
 - No sign-in, challenge, enrollment, or cancellation provider behavior changed. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Enforce the MFA factor cap across factor types
+
+- Admin backup-authenticator enrollment now checks the size of the freshly validated complete Supabase factor inventory, not just the TOTP subset. Existing WebAuthn and other factor types therefore count toward the account-wide factor limit before a new TOTP factor is created.
+- The current page snapshot remains only an early UI guard; the authoritative cap decision is made from the fresh provider inventory immediately before enrollment. No existing factors are removed and no hosted Auth state changed. No tests/builds/lint/CI were run.
