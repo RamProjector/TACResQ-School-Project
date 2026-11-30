@@ -66,7 +66,15 @@ export default function AdminAttachmentInventory() {
   const bucket = inventory?.bucket;
   const objects = inventory?.objects;
   const reservations = inventory?.reservations;
+  const policyChecks = inventory?.policy_checks;
   const messageIssues = inventory?.messages.messages_with_missing_object_count ?? 0;
+  const policyWarnings = policyChecks
+    ? Number(!policyChecks.expected_insert_policy_matches)
+      + Number(!policyChecks.expected_select_policy_matches)
+      + policyChecks.unexpected_permissive_client_policy_count
+      + policyChecks.unexpected_bucket_count
+      + Number(!policyChecks.bucket_configuration_matches_contract)
+    : 0;
   const integrityWarnings = objects
     ? objects.path_owner_mismatch_count
       + objects.message_metadata_mismatch_count
@@ -76,6 +84,7 @@ export default function AdminAttachmentInventory() {
       + objects.over_limit_size_count
       + objects.unsupported_mime_type_count
       + messageIssues
+      + policyWarnings
     : 0;
   const reservationWarnings = reservations
     ? reservations.expired_unconsumed_reservation_count
@@ -130,6 +139,9 @@ export default function AdminAttachmentInventory() {
           </div>
 
           <div className="admin-attachment-live__details">
+            <div><span>Storage policy contract</span><strong>{policyChecks && policyChecks.expected_insert_policy_matches && policyChecks.expected_select_policy_matches && policyChecks.unexpected_permissive_client_policy_count === 0 && policyChecks.unexpected_bucket_count === 0 && policyChecks.bucket_configuration_matches_contract ? "Matches reviewed contract" : "Review required"}</strong></div>
+            <div><span>Unexpected client policies</span><strong>{formatCount(policyChecks?.unexpected_permissive_client_policy_count ?? 0)}</strong></div>
+            <div><span>Additional Storage buckets</span><strong>{formatCount(policyChecks?.unexpected_bucket_count ?? 0)}</strong></div>
             <div><span>Configured maximum</span><strong>{bucket.configured_max_bytes === null ? "Unavailable" : formatBytes(String(bucket.configured_max_bytes))}</strong></div>
             <div><span>Allowed MIME types</span><strong>{bucket.allowed_mime_types?.join(", ") || "Unavailable"}</strong></div>
             <div><span>Versioning</span><strong>{bucket.versioning_status || "Not reported"}</strong></div>
