@@ -2845,3 +2845,10 @@ Release-signature verification was skipped because signing credentials were not 
 - The existing request-generation guard still ensures only the latest response can update the view and that post-unmount responses are ignored.
 - Added source-contract assertions for clearing the inventory and pending removal state before the request and on failure.
 - This is fail-closed UI behavior only. It does not change Supabase Auth factor state, TOTP/WebAuthn policy, hosted settings, database schema, secrets, or deployments. Exact-head CI and the Admin browser suite must validate the change.
+
+## 2026-11-30 — WebAuthn action serialization
+
+- Follow-up review found that the WebAuthn registration, step-up, and factor-removal handlers relied on React state (registering / busyId) to prevent duplicate actions. Those updates are asynchronous, leaving a short interval where rapid repeated activation could enter the same security operation twice.
+- Added a shared synchronous in-flight ref. Registration, step-up authentication, and factor removal acquire it before awaiting provider operations and release it in finally; the removal prompt also refuses to open while another factor action is active.
+- Added source-contract assertions for acquisition/release and all three action paths.
+- This prevents duplicate client-side ceremonies but does not replace server-side MFA/WebAuthn checks or make experimental hosted WebAuthn available. Exact-head CI and browser tests remain required. No Auth factor, hosted setting, database, secret, or deployment was changed.
