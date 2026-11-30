@@ -111,6 +111,10 @@ export default function AdminRecoveryEvidence() {
     if (cleanNote.length > 500) {
       setError("The operator note must be 500 characters or fewer.");
       return;
+    } 
+    if (/https?:\/\//i.test(cleanReference) || /https?:\/\//i.test(cleanNote)) {
+      setError("Do not store URLs or signed links here. Use an approved non-secret evidence reference.");
+      return;
     }
     if (cleanHash && !/^[0-9a-f]{64}$/.test(cleanHash)) {
       setError("The SHA-256 value must contain exactly 64 hexadecimal characters.");
