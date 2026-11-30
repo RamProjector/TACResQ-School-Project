@@ -2815,3 +2815,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Replaced raw exception rendering with a stable, actionable access/connection/retry message. Request-generation handling remains unchanged, and the UI still distinguishes an error from a verified empty result.
 - Added a source-contract assertion that the safe message is present and raw exception-message rendering is absent.
 - This is UI error-surface hardening only; no RPC, migration, session validity semantics, or production configuration changed. Exact-head CI is pending.
+
+
+## 2026-11-30 — Admin Auth session pagination serialization
+
+- Added a synchronous in-flight guard to the read-only Auth session inventory. Rapid Next/Previous clicks can no longer enqueue duplicate cursor requests during the render interval before React updates `loading`.
+- The guard is released only by the current request generation; collapsing the inventory invalidates the outstanding request and releases the guard so reopening can start cleanly.
+- Added source-contract assertions for the lock, navigation guards, and collapse reset. No session records are modified and no revocation action is introduced.
+- Together with the safe error-message change above, this is frontend hardening only. Exact-head CI remains pending; no hosted configuration or database changes were made.
