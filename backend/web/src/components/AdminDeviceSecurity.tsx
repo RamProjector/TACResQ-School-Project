@@ -279,7 +279,11 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       setHistoryHasMore(nextOffset < page.total_count);
     } catch {
       if (requestId !== historyRequestRef.current) return;
-      setHistoryMoreError("Older verification events could not be loaded. Retry to continue.");
+      // A failed or inconsistent offset page is not safe to retry at the same
+      // cursor indefinitely. Reopen the device history to obtain a fresh first
+      // page and cursor after the source has settled.
+      setHistoryHasMore(false);
+      setHistoryMoreError("Older verification events could not be loaded safely. Close and reopen this device history to refresh its paging position.");
     } finally {
       if (requestId === historyRequestRef.current) {
         historyMoreRequestRef.current = false;
