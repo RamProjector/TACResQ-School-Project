@@ -491,4 +491,5 @@ for token in (
     "event.auth_session_id,",
 ):
     assert token in client, f"missing device alert session-correlation UI: {token}"
+assert client.count("onFindRelated(event.auth_session_id!)") >= 2, "global and per-device history must both link to Auth-session activity"
 
