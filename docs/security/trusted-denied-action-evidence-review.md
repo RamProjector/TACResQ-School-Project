@@ -100,3 +100,8 @@ A read-only inspection of the connected TACResQ Supabase project was performed b
 **Next safe action:** inspect Render's application logs for the existing audit-writer's missing-secret / failed-write warnings without exposing environment-variable values. If the writer is unavailable, resolve the operational configuration through the approved deployment process; do not broaden database grants, create a browser-side denial logger, or make emergency paths depend on telemetry. Revisit managed-log ingestion only after a supported actor/request correlation path, strict event allowlist, bounded retention, and privacy-safe projection are proven.
 
 **Safety:** This was a read-only inspection. No Supabase schema, data, Auth setting, migration ledger, secret, Render configuration, or deployment was changed.
+
+
+### Render audit-writer log check — 2026-11-30
+
+A read-only query of the TACResQ Render web-service application logs for 2026-11-29 01:45 UTC through 2026-11-30 01:53 UTC returned no entries matching the text `audit` and no application records labelled warning or error. The visible application stream in that window was primarily PHP development-server connection lifecycle messages. This does not prove the Supabase secret is configured: Render service metadata does not expose environment-variable presence or values, and the absence of an audit warning may also mean the logger was not invoked. No environment variables or secret values were read. The next diagnostic must verify secret-key presence through an approved boolean-only configuration check or a controlled synthetic server-side audit write, without returning the secret to the operator or changing production configuration implicitly.
