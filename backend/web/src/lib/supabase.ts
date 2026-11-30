@@ -490,6 +490,7 @@ export async function getAdminRecoveryEvidencePage(
     throw new Error("The recovery evidence service returned an invalid page.");
   }
   const eventIds = new Set<number>();
+  let previousEvent: AdminRecoveryEvidence | null = null;
   for (const event of page.events) {
     if (!event || !Number.isSafeInteger(event.id) || event.id < 1 || eventIds.has(event.id)
       || !["backup_created", "checksum_verified", "restore_drill_passed", "restore_drill_failed", "recovery_configuration_reviewed"].includes(event.evidence_type)
@@ -508,7 +509,25 @@ export async function getAdminRecoveryEvidencePage(
       || Date.parse(event.created_at) > Date.parse(page.observed_at) + 5 * 60_000) {
       throw new Error("The recovery evidence service returned an invalid event.");
     }
+    const observedTime = Date.parse(event.observed_at);
+    const createdTime = Date.parse(event.created_at);
+    if (previousEvent) {
+      const previousCreatedTime = Date.parse(previousEvent.created_at);
+      // The RPC promises newest-first ordering with ID as a deterministic
+      // tie-breaker. Reject reordered/duplicated pages rather than silently
+      // presenting a misleading evidence timeline.
+      if (createdTime > previousCreatedTime
+        || (createdTime === previousCreatedTime && event.id >= previousEvent.id)) {
+        throw new Error("The recovery evidence service returned an incorrectly ordered history page.");
+      }
+    }
+    if (event.note.trim() !== event.note || event.actor_name.trim() !== event.actor_name
+      || observedTime < Date.parse("2000-01-01T00:00:00Z")
+      || createdTime < Date.parse("2000-01-01T00:00:00Z")) {
+      throw new Error("The recovery evidence service returned an invalid event.");
+    }
     eventIds.add(event.id);
+    previousEvent = event;
   }
   return page;
 }
