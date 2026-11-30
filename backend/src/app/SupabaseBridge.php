@@ -194,8 +194,13 @@ final class SupabaseBridge
             return null;
         }
 
-        $value = trim(preg_replace('/[\\x00-\\x1F\\x7F]/', '', $value) ?? '');
-        return $value === '' ? null : mb_substr($value, 0, 255);
+        // Provider response headers are still untrusted input. Reject malformed
+        // values rather than stripping bytes (which could transform an injected
+        // value into a different, apparently valid audit identifier).
+        $value = trim($value);
+        return preg_match('/\\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\z/D', $value) === 1
+            ? $value
+            : null;
     }
 
     /**
