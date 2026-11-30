@@ -412,3 +412,14 @@ assert "->assertTooManyRequests()" in feature
 
 assert "test_missing_local_admin_step_up_fields_are_counted_as_failures" in feature
 assert "per-account-and-client-IP five-attempt/900-second throttle" in (ROOT / "docs/security/legacy-sanctum-account-lifecycle-boundary.md").read_text()
+
+# Capture the verified local actor before any operation that revokes the
+# current Sanctum credential; audit attribution must not re-resolve a dead token.
+logout_routes = routes[routes.index("Route::post('/logout'"):routes.index("Route::get('/me'")]
+logout = logout_routes[logout_routes.index("Route::post('/logout'"):logout_routes.index("Route::post('/logout-all'")]
+logout_all = logout_routes[logout_routes.index("Route::post('/logout-all'"):logout_routes.index("Route::post('/change-password'")]
+password_change = logout_routes[logout_routes.index("Route::post('/change-password'"):]
+assert logout.index("$actorLocalUserId =") < logout.index("currentAccessToken()?->delete()") < logout.index("'auth.logout', 'success'")
+assert logout_all.index("$actorLocalUserId =") < logout_all.index("tokens()->delete()") < logout_all.index("'auth.logout_all', 'success'")
+assert password_change.index("$actorLocalUserId =") < password_change.index("$user->tokens()->delete()") < password_change.index("'auth.change_password', 'success'")
+assert "auth.change_password', 'success', 200, $startedAt, $actorLocalUserId" in password_change
