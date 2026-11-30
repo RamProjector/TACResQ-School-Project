@@ -2872,3 +2872,10 @@ Release-signature verification was skipped because signing credentials were not 
 - Expanded the Laravel Admin reauthentication feature contract to assert that successful, malformed, invalid-TOTP, and rate-limited step-up events carry the authenticated local Admin ID in `actor_local_user_id` while keeping Supabase Auth UUID and session fields null.
 - This verifies the logger's existing request-authenticated local actor extraction for the step-up middleware; no client-supplied identity is accepted and no new identity mapping is introduced.
 - No runtime behavior, schema, hosted configuration, production data, or deployment changed.
+
+## 2026-11-30 — Admin device revocation request serialization
+
+- Review found that the device-revocation confirmation handler relied on React's `busyId` state to prevent repeated activation. Because state updates are asynchronous, rapid clicks could enter the same privileged RPC more than once before the disabled state rendered.
+- Added a synchronous `useRef` lock acquired before the revocation RPC and released in `finally` for both success and failure paths. Existing reason validation, server-side authorization, audit reason, and explicit session-termination limitation are unchanged.
+- Added a source-contract assertion that the lock is acquired before the RPC and always released after the attempt.
+- This prevents duplicate client requests; it does not replace database-side authorization or make the RPC idempotent. Exact-head CI remains the validation gate. No production database, hosted settings, secrets, or deployment changed.
