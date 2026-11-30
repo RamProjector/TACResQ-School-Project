@@ -50,6 +50,7 @@ export default function AdminDeviceSecurity() {
   // response from replacing a newer filter/search result or another device's history.
   const inventoryRequestRef = useRef(0);
   const historyRequestRef = useRef(0);
+  const historyMoreRequestRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -154,7 +155,8 @@ export default function AdminDeviceSecurity() {
   }
 
   async function loadOlderHistory() {
-    if (!historyDevice || historyLoadingMore || historyEvents.length >= historyTotal) return;
+    if (!historyDevice || historyMoreRequestRef.current || historyLoadingMore || historyEvents.length >= historyTotal) return;
+    historyMoreRequestRef.current = true;
     const requestId = historyRequestRef.current;
     const deviceId = historyDevice.device_id;
     const currentLength = historyEvents.length;
@@ -169,7 +171,10 @@ export default function AdminDeviceSecurity() {
       if (requestId !== historyRequestRef.current) return;
       setHistoryMoreError("Older verification events could not be loaded. Retry to continue.");
     } finally {
-      if (requestId === historyRequestRef.current) setHistoryLoadingMore(false);
+      if (requestId === historyRequestRef.current) {
+        historyMoreRequestRef.current = false;
+        setHistoryLoadingMore(false);
+      }
     }
   }
 
@@ -193,6 +198,7 @@ export default function AdminDeviceSecurity() {
 
   function closeHistory() {
     historyRequestRef.current += 1;
+    historyMoreRequestRef.current = false;
     setHistoryDevice(null);
     setHistoryEvents([]);
     setHistoryTotal(0);
