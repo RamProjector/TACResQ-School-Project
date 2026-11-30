@@ -399,3 +399,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The live inventory, upload-event, and deletion-event readers now share a refresh generation guard. Only the newest refresh may publish results; unmount invalidates pending responses so stale asynchronous work cannot overwrite newer state.
 - Each data source continues to fail independently. Provider/PostgREST exception messages are not rendered to the Admin UI; the operator receives a generic access/connection retry instruction instead.
 - This is frontend race and error-disclosure hardening, not additional telemetry coverage or proof of attachment integrity. No tests/builds/lint/CI were run.
+
+
+## Section 121 — Recovery evidence backend error privacy
+
+- The recovery evidence register now returns generic access/connection guidance for unexpected read/write failures rather than rendering raw Supabase/PostgREST exception messages.
+- Client-side validation errors remain specific, so operators can correct invalid evidence references, hashes, notes, and timestamps without seeing backend internals.
+- This is UI error-disclosure hardening only; it does not change the append-only evidence RPC or provider-verification limitations. No tests/builds/lint/CI were run.
