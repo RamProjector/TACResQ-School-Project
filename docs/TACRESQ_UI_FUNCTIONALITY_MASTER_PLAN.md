@@ -588,3 +588,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Admin login MFA, Security Status, and passkey management validate every factor record returned by Supabase, rather than validating only the currently displayed factor type. Each record must include a non-empty factor type, valid UUID, supported verified/unverified status, and correctly typed optional friendly name; UUID uniqueness is checked across factor types using lowercase canonical identity.
 - Existing TOTP- and WebAuthn-specific field validation remains in place after the common inventory-envelope checks. Malformed non-target factor records now fail closed instead of being silently skipped while the remaining inventory is presented as complete.
 - No Auth provider settings/factors changed. No tests/builds/lint/CI were run.
+
+
+## Section 149 — Synchronize PR #370 with main and restore mergeability
+
+- PR #370 was one commit behind `main`. The only missing main-branch change was `backend/web/src/components/AdminRecoveryEvidence.css`; the exact tracked file was added to the feature branch in a two-parent merge commit. Existing feature history was preserved and no force-push was used.
+- The branch now has zero commits behind `main`. GitHub's PR API reports `mergeable: true`; its separate `mergeable_state: unstable` remains a check/review gate and is not interpreted as merge approval.
+- PR remains open and unmerged. No checks were run, no production changes were made, and no merge was attempted.
