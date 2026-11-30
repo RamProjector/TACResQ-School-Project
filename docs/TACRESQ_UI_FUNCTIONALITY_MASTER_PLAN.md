@@ -482,3 +482,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The Admin passkey-removal flow now checks the current Supabase Auth factor inventory before the fresh TOTP challenge and re-reads it after the challenge succeeds.
 - The selected ID must still resolve to a WebAuthn factor at both points. A factor removed or changed in another session causes the operation to stop and request a refresh instead of using a stale UI factor ID.
 - Fresh TOTP proof remains mandatory. The operation only unenrolls the revalidated WebAuthn factor and never targets a TOTP factor. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 133 — Validate WebAuthn factor inventory payloads
+
+- The Admin passkey inventory reader now validates Supabase Auth factor data before presenting WebAuthn factors as actionable controls.
+- It requires an array, UUID identifiers, unique factor IDs, verified/unverified status values, parseable creation/update/challenge timestamps, and correctly typed optional names. Invalid or ambiguous inventory fails closed through the existing generic load-error state.
+- Removal still re-reads inventory around its fresh TOTP challenge. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
