@@ -3348,3 +3348,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added a monotonically increasing request generation to the Attachment safeguards refresh. If operators trigger overlapping refreshes, only the newest completed request may update the inventory, upload telemetry, deletion telemetry, and loading states; unmount invalidates in-flight results.
 - Replaced raw PostgREST/provider exception text in upload/deletion/inventory error surfaces with actionable generic messages, preventing schema/provider internals from being reflected into the privileged UI.
 - The three readers remain independently loaded through `Promise.allSettled`; one source failure does not hide successful results from the others. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Recovery evidence RPC error disclosure hardening
+
+- Sanitized the recovery evidence reader and writer failure messages. Supabase/PostgREST exception text is no longer reflected into the Admin UI, avoiding disclosure of internal schema/provider details through the evidence register.
+- Kept operator-correctable validation messages specific and actionable; only unexpected backend failures use the generic Admin access/connection message.
+- No database behavior, evidence semantics, or production configuration changed. No tests/builds/lint/CI were run.
