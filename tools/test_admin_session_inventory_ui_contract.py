@@ -99,3 +99,8 @@ assert "REVOKE ALL ON FUNCTION public.api_admin_list_auth_sessions_page" in migr
 assert "GRANT EXECUTE ON FUNCTION public.api_admin_list_auth_sessions_page" in migration
 
 print("PASS: Admin account session inventory is integrated, read-only, paginated, and privacy-limited.")
+
+# Provider exceptions are not reflected into the Admin UI: keep the retry
+# guidance stable and avoid leaking raw PostgREST/Auth internals.
+assert 'setError("Authentication session records could not be retrieved. Check your access and connection, then retry.");' in component
+assert "setError(cause instanceof Error ? cause.message" not in component
