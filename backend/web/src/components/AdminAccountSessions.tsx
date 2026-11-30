@@ -113,14 +113,27 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
           <h4 id={"admin-account-sessions-title-" + profileId}>Authentication sessions</h4>
           <p>Read-only Supabase Auth session records for {accountName}. This is separate from Laravel Sanctum sessions.</p>
         </div>
-        <button
-          className="admin-account-details"
-          type="button"
-          aria-expanded={expanded}
-          onClick={toggleInventory}
-        >
-          {expanded ? "Hide sessions" : "View sessions"}
-        </button>
+        <div className="admin-account-sessions__heading-actions">
+          {expanded && (
+            <button
+              className="admin-account-details"
+              type="button"
+              onClick={() => { void loadPage(cursors[pageIndex] ?? null); }}
+              disabled={loading}
+              aria-label={"Refresh authentication sessions for " + accountName}
+            >
+              <RefreshCw size={14} className={loading ? "admin-spin" : ""} /> Refresh
+            </button>
+          )}
+          <button
+            className="admin-account-details"
+            type="button"
+            aria-expanded={expanded}
+            onClick={toggleInventory}
+          >
+            {expanded ? "Hide sessions" : "View sessions"}
+          </button>
+        </div>
       </div>
 
       {expanded && (
