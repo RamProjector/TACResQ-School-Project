@@ -6,6 +6,7 @@ migration = (ROOT / "supabase/migrations/20261122120710_admin_investigation_even
 action_migration = (ROOT / "supabase/migrations/20261123045611_20261122230000_app_action_audit_coverage.sql").read_text()
 operation_migration = (ROOT / "supabase/migrations/20261127030000_admin_investigation_api_operation_correlation.sql").read_text()
 operation_session_migration = (ROOT / "supabase/migrations/20261127050000_add_auth_session_ids_to_audit_events.sql").read_text()
+local_actor_migration = (ROOT / "supabase/migrations/20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql").read_text()
 event_session_migration = (ROOT / "supabase/migrations/20261127060000_admin_event_session_context.sql").read_text()
 session_feed_migration = (ROOT / "supabase/migrations/20261127070000_admin_session_activity_feed.sql").read_text()
 trace_migration = (ROOT / "supabase/migrations/20261127080000_admin_trace_context_correlation.sql").read_text()
@@ -95,6 +96,19 @@ for marker in (
 ):
     assert marker in operation_session_migration, f"Missing API session correlation migration contract: {marker}"
 assert "REFERENCES auth.sessions" not in operation_session_migration
+
+# Local Laravel/Sanctum numeric identities remain distinct from Supabase
+# profile/Auth identities and are exposed only through the protected feed.
+for marker in (
+    "'actor_local_user_id', o.actor_local_user_id",
+    "WHEN o.actor_local_user_id IS NOT NULL THEN 'Laravel local account #'",
+    "ON actor.auth_user_id = o.actor_auth_user_id",
+    "PERFORM private.tacresq_require_admin_mfa()",
+    "REVOKE ALL ON FUNCTION public.api_admin_list_investigation_events",
+    "GRANT EXECUTE ON FUNCTION public.api_admin_list_investigation_events",
+):
+    assert marker in local_actor_migration, f"Missing local Laravel actor feed contract: {marker}"
+assert "actor_local_user_id = o.actor_auth_user_id" not in local_actor_migration
 
 # Trusted event-table writers stamp signed Auth session claims without an FK
 # to the live Auth session table.
