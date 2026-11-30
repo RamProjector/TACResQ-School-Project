@@ -178,3 +178,8 @@ The recovery evidence form and its database recording RPC now reject HTTP(S) URL
 ## 87. Recovery evidence response integrity
 
 The Admin recovery-evidence client rejects malformed or internally inconsistent history before rendering it. Validation covers duplicate record IDs, strict event/provider allowlists, bounded printable non-URL references, bounded notes without HTTP(S) links, SHA-256 format and checksum-required semantics, actor-label bounds, valid observation/creation timestamps, and observation/creation times that do not exceed the server page observation by more than five minutes. This is client-side response validation in addition to the staged database constraints and protected RPC; it does not independently verify provider backups, artifact bytes, or restore success. No existing evidence is rewritten. Implementation commit: `db53567d60612f4ce36781e3f4d401d30884650e`.
+
+
+## 88. Recovery evidence timeline ordering
+
+The recovery-evidence client now enforces the protected reader's documented newest-first ordering, using descending creation timestamp and descending record ID as the deterministic tie-breaker. It rejects pages that arrive out of order rather than rendering a misleading audit timeline. It also rejects non-trimmed notes/actor labels and pre-2000 observation or creation timestamps. This validates response consistency only; it does not make offset pagination a tamper-proof archive or verify provider artifacts. Implementation commit: `90d9f474c6afd0547f737a2839e11e3ee5db41e5`.
