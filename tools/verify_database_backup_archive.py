@@ -58,13 +58,13 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
                 source = bundle.extractfile(member)
                 if source is None:
                     raise ValueError(f"could not read archive member: {member.name}")
+                extracted.append(target)
                 with source, target.open("xb") as output:
                     shutil.copyfileobj(source, output, length=1024 * 1024)
                     output.flush()
                 if target.stat().st_size != member.size:
                     raise ValueError(f"archive member size mismatch: {member.name}")
                 target.chmod(stat.S_IRUSR | stat.S_IWUSR)
-                extracted.append(target)
 
         ok, errors = verify_manifest(
             destination_resolved,
