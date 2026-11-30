@@ -84,7 +84,7 @@ Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Su
     if ($live && $auditSinkConfigured) {
         $auditSinkStatus = $probe(
             static fn () => Http::acceptJson()
-                ->withHeaders(\\App\\SupabaseServerHeaders::forSecretKey($serverSecret))
+                ->withHeaders(\App\SupabaseServerHeaders::forSecretKey($serverSecret))
                 ->connectTimeout(2)
                 ->timeout(5)
                 ->get($supabaseUrl.'/rest/v1/api_operation_logs?select=id&limit=0'),
