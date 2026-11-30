@@ -115,6 +115,33 @@ class ApiOperationAuditLoggerTest extends TestCase
         }
     }
 
+    public function test_missing_audit_url_emits_a_sanitized_diagnostic_without_attempting_a_write(): void
+    {
+        $warningGuard = new \\ReflectionProperty(ApiOperationAuditLogger::class, 'missingConfigurationWarningLogged');
+        $warningGuard->setValue(null, false);
+
+        Log::spy();
+        config([
+            'tacru.supabase_url' => '',
+            'tacru.supabase_secret_key' => 'synthetic-server-secret',
+        ]);
+        Http::preventStrayRequests();
+
+        try {
+            app(ApiOperationAuditLogger::class)->record('supabase', 'rpc.api_me', 'success', 200, 1);
+
+            Log::shouldHaveReceived('warning')
+                ->once()
+                ->with('TACResQ API operation audit sink is not configured', [
+                    'supabase_url_configured' => false,
+                    'server_key_configured' => true,
+                ]);
+            Http::assertNothingSent();
+        } finally {
+            $warningGuard->setValue(null, false);
+        }
+    }
+
     public function test_audit_sink_failure_does_not_throw_or_expose_provider_response(): void
     {
         config([
