@@ -2740,3 +2740,12 @@ Release-signature verification was skipped because signing credentials were not 
 - **Safety:** all Supabase queries were read-only. No database writes, migration applications, Auth setting changes, secrets, Render configuration, or deployments were performed.
 - **Next action:** inspect Render application logs for audit-writer configuration/transport warnings without reading or exposing environment-variable values. Determine whether the server-only audit sink is configured and whether writes are being skipped or failing. Only then plan the safe operational correction; keep SOS/dispatch fail-open and do not add client-reported denial logging.
 - **Validation:** the seven successful workflow groups above validate source head 4daaf996, not the new documentation commit. Recheck CI on the latest branch head before reporting the documentation checkpoint as validated.
+
+
+## 2026-11-30 — Render audit-writer log check
+
+- Queried TACResQ Render application logs read-only for 2026-11-29 01:45 UTC through 2026-11-30 01:53 UTC. No log entries matched the text `audit`; no application records were labelled warning or error. The visible stream was mainly PHP development-server connection lifecycle messages.
+- This does not establish whether the server-only Supabase secret is configured: Render service metadata does not expose environment-variable presence/value, and the absence of warnings may also mean the logger was not invoked. No environment-variable values or secrets were read.
+- Updated docs/security/trusted-denied-action-evidence-review.md with this evidence. Commit: ac0e0fa6c30dbb573339d86242d21a62d52ef5cf.
+- No production configuration or deployment was changed. Next safe step is a boolean-only configuration check or controlled synthetic server-side audit write, subject to an explicitly approved operational path; do not expose secret values or alter the service configuration implicitly.
+- CI validation is pending for the documentation commits after source head 4daaf996.
