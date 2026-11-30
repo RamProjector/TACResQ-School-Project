@@ -3298,3 +3298,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The workflow requires GitHub Actions secrets `SUPABASE_DB_URL`, `BACKUP_AGE_RECIPIENT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and variables `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_REGION` (optional `S3_PREFIX`). These are not configured by this repository edit. The first successful workflow run has not occurred; do not claim active backups yet.
 - Supabase CLI excludes managed `auth`, `storage`, and extension schemas. This job covers user-managed PostgreSQL schema, rows, and custom roles only; it does not export Auth identities/MFA, Storage metadata/object bytes, Render files, or attachments.
 - The job never deletes old objects. Destination retention/lifecycle remains an owner-controlled bucket setting. No backup was run and no secrets were read or configured. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — PostgreSQL backup runner hardening
+
+- Tightened `tools/backup_supabase_postgres.sh`: the runner now preflights Docker (required by the Supabase CLI's containerized `db dump`), requires the TACResQ Session pooler URL to explicitly use TLS (`sslmode=require`, `verify-ca`, or `verify-full`), and rejects an empty encrypted archive before upload.
+- Updated the database-only runbook with the Docker and TLS prerequisites.
+- Supabase's current CLI documentation confirms `db dump --remote=<connection URL>`, schema/data/role exports, and Docker-backed pg_dump behavior. See [CLI reference](https://supabase.com/docs/reference/cli/global-flags) and [backup/restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
+- Still staged/setup-required: GitHub Actions secrets and S3-compatible destination variables are not configured, no workflow execution or restore drill has occurred. No production database was touched. No tests/builds/lint/CI were run.
