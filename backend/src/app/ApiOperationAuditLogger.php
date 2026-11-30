@@ -60,10 +60,20 @@ final class ApiOperationAuditLogger
             $authSessionId = null;
         }
 
+        // The Laravel API uses local users/Sanctum, not Supabase Auth. Preserve
+        // its verified numeric actor identity in its own column; never cast it
+        // into a Supabase UUID or infer a Supabase session from a token row.
+        $authenticatedUserId = request()->user()?->getAuthIdentifier();
+        $actorLocalUserId = filter_var($authenticatedUserId, FILTER_VALIDATE_INT);
+        if ($actorLocalUserId === false || $actorLocalUserId < 1) {
+            $actorLocalUserId = null;
+        }
+
         $payload = [
             'correlation_id' => $correlationId,
             'actor_auth_user_id' => $actorAuthUserId,
             'auth_session_id' => $authSessionId,
+            'actor_local_user_id' => $actorLocalUserId,
             'provider' => $provider,
             'operation' => $operation,
             'source' => 'render_api',
