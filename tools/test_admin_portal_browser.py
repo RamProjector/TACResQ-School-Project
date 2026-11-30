@@ -655,12 +655,27 @@ def run_browser_tests(browser: Browser) -> list[str]:
 
     # Exercise the protected Admin revocation flow with a reason and a
     # server-confirmed response before testing stale-snapshot failure handling.
-    device_panel.get_by_role("button", name="Revoke device registration").click()
+    revoke_trigger = device_panel.get_by_role("button", name="Revoke device registration")
+    revoke_trigger.click()
+    revoke_dialog = device_panel.get_by_role("dialog")
+    expect(revoke_dialog.locator(":focus")).to_have_count(1)
+    # Escape closes a pending confirmation and restores focus to its trigger.
+    revoke_dialog.press("Escape")
+    expect(device_panel.get_by_role("dialog")).to_have_count(0)
+    expect(revoke_trigger).to_be_focused()
+
+    revoke_trigger.click()
     revoke_dialog = device_panel.get_by_role("dialog")
     confirm_revoke = revoke_dialog.get_by_role("button", name="Confirm revocation")
     expect(confirm_revoke).to_be_disabled()
     revoke_dialog.get_by_label("Reason (10–500 characters)").fill("Approved device ownership recovery")
     expect(confirm_revoke).to_be_enabled()
+    # Tab navigation wraps at both ends of the modal's focusable controls.
+    revoke_dialog.press("Shift+Tab")
+    revoke_dialog.press("Shift+Tab")
+    expect(confirm_revoke).to_be_focused()
+    revoke_dialog.press("Tab")
+    expect(revoke_dialog.get_by_role("button", name="Close")).to_be_focused()
     confirm_revoke.click()
     expect(device_panel.get_by_text(
         "Device registration revoked and associated registry bindings marked revoked. Existing Supabase Auth sessions were not terminated."
