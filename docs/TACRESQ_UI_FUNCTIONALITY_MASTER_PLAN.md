@@ -332,3 +332,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The global device-security stream enables its next-page action only after a full 25-row page when the source count indicates additional rows.
 - If a short or empty page conflicts with the reported remaining count, further offset paging is paused and the UI asks the operator to refresh rather than skip records or repeat an unsafe offset.
 - The global stream remains offset-based, not a transactionally frozen snapshot. No production changes. No tests/builds/lint/CI were run.
+
+## Section 111 — Restore-drill evidence quality and actual backup tier
+
+- The Admin recovery evidence register now requires a substantive operator note for both passed and failed restore-drill entries. The note must identify an isolated restore target and the review performed, and must contain at least 40 characters. This is an evidence-quality gate, not provider verification.
+- Live Supabase organization metadata retrieved on 2026-12-01 reports the TACResQ project is currently on the Free plan. Supabase's current [Database Backups documentation](https://supabase.com/docs/guides/platform/backups) states that automatic daily database backups are provided on Pro, Team, and Enterprise plans. Free-plan projects should regularly export using the Supabase CLI and maintain off-site backups.
+- The project does not currently have a confirmed encrypted off-site destination or a configured Supabase Management API access token available to this implementation. Therefore, automatic backup freshness, retention, and restore status cannot truthfully be reported or automated from the current repository integration. Do not infer backup availability from the database being healthy.
+- Supabase database backups do not include Storage object bytes; attachment object protection requires a separate backup process and restore verification.
+- No production changes. No tests/builds/lint/CI were run.
