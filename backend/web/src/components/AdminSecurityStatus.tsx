@@ -254,7 +254,7 @@ export default function AdminSecurityStatus() {
 
   async function removeAuthenticatorFactor(factor: SecurityFactor) {
     if (busy || actionInFlightRef.current) return;
-    if (!/^\\d{6}$/.test(removalCode.trim())) {
+    if (!/^\d{6}$/.test(removalCode.trim())) {
       setActionError("Enter the current six-digit Google Authenticator code to remove this factor.");
       return;
     }
