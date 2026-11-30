@@ -310,6 +310,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                         "reason": "Synthetic repeated proof failures",
                         "source": "device_verifier",
                         "auth_sessions_terminated": False,
+                        "trace_id": "0123456789abcdef0123456789abcdef",
                     }],
                     "total_count": 1,
                     "observed_at": datetime.now().astimezone().isoformat(),
