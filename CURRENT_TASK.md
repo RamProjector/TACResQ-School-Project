@@ -3222,3 +3222,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Explicitly documents that Android Keystore enrollment, hosted deployment, physical-device execution, and complete client-path enforcement remain unverified.
 - Clarifies that device registry revocation does not terminate Supabase Auth sessions or guarantee rejection of already-issued tokens. A recorded device-security event is not proof that access was blocked.
 - Updated master-plan Section 104. No production controls or emergency workflows were changed. No tests/builds/lint/CI were run.
+
+
+## 2026-11-30 — Admin account governance history pagination
+
+- Added bounded “Load older events” pagination to the User Management suspension/reactivation history, using the protected lifecycle RPC's existing limit/offset and exact total count.
+- Appends only unseen event IDs and invalidates stale history requests when a fresh directory load begins. Offset pagination is still not a transactionally frozen snapshot when new lifecycle events arrive concurrently.
+- Expanded the per-account recent-activity merge to fetch ten actor-side and ten target-side candidates before deduplication and selecting the ten newest unique events; this avoids returning fewer than ten when the two result sets overlap.
+- No production changes. No tests, builds, lint, or CI were run, as requested.
