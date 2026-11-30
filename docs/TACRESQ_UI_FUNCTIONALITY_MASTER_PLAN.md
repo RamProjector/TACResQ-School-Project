@@ -198,3 +198,12 @@ The recovery evidence form now rejects ASCII control characters (including DEL) 
 ## 91. Role-change confirmation revalidates account lifecycle state
 
 The User Management role-change confirmation now re-reads the selected account and requires both its role and account status to match the values shown when the confirmation dialog opened. If another administrator suspends/reactivates the account while the role dialog is open, the pending role change is abandoned, the dialog/reason are cleared, and the directory is refreshed for review. This closes a stale-confirmation gap without changing the protected role RPC or allowing role changes to be inferred from stale client state. Implementation commit: `ff9a30bab41db39df2d64dc7158fd472abf9dbe1`. No tests/builds were run; no production state was changed.
+
+
+## 92. Attachment inventory missing-bucket visibility
+
+The read-only incident-chat attachment inventory now returns one aggregate row even when the `incident-chat-attachments` bucket is absent. The new `bucket_exists` field distinguishes a missing bucket from an existing but empty bucket; previously the inner dependency on the bucket CTE suppressed the entire result row and made those two states indistinguishable. The query remains read-only and continues to omit object paths, reservation IDs, signed URLs, message content, and coordinates. Implementation commit: `225f94bdd816b60e7849fe0bfbee88b221d0cea5`. No live Storage inventory was queried and no objects or configuration were changed.
+
+## 93. Recovery evidence operator-note database enforcement
+
+A forward migration adds a `NOT VALID` CHECK constraint rejecting control characters in recovery evidence notes. PostgreSQL enforces the constraint for new and updated rows while preserving historical rows without an unapproved rewrite or backfill. This complements the form validation and ensures writes through the protected RPC or other database paths cannot persist new control-character notes. Existing historical rows are not certified by this constraint until a separately approved validation/backfill. Implementation migration: `20261130220000_admin_recovery_evidence_note_controls.sql`. The migration is staged in PR only and has not been applied to production. No tests/builds were run.
