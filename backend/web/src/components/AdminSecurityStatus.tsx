@@ -65,6 +65,7 @@ export default function AdminSecurityStatus() {
   const [removalCode, setRemovalCode] = useState("");
   const refreshVersion = useRef(0);
   const pendingEnrollmentId = useRef<string | null>(null);
+  const mountedRef = useRef(false);
   // React state updates are asynchronous; lock privileged Auth mutations before
   // a second click can start a duplicate enrollment, verification, or revocation.
   const actionInFlightRef = useRef(false);
@@ -113,8 +114,10 @@ export default function AdminSecurityStatus() {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     void refresh();
     return () => {
+      mountedRef.current = false;
       // Ignore a response from an earlier request after unmount or effect cleanup.
       refreshVersion.current += 1;
     };
@@ -175,6 +178,18 @@ export default function AdminSecurityStatus() {
       });
       if (enrollError) throw enrollError;
       pendingEnrollmentId.current = data.id;
+      // The enrollment request may resolve after navigation has already run
+      // teardown. In that case, immediately cancel the newly-created pending
+      // factor instead of leaving an abandoned enrollment in the account.
+      if (!mountedRef.current) {
+        try {
+          const { error: cleanupError } = await auth.mfa.unenroll({ factorId: data.id });
+          if (!cleanupError) pendingEnrollmentId.current = null;
+        } catch {
+          // Best-effort cleanup; a later factor inventory remains authoritative.
+        }
+        return;
+      }
       setEnrollment({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
       setVerificationCode("");
       setShowEnrollmentSecret(false);
