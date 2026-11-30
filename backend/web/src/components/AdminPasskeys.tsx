@@ -286,6 +286,9 @@ export default function AdminPasskeys() {
       setNotice("WebAuthn factor removed after fresh Google Authenticator verification. Your TOTP factor remains enrolled.");
       await load();
     } catch (cause) {
+      // Never retain a one-time code after a failed removal challenge or
+      // provider response; the operator must enter a fresh code to retry.
+      setTotpCode("");
       setError(cause instanceof Error && (cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
         ? cause.message
         : safeWebAuthnError(cause));
@@ -327,7 +330,7 @@ export default function AdminPasskeys() {
                 <div className="admin-passkeys__remove-confirm">
                   <label htmlFor={`admin-webauthn-totp-${item.id}`}>Google Authenticator code</label>
                   <div className="admin-passkeys__remove-confirm-row">
-                    <input id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" />
+                    <input id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" disabled={busyId === item.id} />
                     <button type="button" className="admin-settings-save" onClick={() => { void confirmRemove(item); }} disabled={busyId === item.id || totpCode.length !== 6}>{busyId === item.id ? "Verifying…" : "Confirm removal"}</button>
                     <button type="button" className="admin-filter-reset" onClick={() => { setPendingRemovalId(null); setTotpCode(""); }} disabled={busyId === item.id}>Cancel</button>
                   </div>
