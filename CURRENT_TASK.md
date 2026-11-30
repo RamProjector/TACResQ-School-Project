@@ -3703,3 +3703,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Follow-up read-only log query for SQLSTATE `42501` and messages containing `permission denied`, `row-level security`, or `not authorized` also returned zero records in the available 24-hour window. This does not establish that no denials occurred because the unified stream exposed only PostgreSQL and PgBouncer sources. Recorded in `docs/security/trusted-denied-action-evidence-review.md`.
 
 - Expanded the real-browser acceptance test beyond checking that correlation buttons render: it now downloads selected-device history and verifies the CSV contains the Auth-session column/value, then activates the global alert's session action and verifies Activity Log opens with the exact session UUID as its search query. Commit: `c9df16e1`.
+
+
+## 2026-12-01 — Tighten device verifier JWT project binding
+
+- Reviewed Supabase's current `auth.getClaims(jwt)` guidance: it verifies the JWT signature against the project's JWKS (or Auth server for symmetric keys), but the server must still validate the claims it relies on. The device verifier previously checked subject, session ID, role, and expiry but did not explicitly bind issuer and audience to this Supabase project.
+- The Edge Function now requires exact `iss === new URL("/auth/v1", SUPABASE_URL)` and an `aud` value containing exactly the authenticated audience (string or supported array form), in addition to its existing subject/session/role/expiry checks.
+- Added a source contract and wired it into CI. Commits: function `ded154c7`; test `c4fb6a8c`; CI `1bd48e0e`.
+- The function remains source-only until the hosted verifier database role/connection secret and Play Integrity service account are configured and deployment is explicitly approved.
