@@ -2952,3 +2952,6 @@ Release-signature verification was skipped because signing credentials were not 
 - Added `20261130120000_admin_device_security_trace_correlation.sql` to both the reviewed pending set and the forward-migration set in `tools/test_migration_history_alignment.py`.
 - This is a repository classification only. It does not assert that the migration is applied to hosted Supabase and does not authorize deployment.
 - Fix committed as `c9f0aaff4b88122690df903deb2840e5a5e0ee0f`. The failed source-check run belongs to the previous PR head; a fresh exact-head run is required.
+
+
+- Follow-up exact-head source checks found a test assertion targeting the Admin React component text instead of the Supabase client file where the response type and runtime validator are declared. Corrected the assertion target to `supabase`; this is a test-only fix, not a production-code change. Commit: `8163d9a6bbe0e56cf529349ded1c7a76a6f30ebf`. Fresh CI is required.
