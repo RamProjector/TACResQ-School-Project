@@ -3067,3 +3067,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Added the same control-character rejection to operator notes, in addition to the existing length and HTTP(S)-URL restrictions.
 - Commit: `89803235e6da07b7c6b10b0dbf01f7da998017d9`.
 - **Testing intentionally not run**, per request. Browser validation and database compatibility remain unverified; no production state changed.
+
+
+## 2026-11-30 — Role-change stale lifecycle guard
+
+- User Management now revalidates both the target account role and account status immediately before a role change.
+- If the target account's lifecycle status changed while the confirmation dialog was open, the pending role mutation is abandoned, its reason is cleared, and the directory is refreshed for explicit review.
+- Commit: `ff9a30bab41db39df2d64dc7158fd472abf9dbe1`.
+- **Testing intentionally not run**, per request. UI and RPC behavior remain unverified; no production state changed.
