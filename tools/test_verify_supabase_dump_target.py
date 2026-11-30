@@ -12,6 +12,18 @@ HELPER = ROOT / "tools/verify_supabase_dump_target.py"
 DATABASE_URL = "postgresql://postgres.kttguamhznoflzagfutr@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
 
 
+class BackupRunnerWiringTests(unittest.TestCase):
+    def test_every_dump_is_remote_and_checked_before_packaging(self):
+        script = (ROOT / "tools/backup_supabase_postgres.sh").read_text(encoding="utf-8")
+        self.assertEqual(script.count('supabase db dump --remote="$SUPABASE_DB_URL"'), 3)
+        for log_name in ("roles.log", "schema.log", "data.log"):
+            self.assertEqual(script.count(f'verify_remote_dump_target "$LOG_DIR/{log_name}"'), 1)
+        self.assertIn('--verify "$WORK_DIR/manifest.json"', script)
+        self.assertLess(script.index('--verify "$WORK_DIR/manifest.json"'), script.index('tar -czf'))
+        self.assertNotIn("supabase db reset", script)
+        self.assertNotIn("supabase db push", script)
+
+
 class RemoteDumpTargetTests(unittest.TestCase):
     def run_check(self, log_text: str | None, url: str = DATABASE_URL) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as directory:
