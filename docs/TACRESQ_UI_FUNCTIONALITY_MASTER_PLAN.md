@@ -269,3 +269,9 @@ This is prospective telemetry: it does not backfill uploads that predate deploym
 
 
 The Storage trigger is deliberately fail-open: if telemetry persistence fails, the attachment insert continues and a sanitized SQLSTATE warning is emitted. Consequently the event stream is best-effort and cannot be treated as complete without monitoring database warnings. This preserves the emergency chat upload path over telemetry completeness. Commit: `6a20b5d823085fb7a88264ef86738096c2ed6f4a`.
+
+## 102. Activity Log integration for Storage uploads
+
+The protected Admin investigation feed now includes `incident_chat_upload_events` as an Operations source, with a dedicated filter label in Activity Log. The source projects only event reference, linked profile identity when available, bucket, metadata size/MIME, and timestamp. It excludes object names/paths, message content, raw Auth UUIDs, and bytes. It is prospective and inherits the Storage trigger's fail-open semantics; a missing event is possible if telemetry persistence fails. It does not provide download/open evidence or byte integrity.
+
+The migration recreates the latest FCM/session/local-actor-aware investigation function and adds the upload source to its allowlist and source union. Staged migration: `20261130235500_admin_investigation_upload_telemetry.sql`. No production migration applied; no tests/builds run.
