@@ -1,3 +1,12 @@
+## 2026-12-01 — Revalidate WebAuthn factor identity around removal challenge
+
+- Hardened passkey removal to re-read Supabase Auth factor inventory before the fresh TOTP challenge and again after it succeeds.
+- The selected factor must still exist as a WebAuthn factor in both reads. If it disappeared or the list changed during verification, the action stops and asks the operator to refresh instead of blindly unenrolling a stale factor ID.
+- The fresh TOTP challenge remains mandatory, and this flow never targets or removes a TOTP factor.
+- No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Clean up backup-factor enrollments that finish after navigation
 
 - Added a mounted-state guard to the Admin MFA status component. If the Supabase TOTP enrollment request resolves after the operator has navigated away, the newly created pending factor is immediately passed to best-effort `unenroll` rather than being stored in an already-unmounted component with no teardown opportunity.
