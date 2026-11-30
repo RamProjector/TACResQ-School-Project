@@ -108,3 +108,19 @@ The repository now contains `tools/backup_supabase_postgres.sh` as a database-on
 CI includes offline tests for the exact explicit remote URL on all three dump commands, project/pooler/TLS validation, manifest-before-archive ordering, remote metadata checks, database-only scope, and shell syntax. These tests do not connect to Supabase or an S3 provider.
 
 **Operational status remains unverified:** no database export, encryption, upload, provider HEAD/download verification, decryption, or restore drill has been run. The runner requires owner-provisioned database, age recipient, and S3 destination configuration. It excludes Supabase-managed Auth and Storage schemas and does not back up Storage object bytes. No production state was changed.
+
+
+### Offline archive verification before any restore
+
+After an authorized operator decrypts the age-encrypted archive with the separately held recovery identity, verify and safely unpack it into a new, private, empty recovery directory:
+
+```bash
+python3 tools/verify_database_backup_archive.py \
+  --archive /secure/offline/tacresq-postgres.tar.gz \
+  --destination /secure/offline/tacresq-recovery-check \
+  --project-ref kttguamhznoflzagfutr
+```
+
+The verifier accepts only `schema.sql`, `data.sql`, `roles.sql`, and `manifest.json`; rejects duplicate, extra, nested, link, device, FIFO, and sparse members; checks available space; writes the directory/files with owner-only permissions; pins the manifest to the TACResQ project; and removes extracted files if integrity validation fails. CI exercises these behaviors with synthetic archives.
+
+This is an offline decryption-result and archive-integrity preflight. It does **not** connect to PostgreSQL, execute SQL, restore Supabase Auth or Storage, or replace a timed isolated restore drill. Do not point it at a production data directory.
