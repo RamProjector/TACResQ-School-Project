@@ -3334,3 +3334,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Rejects nested/absolute paths, path separators, duplicate names, symbolic/hard links, devices, FIFOs, unsupported member types, and empty components. It writes files only into a new or empty recovery directory with restrictive permissions and verifies every SQL component against the embedded SHA-256 manifest before reporting success.
 - Updated `docs/security/postgres-logical-backup-procedure.md` to use the safe verifier instead of direct `tar -x` extraction.
 - This protects the local archive-unpack stage; it does not validate SQL restore semantics or prove a successful isolated database restore. No backup was run. No tests, builds, lint, or CI were run.
+
+
+## 2026-12-01 — Prevent unconfigured scheduled backup failures
+
+- Added an explicit GitHub Actions variable gate: the database backup job runs only when `POSTGRES_BACKUP_ENABLED=true`. Until the off-site destination, credentials, and offline age-key custody are configured, scheduled and manual invocations skip the backup job rather than producing repeated expected failures.
+- Updated the database-only runbook with the activation variable and exact enablement sequence. Setting the variable is an owner-controlled activation step; it does not itself prove a successful backup.
+- No credentials were read or configured, no backup was run, and no production database was touched. No tests/builds/lint/CI were run.
