@@ -3142,3 +3142,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Device-security global and per-device event readers now reject malformed timestamps, duplicate IDs, invalid totals, non-descending event order, and cross-page overlap/reversal. Global pagination retains the prior page boundary so adjacent pages are checked as one continuous newest-first timeline.
 - Commits: `5f18dfb2b7ef83bab94f60e820869ddd0d261cb7`, `e7c11097b68285a215ac65bb6d325e1d90710b18`, `4bc701e6b1b60dda9cbba0e5bd3b9d20f1c8ad45`.
 - **Testing intentionally not run**, per request. TypeScript compilation, SQL compatibility, and browser behavior remain unverified; no production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Device timeline and Auth session pagination corrections
+
+- Corrected the device-security event timeline guard to match the database contract: event IDs are positive integers, not strings. The guard now checks numeric IDs and descending numeric tie-breaks.
+- Corrected the global device-event pagination continuity check to use the security-event offset rather than the unrelated device-inventory offset.
+- Strengthened the Supabase Auth session inventory reader to enforce newest-first ordering across nullable creation timestamps, deterministic descending UUID tie-breaks, and exact agreement between the final row and the server's keyset cursor.
+- Commits: `907737354dcf7cc76db19afac8a8de7905e07688`, `15756053aea17fde748fb5b8f149eaefa69b6ba4`, `eec4648c1dbe4402bafa26a5c2a6e2b7e8026639`.
+- **Testing intentionally not run**, per request. Runtime compatibility, TypeScript compilation, and hosted RPC behavior remain unverified. No production Supabase or Render state was changed.
