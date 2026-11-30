@@ -76,6 +76,7 @@ export default function AdminAttachmentInventory() {
       setInventory(inventoryResult.value);
     } else {
       // Keep provider/PostgREST exception details out of the Admin interface.
+      setError("Live attachment inventory could not be loaded. Check Admin access and retry.");
     }
     if (uploadResult.status === "fulfilled") {
       setUploadEvents(uploadResult.value.events);
