@@ -673,6 +673,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
     history_panel = device_panel.locator(".admin-device-security__history")
     expect(history_panel.get_by_text("Auth sessions terminated: Yes")).to_be_visible()
     expect(history_panel.get_by_role("button", name="Find session activity")).to_be_visible()
+    with page.expect_download() as device_history_download:
+        history_panel.get_by_role("button", name="Export all history").click()
+    exported_device_history = Path(device_history_download.value.path()).read_text(encoding="utf-8-sig")
+    assert "auth_session_id" in exported_device_history
+    assert "22222222-3333-4444-8555-666666666666" in exported_device_history
+    completed.append("device security history CSV retains the Auth-session correlation reference")
     completed.append("device history distinguishes failed reads from a verified empty event list and retries safely")
 
     # Exercise the protected Admin revocation flow with a reason and a
