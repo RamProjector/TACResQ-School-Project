@@ -174,8 +174,12 @@ for marker in (
     'aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"}',
     'setCategory("operations"); setSource("api_operation_logs"); setQuery("failure")',
     'setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected")',
-    'API failure and rejection views use the existing Laravel API-operation audit source only.',
-    'do not include direct Android/browser Supabase requests or every application error.',
+    'API failure, rejection, and role-denial views cover Laravel-mediated operations only; role denials are recorded at the server-side route-role gate.',
+    'This is not complete Supabase/PostgREST denial coverage.',
+    'Direct Android/browser Supabase and Storage calls remain outside Laravel API telemetry.',
+    'setCategory("operations"); setSource("api_operation_logs"); setQuery("authorization.role_denied")',
+    'setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("")',
+    'setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("delivery_failed")',
 ):
     assert marker in AUDIT_PAGE, f"Missing bounded API issue quick-view behavior: {marker}"
 for marker in (
