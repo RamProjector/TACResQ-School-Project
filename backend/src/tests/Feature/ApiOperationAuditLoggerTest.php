@@ -88,7 +88,7 @@ class ApiOperationAuditLoggerTest extends TestCase
     {
         // The logger intentionally emits this diagnostic once per worker.
         // Reset the process-local guard so this test is deterministic.
-        $warningGuard = new \\ReflectionProperty(ApiOperationAuditLogger::class, 'missingConfigurationWarningLogged');
+        $warningGuard = new \ReflectionProperty(ApiOperationAuditLogger::class, 'missingConfigurationWarningLogged');
         $warningGuard->setValue(null, false);
 
         Log::spy();
