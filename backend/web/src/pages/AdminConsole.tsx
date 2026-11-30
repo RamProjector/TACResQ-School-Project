@@ -34,6 +34,7 @@ import AdminSecurityStatus from "@/components/AdminSecurityStatus";
 import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
 import AdminPasskeys from "@/components/AdminPasskeys";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
+import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
 import {
   getAdminAnalyticsSummary,
   getAdminAccountLifecycleEvents,
@@ -1823,6 +1824,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div><span>Achieved RPO / RTO</span><strong>Not measured</strong></div>
               </div>
               <p className="admin-panel__footnote">The research plan contains provisional RPO/RTO planning targets, not measured service objectives or guarantees. This workspace is read-only guidance; it does not start exports, schedule jobs, alter provider settings, create recovery projects, or restore production. See the <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/backup-disaster-recovery-research-and-implementation-plan.md" target="_blank" rel="noreferrer">backup and disaster-recovery research plan</a> for the complete architecture and approval gates.</p>
+              <AdminRecoveryEvidence />
             </section>
           )}
 
