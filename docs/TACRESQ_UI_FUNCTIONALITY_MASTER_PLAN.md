@@ -575,3 +575,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Admin login MFA preparation parses the complete factor inventory before any early return for an already-AAL2 session. Portal entry now requires both a TOTP authentication method in the current session and at least one verified TOTP factor in the validated provider inventory.
 - If the session reports AAL2/TOTP but the inventory is malformed or contains no verified TOTP factor, the gate fails closed or follows the existing verified-factor/enrollment path rather than trusting the assurance claim alone.
 - No sign-in, challenge, enrollment, or cancellation provider behavior changed. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## Section 147 — Enforce the MFA factor cap across factor types
+
+- Admin backup-authenticator enrollment checks the size of the freshly validated complete Supabase factor inventory rather than only counting TOTP entries. Existing WebAuthn and other factor types count toward the account-wide factor limit before another TOTP factor is created.
+- The rendered page snapshot remains an early UI guard only; the final cap decision uses a fresh provider inventory immediately before enrollment. No existing factor is removed and no hosted Auth state changed. No tests/builds/lint/CI were run.
