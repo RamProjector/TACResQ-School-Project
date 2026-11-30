@@ -879,12 +879,12 @@ jobs:
                   continue
               if in_db_section and line.lstrip().startswith("["):
                   in_db_section = False
-              if in_db_section and re.match(r"^\\s*port\\s*=", line):
+              if in_db_section and re.match(r"^\s*port\s*=", line):
                   lines[index] = "port = 55432"
                   replacements += 1
           if replacements != 1:
               raise SystemExit("Expected exactly one db.port setting in generated config")
-          text = "\\n".join(lines) + "\\n"
+          text = "\n".join(lines) + "\n"
           config.write_text(text, encoding="utf-8")
           PY
           test ! -e supabase/.temp/project-ref
