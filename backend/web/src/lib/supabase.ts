@@ -770,7 +770,8 @@ function isAdminDeviceSecurityEvent(value: unknown): value is AdminDeviceSecurit
     && isDeviceSecurityTimestamp(value.occurred_at)
     && isNullableBoundedText(value.reason, 500)
     && typeof value.source === "string" && value.source.length > 0 && value.source.length <= 80
-    && typeof value.auth_sessions_terminated === "boolean";
+    && typeof value.auth_sessions_terminated === "boolean"
+    && (value.trace_id === null || (typeof value.trace_id === "string" && /^[0-9a-f]{32}$/.test(value.trace_id)));
 }
 
 export async function getAdminDeviceSecurityPage(
@@ -838,6 +839,7 @@ export interface AdminDeviceSecurityEvent {
   reason: string | null;
   source: string;
   auth_sessions_terminated: boolean;
+  trace_id: string | null;
 }
 export interface AdminDeviceSecurityEventPage {
   events: AdminDeviceSecurityEvent[];
