@@ -2784,3 +2784,10 @@ Release-signature verification was skipped because signing credentials were not 
 - Admin Device Security now separates the typed search text from the applied server query and waits 300 ms after the last keystroke before issuing the protected inventory read. Search changes reset pagination to the first page and the search input has an explicit accessible name.
 - Added source-contract coverage for the debounce timer, cleanup, applied query, page reset, and accessible input.
 - This is request-volume control only; authorization, RPC filters, device state, and event coverage are unchanged. No production service or data was changed. Exact-head CI is pending.
+
+
+## 2026-11-30 — Global device-security event feed refresh semantics
+
+- The Security events & alerts panel now returns to the newest page when an operator refreshes from an older page. When already on page one, refresh performs a fresh protected read directly; retry uses the same behavior.
+- Added source-contract coverage for both refresh paths. This prevents a successful refresh from leaving the operator looking at an older offset while newer events remain on page one.
+- No event data, RPC, database, authorization, or production configuration changed. Exact-head CI is pending.
