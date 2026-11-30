@@ -3092,3 +3092,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Applied the same control-character guard to returned administrator labels, in addition to references and notes.
 - Commits: `57866b8fe83560a1918997a55d89d08c4f264e2e`, `18398030012316fd97da49bd3b4d3e01a3c5ba76`, and `352164edb55f8ab761c860ee21b2921ce42cc8cc`.
 - **Testing intentionally not run**, per request. No runtime verification is claimed.
+
+
+## 2026-11-30 — Activity Log export overlap protection
+
+- Full matching-event CSV export now rejects duplicate event IDs across page boundaries before downloading, in addition to its existing stable-count and completeness checks.
+- This detects common offset-page shifts but does not claim snapshot isolation under concurrent writes.
+- Commit: `aa344b8993ac776fb10320d8db5573ff37bdc3f3`.
+- **Testing intentionally not run**, per request.
