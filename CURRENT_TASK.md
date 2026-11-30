@@ -1,3 +1,11 @@
+## 2026-12-01 — Validate WebAuthn proof response tokens
+
+- Tightened passkey registration and step-up success handling: the Supabase Auth response must contain a non-empty string access token before the UI reports the WebAuthn ceremony as successful.
+- This avoids treating a truthy but malformed provider response as verified enrollment or step-up proof. The token remains internal and is never displayed or written to audit metadata.
+- No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Validate passkey inventory responses before enabling actions
 
 - Added runtime validation for WebAuthn factor inventory returned by Supabase Auth before it is displayed or made actionable.
