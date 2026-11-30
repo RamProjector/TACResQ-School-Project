@@ -191,6 +191,13 @@ export default function AdminSecurityStatus() {
         code: verificationCode,
       });
       if (verifyError) throw verifyError;
+      // challengeAndVerify has now verified this factor. Clear the pending
+      // enrollment marker immediately so unmount cleanup cannot unenroll a
+      // verified backup factor if the follow-up assurance read fails.
+      pendingEnrollmentId.current = null;
+      setEnrollment(null);
+      setVerificationCode("");
+      setShowEnrollmentSecret(false);
       const { data, error: aalError } = await auth.mfa.getAuthenticatorAssuranceLevel();
       if (aalError) throw aalError;
       const usedTotp = data.currentLevel === "aal2" && hasTotpMethod(data);
