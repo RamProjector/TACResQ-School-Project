@@ -156,7 +156,7 @@ final class SupabaseBridge
      * provider message, details, hint, request body, or response body: those
      * may contain user data or SQL fragments.
      */
-    private function providerErrorCode(\Illuminate\\Http\\Client\\Response $response): ?string
+    private function providerErrorCode(\Illuminate\Http\Client\Response $response): ?string
     {
         if ($response->successful()) {
             return null;
