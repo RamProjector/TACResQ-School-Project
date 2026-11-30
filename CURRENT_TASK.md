@@ -3508,3 +3508,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - The Admin login MFA gate no longer renders arbitrary Supabase Auth exception messages when factor inventory, assurance-level reads, or TOTP enrollment preparation fails. Known factor-limit/name-conflict/enrollment-disabled codes receive bounded operator guidance; all other provider failures use a generic retry/owner-contact message.
 - The existing verification-specific safe error mapping and explicit locally generated AAL2/TOTP failure message remain unchanged. No MFA enrollment, sign-in, or cancellation semantics changed. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate Admin TOTP factor inventories
+
+- Admin Security Status now validates the complete Supabase MFA factor-list envelope before presenting or using TOTP factors. It rejects malformed entries, empty/invalid factor types, malformed or duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names.
+- The same parser is used for initial status refresh and the fresh factor inventories used before/after backup enrollment and factor removal, so malformed provider data cannot be silently filtered into an incomplete-looking security snapshot.
+- Provider calls, TOTP/AAL2 requirements, factor removal challenge, and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
