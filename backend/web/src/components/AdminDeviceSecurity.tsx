@@ -19,10 +19,10 @@ function formatDate(value: string | null) {
 }
 
 function assertNewestFirst(events: AdminDeviceSecurityEvent[], previousLast?: AdminDeviceSecurityEvent) {
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   let previous = previousLast ?? null;
   for (const event of events) {
-    if (!event || typeof event.event_id !== "string" || !event.event_id || !Number.isFinite(Date.parse(event.occurred_at))) throw new Error("The security event page contains an invalid event.");
+    if (!event || !Number.isSafeInteger(event.event_id) || event.event_id <= 0 || !Number.isFinite(Date.parse(event.occurred_at))) throw new Error("The security event page contains an invalid event.");
     if (seen.has(event.event_id)) throw new Error("The security event page contains duplicate identifiers.");
     seen.add(event.event_id);
     if (previous) {
