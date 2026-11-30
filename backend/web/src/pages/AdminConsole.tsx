@@ -976,6 +976,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           lifecycleHistoryOffset.current = history.events.length;
           setLifecycleHistoryTotal(history.total_count);
           setLifecycleHistoryHasMore(history.events.length > 0 && history.events.length < history.total_count);
+          if (history.events.length === 0 && history.total_count > 0) {
+            setLifecycleHistoryError("No history rows were returned although the source reported a non-zero total. Refresh the user directory before continuing.");
+          }
         })
         .catch((cause: unknown) => {
           if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError(cause instanceof Error ? cause.message : "Account lifecycle history is unavailable.");
