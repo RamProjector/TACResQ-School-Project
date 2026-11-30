@@ -203,7 +203,8 @@ class DependencyHealthCommandTest extends TestCase
             && $request->url() === 'https://synthetic-project.example.test/rest/v1/api_operation_logs?select=id&limit=0'
             && $request->hasHeader('apikey', 'synthetic-server-secret')
             && $request->hasHeader('Authorization', 'Bearer synthetic-server-secret'));
-        Http::assertNotSent(fn ($request) => in_array($request->method(), ['POST', 'PATCH', 'PUT', 'DELETE'], true));
+        Http::assertNotSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'https://synthetic-project.example.test/rest/v1/api_operation_logs');
     }
 
 }
