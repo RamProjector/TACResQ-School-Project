@@ -91,3 +91,8 @@ Required phrases for this gate are intentional: `ApiOperationAuditLogger`, `FcmN
 **Regression coverage added in PR #370:** `ApiOperationAuditLoggerTest::test_missing_audit_configuration_emits_one_sanitized_diagnostic_and_remains_fail_open` resets the process-local warning guard for deterministic testing, invokes the logger twice with a missing server key, asserts exactly one warning with boolean-only fields, and asserts no HTTP request is attempted.
 
 **Operational boundary:** This proves the application code's missing-configuration diagnostic behavior under a test fixture. It does not reveal whether the connected Render service has the required secret, prove that a live audit write succeeds, or change runtime configuration. The writer remains fail-open so audit telemetry cannot block emergency/API operations. Hosted configuration and delivery acceptance remain separate gates.
+
+
+### Section 78 follow-up — both missing audit sink configuration cases
+
+The Laravel regression coverage now exercises both missing configuration dimensions independently: missing server key with URL present, and missing URL with server key present. Each case asserts a single warning with only the two boolean presence flags and confirms that no network write is attempted. This remains a code-level diagnostic test; it does not establish hosted configuration or successful delivery.
