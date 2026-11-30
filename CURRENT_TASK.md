@@ -3215,3 +3215,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Kept the inventory read-only: no session validity inference, session termination, or device identity claim was added.
 - Added responsive action-group styling and documented the point-in-time snapshot semantics in master-plan Section 103.
 - Tests/builds/lint/CI were not run, per instruction.
+
+## 2026-11-30 — Align device-security audit coverage disclosures
+
+- Updated all Activity Log coverage descriptions to distinguish repository code paths from deployed and end-to-end device enforcement.
+- Explicitly documents that Android Keystore enrollment, hosted deployment, physical-device execution, and complete client-path enforcement remain unverified.
+- Clarifies that device registry revocation does not terminate Supabase Auth sessions or guarantee rejection of already-issued tokens. A recorded device-security event is not proof that access was blocked.
+- Updated master-plan Section 104. No production controls or emergency workflows were changed. No tests/builds/lint/CI were run.
