@@ -151,9 +151,9 @@ remote_bytes="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
 remote_sha256_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
   --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.sha256' --output text)"
 remote_project_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
-  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.project-ref' --output text)"
+  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata."project-ref"' --output text)"
 remote_format_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
-  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.backup-format' --output text)"
+  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata."backup-format"' --output text)"
 [[ "$remote_sha256_metadata" == "$cipher_sha256" \
   && "$remote_project_metadata" == "$EXPECTED_PROJECT_REF" \
   && "$remote_format_metadata" == "tacresq-postgres-logical-v1" ]] \
