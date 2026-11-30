@@ -3646,3 +3646,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Validation boundary: clean PostgreSQL replay, RPC grant checks, Admin browser acceptance, TypeScript build, and security CI must pass on the exact resulting head. No production migration or deployment was performed.
 
 - Additional PostgreSQL runtime-source contract: `tools/test_admin_device_security.sql` now fails if the protected Admin device-event reader stops projecting the stored Auth session attribution key. Commit: `93f75e18`.
+
+
+## 2026-12-01 — Refuse PostgreSQL backup packages without remote-target proof
+
+- Hardened the database-only backup runner: after each role, schema, and row-data dump, it now parses the private Supabase CLI diagnostic log and requires a `Target:` line containing the exact hostname from `SUPABASE_DB_URL`. If the CLI resolves the local stack or fails to identify the expected remote host, packaging/encryption/upload stop.
+- This directly addresses Supabase CLI v3's local-by-default database command behavior; `--remote=<database-url>` is explicit and the CLI reports its resolved target. The backup workflow remains opt-in and was not enabled because destination credentials/configuration are not confirmed.
+- Commit: `6578bd47`. No database connection or backup was attempted; no production state changed.
