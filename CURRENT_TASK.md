@@ -3261,3 +3261,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - A source page that returns no rows or overlaps already displayed event IDs stops older-page navigation and tells the operator to reopen the history for a fresh paging position.
 - Failed or inconsistent subsequent pages no longer leave a permanently retryable control targeting the same unsafe offset. Reopening the history obtains a new first page.
 - Offset pagination remains sensitive to concurrent writes and is not represented as a frozen snapshot. No tests, builds, lint, or CI were run.
+
+## 2026-12-01 — Trusted incident attachment deletion telemetry
+
+- Added staged migration `20261201010000_admin_incident_chat_deletion_telemetry.sql` with an immutable metadata-only ledger for DELETEs from the private `incident-chat-attachments` Storage bucket.
+- The Storage trigger records actor Auth UUID and verified session UUID when available, bucket, metadata-declared size/MIME, and server timestamp. It deliberately stores no object path, filename, message content, signed URL, or bytes.
+- The trigger is fail-open so telemetry failure does not block emergency attachment cleanup; missing events remain possible and must be monitored from database warnings.
+- Added a bounded Admin + AAL2/TOTP RPC and strict frontend response validation. The attachment safeguards panel now displays recent deletion events independently of inventory and upload telemetry.
+- This is object-row deletion evidence only. It does not capture downloads, prove byte erasure, establish cryptographic integrity, or provide backup/restore proof. Migration is staged in this PR and has not been applied to production. No tests/builds/lint/CI were run.
