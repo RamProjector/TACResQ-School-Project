@@ -70,6 +70,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const historyRequestRef = useRef(0);
   const historyMoreRequestRef = useRef(false);
   const revokeRequestInFlightRef = useRef(false);
+  const exportRequestInFlightRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
   const securityEventsCursorRef = useRef<{ offset: number; last: AdminDeviceSecurityEvent | null } | null>(null);
   const revokeDialogRef = useRef<HTMLElement | null>(null);
@@ -282,7 +283,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   }
 
   async function exportSecurityEvents(device: AdminDeviceSecurityRecord | null) {
-    if (exportingEvents) return;
+    if (exportRequestInFlightRef.current) return;
+    exportRequestInFlightRef.current = true;
     setExportingEvents(true);
     setExportError(null);
     try {
@@ -338,6 +340,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     } catch {
       setExportError("The event export could not be completed. No partial CSV was created; refresh the source and retry.");
     } finally {
+      exportRequestInFlightRef.current = false;
       setExportingEvents(false);
     }
   }
