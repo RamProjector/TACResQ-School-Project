@@ -489,17 +489,26 @@ export async function getAdminRecoveryEvidencePage(
     || typeof page.observed_at !== "string" || !Number.isFinite(Date.parse(page.observed_at))) {
     throw new Error("The recovery evidence service returned an invalid page.");
   }
+  const eventIds = new Set<number>();
   for (const event of page.events) {
-    if (!event || !Number.isSafeInteger(event.id) || event.id < 1
+    if (!event || !Number.isSafeInteger(event.id) || event.id < 1 || eventIds.has(event.id)
       || !["backup_created", "checksum_verified", "restore_drill_passed", "restore_drill_failed", "recovery_configuration_reviewed"].includes(event.evidence_type)
       || !["supabase_database", "supabase_storage", "supabase_auth", "render", "fcm", "other"].includes(event.provider)
-      || typeof event.evidence_reference !== "string" || !event.evidence_reference
-      || (event.artifact_sha256 !== null && !/^[0-9a-f]{64}$/.test(event.artifact_sha256))
+      || typeof event.evidence_reference !== "string" || event.evidence_reference.trim() !== event.evidence_reference
+      || event.evidence_reference.length < 1 || event.evidence_reference.length > 240
+      || /[\\u0000-\\u001f]/.test(event.evidence_reference) || /https?:\\/\\//i.test(event.evidence_reference)
+      || (event.artifact_sha256 !== null && (typeof event.artifact_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(event.artifact_sha256)))
+      || (event.evidence_type === "checksum_verified" && event.artifact_sha256 === null)
       || typeof event.observed_at !== "string" || !Number.isFinite(Date.parse(event.observed_at))
-      || typeof event.note !== "string" || typeof event.actor_name !== "string"
-      || typeof event.created_at !== "string" || !Number.isFinite(Date.parse(event.created_at))) {
+      || Date.parse(event.observed_at) > Date.parse(page.observed_at) + 5 * 60_000
+      || typeof event.note !== "string" || event.note.length > 500 || /https?:\\/\\//i.test(event.note)
+      || typeof event.actor_name !== "string" || event.actor_name.length > 255
+      || typeof event.created_at !== "string" || !Number.isFinite(Date.parse(event.created_at))
+      || Date.parse(event.observed_at) < Date.parse("2000-01-01T00:00:00Z")
+      || Date.parse(event.created_at) > Date.parse(page.observed_at) + 5 * 60_000) {
       throw new Error("The recovery evidence service returned an invalid event.");
     }
+    eventIds.add(event.id);
   }
   return page;
 }
