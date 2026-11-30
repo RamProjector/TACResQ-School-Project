@@ -118,3 +118,5 @@ The Laravel/Sanctum audit writer now records the authenticated local TACResQ `us
 This is intentionally separate from `actor_auth_user_id` (Supabase Auth UUID) and `auth_session_id` (verified Supabase Auth session UUID). A local Sanctum personal-access-token row ID is not an Auth session ID. The change therefore improves attribution for Laravel-originated events without inventing Supabase identity/session correlations.
 
 **Boundary:** the new migration is branch-only and is not applied to hosted Supabase. It does not add browser-side Supabase actor attribution or capture PostgREST permission-denial events. Those still require a supported trusted server-side ingestion/correlation path.
+
+The subsequent Admin investigation-feed migration now projects that value as a distinct `Laravel local account #N` actor label and exposes it in bounded technical details. It deliberately does not map the numeric local ID into the Supabase profile actor filter. The projection retains the existing Admin MFA/AAL2-protected RPC boundary. The migration remains branch-only pending clean replay and review.
