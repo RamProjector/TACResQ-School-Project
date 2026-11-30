@@ -2749,3 +2749,14 @@ Release-signature verification was skipped because signing credentials were not 
 - Updated docs/security/trusted-denied-action-evidence-review.md with this evidence. Commit: ac0e0fa6c30dbb573339d86242d21a62d52ef5cf.
 - No production configuration or deployment was changed. Next safe step is a boolean-only configuration check or controlled synthetic server-side audit write, subject to an explicitly approved operational path; do not expose secret values or alter the service configuration implicitly.
 - CI validation is pending for the documentation commits after source head 4daaf996.
+
+
+## 2026-11-30 — Audit-writer configuration visibility implementation
+
+- Updated `ApiOperationAuditLogger` so a missing Supabase URL or server-only key emits one sanitized warning per PHP process/worker. The warning includes only boolean configuration-presence flags; it never logs the key, URL, request body, or provider response. The logger remains fail-open and still returns without blocking the business operation.
+- Extended `tacru:dependency-health`: configuration-only mode now reports whether the audit sink URL/server-key configuration is present. Explicit `--live` mode performs one bounded read-only GET against `api_operation_logs?select=id&limit=0` using `SupabaseServerHeaders`. This checks endpoint reachability and SELECT permission only; it does not write a synthetic event or claim INSERT delivery is verified.
+- Added a regression test for the read-only probe, server-key header handling, and sanitized output. Existing no-secret live probe test now verifies the audit sink is reported as not configured.
+- This is a diagnostic/observability improvement, not proof that production Render has the key configured or that audit INSERTs succeed. A controlled INSERT verification remains intentionally unperformed because it would mutate the live audit table.
+- Files changed: `backend/src/app/ApiOperationAuditLogger.php`, `backend/src/routes/console.php`, and `backend/src/tests/Feature/DependencyHealthCommandTest.php`.
+- Validation status: source changes committed to PR #370; exact-head CI has not yet been returned. Do not treat the change as validated until the relevant workflow runs complete.
+- No production environment variables, database rows, schema, migrations, or deployments were changed.
