@@ -447,3 +447,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - The login-time TOTP gate maps known Supabase MFA verification error codes to bounded, actionable messages and does not echo arbitrary provider exception text into the administrator login page.
 - The gate retains its local assurance-verification failure message; factor enrollment/cancellation and sign-out flows are unchanged. No tests/builds/lint/CI were run.
+
+
+## Section 128 — Verified backup authenticator cleanup boundary
+
+- In the Admin MFA backup-enrollment flow, a successful Supabase `challengeAndVerify` now clears the pending-enrollment teardown marker immediately and clears the QR/manual-secret state before performing the follow-up assurance-level read.
+- This prevents a failed assurance read or component unmount from treating an already-verified backup factor as an abandoned enrollment and attempting to unenroll it. A later status refresh remains the authoritative factor inventory.
+- TOTP/AAL2 requirements remain unchanged. This is client lifecycle safety only; no hosted Auth settings, factors, migrations, or production data were changed. No tests/builds/lint/CI were run.
