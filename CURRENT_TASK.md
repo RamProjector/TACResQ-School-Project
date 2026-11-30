@@ -3048,3 +3048,5 @@ Release-signature verification was skipped because signing credentials were not 
 - **Testing intentionally not run**, per user request. TypeScript compilation, browser behavior, and live RPC compatibility remain unverified. No hosted Supabase or Render state was changed.
 
 - Follow-up: the insert client now verifies the returned note and observation timestamp against the submitted values and requires a positive actor profile ID before treating the RPC response as a confirmed save. Commit: `76e0be7a5279b875647f78b62da3bcccb56d68c8`. This remains untested; no production state was changed.
+
+- Follow-up recovery-history hardening: the Admin client now rejects pages that violate the RPC's descending creation-time/ID ordering contract, as well as non-normalized notes/actor labels and pre-2000 timestamps. Commit: `90d9f474c6afd0547f737a2839e11e3ee5db41e5`. No tests/builds were run and no production state changed.
