@@ -2888,3 +2888,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Render service metadata does not expose environment-variable presence or values. The empty filtered logs do not prove the audit secret is missing, present, or that writes are delivered.
 - Recorded the bounded evidence and safe next step in `docs/security/trusted-denied-action-evidence-review.md`: use an approved boolean-only configuration check or a separately approved controlled synthetic write; do not alter production settings or deploy as a diagnostic shortcut.
 - No production configuration, secret, database, data, or deployment was changed.
+
+
+## 2026-11-30 — API operation audit sink diagnostic regression test
+
+- Added a focused Laravel feature test proving that missing Supabase server-key configuration emits exactly one sanitized process-local warning (boolean presence flags only) and performs no HTTP write.
+- The test resets the logger's process-local warning guard before/after execution to avoid order-dependent test behavior.
+- This verifies the fail-open missing-configuration diagnostic in code; it does not establish Render secret presence or live audit delivery.
+- No production configuration, secret, database, or deployment changed.
