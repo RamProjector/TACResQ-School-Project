@@ -23,6 +23,26 @@ export interface AdminInvestigationEvent {
 export interface AdminInvestigationPage { contract_version: "session_trace_v1"; events: AdminInvestigationEvent[]; total_count: number; }
 export interface AdminAccountLifecycleEvent { id: number; actor_profile_id: number; actor_identity: string; target_profile_id: number; target_name: string; action: "account_suspended" | "account_reactivated"; previous_status: "active" | "suspended"; new_status: "active" | "suspended"; reason: string; created_at: string; }
 export interface AdminAccountLifecyclePage { events: AdminAccountLifecycleEvent[]; total_count: number; }
+export type AdminRecoveryEvidenceType = "backup_created" | "checksum_verified" | "restore_drill_passed" | "restore_drill_failed" | "recovery_configuration_reviewed";
+export type AdminRecoveryEvidenceProvider = "supabase_database" | "supabase_storage" | "supabase_auth" | "render" | "fcm" | "other";
+export interface AdminRecoveryEvidence {
+  id: number;
+  evidence_type: AdminRecoveryEvidenceType;
+  provider: AdminRecoveryEvidenceProvider;
+  evidence_reference: string;
+  artifact_sha256: string | null;
+  observed_at: string;
+  note: string;
+  actor_profile_id: number | null;
+  actor_name: string;
+  created_at: string;
+}
+export interface AdminRecoveryEvidencePage {
+  events: AdminRecoveryEvidence[];
+  total_count: number;
+  observed_at: string;
+  evidence_semantics: "operator_attested_not_provider_verified";
+}
 export interface AdminAuthSession { session_id: string; created_at: string | null; updated_at: string | null; last_refreshed_at: string | null; aal: string | null; not_after: string | null; record_status: "record_present"; validity_assessment: "not_evaluated"; }
 export interface AdminAuthSessionCursor { created_at: string | null; session_id: string; }
 export interface AdminAuthSessionPage { items: AdminAuthSession[]; has_more: boolean; next_cursor: AdminAuthSessionCursor | null; source: "supabase_auth_sessions"; source_status: "available"; observed_at: string; status_semantics: string; }
@@ -81,6 +101,8 @@ type TacruDatabase = {
       api_admin_list_audit_logs: { Args: { p_limit: number }; Returns: AdminAuditEvent[] };
       api_admin_list_audit_logs_page: { Args: { p_limit: number; p_offset: number; p_query: string; p_action: string; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null }; Returns: { events: AdminAuditEvent[]; total_count: number } };
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
+      api_admin_record_recovery_evidence: { Args: { p_evidence_type: AdminRecoveryEvidenceType; p_provider: AdminRecoveryEvidenceProvider; p_evidence_reference: string; p_artifact_sha256: string | null; p_observed_at: string; p_note: string }; Returns: Record<string, unknown> };
+      api_admin_list_recovery_evidence: { Args: { p_limit: number; p_offset: number; p_provider: string }; Returns: AdminRecoveryEvidencePage };
       api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
       api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
       api_admin_revoke_device_binding: { Args: { p_device_id: string; p_reason: string }; Returns: Record<string, unknown> };
@@ -444,6 +466,64 @@ export async function getAdminAnalyticsSummary(from: string, to: string): Promis
     throw new Error("The analytics service returned invalid aggregate values.");
   }
   return summary;
+}
+
+export async function getAdminRecoveryEvidencePage(
+  limit: number,
+  offset: number,
+  provider: AdminRecoveryEvidenceProvider | "all",
+): Promise<AdminRecoveryEvidencePage> {
+  const { data, error } = await getSupabase().rpc("api_admin_list_recovery_evidence", {
+    p_limit: limit, p_offset: offset, p_provider: provider,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("The recovery evidence register is not available in this database. Apply migration 20261130170000 and refresh the API schema cache.");
+  }
+  throwAdminError(error);
+  if (!data || typeof data !== "object") throw new Error("The recovery evidence service returned an invalid page.");
+  const page = data as unknown as AdminRecoveryEvidencePage;
+  if (page.evidence_semantics !== "operator_attested_not_provider_verified"
+    || !Array.isArray(page.events)
+    || !Number.isSafeInteger(page.total_count) || page.total_count < 0
+    || page.events.length > limit || page.total_count < offset + page.events.length
+    || typeof page.observed_at !== "string" || !Number.isFinite(Date.parse(page.observed_at))) {
+    throw new Error("The recovery evidence service returned an invalid page.");
+  }
+  for (const event of page.events) {
+    if (!event || !Number.isSafeInteger(event.id) || event.id < 1
+      || !["backup_created", "checksum_verified", "restore_drill_passed", "restore_drill_failed", "recovery_configuration_reviewed"].includes(event.evidence_type)
+      || !["supabase_database", "supabase_storage", "supabase_auth", "render", "fcm", "other"].includes(event.provider)
+      || typeof event.evidence_reference !== "string" || !event.evidence_reference
+      || (event.artifact_sha256 !== null && !/^[0-9a-f]{64}$/.test(event.artifact_sha256))
+      || typeof event.observed_at !== "string" || !Number.isFinite(Date.parse(event.observed_at))
+      || typeof event.note !== "string" || typeof event.actor_name !== "string"
+      || typeof event.created_at !== "string" || !Number.isFinite(Date.parse(event.created_at))) {
+      throw new Error("The recovery evidence service returned an invalid event.");
+    }
+  }
+  return page;
+}
+
+export async function recordAdminRecoveryEvidence(input: {
+  evidenceType: AdminRecoveryEvidenceType;
+  provider: AdminRecoveryEvidenceProvider;
+  reference: string;
+  sha256: string | null;
+  observedAt: string;
+  note: string;
+}): Promise<void> {
+  const { error } = await getSupabase().rpc("api_admin_record_recovery_evidence", {
+    p_evidence_type: input.evidenceType,
+    p_provider: input.provider,
+    p_evidence_reference: input.reference.trim(),
+    p_artifact_sha256: input.sha256,
+    p_observed_at: input.observedAt,
+    p_note: input.note.trim(),
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("The recovery evidence register is not available in this database. Apply migration 20261130170000 and refresh the API schema cache.");
+  }
+  throwAdminError(error);
 }
 
 export async function getAdminInvestigationEventsPage(
