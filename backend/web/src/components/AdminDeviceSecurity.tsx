@@ -313,6 +313,7 @@ export default function AdminDeviceSecurity() {
                   <span>{event.account_name || (event.profile_id ? "Account " + event.profile_id : "Account not identified")}</span>
                   {event.reason && <p>{event.reason}</p>}
                   <small>{event.device_id ? "Device · " + event.device_id.slice(-8) : "No device reference"} · {event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
+                  <small>{event.trace_id ? "Request trace · " + event.trace_id : "Request trace unavailable"}</small>
                 </div>
                 <div className="admin-device-security__global-meta">
                   <span className={"admin-device-security__severity admin-device-security__severity--" + event.severity}>{event.severity}</span>
