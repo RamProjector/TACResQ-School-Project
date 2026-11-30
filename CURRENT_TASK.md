@@ -3719,3 +3719,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Backup upload verification now checks S3-compatible object metadata (encrypted SHA-256, expected project ref, and backup-format version) in addition to ContentLength and a full remote download/hash comparison. The offline backup-runner contract asserts these metadata checks exist. Commits: runner `5a122e04`; test `8de8841d`.
 
 - Corrected the S3 JMESPath selectors for hyphenated metadata keys to use quoted identifiers (`Metadata."project-ref"` and `Metadata."backup-format"`), and aligned the backup regression assertion. Commits: runner `cdfae508`; test `74d0408e`.
+
+- Updated `docs/security/postgres-logical-backup-procedure.md` to distinguish implemented runner safeguards and offline CI tests from still-unperformed provider export, encryption, upload, decryption, and isolated restore operations. It explicitly records the DB-only scope and Auth/Storage exclusions. Commit: `85cb3e0e`.
