@@ -3390,3 +3390,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The device-revocation reader now validates the two distinct RPC outcomes: an already-revoked device must report zero newly revoked registry bindings and omit a new revocation timestamp; a newly revoked device must include a valid server timestamp. Both outcomes must explicitly report that Supabase Auth sessions were not terminated.
 - The reader returns the verified outcome to the UI. The confirmation notice now distinguishes an already-revoked registration from a new revocation and reports the exact number of associated device-registry session bindings changed, without implying Auth session termination.
 - Review correction: the SQL device inventory's timestamp-descending/UUID-ascending order already matched the frontend comparator; no ordering defect was present. The source now documents that existing ordering contract. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Admin MFA gate error disclosure
+
+- The administrator login MFA gate no longer displays arbitrary Supabase Auth exception messages after TOTP verification failures. It maps known invalid-code and insufficient-assurance codes to bounded operator guidance and uses a generic fallback for all other provider failures.
+- The gate's own local assurance-verification failure remains actionable. Factor enrollment/cancellation and sign-out behavior were not changed. No tests/builds/lint/CI were run.
