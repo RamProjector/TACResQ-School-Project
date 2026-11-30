@@ -71,7 +71,7 @@ BEGIN
 
   v_mime := coalesce(NEW.metadata ->> 'mimetype', NEW.metadata ->> 'contentType');
   v_session_text := (SELECT auth.jwt()) ->> 'session_id';
-  IF v_session_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+  IF v_session_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
   IF v_mime IS NOT NULL
      AND (length(v_mime) > 127 OR v_mime !~ '^[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+$') THEN
     v_mime := NULL;
