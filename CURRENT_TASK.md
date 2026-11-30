@@ -3326,3 +3326,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated `tools/test_admin_investigation_events_contract.py` to expect all twelve currently integrated readers, including FCM delivery attempts and incident-chat upload events. The visible source list already contained these entries and correctly stated twelve readers; the source-contract expectation had remained at ten.
 - Kept incident-chat deletion events out of the Activity Log inventory: deletion telemetry is shown separately in Attachment safeguards and is not currently a reader in the investigation feed.
 - Updated source contract only; not executed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Safe PostgreSQL backup archive restore verification
+
+- Added `tools/verify_database_backup_archive.py` for the database-only recovery path. It accepts only the four expected archive members (`schema.sql`, `data.sql`, `roles.sql`, and `manifest.json`), each exactly once and as a regular file.
+- Rejects nested/absolute paths, path separators, duplicate names, symbolic/hard links, devices, FIFOs, unsupported member types, and empty components. It writes files only into a new or empty recovery directory with restrictive permissions and verifies every SQL component against the embedded SHA-256 manifest before reporting success.
+- Updated `docs/security/postgres-logical-backup-procedure.md` to use the safe verifier instead of direct `tar -x` extraction.
+- This protects the local archive-unpack stage; it does not validate SQL restore semantics or prove a successful isolated database restore. No backup was run. No tests, builds, lint, or CI were run.
