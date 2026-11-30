@@ -44,9 +44,11 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
       const result = await getAdminAuthSessionsPage(profileId, 10, cursor);
       if (requestId !== requestVersion.current) return;
       setPage(result);
-    } catch (cause) {
+    } catch {
       if (requestId !== requestVersion.current) return;
-      setError(cause instanceof Error ? cause.message : "Session records could not be retrieved.");
+      // Auth/PostgREST exception messages may contain provider or schema details.
+      // Keep the Admin surface actionable without reflecting untrusted internals.
+      setError("Authentication session records could not be retrieved. Check your access and connection, then retry.");
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
