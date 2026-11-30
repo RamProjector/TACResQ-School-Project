@@ -2,6 +2,9 @@ from pathlib import Path
 
 source = Path("backend/web/src/pages/AdminConsole.tsx").read_text()
 styles = Path("backend/web/src/pages/AdminConsole.css").read_text()
+inventory = Path("backend/web/src/components/AdminAttachmentInventory.tsx").read_text()
+inventory_styles = Path("backend/web/src/components/AdminAttachmentInventory.css").read_text()
+inventory_sql = Path("tools/report_incident_chat_attachment_inventory.sql").read_text()
 
 # Attachment safeguards are an internal view of the consolidated Data & continuity workspace.
 assert 'type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "help";' in source
@@ -15,32 +18,43 @@ assert 'if (route === "attachments") return "recovery";' in source
 
 # Show the exact evidence boundary and staged rollout caveat.
 for marker in (
-    "Live inventory not connected",
-    "The latest repository-recorded live bucket inspection is dated 22 November 2026",
-    "Storage health is not currently monitored in this portal.",
+    "Live metadata inventory",
+    "Read-only aggregate metadata from Supabase Storage",
+    "Upload/download success telemetry, byte-level integrity checks",
     "incident-chat-attachments",
-    "JPEG, PNG, and WebP",
-    "5 MiB per-object maximum",
-    "authenticated INSERT and SELECT only",
-    "Staged enforcement",
-    "migration default keeps strict reservation enforcement disabled",
-    "live switch or prove rollout completion",
     "No cleanup schedule",
     "approved retention period",
     "Object bytes not verified",
     "does not download or hash object bytes",
-    "read-only attachment inventory SQL",
     "Real Storage acceptance",
     "Retention decision",
-    "Current bucket configuration",
-    "Not checked live",
-    "Object inventory",
-    "Not queried",
-    "Byte integrity",
-    "Not tested",
-    "Retention / cleanup",
-    "Not configured",
 ):
+    assert marker in source, f"Missing attachment storage boundary: {marker}"
+
+for marker in (
+    "PROTECTED LIVE INVENTORY",
+    "Incident-chat Storage snapshot",
+    "getAdminAttachmentInventory()",
+    "getAdminIncidentChatUploadEventsPage(10, 0)",
+    "getAdminIncidentChatDeletionEventsPage(10, 0)",
+    "Stored objects",
+    "Referenced objects",
+    "Unreferenced objects",
+    "Storage policy contract",
+    "Unexpected client policies",
+    "Configured maximum",
+    "Allowed MIME types",
+    "Successful upload events",
+    "Storage object deletion events",
+    "does not record downloads",
+    "does not identify the deleted object path",
+    "This inventory does not download or hash object bytes",
+):
+    assert marker in inventory, f"Missing live attachment inventory behavior: {marker}"
+
+assert "incident-chat-attachments" in inventory_sql
+assert "storage.objects" in inventory_sql
+assert "bucket_is_public" in inventory_sql
     assert marker in source, f"Missing attachment storage boundary: {marker}"
 
 for required_link in (
@@ -61,9 +75,10 @@ for forbidden in (
 ):
     assert forbidden not in source, f"Unapproved attachment action exposed: {forbidden}"
 
-assert "admin-attachment-grid" in styles
-assert "admin-attachment-metrics" in styles
-assert "@media (max-width:760px)" in styles
+assert ".admin-attachment-live__metrics" in inventory_styles
+assert ".admin-attachment-live__details" in inventory_styles
+assert "@media (max-width: 900px)" in inventory_styles
+assert "@media (max-width: 560px)" in inventory_styles
 
 print("PASS: Admin attachment storage workspace is privacy-bounded, evidence-aware, read-only, and responsive.")
 assert 'placeholder="Search workspaces, roles, security, reports, recovery, storage…"' in source
