@@ -270,7 +270,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         setTotal(result.total_count);
         setExpanded(null);
         setLastSuccessfulRefresh(new Date().toISOString());
-      }).catch((cause: unknown) => {
+      }).catch(() => {
         if (!active) return;
         setEvents([]);
         setTotal(0);
@@ -368,7 +368,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       }
       exportVisibleInvestigationEvents(collected, profile);
       setExportFeedback("Exported " + collected.length.toLocaleString() + " matching events. Account lifecycle history remains a separate list.");
-    } catch (cause) {
+    } catch {
       setExportFeedback("The matching Activity Log events could not be exported. Refresh the filters and retry.");
     } finally {
       setExporting(false);
