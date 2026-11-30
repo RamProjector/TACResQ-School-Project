@@ -140,16 +140,20 @@ Route::post('/register', function (Request $request) use ($userJson, $auditAuthO
 Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($userJson, $incidentJson, $onlyRoles, $auditAuthOperation) {
     Route::post('/logout', function (Request $request) use ($auditAuthOperation) {
         $startedAt = hrtime(true);
+        // Capture the authenticated local identity before revoking the token:
+        // a later guard resolution must not be needed to attribute the event.
+        $actorLocalUserId = (int) $request->user()->getAuthIdentifier();
         $request->user()->currentAccessToken()?->delete();
-        $auditAuthOperation('auth.logout', 'success', 204, $startedAt, (int) $request->user()->getAuthIdentifier());
+        $auditAuthOperation('auth.logout', 'success', 204, $startedAt, $actorLocalUserId);
         return response()->noContent()->header('Cache-Control', 'no-store, private');
     })->withoutMiddleware('account.active');
     // Self-service recovery control: invalidate every Sanctum personal access
     // token for this account, including the token used for this request.
     Route::post('/logout-all', function (Request $request) use ($auditAuthOperation) {
         $startedAt = hrtime(true);
+        $actorLocalUserId = (int) $request->user()->getAuthIdentifier();
         $request->user()->tokens()->delete();
-        $auditAuthOperation('auth.logout_all', 'success', 200, $startedAt, (int) $request->user()->getAuthIdentifier());
+        $auditAuthOperation('auth.logout_all', 'success', 200, $startedAt, $actorLocalUserId);
         return response()->json(['message' => 'All Laravel API tokens have been revoked.'], 200)
             ->header('Cache-Control', 'no-store, private');
     })->middleware('throttle:10,1')->withoutMiddleware('account.active');
@@ -161,14 +165,17 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
                 'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
             ]);
         } catch (ValidationException $exception) {
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, $actorLocalUserId);
             throw $exception;
         }
         $user = $request->user();
+        // Preserve the verified local actor before rotating every token; the
+        // request's Sanctum guard must not be consulted after revocation.
+        $actorLocalUserId = (int) $user->getAuthIdentifier();
         $attemptKey = 'auth-password-change:'.hash('sha256', (string) $user->getAuthIdentifier());
 
         if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
-            $auditAuthOperation('auth.change_password', 'rejected', 429, $startedAt, (int) $request->user()->getAuthIdentifier());
+            $auditAuthOperation('auth.change_password', 'rejected', 429, $startedAt, $actorLocalUserId);
             return response()->json(['message' => 'Too many password-change attempts. Please retry later.'], 429)
                 ->header('Retry-After', (string) RateLimiter::availableIn($attemptKey))
                 ->header('Cache-Control', 'no-store, private');
@@ -194,7 +201,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
         $user->tokens()->delete();
         $token = $user->createToken('android')->plainTextToken;
         RateLimiter::clear($attemptKey);
-        $auditAuthOperation('auth.change_password', 'success', 200, $startedAt, (int) $request->user()->getAuthIdentifier());
+        $auditAuthOperation('auth.change_password', 'success', 200, $startedAt, $actorLocalUserId);
 
         return response()->json(['token' => $token, 'user' => $userJson($user->fresh())], 200)
             ->header('Cache-Control', 'no-store, private');
