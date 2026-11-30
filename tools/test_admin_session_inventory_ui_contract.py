@@ -104,3 +104,18 @@ print("PASS: Admin account session inventory is integrated, read-only, paginated
 # guidance stable and avoid leaking raw PostgREST/Auth internals.
 assert 'setError("Authentication session records could not be retrieved. Check your access and connection, then retry.");' in component
 assert "setError(cause instanceof Error ? cause.message" not in component
+
+
+# Serialize cursor navigation synchronously: React loading state alone does not
+# prevent two rapid Next/Previous activations from enqueueing duplicate pages.
+for marker in (
+    "const pageRequestInFlight = useRef(false);",
+    "if (pageRequestInFlight.current) return;",
+    "pageRequestInFlight.current = true;",
+    "pageRequestInFlight.current = false;",
+    "if (!page?.has_more || !page.next_cursor || loading || pageRequestInFlight.current) return;",
+    "if (pageIndex <= 0 || loading || pageRequestInFlight.current) return;",
+):
+    assert marker in component, f"Missing serialized session pagination behavior: {marker}"
+collapse = component.split("function toggleInventory()", 1)[1].split("function nextPage()", 1)[0]
+assert "pageRequestInFlight.current = false;" in collapse
