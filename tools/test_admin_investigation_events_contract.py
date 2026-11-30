@@ -383,7 +383,7 @@ for marker in (
     "An empty result is not a device-health signal.",
     "the shared Android and browser Supabase transports now generate one per request",
     "FCM delivery attempts",
-    "Provider acceptance does not prove device receipt or user acknowledgement.",
+    "Provider acceptance, device delivery, and user receipt are different outcomes.",
     "Retention and integrity policy",
     "cross-source integrity/restore standard is not established",
 ):
