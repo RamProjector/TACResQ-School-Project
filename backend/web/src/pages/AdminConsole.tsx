@@ -1037,12 +1037,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       // have remained open while another administrator changed the account.
       const latestPage = await getAdminUsersPage(100, 0, String(target.id), "all");
       const latestTarget = latestPage.users.find((user) => user.id === target.id);
-      if (!latestTarget || latestTarget.role !== target.role) {
+      if (!latestTarget || latestTarget.role !== target.role
+          || latestTarget.account_status !== target.account_status) {
         setTarget(null);
+        setReason("");
         await refresh();
         setRoleToast({ type: "error", message: !latestTarget
           ? "This account is no longer available in the directory. Refresh the results and review the account before trying again."
-          : "This account's role changed while the confirmation dialog was open. The requested change was not submitted. Review the refreshed account before trying again." });
+          : "This account's role or status changed while the confirmation dialog was open. The requested change was not submitted. Review the refreshed account before trying again." });
         return;
       }
       const changed = await setAdminUserRole(target.id, nextRole, reason.trim());
