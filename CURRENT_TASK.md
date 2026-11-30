@@ -3030,3 +3030,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Added the implementation rationale and limitations to master-plan Section 85. This is database-enforced append-only behavior while the trigger is enabled, not cryptographic tamper evidence against a database owner capable of altering schema/trigger state.
 - Migration is staged in PR #370 only. No tests/CI were run per user request; no production Supabase or Render state was changed.
 - Commits: `8ad415314f552ac3fa18141c99a647b5dea859d3` (migration), `c1d4cf5978e3121fb551fcc304e3c28ff3007fd2` (master plan).
+
+
+## 2026-11-30 — Recovery evidence secret-bearing URL guard
+
+- Added database CHECK constraints and RPC validation to reject HTTP(S) URLs in recovery evidence references and notes.
+- Added matching browser-form validation. Operators must enter approved non-secret references rather than signed links or URLs that may contain credentials.
+- Existing evidence rows are not modified. Migration is staged in PR #370 only; no tests/CI or production changes.
+- Commits: `f6f1add993cbd5f4986da8a9c9875b9bbdbb2e73` (database), `29965c0deb7ffe8a1b12e129b695d6382c64e401` (form).
