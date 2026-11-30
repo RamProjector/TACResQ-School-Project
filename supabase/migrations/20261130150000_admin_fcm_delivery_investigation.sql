@@ -352,14 +352,22 @@ BEGIN
       'fcm-delivery:' || d.id::text,
       'fcm_delivery_attempts',
       'operations',
-      d.status,
+      CASE
+        WHEN d.status IN ('failed', 'permanent_failure', 'invalid_token')
+          THEN 'delivery_failed'
+        ELSE d.status
+      END,
       d.updated_at,
       NULL::bigint,
       'FCM delivery worker',
       d.profile_id,
       coalesce(recipient.name, 'Profile #' || d.profile_id::text),
       n.incident_id,
-      'Push delivery ' || replace(d.status, '_', ' '),
+      CASE
+        WHEN d.status IN ('failed', 'permanent_failure', 'invalid_token')
+          THEN 'Push delivery failed (' || replace(d.status, '_', ' ') || ')'
+        ELSE 'Push delivery ' || replace(d.status, '_', ' ')
+      END,
       jsonb_build_object(
         'notification_id', d.notification_id,
         'status', d.status,
