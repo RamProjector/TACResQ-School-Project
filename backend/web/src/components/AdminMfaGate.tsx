@@ -44,6 +44,35 @@ type PreparedMfa =
   | { state: "verify"; factors: Array<{ id: string; name: string }> }
   | { state: "enroll"; factorId: string; qrCode: string; secret: string };
 
+function parseVerifiedTotpFactors(value: unknown): Array<{ id: string; name: string }> {
+  if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
+  const seenIds = new Set<string>();
+  const verified: Array<{ id: string; name: string }> = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0) {
+      throw new Error("The authenticator inventory contains an invalid factor record.");
+    }
+    if (candidate.factor_type !== "totp") continue;
+    if (!("id" in candidate) || typeof candidate.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
+      seenIds.has(candidate.id.toLowerCase())) {
+      throw new Error("The authenticator inventory contains an invalid or duplicate TOTP factor identifier.");
+    }
+    if (!("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
+      throw new Error("The authenticator inventory contains an invalid TOTP factor status.");
+    }
+    if ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string") {
+      throw new Error("The authenticator inventory contains an invalid TOTP factor name.");
+    }
+    seenIds.add(candidate.id.toLowerCase());
+    if (candidate.status === "verified") {
+      verified.push({ id: candidate.id, name: typeof candidate.friendly_name === "string" && candidate.friendly_name ? candidate.friendly_name : "Authenticator app" });
+    }
+  }
+  return verified;
+}
+
 async function prepareAdminMfa(): Promise<PreparedMfa> {
   const auth = getSupabase().auth;
   const [aalResult, factorsResult] = await Promise.all([
@@ -56,11 +85,10 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
   const usedTotp = aalResult.data.currentAuthenticationMethods?.some((method) => typeof method === "string" ? method === "totp" : typeof method === "object" && method !== null && method.method === "totp") ?? false;
   if (aalResult.data.currentLevel === "aal2" && usedTotp) return { state: "ready" };
 
-  const totpFactors = factorsResult.data.all.filter((factor) => factor.factor_type === "totp");
-  const verified = totpFactors.filter((factor) => factor.status === "verified");
+  const verified = parseVerifiedTotpFactors(factorsResult.data?.all);
   if (verified.length > 0) return {
     state: "verify",
-    factors: verified.map((factor) => ({ id: factor.id, name: factor.friendly_name || "Authenticator app" })),
+    factors: verified,
   };
 
   // Never delete pending factors during sign-in. A pending enrollment may belong
