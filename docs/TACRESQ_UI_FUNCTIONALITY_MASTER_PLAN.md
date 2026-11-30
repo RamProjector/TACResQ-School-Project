@@ -278,3 +278,10 @@ The migration recreates the latest FCM/session/local-actor-aware investigation f
 
 
 Upload events now also retain the verified JWT `session_id` claim when present, with a dedicated partial index and Admin Activity Log technical-reference correlation. The claim is captured from the Storage request JWT context, never supplied as object metadata. The upload inventory reader validates the session UUID before exposing it. Commits: `9ce0de32192dfc10bacfca26230ef4c8966f3c56`, `9ac9faeb4a7b2e7c8fb3b50c111a2c1db41e3d0b`, `87da0e0b568cd06e7cd0f861f7388a414c8f0cd5`, `05dced0fd3a4cdba49203fcdb9eb7cdf796b0072`, and `4c08bd7f957eb017f16788bfd74d88850234be63`.
+
+## Section 103 — Refreshable account Auth-session inventory
+
+- Expanded Admin account details now expose an explicit Refresh action while the read-only Supabase Auth session inventory is open.
+- Refresh reuses the current keyset cursor, retains the selected page, and is disabled while a request is in flight. Collapse still invalidates pending responses; refresh does not add session revocation or claim validity evaluation.
+- This provides an operator-controlled way to retrieve a current snapshot without closing and reopening the account details panel.
+- The inventory remains a point-in-time, read-only record list. Session validity, device identity, token expiry acceptance, and provider-side revocation are not inferred from the returned records.
