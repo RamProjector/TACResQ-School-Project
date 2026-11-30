@@ -3162,3 +3162,6 @@ Release-signature verification was skipped because signing credentials were not 
 - CSV cells are quoted and spreadsheet formula prefixes are neutralized. Account email addresses are intentionally excluded.
 - The UI states that offset pagination is not a transactionally frozen snapshot; same-count concurrent replacements can still evade client-side detection.
 - Changes committed to the existing PR #370. No tests, builds, lint, or CI were run. No production Supabase/Render changes were made.
+
+
+The export control wiring was subsequently corrected, and a synchronous in-flight guard now prevents rapid double activation from starting duplicate privileged export reads. Follow-up implementation commits: `059d7f9542f74ee22843d9825d08a37a4861448c`, `be6894b9f35a4a60a56ecdcf690cbf418d4dc95d`, `bfd114a5986fc08298638d92310af0b541d9aaef`, and `47ced718d0ea0ff638755f3bbe1ef94a441ed199`. No tests/builds were run.
