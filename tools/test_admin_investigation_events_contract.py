@@ -244,7 +244,7 @@ assert 'new Set(["administrative", "authentication", "operations", "incident", "
 assert 'api_operation_logs: "Laravel API operations"' in page
 assert 'account_lifecycle_audit_logs: "Account lifecycle"' in page
 assert 'device_security_events: "Device security events"' in page
-assert 'operations: "API operations"' in page
+assert 'operations: "Operations"' in page
 assert '<option value="operations">API operations</option>' in page
 
 # New committed app-action sources must be server-written and metadata-only.
