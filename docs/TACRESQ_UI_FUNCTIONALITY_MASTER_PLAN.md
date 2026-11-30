@@ -150,3 +150,14 @@ The shared Laravel API role-gate helper now writes a metadata-only `authorizatio
 Existing Laravel admin re-authentication and suspended-account middleware also emit rejected operation events. These records are best-effort and only cover their respective Laravel paths. They do not establish complete denied-action coverage across direct browser/Android Supabase calls, PostgREST, every privileged RPC, unauthenticated requests, or non-Laravel middleware. The UI and Security inventory state these limits explicitly. No client-side denial logger was added.
 
 No schema or hosted configuration was changed. The audit writer's live delivery remains unverified. Per user request, tests were not run; source/runtime behavior remains unverified.
+
+
+## 2026-11-30 — Protected operator recovery evidence register
+
+- Added migration `20261130170000_admin_recovery_evidence_register.sql` with an append-only evidence table and two TOTP/AAL2-protected RPCs: record an evidence event and read a bounded, provider-filtered history page.
+- Actor identity is derived from `auth.uid()` and resolved to the current Admin profile; callers cannot supply an actor ID. Direct table access is revoked from public/anon/authenticated/service_role, with writes performed only through the protected security-definer function. No update/delete API is exposed.
+- Added the Admin **Data & continuity → Backup & recovery** form and history list. Supported entries: backup created, checksum verified, isolated restore drill passed/failed, and recovery configuration reviewed. Providers: Supabase database, Storage, Auth/configuration, Render, FCM, and other approved systems. Checksum-verification entries require a SHA-256 digest.
+- The register explicitly stores operator attestations, not provider verification. It does not inspect provider backups, compare a submitted digest with artifact bytes, measure backup freshness, prove an off-site copy, or independently validate a restore. Existing readiness indicators remain unverified until independent evidence is available.
+- Updated the operator guide, Admin feature plan, and UI copy to distinguish the new append-only evidence record from provider-side backup/restore control.
+- Migration history inventory updated in both expected/pending lists.
+- **Testing intentionally not run**, per user request. Migration application, RPC behavior, frontend compilation, and browser workflow remain unverified. No production Supabase or Render changes were made.
