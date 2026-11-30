@@ -3644,3 +3644,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated the browser fixture and source contracts to verify the session ID is returned, validated, visible, and actionable.
 - Commits: migration `895d878e`; typed response validation `ea3fd595`; Admin correlation UI `ce1b4a5d`; source contract `ed817aa2`; browser acceptance fixture `67fd4fa2`.
 - Validation boundary: clean PostgreSQL replay, RPC grant checks, Admin browser acceptance, TypeScript build, and security CI must pass on the exact resulting head. No production migration or deployment was performed.
+
+- Additional PostgreSQL runtime-source contract: `tools/test_admin_device_security.sql` now fails if the protected Admin device-event reader stops projecting the stored Auth session attribution key. Commit: `93f75e18`.
