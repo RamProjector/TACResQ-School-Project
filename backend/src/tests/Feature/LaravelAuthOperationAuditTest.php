@@ -100,6 +100,11 @@ class LaravelAuthOperationAuditTest extends TestCase
         $this->withToken($token)->postJson('/api/logout')->assertNoContent();
         $this->assertAuthEvent('auth.logout', 'success', 204, (int) $user->getKey());
 
+        // Feature tests reuse the application container across simulated HTTP
+        // requests. Clear Sanctum's cached guard so the next request resolves
+        // the newly supplied bearer token exactly as a separate production
+        // request would.
+        $this->app['auth']->forgetGuards();
         $user = $this->user('audit-logout-all@example.test');
         $token = $user->createToken('audit-logout-all')->plainTextToken;
         $this->withToken($token)->postJson('/api/logout-all')->assertOk();
@@ -118,6 +123,9 @@ class LaravelAuthOperationAuditTest extends TestCase
         ])->assertOk();
         $this->assertAuthEvent('auth.change_password', 'success', 200, (int) $user->getKey());
 
+        // Password rotation revokes the token and guard state; the next test
+        // request must authenticate independently with its own bearer token.
+        $this->app['auth']->forgetGuards();
         $user = $this->user('audit-password-reject@example.test');
         $token = $user->createToken('audit-password-reject')->plainTextToken;
         $this->withToken($token)->postJson('/api/change-password', [
