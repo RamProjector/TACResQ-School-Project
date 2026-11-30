@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Regression tests for remote-target verification in the database-only backup runner."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+HELPER = ROOT / "tools/verify_supabase_dump_target.py"
+DATABASE_URL = "postgresql://postgres.kttguamhznoflzagfutr:secret@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+
+
+class RemoteDumpTargetTests(unittest.TestCase):
+    def run_check(self, log_text: str | None, url: str = DATABASE_URL) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "dump.log"
+            if log_text is not None:
+                log.write_text(log_text, encoding="utf-8")
+            return subprocess.run(
+                [sys.executable, str(HELPER), url, str(log)],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+    def test_accepts_exact_remote_database_host(self):
+        result = self.run_check(
+            "Target: remote database (aws-0-ap-southeast-1.pooler.supabase.com:5432)\n"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+
+    def test_rejects_local_stack_target(self):
+        result = self.run_check("Target: local stack (127.0.0.1:54322)\n")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_different_remote_host(self):
+        result = self.run_check("Target: remote database (other.pooler.supabase.com:5432)\n")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_missing_target_diagnostic(self):
+        result = self.run_check("Dumping schemas from remote database...\n")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_missing_log(self):
+        result = self.run_check(None)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_database_url_without_host(self):
+        result = self.run_check("Target: remote database (localhost:5432)\n", "not-a-url")
+        self.assertNotEqual(result.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
