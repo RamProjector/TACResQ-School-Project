@@ -132,3 +132,12 @@ The follow-up migration `20261130120000_admin_device_security_trace_correlation.
 The web response validator accepts only null or a correctly formatted trace ID. The Security Center displays the value as **Request trace** and the browser fixture verifies that it renders. Operators can use this ID in the protected investigation feed to find records from the same request trace.
 
 This improves request-level correlation only. It does not establish parent/child distributed tracing, identify a user or Auth session, authenticate a device, grant authorization, or prove compromise. Events without valid inbound trace context remain uncorrelated and are explicitly labelled unavailable. No production migration or deployment is authorized by this change; it remains staged in PR #370 pending exact-head validation and review.
+
+
+## 83. Admin push-delivery investigation (2026-11-30)
+
+The Activity Log now includes the server-only `fcm_delivery_attempts` ledger as a read-only operational source. The forward migration `20261130150000_admin_fcm_delivery_investigation.sql` extends the existing bounded Admin investigation reader; it preserves the Admin MFA/TOTP/AAL2 gate, existing pagination and filters, and authenticated-only EXECUTE grant. The projection includes only delivery status, notification and recipient references, attempt count, timestamps, and sanitized error code. FCM registration tokens and provider payloads are never returned.
+
+The web client adds an **FCM delivery attempts** source and a **Push delivery** quick view. This is delivery telemetry, not a business audit event. `sent` means the provider accepted the message; it does not prove handset receipt, display, or user acknowledgement. The view cannot start the worker, retry delivery, change recipient eligibility, or suppress emergency notifications. Render worker scheduling and physical-device delivery remain separate deployment gates.
+
+The migration is repository-only and classified as unapplied in the migration inventory. No hosted Supabase schema/data, Render configuration, worker schedule, FCM credential, notification, or production deployment was changed. This implementation was committed without running tests at the user's request; migration replay, frontend build, and runtime behavior remain unverified.
