@@ -1248,6 +1248,8 @@ export async function getAdminDeviceSecurityPage(
       const currentTime = Date.parse(device.registered_at);
       const previousId = previousDevice.device_id.toLowerCase();
       const currentId = device.device_id.toLowerCase();
+      // The SQL inventory orders registration timestamps descending,
+      // then device UUIDs ascending (ORDER BY registered_at DESC, id).
       if (currentTime > previousTime || (currentTime === previousTime && currentId <= previousId)) {
         throw new Error("The device inventory page is not in its declared chronological order.");
       }
@@ -1271,7 +1273,10 @@ export async function revokeAdminDeviceBinding(deviceId: string, reason: string)
       || typeof data.already_revoked !== "boolean"
       || !Number.isSafeInteger(data.revoked_session_bindings)
       || (data.revoked_session_bindings as number) < 0
-      || (data.revoked_at !== undefined && !isDeviceSecurityTimestamp(data.revoked_at))) {
+      || (data.already_revoked === true
+        && (data.revoked_session_bindings !== 0 || data.revoked_at !== undefined))
+      || (data.already_revoked === false
+        && !isDeviceSecurityTimestamp(data.revoked_at))) {
     throw new Error("The device revocation response could not be verified.");
   }
 }
