@@ -26,6 +26,29 @@ function formatLevel(level: string | null) {
   return "Unavailable";
 }
 
+function safeAuthErrorMessage(error: unknown, fallback: string) {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  const knownMessages = new Set([
+    "Verify your authenticator again before adding a backup device.",
+    "The maximum number of authenticator factors is already registered.",
+    "The backup authenticator was not confirmed for this session. Please try again.",
+    "Verify your authenticator again before revoking all sessions.",
+    "Verify your authenticator again before removing a factor.",
+    "This authenticator is no longer registered. Refresh the security status.",
+    "Keep at least one verified authenticator registered for administrator access.",
+  ]);
+  if (error instanceof Error && knownMessages.has(error.message)) return error.message;
+  if (["mfa_verification_failed", "invalid_otp", "mfa_verification_rejected"].includes(code)) {
+    return "The authenticator code could not be verified. Check the current six-digit code and try again.";
+  }
+  if (code === "insufficient_aal") return "Verify your authenticator again before continuing.";
+  if (code === "too_many_enrolled_mfa_factors") return "The maximum number of authenticator factors is already registered.";
+  if (code === "mfa_factor_name_conflict") return "An authenticator with this name already exists. Refresh the factor list and try again.";
+  return fallback;
+}
+
 export default function AdminSecurityStatus() {
   const [snapshot, setSnapshot] = useState<SecuritySnapshot | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
@@ -76,7 +99,7 @@ export default function AdminSecurityStatus() {
       setLastCheckedAt(new Date().toISOString());
     } catch (cause) {
       if (requestId !== refreshVersion.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not retrieve the current MFA status.");
+      setError(safeAuthErrorMessage(cause, "Could not retrieve the current MFA status. Check your access and connection, then retry."));
       setSnapshot(null);
       setLastCheckedAt(null);
     } finally {
@@ -150,7 +173,7 @@ export default function AdminSecurityStatus() {
       setVerificationCode("");
       setShowEnrollmentSecret(false);
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "A backup authenticator could not be started.");
+      setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
     } finally {
       setBusy(false);
     }
@@ -181,7 +204,7 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice("Backup authenticator verified and added.");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "The authenticator code could not be verified.");
+      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
     } finally {
       setBusy(false);
     }
@@ -209,7 +232,7 @@ export default function AdminSecurityStatus() {
       if (signOutError) throw signOutError;
       // A successful global sign-out clears this browser session as well.
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "All-device sign-out could not be completed.");
+      setActionError(safeAuthErrorMessage(cause, "All-device sign-out could not be completed. Refresh the session status and retry."));
       setBusy(false);
     }
   }
@@ -262,7 +285,7 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice(factor.name + " was removed.");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "The authenticator factor could not be removed.");
+      setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed. Refresh the factor list and retry."));
     } finally {
       setBusy(false);
     }
@@ -282,7 +305,7 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice("Unverified backup enrollment cancelled.");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "The pending enrollment could not be cancelled.");
+      setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled. Refresh the factor list and retry."));
     } finally {
       setBusy(false);
     }
