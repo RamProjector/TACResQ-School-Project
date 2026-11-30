@@ -2769,3 +2769,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Added source-contract assertions for request-generation checks and unmount invalidation.
 - Validation is pending on the new exact PR head; no local TypeScript or browser test is claimed.
 - No hosted Supabase Auth settings, factors, secrets, migrations, Render settings, or production data were changed.
+
+
+## 2026-11-30 — Admin Security provider-error sanitization
+
+- The Admin Security status, authenticator enrollment/verification, factor removal, pending-enrollment cancellation, and global sign-out handlers now route caught Supabase Auth failures through a safe message mapper.
+- Only a small allowlist of application-authored guard messages and explicitly mapped provider error codes are rendered. Unknown provider messages fall back to action-specific guidance rather than exposing raw Auth response details in the Admin UI.
+- Added source-contract assertions covering every affected error surface and preventing direct `cause.message` rendering from those handlers.
+- No authentication behavior, MFA factor state, authorization policy, hosted Auth setting, migration, production data, or deployment changed. Exact-head automated validation is pending.
