@@ -397,6 +397,15 @@ export async function getAdminAuthSessionsPage(
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
     throw new Error("The session page size is outside the allowed range.");
   }
+  if (cursor !== null && (
+    !cursor || typeof cursor !== "object"
+    || typeof cursor.session_id !== "string"
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor.session_id)
+    || (cursor.created_at !== null
+      && (typeof cursor.created_at !== "string" || !Number.isFinite(Date.parse(cursor.created_at))))
+  )) {
+    throw new Error("The session page cursor is invalid. Refresh the session inventory and retry.");
+  }
 
   const { data, error } = await getSupabase().rpc("api_admin_list_auth_sessions_page", {
     p_target_profile_id: profileId,
@@ -482,6 +491,28 @@ export async function getAdminAuthSessionsPage(
     if (last?.session_id !== page.next_cursor?.session_id
       || last?.created_at !== page.next_cursor?.created_at) {
       throw new Error("The Admin service returned a mismatched session cursor.");
+    }
+
+    // A cursor must move strictly forward through the declared newest-first
+    // ordering. This prevents a faulty/stale RPC response from creating an
+    // endless Next-page loop that repeatedly returns the same page.
+    if (cursor !== null) {
+      const incomingCreated = cursor.created_at === null ? null : Date.parse(cursor.created_at);
+      const outgoingCreated = page.next_cursor?.created_at === null
+        ? null
+        : Date.parse(page.next_cursor?.created_at ?? "");
+      const incomingId = cursor.session_id.toLowerCase();
+      const outgoingId = page.next_cursor?.session_id.toLowerCase() ?? "";
+      const advances = incomingCreated === null
+        ? outgoingCreated === null && outgoingId < incomingId
+        : outgoingCreated === null
+          || (outgoingCreated !== null && (
+            outgoingCreated < incomingCreated
+            || (outgoingCreated === incomingCreated && outgoingId < incomingId)
+          ));
+      if (!advances) {
+        throw new Error("The Admin service returned a session cursor that did not advance. Refresh the session inventory before continuing.");
+      }
     }
   }
   return page;
