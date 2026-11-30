@@ -2896,3 +2896,10 @@ Release-signature verification was skipped because signing credentials were not 
 - The test resets the logger's process-local warning guard before/after execution to avoid order-dependent test behavior.
 - This verifies the fail-open missing-configuration diagnostic in code; it does not establish Render secret presence or live audit delivery.
 - No production configuration, secret, database, or deployment changed.
+
+
+## 2026-11-30 — audit sink configuration edge-case coverage
+
+- Added a second Laravel feature test for the complementary missing-URL case (server key present), asserting one warning with boolean-only fields and zero HTTP requests.
+- Corrected and rechecked the fully qualified ReflectionProperty reference in both tests.
+- CI for the preceding head was still running when this extension was made; the new test is awaiting exact-head CI validation.
