@@ -199,7 +199,9 @@ export default function AdminSecurityStatus() {
       const { data: latestFactors, error: factorsError } = await auth.mfa.listFactors();
       if (factorsError) throw factorsError;
       const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);
-      if (currentTotpFactors.length >= 10) {
+      // Supabase's account factor cap applies to the complete inventory, not
+      // only TOTP factors. Count WebAuthn and other factor types as well.
+      if (!Array.isArray(latestFactors?.all) || latestFactors.all.length >= 10) {
         await refresh();
         throw new Error("The maximum number of authenticator factors is already registered.");
       }
