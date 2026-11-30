@@ -28,7 +28,7 @@ CREATE TABLE public.admin_recovery_evidence (
   ),
   observed_at timestamptz NOT NULL,
   note text NOT NULL DEFAULT '' CHECK (length(note) <= 500),
-  actor_profile_id bigint REFERENCES public.profiles(id) ON DELETE SET NULL,
+  actor_profile_id bigint REFERENCES public.profiles(id) ON DELETE RESTRICT,
   actor_auth_user_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   CONSTRAINT admin_recovery_evidence_hash_required_for_checksum
@@ -41,6 +41,27 @@ CREATE INDEX admin_recovery_evidence_created_idx
   ON public.admin_recovery_evidence (created_at DESC, id DESC);
 CREATE INDEX admin_recovery_evidence_provider_idx
   ON public.admin_recovery_evidence (provider, observed_at DESC, id DESC);
+
+-- Enforce append-only semantics at the table boundary as well as through
+-- revoked table privileges and the insert-only RPC. Profile deletion is
+-- restricted while evidence references that actor; history is never rewritten.
+CREATE OR REPLACE FUNCTION private.tacresq_reject_recovery_evidence_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = pg_catalog
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'Recovery evidence is append-only; % is not permitted', TG_OP
+    USING ERRCODE = '55000';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.tacresq_reject_recovery_evidence_mutation()
+  FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER admin_recovery_evidence_immutable
+  BEFORE UPDATE OR DELETE ON public.admin_recovery_evidence
+  FOR EACH ROW EXECUTE FUNCTION private.tacresq_reject_recovery_evidence_mutation();
 
 ALTER TABLE public.admin_recovery_evidence ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_recovery_evidence FORCE ROW LEVEL SECURITY;
