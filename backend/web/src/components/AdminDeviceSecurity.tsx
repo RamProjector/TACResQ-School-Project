@@ -18,6 +18,22 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
+function assertNewestFirst(events: AdminDeviceSecurityEvent[], previousLast?: AdminDeviceSecurityEvent) {
+  const seen = new Set<string>();
+  let previous = previousLast ?? null;
+  for (const event of events) {
+    if (!event || typeof event.event_id !== "string" || !event.event_id || !Number.isFinite(Date.parse(event.occurred_at))) throw new Error("The security event page contains an invalid event.");
+    if (seen.has(event.event_id)) throw new Error("The security event page contains duplicate identifiers.");
+    seen.add(event.event_id);
+    if (previous) {
+      const previousTime = Date.parse(previous.occurred_at);
+      const currentTime = Date.parse(event.occurred_at);
+      if (currentTime > previousTime || (currentTime === previousTime && event.event_id >= previous.event_id)) throw new Error("The security event page overlaps or reverses the newest-first timeline.");
+    }
+    previous = event;
+  }
+}
+
 export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: (reference: string) => void }) {
   const [devices, setDevices] = useState<AdminDeviceSecurityRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -162,6 +178,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       // or infer a threat from an empty event source.
       const page = await getAdminDeviceSecurityEvents(null, 25, securityEventsOffset);
       if (requestId !== securityEventsRequestRef.current) return;
+      if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The security event count is inconsistent.");
+      assertNewestFirst(page.events);
       setSecurityEvents(page.events);
       setSecurityEventsTotal(page.total_count);
       setSecurityEventsObservedAt(page.observed_at);
@@ -204,6 +222,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     try {
       const page = await getAdminDeviceSecurityEvents(device.device_id, 50, 0);
       if (requestId !== historyRequestRef.current) return;
+      if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The verification event count is inconsistent.");
+      assertNewestFirst(page.events);
       setHistoryEvents(page.events);
       setHistoryTotal(page.total_count);
     } catch {
@@ -230,20 +250,10 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           || page.total_count < currentLength + page.events.length) {
         throw new Error("The event count changed while older history was being retrieved.");
       }
-      const currentLast = historyEvents[historyEvents.length - 1];
-      const nextFirst = page.events[0];
-      if (nextFirst && currentLast) {
-        const currentTime = Date.parse(currentLast.occurred_at);
-        const nextTime = Date.parse(nextFirst.occurred_at);
-        if (nextTime > currentTime
-            || (nextTime === currentTime && nextFirst.event_id >= currentLast.event_id)) {
-          throw new Error("The next history page overlaps or reverses the existing timeline.");
-        }
-      }
+      if (!Number.isSafeInteger(page.total_count) || page.total_count < currentLength + page.events.length) throw new Error("The verification event count is inconsistent.");
       const knownIds = new Set(historyEvents.map((event) => event.event_id));
-      if (page.events.some((event) => knownIds.has(event.event_id))) {
-        throw new Error("The next history page overlaps the existing event records.");
-      }
+      if (page.events.some((event) => knownIds.has(event.event_id))) throw new Error("The next history page overlaps the existing event records.");
+      assertNewestFirst(page.events, historyEvents[historyEvents.length - 1]);
       setHistoryEvents((current) => current.length === currentLength ? [...current, ...page.events] : current);
       setHistoryTotal(page.total_count);
     } catch {
