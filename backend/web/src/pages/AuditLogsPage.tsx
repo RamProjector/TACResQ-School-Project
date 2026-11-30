@@ -118,7 +118,11 @@ function actorDisplay(event: AdminInvestigationEvent, profile: TacruProfile) {
 
 function getTechnicalReference(event: AdminInvestigationEvent, key: string): string | null {
   const value = event.details[key];
-  return typeof value === "string" && value.trim() ? value.trim() : null;
+  if (typeof value === "string" && value.trim()) return value.trim();
+  // FCM notification IDs are numeric ledger references; preserve their exact
+  // decimal representation so an investigation search can find every attempt.
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+  return null;
 }
 
 function parseOptionalPositiveId(value: string): number | null {
@@ -641,6 +645,15 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                         <dd>
                           <code>{getTechnicalReference(event, "provider_request_id")}</code>
                           <button type="button" onClick={() => findRelatedEvents(getTechnicalReference(event, "provider_request_id") || "")} aria-label="Find events with this provider request ID" title="Find related events">Find related</button>
+                        </dd>
+                      </div>
+                    )}
+                    {event.source === "fcm_delivery_attempts" && getTechnicalReference(event, "notification_id") && (
+                      <div>
+                        <dt>Notification reference</dt>
+                        <dd>
+                          <code>{getTechnicalReference(event, "notification_id")}</code>
+                          <button type="button" onClick={() => findRelatedEvents(getTechnicalReference(event, "notification_id") || "")} aria-label="Find all delivery attempts for this notification" title="Find notification delivery attempts">Find attempts</button>
                         </dd>
                       </div>
                     )}
