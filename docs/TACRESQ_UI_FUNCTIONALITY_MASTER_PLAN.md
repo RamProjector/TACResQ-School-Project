@@ -454,3 +454,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - In the Admin MFA backup-enrollment flow, a successful Supabase `challengeAndVerify` now clears the pending-enrollment teardown marker immediately and clears the QR/manual-secret state before performing the follow-up assurance-level read.
 - This prevents a failed assurance read or component unmount from treating an already-verified backup factor as an abandoned enrollment and attempting to unenroll it. A later status refresh remains the authoritative factor inventory.
 - TOTP/AAL2 requirements remain unchanged. This is client lifecycle safety only; no hosted Auth settings, factors, migrations, or production data were changed. No tests/builds/lint/CI were run.
+
+
+## Section 129 — Serialize Admin authenticator mutations
+
+- The Admin MFA status component now uses a synchronous in-flight ref in addition to React's `busy` state for backup-factor enrollment, verification, removal, cancellation, and global sign-out.
+- Each mutation acquires the lock before its first asynchronous provider call and releases it in `finally`, preventing rapid repeated clicks from launching overlapping Auth operations during the render-state update window.
+- Existing TOTP/AAL2 checks, factor inventory re-reads, last-verified-factor protection, and bounded error messages are preserved. No hosted Auth configuration or factor records were changed. No tests/builds/lint/CI were run.
