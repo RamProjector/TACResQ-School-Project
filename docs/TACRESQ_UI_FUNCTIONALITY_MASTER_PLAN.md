@@ -103,3 +103,14 @@ The Laravel regression coverage now exercises both missing configuration dimensi
 The explicit read-only `tacru:dependency-health --live` probe of `api_operation_logs` now has a regression test for an HTTP 403 response. The test confirms that a denied table read is reported as `unavailable`, provider response details and both Supabase keys remain absent from CLI output, and the only audit-table request is the bounded GET of `?select=id&limit=0`. It also asserts that no POST, PATCH, PUT, or DELETE request is sent.
 
 This is a diagnostic-contract test only. A successful GET proves reachability and SELECT permission, not INSERT permission or audit event delivery. A 403 does not establish why production access is denied; hosted configuration and grants must be investigated through the approved read-only/deployment process. The command remains fail-safe and returns a sanitized component status without exposing provider error bodies. No hosted database, secret, grant, Render configuration, or deployment was changed.
+
+
+## Section 80 — Keyboard-safe Admin device revocation confirmation
+
+**Observed accessibility gap:** The device-revocation confirmation used `role="dialog"` and `aria-modal="true"`, but did not move keyboard focus into the dialog, constrain Tab navigation to its controls, support Escape dismissal, or return focus to the initiating device action. An ARIA modal declaration alone does not implement modal keyboard behavior.
+
+**Implementation:** The dialog now focuses its first available control when opened, traps Tab and Shift+Tab at the first/last focusable controls, and returns focus to the initiating revoke button when dismissed. Escape closes an unsubmitted confirmation but is ignored while the privileged revocation RPC is in flight. The explanatory text is associated through `aria-describedby`. Existing reason validation, MFA-protected server authorization, request serialization, and explicit warning that Auth sessions are not terminated remain unchanged.
+
+**Acceptance:** The source-contract test asserts the focus-management and in-flight Escape guard. The Chromium Admin browser test verifies initial focus, Escape dismissal and focus restoration, both directions of the focus loop, and the subsequent reason-required confirmation flow. This test is part of CI and must pass on the exact final PR head. It is automated browser evidence, not a substitute for manual assistive-technology review.
+
+**Deployment boundary:** Frontend and test changes only. No RPC, migration, privilege, policy, production data, Auth factor, device state, Supabase setting, Render setting, or deployment changed. Emergency SOS and dispatch flows are unaffected.
