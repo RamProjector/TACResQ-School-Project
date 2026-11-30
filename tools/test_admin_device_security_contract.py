@@ -361,3 +361,17 @@ for token in (
     assert token in browser, f"missing browser fixture/acceptance for global security events: {token}"
 
 print("Admin WebAuthn MFA and TOTP-preservation source contracts passed.")
+
+
+# Debounce the Admin inventory search so each typed character does not launch a
+# separate protected Supabase RPC. The visible input remains controlled and
+# accessible, while the applied query is reset to the first result page.
+assert 'const [searchInput, setSearchInput] = useState("");' in client
+assert 'window.setTimeout(() => {' in client
+assert 'setQuery(searchInput);' in client
+assert 'setOffset(0);' in client
+assert '}, 300);' in client
+assert 'return () => window.clearTimeout(timeoutId);' in client
+assert '}, [searchInput]);' in client
+assert 'value={searchInput} onChange={(event) => setSearchInput(event.target.value)}' in client
+assert 'aria-label="Search registered devices and accounts"' in client
