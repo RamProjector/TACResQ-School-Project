@@ -3116,3 +3116,12 @@ Release-signature verification was skipped because signing credentials were not 
 - The panel distinguishes a missing bucket from an empty bucket. Upload/download telemetry, byte hashing, backup freshness, and restore verification remain separate unfinished work.
 - Staged migration: `20261130230000_admin_attachment_inventory_rpc.sql`.
 - **Testing intentionally not run**, per request. Migration compatibility and browser rendering are unverified; no production migration or Storage action was performed.
+
+
+## 2026-11-30 — Live attachment inventory refinements
+
+- Serialized aggregate byte totals as decimal strings to preserve exact values across the PostgreSQL/JSON/JavaScript boundary.
+- Added visible warning-signal breakdowns for path ownership, message/reservation metadata, path shape, size/MIME metadata, and reservation/object inconsistencies.
+- Updated Admin help and operator copy to distinguish live aggregate metadata from unqueried RLS policy definitions, upload/download outcomes, byte integrity, backup freshness, and restore verification.
+- Commits: `92db9f6d91ed1c1ec3a60b1a6a18d9f2dff4e7d8`, `5152d52ab194b21ce1b522cd87138aa1e4157695`, `c61054d7658371b61d7f614f32e018bc6ecc1262`, `e7eee7700020d5588f21423f8c5c95386b1e4125`.
+- **Testing intentionally not run**, per request. No hosted migration was applied.
