@@ -53,6 +53,13 @@ export interface AdminAttachmentInventory {
     versioning_status: string | null;
     has_lifecycle_configuration: boolean | null;
   };
+  policy_checks: {
+    expected_insert_policy_matches: boolean;
+    expected_select_policy_matches: boolean;
+    unexpected_permissive_client_policy_count: number;
+    unexpected_bucket_count: number;
+    bucket_configuration_matches_contract: boolean;
+  };
   objects: {
     object_count: number;
     referenced_object_count: number;
@@ -525,6 +532,14 @@ export async function getAdminAttachmentInventory(): Promise<AdminAttachmentInve
         || !data.bucket.allowed_mime_types.every((item) => typeof item === "string")))
     || (data.bucket.versioning_status !== null && typeof data.bucket.versioning_status !== "string")
     || (data.bucket.has_lifecycle_configuration !== null && typeof data.bucket.has_lifecycle_configuration !== "boolean")
+    || !isRecord(data.policy_checks)
+    || typeof data.policy_checks.expected_insert_policy_matches !== "boolean"
+    || typeof data.policy_checks.expected_select_policy_matches !== "boolean"
+    || !Number.isSafeInteger(data.policy_checks.unexpected_permissive_client_policy_count)
+    || (data.policy_checks.unexpected_permissive_client_policy_count as number) < 0
+    || !Number.isSafeInteger(data.policy_checks.unexpected_bucket_count)
+    || (data.policy_checks.unexpected_bucket_count as number) < 0
+    || typeof data.policy_checks.bucket_configuration_matches_contract !== "boolean"
     || !isRecord(data.objects) || !isRecord(data.messages) || !isRecord(data.reservations)) {
     throw new Error("The live attachment inventory returned an invalid response.");
   }
