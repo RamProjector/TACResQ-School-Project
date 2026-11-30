@@ -539,8 +539,12 @@ export async function recordAdminRecoveryEvidence(input: {
     || result.provider !== input.provider
     || result.evidence_reference !== input.reference.trim()
     || result.artifact_sha256 !== input.sha256
+    || result.note !== input.note.trim()
+    || typeof result.observed_at !== "string" || !Number.isFinite(Date.parse(result.observed_at))
+    || Date.parse(result.observed_at) !== Date.parse(input.observedAt)
     || typeof result.created_at !== "string" || !Number.isFinite(Date.parse(result.created_at))
-    || typeof result.actor_profile_id !== "number" || !Number.isSafeInteger(result.actor_profile_id)) {
+    || typeof result.actor_profile_id !== "number" || !Number.isSafeInteger(result.actor_profile_id)
+    || result.actor_profile_id < 1) {
     throw new Error("The recovery evidence service did not return a valid saved-record confirmation. Refresh the evidence history before retrying.");
   }
 }
