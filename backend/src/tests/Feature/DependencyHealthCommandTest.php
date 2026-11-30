@@ -170,4 +170,40 @@ class DependencyHealthCommandTest extends TestCase
         $this->assertStringNotContainsString('synthetic-server-secret', $output);
     }
 
+
+    public function test_live_mode_reports_audit_sink_read_denial_without_leaking_provider_details_or_writing(): void
+    {
+        config([
+            'tacru.supabase_url' => 'https://synthetic-project.example.test',
+            'tacru.supabase_publishable_key' => 'synthetic-publishable-key',
+            'tacru.supabase_secret_key' => 'synthetic-server-secret',
+            'tacru.route_preview_enabled' => false,
+        ]);
+        Http::fake([
+            'https://synthetic-project.example.test/auth/v1/health' => Http::response(['message' => 'ok'], 200),
+            'https://synthetic-project.example.test/rest/v1/rpc/api_dependency_health' => Http::response('"tacresq_database_ok"', 200),
+            'https://synthetic-project.example.test/rest/v1/api_operation_logs?select=id&limit=0' => Http::response(['message' => 'permission denied: private provider details'], 403),
+        ]);
+
+        $exitCode = Artisan::call('tacru:dependency-health', ['--live' => true]);
+        $output = Artisan::output();
+        $report = json_decode($output, true);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame('healthy', $report['components']['supabase_auth']['status']);
+        $this->assertSame('healthy', $report['components']['supabase_rpc']['status']);
+        $this->assertSame('unavailable', $report['components']['api_operation_audit_sink']['status']);
+        $this->assertStringContainsString('read_only_table_reachability_and_select_permission_only; insert delivery not verified', $report['components']['api_operation_audit_sink']['scope']);
+        $this->assertStringNotContainsString('private provider details', $output);
+        $this->assertStringNotContainsString('synthetic-server-secret', $output);
+        $this->assertStringNotContainsString('synthetic-publishable-key', $output);
+
+        Http::assertSentCount(3);
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && $request->url() === 'https://synthetic-project.example.test/rest/v1/api_operation_logs?select=id&limit=0'
+            && $request->hasHeader('apikey', 'synthetic-server-secret')
+            && $request->hasHeader('Authorization', 'Bearer synthetic-server-secret'));
+        Http::assertNotSent(fn ($request) => in_array($request->method(), ['POST', 'PATCH', 'PUT', 'DELETE'], true));
+    }
+
 }
