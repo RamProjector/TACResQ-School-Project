@@ -136,3 +136,24 @@ assert 'if (requestId !== loadRequestRef.current) return;' in passkey_load
 assert 'if (requestId === loadRequestRef.current) setLoading(false);' in passkey_load
 passkey_effect = PASSKEYS.split("void load();", 1)[1].split("}, [load]);", 1)[0]
 assert 'loadRequestRef.current += 1;' in passkey_effect
+
+
+# Supabase Auth provider exceptions can contain raw internal details. Only
+# explicitly authored guard messages and a small code allowlist may reach the
+# Admin Security UI; all other provider errors use action-specific safe copy.
+assert "function safeAuthErrorMessage(error: unknown, fallback: string)" in SECURITY
+assert "const knownMessages = new Set([" in SECURITY
+assert 'if (error instanceof Error && knownMessages.has(error.message)) return error.message;' in SECURITY
+assert 'if (code === "insufficient_aal") return "Verify your authenticator again before continuing."' in SECURITY
+assert "return fallback;" in SECURITY
+for token in (
+    'setError(safeAuthErrorMessage(cause, "Could not retrieve the current MFA status.',
+    'setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started.',
+    'setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified.',
+    'setActionError(safeAuthErrorMessage(cause, "All-device sign-out could not be completed.',
+    'setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed.',
+    'setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled.',
+):
+    assert token in SECURITY, f"missing safe Admin Auth error mapping: {token}"
+assert "setError(cause instanceof Error ? cause.message" not in SECURITY
+assert "setActionError(cause instanceof Error ? cause.message" not in SECURITY
