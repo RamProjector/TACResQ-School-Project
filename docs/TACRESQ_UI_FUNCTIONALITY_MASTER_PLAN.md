@@ -362,3 +362,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The TACResQ Session pooler URL must explicitly carry `sslmode=require`, `verify-ca`, or `verify-full`; plaintext/prefer-only connection strings are rejected.
 - Empty encrypted archives are rejected before object upload. The existing remote read-back size and SHA-256 verification remains mandatory.
 - These source-level hardening changes do not activate the workflow. GitHub Actions secrets/destination variables, successful scheduled backup execution, and an isolated restore drill remain outstanding. No tests or CI were run.
+
+## Section 115 — Admin directory email response minimization
+
+- Added `20261201030000_admin_directory_email_masking.sql` after the existing phone-field minimization migration. The private Admin directory implementation continues to filter on the raw stored email internally but emits only a one-character masked hint in the RPC response. The browser and confirmation dialogs no longer receive the full email address.
+- Retains the existing public AAL2/TOTP wrapper and private function EXECUTE restrictions. Existing phone removal remains in force.
+- The source-contract regression assertions are authored but not run. The migration is staged in PR #370 only and has not been applied to Supabase. Do not claim the hosted Admin directory is masked until approved deployment and runtime verification.
