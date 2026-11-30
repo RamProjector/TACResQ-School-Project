@@ -573,7 +573,9 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
 
       {error && <div className="admin-banner admin-banner--error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
 
-      <p className="admin-panel__footnote">CSV export includes only the currently loaded investigation page (up to 25 events), respects the active filters, and omits expanded technical detail payloads. Account lifecycle history is a separate list and is not included.</p>\n\n      <div className="audit-page__summary" role="status" aria-live="polite">
+      <p className="admin-panel__footnote">“Export this page” includes only the currently loaded investigation page (up to 25 events). “Export all matches” retrieves every matching investigation event up to ${MAX_EXPORT_EVENTS.toLocaleString()} and refuses incomplete or overlapping pages. Both exports respect the active filters and omit expanded technical detail payloads. Account lifecycle history remains a separate list and is not included.</p>
+
+      <div className="audit-page__summary" role="status" aria-live="polite">
         <span>{loading ? "Loading activity…" : error ? "Results unavailable" : total.toLocaleString() + " matching events"}</span>
         <span>{loading || error ? "Notification reads: —" : "Notification reads on this page: " + notificationReadCount.toLocaleString()}</span>
         <span className="admin-data-freshness" data-state={error ? "error" : loading ? "loading" : lastSuccessfulRefresh ? "success" : "empty"}>{error ? "Unavailable" : loading ? "Refreshing…" : lastSuccessfulRefresh ? "Updated " + formatDate(lastSuccessfulRefresh) + " · Asia/Manila" : "Not yet refreshed"}</span>
