@@ -82,3 +82,12 @@ Required phrases for this gate are intentional: `ApiOperationAuditLogger`, `FcmN
 **Coverage boundary:** This is a source-bounded investigation view, not a complete Errors console or real-time alerting service. It covers Laravel operation telemetry only; direct Android/browser Supabase and Storage operations, external Auth logs, and generic application exceptions remain outside the source. API-operation writes are best-effort. Zero rows do not establish that no errors occurred.
 
 **Acceptance:** Chromium browser fixtures return separate synthetic failure and rejection records through the existing RPC and verify both quick views, their error codes, active state, and return to All activity. Source contracts verify the exact filter combination and coverage warning. These tests use intercepted fixtures and do not prove live telemetry ingestion.
+
+
+## Section 78 — API operation audit sink configuration diagnostics
+
+**Observed gap:** `ApiOperationAuditLogger` intentionally fails open when the server-side Supabase URL or secret is missing. Before this regression guard, that path could silently skip every API-operation audit write. The logger now emits one process-local, sanitized warning that reports only whether each required configuration value is present; it never emits the URL, key, or payload.
+
+**Regression coverage added in PR #370:** `ApiOperationAuditLoggerTest::test_missing_audit_configuration_emits_one_sanitized_diagnostic_and_remains_fail_open` resets the process-local warning guard for deterministic testing, invokes the logger twice with a missing server key, asserts exactly one warning with boolean-only fields, and asserts no HTTP request is attempted.
+
+**Operational boundary:** This proves the application code's missing-configuration diagnostic behavior under a test fixture. It does not reveal whether the connected Render service has the required secret, prove that a live audit write succeeds, or change runtime configuration. The writer remains fail-open so audit telemetry cannot block emergency/API operations. Hosted configuration and delivery acceptance remain separate gates.
