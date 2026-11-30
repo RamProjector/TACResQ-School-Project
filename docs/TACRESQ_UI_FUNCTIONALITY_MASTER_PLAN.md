@@ -542,3 +542,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - The Admin login MFA gate now maps known Supabase Auth factor-limit, factor-name-conflict, and enrollment-disabled codes to bounded guidance. Unrecognized errors during factor inventory, assurance-level reads, or TOTP enrollment preparation are replaced with a generic retry/owner-contact message instead of exposing arbitrary provider exception text.
 - The existing verification-specific mapping and explicit local AAL2/TOTP confirmation failure message are preserved. No MFA enrollment/sign-in/cancellation behavior or hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## Section 142 — Validate Admin TOTP factor inventories
+
+- Admin Security Status validates the complete Supabase MFA factor-list envelope before presenting or acting on TOTP factors. Malformed factor entries, empty/invalid factor types, malformed or duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names fail closed.
+- The shared parser is used for initial status refresh and fresh factor inventories before/after backup enrollment and factor removal, preventing malformed provider data from being silently filtered into an incomplete-looking security snapshot.
+- TOTP/AAL2 requirements, provider mutation behavior, and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
