@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for remote-target verification in the database-only backup runner."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,8 @@ class RemoteDumpTargetTests(unittest.TestCase):
             if log_text is not None:
                 log.write_text(log_text, encoding="utf-8")
             return subprocess.run(
-                [sys.executable, str(HELPER), url, str(log)],
+                [sys.executable, str(HELPER), str(log)],
+                env={**os.environ, "SUPABASE_DB_URL": url},
                 text=True,
                 capture_output=True,
                 check=False,
