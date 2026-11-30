@@ -181,9 +181,9 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       if (requestId !== securityEventsRequestRef.current) return;
       if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The security event count is inconsistent.");
       const previousPage = securityEventsCursorRef.current;
-      const previousLast = offset > 0 && previousPage?.offset === offset - 25 ? previousPage.last ?? undefined : undefined;
+      const previousLast = securityEventsOffset > 0 && previousPage?.offset === securityEventsOffset - 25 ? previousPage.last ?? undefined : undefined;
       assertNewestFirst(page.events, previousLast);
-      securityEventsCursorRef.current = { offset, last: page.events[page.events.length - 1] ?? previousLast ?? null };
+      securityEventsCursorRef.current = { offset: securityEventsOffset, last: page.events[page.events.length - 1] ?? previousLast ?? null };
       setSecurityEvents(page.events);
       setSecurityEventsTotal(page.total_count);
       setSecurityEventsObservedAt(page.observed_at);
