@@ -94,7 +94,7 @@ export default function AdminRecoveryEvidence() {
       setEvents(result.events);
       setTotal(result.total_count);
       setLastCheckedAt(result.observed_at);
-    } catch (cause) {
+    } catch {
       if (requestId !== requestVersion.current) return;
       setEvents([]);
       setTotal(0);
