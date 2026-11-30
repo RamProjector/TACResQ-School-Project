@@ -204,10 +204,6 @@ export default function AdminSecurityStatus() {
       if (data.currentLevel !== "aal2" || !usedTotp) {
         throw new Error("The backup authenticator was not confirmed for this session. Please try again.");
       }
-      pendingEnrollmentId.current = null;
-      setEnrollment(null);
-      setVerificationCode("");
-      setShowEnrollmentSecret(false);
       await refresh();
       setNotice("Backup authenticator verified and added.");
     } catch (cause) {
