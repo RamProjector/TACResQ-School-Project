@@ -413,3 +413,6 @@ These views cover Laravel bridge/worker telemetry only. They do not include dire
 ## Activity Log push-delivery investigation
 
 The Activity Log includes **Push delivery** and **Push failures** quick views backed by the protected Admin investigation RPC and the server-only `fcm_delivery_attempts` ledger. It shows the notification reference, recipient profile, attempt count, status, last-attempt/update time, next retry time, and sanitized error code. Device registration tokens and provider payloads are never exposed. The ledger distinguishes `claimed`, `sent`, `failed`, `permanent_failure`, and `invalid_token` outcomes. A `sent` record means the provider accepted the message; it does not prove that a handset received or displayed it or that a user acknowledged it. The view does not start the worker, retry a message, change notification eligibility, or suppress emergency notifications. Worker scheduling and physical-device delivery remain independent operational checks.
+
+
+**Recovery evidence safety:** Enter an approved non-secret provider or drill reference only. The form and database reject HTTP(S) URLs in references and notes to reduce accidental retention of signed links or credential-bearing URLs. Do not paste access tokens, signed URLs, private attachment paths, or credentials into the register.
