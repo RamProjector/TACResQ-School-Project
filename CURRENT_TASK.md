@@ -3586,3 +3586,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Commits: migration/type corrections `b33cef4` / `7461519`; provider-ID validation and regression test `b9e87b5` / `8c60a82`.
 - Validation boundary: fixes were committed to the existing PR branch. New exact-head workflows must complete before these fixes are considered validated. No production Supabase/Render state, data, secrets, or deployments were changed. No PR merge attempted.
 - Next: inspect all exact-head CI, RPC grant, QA, Security, frontend, profile-verification, and Render smoke results; fix any remaining source-backed failures before considering the PR ready for independent review.
+
+
+## 2026-12-01 — Repair investigation label contract and expand protected RPC inventory
+
+- The next exact-head Source checks exposed a stale source-contract assertion: the investigation category badge correctly uses the broader label `Operations` (covering API, device, and FCM operation events), while the category filter option remains `API operations`. Updated the assertion to match the rendered category badge without changing the user-facing filter label.
+- PostgreSQL 17 replay then exposed three new authenticated-callable SECURITY DEFINER readers absent from the account-suspension review inventory: the protected attachment metadata inventory, upload-event reader, and deletion-event reader.
+- Added all three exact signatures to the explicit callable inventory, raised the reviewed definer/API callable counts by three, and added a direct guard/search-path assertion requiring the shared active-Admin/AAL2/TOTP helper.
+- Validation boundary: the source assertion and SQL contract changes are committed on PR #370; rerun exact-head source checks, PostgreSQL 17 RPC grants, and clean PostgreSQL migration replay. No production Supabase/Render state changed.
