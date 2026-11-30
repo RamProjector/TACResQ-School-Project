@@ -30,7 +30,8 @@ jobs:
       - name: Install age encryption utility
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends age
+          sudo apt-get install --yes --no-install-recommends age awscli
+          aws --version
           age --version
 
       - name: Create, encrypt, upload, and verify database backup
