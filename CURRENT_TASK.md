@@ -3610,3 +3610,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added idempotent migration `20261201050000_reconcile_suspended_account_write_guards.sql` to reapply the existing private trigger function across the complete current `public` table inventory. It does not change the guard's security semantics or function privileges; it closes the migration-order gap for all tables created before this reconciliation migration.
 - Commit: `bc98121e32325992d811517f5e32e2d1e3cf5b55`.
 - Validation boundary: exact-head PostgreSQL 17 replay and account-lifecycle/RPC contracts must rerun. No production database changes.
+
+
+## 2026-12-01 — Synchronize privacy and callable-inventory regression contracts
+
+- The next exact-head replay advanced past the new late-table write-guard reconciliation and exposed a stale Admin directory assertion: the paginated user-list RPC intentionally masks email addresses after the directory privacy migration, but the SQL regression still expected the full address. Updated the assertion to require the observed masked representation (`a***@***`) while retaining the literal case-insensitive search/count check.
+- The source-only callable inventory contract still expected the pre-attachment/recovery RPC baseline of 38 public API functions (27 definers + 11 invokers). Updated it and the current security crosswalk to the reviewed 43-function baseline (32 definers + 11 invokers), including the 5 new protected attachment/recovery readers/writer.
+- Commits: `1987b72e` (masked directory assertion), `43b1d951` (callable source contract), `6f773192` (crosswalk counts).
+- Validation boundary: exact-head RPC grant contract, QA source checks, clean PostgreSQL replay, and security checks must complete again. No production Supabase/Render state changed.
