@@ -406,3 +406,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The recovery evidence register now returns generic access/connection guidance for unexpected read/write failures rather than rendering raw Supabase/PostgREST exception messages.
 - Client-side validation errors remain specific, so operators can correct invalid evidence references, hashes, notes, and timestamps without seeing backend internals.
 - This is UI error-disclosure hardening only; it does not change the append-only evidence RPC or provider-verification limitations. No tests/builds/lint/CI were run.
+
+
+## Section 122 — Admin Console backend error disclosure
+
+- Admin Console read surfaces (authentication activity, overview activity, account timelines, lifecycle history, analytics, and the account directory) now display bounded access/connection or refresh guidance rather than raw provider/PostgREST exceptions.
+- Role and account-status mutation failures likewise use generic operator guidance. The compare-and-set conflict case remains distinguishable and refreshes the directory, without echoing the backend exception string.
+- This reduces accidental disclosure of provider/schema internals through privileged UI error surfaces; it does not change backend authorization or mutation behavior. No tests/builds/lint/CI were run.
