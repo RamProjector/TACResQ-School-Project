@@ -804,8 +804,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       }
       setAccountActivityEvents(
         [...uniqueEvents.values()]
-          .sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at))
-          .slice(0, 10),
+          .sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at)),
       );
     } catch (cause) {
       if (requestId !== accountActivityRequestVersion.current) return;
