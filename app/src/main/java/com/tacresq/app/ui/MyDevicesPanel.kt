@@ -43,6 +43,44 @@ private fun deviceDate(value: String?): String {
     }.getOrDefault("Time unavailable")
 }
 
+private fun validDevicePage(
+    devices: List<MyDeviceRecord>,
+    totalCount: Int,
+    offset: Int,
+    expectedTotal: Int? = null,
+    previous: List<MyDeviceRecord> = emptyList(),
+): Boolean {
+    if (totalCount < 0 || offset < 0 || (expectedTotal != null && totalCount != expectedTotal)) return false
+    val expectedSize = minOf(25, (totalCount - offset).coerceAtLeast(0))
+    if (devices.size != expectedSize) return false
+    val ids = HashSet<String>()
+    for (device in previous + devices) {
+        if (!device.deviceId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"))) return false
+        if (!ids.add(device.deviceId.lowercase())) return false
+        if (runCatching { Instant.parse(device.registeredAt) }.isFailure) return false
+    }
+    return (previous + devices).zipWithNext().all { (newer, older) ->
+        val timeOrder = Instant.parse(newer.registeredAt).compareTo(Instant.parse(older.registeredAt))
+        timeOrder > 0 || (timeOrder == 0 && newer.deviceId.compareTo(older.deviceId, ignoreCase = true) >= 0)
+    }
+}
+
+private fun validDeviceEventPage(
+    events: List<MyDeviceEvent>,
+    totalCount: Int,
+    offset: Int,
+    expectedTotal: Int? = null,
+    previous: List<MyDeviceEvent> = emptyList(),
+): Boolean {
+    if (totalCount < 0 || offset < 0 || (expectedTotal != null && totalCount != expectedTotal)) return false
+    if (events.size != minOf(25, (totalCount - offset).coerceAtLeast(0))) return false
+    val combined = previous + events
+    val timestamps = combined.map { event ->
+        runCatching { Instant.parse(event.createdAt) }.getOrNull() ?: return false
+    }
+    return timestamps.zipWithNext().all { (newer, older) -> !newer.isBefore(older) }
+}
+
 @Composable
 fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     val scope = rememberCoroutineScope()
@@ -82,9 +120,15 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             val result = repository.myDevices()
             if (requestId != deviceRequestGeneration.get()) return@launch
             result.onSuccess { page ->
-                devices = page.devices
-                totalDevices = page.totalCount
-            }.onFailure { failure ->
+                if (page.source != "owned_device_registry" || !validDevicePage(page.devices, page.totalCount, 0)) {
+                    error = "The device inventory returned an inconsistent page. Refresh and retry."
+                    devices = emptyList()
+                    totalDevices = 0
+                } else {
+                    devices = page.devices
+                    totalDevices = page.totalCount
+                }
+            }.onFailure {
                 error = "Your device inventory could not be loaded. Check your connection and retry."
                 devices = emptyList()
                 totalDevices = 0
@@ -118,8 +162,16 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
         scope.launch {
             val result = repository.myDeviceEvents(device.deviceId)
             if (requestId != historyRequestGeneration.get()) return@launch
-            result.onSuccess { history = it.events; historyTotal = it.totalCount }
-                .onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }
+            result.onSuccess { page ->
+                if (page.source != "owned_device_events" || !validDeviceEventPage(page.events, page.totalCount, 0)) {
+                    historyError = "Device history returned an inconsistent page. Refresh and retry."
+                    history = emptyList()
+                    historyTotal = 0
+                } else {
+                    history = page.events
+                    historyTotal = page.totalCount
+                }
+            }.onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }
             historyLoading = false
         }
     }
@@ -208,9 +260,13 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                     val result = repository.myDevices(limit = 25, offset = expectedOffset)
                                     if (requestId == deviceRequestGeneration.get() && devices.size == expectedOffset) {
                                         result.onSuccess { page ->
-                                            devices = devices + page.devices
-                                            totalDevices = page.totalCount
-                                            devicesMoreError = null
+                                            if (page.source != "owned_device_registry" ||
+                                                !validDevicePage(page.devices, page.totalCount, expectedOffset, totalDevices, devices)) {
+                                                devicesMoreError = "The device inventory changed or returned an inconsistent page. Refresh before continuing."
+                                            } else {
+                                                devices = devices + page.devices
+                                                devicesMoreError = null
+                                            }
                                         }.onFailure { devicesMoreError = "More devices could not be loaded. Retry to continue." }
                                     }
                                 } finally {
@@ -257,10 +313,14 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                                     if (requestId == historyRequestGeneration.get()
                                         && historyDevice?.deviceId == device.deviceId
                                         && history.size == expectedOffset) {
-                                        result.onSuccess {
-                                            history = history + it.events
-                                            historyTotal = it.totalCount
-                                            historyMoreError = null
+                                        result.onSuccess { page ->
+                                            if (page.source != "owned_device_events" ||
+                                                !validDeviceEventPage(page.events, page.totalCount, expectedOffset, historyTotal, history)) {
+                                                historyMoreError = "Device history changed or returned an inconsistent page. Refresh the history before continuing."
+                                            } else {
+                                                history = history + page.events
+                                                historyMoreError = null
+                                            }
                                         }.onFailure { historyMoreError = "Older device events could not be loaded. Retry to continue." }
                                     }
                                 } finally {
