@@ -3534,3 +3534,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Admin passkey management now validates the complete MFA inventory when resolving the verified TOTP factor used for step-up and removal. It rejects malformed factor records, invalid UUIDs, duplicate IDs across factor types, and unsupported statuses instead of trusting the provider's filtered `totp` convenience list.
 - Before and after passkey removal's fresh TOTP challenge, the exact TOTP factor ID must still be present and verified; the selected WebAuthn factor is matched using canonical UUID identity. A changed or malformed inventory stops removal.
 - This supplements the existing WebAuthn-factor parser and cross-session revalidation. Supabase inventory reads and unenrollment remain separate calls, not an atomic transaction. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate MFA inventory before accepting an existing AAL2 session
+
+- Admin login MFA preparation now parses the complete factor inventory before any early return for an already-AAL2 session. The gate enters the portal only when the session reports TOTP authentication and the validated inventory still contains at least one verified TOTP factor.
+- If the session claims AAL2/TOTP but the factor inventory is malformed or contains no verified TOTP factor, the gate fails closed or follows the existing verified-factor/enrollment path rather than accepting the session solely from its assurance claim.
+- No sign-in, challenge, enrollment, or cancellation provider behavior changed. No hosted Auth state changed. No tests/builds/lint/CI were run.
