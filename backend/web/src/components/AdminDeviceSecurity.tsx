@@ -62,6 +62,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const historyOffsetRef = useRef(0);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyMoreError, setHistoryMoreError] = useState<string | null>(null);
   // Supabase RPCs do not expose AbortSignal. Generation guards prevent an older
@@ -223,6 +225,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     setHistoryDevice(device);
     setHistoryEvents([]);
     setHistoryTotal(0);
+    historyOffsetRef.current = 0;
+    setHistoryHasMore(false);
     setHistoryLoadingMore(false);
     setHistoryLoading(true);
     setHistoryError(null);
@@ -233,7 +237,12 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The verification event count is inconsistent.");
       assertNewestFirst(page.events);
       setHistoryEvents(page.events);
+      historyOffsetRef.current = page.events.length;
       setHistoryTotal(page.total_count);
+      setHistoryHasMore(page.events.length > 0 && page.events.length < page.total_count);
+      if (page.events.length === 0 && page.total_count > 0) {
+        setHistoryMoreError("No history rows were returned although the source reported a non-zero total. Refresh this device history before continuing.");
+      }
     } catch {
       if (requestId !== historyRequestRef.current) return;
       setHistoryEvents([]);
@@ -244,26 +253,30 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   }
 
   async function loadOlderHistory() {
-    if (!historyDevice || historyMoreRequestRef.current || historyLoadingMore || historyEvents.length >= historyTotal) return;
+    if (!historyDevice || historyMoreRequestRef.current || historyLoadingMore || !historyHasMore) return;
     historyMoreRequestRef.current = true;
     const requestId = historyRequestRef.current;
     const deviceId = historyDevice.device_id;
-    const currentLength = historyEvents.length;
+    const sourceOffset = historyOffsetRef.current;
     setHistoryLoadingMore(true);
     setHistoryMoreError(null);
     try {
-      const page = await getAdminDeviceSecurityEvents(deviceId, 50, currentLength);
+      const page = await getAdminDeviceSecurityEvents(deviceId, 50, sourceOffset);
       if (requestId !== historyRequestRef.current) return;
-      if (page.total_count < currentLength
-          || page.total_count < currentLength + page.events.length) {
-        throw new Error("The event count changed while older history was being retrieved.");
-      }
-      if (!Number.isSafeInteger(page.total_count) || page.total_count < currentLength + page.events.length) throw new Error("The verification event count is inconsistent.");
+      if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The verification event count is inconsistent.");
+      const nextOffset = sourceOffset + page.events.length;
       const knownIds = new Set(historyEvents.map((event) => event.event_id));
-      if (page.events.some((event) => knownIds.has(event.event_id))) throw new Error("The next history page overlaps the existing event records.");
+      const overlaps = page.events.some((event) => knownIds.has(event.event_id));
+      if (page.events.length === 0 || overlaps) {
+        setHistoryHasMore(false);
+        setHistoryMoreError("The source page made no safe forward progress. Its rows may have shifted; refresh this device history before continuing.");
+        return;
+      }
       assertNewestFirst(page.events, historyEvents[historyEvents.length - 1]);
-      setHistoryEvents((current) => current.length === currentLength ? [...current, ...page.events] : current);
+      historyOffsetRef.current = nextOffset;
+      setHistoryEvents((current) => [...current, ...page.events.filter((event) => !knownIds.has(event.event_id))]);
       setHistoryTotal(page.total_count);
+      setHistoryHasMore(nextOffset < page.total_count);
     } catch {
       if (requestId !== historyRequestRef.current) return;
       setHistoryMoreError("Older verification events could not be loaded. Retry to continue.");
@@ -520,7 +533,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
               ))}
             </ol>}
           {historyMoreError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{historyMoreError}</p>}
-          {historyEvents.length < historyTotal && !historyError && (
+          {historyHasMore && !historyError && (
             <button type="button" onClick={() => { void loadOlderHistory(); }} disabled={historyLoadingMore}>
               {historyLoadingMore ? "Loading…" : historyMoreError ? "Retry older events" : "Load older events"}
             </button>
