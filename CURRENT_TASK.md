@@ -3561,3 +3561,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - PR #370 was one commit behind `main`. The missing main commit only added `backend/web/src/components/AdminRecoveryEvidence.css`; that exact tracked file was incorporated into the feature branch through a two-parent merge commit, preserving both histories without force-pushing or rewriting existing work.
 - The branch now has zero commits behind `main`. GitHub's PR API reports `mergeable: true`; `mergeable_state: unstable` is retained as a separate status/check/review gate and is not treated as approval to merge.
 - PR remains open and unmerged. No checks were run, no production changes were made, and no merge was attempted.
+
+
+## 2026-12-01 — Validate TOTP enrollment responses before exposing setup material
+
+- Admin login MFA enrollment and backup-authenticator enrollment now validate the Supabase response before storing or displaying it. The factor ID must be a UUID, the QR code must be a bounded image data URL, and the shared secret must be a non-empty bounded string.
+- The backup-authenticator teardown marker is set only from the validated factor ID; late-navigation cleanup and normal verification use that same validated identity. Malformed responses fail closed rather than rendering unusable setup material or passing an unvalidated factor ID to unenrollment.
+- Existing factor enrollment/challenge semantics and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
