@@ -399,6 +399,9 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           </div>
           <div className="admin-device-security__events-actions">
             <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
+            <button type="button" onClick={() => { void exportSecurityEvents(null); }} disabled={exportingEvents || securityEventsLoading || securityEventsTotal === 0}>
+              <Download size={14} /> {exportingEvents ? "Exporting…" : "Export all"}
+            </button>
             <button type="button" onClick={refreshLatestSecurityEvents} disabled={securityEventsLoading}>
               <RefreshCw size={14} className={securityEventsLoading ? "admin-spin" : ""} /> Refresh events
             </button>
