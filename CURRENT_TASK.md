@@ -3021,3 +3021,12 @@ Release-signature verification was skipped because signing credentials were not 
 - **Testing intentionally not run**, per user request. Migration application, RLS/role behavior, RPC schema-cache visibility, UI compilation, and browser workflow remain unverified. No production Supabase or Render state was changed.
 
 - Follow-up hardening: the typed RPC client now validates the server-returned inserted evidence ID, event type, provider, reference, digest, actor profile, and creation timestamp before reporting a successful save. Commit: `e2edb605e6d24f815478033b5b4edd9619a43526`.
+
+
+## 2026-11-30 — Recovery evidence immutability hardening
+
+- Updated the staged recovery-evidence migration so actor-profile deletion is RESTRICTed instead of silently nulling the actor reference in historical evidence.
+- Added a table-level BEFORE UPDATE OR DELETE trigger that rejects mutations with SQLSTATE 55000. Direct table grants remain revoked; the existing Admin MFA/TOTP-protected insert/read RPC contract is unchanged.
+- Added the implementation rationale and limitations to master-plan Section 85. This is database-enforced append-only behavior while the trigger is enabled, not cryptographic tamper evidence against a database owner capable of altering schema/trigger state.
+- Migration is staged in PR #370 only. No tests/CI were run per user request; no production Supabase or Render state was changed.
+- Commits: `8ad415314f552ac3fa18141c99a647b5dea859d3` (migration), `c1d4cf5978e3121fb551fcc304e3c28ff3007fd2` (master plan).
