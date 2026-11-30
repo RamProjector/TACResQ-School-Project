@@ -3713,3 +3713,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The function remains source-only until the hosted verifier database role/connection secret and Play Integrity service account are configured and deployment is explicitly approved.
 
 - Extracted the project/issuer/audience/role/expiry/subject/session checks into `supabase/functions/_shared/device_verifier_jwt.mjs`, used directly by the Edge Function, and added Node unit cases for valid string/array audiences, cross-project issuer, anonymous/wrong audience, expiry, malformed UUIDs, role mismatch, and invalid project URL. CI now runs both the source-wiring contract and runtime unit tests. Commits: helper `d055ac52`; tests `d8fdc8c4`; function wiring `f917aa3b`; source contract `a5ce41a1`; CI `b34a8f9a`.
+
+- Exact-head CI ran the new backup guard tests and found a test-only mismatch: the assertion expected `tar -czf`, while the runner correctly uses `tar -C "$WORK_DIR" -czf`. Updated the assertion to match the actual command while retaining the ordering check that manifest verification precedes archiving. Commit: `b0fac979`.
