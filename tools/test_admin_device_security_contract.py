@@ -411,3 +411,15 @@ show_history = admin_ui.split("async function showHistory(", 1)[1].split("async 
 assert "const requestId = ++historyRequestRef.current;" in show_history
 assert "historyMoreRequestRef.current = false;" in show_history
 assert show_history.index("historyMoreRequestRef.current = false;") < show_history.index("setHistoryDevice(device);")
+
+for token in (
+    "AtomicBoolean",
+    "deviceMoreRequestInFlight.compareAndSet(false, true)",
+    "historyMoreRequestInFlight.compareAndSet(false, true)",
+    "deviceMoreRequestInFlight.set(false)",
+    "historyMoreRequestInFlight.set(false)",
+    "DisposableEffect(userId)",
+    "deviceGeneration.incrementAndGet()",
+    "historyGeneration.incrementAndGet()",
+):
+    assert token in android_ui, f"missing Android device-pagination serialization or account-switch invalidation: {token}"
