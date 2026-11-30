@@ -23,14 +23,14 @@ class DeviceProofVerifierApiTest {
         server.start()
         try {
             val api = DeviceProofVerifierApi.createForTesting(server.url("/").toString(), PUBLISHABLE_KEY)
-            val result = api.issueRegistrationChallenge(ACCESS_TOKEN)
+            val result = api.issueRegistrationChallenge(AUTH_VALUE)
             val request = server.takeRequest()
             val body = JsonParser.parseString(request.body.readUtf8()).asJsonObject
 
             assertEquals("POST", request.method)
             assertEquals("/functions/v1/tacresq-device-verifier", request.path)
             assertEquals(PUBLISHABLE_KEY, request.getHeader("apikey"))
-            assertEquals("Bearer $ACCESS_TOKEN", request.getHeader("Authorization"))
+            assertEquals("Bearer $AUTH_VALUE", request.getHeader("Authorization"))
             assertTrue(request.getHeader("traceparent").orEmpty().startsWith("00-"))
             assertEquals("issue", body.get("action").asString)
             assertEquals("registration", body.get("purpose").asString)
@@ -56,7 +56,7 @@ class DeviceProofVerifierApiTest {
             val api = DeviceProofVerifierApi.createForTesting(server.url("/").toString(), PUBLISHABLE_KEY)
             val challenge = registrationChallenge()
             val result = api.verifyRegistration(
-                accessToken = ACCESS_TOKEN,
+                accessToken = AUTH_VALUE,
                 challenge = challenge,
                 signatureDerBase64Url = SIGNATURE,
                 publicKeySpkiBase64 = PUBLIC_KEY,
@@ -93,7 +93,7 @@ class DeviceProofVerifierApiTest {
         server.start()
         try {
             val api = DeviceProofVerifierApi.createForTesting(server.url("/").toString(), PUBLISHABLE_KEY)
-            val result = api.issueSessionProofChallenge(ACCESS_TOKEN, DEVICE_ID)
+            val result = api.issueSessionProofChallenge(AUTH_VALUE, DEVICE_ID)
             val request = server.takeRequest()
             val body = JsonParser.parseString(request.body.readUtf8()).asJsonObject
 
@@ -113,7 +113,7 @@ class DeviceProofVerifierApiTest {
             val api = DeviceProofVerifierApi.createForTesting(server.url("/").toString(), PUBLISHABLE_KEY)
             // java.util.UUID.fromString accepts abbreviated groups and silently normalizes them.
             val failure = runCatching {
-                api.issueSessionProofChallenge(ACCESS_TOKEN, "1-1-1-1-1")
+                api.issueSessionProofChallenge(AUTH_VALUE, "1-1-1-1-1")
             }
 
             assertTrue(failure.isFailure)
@@ -135,7 +135,7 @@ class DeviceProofVerifierApiTest {
         try {
             val api = DeviceProofVerifierApi.createForTesting(server.url("/").toString(), PUBLISHABLE_KEY)
             api.verifySessionProof(
-                ACCESS_TOKEN,
+                AUTH_VALUE,
                 registrationChallenge(purpose = "session_proof", deviceUid = DEVICE_UID),
                 SIGNATURE,
             )
@@ -160,7 +160,7 @@ class DeviceProofVerifierApiTest {
             assertTrue(invalidToken.isFailure)
             assertEquals(0, server.requestCount)
 
-            val httpFailure = runCatching { api.issueRegistrationChallenge(ACCESS_TOKEN) }.exceptionOrNull()
+            val httpFailure = runCatching { api.issueRegistrationChallenge(AUTH_VALUE) }.exceptionOrNull()
             assertTrue(httpFailure is HttpException)
             assertEquals(401, (httpFailure as HttpException).code())
         } finally {
@@ -191,7 +191,7 @@ class DeviceProofVerifierApiTest {
 
             malformedSignatures.forEach { signature ->
                 val failure = runCatching {
-                    api.verifySessionProof(ACCESS_TOKEN, challenge, signature)
+                    api.verifySessionProof(AUTH_VALUE, challenge, signature)
                 }
                 assertTrue("Expected malformed signature to fail: $signature", failure.isFailure)
             }
@@ -222,7 +222,7 @@ class DeviceProofVerifierApiTest {
     )
 
     companion object {
-        private const val ACCESS_TOKEN = "test-access-token-placeholder"
+        private const val AUTH_VALUE = "unit-test-bearer-placeholder"
         private const val PUBLISHABLE_KEY = "sb_publishable_test_key"
         private const val CHALLENGE_ID = "123e4567-e89b-42d3-a456-426614174000"
         private const val CHALLENGE = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
