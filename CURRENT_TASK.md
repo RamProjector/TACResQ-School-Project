@@ -3165,3 +3165,13 @@ Release-signature verification was skipped because signing credentials were not 
 
 
 The export control wiring was subsequently corrected, and a synchronous in-flight guard now prevents rapid double activation from starting duplicate privileged export reads. Follow-up implementation commits: `059d7f9542f74ee22843d9825d08a37a4861448c`, `be6894b9f35a4a60a56ecdcf690cbf418d4dc95d`, `bfd114a5986fc08298638d92310af0b541d9aaef`, and `47ced718d0ea0ff638755f3bbe1ef94a441ed199`. No tests/builds were run.
+
+---
+
+## 2026-11-30 — Trusted Laravel bridge denial-code telemetry
+
+- Extended Supabase bridge audit records for failed Auth `/user` and allowlisted PostgREST RPC responses with a strictly validated machine error code.
+- Only provider machine codes are persisted; response messages/details/hints, SQL text, and payloads are not recorded.
+- Added a database constraint requiring any local Laravel actor ID stored in `api_operation_logs` to be positive. The Auth session and local actor columns already exist in earlier migrations and were not duplicated.
+- Coverage remains Laravel-bridge-only. Direct browser/Android PostgREST authorization denials remain outside this writer.
+- No tests, builds, lint, or CI were run; no production migration was applied.
