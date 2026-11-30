@@ -64,7 +64,7 @@ class LaravelAuthOperationAuditTest extends TestCase
             'email' => $user->email,
             'password' => 'synthetic-current-password',
         ])->assertOk();
-        $this->assertAuthEvent('auth.login', 'success', 200);
+        $this->assertAuthEvent('auth.login', 'success', 200, (int) $user->getKey());
 
         $this->postJson('/api/login', [
             'email' => 'unknown@example.test',
@@ -81,7 +81,8 @@ class LaravelAuthOperationAuditTest extends TestCase
             'email' => 'new-audit-user@example.test',
             'password' => 'synthetic-register-password',
         ])->assertCreated();
-        $this->assertAuthEvent('auth.register', 'success', 201);
+        $registeredUser = User::where('email', 'new-audit-user@example.test')->firstOrFail();
+        $this->assertAuthEvent('auth.register', 'success', 201, (int) $registeredUser->getKey());
 
         $this->postJson('/api/register', [
             'name' => 'Existing Audit User',
