@@ -149,6 +149,8 @@ PENDING = {
     "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
     # PR #370: protected Admin device-event request-trace correlation; repository-only until approval.
     "20261130120000_admin_device_security_trace_correlation.sql",
+    # PR #370: protected Admin read-only FCM delivery investigation projection.
+    "20261130150000_admin_fcm_delivery_investigation.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -198,6 +200,7 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
     "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
     "20261130120000_admin_device_security_trace_correlation.sql",
+    "20261130150000_admin_fcm_delivery_investigation.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
