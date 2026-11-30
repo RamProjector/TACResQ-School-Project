@@ -595,3 +595,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - PR #370 was one commit behind `main`. The only missing main-branch change was `backend/web/src/components/AdminRecoveryEvidence.css`; the exact tracked file was added to the feature branch in a two-parent merge commit. Existing feature history was preserved and no force-push was used.
 - The branch now has zero commits behind `main`. GitHub's PR API reports `mergeable: true`; its separate `mergeable_state: unstable` remains a check/review gate and is not interpreted as merge approval.
 - PR remains open and unmerged. No checks were run, no production changes were made, and no merge was attempted.
+
+
+## Section 150 — Validate TOTP enrollment responses before exposing setup material
+
+- Admin login MFA and backup-authenticator enrollment validate the Supabase response before storing or displaying setup material. The factor ID must be a UUID, the QR code must be a bounded image data URL, and the shared secret must be a non-empty bounded string.
+- Backup-authenticator teardown tracking is initialized only from the validated factor ID; late-navigation cleanup and normal verification use that validated identity. Malformed responses fail closed rather than rendering invalid setup material or passing an unvalidated ID to unenrollment.
+- Existing provider enrollment/challenge semantics and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
