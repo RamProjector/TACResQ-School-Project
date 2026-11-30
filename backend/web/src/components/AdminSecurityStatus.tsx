@@ -62,6 +62,7 @@ export default function AdminSecurityStatus() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmGlobalSignOut, setConfirmGlobalSignOut] = useState(false);
   const [confirmRemoveFactorId, setConfirmRemoveFactorId] = useState<string | null>(null);
+  const [removalCode, setRemovalCode] = useState("");
   const refreshVersion = useRef(0);
   const pendingEnrollmentId = useRef<string | null>(null);
   // React state updates are asynchronous; lock privileged Auth mutations before
@@ -75,6 +76,7 @@ export default function AdminSecurityStatus() {
     setActionError(null);
     setNotice(null);
     setConfirmRemoveFactorId(null);
+    setRemovalCode("");
     setConfirmGlobalSignOut(false);
     // Do not present the previous session/factor inventory as current while
     // a new Supabase Auth read is in flight.
@@ -252,6 +254,10 @@ export default function AdminSecurityStatus() {
 
   async function removeAuthenticatorFactor(factor: SecurityFactor) {
     if (busy || actionInFlightRef.current) return;
+    if (!/^\\d{6}$/.test(removalCode.trim())) {
+      setActionError("Enter the current six-digit Google Authenticator code to remove this factor.");
+      return;
+    }
     if (factor.status === "verified" && verifiedFactors.length <= 1) {
       setActionError("Keep at least one verified authenticator registered for administrator access.");
       setConfirmRemoveFactorId(null);
@@ -283,12 +289,35 @@ export default function AdminSecurityStatus() {
         setConfirmRemoveFactorId(null);
         throw new Error("This authenticator is no longer registered. Refresh the security status.");
       }
-      const currentVerifiedCount = currentTotpFactors.filter((item) => item.status === "verified").length;
-      if (currentTarget.status === "verified" && currentVerifiedCount <= 1) {
+      const currentVerifiedFactors = currentTotpFactors.filter((item) => item.status === "verified");
+      if (currentTarget.status === "verified" && currentVerifiedFactors.length <= 1) {
         setConfirmRemoveFactorId(null);
         throw new Error("Keep at least one verified authenticator registered for administrator access.");
       }
-      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: currentTarget.id });
+      const challengeFactor = currentVerifiedFactors.find((item) => item.id !== currentTarget.id) ?? currentVerifiedFactors[0];
+      if (!challengeFactor) throw new Error("A verified Google Authenticator factor is required to authorize factor removal.");
+      const { error: challengeError } = await auth.mfa.challengeAndVerify({
+        factorId: challengeFactor.id,
+        code: removalCode.trim(),
+      });
+      if (challengeError) throw challengeError;
+      // Re-read after the fresh challenge: another browser may have changed
+      // either factor while the user was completing the code challenge.
+      const { data: confirmedFactors, error: confirmedFactorsError } = await auth.mfa.listFactors();
+      if (confirmedFactorsError) throw confirmedFactorsError;
+      const confirmedTotpFactors = confirmedFactors.all.filter((item) => item.factor_type === "totp");
+      const confirmedTarget = confirmedTotpFactors.find((item) => item.id === currentTarget.id);
+      const confirmedChallengeFactor = confirmedTotpFactors.find((item) => item.id === challengeFactor.id && item.status === "verified");
+      if (!confirmedTarget || !confirmedChallengeFactor) {
+        setConfirmRemoveFactorId(null);
+        throw new Error("The authenticator list changed during verification. Refresh the security status before retrying.");
+      }
+      const confirmedVerifiedCount = confirmedTotpFactors.filter((item) => item.status === "verified").length;
+      if (confirmedTarget.status === "verified" && confirmedVerifiedCount <= 1) {
+        setConfirmRemoveFactorId(null);
+        throw new Error("Keep at least one verified authenticator registered for administrator access.");
+      }
+      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
       if (pendingEnrollmentId.current === factor.id) pendingEnrollmentId.current = null;
       if (enrollment?.factorId === factor.id) {
@@ -296,9 +325,11 @@ export default function AdminSecurityStatus() {
         setVerificationCode("");
       }
       setConfirmRemoveFactorId(null);
+      setRemovalCode("");
       await refresh();
       setNotice(factor.name + " was removed.");
     } catch (cause) {
+      setRemovalCode("");
       setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed. Refresh the factor list and retry."));
     } finally {
       actionInFlightRef.current = false;
@@ -379,11 +410,15 @@ export default function AdminSecurityStatus() {
                     <span><strong>{factor.name}</strong><small>{factor.status === "verified" ? "Verified" : "Pending verification"}</small></span>
                     {confirmRemoveFactorId === factor.id ? (
                       <span className="admin-security-status__actions" role="group" aria-label={`Confirm removal of ${factor.name}`} aria-live="polite" aria-atomic="true">
-                        <button className="admin-refresh" type="button" onClick={() => setConfirmRemoveFactorId(null)} disabled={busy}>Keep</button>
-                        <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void removeAuthenticatorFactor(factor); }} disabled={busy || !canManageFactors || (factor.status === "verified" && verifiedFactors.length <= 1)}>{busy ? "Removing…" : "Confirm remove"}</button>
+                        <label className="admin-security-status__remove-code" htmlFor={`admin-remove-totp-${factor.id}`}>
+                          <span>Current Google Authenticator code</span>
+                          <input id={`admin-remove-totp-${factor.id}`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removalCode} onChange={(event) => setRemovalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
+                        </label>
+                        <button className="admin-refresh" type="button" onClick={() => { setConfirmRemoveFactorId(null); setRemovalCode(""); }} disabled={busy}>Keep</button>
+                        <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void removeAuthenticatorFactor(factor); }} disabled={busy || !canManageFactors || removalCode.length !== 6 || (factor.status === "verified" && verifiedFactors.length <= 1)}>{busy ? "Removing…" : "Confirm remove"}</button>
                       </span>
                     ) : (
-                      <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { setActionError(null); setConfirmRemoveFactorId(factor.id); }} disabled={busy || !canManageFactors || (factor.status === "verified" && verifiedFactors.length <= 1)} title={!canManageFactors ? "Verify an authenticator in this session before managing factors" : factor.status === "verified" && verifiedFactors.length <= 1 ? "Add and verify a backup authenticator before removing this factor" : "Remove this authenticator"}>{factor.status === "verified" && verifiedFactors.length <= 1 ? "Primary factor locked" : "Remove"}</button>
+                      <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { setActionError(null); setRemovalCode(""); setConfirmRemoveFactorId(factor.id); }} disabled={busy || !canManageFactors || (factor.status === "verified" && verifiedFactors.length <= 1)} title={!canManageFactors ? "Verify an authenticator in this session before managing factors" : factor.status === "verified" && verifiedFactors.length <= 1 ? "Add and verify a backup authenticator before removing this factor" : "Remove this authenticator"}>{factor.status === "verified" && verifiedFactors.length <= 1 ? "Primary factor locked" : "Remove"}</button>
                     )}
                   </li>
                 ))}
