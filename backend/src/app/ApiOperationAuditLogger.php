@@ -27,6 +27,7 @@ final class ApiOperationAuditLogger
         ?string $providerRequestId = null,
         ?string $errorCode = null,
         ?string $correlationId = null,
+        ?int $actorLocalUserIdOverride = null,
     ): void {
         $baseUrl = rtrim((string) config('tacru.supabase_url'), '/');
         $secret = trim((string) config('tacru.supabase_secret_key'));
@@ -63,7 +64,7 @@ final class ApiOperationAuditLogger
         // The Laravel API uses local users/Sanctum, not Supabase Auth. Preserve
         // its verified numeric actor identity in its own column; never cast it
         // into a Supabase UUID or infer a Supabase session from a token row.
-        $authenticatedUserId = request()->user()?->getAuthIdentifier();
+        $authenticatedUserId = $actorLocalUserIdOverride ?? request()->user()?->getAuthIdentifier();
         $actorLocalUserId = filter_var($authenticatedUserId, FILTER_VALIDATE_INT);
         if ($actorLocalUserId === false || $actorLocalUserId < 1) {
             $actorLocalUserId = null;
