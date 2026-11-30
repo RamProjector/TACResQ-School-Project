@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, LoaderCircle, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Download, LoaderCircle, RefreshCw, Search } from "lucide-react";
 import { getAdminAccountLifecycleEvents, getAdminInvestigationEventsPage } from "@/lib/supabase";
 import type { AdminAccountLifecycleEvent, AdminInvestigationCategory, AdminInvestigationEvent, AdminInvestigationSource, TacruProfile } from "@/lib/supabase";
 import { getAuditDateRangeError } from "@/lib/adminAuditFilters";
@@ -124,6 +124,42 @@ function parseOptionalPositiveId(value: string): number | null {
   if (!value.trim() || !/^[1-9]\d*$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
+}
+\n
+function csvCell(value: string): string {
+  // CSV quoting alone does not stop spreadsheet formula execution.
+  const safe = /^[\\s\\u0000-\\u001f]*[=+@-]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], profile: TacruProfile): string {
+  const rows = [
+    ["Event reference", "Recorded at (UTC)", "Source", "Category", "Event type", "Actor", "Target", "Incident reference", "Summary"],
+    ...events.map((event) => [
+      event.event_id,
+      event.occurred_at,
+      sourceDisplay(event.source),
+      categoryLabels[event.category],
+      formatDetailLabel(event.event_type),
+      actorDisplay(event, profile),
+      event.target_label ?? "",
+      event.incident_id === null ? "" : String(event.incident_id),
+      event.summary,
+    ]),
+  ];
+  const csv = "\\uFEFF" + rows.map((row) => row.map((value) => csvCell(String(value))).join(",")).join("\\r\\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "tacresq-activity-log-page-" + new Date().toISOString().slice(0, 10) + ".csv";
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  const filename = link.download;
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
 }
 
 export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
@@ -341,6 +377,9 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         }} disabled={loading || Boolean(dateRangeError || idFilterError)} aria-label="Refresh investigation activity">
           <RefreshCw size={15} className={loading ? "admin-spin" : undefined} /> {loading ? "Refreshing…" : error ? "Retry" : "Refresh"}
         </button>
+        <button className="admin-refresh" type="button" onClick={() => { exportVisibleInvestigationEvents(events, profile); }} disabled={loading || events.length === 0} title="Exports only the currently loaded investigation page; use filters and pagination to export another page.">
+          <Download size={15} /> Export this page
+        </button>
       </div>
 
       <details className="audit-page__coverage-details">
@@ -466,7 +505,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
 
       {error && <div className="admin-banner admin-banner--error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
 
-      <div className="audit-page__summary" role="status" aria-live="polite">
+      <p className="admin-panel__footnote">CSV export includes only the currently loaded investigation page (up to 25 events), respects the active filters, and omits expanded technical detail payloads. Account lifecycle history is a separate list and is not included.</p>\n\n      <div className="audit-page__summary" role="status" aria-live="polite">
         <span>{loading ? "Loading activity…" : error ? "Results unavailable" : total.toLocaleString() + " matching events"}</span>
         <span>{loading || error ? "Notification reads: —" : "Notification reads on this page: " + notificationReadCount.toLocaleString()}</span>
         <span className="admin-data-freshness" data-state={error ? "error" : loading ? "loading" : lastSuccessfulRefresh ? "success" : "empty"}>{error ? "Unavailable" : loading ? "Refreshing…" : lastSuccessfulRefresh ? "Updated " + formatDate(lastSuccessfulRefresh) + " · Asia/Manila" : "Not yet refreshed"}</span>
