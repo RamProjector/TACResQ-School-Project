@@ -3574,3 +3574,15 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - When no verified TOTP factor is available, the Admin login gate now checks the complete validated Supabase factor inventory before attempting enrollment. At the ten-factor account limit it stops with bounded owner-contact guidance rather than issuing a doomed enrollment request.
 - Existing verified-factor challenge, pending-factor preservation, and provider-side enforcement remain unchanged. No Auth provider state changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Repair exact-head CI failures in attachment telemetry
+
+- Inspected failed exact-head workflow logs on PR #370. The PostgreSQL 17 migration replay and RPC grant contract failed because `20261130235000_admin_incident_chat_upload_telemetry.sql` contained a stray duplicated PL/pgSQL fragment after its first `COMMIT`, causing a top-level `THEN` syntax error.
+- Removed the duplicate tail while preserving the complete migration transaction and immutable metadata-only upload event reader.
+- The QA local-stack stress job exposed Admin web TypeScript build failures: the attachment inventory RPC was missing from the typed Supabase function map, and nested response objects remained `unknown` after envelope validation. Added the missing typed RPC contract and explicit post-validation object records.
+- Addressed the PR security review's provider-request-ID hardening recommendation: upstream `sb-request-id` / `x-request-id` values are now strictly validated against a bounded visible-ASCII identifier grammar and rejected (not rewritten) if malformed. Added a feature test proving a CR/LF-injected fallback value is persisted as null.
+- Commits: migration/type corrections `b33cef4` / `7461519`; provider-ID validation and regression test `b9e87b5` / `8c60a82`.
+- Validation boundary: fixes were committed to the existing PR branch. New exact-head workflows must complete before these fixes are considered validated. No production Supabase/Render state, data, secrets, or deployments were changed. No PR merge attempted.
+- Next: inspect all exact-head CI, RPC grant, QA, Security, frontend, profile-verification, and Render smoke results; fix any remaining source-backed failures before considering the PR ready for independent review.
