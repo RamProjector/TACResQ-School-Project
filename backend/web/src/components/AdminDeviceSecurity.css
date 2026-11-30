@@ -69,3 +69,7 @@
 .admin-device-security__related{justify-self:start;width:max-content;max-width:100%;border:1px solid var(--admin-border,#d9dee7);background:transparent;color:var(--admin-text,#101828);padding:5px 8px;font-size:.74rem;cursor:pointer}
 .admin-device-security__related:hover{border-color:var(--admin-accent,#667085);background:var(--admin-hover,rgba(16,24,40,.04))}
 .admin-device-security__related:focus-visible{outline:2px solid var(--admin-focus,#667085);outline-offset:2px}
+
+.admin-device-security__correlations{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.admin-device-security__correlations>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.admin-device-security__correlations code{overflow-wrap:anywhere;font-size:.72rem}
