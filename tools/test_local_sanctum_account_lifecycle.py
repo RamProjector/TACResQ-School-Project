@@ -142,7 +142,9 @@ assert "test_malformed_authentication_requests_emit_metadata_only_rejection_even
 assert "use Illuminate\\Validation\\ValidationException;" in routes
 assert routes.count("$auditAuthOperation('auth.login', 'rejected', 422, $startedAt)") >= 2
 assert routes.count("$auditAuthOperation('auth.register', 'rejected', 422, $startedAt)") >= 2
-assert routes.count("$auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt)") >= 3
+assert routes.count("$auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier())") >= 3
+assert "$actorLocalUserIdOverride: $actorLocalUserId" in routes
+assert "actorLocalUserIdOverride" in (ROOT / "backend/src/app/ApiOperationAuditLogger.php").read_text()
 assert "RateLimiter::clear($ipKey)" in auth_audit_feature, "Deliberate rate-limit fixture must not leak its exhausted bucket into other feature tests"
 assert "!array_key_exists('email', $payload)" in auth_audit_feature
 assert "!array_key_exists('password', $payload)" in auth_audit_feature
