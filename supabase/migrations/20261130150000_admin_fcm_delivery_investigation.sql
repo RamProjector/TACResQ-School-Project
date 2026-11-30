@@ -306,7 +306,8 @@ BEGIN
       'Device security event: ' || replace(d.event_type, '_', ' '),
       jsonb_build_object(
         'severity', d.severity,
-        'auth_session_id', d.auth_session_id
+        'auth_session_id', d.auth_session_id,
+        'device_id', d.device_id
       )
     FROM public.device_security_events AS d
     LEFT JOIN public.profiles AS actor ON actor.id = d.profile_id
