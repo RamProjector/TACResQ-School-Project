@@ -1,0 +1,154 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Database, RefreshCw, ShieldCheck } from "lucide-react";
+import { getAdminAttachmentInventory, type AdminAttachmentInventory as Inventory } from "@/lib/supabase";
+import "./AdminAttachmentInventory.css";
+
+function formatCount(value: number) {
+  return new Intl.NumberFormat("en-PH").format(value);
+}
+
+function formatBytes(value: string) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return value + " bytes";
+  if (amount < 1024) return formatCount(amount) + " B";
+  const units = ["KB", "MB", "GB", "TB"];
+  let scaled = amount;
+  let unit = "B";
+  for (const next of units) {
+    scaled /= 1024;
+    unit = next;
+    if (scaled < 1024 || next === "TB") break;
+  }
+  return scaled.toFixed(1) + " " + unit;
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "No objects recorded";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Time unavailable";
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
+  }).format(date);
+}
+
+function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <article className="admin-attachment-live-metric">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      {detail && <small>{detail}</small>}
+    </article>
+  );
+}
+
+export default function AdminAttachmentInventory() {
+  const [inventory, setInventory] = useState<Inventory | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setInventory(null);
+    try {
+      setInventory(await getAdminAttachmentInventory());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Live attachment inventory could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const bucket = inventory?.bucket;
+  const objects = inventory?.objects;
+  const reservations = inventory?.reservations;
+  const messageIssues = inventory?.messages.messages_with_missing_object_count ?? 0;
+  const integrityWarnings = objects
+    ? objects.path_owner_mismatch_count
+      + objects.message_metadata_mismatch_count
+      + objects.reservation_metadata_mismatch_count
+      + objects.invalid_path_shape_count
+      + objects.missing_or_invalid_size_count
+      + objects.over_limit_size_count
+      + objects.unsupported_mime_type_count
+      + messageIssues
+    : 0;
+  const reservationWarnings = reservations
+    ? reservations.expired_unconsumed_reservation_count
+      + reservations.active_reservation_without_object_count
+      + reservations.expired_reservation_without_object_count
+      + reservations.consumed_reservation_without_message_count
+    : 0;
+
+  return (
+    <section className="admin-attachment-live" aria-labelledby="admin-attachment-live-title">
+      <div className="admin-attachment-live__heading">
+        <div>
+          <p className="admin-eyebrow">PROTECTED LIVE INVENTORY</p>
+          <h3 id="admin-attachment-live-title">Incident-chat Storage snapshot</h3>
+          <p>Read-only aggregate metadata from Supabase Storage, incident messages, and upload reservations.</p>
+        </div>
+        <button type="button" className="admin-refresh" onClick={() => { void refresh(); }} disabled={loading}>
+          <RefreshCw size={15} className={loading ? "admin-attachment-live__spin" : ""} />
+          {loading ? "Refreshing…" : "Refresh inventory"}
+        </button>
+      </div>
+
+      {loading && <p className="admin-attachment-live__state" role="status">Retrieving protected Storage metadata…</p>}
+      {error && (
+        <div className="admin-attachment-live__error" role="alert">
+          <AlertTriangle size={18} />
+          <div><strong>Live inventory unavailable</strong><span>{error}</span></div>
+          <button type="button" onClick={() => { void refresh(); }}>Retry</button>
+        </div>
+      )}
+
+      {inventory && bucket && objects && reservations && (
+        <>
+          <div className="admin-attachment-live__status" role="status">
+            {bucket.exists ? (
+              <><ShieldCheck size={17} /><strong>{bucket.is_public === false ? "Private bucket present" : bucket.is_public === true ? "Public bucket detected" : "Bucket present; visibility unavailable"}</strong></>
+            ) : (
+              <><AlertTriangle size={17} /><strong>Expected attachment bucket is missing</strong></>
+            )}
+            <span>Observed {formatDate(inventory.observed_at)}</span>
+          </div>
+
+          <div className="admin-attachment-live__metrics">
+            <Metric label="Stored objects" value={formatCount(objects.object_count)} detail={formatBytes(objects.total_metadata_bytes) + " metadata-declared"} />
+            <Metric label="Referenced objects" value={formatCount(objects.referenced_object_count)} />
+            <Metric label="Unreferenced objects" value={formatCount(objects.unreferenced_object_count)} />
+            <Metric label="Pending uploads" value={formatCount(objects.pending_unfinalized_object_count)} />
+            <Metric label="Unreserved orphan candidates" value={formatCount(objects.unreserved_orphan_object_count)} detail={formatBytes(objects.unreserved_orphan_bytes)} />
+            <Metric label="Messages missing objects" value={formatCount(messageIssues)} />
+            <Metric label="Reservation records" value={formatCount(reservations.reservation_count)} detail={formatCount(reservations.active_reservation_count) + " active"} />
+            <Metric label="Reservation inconsistencies" value={formatCount(reservationWarnings)} />
+          </div>
+
+          <div className="admin-attachment-live__details">
+            <div><span>Configured maximum</span><strong>{bucket.configured_max_bytes === null ? "Unavailable" : formatBytes(String(bucket.configured_max_bytes))}</strong></div>
+            <div><span>Allowed MIME types</span><strong>{bucket.allowed_mime_types?.join(", ") || "Unavailable"}</strong></div>
+            <div><span>Versioning</span><strong>{bucket.versioning_status || "Not reported"}</strong></div>
+            <div><span>Lifecycle configuration</span><strong>{bucket.has_lifecycle_configuration === null ? "Not reported" : bucket.has_lifecycle_configuration ? "Present" : "Absent"}</strong></div>
+            <div><span>Oldest object</span><strong>{formatDate(objects.oldest_object_created_at)}</strong></div>
+            <div><span>Newest object</span><strong>{formatDate(objects.newest_object_created_at)}</strong></div>
+          </div>
+
+          <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
+            {integrityWarnings > 0 ? <AlertTriangle size={17} /> : <Database size={17} />}
+            <span>
+              {integrityWarnings > 0
+                ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
+                : "No metadata/reference inconsistencies were reported in this snapshot."}
+              {" "}This inventory does not download or hash object bytes and is not proof of successful upload/download, backup freshness, or restore integrity.
+            </span>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
