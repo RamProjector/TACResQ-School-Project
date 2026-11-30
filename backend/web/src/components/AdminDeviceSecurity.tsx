@@ -535,7 +535,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       </div>
 
       {sessionSemantics && <p className="admin-device-security__footnote">{sessionSemantics}</p>}
-      <p className="admin-device-security__warning"><AlertTriangle size={15} /> Device revocation does not terminate the underlying Supabase Auth session. A bound session is rejected at reviewed device-sensitive checkpoints, but endpoints without that checkpoint may still accept an unexpired token. Device checks are not applied to SOS or emergency dispatch.</p>
+      <p className="admin-device-security__warning"><AlertTriangle size={15} /> Device registry and revocation are administrative records only until the Android Keystore enrollment and server-side enforcement rollout is approved and connected to operational client flows. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee that an existing token is rejected. Do not rely on this page as an active device-access control. Device proof must remain out of requester SOS and emergency dispatch until a separately reviewed, fail-safe recovery design is deployed.</p>
 
       {selected && (
         <div className="admin-device-security__dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setSelected(null); }}>
