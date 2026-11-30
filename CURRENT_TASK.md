@@ -3742,3 +3742,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Recorded the dated provider snapshot and required disposition in `docs/security/hosted-security-advisor-snapshot-2026-12-01.md`. Commit: `fd599bef`.
 
 - Browser-test review caught that the new Activity Log correlation assertion navigated away from Security before later revocation checks. The acceptance test now returns to the Security section after confirming the session filter, preserving subsequent device-revocation and stale-inventory checks. Commit: `845d30b1`.
+
+- Exact-head CI's second TOTP contract failure revealed two additional stale assertions in `tools/test_admin_totp_contract.py`: AdminSecurityStatus now calls `parseTotpFactorInventory`, and both security components filter using `candidate.factor_type !== "totp"` rather than the removed inline `.filter(...)` expression. Updated the contracts to assert the actual strict parser and both call sites. Commit: `b1a5c265`.
