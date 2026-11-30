@@ -82,3 +82,21 @@ This avoids a misleading audit feed, avoids a paid logging dependency, and does 
 - Supabase, [Log slow and failing queries](https://supabase.com/docs/guides/observability/log-slow-queries)
 - Supabase, [Query logs with SQL](https://supabase.com/docs/guides/observability/advanced-log-filtering)
 - Supabase, [Platform Audit Logs](https://supabase.com/docs/guides/security/platform-audit-logs)
+
+
+## 2026-11-30 — Read-only hosted Postgres log feasibility check
+
+A read-only inspection of the connected TACResQ Supabase project was performed before considering any denied-RPC ingestion or Admin UI integration.
+
+- Unified log sources returned records in the inspected window: 57 `edge_logs`, 72 `pgbouncer_logs`, and 12 `postgres_logs`.
+- The 12 Postgres log records grouped as follows: eight checkpointer `LOG` records with SQLSTATE `00000`; two client-backend `ERROR` records with SQLSTATE `42501`; one client-backend `ERROR` with SQLSTATE `42883`; and one client-backend `LOG` with SQLSTATE `08006`.
+- The structured Postgres log attributes include a server-side `parsed.session_id`, SQLSTATE, severity, backend type, query ID, and timestamp. This is a Postgres backend-session identifier, not evidence that it is the Supabase Auth `session_id` claim or an authenticated TACResQ profile identity.
+- No raw SQL statement, query text, bound value, IP address, or user-agent was retrieved for this feasibility check.
+- The connected `public.api_operation_logs` table contained zero rows total, zero rows in the preceding seven days, and no latest event timestamp at the time of inspection.
+- The connected migration ledger's latest recorded version was `20261125030354`. The PR branch contains later Admin/device/security migrations through `20261129140000`; these are repository changes and are not evidence of hosted application.
+
+**Conclusion:** Managed Postgres logs are present and expose useful error classification, including two permission-denied SQLSTATE events in the inspected log window. The available evidence does not establish that either event was a denied Admin RPC, identify an Admin actor, or correlate the Postgres backend session to a Supabase Auth session. Therefore these records must not be ingested into the Admin Security Events feed or labelled as privileged-action denials. The existing API-operation sink is also currently empty, so its integrated feed cannot be treated as live telemetry until its server-side writer configuration and delivery are independently verified.
+
+**Next safe action:** inspect Render's application logs for the existing audit-writer's missing-secret / failed-write warnings without exposing environment-variable values. If the writer is unavailable, resolve the operational configuration through the approved deployment process; do not broaden database grants, create a browser-side denial logger, or make emergency paths depend on telemetry. Revisit managed-log ingestion only after a supported actor/request correlation path, strict event allowlist, bounded retention, and privacy-safe projection are proven.
+
+**Safety:** This was a read-only inspection. No Supabase schema, data, Auth setting, migration ledger, secret, Render configuration, or deployment was changed.
