@@ -407,7 +407,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
             </button>
           </div>
         </div>
-        {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}\n        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
+        {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}
+        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
         {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading global security events…</p>
           : securityEventsError ? null
           : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events were returned by the integrated source. This is not proof that no suspicious activity occurred.</p>
