@@ -117,7 +117,7 @@ class ApiOperationAuditLoggerTest extends TestCase
 
     public function test_missing_audit_url_emits_a_sanitized_diagnostic_without_attempting_a_write(): void
     {
-        $warningGuard = new \\ReflectionProperty(ApiOperationAuditLogger::class, 'missingConfigurationWarningLogged');
+        $warningGuard = new \ReflectionProperty(ApiOperationAuditLogger::class, 'missingConfigurationWarningLogged');
         $warningGuard->setValue(null, false);
 
         Log::spy();
