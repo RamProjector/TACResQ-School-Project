@@ -3,6 +3,23 @@ import type { FormEvent, ReactNode } from "react";
 import { AlertCircle, Eye, EyeOff, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { getSupabase } from "@/lib/supabase";
+
+function safeMfaVerificationError(error: unknown): string {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  if (["mfa_verification_failed", "invalid_otp", "mfa_verification_rejected"].includes(code)) {
+    return "The authenticator code could not be verified. Check the current six-digit code and try again.";
+  }
+  if (code === "insufficient_aal") {
+    return "Verify your authenticator again before continuing.";
+  }
+  if (error instanceof Error
+      && error.message === "TOTP verification was not confirmed. Please check your authenticator code and try again.") {
+    return error.message;
+  }
+  return "The code could not be verified. Check Google Authenticator and try again.";
+}
 import "./AdminMfaGate.css";
 
 type GateState = "checking" | "enroll" | "verify" | "ready" | "error";
@@ -166,7 +183,9 @@ export default function AdminMfaGate({ children, onSignOut }: {
       setShowSecret(false);
       setState("ready");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The code could not be verified. Check Google Authenticator and try again.");
+      // Supabase Auth error messages may include provider internals. Expose
+      // only known MFA outcomes and a bounded fallback to the login surface.
+      setError(safeMfaVerificationError(cause));
     } finally {
       setBusy(false);
     }
