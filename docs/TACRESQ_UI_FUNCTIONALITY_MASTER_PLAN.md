@@ -347,3 +347,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Activity Log now accurately distinguishes the current-page CSV export (up to 25 loaded events) from the all-matching-events export (up to 2,000). The cap is rendered dynamically, and escaped newline artifacts were removed from the page layout.
 - The recovery evidence register detects a short page that conflicts with the server-reported total, blocks further offset navigation, and asks the operator to refresh for a new position. This avoids presenting an empty/incomplete page as a valid continuation.
 - Both remain offset-pagination flows and are not transactionally frozen snapshots. No production changes. No tests/builds/lint/CI were run.
+
+## Section 113 — PostgreSQL-only encrypted backup automation
+
+- A daily/manual GitHub Actions workflow and runner script now stage logical database backup automation for the TACResQ Supabase project. The workflow is scheduled daily at 02:00 Philippines time, is not triggered by pull requests, and pins Supabase CLI 3.3.0.
+- The runner exports user-managed schema, row data, and custom PostgreSQL roles, creates the repository's SHA-256 manifest, encrypts the archive with age, uploads it to a private S3-compatible destination, and verifies the remote ciphertext by downloading it and comparing byte count and SHA-256.
+- Required repository Actions secrets: `SUPABASE_DB_URL` (TACResQ Session pooler connection string), `BACKUP_AGE_RECIPIENT` (public age recipient only), `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Required Actions variables: `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_REGION`; optional `S3_PREFIX`.
+- Secrets, destination variables, private age key custody, and bucket retention have not been configured or verified. Therefore this is staged automation, not an active/verified backup service. The first successful scheduled run and an isolated restore drill remain required.
+- Supabase CLI excludes managed `auth`, `storage`, and extension schemas. This implementation is deliberately database-only and does not back up Auth identities/MFA, Storage metadata/object bytes, attachments, or Render files. No production changes and no backup execution. No tests/builds/lint/CI were run.
