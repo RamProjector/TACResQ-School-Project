@@ -242,3 +242,11 @@ Admin browser-local display preferences now synchronize across tabs without sile
 The device-security event timeline now validates positive integer event IDs (matching the RPC contract), newest-first event ordering, duplicate IDs, and adjacent-page boundaries using the device-event pagination offset. The Auth session inventory reader now validates nullable creation-time ordering, descending UUID tie-breaks, and exact agreement between the last returned row and the keyset cursor. These are response-integrity guards; they do not replace database authorization or provide snapshot isolation against concurrent source changes.
 
 Implementation commits: `5f18dfb2b7ef83bab94f60e820869ddd0d261cb7`, `e7c11097b68285a215ac65bb6d325e1d90710b18`, `4bc701e6b1b60dda9cbba0e5bd3b9d20f1c8ad45`, `907737354dcf7cc76db19afac8a8de7905e07688`, `15756053aea17fde748fb5b8f149eaefa69b6ba4`, and `eec4648c1dbe4402bafa26a5c2a6e2b7e8026639`. Testing was intentionally not run; runtime compatibility and browser behavior remain unverified.
+
+
+
+## 99. Device-security event export
+
+The Admin Device security view now supports exporting the complete global event stream or one device's event history to CSV. The export reads protected event pages sequentially, caps output at 2,000 rows, requires stable reported counts and complete page sizes, rejects duplicate event IDs and broken newest-first chronology across page boundaries, and creates the file only after every reported row has been retrieved. Spreadsheet formula prefixes are neutralized and CSV values are quoted. The export intentionally omits account email addresses and exports only the event metadata already exposed by the protected reader.
+
+This is a bounded offset-page export, not a transactionally frozen database snapshot. A concurrent source mutation that preserves the total count and does not produce duplicate IDs or chronology violations may still cause a same-count omission/replacement. The UI discloses this limitation. Implementation commits: `cf3367027567bca4ea533a9ee85e147cd4d695d7`, `f86c618b704bd4acc22228adc532017991a5e796`, `d72147e4716c7b850f3547ba2da6c74d99a84586`, and `ee05a8eacac3d309a912edfc7d6a4c141ddc8878`. No tests/builds were run.
