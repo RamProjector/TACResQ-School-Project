@@ -503,7 +503,7 @@ export async function getAdminRecoveryEvidencePage(
       || typeof event.observed_at !== "string" || !Number.isFinite(Date.parse(event.observed_at))
       || Date.parse(event.observed_at) > Date.parse(page.observed_at) + 5 * 60_000
       || typeof event.note !== "string" || event.note.length > 500 || /[\u0000-\u001f\u007f]/.test(event.note) || /https?:\/\//i.test(event.note)
-      || typeof event.actor_name !== "string" || event.actor_name.length > 255
+      || typeof event.actor_name !== "string" || event.actor_name.length > 255 || /[\u0000-\u001f\u007f]/.test(event.actor_name)
       || typeof event.created_at !== "string" || !Number.isFinite(Date.parse(event.created_at))
       || Date.parse(event.observed_at) < Date.parse("2000-01-01T00:00:00Z")
       || Date.parse(event.created_at) > Date.parse(page.observed_at) + 5 * 60_000) {
