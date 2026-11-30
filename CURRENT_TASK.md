@@ -2879,3 +2879,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Added a synchronous `useRef` lock acquired before the revocation RPC and released in `finally` for both success and failure paths. Existing reason validation, server-side authorization, audit reason, and explicit session-termination limitation are unchanged.
 - Added a source-contract assertion that the lock is acquired before the RPC and always released after the attempt.
 - This prevents duplicate client requests; it does not replace database-side authorization or make the RPC idempotent. Exact-head CI remains the validation gate. No production database, hosted settings, secrets, or deployment changed.
+
+
+## 2026-11-30 — Render audit-writer follow-up (read-only)
+
+- Queried the TACResQ Render web service application logs for 2026-11-29 00:00 UTC through 2026-11-30 11:30 UTC. The `audit` text filter returned zero records; the warning/error severity filter also returned zero records.
+- Confirmed service metadata still points to `main` with automatic deployment on commit. PR #370 is not deployed to this service.
+- Render service metadata does not expose environment-variable presence or values. The empty filtered logs do not prove the audit secret is missing, present, or that writes are delivered.
+- Recorded the bounded evidence and safe next step in `docs/security/trusted-denied-action-evidence-review.md`: use an approved boolean-only configuration check or a separately approved controlled synthetic write; do not alter production settings or deploy as a diagnostic shortcut.
+- No production configuration, secret, database, data, or deployment was changed.
