@@ -145,3 +145,12 @@ The Admin Activity Log now has a **Role denials** quick view scoped to `api_oper
 **Coverage remains partial:** this records role denials that pass through the Laravel `$onlyRoles` helper. Existing Laravel admin re-authentication and suspended-account middleware also record their own rejection outcomes. It does not capture direct Supabase/PostgREST permission denials, all privileged RPC denials, unauthenticated requests, or denials from paths that do not invoke these Laravel guards. The API audit sink remains best-effort; no live write delivery is claimed. Do not infer an absence of denied activity from an empty feed.
 
 No database schema, hosted Supabase log configuration, Render secret, production deployment, or emergency workflow was changed. This implementation was committed without running tests at the user's request; PHP syntax, request behavior, and end-to-end audit delivery remain unverified.
+
+
+## 2026-12-01 hosted evidence recheck (read-only)
+
+The connected Supabase project currently exposes only `postgres_logs` and `pgbouncer_logs` through the unified log query. The inspected 24-hour aggregate contained no PostgreSQL `ERROR`, `FATAL`, or `PANIC` severity rows; it did contain one informational `LOG` row with SQLSTATE `08006` (client connection reset). This is not evidence that no authorization denials occurred: no PostgREST/Edge log source was available in that result, and SQLSTATEs from routine/denied requests cannot be attributed to a TACResQ user without a verified request/session correlation.
+
+The connected Supabase organization is on the Free plan. No supported in-app ingestion or Platform Audit Log Drain capability was verified. Therefore keep the current design decision: do not accept browser-reported denials, do not insert an audit row in the transaction that raises, and do not label generic database errors as malicious attempts. Use the provider's operator log interface for incident investigation only until a supported server-side read/ingestion path and reliable actor correlation are verified.
+
+No log contents containing SQL text, bound values, tokens, coordinates, or personal data were copied into the Admin event feed. No hosted state was changed.
