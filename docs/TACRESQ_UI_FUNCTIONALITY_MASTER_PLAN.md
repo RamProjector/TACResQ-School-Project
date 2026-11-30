@@ -392,3 +392,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The scheduled/manual database-backup job now requires the repository Actions variable `POSTGRES_BACKUP_ENABLED` to equal the exact string `true`. Before setup is complete, the workflow skips the job rather than generating recurring expected failures or appearing to perform a backup.
 - The runbook documents the owner-controlled activation sequence after the destination, credentials, and offline age private-key custody are ready. Enabling the variable is not proof of a successful backup; a successful upload/read-back verification and isolated restore drill remain outstanding.
 - No secrets were configured and no backup was executed. No production database changes. No tests/builds/lint/CI were run.
+
+
+## Section 120 — Attachment safeguards concurrent-refresh and error privacy
+
+- The live inventory, upload-event, and deletion-event readers now share a refresh generation guard. Only the newest refresh may publish results; unmount invalidates pending responses so stale asynchronous work cannot overwrite newer state.
+- Each data source continues to fail independently. Provider/PostgREST exception messages are not rendered to the Admin UI; the operator receives a generic access/connection retry instruction instead.
+- This is frontend race and error-disclosure hardening, not additional telemetry coverage or proof of attachment integrity. No tests/builds/lint/CI were run.
