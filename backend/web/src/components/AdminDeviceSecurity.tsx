@@ -52,6 +52,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const [securityEvents, setSecurityEvents] = useState<AdminDeviceSecurityEvent[]>([]);
   const [securityEventsTotal, setSecurityEventsTotal] = useState(0);
   const [securityEventsOffset, setSecurityEventsOffset] = useState(0);
+  const [securityEventsHasMore, setSecurityEventsHasMore] = useState(false);
   const [securityEventsLoading, setSecurityEventsLoading] = useState(true);
   const [securityEventsError, setSecurityEventsError] = useState<string | null>(null);
   const [securityEventsObservedAt, setSecurityEventsObservedAt] = useState<string | null>(null);
@@ -177,6 +178,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     setSecurityEventsError(null);
     setSecurityEvents([]);
     setSecurityEventsTotal(0);
+    setSecurityEventsHasMore(false);
     setSecurityEventsObservedAt(null);
     try {
       // A null device ID asks the existing protected RPC for the global,
@@ -191,11 +193,16 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       securityEventsCursorRef.current = { offset: securityEventsOffset, last: page.events[page.events.length - 1] ?? previousLast ?? null };
       setSecurityEvents(page.events);
       setSecurityEventsTotal(page.total_count);
+      // Only advertise another offset page when a full source page was
+      // consumed. A short/empty page with a larger stale total cannot be
+      // advanced safely without a cursor-based snapshot.
+      setSecurityEventsHasMore(page.events.length === 25 && securityEventsOffset + 25 < page.total_count);
       setSecurityEventsObservedAt(page.observed_at);
     } catch {
       if (requestId !== securityEventsRequestRef.current) return;
       setSecurityEvents([]);
       setSecurityEventsTotal(0);
+      setSecurityEventsHasMore(false);
       setSecurityEventsObservedAt(null);
       securityEventsCursorRef.current = null;
       setSecurityEventsError("Security events could not be loaded. Check your access and connection, then retry.");
@@ -458,9 +465,12 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           <span>{securityEventsTotal} recorded event{securityEventsTotal === 1 ? "" : "s"} · page {Math.floor(securityEventsOffset / 25) + 1}</span>
           <div>
             <button type="button" disabled={securityEventsOffset === 0 || securityEventsLoading} onClick={() => setSecurityEventsOffset(Math.max(0, securityEventsOffset - 25))}>Previous</button>
-            <button type="button" disabled={securityEventsOffset + securityEvents.length >= securityEventsTotal || securityEventsLoading} onClick={() => setSecurityEventsOffset(securityEventsOffset + 25)}>Next</button>
+            <button type="button" disabled={!securityEventsHasMore || securityEventsLoading} onClick={() => setSecurityEventsOffset(securityEventsOffset + 25)}>Next</button>
           </div>
         </div>
+        {!securityEventsHasMore && securityEventsOffset + securityEvents.length < securityEventsTotal && (
+          <p className="admin-device-security__events-export-note" role="status">The source returned a short page while reporting more rows. Further paging is paused; refresh the event stream to obtain a new position.</p>
+        )}
       </section>
 
       <div className="admin-device-security__controls">
