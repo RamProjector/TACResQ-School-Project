@@ -311,9 +311,9 @@ Do not trigger synthetic SOS, assignment, notification, or upload actions from a
 
 ## Recovery & continuity workspace
 
-The Admin sidebar includes a read-only **Recovery & continuity** workspace. It links to the repository's operator procedures for PostgreSQL logical exports, Storage object copies, FCM operations, and isolated restore drills. It distinguishes documented procedures from live operational evidence.
+The Admin sidebar includes a **Recovery & continuity** workspace. It links to the repository's operator procedures for PostgreSQL logical exports, Storage object copies, FCM operations, and isolated restore drills. It also includes an append-only, TOTP/AAL2-protected **operator recovery evidence register**. Administrators can record a backup reference, checksum-verification event, isolated restore-drill outcome, or recovery-configuration review. The server derives the submitting administrator from the authenticated session; callers cannot attribute an entry to another account.
 
-The workspace deliberately reports backup freshness, off-site copy, restore success, and achieved RPO/RTO as unmeasured or unverified. It has no connection to a backup scheduler, provider snapshot inventory, off-site destination, Auth identity recovery, Render deployment evidence, or restore-drill register. A Git commit, export procedure, or SHA-256 manifest is not proof that data can be restored.
+The register records operator attestations only. It does not connect to a backup scheduler, provider snapshot inventory, off-site destination, Auth identity recovery, Render deployment evidence, or provider-side restore verifier. A reference string is not proof that an artifact exists; a submitted SHA-256 digest is not proof that downloaded bytes match it; and a recorded restore-drill result is not independent reviewer acceptance. Backup freshness, off-site copy, restore success, and achieved RPO/RTO therefore remain unmeasured or unverified until evidence is independently checked. Never paste credentials, signed URLs, access tokens, personal data, or precise incident details into references or notes.
 
 Important recovery boundaries shown in the workspace:
 
