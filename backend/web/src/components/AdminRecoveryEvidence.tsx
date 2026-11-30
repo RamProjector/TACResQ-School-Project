@@ -104,12 +104,12 @@ export default function AdminRecoveryEvidence() {
     const cleanReference = reference.trim();
     const cleanNote = note.trim();
     const cleanHash = sha256.trim().toLowerCase();
-    if (!cleanReference || cleanReference.length > 240 || /[\\u0000-\\u001f]/.test(cleanReference)) {
+    if (!cleanReference || cleanReference.length > 240 || /[\x00-\x1f\x7f]/.test(cleanReference)) {
       setError("Enter a safe evidence reference between 1 and 240 printable characters. Do not paste credentials or signed URLs.");
       return;
     }
-    if (cleanNote.length > 500) {
-      setError("The operator note must be 500 characters or fewer.");
+    if (cleanNote.length > 500 || /[\x00-\x1f\x7f]/.test(cleanNote)) {
+      setError("The operator note must be 500 characters or fewer and contain no control characters.");
       return;
     } 
     if (/https?:\/\//i.test(cleanReference) || /https?:\/\//i.test(cleanNote)) {
