@@ -602,3 +602,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Admin login MFA and backup-authenticator enrollment validate the Supabase response before storing or displaying setup material. The factor ID must be a UUID, the QR code must be a bounded image data URL, and the shared secret must be a non-empty bounded string.
 - Backup-authenticator teardown tracking is initialized only from the validated factor ID; late-navigation cleanup and normal verification use that validated identity. Malformed responses fail closed rather than rendering invalid setup material or passing an unvalidated ID to unenrollment.
 - Existing provider enrollment/challenge semantics and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
+
+
+## Section 151 — Prevent Admin login MFA enrollment beyond the account factor cap
+
+- When no verified TOTP factor is available, the Admin login gate checks the complete validated Supabase factor inventory before attempting enrollment. At the ten-factor account limit it stops with bounded owner-contact guidance rather than issuing an enrollment request that cannot succeed.
+- Verified-factor challenge, pending-factor preservation, and provider-side factor enforcement remain unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
