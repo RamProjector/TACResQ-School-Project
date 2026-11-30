@@ -172,7 +172,7 @@ BEGIN
       'unreferenced_object_count', o.unreferenced_object_count,
       'pending_unfinalized_object_count', o.pending_unfinalized_object_count,
       'unreserved_orphan_object_count', o.unreserved_orphan_object_count,
-      'unreserved_orphan_bytes', o.unreserved_orphan_bytes,
+      'unreserved_orphan_bytes', o.unreserved_orphan_bytes::text,
       'path_owner_mismatch_count', o.path_owner_mismatch_count,
       'message_metadata_mismatch_count', o.message_metadata_mismatch_count,
       'reservation_metadata_mismatch_count', o.reservation_metadata_mismatch_count,
@@ -182,7 +182,7 @@ BEGIN
       'unsupported_mime_type_count', o.unsupported_mime_type_count,
       'oldest_object_created_at', o.oldest_object_created_at,
       'newest_object_created_at', o.newest_object_created_at,
-      'total_metadata_bytes', o.total_metadata_bytes
+      'total_metadata_bytes', o.total_metadata_bytes::text
     ),
     'messages', jsonb_build_object(
       'messages_with_missing_object_count', m.messages_with_missing_object_count
@@ -194,7 +194,7 @@ BEGIN
       'active_reservation_without_object_count', r.active_reservation_without_object_count,
       'expired_reservation_without_object_count', r.expired_reservation_without_object_count,
       'consumed_reservation_without_message_count', r.consumed_reservation_without_message_count,
-      'active_reserved_declared_bytes', r.active_reserved_declared_bytes
+      'active_reserved_declared_bytes', r.active_reserved_declared_bytes::text
     ),
     'inventory_semantics', 'live_metadata_aggregate_not_byte_integrity_verified'
   )
