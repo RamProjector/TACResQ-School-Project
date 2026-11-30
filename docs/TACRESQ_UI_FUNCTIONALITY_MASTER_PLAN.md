@@ -561,3 +561,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Admin login MFA preparation validates the full Supabase factor-list envelope before selecting verified TOTP factors. Malformed entries, invalid/empty factor types, malformed or case-duplicate TOTP UUIDs, unsupported statuses, and invalid optional friendly names fail closed.
 - Only verified TOTP factors are offered for the challenge. Existing login, enrollment, AAL2 confirmation, and sign-out behavior is unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## Section 145 — Validate exact TOTP identity across passkey operations
+
+- Admin passkey management validates the complete MFA factor inventory when resolving the verified TOTP factor used for step-up and removal. Malformed factor records, invalid UUIDs, duplicate IDs across factor types, and unsupported statuses fail closed; the UI no longer relies solely on the provider's filtered `totp` convenience list.
+- Before and after passkey removal's fresh TOTP challenge, the exact TOTP factor ID must remain present and verified. The selected WebAuthn factor is matched using canonical UUID identity. A malformed or changed inventory stops removal.
+- This supplements the WebAuthn-factor parser and cross-session revalidation. Supabase factor-list reads and unenrollment remain separate calls, not an atomic provider transaction. No hosted Auth state changed. No tests/builds/lint/CI were run.
