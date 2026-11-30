@@ -67,24 +67,21 @@ After all secrets and variables are configured:
 4. Record the run URL, backup object key, encrypted size, SHA-256, and UTC timestamp in the restricted recovery register.
 5. Do not call the process operational until the first scheduled run also succeeds and an isolated restore has been reviewed.
 
-The script is `tools/backup_supabase_postgres.sh`. It verifies the Docker daemon is available, validates the project-specific Session pooler URL and TLS mode, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, rejects an empty encrypted result, and removes temporary plaintext files when the job exits.
+The backup script is `tools/backup_supabase_postgres.sh`. The restore-side verifier is `tools/verify_database_backup_archive.py`; it avoids generic `tar -x` extraction and checks every component against the embedded manifest. It verifies the Docker daemon is available, validates the project-specific Session pooler URL and TLS mode, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, rejects an empty encrypted result, and removes temporary plaintext files when the job exits.
 
 ## Offline verification and restore
 
-The uploaded object is encrypted. Download it from the configured bucket in a trusted recovery environment, then decrypt with the offline private key:
+The uploaded object is encrypted. Download it from the configured bucket in a trusted recovery environment, then decrypt with the offline private key. The helper below accepts only the four expected regular files, rejects duplicate/nested paths and links, writes into a new or empty recovery directory, and verifies the SHA-256 manifest before reporting success:
 
 ```sh
 age --decrypt --identity /secure/offline/tacresq-backup-key.txt \
   --output tacresq-postgres.tar.gz \
   tacresq-postgres-YYYYMMDDTHHMMSSZ.tar.gz.age
 
-mkdir -m 700 restore-work
-tar -xzf tacresq-postgres.tar.gz -C restore-work
-
-python3 tools/create_database_backup_manifest.py \
-  --directory restore-work \
-  --project-ref kttguamhznoflzagfutr \
-  --verify restore-work/manifest.json
+python3 tools/verify_database_backup_archive.py \
+  --archive tacresq-postgres.tar.gz \
+  --destination restore-work \
+  --project-ref kttguamhznoflzagfutr
 ```
 
 Restore only into a newly provisioned, isolated recovery project. Review custom roles, extensions, ownership, grants, default privileges, RLS, policies, and migration compatibility before importing. Follow the isolated restore-drill checklist. Never replay these files over production without explicit owner approval and a separate rollback plan.
