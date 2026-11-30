@@ -53,7 +53,7 @@ export AWS_PAGER=""
 # Supabase CLI v3 defaults database commands to the local stack. Require
 # the CLI's resolved Target diagnostic to match the exact supplied DB URL host.
 verify_remote_dump_target() {
-  python3 tools/verify_supabase_dump_target.py "$SUPABASE_DB_URL" "$1"
+  python3 tools/verify_supabase_dump_target.py "$1"
 }
 
 python3 - <<'PY'
