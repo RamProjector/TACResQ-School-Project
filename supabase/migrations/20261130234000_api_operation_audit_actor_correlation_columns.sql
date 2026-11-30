@@ -1,13 +1,8 @@
 BEGIN;
 
--- Keep the persisted audit schema aligned with ApiOperationAuditLogger. These
--- two nullable identity columns are intentionally separate: the Laravel
--- Sanctum user ID is not a Supabase Auth UUID, and the verified Supabase
--- session UUID is correlation metadata rather than an authorization token.
-ALTER TABLE public.api_operation_logs
-  ADD COLUMN IF NOT EXISTS auth_session_id uuid,
-  ADD COLUMN IF NOT EXISTS actor_local_user_id bigint;
-
+-- Harden the two distinct identity fields added by earlier migrations:
+-- Laravel/Sanctum numeric IDs are not Supabase Auth UUIDs, and Auth session
+-- UUIDs are historical correlation metadata rather than credentials.
 DO $constraints$
 BEGIN
   IF NOT EXISTS (
