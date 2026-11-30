@@ -88,6 +88,32 @@ function parseWebAuthnFactors(value: unknown): WebAuthnFactor[] {
   return factors;
 }
 
+function parseVerifiedTotpFactorId(value: unknown, expectedId?: string): string {
+  if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
+  const seenIds = new Set<string>();
+  const verifiedTotpIds: string[] = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "object" || candidate === null ||
+      !("factor_type" in candidate) || typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0 ||
+      !("id" in candidate) || typeof candidate.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
+      !("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
+      throw new Error("The authenticator inventory contains an invalid factor record.");
+    }
+    const normalizedId = candidate.id.toLowerCase();
+    if (seenIds.has(normalizedId)) throw new Error("The authenticator inventory contains duplicate factor identifiers.");
+    seenIds.add(normalizedId);
+    if (candidate.factor_type === "totp" && candidate.status === "verified") verifiedTotpIds.push(candidate.id);
+  }
+  if (expectedId) {
+    const match = verifiedTotpIds.find((id) => id.toLowerCase() === expectedId.toLowerCase());
+    if (!match) throw new Error("The required verified Google Authenticator factor is no longer present.");
+    return match;
+  }
+  if (verifiedTotpIds.length === 0) throw new Error("A verified Google Authenticator TOTP factor must remain enrolled for Admin access.");
+  return verifiedTotpIds[0];
+}
+
 function webAuthnAvailable() {
   return window.isSecureContext && "PublicKeyCredential" in window && Boolean(navigator.credentials);
 }
@@ -162,9 +188,8 @@ export default function AdminPasskeys() {
     if (assurance?.currentLevel !== "aal2" || !usedTotp) {
       throw new Error("Complete Google Authenticator verification before managing WebAuthn factors.");
     }
-    const totpFactor = (factors?.totp ?? []).find((factor) => factor.status === "verified");
-    if (!totpFactor) throw new Error("A verified Google Authenticator TOTP factor must remain enrolled for Admin access.");
-    return totpFactor.id;
+    parseWebAuthnFactors(factors?.all);
+    return parseVerifiedTotpFactorId(factors?.all);
   }
 
   async function register() {
@@ -265,11 +290,9 @@ export default function AdminPasskeys() {
       const { data: beforeRemoval, error: beforeRemovalError } = await auth.mfa.listFactors();
       if (beforeRemovalError) throw beforeRemovalError;
       const beforeFactors = parseWebAuthnFactors(beforeRemoval?.all);
-      const currentTarget = beforeFactors.find((candidate) => candidate.id === factor.id);
-      const beforeTotp = beforeRemoval?.totp?.find((candidate) =>
-        candidate.id === totpFactorId && candidate.status === "verified"
-      );
-      if (!currentTarget || !beforeTotp) {
+      const currentTarget = beforeFactors.find((candidate) => candidate.id.toLowerCase() === factor.id.toLowerCase());
+      const verifiedTotpIdBefore = parseVerifiedTotpFactorId(beforeRemoval?.all, totpFactorId);
+      if (!currentTarget || !verifiedTotpIdBefore) {
         setPendingRemovalId(null);
         throw new Error("The passkey or required TOTP factor changed. Refresh the factor list before retrying.");
       }
@@ -284,12 +307,10 @@ export default function AdminPasskeys() {
       if (afterRemovalChallengeError) throw afterRemovalChallengeError;
       const afterFactors = parseWebAuthnFactors(afterRemovalChallenge?.all);
       const confirmedTarget = afterFactors.find((candidate) =>
-        candidate.id === currentTarget.id && candidate.factor_type === "webauthn"
+        candidate.id.toLowerCase() === currentTarget.id.toLowerCase() && candidate.factor_type === "webauthn"
       );
-      const confirmedTotp = afterRemovalChallenge?.totp?.find((candidate) =>
-        candidate.id === totpFactorId && candidate.status === "verified"
-      );
-      if (!confirmedTarget || !confirmedTotp) {
+      const verifiedTotpIdAfter = parseVerifiedTotpFactorId(afterRemovalChallenge?.all, totpFactorId);
+      if (!confirmedTarget || !verifiedTotpIdAfter) {
         setPendingRemovalId(null);
         throw new Error("The authenticator list changed during verification. Refresh the factor list before retrying.");
       }
