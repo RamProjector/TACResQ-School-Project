@@ -3634,3 +3634,13 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Replaced it with the investigation page's exact and more complete disclosure: repository device-verifier, Play Integrity, and owner/Admin revocation paths exist, while hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified.
 - Commit: `f09464d30373aba5629a439860898961f3a454c7`.
 - Validation boundary: rerun the complete source checks and browser review on the new exact head.
+
+
+## 2026-12-01 — Complete device-alert to Auth-session correlation path
+
+- Found the concrete gap behind the Admin Security Center's incomplete correlations: `device_security_events` already stores the signed Auth `session_id`, and the unified investigation feed already searches it in event details, but `device_security_admin_list_events` omitted that field from its protected response.
+- Added migration `20261201060000_admin_device_security_session_correlation.sql` to expose the existing UUID through the same AAL2/TOTP and bound-device protected reader. It remains a historical attribution key, not a live-session validity claim or authorization input.
+- Admin device-event response validation now requires a valid UUID or NULL; global security alerts expose a **Find session activity** action that opens Activity Log with that exact session ID. CSV export now includes the session correlation key. Existing trace and device correlations remain intact.
+- Updated the browser fixture and source contracts to verify the session ID is returned, validated, visible, and actionable.
+- Commits: migration `895d878e`; typed response validation `ea3fd595`; Admin correlation UI `ce1b4a5d`; source contract `ed817aa2`; browser acceptance fixture `67fd4fa2`.
+- Validation boundary: clean PostgreSQL replay, RPC grant checks, Admin browser acceptance, TypeScript build, and security CI must pass on the exact resulting head. No production migration or deployment was performed.
