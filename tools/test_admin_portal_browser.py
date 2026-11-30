@@ -671,10 +671,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     revoke_dialog.get_by_label("Reason (10–500 characters)").fill("Approved device ownership recovery")
     expect(confirm_revoke).to_be_enabled()
     # Tab navigation wraps at both ends of the modal's focusable controls.
-    revoke_dialog.press("Shift+Tab")
-    revoke_dialog.press("Shift+Tab")
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Shift+Tab")
     expect(confirm_revoke).to_be_focused()
-    revoke_dialog.press("Tab")
+    page.keyboard.press("Tab")
     expect(revoke_dialog.get_by_role("button", name="Close")).to_be_focused()
     confirm_revoke.click()
     expect(device_panel.get_by_text(
