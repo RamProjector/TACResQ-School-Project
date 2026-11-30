@@ -3626,3 +3626,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated the source contract to assert the actual user-visible deployment disclosure rather than reintroducing an overclaim.
 - Commit: `b0db49327d8141a9af078b54f93c7c2e1b5457f6`.
 - Validation boundary: exact-head QA source checks and the complete Admin browser review must rerun.
+
+
+## 2026-12-01 — Correct investigation contract source ownership
+
+- A subsequent source-contract run showed that the rollout statement belongs to `AuditLogsPage.tsx`, not `AdminConsole.tsx`. The prior replacement used wording from the separate Admin security preview, so the assertion still failed against the actual investigation page.
+- Replaced it with the investigation page's exact and more complete disclosure: repository device-verifier, Play Integrity, and owner/Admin revocation paths exist, while hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified.
+- Commit: `f09464d30373aba5629a439860898961f3a454c7`.
+- Validation boundary: rerun the complete source checks and browser review on the new exact head.
