@@ -50,26 +50,10 @@ export AWS_DEFAULT_REGION="$S3_REGION"
 export AWS_EC2_METADATA_DISABLED=true
 export AWS_PAGER=""
 
-# Supabase CLI v3 defaults database commands to the local stack. Require each
-# dump's private diagnostic log to confirm the exact remote host before use.
+# Supabase CLI v3 defaults database commands to the local stack. Require
+# the CLI's resolved Target diagnostic to match the exact supplied DB URL host.
 verify_remote_dump_target() {
-  python3 - "$SUPABASE_DB_URL" "$1" <<'PY'
-import sys
-from pathlib import Path
-from urllib.parse import urlsplit
-
-expected_host = urlsplit(sys.argv[1]).hostname
-log_path = Path(sys.argv[2])
-if not expected_host or not log_path.is_file():
-    raise SystemExit("Could not verify the remote database dump target.")
-target_lines = [
-    line for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if line.strip().startswith("Target:")
-]
-if not any(expected_host.lower() in line.lower() and "local stack" not in line.lower()
-           for line in target_lines):
-    raise SystemExit("Supabase CLI did not confirm the expected remote database host; refusing to package this dump.")
-PY
+  python3 tools/verify_supabase_dump_target.py "$SUPABASE_DB_URL" "$1"
 }
 
 python3 - <<'PY'
