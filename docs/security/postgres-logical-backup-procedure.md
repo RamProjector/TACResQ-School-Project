@@ -27,7 +27,8 @@ Workflow: `.github/workflows/postgres-database-backup.yml`
 - Does not run on pull requests.
 - Does not upload plaintext SQL or ordinary GitHub Actions artifacts.
 - Never deletes or overwrites older backup objects. Every run writes a timestamped, run-specific key.
-- Fails closed if required credentials/configuration are missing, the target database URL does not identify the TACResQ Session pooler, a dump component is empty, encryption fails, upload fails, or remote verification differs.
+- The backup job is gated by the Actions variable `POSTGRES_BACKUP_ENABLED`; it remains skipped until the destination, encryption recipient, and secrets have been configured and the owner explicitly sets this variable to `true`. The workflow does not generate daily failing runs while setup is incomplete.
+- Once enabled, it fails closed if required credentials/configuration are missing, the target database URL does not identify the TACResQ Session pooler, a dump component is empty, encryption fails, upload fails, or remote verification differs.
 
 ## Required GitHub repository configuration
 
@@ -50,6 +51,7 @@ Configure these under **Repository Settings → Secrets and variables → Action
 | `S3_BUCKET` | Existing private bucket dedicated to TACResQ database backups. |
 | `S3_REGION` | Provider region or required S3-compatible region value. |
 | `S3_PREFIX` | Optional object prefix; defaults to `tacresq/postgres`. |
+| `POSTGRES_BACKUP_ENABLED` | Set to the exact string `true` only after all required secrets/variables and offline age-key custody are ready. Until then, the scheduled/manual backup job is skipped. |
 
 Use a dedicated bucket and least-privilege credential. The credential needs object upload, read-back, and metadata/head access for this bucket/prefix only. It does not need bucket administration or delete permission. Configure bucket lifecycle/retention separately after the owner approves the retention period. The workflow itself never purges backups.
 
@@ -59,7 +61,7 @@ Generate the age key pair in a trusted offline environment with `age-keygen`. St
 
 ## Manual backup execution
 
-After all secrets and variables are configured:
+After all secrets and variables are configured, verify the age private key is stored offline, then set `POSTGRES_BACKUP_ENABLED=true` in Actions variables to enable the job:
 
 1. Open GitHub Actions → **TACResQ PostgreSQL database backup**.
 2. Choose **Run workflow** on the protected default branch.
