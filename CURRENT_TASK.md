@@ -3733,3 +3733,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - No production export or remote database connection was attempted.
 
 - Updated the PostgreSQL backup procedure to describe the explicit validated `--remote=<postgres-url>` target instead of the removed undocumented diagnostic parser. Commit: `3413712a`.
+
+
+## 2026-12-01 — Review live Supabase Security Advisor
+
+- Read-only Security Advisor returned 16 RLS-enabled/no-policy table notices (intentionally private fail-closed telemetry tables), 24 authenticated SECURITY DEFINER RPC notices (intended callable API surfaces requiring exact grant/runtime authorization gates), and one real Auth hardening gap: leaked-password protection disabled.
+- Supabase documents leaked-password protection as Pro+; this connected organization is Free, so the setting cannot be enabled without an owner-approved plan change. No plan, Auth setting, or database state was changed. Keep AAL2/TOTP and current server-side checks; do not misclassify the 24 intended RPCs as vulnerabilities or blanket-revoke them.
+- Recorded the dated provider snapshot and required disposition in `docs/security/hosted-security-advisor-snapshot-2026-12-01.md`. Commit: `fd599bef`.
