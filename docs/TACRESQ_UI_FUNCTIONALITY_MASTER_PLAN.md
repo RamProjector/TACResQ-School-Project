@@ -549,3 +549,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Admin Security Status validates the complete Supabase MFA factor-list envelope before presenting or acting on TOTP factors. Malformed factor entries, empty/invalid factor types, malformed or duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names fail closed.
 - The shared parser is used for initial status refresh and fresh factor inventories before/after backup enrollment and factor removal, preventing malformed provider data from being silently filtered into an incomplete-looking security snapshot.
 - TOTP/AAL2 requirements, provider mutation behavior, and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
+
+
+## Section 143 — Canonical MFA factor identity checks
+
+- WebAuthn and TOTP inventory parsers canonicalize UUIDs to lowercase when checking duplicate factor identities. Case-variant spellings of the same UUID can no longer bypass duplicate detection.
+- The original provider ID remains the value used for display and Supabase operations. No hosted Auth state changed. No tests/builds/lint/CI were run.
