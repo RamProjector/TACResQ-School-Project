@@ -75,10 +75,15 @@ private fun validDeviceEventPage(
     if (totalCount < 0 || offset < 0 || (expectedTotal != null && totalCount != expectedTotal)) return false
     if (events.size != minOf(25, (totalCount - offset).coerceAtLeast(0))) return false
     val combined = previous + events
+    val seenIds = HashSet<Long>()
     val timestamps = combined.map { event ->
+        if (event.eventId <= 0L || !seenIds.add(event.eventId)) return false
         runCatching { Instant.parse(event.createdAt) }.getOrNull() ?: return false
     }
-    return timestamps.zipWithNext().all { (newer, older) -> !newer.isBefore(older) }
+    return combined.zipWithNext().indices.all { index ->
+        val timeOrder = timestamps[index].compareTo(timestamps[index + 1])
+        timeOrder > 0 || (timeOrder == 0 && combined[index].eventId > combined[index + 1].eventId)
+    }
 }
 
 @Composable
