@@ -2831,3 +2831,8 @@ Release-signature verification was skipped because signing credentials were not 
 - Extended the Laravel feature contract and SQL migration contract to verify actor attribution for logout, logout-all, and password-change events while public login/registration events remain unattributed.
 - This improves actor correlation for the Laravel/Sanctum provider only. It does not solve identity correlation for browser Supabase operations, direct PostgREST denials, or Supabase Auth session IDs. Migration is branch-only and has not been applied to hosted Supabase. Exact-head CI and clean replay are pending.
 - No production data, secrets, deployment, or account state changed.
+
+### Admin investigation feed projection
+
+- The MFA-protected investigation RPC now projects the local Laravel account as a distinct actor label (for example, `Laravel local account #701`) and includes `actor_local_user_id` in the event's bounded technical details. It does not place that number in the Supabase profile actor filter or Auth UUID fields.
+- Added a source-contract assertion for the new protected projection. The migration is branch-only; the existing feed reader's MFA/AAL2 gate and grants are retained.
