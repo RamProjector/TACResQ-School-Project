@@ -33,9 +33,9 @@ class LaravelAuthOperationAuditTest extends TestCase
         ]);
     }
 
-    private function assertAuthEvent(string $operation, string $outcome, int $status): void
+    private function assertAuthEvent(string $operation, string $outcome, int $status, ?int $actorLocalUserId = null): void
     {
-        Http::assertSent(function ($request) use ($operation, $outcome, $status): bool {
+        Http::assertSent(function ($request) use ($operation, $outcome, $status, $actorLocalUserId): bool {
             $payload = $request->data();
             return $request->method() === 'POST'
                 && $request->url() === 'https://tacresq-audit.example.test/rest/v1/api_operation_logs'
@@ -48,6 +48,7 @@ class LaravelAuthOperationAuditTest extends TestCase
                 && Str::isUuid($payload['correlation_id'] ?? '')
                 && ($payload['actor_auth_user_id'] ?? null) === null
                 && ($payload['auth_session_id'] ?? null) === null
+                && ($payload['actor_local_user_id'] ?? null) === $actorLocalUserId
                 && !array_key_exists('email', $payload)
                 && !array_key_exists('password', $payload)
                 && !array_key_exists('access_token', $payload)
@@ -96,12 +97,12 @@ class LaravelAuthOperationAuditTest extends TestCase
         $user = $this->user();
         $token = $user->createToken('audit-logout')->plainTextToken;
         $this->withToken($token)->postJson('/api/logout')->assertNoContent();
-        $this->assertAuthEvent('auth.logout', 'success', 204);
+        $this->assertAuthEvent('auth.logout', 'success', 204, (int) $user->getKey());
 
         $user = $this->user('audit-logout-all@example.test');
         $token = $user->createToken('audit-logout-all')->plainTextToken;
         $this->withToken($token)->postJson('/api/logout-all')->assertOk();
-        $this->assertAuthEvent('auth.logout_all', 'success', 200);
+        $this->assertAuthEvent('auth.logout_all', 'success', 200, (int) $user->getKey());
         Http::assertSentCount(2);
     }
 
@@ -114,7 +115,7 @@ class LaravelAuthOperationAuditTest extends TestCase
             'password' => 'synthetic-new-password-2026',
             'password_confirmation' => 'synthetic-new-password-2026',
         ])->assertOk();
-        $this->assertAuthEvent('auth.change_password', 'success', 200);
+        $this->assertAuthEvent('auth.change_password', 'success', 200, (int) $user->getKey());
 
         $user = $this->user('audit-password-reject@example.test');
         $token = $user->createToken('audit-password-reject')->plainTextToken;
@@ -123,7 +124,7 @@ class LaravelAuthOperationAuditTest extends TestCase
             'password' => 'synthetic-new-password-2026',
             'password_confirmation' => 'synthetic-new-password-2026',
         ])->assertUnprocessable();
-        $this->assertAuthEvent('auth.change_password', 'rejected', 422);
+        $this->assertAuthEvent('auth.change_password', 'rejected', 422, (int) $user->getKey());
         Http::assertSentCount(2);
     }
 
