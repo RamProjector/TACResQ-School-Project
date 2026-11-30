@@ -553,6 +553,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
                   <div className="admin-device-security__correlations">
                     {event.trace_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find traced activity</button>}
                     {event.device_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.device_id!)}>Find device activity</button>}
+                    {event.auth_session_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.auth_session_id!)}>Find session activity</button>}
                   </div>
                 </li>
               ))}
