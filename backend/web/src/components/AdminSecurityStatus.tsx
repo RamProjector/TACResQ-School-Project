@@ -36,6 +36,20 @@ type SecuritySnapshot = {
   usedTotp: boolean;
   factors: SecurityFactor[];
 };
+function parseTotpEnrollment(value: unknown): Enrollment {
+  if (typeof value !== "object" || value === null || !("id" in value) ||
+    typeof value.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id) ||
+    !("totp" in value) || typeof value.totp !== "object" || value.totp === null ||
+    !("qr_code" in value.totp) || typeof value.totp.qr_code !== "string" ||
+    !/^data:image\/(?:svg\+xml|png);/i.test(value.totp.qr_code) || value.totp.qr_code.length > 16384 ||
+    !("secret" in value.totp) || typeof value.totp.secret !== "string" ||
+    value.totp.secret.length < 8 || value.totp.secret.length > 512) {
+    throw new Error("The backup authenticator enrollment response was invalid.");
+  }
+  return { factorId: value.id, qrCode: value.totp.qr_code, secret: value.totp.secret };
+}
+
 type Enrollment = { factorId: string; qrCode: string; secret: string };
 
 function hasTotpMethod(data: { currentLevel: string | null; currentAuthenticationMethods?: unknown[] | null }) {
@@ -207,20 +221,21 @@ export default function AdminSecurityStatus() {
         friendlyName: `TACResQ Backup ${suffix}`,
       });
       if (enrollError) throw enrollError;
-      pendingEnrollmentId.current = data.id;
+      const validatedEnrollment = parseTotpEnrollment(data);
+      pendingEnrollmentId.current = validatedEnrollment.factorId;
       // The enrollment request may resolve after navigation has already run
       // teardown. In that case, immediately cancel the newly-created pending
       // factor instead of leaving an abandoned enrollment in the account.
       if (!mountedRef.current) {
         try {
-          const { error: cleanupError } = await auth.mfa.unenroll({ factorId: data.id });
+          const { error: cleanupError } = await auth.mfa.unenroll({ factorId: validatedEnrollment.factorId });
           if (!cleanupError) pendingEnrollmentId.current = null;
         } catch {
           // Best-effort cleanup; a later factor inventory remains authoritative.
         }
         return;
       }
-      setEnrollment({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+      setEnrollment(validatedEnrollment);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
     } catch (cause) {
