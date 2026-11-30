@@ -385,3 +385,20 @@ assert "if (securityEventsOffset === 0)" in latest_refresh
 assert "void refreshSecurityEvents();" in latest_refresh
 assert "setSecurityEventsOffset(0);" in latest_refresh
 assert "onClick={refreshLatestSecurityEvents}" in client
+
+
+# The history "load older" control can be activated twice before React commits
+# the loading-state render. A synchronous ref lock must serialize page reads,
+# and closing history must release the lock while invalidating the old request.
+for token in (
+    "const historyMoreRequestRef = useRef(false);",
+    "historyMoreRequestRef.current || historyLoadingMore",
+    "historyMoreRequestRef.current = true;",
+    "historyMoreRequestRef.current = false;",
+    "if (requestId === historyRequestRef.current)",
+    "function closeHistory()",
+):
+    assert token in admin_ui, f"missing serialized device-history pagination contract: {token}"
+close_history = admin_ui.split("function closeHistory()", 1)[1].split("\n  }", 1)[0]
+assert "historyRequestRef.current += 1;" in close_history
+assert "historyMoreRequestRef.current = false;" in close_history
