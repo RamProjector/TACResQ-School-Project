@@ -405,9 +405,8 @@ for marker in (
 ):
     assert marker in page, f"Missing bounded audit-detail rendering guard: {marker}"
 
-# The visible source inventory must match the ten distinct sources in the
-# investigation contract plus its dedicated lifecycle reader. A duplicated
-# device-security row previously hid the missing Account lifecycle source.
+# The visible source inventory must match all twelve source readers after
+# FCM delivery-attempt and incident-chat upload readers were added.
 included_sources = page.split('<section aria-labelledby="audit-sources-included">', 1)[1].split("</section>", 1)[0]
 included_labels = re.findall(r"<li><strong>([^<]+)</strong>", included_sources)
 expected_labels = {
@@ -421,10 +420,12 @@ expected_labels = {
     "App actions",
     "Device security events",
     "Laravel API operations",
+    "FCM delivery attempts",
+    "Incident-chat uploads",
 }
-assert len(included_labels) == 10, f"Expected 10 included source rows, got {len(included_labels)}: {included_labels}"
+assert len(included_labels) == 12, f"Expected 12 included source rows, got {len(included_labels)}: {included_labels}"
 assert len(set(included_labels)) == len(included_labels), f"Duplicate source labels: {included_labels}"
 assert set(included_labels) == expected_labels, f"Coverage inventory does not match source readers: {included_labels}"
-assert "Ten source readers are queried;" in page
+assert "Twelve source readers are queried;" in page
 
 print("PASS: Admin investigation source, authorization, privacy, and UI contracts are present.")
