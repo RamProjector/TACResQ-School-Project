@@ -355,3 +355,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Required repository Actions secrets: `SUPABASE_DB_URL` (TACResQ Session pooler connection string), `BACKUP_AGE_RECIPIENT` (public age recipient only), `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Required Actions variables: `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_REGION`; optional `S3_PREFIX`.
 - Secrets, destination variables, private age key custody, and bucket retention have not been configured or verified. Therefore this is staged automation, not an active/verified backup service. The first successful scheduled run and an isolated restore drill remain required.
 - Supabase CLI excludes managed `auth`, `storage`, and extension schemas. This implementation is deliberately database-only and does not back up Auth identities/MFA, Storage metadata/object bytes, attachments, or Render files. No production changes and no backup execution. No tests/builds/lint/CI were run.
+
+## Section 114 — Backup connection and runner prerequisites
+
+- The PostgreSQL backup runner now explicitly verifies Docker availability before calling Supabase CLI because `supabase db dump` runs pg_dump in a Docker container.
+- The TACResQ Session pooler URL must explicitly carry `sslmode=require`, `verify-ca`, or `verify-full`; plaintext/prefer-only connection strings are rejected.
+- Empty encrypted archives are rejected before object upload. The existing remote read-back size and SHA-256 verification remains mandatory.
+- These source-level hardening changes do not activate the workflow. GitHub Actions secrets/destination variables, successful scheduled backup execution, and an isolated restore drill remain outstanding. No tests or CI were run.
