@@ -461,3 +461,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The Admin MFA status component now uses a synchronous in-flight ref in addition to React's `busy` state for backup-factor enrollment, verification, removal, cancellation, and global sign-out.
 - Each mutation acquires the lock before its first asynchronous provider call and releases it in `finally`, preventing rapid repeated clicks from launching overlapping Auth operations during the render-state update window.
 - Existing TOTP/AAL2 checks, factor inventory re-reads, last-verified-factor protection, and bounded error messages are preserved. No hosted Auth configuration or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 130 — Fresh TOTP proof for Admin authenticator removal
+
+- Removing a TOTP factor from the Admin security page now requires an explicit six-digit Google Authenticator code and a fresh Supabase `challengeAndVerify` call. Merely observing a previously elevated AAL2/TOTP session is no longer treated as fresh proof.
+- The factor inventory is re-read before and after the challenge. The target must still exist, the challenge factor must remain verified, and the action must preserve at least one verified TOTP factor. When removing a verified factor, the challenge prefers a different verified factor.
+- The UI clears the code after cancellation, failure, or completion. Existing AAL2 gating and last-factor lockout protection remain. No hosted Auth configuration or factor records were changed. No tests/builds/lint/CI were run.
