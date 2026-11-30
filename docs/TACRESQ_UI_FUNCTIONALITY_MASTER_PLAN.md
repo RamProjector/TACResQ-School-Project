@@ -468,3 +468,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Removing a TOTP factor from the Admin security page now requires an explicit six-digit Google Authenticator code and a fresh Supabase `challengeAndVerify` call. Merely observing a previously elevated AAL2/TOTP session is no longer treated as fresh proof.
 - The factor inventory is re-read before and after the challenge. The target must still exist, the challenge factor must remain verified, and the action must preserve at least one verified TOTP factor. When removing a verified factor, the challenge prefers a different verified factor.
 - The UI clears the code after cancellation, failure, or completion. Existing AAL2 gating and last-factor lockout protection remain. No hosted Auth configuration or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 131 — Late backup-factor enrollment cleanup
+
+- The Admin MFA status component now tracks whether its view is mounted. If a TOTP enrollment request resolves after navigation has already triggered teardown, the returned pending factor is immediately sent to best-effort cancellation instead of being stranded after the cleanup effect has already run.
+- Existing cleanup for pending factors created while the view is mounted remains unchanged. Failed cancellation is not claimed as successful; the next Supabase factor inventory is authoritative.
+- This is a frontend async-lifecycle correction only. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
