@@ -115,6 +115,8 @@ jobs:
         run: python3 tools/test_create_storage_backup_manifest.py
       - name: Test PostgreSQL backup manifest integrity
         run: python3 tools/test_create_database_backup_manifest.py
+      - name: Test safe offline PostgreSQL backup archive verification
+        run: python3 tools/test_verify_database_backup_archive.py
       - name: Test database-only PostgreSQL backup runner contract
         run: python3 tools/test_backup_runner_contract.py
       - name: Syntax-check database-only PostgreSQL backup runner
