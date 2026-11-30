@@ -2836,3 +2836,12 @@ Release-signature verification was skipped because signing credentials were not 
 
 - The MFA-protected investigation RPC now projects the local Laravel account as a distinct actor label (for example, `Laravel local account #701`) and includes `actor_local_user_id` in the event's bounded technical details. It does not place that number in the Supabase profile actor filter or Auth UUID fields.
 - Added a source-contract assertion for the new protected projection. The migration is branch-only; the existing feed reader's MFA/AAL2 gate and grants are retained.
+
+
+## 2026-11-30 — WebAuthn inventory refresh fail-closed behavior
+
+- Review found that the Admin passkey factor loader retained its previous successful factor array while a new read was in flight and after the new read failed. The UI displayed an error, but the stale factor rows could still be rendered as if they were current and leave factor actions available.
+- The loader now clears the prior factor snapshot and any pending factor-removal confirmation/code before each provider refresh. If the current read fails, the factor list and removal confirmation remain empty; the operator must obtain a fresh successful inventory before acting on a factor.
+- The existing request-generation guard still ensures only the latest response can update the view and that post-unmount responses are ignored.
+- Added source-contract assertions for clearing the inventory and pending removal state before the request and on failure.
+- This is fail-closed UI behavior only. It does not change Supabase Auth factor state, TOTP/WebAuthn policy, hosted settings, database schema, secrets, or deployments. Exact-head CI and the Admin browser suite must validate the change.
