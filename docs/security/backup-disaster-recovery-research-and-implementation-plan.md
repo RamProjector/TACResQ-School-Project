@@ -179,3 +179,11 @@ References:
 - [Supabase — Database Backups](https://supabase.com/docs/guides/platform/backups)
 
 This update is research only. No backup, project clone, restore, paid upgrade, or provider configuration was changed.
+
+## 10. Implemented scope selection — PostgreSQL database only
+
+The current implementation work is intentionally limited to a PostgreSQL logical backup of user-managed schemas, row data, and custom roles. It does not include Supabase Storage objects, attachment bytes, Render files, or application artifacts.
+
+See [the PostgreSQL-only automated backup procedure](postgres-logical-backup-procedure.md), `.github/workflows/postgres-database-backup.yml`, and `tools/backup_supabase_postgres.sh`. The workflow encrypts the archive before upload to a configured private S3-compatible destination and verifies the remote ciphertext by read-back SHA-256.
+
+The workflow is staged but not yet operational: required GitHub Actions secrets and destination variables are not configured, and no backup run or restore drill has occurred. Supabase CLI excludes managed `auth`, `storage`, and extension schemas; this workflow does not export Auth identities/MFA. Do not report a backup as successful until a workflow run confirms upload/read-back integrity, and do not report recoverability until an isolated restore drill passes.
