@@ -473,3 +473,22 @@ for token in (
 
 assert "trace_id: string | null;" in supabase
 assert 'value.trace_id === null || (typeof value.trace_id === "string" && /^[0-9a-f]{32}$/.test(value.trace_id))' in supabase
+assert "auth_session_id: string | null;" in supabase
+assert "value.auth_session_id === null" in supabase
+session_migration = (root / "supabase/migrations/20261201060000_admin_device_security_session_correlation.sql").read_text()
+for token in (
+    "device_security_admin_list_events",
+    "PERFORM private.tacresq_require_admin_mfa()",
+    "PERFORM private.tacresq_require_bound_device_session()",
+    "'auth_session_id'",
+    "e.auth_session_id IS NOT NULL",
+    "historical signed Auth session ID",
+):
+    assert token in session_migration, f"missing protected device-event session correlation: {token}"
+for token in (
+    "event.auth_session_id",
+    "Find session activity",
+    "event.auth_session_id,",
+):
+    assert token in client, f"missing device alert session-correlation UI: {token}"
+
