@@ -3488,3 +3488,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added forward migration `20261201040000_device_history_event_ids.sql` to include the immutable `device_security_events.id` in the owner-only device-history RPC projection. The existing active-session check, ownership check, bounded pagination, ordering, SECURITY DEFINER/search-path boundary, and authenticated-only grant are preserved.
 - Android's `MyDeviceEvent` model now requires the event ID. The self-service history pager validates positive unique IDs and the full `created_at DESC, event_id DESC` order across page boundaries, so same-timestamp events can be distinguished and overlapping offset pages are rejected.
 - Migration is staged only; apply it before distributing a client that requires the new field. No hosted schema/data or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Serialize Android self-service device mutations
+
+- The My Devices panel now acquires a synchronous in-flight guard before starting either single-device revocation or lost-device recovery. This closes the rapid-double-tap window before Compose recomposes and disables the buttons.
+- Both mutation paths release the guard and clear busy state in `finally`, including cancellation/error exits. Existing server-side ownership, five-minute recent-authentication checks, reason validation, and explicit non-termination of Supabase Auth sessions remain unchanged.
+- No hosted state or emergency workflow changed. No tests/builds/lint/CI were run.
