@@ -3275,3 +3275,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The global device-security event stream now offers a next page only when the current 25-row source page is full and the reported total indicates more rows.
 - A short or empty page with a larger total pauses further offset paging and explains that the operator should refresh the stream. This avoids skipping unknown rows or repeatedly requesting a stale offset after concurrent source changes.
 - The source remains offset-based and does not provide a transactionally frozen snapshot. No tests, builds, lint, or CI were run.
+
+## 2026-12-01 — Restore-drill evidence quality gate
+
+- Recovery evidence entries for passed or failed restore drills now require a substantive operator note (at least 40 characters) identifying an isolated restore target and the review performed. The submit control reflects the same rule before submission.
+- This improves the quality of operator-attested evidence; it does not independently verify the target, artifact, reviewer identity, or restore result.
+- Live Supabase organization metadata reports the TACResQ project is currently on the Free plan. Supabase's current backup documentation states that automatic daily database backups are provided on Pro, Team, and Enterprise, while Free projects should regularly export with the CLI and maintain off-site backups. The repo does not yet have an approved encrypted off-site destination or configured Management API access token, so no automated backup workflow is claimed.
+- No production changes. No tests, builds, lint, or CI were run.
