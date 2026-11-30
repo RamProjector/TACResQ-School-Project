@@ -455,7 +455,7 @@ export default function AdminSecurityStatus() {
                   <li><strong>Denied-action audit trail</strong><span>Rejected privileged requests are not yet recorded in a trusted, durable Admin event stream.</span></li>
                   <li><strong>Device-security telemetry</strong><span>The branch includes a trusted database writer for device-verifier and Play Integrity outcomes, plus owner/Admin revocation events, using minimized event records. Hosted deployment, physical-device execution, and complete event coverage across every client path remain unverified. Empty results are not evidence that devices are safe.</span></li>
                   <li><strong>Backup and restore status</strong><span>Live backup-job and restore-drill evidence is not connected to this page.</span></li>
-                  <li><strong>Push-delivery monitoring</strong><span>FCM delivery attempts and outcomes are not verified by this console.</span></li>
+                  <li><strong>Push-delivery monitoring</strong><span>The protected Activity Log now includes the server-side FCM delivery-attempt ledger with recipient, attempt count, status, retry time, and sanitized error code. Render worker scheduling and physical-device receipt/display remain unverified; provider acceptance is not proof of delivery to a handset.</span></li>
                 </ul>
               </div>
             </div>
