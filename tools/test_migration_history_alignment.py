@@ -144,6 +144,9 @@ PENDING = {
     "20261129130000_play_integrity_verifier_boundary.sql",
     # PR #370: WebAuthn MFA step-up for high-risk Admin mutations; owner config still required.
     "20261129140000_admin_webauthn_step_up.sql",
+    # PR #370: distinct local Laravel actor attribution and protected feed projection.
+    "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
+    "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
