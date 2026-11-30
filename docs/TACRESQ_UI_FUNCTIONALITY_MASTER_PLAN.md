@@ -581,3 +581,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Admin backup-authenticator enrollment checks the size of the freshly validated complete Supabase factor inventory rather than only counting TOTP entries. Existing WebAuthn and other factor types count toward the account-wide factor limit before another TOTP factor is created.
 - The rendered page snapshot remains an early UI guard only; the final cap decision uses a fresh provider inventory immediately before enrollment. No existing factor is removed and no hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## Section 148 — Validate identity and status across the complete MFA factor inventory
+
+- Admin login MFA, Security Status, and passkey management validate every factor record returned by Supabase, rather than validating only the currently displayed factor type. Each record must include a non-empty factor type, valid UUID, supported verified/unverified status, and correctly typed optional friendly name; UUID uniqueness is checked across factor types using lowercase canonical identity.
+- Existing TOTP- and WebAuthn-specific field validation remains in place after the common inventory-envelope checks. Malformed non-target factor records now fail closed instead of being silently skipped while the remaining inventory is presented as complete.
+- No Auth provider settings/factors changed. No tests/builds/lint/CI were run.
