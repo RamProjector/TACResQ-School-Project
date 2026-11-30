@@ -107,6 +107,22 @@ export interface AdminAttachmentUploadEventsPage {
   observed_at: string;
   telemetry_semantics: "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity";
 }
+export interface AdminAttachmentDeletionEvent {
+  event_id: number;
+  actor_profile_id: number | null;
+  auth_session_id: string | null;
+  actor_name: string;
+  bucket_id: "incident-chat-attachments";
+  object_size_bytes: number | null;
+  mime_type: string | null;
+  deleted_at: string;
+}
+export interface AdminAttachmentDeletionEventsPage {
+  events: AdminAttachmentDeletionEvent[];
+  total_count: number;
+  observed_at: string;
+  telemetry_semantics: "storage_object_delete_metadata_only_not_download_or_byte_integrity";
+}
 export interface AdminAuthSession { session_id: string; created_at: string | null; updated_at: string | null; last_refreshed_at: string | null; aal: string | null; not_after: string | null; record_status: "record_present"; validity_assessment: "not_evaluated"; }
 export interface AdminAuthSessionCursor { created_at: string | null; session_id: string; }
 export interface AdminAuthSessionPage { items: AdminAuthSession[]; has_more: boolean; next_cursor: AdminAuthSessionCursor | null; source: "supabase_auth_sessions"; source_status: "available"; observed_at: string; status_semantics: string; }
@@ -642,7 +658,6 @@ export async function getAdminIncidentChatUploadEventsPage(
       || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
       || (raw.actor_profile_id !== null
         && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
-      || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
       || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string"
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
       || typeof raw.actor_name !== "string" || raw.actor_name.length > 200
@@ -669,6 +684,64 @@ export async function getAdminIncidentChatUploadEventsPage(
     previous = event;
   }
   return data as unknown as AdminAttachmentUploadEventsPage;
+}
+
+export async function getAdminIncidentChatDeletionEventsPage(
+  limit: number,
+  offset: number,
+): Promise<AdminAttachmentDeletionEventsPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+    throw new Error("The attachment deletion event page is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_incident_chat_deletion_events", {
+    p_limit: limit, p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Trusted deletion telemetry is unavailable until migration 20261201010000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.telemetry_semantics !== "storage_object_delete_metadata_only_not_download_or_byte_integrity"
+    || !Array.isArray(data.events)
+    || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
+    || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || !isDeviceSecurityTimestamp(data.observed_at)) {
+    throw new Error("The trusted deletion telemetry service returned an invalid page.");
+  }
+  const events: AdminAttachmentDeletionEvent[] = [];
+  const ids = new Set<number>();
+  let previous: AdminAttachmentDeletionEvent | null = null;
+  for (const raw of data.events) {
+    if (!isRecord(raw)
+      || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
+      || (raw.actor_profile_id !== null
+        && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
+      || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
+      || typeof raw.actor_name !== "string" || raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200
+      || raw.bucket_id !== "incident-chat-attachments"
+      || (raw.object_size_bytes !== null
+        && (!Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0))
+      || (raw.mime_type !== null
+        && (typeof raw.mime_type !== "string" || raw.mime_type.length > 127
+          || !/^[A-Za-z0-9.+-]+\\/[A-Za-z0-9.+-]+$/.test(raw.mime_type)))
+      || !isDeviceSecurityTimestamp(raw.deleted_at)
+      || ids.has(raw.event_id as number)) {
+      throw new Error("The trusted deletion telemetry service returned an invalid event.");
+    }
+    const event = raw as unknown as AdminAttachmentDeletionEvent;
+    if (previous) {
+      const priorTime = Date.parse(previous.deleted_at);
+      const currentTime = Date.parse(event.deleted_at);
+      if (currentTime > priorTime || (currentTime === priorTime && event.event_id >= previous.event_id)) {
+        throw new Error("The trusted deletion telemetry page is not in newest-first order.");
+      }
+    }
+    ids.add(event.event_id);
+    events.push(event);
+    previous = event;
+  }
+  return data as unknown as AdminAttachmentDeletionEventsPage;
 }
 
 export async function getAdminRecoveryEvidencePage(
