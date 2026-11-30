@@ -402,3 +402,12 @@ for token in (
 close_history = admin_ui.split("function closeHistory()", 1)[1].split("\n  }", 1)[0]
 assert "historyRequestRef.current += 1;" in close_history
 assert "historyMoreRequestRef.current = false;" in close_history
+
+
+# Switching directly from one device's history to another must release the
+# previous device's pagination lock; the stale request is invalidated by the
+# generation increment and must not strand the newly selected device.
+show_history = admin_ui.split("async function showHistory(", 1)[1].split("async function loadOlderHistory()", 1)[0]
+assert "const requestId = ++historyRequestRef.current;" in show_history
+assert "historyMoreRequestRef.current = false;" in show_history
+assert show_history.index("historyMoreRequestRef.current = false;") < show_history.index("setHistoryDevice(device);")
