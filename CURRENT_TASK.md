@@ -2760,3 +2760,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Files changed: `backend/src/app/ApiOperationAuditLogger.php`, `backend/src/routes/console.php`, and `backend/src/tests/Feature/DependencyHealthCommandTest.php`.
 - Validation status: source changes committed to PR #370; exact-head CI has not yet been returned. Do not treat the change as validated until the relevant workflow runs complete.
 - No production environment variables, database rows, schema, migrations, or deployments were changed.
+
+
+## 2026-11-30 — WebAuthn factor inventory stale-response protection
+
+- The Admin passkey factor reader now uses a monotonically increasing request generation. Only the newest listFactors response may update factor rows, errors, or loading state; cleanup invalidates pending reads when the component unmounts.
+- This prevents an older refresh from overwriting a newer factor inventory and prevents a late Supabase Auth response from updating an abandoned Admin Security view. No factor enrollment, verification, removal, or authorization semantics changed.
+- Added source-contract assertions for request-generation checks and unmount invalidation.
+- Validation is pending on the new exact PR head; no local TypeScript or browser test is claimed.
+- No hosted Supabase Auth settings, factors, secrets, migrations, Render settings, or production data were changed.
