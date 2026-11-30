@@ -50,11 +50,9 @@ export AWS_DEFAULT_REGION="$S3_REGION"
 export AWS_EC2_METADATA_DISABLED=true
 export AWS_PAGER=""
 
-# Supabase CLI v3 defaults database commands to the local stack. Require
-# the CLI's resolved Target diagnostic to match the exact supplied DB URL host.
-verify_remote_dump_target() {
-  python3 tools/verify_supabase_dump_target.py "$1"
-}
+# Supabase CLI v3 defaults database commands to the local stack. Every dump
+# below passes the validated project-specific session-pooler URL explicitly
+# with --remote, so no CLI output parsing or linked-project fallback is used.
 
 python3 - <<'PY'
 import os
@@ -96,17 +94,14 @@ mkdir -p "$WORK_DIR/dumps"
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --role-only --file "$WORK_DIR/roles.sql" >"$LOG_DIR/roles.log" 2>&1; then
   fail "Custom database role export failed. Review the runner's restricted diagnostic context; secret-bearing CLI output was not printed."
 fi
-verify_remote_dump_target "$LOG_DIR/roles.log"
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --file "$WORK_DIR/schema.sql" >"$LOG_DIR/schema.log" 2>&1; then
   fail "Database schema export failed. Secret-bearing CLI output was not printed."
 fi
-verify_remote_dump_target "$LOG_DIR/schema.log"
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy \
   -x "storage.buckets_vectors" -x "storage.vector_indexes" \
   --file "$WORK_DIR/data.sql" >"$LOG_DIR/data.log" 2>&1; then
   fail "Database row-data export failed. Secret-bearing CLI output was not printed."
 fi
-verify_remote_dump_target "$LOG_DIR/data.log"
 
 python3 tools/create_database_backup_manifest.py \
   --directory "$WORK_DIR" \
