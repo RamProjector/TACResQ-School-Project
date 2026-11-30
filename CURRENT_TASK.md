@@ -2799,3 +2799,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Closing the history view releases the guard and invalidates the prior request generation, so a late response cannot affect a subsequently opened device history.
 - Added source-contract assertions for the guard, request-generation check, and close behavior. Exact-head CI is pending; no local test run is claimed.
 - No event records, RPC definitions, authorization rules, migrations, hosted Supabase settings, or production data were changed.
+
+
+## 2026-11-30 — Device-history switch while pagination is pending
+
+- Follow-up review found that opening a different device's history while the previous device's older-page request was still pending could leave the synchronous pagination lock held: the old request correctly became stale, so its finally block would not release the lock, but the new history view had not reset it.
+- Device selection now releases the prior pagination lock while incrementing the history request generation. The old response remains invalidated and the newly selected device can load older events normally.
+- Added a regression source-contract assertion for lock reset ordering on device switch. Automated validation is pending on the current branch head.
+- No database/event state, RPC, authorization rule, or hosted environment changed.
