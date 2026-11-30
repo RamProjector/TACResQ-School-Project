@@ -2823,3 +2823,11 @@ Release-signature verification was skipped because signing credentials were not 
 - The guard is released only by the current request generation; collapsing the inventory invalidates the outstanding request and releases the guard so reopening can start cleanly.
 - Added source-contract assertions for the lock, navigation guards, and collapse reset. No session records are modified and no revocation action is introduced.
 - Together with the safe error-message change above, this is frontend hardening only. Exact-head CI remains pending; no hosted configuration or database changes were made.
+
+## 2026-11-30 — Distinct local Laravel actor attribution for API audit events
+
+- Authenticated Laravel/Sanctum API operations now capture the verified request user's numeric local `users.id` into the dedicated `actor_local_user_id` field on `api_operation_logs`.
+- Added a Supabase migration and index for this distinct identity. The value is deliberately not written into `actor_auth_user_id` (a Supabase Auth UUID) or `auth_session_id` (a verified Supabase Auth session UUID). Local Sanctum token IDs are not misrepresented as Auth session IDs.
+- Extended the Laravel feature contract and SQL migration contract to verify actor attribution for logout, logout-all, and password-change events while public login/registration events remain unattributed.
+- This improves actor correlation for the Laravel/Sanctum provider only. It does not solve identity correlation for browser Supabase operations, direct PostgREST denials, or Supabase Auth session IDs. Migration is branch-only and has not been applied to hosted Supabase. Exact-head CI and clean replay are pending.
+- No production data, secrets, deployment, or account state changed.
