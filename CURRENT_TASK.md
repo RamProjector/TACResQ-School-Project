@@ -2923,3 +2923,14 @@ Release-signature verification was skipped because signing credentials were not 
 - Implementation commit: `b04ce6d349811c115a1caeb6ca4bed8ba0cacb32`; source-contract commit: `08796e36a7f8ee2919254e652aeadcd67f5ca23b`; browser regression commit: `dc387c97531ed8d4b52af4a3a411db1aad559651`.
 - **Validation:** source and browser tests are committed but have not yet run on the exact current head. Do not claim keyboard acceptance until the Playwright Chromium check passes.
 - No RPC, migration, authorization rule, database, Auth factor, device/session state, production secret, hosted setting, Render deployment, or Android operational flow changed. Requester SOS and emergency dispatch remain unaffected.
+
+
+## 2026-11-30 — Exact-head CI fixes for Admin dialog and Supabase CLI 3.4
+
+- The first validation of the keyboard-accessibility change found a TypeScript narrowing error inside the dialog's document-level key handler. The effect now captures an explicitly non-null `activeDialog` element and uses it consistently; the source contract was updated to assert the narrowed reference.
+- The same run exposed a CI compatibility issue: pinned Supabase CLI 3.4.0 creates `supabase/config.jsonc`, while the disposable local-stack setup assumed `config.toml`. CI now converts only the generated disposable config to TOML using the documented CLI conversion command before applying its isolated database-port override.
+- The migration replay failure was therefore a config-format assumption, not evidence of a production migration defect. The failed run stopped before local stack startup or migration replay.
+- The stress-smoke failure was a consequence of the Admin portal TypeScript build error; its Docker build did not reach application startup.
+- Commits: `30e333788dc57ac2ae65b70034df5ad4b5fd1c82` (TypeScript narrowing), `f107fe9f3a2b4a920dca9d37feee64792971baa0` (CLI JSONC compatibility), and `9e6299529be1f4099699150cd0612663b5690487` (source-contract alignment).
+- **Validation:** the fixes are committed; new exact-head CI is required before these checks can be called passed.
+- No hosted Supabase config, database, migration ledger, secret, Render setting, production deployment, or data was changed.
