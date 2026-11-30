@@ -3208,3 +3208,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Removed wording that could imply bound-session rejection is already active across selected checkpoints. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee rejection of an existing token.
 - Explicitly preserves the boundary that device proof must not gate requester SOS or emergency dispatch without a separately reviewed fail-safe recovery design.
 - No device enforcement, Auth revocation, production configuration, or emergency workflow was changed. No tests or builds were run, as requested.
+
+## 2026-11-30 — Refreshable Admin Auth-session inventory
+
+- Added a Refresh control to expanded account authentication-session details. It reloads the currently selected keyset page and disables duplicate refresh requests while loading.
+- Kept the inventory read-only: no session validity inference, session termination, or device identity claim was added.
+- Added responsive action-group styling and documented the point-in-time snapshot semantics in master-plan Section 103.
+- Tests/builds/lint/CI were not run, per instruction.
