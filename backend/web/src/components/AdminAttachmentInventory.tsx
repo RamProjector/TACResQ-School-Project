@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Database, RefreshCw, ShieldCheck } from "lucide-react";
-import { getAdminAttachmentInventory, type AdminAttachmentInventory as Inventory } from "@/lib/supabase";
+import { getAdminAttachmentInventory, getAdminIncidentChatUploadEventsPage, type AdminAttachmentInventory as Inventory, type AdminAttachmentUploadEvent } from "@/lib/supabase";
 import "./AdminAttachmentInventory.css";
 
 function formatCount(value: number) {
@@ -45,18 +45,39 @@ export default function AdminAttachmentInventory() {
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [uploadEvents, setUploadEvents] = useState<AdminAttachmentUploadEvent[]>([]);
+  const [uploadTotal, setUploadTotal] = useState(0);
+  const [uploadObservedAt, setUploadObservedAt] = useState<string | null>(null);
+  const [uploadLoading, setUploadLoading] = useState(true);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    setUploadLoading(true);
     setError(null);
+    setUploadError(null);
     setInventory(null);
-    try {
-      setInventory(await getAdminAttachmentInventory());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Live attachment inventory could not be loaded.");
-    } finally {
-      setLoading(false);
+    const [inventoryResult, uploadResult] = await Promise.allSettled([
+      getAdminAttachmentInventory(),
+      getAdminIncidentChatUploadEventsPage(10, 0),
+    ]);
+    if (inventoryResult.status === "fulfilled") {
+      setInventory(inventoryResult.value);
+    } else {
+      setError(inventoryResult.reason instanceof Error ? inventoryResult.reason.message : "Live attachment inventory could not be loaded.");
     }
+    if (uploadResult.status === "fulfilled") {
+      setUploadEvents(uploadResult.value.events);
+      setUploadTotal(uploadResult.value.total_count);
+      setUploadObservedAt(uploadResult.value.observed_at);
+    } else {
+      setUploadEvents([]);
+      setUploadTotal(0);
+      setUploadObservedAt(null);
+      setUploadError(uploadResult.reason instanceof Error ? uploadResult.reason.message : "Trusted upload telemetry could not be loaded.");
+    }
+    setLoading(false);
+    setUploadLoading(false);
   }, []);
 
   useEffect(() => {
@@ -163,6 +184,29 @@ export default function AdminAttachmentInventory() {
             <div><span>Expired reservations without objects</span><strong>{formatCount(reservations.expired_reservation_without_object_count)}</strong></div>
             <div><span>Consumed reservations without messages</span><strong>{formatCount(reservations.consumed_reservation_without_message_count)}</strong></div>
           </div>
+
+          <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-upload-events-title">
+            <div className="admin-attachment-live__uploads-heading">
+              <div>
+                <h4 id="admin-attachment-upload-events-title">Successful upload events</h4>
+                <span>{formatCount(uploadTotal)} server-recorded object creations · {uploadObservedAt ? "Observed " + formatDate(uploadObservedAt) : "Not yet retrieved"}</span>
+              </div>
+              {uploadLoading && <span role="status">Refreshing…</span>}
+            </div>
+            {uploadError && <p className="admin-attachment-live__upload-error" role="alert">{uploadError}</p>}
+            {!uploadError && uploadEvents.length === 0 && !uploadLoading && <p className="admin-attachment-live__upload-empty">No successful object-creation events have been recorded yet. Events begin after the telemetry migration is deployed.</p>}
+            {uploadEvents.length > 0 && (
+              <ol className="admin-attachment-live__upload-list">
+                {uploadEvents.map((event) => (
+                  <li key={event.event_id}>
+                    <div><strong>{event.actor_name}</strong><span>{formatDate(event.created_at)}</span></div>
+                    <small>{event.mime_type || "MIME unavailable"} · {event.object_size_bytes === null ? "Size unavailable" : formatBytes(String(event.object_size_bytes))} · {event.bucket_id}</small>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="admin-attachment-live__upload-note">This is trusted metadata recorded when a new Storage object row is created. It does not record downloads, prove that a recipient opened an attachment, verify the stored bytes cryptographically, or include uploads made before the migration.</p>
+          </section>
 
           <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
             {integrityWarnings > 0 ? <AlertTriangle size={17} /> : <Database size={17} />}
