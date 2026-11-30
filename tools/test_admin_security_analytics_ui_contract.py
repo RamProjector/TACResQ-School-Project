@@ -169,3 +169,19 @@ passkey_load_catch = passkey_load.split("} catch {", 1)[1]
 assert "setItems([]);" in passkey_load_catch
 assert "setPendingRemovalId(null);" in passkey_load_catch
 assert 'setTotpCode("");' in passkey_load_catch
+
+
+# WebAuthn registration, step-up and factor removal are security mutations.
+# A synchronous ref serializes these actions before React can commit busy state,
+# preventing rapid double activation from starting concurrent ceremonies.
+assert "const actionInFlightRef = useRef(false);" in PASSKEYS
+for action, next_action in (
+    ("async function register()", "async function verifyForStepUp"),
+    ("async function verifyForStepUp", "function requestRemove"),
+    ("async function confirmRemove", "return ("),
+):
+    block = PASSKEYS.split(action, 1)[1].split(next_action, 1)[0]
+    assert "actionInFlightRef.current" in block
+    assert "actionInFlightRef.current = true;" in block
+    assert "actionInFlightRef.current = false;" in block
+assert "if (registering || busyId || actionInFlightRef.current) return;" in PASSKEYS
