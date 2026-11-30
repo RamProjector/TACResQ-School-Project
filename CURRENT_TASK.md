@@ -3083,3 +3083,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Added staged migration `20261130220000_admin_recovery_evidence_note_controls.sql`: a `NOT VALID` CHECK constraint rejects control characters in new/updated evidence notes without rewriting historical attestations.
 - Commits: `225f94bdd816b60e7849fe0bfbee88b221d0cea5` (inventory output) and `048841143f5163cbe3abde5283296d3b2347ca97` (database constraint).
 - **Testing intentionally not run**, per request. SQL execution and hosted Storage state remain unverified. No production migration or Storage operation was performed.
+
+
+## 2026-11-30 — Recovery evidence response validator correction
+
+- Corrected the response-side printable-character guard to reject ASCII controls and DEL without treating ordinary letters/digits as control escapes.
+- Corrected HTTP(S) URL regex escaping in the recovery evidence response validator.
+- Applied the same control-character guard to returned administrator labels, in addition to references and notes.
+- Commits: `57866b8fe83560a1918997a55d89d08c4f264e2e`, `18398030012316fd97da49bd3b4d3e01a3c5ba76`, and `352164edb55f8ab761c860ee21b2921ce42cc8cc`.
+- **Testing intentionally not run**, per request. No runtime verification is claimed.
