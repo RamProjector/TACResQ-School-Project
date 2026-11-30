@@ -3723,3 +3723,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated `docs/security/postgres-logical-backup-procedure.md` to distinguish implemented runner safeguards and offline CI tests from still-unperformed provider export, encryption, upload, decryption, and isolated restore operations. It explicitly records the DB-only scope and Auth/Storage exclusions. Commit: `85cb3e0e`.
 
 - Exact-head CI caught a Python syntax error in the backup metadata test: embedded quotes for hyphenated JMESPath selectors were escaped incorrectly in the test source. Changed those assertions to single-quoted Python literals; backup runner code was unaffected. Commit: `bd78bd9d`.
+
+
+## 2026-12-01 — Replace undocumented backup target output parsing
+
+- Revisited the backup runner against Supabase CLI v3's documented behavior: database dump defaults to the local stack, while `--remote=<postgres-url>` explicitly selects the supplied remote database URL. A `Target:` diagnostic is not a documented contract, so relying on that output could make a correct backup fail or silently depend on CLI version formatting.
+- Removed the output parser and its tests. The runner instead validates the TACResQ project-specific Session-pooler URL (username/project ref, pooler host, port 5432, database name, TLS mode) and passes that exact URL with `--remote` to all three dumps. CI now asserts all three commands use the explicit validated URL and checks the non-destructive DB-only workflow, manifest-before-archive ordering, and remote object metadata/byte verification.
+- Commits: runner `85338cb0`; replacement test `9a3a05a8`; CI `f064078c`; removed parser/tests `ae4c0258`, `aa29ef80`; test cleanup `8507c060`.
+- No production export or remote database connection was attempted.
