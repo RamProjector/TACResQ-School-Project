@@ -11,6 +11,14 @@
   justify-content: space-between;
   gap: 16px;
 }
+.admin-account-sessions__heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .admin-account-sessions__heading h4 {
   margin: 0;
   color: var(--admin-text, #17212f);
