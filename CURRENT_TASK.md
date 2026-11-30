@@ -3547,3 +3547,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - Admin backup-authenticator enrollment now checks the size of the freshly validated complete Supabase factor inventory, not just the TOTP subset. Existing WebAuthn and other factor types therefore count toward the account-wide factor limit before a new TOTP factor is created.
 - The current page snapshot remains only an early UI guard; the authoritative cap decision is made from the fresh provider inventory immediately before enrollment. No existing factors are removed and no hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate identity and status across the complete MFA factor inventory
+
+- Admin login MFA, Security Status, and passkey management now validate every factor record returned by Supabase, not only the factor type currently displayed. Every record must have a non-empty factor type, valid UUID, supported verified/unverified status, and correctly typed optional friendly name; UUID uniqueness is enforced across factor types after lowercase normalization.
+- TOTP and WebAuthn-specific validation still applies after the shared envelope checks. Malformed non-target factors can no longer be silently skipped while the portal treats the remaining inventory as complete.
+- No Auth provider settings/factors changed. No tests/builds/lint/CI were run.
