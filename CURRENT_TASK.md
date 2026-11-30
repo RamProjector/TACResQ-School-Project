@@ -3669,3 +3669,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Exact-head CI found that the repository migration-history contract had not classified ten recently added forward migrations. The files are already represented as pending/repository-only in the branch's migration evidence; the static inventory omitted their names from both `PENDING` and `UNAPPLIED_FORWARD_MIGRATIONS`.
 - Added the ten migration filenames to both reviewed sets so the contract continues to distinguish applied-source baseline, version aliases, unapplied draft, and unapplied forward migrations. No migration was applied to hosted Supabase and no live ledger was modified.
 - Commit: `56911379`. CI has been restarted by the source update and must be checked at the new exact head.
+
+
+## 2026-12-01 — Close the remaining per-device session-correlation UI gap
+
+- Follow-up inspection found that the global Security Center event stream exposed **Find session activity**, but the selected-device verification-history timeline still showed only trace and device links. This left a partial correlation experience even though the protected reader now returned the session ID.
+- Added the Auth-session link to per-device history rows, expanded the browser fixture with a synthetic session-revocation event, and asserted the session action appears in both global and selected-device views.
+- Commits: `73f849ef` (UI), `39edbde0` (browser acceptance), `356a6f56` (source contract). No production changes.
