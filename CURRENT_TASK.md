@@ -3314,3 +3314,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added source-contract assertions in `tools/test_web_admin_only_contract.py`; they were not executed per the current no-tests instruction.
 - Updated the privacy review with the staged implementation boundary. This does not remove email from profiles or non-Admin workflows, and no reveal action was added.
 - Migration remains un-deployed; no production Supabase changes were made. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Activity Log export tooltip correction
+
+- Fixed the all-matching export button tooltip in `backend/web/src/pages/AuditLogsPage.tsx`: the configured 2,000-event cap now renders as a JavaScript template interpolation rather than literal brace text.
+- Added a source-contract assertion in `tools/test_admin_investigation_events_contract.py` for the rendered cap and rejection of the stale literal placeholder. Not executed under the current no-tests instruction.
+- No data/query/export semantics changed. No tests/builds/lint/CI were run.
