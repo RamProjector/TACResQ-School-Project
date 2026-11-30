@@ -114,3 +114,10 @@ This is a diagnostic-contract test only. A successful GET proves reachability an
 **Acceptance:** The source-contract test asserts the focus-management and in-flight Escape guard. The Chromium Admin browser test verifies initial focus, Escape dismissal and focus restoration, both directions of the focus loop, and the subsequent reason-required confirmation flow. This test is part of CI and must pass on the exact final PR head. It is automated browser evidence, not a substitute for manual assistive-technology review.
 
 **Deployment boundary:** Frontend and test changes only. No RPC, migration, privilege, policy, production data, Auth factor, device state, Supabase setting, Render setting, or deployment changed. Emergency SOS and dispatch flows are unaffected.
+
+
+## Section 81 — Disposable Supabase CI config format compatibility
+
+Supabase CLI 3.4.0 changed the default file created by `supabase init` from `config.toml` to `config.jsonc`. The local migration-replay workflow had pinned CLI 3.4.0 but still assumed that initialization produced TOML, causing its config preparation step to stop before starting the disposable local stack.
+
+The CI workflow now converts only the generated, unlinked disposable config to TOML with the CLI's supported `supabase config convert --to toml --reason ci-or-deploy` command. It then applies the existing isolated local database-port override and validates the config. It does not read, link, or mutate hosted project settings. This change addresses CI tool compatibility; a fresh full local migration replay is still required before the migration path is considered validated.
