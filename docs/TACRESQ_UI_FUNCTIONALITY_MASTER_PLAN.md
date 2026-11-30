@@ -495,3 +495,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Passkey registration and step-up verification now require a non-empty string access token in the Supabase Auth response before showing success.
 - Malformed or incomplete responses fail closed through the existing bounded error handling. The token is not displayed or copied into audit metadata. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 135 — Clear one-time code after failed passkey removal
+
+- The Admin passkey-removal flow now clears the entered TOTP code after any failed removal attempt and disables the input while the removal request is in flight.
+- Retrying requires a newly entered code; the confirmation UI and bounded provider error handling remain intact. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
