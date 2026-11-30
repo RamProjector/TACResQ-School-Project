@@ -277,7 +277,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   function csvCell(value: string | number | boolean | null): string {
     const raw = value === null ? "" : String(value);
     // Neutralize spreadsheet formula prefixes before CSV quoting.
-    const safe = /^[\\s]*[=+@\\-]/.test(raw) ? "'" + raw : raw;
+    const safe = /^[\s]*[=+@\-]/.test(raw) ? "'" + raw : raw;
     return '"' + safe.replaceAll('"', '""') + '"';
   }
 
@@ -294,16 +294,17 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         throw new Error("The result exceeds the safe export limit.");
       }
       const rows = [...firstPage.events];
+      if (rows.length !== Math.min(pageSize, expectedTotal)) throw new Error("The first event page is incomplete.");
       const ids = new Set<number>();
       for (const event of rows) {
         if (ids.has(event.event_id)) throw new Error("Duplicate event identifiers were returned.");
         ids.add(event.event_id);
       }
       assertNewestFirst(rows);
-      for (let offset = rows.length; offset < expectedTotal; offset += pageSize) {
+      for (let offset = pageSize; offset < expectedTotal; offset += pageSize) {
         const page = await getAdminDeviceSecurityEvents(device?.device_id ?? null, pageSize, offset);
-        if (page.total_count !== expectedTotal || page.events.length === 0
-            || page.events.length > pageSize || rows.length + page.events.length > expectedTotal) {
+        const expectedPageLength = Math.min(pageSize, expectedTotal - offset);
+        if (page.total_count !== expectedTotal || page.events.length !== expectedPageLength) {
           throw new Error("The event count changed during export.");
         }
         assertNewestFirst(page.events, rows[rows.length - 1]);
@@ -322,16 +323,18 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           event.account_name, event.profile_id, event.device_id, event.reason,
           event.source, event.auth_sessions_terminated, event.trace_id,
         ].map(csvCell).join(",")),
-      ].join("\\r\\n");
-      const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+      ].join("\r\n");
+      const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       link.download = device
         ? "tacresq-device-security-" + device.device_id + ".csv"
         : "tacresq-device-security-events.csv";
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch {
       setExportError("The event export could not be completed. No partial CSV was created; refresh the source and retry.");
     } finally {
