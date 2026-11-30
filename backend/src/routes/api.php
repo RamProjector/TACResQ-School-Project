@@ -93,7 +93,7 @@ Route::post('/login', function (Request $request) use ($userJson, $auditAuthOper
         ], 403)->header('Cache-Control', 'no-store, private');
     }
     $token = $user->createToken('android')->plainTextToken;
-    $auditAuthOperation('auth.login', 'success', 200, $startedAt);
+    $auditAuthOperation('auth.login', 'success', 200, $startedAt, (int) $user->getAuthIdentifier());
     return response()->json(['token' => $token, 'user' => $userJson($user)])
         ->header('Cache-Control', 'no-store, private');
 });
@@ -132,7 +132,7 @@ Route::post('/register', function (Request $request) use ($userJson, $auditAuthO
 
     $user = User::create([...$data, 'password' => Hash::make($data['password']), 'role' => 'requester', 'duty_status' => null]);
     $token = $user->createToken('android')->plainTextToken;
-    $auditAuthOperation('auth.register', 'success', 201, $startedAt);
+    $auditAuthOperation('auth.register', 'success', 201, $startedAt, (int) $user->getAuthIdentifier());
     return response()->json(['token' => $token, 'user' => $userJson($user)], 201)
         ->header('Cache-Control', 'no-store, private');
 });
