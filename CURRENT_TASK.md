@@ -3502,3 +3502,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Admin passkey removal now validates the full MFA factor-list envelope before the fresh TOTP challenge and again afterward. It confirms the selected WebAuthn factor remains present and that the exact verified TOTP factor used for the challenge is still enrolled before unenrolling the passkey.
 - A concurrent factor-list change now stops removal and requires refresh rather than proceeding on a stale snapshot. The existing fresh six-digit TOTP challenge, WebAuthn-only removal, and one-time-code clearing remain in place.
 - This narrows a race across separate browser sessions; it cannot make Supabase's separate factor-list read and unenroll calls one atomic provider transaction. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Sanitize Admin MFA preparation errors
+
+- The Admin login MFA gate no longer renders arbitrary Supabase Auth exception messages when factor inventory, assurance-level reads, or TOTP enrollment preparation fails. Known factor-limit/name-conflict/enrollment-disabled codes receive bounded operator guidance; all other provider failures use a generic retry/owner-contact message.
+- The existing verification-specific safe error mapping and explicit locally generated AAL2/TOTP failure message remain unchanged. No MFA enrollment, sign-in, or cancellation semantics changed. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
