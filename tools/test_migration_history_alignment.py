@@ -152,6 +152,8 @@ PENDING = {
     # PR #370: protected Admin read-only FCM delivery investigation projection.
     "20261130150000_admin_fcm_delivery_investigation.sql",
     "20261130170000_admin_recovery_evidence_register.sql",
+    # PR #370: stable event IDs for owner-scoped Android device-history pagination.
+    "20261201040000_device_history_event_ids.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -203,6 +205,7 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261130120000_admin_device_security_trace_correlation.sql",
     "20261130150000_admin_fcm_delivery_investigation.sql",
     "20261130170000_admin_recovery_evidence_register.sql",
+    "20261201040000_device_history_event_ids.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
