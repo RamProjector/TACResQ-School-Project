@@ -44,6 +44,20 @@ type PreparedMfa =
   | { state: "verify"; factors: Array<{ id: string; name: string }> }
   | { state: "enroll"; factorId: string; qrCode: string; secret: string };
 
+function parseTotpEnrollment(value: unknown): { factorId: string; qrCode: string; secret: string } {
+  if (typeof value !== "object" || value === null || !("id" in value) ||
+    typeof value.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id) ||
+    !("totp" in value) || typeof value.totp !== "object" || value.totp === null ||
+    !("qr_code" in value.totp) || typeof value.totp.qr_code !== "string" ||
+    !/^data:image\/(?:svg\+xml|png);/i.test(value.totp.qr_code) || value.totp.qr_code.length > 16384 ||
+    !("secret" in value.totp) || typeof value.totp.secret !== "string" ||
+    value.totp.secret.length < 8 || value.totp.secret.length > 512) {
+    throw new Error("The authenticator enrollment response was invalid. No factor can be verified from this response.");
+  }
+  return { factorId: value.id, qrCode: value.totp.qr_code, secret: value.totp.secret };
+}
+
 function parseVerifiedTotpFactors(value: unknown): Array<{ id: string; name: string }> {
   if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
   const seenIds = new Set<string>();
@@ -96,12 +110,8 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
     friendlyName: "TACResQ Administrator",
   });
   if (error) throw error;
-  return {
-    state: "enroll",
-    factorId: data.id,
-    qrCode: data.totp.qr_code,
-    secret: data.totp.secret,
-  };
+  const enrollment = parseTotpEnrollment(data);
+  return { state: "enroll", ...enrollment };
 }
 
 export default function AdminMfaGate({ children, onSignOut }: {
