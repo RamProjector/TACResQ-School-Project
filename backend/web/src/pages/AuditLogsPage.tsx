@@ -10,7 +10,7 @@ const PAGE_SIZE = 25;
 const categoryLabels: Record<Exclude<AdminInvestigationCategory, "all">, string> = {
   administrative: "Administrative",
   authentication: "Authentication",
-  operations: "API operations",
+  operations: "Operations",
   incident: "Incident",
   assignment: "Assignment",
 };
