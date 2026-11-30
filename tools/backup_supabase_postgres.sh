@@ -113,6 +113,12 @@ python3 tools/create_database_backup_manifest.py \
   --project-ref "$EXPECTED_PROJECT_REF" \
   --commit "${GITHUB_SHA:?GITHUB_SHA is required}" \
   --output "$WORK_DIR/manifest.json" >/dev/null
+if ! python3 tools/create_database_backup_manifest.py \
+  --directory "$WORK_DIR" \
+  --project-ref "$EXPECTED_PROJECT_REF" \
+  --verify "$WORK_DIR/manifest.json" >/dev/null; then
+  fail "Database dump component manifest verification failed; refusing to archive or upload."
+fi
 
 backup_timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 run_id="${GITHUB_RUN_ID:-manual}"
