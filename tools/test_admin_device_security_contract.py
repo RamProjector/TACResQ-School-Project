@@ -423,3 +423,14 @@ for token in (
     "historyGeneration.incrementAndGet()",
 ):
     assert token in android_ui, f"missing Android device-pagination serialization or account-switch invalidation: {token}"
+
+# Device revocation is a privileged, non-idempotent UI action. React state alone
+# is not a synchronous lock, so the handler must acquire a ref before awaiting
+# the RPC and release it in finally on both success and failure.
+assert "const revokeRequestInFlightRef = useRef(false);" in client
+revoke_handler = client.split("async function revoke()", 1)[1].split("function closeHistory()", 1)[0]
+assert "revokeRequestInFlightRef.current" in revoke_handler
+assert "revokeRequestInFlightRef.current = true;" in revoke_handler
+assert "revokeRequestInFlightRef.current = false;" in revoke_handler
+assert revoke_handler.index("revokeRequestInFlightRef.current = true;") < revoke_handler.index("await revokeAdminDeviceBinding(")
+assert revoke_handler.index("revokeRequestInFlightRef.current = false;") > revoke_handler.index("finally {")
