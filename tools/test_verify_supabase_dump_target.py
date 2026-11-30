@@ -39,6 +39,11 @@ class RemoteDumpTargetTests(unittest.TestCase):
         result = self.run_check("Target: remote database (other.pooler.supabase.com:5432)\n")
         self.assertNotEqual(result.returncode, 0)
 
+    def test_rejects_host_that_only_contains_expected_host_as_suffix(self):
+        expected = "aws-0-ap-southeast-1.pooler.supabase.com"
+        result = self.run_check(f"Target: remote database (other.{expected}:5432)\\n")
+        self.assertNotEqual(result.returncode, 0)
+
     def test_rejects_missing_target_diagnostic(self):
         result = self.run_check("Dumping schemas from remote database...\n")
         self.assertNotEqual(result.returncode, 0)
