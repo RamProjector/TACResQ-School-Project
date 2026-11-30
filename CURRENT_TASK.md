@@ -3238,3 +3238,6 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The timeline now reports the number of retrieved events and can continue beyond the initial ten-event preview while the underlying source has more records.
 - The UI continues to disclose that the investigation feed is not a complete account history. Its source coverage and offset pagination are not a transactionally frozen snapshot; records can change while pages are being read.
 - No production changes. No tests, builds, lint, or CI were run, as requested.
+
+
+The account timeline also exposes a manual Refresh action while expanded. The initial page retains all unique candidates from both ten-row query pages (rather than discarding candidates after the first ten), so subsequent offset reads do not skip events that were fetched but hidden. Older pages append and deduplicate by event ID.
