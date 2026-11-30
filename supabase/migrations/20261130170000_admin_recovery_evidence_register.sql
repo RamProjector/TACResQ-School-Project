@@ -22,12 +22,13 @@ CREATE TABLE public.admin_recovery_evidence (
   evidence_reference text NOT NULL CHECK (
     length(btrim(evidence_reference)) BETWEEN 1 AND 240
     AND evidence_reference !~ '[[:cntrl:]]'
+    AND evidence_reference !~* 'https?://'
   ),
   artifact_sha256 text CHECK (
     artifact_sha256 IS NULL OR artifact_sha256 ~ '^[0-9a-f]{64}$'
   ),
   observed_at timestamptz NOT NULL,
-  note text NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+  note text NOT NULL DEFAULT '' CHECK (length(note) <= 500 AND note !~* 'https?://'),
   actor_profile_id bigint REFERENCES public.profiles(id) ON DELETE RESTRICT,
   actor_auth_user_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
@@ -123,6 +124,9 @@ BEGIN
   END IF;
   IF length(v_note) > 500 THEN
     RAISE EXCEPTION 'Evidence note must be 500 characters or fewer' USING ERRCODE = '22023';
+  END IF;
+  IF v_reference ~* 'https?://' OR v_note ~* 'https?://' THEN
+    RAISE EXCEPTION 'Do not store URLs or signed links in recovery evidence; use an approved non-secret evidence reference' USING ERRCODE = '22023';
   END IF;
   IF v_hash IS NOT NULL AND v_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Artifact SHA-256 must be 64 hexadecimal characters' USING ERRCODE = '22023';
