@@ -110,6 +110,8 @@ for marker in (
     "PERFORM private.tacresq_require_admin_mfa()",
     "REVOKE ALL ON FUNCTION public.api_admin_list_investigation_events",
     "GRANT EXECUTE ON FUNCTION public.api_admin_list_investigation_events",
+    "OR strpos(lower(e.actor_label), v_query) > 0",
+    "OR strpos(lower(e.details::text), v_query) > 0",
 ):
     assert marker in local_actor_migration, f"Missing local Laravel actor feed contract: {marker}"
 assert "actor_local_user_id = o.actor_auth_user_id" not in local_actor_migration
