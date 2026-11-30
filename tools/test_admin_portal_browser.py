@@ -311,6 +311,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                         "source": "device_verifier",
                         "auth_sessions_terminated": False,
                         "trace_id": "0123456789abcdef0123456789abcdef",
+                        "auth_session_id": "11111111-2222-4333-8444-555555555555",
                     }],
                     "total_count": 1,
                     "observed_at": datetime.now().astimezone().isoformat(),
@@ -644,6 +645,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(global_events.get_by_text("high", exact=True)).to_be_visible()
     expect(global_events.get_by_text("Synthetic repeated proof failures")).to_be_visible()
     expect(global_events.get_by_text("Request trace · 0123456789abcdef0123456789abcdef")).to_be_visible()
+    expect(global_events.get_by_text("Auth session · 11111111-2222-4333-8444-555555555555")).to_be_visible()
+    expect(global_events.get_by_role("button", name="Find session activity")).to_be_visible()
     expect(global_events.get_by_text("1 recorded event")).to_be_visible()
     completed.append("Security Center loads the protected global device-event stream and displays source severity and evidence")
 
