@@ -148,6 +148,16 @@ aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp "$encrypted" "$remote_uri" \
 remote_bytes="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
   --bucket "$S3_BUCKET" --key "$object_key" --query 'ContentLength' --output text)"
 [[ "$remote_bytes" == "$cipher_bytes" ]] || fail "Remote object size does not match the encrypted backup."
+remote_sha256_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
+  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.sha256' --output text)"
+remote_project_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
+  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.project-ref' --output text)"
+remote_format_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object \
+  --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.backup-format' --output text)"
+[[ "$remote_sha256_metadata" == "$cipher_sha256" \
+  && "$remote_project_metadata" == "$EXPECTED_PROJECT_REF" \
+  && "$remote_format_metadata" == "tacresq-postgres-logical-v1" ]] \
+  || fail "Remote backup object metadata does not match the uploaded database backup."
 
 downloaded="$WORK_DIR/remote-verification.tar.gz.age"
 aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp "$remote_uri" "$downloaded" --only-show-errors \
