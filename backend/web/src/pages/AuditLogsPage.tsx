@@ -339,6 +339,13 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         throw new Error("This filter matches " + first.total_count.toLocaleString() + " events. Narrow the date range or filters to export no more than " + MAX_EXPORT_EVENTS.toLocaleString() + " events at once.");
       }
       const collected = [...first.events];
+      const exportedEventIds = new Set<string>();
+      for (const event of collected) {
+        if (exportedEventIds.has(event.event_id)) {
+          throw new Error("The first export page contains duplicate event identifiers. No CSV was downloaded.");
+        }
+        exportedEventIds.add(event.event_id);
+      }
       for (let offset = PAGE_SIZE; offset < first.total_count; offset += PAGE_SIZE) {
         const next = await getAdminInvestigationEventsPage(
           PAGE_SIZE, offset, filters.query, filters.category, filters.source,
@@ -347,7 +354,13 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         if (next.total_count !== first.total_count) {
           throw new Error("The matching event count changed during export. Refresh the Activity Log and retry to avoid an inconsistent archive.");
         }
-        collected.push(...next.events);
+        for (const event of next.events) {
+          if (exportedEventIds.has(event.event_id)) {
+            throw new Error("The matching event pages overlap. No CSV was downloaded; refresh and retry to avoid a duplicated or incomplete archive.");
+          }
+          exportedEventIds.add(event.event_id);
+          collected.push(event);
+        }
       }
       if (collected.length !== first.total_count) {
         throw new Error("The export returned an incomplete event set. No CSV was downloaded; refresh and retry.");
