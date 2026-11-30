@@ -19,7 +19,7 @@ class BackupRunnerWiringTests(unittest.TestCase):
         for log_name in ("roles.log", "schema.log", "data.log"):
             self.assertEqual(script.count(f'verify_remote_dump_target "$LOG_DIR/{log_name}"'), 1)
         self.assertIn('--verify "$WORK_DIR/manifest.json"', script)
-        self.assertLess(script.index('--verify "$WORK_DIR/manifest.json"'), script.index('tar -czf'))
+        self.assertLess(script.index('--verify "$WORK_DIR/manifest.json"'), script.index('tar -C "$WORK_DIR" -czf'))
         self.assertNotIn("supabase db reset", script)
         self.assertNotIn("supabase db push", script)
 
