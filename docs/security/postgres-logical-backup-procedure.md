@@ -1,58 +1,102 @@
-# PostgreSQL logical backup component procedure
+# TACResQ PostgreSQL database backup
 
-**Status:** Operator-run design and offline integrity tooling only. No database export was run and no credentials or destination were configured.
+**Scope:** PostgreSQL database only. This workflow does not copy Supabase Storage object bytes, Render files, APKs, or application uploads.
 
-## Why three separate components
+**Automation status:** Workflow and backup script are committed. A successful backup is **not active yet**: the required GitHub Actions secrets and S3-compatible destination variables have not been configured, and no backup run has been performed.
 
-The current Supabase CLI `db dump` reference distinguishes schema, data, and custom-role dumps. Its default is schema-only; use `--data-only` and `--role-only` explicitly for the other components. The CLI excludes managed `auth`, `storage`, and extension schemas. Consequently, these files are not a complete project backup: Auth identities and Storage object bytes need separate recovery paths.
+## What is included
 
-## Confirm the CLI before every run
+The scheduled workflow exports three Supabase CLI components from TACResQ project `kttguamhznoflzagfutr`:
 
-The Supabase CLI changes flags between major versions. Check `supabase --version` and `supabase db dump --help` first. Current v3 documentation uses `--remote=<project-ref>`; older flags such as `--linked` and `--project-ref` are deprecated and removed in v4. Do not run an unpinned CLI from a mutable `latest` tag in a scheduled job.
+- `schema.sql`: user-managed database schema definitions.
+- `data.sql`: user-managed database rows.
+- `roles.sql`: custom PostgreSQL roles.
 
-## Export commands
+It creates a SHA-256 manifest, archives the four files, encrypts the archive with age, uploads it to an independent S3-compatible bucket, then downloads the uploaded ciphertext and verifies its byte count and SHA-256 digest.
 
-Run only from a trusted, access-controlled operator environment. The remote target is pinned to the TACResQ project ref so a mistaken local default cannot silently produce an empty/local dump:
+Supabase CLI deliberately excludes Supabase-managed schemas, including `auth`, `storage`, and extension schemas. Therefore this is a backup of the user-managed PostgreSQL schema/data and custom roles; it is **not** an export of Supabase Auth identities/MFA factors or Storage metadata/object bytes. Do not describe those managed components as covered by this job.
+
+## Schedule and workflow
+
+Workflow: `.github/workflows/postgres-database-backup.yml`
+
+- Runs daily at 18:00 UTC (02:00 Philippines time).
+- Can also be started manually using GitHub Actions `workflow_dispatch`.
+- Uses Supabase CLI `3.3.0`, pinned through `supabase/setup-cli`.
+- Uses a GitHub-hosted Ubuntu 24.04 runner.
+- Does not run on pull requests.
+- Does not upload plaintext SQL or ordinary GitHub Actions artifacts.
+- Never deletes or overwrites older backup objects. Every run writes a timestamped, run-specific key.
+- Fails closed if required credentials/configuration are missing, the target database URL does not identify the TACResQ Session pooler, a dump component is empty, encryption fails, upload fails, or remote verification differs.
+
+## Required GitHub repository configuration
+
+Configure these under **Repository Settings → Secrets and variables → Actions**.
+
+### Secrets
+
+| Name | Value |
+|---|---|
+| `SUPABASE_DB_URL` | TACResQ PostgreSQL **Session pooler** connection string from Supabase Connect. Use username `postgres.kttguamhznoflzagfutr`, port `5432`, database `postgres`. URL must be for the TACResQ project. |
+| `BACKUP_AGE_RECIPIENT` | Public age recipient (`age1...`) generated from the offline backup decryption key. This is the encryption recipient, not the private key. |
+| `S3_ACCESS_KEY_ID` | Dedicated write/read credential for the backup bucket only. |
+| `S3_SECRET_ACCESS_KEY` | Secret key paired with the bucket credential. |
+
+### Variables
+
+| Name | Value |
+|---|---|
+| `S3_ENDPOINT_URL` | HTTPS S3-compatible endpoint, without credentials or path. |
+| `S3_BUCKET` | Existing private bucket dedicated to TACResQ database backups. |
+| `S3_REGION` | Provider region or required S3-compatible region value. |
+| `S3_PREFIX` | Optional object prefix; defaults to `tacresq/postgres`. |
+
+Use a dedicated bucket and least-privilege credential. The credential needs object upload, read-back, and metadata/head access for this bucket/prefix only. It does not need bucket administration or delete permission. Configure bucket lifecycle/retention separately after the owner approves the retention period. The workflow itself never purges backups.
+
+### Encryption key custody
+
+Generate the age key pair in a trusted offline environment with `age-keygen`. Store the private key offline in at least one independently protected recovery location. Put only its public recipient in `BACKUP_AGE_RECIPIENT`. Losing the private key makes every encrypted backup unrecoverable. Never put the private key in GitHub Actions, the repository, Supabase, Render, or the backup bucket.
+
+## Manual backup execution
+
+After all secrets and variables are configured:
+
+1. Open GitHub Actions → **TACResQ PostgreSQL database backup**.
+2. Choose **Run workflow** on the protected default branch.
+3. Wait for the encrypted upload and remote read-back SHA-256 verification step to finish successfully.
+4. Record the run URL, backup object key, encrypted size, SHA-256, and UTC timestamp in the restricted recovery register.
+5. Do not call the process operational until the first scheduled run also succeeds and an isolated restore has been reviewed.
+
+The script is `tools/backup_supabase_postgres.sh`. It validates the project-specific Session pooler URL, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, and removes temporary plaintext files when the job exits.
+
+## Offline verification and restore
+
+The uploaded object is encrypted. Download it from the configured bucket in a trusted recovery environment, then decrypt with the offline private key:
 
 ```sh
-umask 077
-mkdir -p ./backup/postgres
-supabase db dump --remote=kttguamhznoflzagfutr --file ./backup/postgres/schema.sql
-supabase db dump --remote=kttguamhznoflzagfutr --data-only --file ./backup/postgres/data.sql
-supabase db dump --remote=kttguamhznoflzagfutr --role-only --file ./backup/postgres/roles.sql
-```
+age --decrypt --identity /secure/offline/tacresq-backup-key.txt \
+  --output tacresq-postgres.tar.gz \
+  tacresq-postgres-YYYYMMDDTHHMMSSZ.tar.gz.age
 
-The CLI prints a `Target:` line to stderr. Confirm it identifies the expected project before accepting the export. Supply the database password using the supported secure prompt/secret mechanism for the pinned CLI version; never place it in source, a command argument, shell history, or logs. If the installed CLI does not support the documented flags, stop and update this runbook after checking that version's official reference.
-
-## Verify files offline
-
-```sh
-python3 tools/create_database_backup_manifest.py \
-  --directory ./backup/postgres \
-  --project-ref kttguamhznoflzagfutr \
-  --commit "$(git rev-parse HEAD)" \
-  --output ./backup/postgres.manifest.json
+mkdir -m 700 restore-work
+tar -xzf tacresq-postgres.tar.gz -C restore-work
 
 python3 tools/create_database_backup_manifest.py \
-  --directory ./backup/postgres \
+  --directory restore-work \
   --project-ref kttguamhznoflzagfutr \
-  --verify ./backup/postgres.manifest.json
+  --verify restore-work/manifest.json
 ```
 
-The helper requires all three non-empty SQL files and records their sizes and SHA-256 digests. It detects later modification. It does not parse SQL, prove completeness, connect to the database, encrypt data, or prove a restore will succeed. The manifest and dump files are sensitive because operational data can include personal information.
+Restore only into a newly provisioned, isolated recovery project. Review custom roles, extensions, ownership, grants, default privileges, RLS, policies, and migration compatibility before importing. Follow the isolated restore-drill checklist. Never replay these files over production without explicit owner approval and a separate rollback plan.
 
-## Encryption and destination
+## What success means—and does not mean
 
-Encrypt the dump files and manifest before transfer. Store encryption keys separately from the backup destination. Do not use Git, public release assets, ordinary CI artifacts, or Render's ephemeral filesystem as the only backup copy. GitHub Actions artifact/log retention is configurable and bounded (default 90 days); artifacts are for workflow handoff, not durable disaster recovery. Choose an independent destination and retention policy only after the owner approves the provider, access model, and cost.
+A successful workflow run means the three CLI dump components were generated, packaged, age-encrypted, uploaded to the configured bucket, downloaded again, and matched by encrypted byte count and SHA-256.
 
-## Restore gate
+It does **not** prove that SQL can be restored, that managed Auth identities or Storage are backed up, that a restore drill passed, or that the destination has a particular retention/immutability policy. Record restore evidence only after an isolated restore has actually been completed and reviewed.
 
-Restore schema, custom roles, and data into an isolated recovery project. Review role grants/default privileges before restoring data; Supabase warns restored tables can inherit target-project default privileges. Reapply/verify reviewed grants and RLS, validate data relationships, and run TACResQ smoke tests. Never restore over production without explicit approval.
+## References
 
-## Still separate and unresolved
-
-- Auth users, identities, MFA and provider configuration: not included in these dumps.
-- Storage bucket metadata/custom policies and object bytes: not included as a complete Storage backup; use the separate Storage procedure.
-- Project secrets, SMTP settings, redirect allowlists and provider config: inventory and recover separately.
-- A successful export and checksum are not a successful restore drill.
-See [the isolated restore-drill checklist](isolated-restore-drill-checklist.md) for target safeguards, restore sequencing, validation gates, and a restricted evidence template.
+- [Supabase CLI `db dump` reference](https://supabase.com/docs/reference/cli/supabase-db-dump)
+- [Supabase automated database backups with GitHub Actions](https://supabase.com/docs/guides/deployment/ci/backups)
+- [TACResQ isolated restore-drill checklist](isolated-restore-drill-checklist.md)
