@@ -1025,7 +1025,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setDirectoryResultsKey(JSON.stringify([page, pageSize, debouncedQuery, roleFilter]));
       setUsers(userPage.users);
       setTotalUsers(userPage.total_count);
-    } catch (cause) {
+    } catch {
       if (requestId !== requestVersion.current) return;
       // Never keep privileged data visible after an authorization or connection failure.
       setUsers([]);
