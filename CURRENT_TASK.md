@@ -1,3 +1,11 @@
+## 2026-12-01 — Clear passkey-removal TOTP input after failed attempts
+
+- The WebAuthn factor-removal flow now clears the one-time TOTP code after any failed removal attempt and disables the code input while that factor's removal request is in flight.
+- A retry therefore requires the operator to enter a fresh code instead of leaving a potentially expired or already-used value in component state.
+- The pending confirmation remains available when appropriate, and the existing bounded provider error messages are unchanged. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Validate WebAuthn proof response tokens
 
 - Tightened passkey registration and step-up success handling: the Supabase Auth response must contain a non-empty string access token before the UI reports the WebAuthn ceremony as successful.
