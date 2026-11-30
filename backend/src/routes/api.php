@@ -31,7 +31,22 @@ $incidentJson = static function (Incident $incident): array {
     ];
 };
 $onlyRoles = static function (Request $request, array $roles): void {
-    abort_unless(in_array($request->user()->role, $roles, true), 403, 'You are not allowed to perform this action.');
+    $user = $request->user();
+    if ($user === null || !in_array($user->role, $roles, true)) {
+        // Record role-gate denials from the trusted Laravel request context.
+        // This is best-effort metadata only; the audit sink remains fail-open
+        // and this does not cover direct Supabase/PostgREST authorization.
+        app(\\App\\ApiOperationAuditLogger::class)->record(
+            'laravel_auth',
+            'authorization.role_denied',
+            'rejected',
+            403,
+            0,
+            actorLocalUserIdOverride: $user !== null ? (int) $user->getAuthIdentifier() : null,
+        );
+
+        abort(403, 'You are not allowed to perform this action.');
+    }
 };
 $auditAuthOperation = static function (string $operation, string $outcome, int $status, int $startedAt, ?int $actorLocalUserId = null): void {
     app(\App\ApiOperationAuditLogger::class)->record(
