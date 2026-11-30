@@ -3660,3 +3660,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Exact-head Source checks for the device-session correlation work exposed an unrelated stale Admin investigation assertion. The UI correctly distinguishes provider acceptance, device delivery, and user receipt, while the source contract still required the previous sentence about device receipt and acknowledgement.
 - Updated the assertion to match the current visible disclosure; no product behavior or event semantics changed.
 - Commit: `ecc0ff9f`. Re-run all exact-head workflows; no production state changed.
+
+- Follow-up source-test inspection clarified the FCM disclosure assertion belongs to `AuditLogsPage.tsx` (the unified Activity Log), not the Admin Console preview. The contract now matches the exact Activity Log wording about provider acceptance versus handset receipt/acknowledgement. Commit: `91242719`.
