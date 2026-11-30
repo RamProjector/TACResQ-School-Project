@@ -3376,3 +3376,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Hardened `getAdminAuthSessionsPage` to validate caller-supplied cursors before making the protected RPC call: session ID must be a UUID and the optional creation timestamp must parse as a finite date.
 - For subsequent pages, the returned continuation cursor must advance strictly beyond the incoming cursor in the declared newest-first order (timestamp descending, then session UUID descending, with null timestamps last). Repeated or backwards cursors are rejected with refresh guidance instead of allowing a Next-page loop to repeat the same records indefinitely.
 - Existing checks still require the returned cursor to match the final row exactly and reject duplicate session IDs within each page. No session validity or revocation is inferred. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Device verification history offset-pagination consistency
+
+- Per-device verification history now advertises another page only when the first page is full (50 rows) and the source reports more rows. A short first page with a larger total pauses navigation and asks the operator to refresh rather than advancing an unsafe offset.
+- Every older page must report the same total count captured by the first page and contain exactly the expected number of rows for that offset. Count drift, short pages, empty pages, overlapping IDs, and chronology reversals stop further paging and require reopening the history.
+- This reduces skipped/duplicated event risk under concurrent source changes; offset pagination still is not a transactionally frozen snapshot. No tests/builds/lint/CI were run.
