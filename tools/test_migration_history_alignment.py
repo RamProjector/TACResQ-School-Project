@@ -192,6 +192,9 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261129130000_play_integrity_verifier_boundary.sql",
     # PR #370: WebAuthn MFA step-up; not deployed to hosted Supabase.
     "20261129140000_admin_webauthn_step_up.sql",
+    # PR #370: local Laravel actor identity and Admin investigation feed projection.
+    "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
+    "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
