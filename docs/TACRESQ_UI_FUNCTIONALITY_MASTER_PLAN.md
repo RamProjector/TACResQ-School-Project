@@ -253,3 +253,9 @@ This is a bounded offset-page export, not a transactionally frozen database snap
 
 
 The export control wiring was subsequently corrected, and a synchronous in-flight guard now prevents rapid double activation from starting duplicate privileged export reads. Follow-up implementation commits: `059d7f9542f74ee22843d9825d08a37a4861448c`, `be6894b9f35a4a60a56ecdcf690cbf418d4dc95d`, `bfd114a5986fc08298638d92310af0b541d9aaef`, and `47ced718d0ea0ff638755f3bbe1ef94a441ed199`. No tests/builds were run.
+
+## 100. Laravel-mediated Supabase denial-code telemetry
+
+The Laravel Supabase bridge now extracts only a provider-supplied machine error code from unsuccessful Auth `/user` and allowlisted PostgREST RPC responses. The code is accepted only when it is a string of 1–80 ASCII letters, digits, underscore, period, colon, or hyphen. Provider messages, details, hints, SQL text, response bodies, request bodies, and credentials remain excluded. The value is written to the existing metadata-only `api_operation_logs.error_code` field alongside provider request ID, operation, HTTP status, duration, and request correlation ID.
+
+The audit table's local Laravel actor and verified Auth session columns were introduced by migrations `20261130100000` and `20261127050000`; this update does not duplicate those columns. A follow-up migration adds a positive-ID constraint for the local actor. This remains limited to requests that pass through the Laravel bridge. Direct browser/Android PostgREST denials do not pass through this code and are not newly claimed as captured. Implementation commits: `94421fc30ccdcd30f961d486f89c4b1a3294188c`, `9b1a9e474e245f2f988c3191aab8767667ea8f01`, `b616fd81311a80b5e97bfc736f5057cab3af015b`, `f47d956cf21873f63a2dd37d3d66919ba9552de5`, `a5bcdf7f71d61742da9c8e0b9aaadc28495667d7`, and `7e87a56de89abb15e093b93136868ed35527b5e1`. No tests/builds were run.
