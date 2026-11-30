@@ -30,12 +30,15 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
   const [copiedSessionId, setCopiedSessionId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const requestVersion = useRef(0);
+  const pageRequestInFlight = useRef(false);
 
   useEffect(() => () => {
     requestVersion.current += 1;
   }, []);
 
   const loadPage = useCallback(async (cursor: AdminAuthSessionCursor | null) => {
+    if (pageRequestInFlight.current) return;
+    pageRequestInFlight.current = true;
     const requestId = ++requestVersion.current;
     setLoading(true);
     setError(null);
@@ -50,13 +53,17 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
       // Keep the Admin surface actionable without reflecting untrusted internals.
       setError("Authentication session records could not be retrieved. Check your access and connection, then retry.");
     } finally {
-      if (requestId === requestVersion.current) setLoading(false);
+      if (requestId === requestVersion.current) {
+        pageRequestInFlight.current = false;
+        setLoading(false);
+      }
     }
   }, [profileId]);
 
   function toggleInventory() {
     if (expanded) {
       requestVersion.current += 1;
+      pageRequestInFlight.current = false;
       setExpanded(false);
       setPage(null);
       setError(null);
@@ -72,7 +79,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
   }
 
   function nextPage() {
-    if (!page?.has_more || !page.next_cursor || loading) return;
+    if (!page?.has_more || !page.next_cursor || loading || pageRequestInFlight.current) return;
     const nextCursors = [...cursors.slice(0, pageIndex + 1), page.next_cursor];
     setCursors(nextCursors);
     setPageIndex(nextCursors.length - 1);
@@ -80,7 +87,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
   }
 
   function previousPage() {
-    if (pageIndex <= 0 || loading) return;
+    if (pageIndex <= 0 || loading || pageRequestInFlight.current) return;
     const previousIndex = pageIndex - 1;
     setPageIndex(previousIndex);
     void loadPage(cursors[previousIndex] ?? null);
