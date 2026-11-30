@@ -126,7 +126,7 @@ export default function AdminAttachmentInventory() {
             <Metric label="Unreserved orphan candidates" value={formatCount(objects.unreserved_orphan_object_count)} detail={formatBytes(objects.unreserved_orphan_bytes)} />
             <Metric label="Messages missing objects" value={formatCount(messageIssues)} />
             <Metric label="Reservation records" value={formatCount(reservations.reservation_count)} detail={formatCount(reservations.active_reservation_count) + " active"} />
-            <Metric label="Reservation inconsistencies" value={formatCount(reservationWarnings)} />
+            <Metric label="Reservation warning signals" value={formatCount(reservationWarnings)} />
           </div>
 
           <div className="admin-attachment-live__details">
