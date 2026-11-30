@@ -3289,3 +3289,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Corrected the Activity Log export footnote to distinguish the current-page CSV action from the all-matching-events export (capped at 2,000), and removed literal escaped newline characters that were leaking into the rendered page. The cap now renders as a live value.
 - Recovery evidence pagination now pauses when a short source page conflicts with its reported total, disables the Next action, and tells the operator to refresh rather than continuing through potentially missing records.
 - These are client-side correctness safeguards for offset-based reads; they do not create a frozen snapshot. No tests, builds, lint, or CI were run.
+
+## 2026-12-01 — PostgreSQL-only encrypted backup automation
+
+- Added `.github/workflows/postgres-database-backup.yml`: daily at 02:00 Philippines time plus manual dispatch; no pull-request trigger; GitHub-hosted Ubuntu 24.04 runner; Supabase CLI 3.3.0 pinned; read-only repository permission.
+- Added `tools/backup_supabase_postgres.sh`: validates the TACResQ Session pooler URL/project identity, exports schema, row data, and custom roles, creates the existing SHA-256 manifest, archives and age-encrypts the result, uploads it to a private S3-compatible destination, then downloads the ciphertext and verifies its byte count and SHA-256.
+- Added a database-only runbook and updated the Admin Recovery & Continuity database card to show the actual staged/setup-required state.
+- The workflow requires GitHub Actions secrets `SUPABASE_DB_URL`, `BACKUP_AGE_RECIPIENT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and variables `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_REGION` (optional `S3_PREFIX`). These are not configured by this repository edit. The first successful workflow run has not occurred; do not claim active backups yet.
+- Supabase CLI excludes managed `auth`, `storage`, and extension schemas. This job covers user-managed PostgreSQL schema, rows, and custom roles only; it does not export Auth identities/MFA, Storage metadata/object bytes, Render files, or attachments.
+- The job never deletes old objects. Destination retention/lifecycle remains an owner-controlled bucket setting. No backup was run and no secrets were read or configured. No tests/builds/lint/CI were run.
