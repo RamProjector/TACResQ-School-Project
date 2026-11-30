@@ -134,3 +134,14 @@ A second read-only query was made against the TACResQ Render web service (srv-db
 **Interpretation:** the empty filtered result is not evidence that the audit sink is healthy or unhealthy. The logger may not have been invoked during the window, may not have emitted a warning, or may not be configured. Do not change Render environment variables or deploy the PR as a diagnostic shortcut. The next safe proof remains a separately approved boolean-only configuration-presence check or a controlled synthetic server-side write with a verified cleanup/retention plan. Keep the audit path fail-open and independent of emergency-response operations.
 
 No Render configuration, deployment, Supabase secret, database schema, or production data was changed.
+
+
+## 2026-11-30 — Laravel role-gate denial capture implementation
+
+The Laravel API's shared role-check closure now records a rejected `authorization.role_denied` operation before returning HTTP 403. The event is written through the existing server-side `ApiOperationAuditLogger`, includes the authenticated local Laravel account ID in its separate `actor_local_user_id` field, and uses the existing fail-open bounded telemetry path. It does not include request bodies, credentials, IP addresses, or user-supplied denial claims.
+
+The Admin Activity Log now has a **Role denials** quick view scoped to `api_operation_logs`. The Security coverage inventory distinguishes this new server-side slice from complete denied-action coverage.
+
+**Coverage remains partial:** this records role denials that pass through the Laravel `$onlyRoles` helper. Existing Laravel admin re-authentication and suspended-account middleware also record their own rejection outcomes. It does not capture direct Supabase/PostgREST permission denials, all privileged RPC denials, unauthenticated requests, or denials from paths that do not invoke these Laravel guards. The API audit sink remains best-effort; no live write delivery is claimed. Do not infer an absence of denied activity from an empty feed.
+
+No database schema, hosted Supabase log configuration, Render secret, production deployment, or emergency workflow was changed. This implementation was committed without running tests at the user's request; PHP syntax, request behavior, and end-to-end audit delivery remain unverified.
