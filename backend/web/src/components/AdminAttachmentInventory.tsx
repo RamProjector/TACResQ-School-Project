@@ -64,7 +64,7 @@ export default function AdminAttachmentInventory() {
     setUploadError(null);
     setDeletionError(null);
     setInventory(null);
-    const [inventoryResult, uploadResult] = await Promise.allSettled([
+    const [inventoryResult, uploadResult, deletionResult] = await Promise.allSettled([
       getAdminAttachmentInventory(),
       getAdminIncidentChatUploadEventsPage(10, 0),
       getAdminIncidentChatDeletionEventsPage(10, 0),
@@ -84,24 +84,6 @@ export default function AdminAttachmentInventory() {
       setUploadObservedAt(null);
       setUploadError(uploadResult.reason instanceof Error ? uploadResult.reason.message : "Trusted upload telemetry could not be loaded.");
     }
-    if (uploadResult.status === "fulfilled") {
-      setUploadEvents(uploadResult.value.events);
-      setUploadTotal(uploadResult.value.total_count);
-      setUploadObservedAt(uploadResult.value.observed_at);
-    } else {
-      setUploadEvents([]);
-      setUploadTotal(0);
-      setUploadObservedAt(null);
-      setUploadError(uploadResult.reason instanceof Error ? uploadResult.reason.message : "Trusted upload telemetry could not be loaded.");
-    }
-    const deletionResult = await Promise.resolve(
-      // The third read is intentionally independent: missing deletion telemetry
-      // must not hide the inventory or successful-upload stream.
-      getAdminIncidentChatDeletionEventsPage(10, 0).then(
-        (value) => ({ status: "fulfilled" as const, value }),
-        (reason: unknown) => ({ status: "rejected" as const, reason }),
-      ),
-    );
     if (deletionResult.status === "fulfilled") {
       setDeletionEvents(deletionResult.value.events);
       setDeletionTotal(deletionResult.value.total_count);
