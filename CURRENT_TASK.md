@@ -3198,3 +3198,6 @@ The Storage trigger is deliberately fail-open: if telemetry persistence fails, t
 - Source details remain minimized: profile label when linked, bucket, declared size/MIME, timestamp; no object paths or bytes.
 - Upload telemetry is prospective and fail-open. Download/open telemetry and cryptographic byte integrity remain unfinished.
 - Migration staged in PR #370 only; no production changes or tests/builds.
+
+
+Upload events now also retain the verified JWT `session_id` claim when present, with a dedicated partial index and Admin Activity Log technical-reference correlation. The claim is captured from the Storage request JWT context, never supplied as object metadata. The upload inventory reader validates the session UUID before exposing it. Commits: `9ce0de32192dfc10bacfca26230ef4c8966f3c56`, `9ac9faeb4a7b2e7c8fb3b50c111a2c1db41e3d0b`, `87da0e0b568cd06e7cd0f861f7388a414c8f0cd5`, `05dced0fd3a4cdba49203fcdb9eb7cdf796b0072`, and `4c08bd7f957eb017f16788bfd74d88850234be63`.
