@@ -923,9 +923,26 @@ export async function getAdminDeviceSecurityPage(
     throw new Error("The device inventory response did not match its contract.");
   }
   const deviceIds = new Set<string>();
-  for (const device of value.devices) {
-    if (deviceIds.has(device.device_id)) throw new Error("The device inventory returned duplicate device identifiers.");
+  const observedAt = Date.parse(value.observed_at as string);
+  let previousDevice: AdminDeviceSecurityRecord | null = null;
+  for (const device of value.devices as AdminDeviceSecurityRecord[]) {
+    if (deviceIds.has(device.device_id)) {
+      throw new Error("The device inventory returned duplicate device identifiers.");
+    }
+    if (Date.parse(device.registered_at) > observedAt) {
+      throw new Error("The device inventory contains a registration later than its observation time.");
+    }
+    if (previousDevice) {
+      const previousTime = Date.parse(previousDevice.registered_at);
+      const currentTime = Date.parse(device.registered_at);
+      const previousId = previousDevice.device_id.toLowerCase();
+      const currentId = device.device_id.toLowerCase();
+      if (currentTime > previousTime || (currentTime === previousTime && currentId <= previousId)) {
+        throw new Error("The device inventory page is not in its declared chronological order.");
+      }
+    }
     deviceIds.add(device.device_id);
+    previousDevice = device;
   }
   return value as unknown as AdminDeviceSecurityPage;
 }
@@ -992,9 +1009,28 @@ export async function getAdminDeviceSecurityEvents(
     throw new Error("Device event history did not match its response contract.");
   }
   const eventIds = new Set<number>();
-  for (const event of value.events) {
-    if (eventIds.has(event.event_id)) throw new Error("Device event history returned duplicate event identifiers.");
+  const observedAt = Date.parse(value.observed_at as string);
+  let previousEvent: AdminDeviceSecurityEvent | null = null;
+  for (const event of value.events as AdminDeviceSecurityEvent[]) {
+    if (eventIds.has(event.event_id)) {
+      throw new Error("Device event history returned duplicate event identifiers.");
+    }
+    if (deviceId !== null && event.device_id !== deviceId) {
+      throw new Error("Device event history returned an event outside the requested device.");
+    }
+    const occurredAt = Date.parse(event.occurred_at);
+    if (occurredAt > observedAt) {
+      throw new Error("Device event history contains an event later than its observation time.");
+    }
+    if (previousEvent) {
+      const previousTime = Date.parse(previousEvent.occurred_at);
+      if (occurredAt > previousTime
+          || (occurredAt === previousTime && event.event_id >= previousEvent.event_id)) {
+        throw new Error("Device event history is not in its declared newest-first order.");
+      }
+    }
     eventIds.add(event.event_id);
+    previousEvent = event;
   }
   return value as unknown as AdminDeviceSecurityEventPage;
 }
