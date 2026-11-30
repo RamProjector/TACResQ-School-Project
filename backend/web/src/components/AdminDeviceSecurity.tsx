@@ -22,6 +22,7 @@ export default function AdminDeviceSecurity() {
   const [devices, setDevices] = useState<AdminDeviceSecurityRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "restricted" | "revoked" | "pending">("all");
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -80,6 +81,14 @@ export default function AdminDeviceSecurity() {
     void refresh();
     return () => { inventoryRequestRef.current += 1; };
   }, [refresh]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setQuery(searchInput);
+      setOffset(0);
+    }, 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [searchInput]);
 
   const refreshSecurityEvents = useCallback(async () => {
     const requestId = ++securityEventsRequestRef.current;
@@ -244,7 +253,7 @@ export default function AdminDeviceSecurity() {
       <div className="admin-device-security__controls">
         <label>
           <span>Search devices or accounts</span>
-          <span className="admin-device-security__search"><Search size={15} /><input value={query} onChange={(event) => { setQuery(event.target.value); setOffset(0); }} maxLength={120} placeholder="Name, model, account, or device ID" /></span>
+          <span className="admin-device-security__search"><Search size={15} /><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={120} placeholder="Name, model, account, or device ID" aria-label="Search registered devices and accounts" /></span>
         </label>
         <label>
           <span>Trust state</span>
