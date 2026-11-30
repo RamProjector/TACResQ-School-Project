@@ -3059,3 +3059,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Hardened older-history pagination to reject cross-page overlap/reversal and inconsistent counts rather than silently merging a discontinuous timeline.
 - Commits: `be943ca80efefb25c860c17ef2a810885c344d6f` (typed response validation), `3bc8136460a8acebf59d0f2eaba1b1746a5bcafd` (pagination boundary).
 - **Testing intentionally not run**, per request. TypeScript compilation, RPC compatibility, and browser behavior remain unverified. No production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Recovery evidence input hygiene
+
+- Corrected the evidence-reference control-character guard to reject ASCII control bytes and DEL.
+- Added the same control-character rejection to operator notes, in addition to the existing length and HTTP(S)-URL restrictions.
+- Commit: `89803235e6da07b7c6b10b0dbf01f7da998017d9`.
+- **Testing intentionally not run**, per request. Browser validation and database compatibility remain unverified; no production state changed.
