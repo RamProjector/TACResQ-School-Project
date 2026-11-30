@@ -94,6 +94,7 @@ export interface AdminAttachmentInventory {
 export interface AdminAttachmentUploadEvent {
   event_id: number;
   actor_profile_id: number | null;
+  auth_session_id: string | null;
   actor_name: string;
   bucket_id: "incident-chat-attachments";
   object_size_bytes: number | null;
@@ -642,6 +643,8 @@ export async function getAdminIncidentChatUploadEventsPage(
       || (raw.actor_profile_id !== null
         && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
       || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
+      || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
       || typeof raw.actor_name !== "string" || raw.actor_name.length > 200
       || raw.bucket_id !== "incident-chat-attachments"
       || (raw.object_size_bytes !== null
