@@ -3495,3 +3495,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The My Devices panel now acquires a synchronous in-flight guard before starting either single-device revocation or lost-device recovery. This closes the rapid-double-tap window before Compose recomposes and disables the buttons.
 - Both mutation paths release the guard and clear busy state in `finally`, including cancellation/error exits. Existing server-side ownership, five-minute recent-authentication checks, reason validation, and explicit non-termination of Supabase Auth sessions remain unchanged.
 - No hosted state or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Preserve the required TOTP factor during passkey removal
+
+- Admin passkey removal now validates the full MFA factor-list envelope before the fresh TOTP challenge and again afterward. It confirms the selected WebAuthn factor remains present and that the exact verified TOTP factor used for the challenge is still enrolled before unenrolling the passkey.
+- A concurrent factor-list change now stops removal and requires refresh rather than proceeding on a stale snapshot. The existing fresh six-digit TOTP challenge, WebAuthn-only removal, and one-time-code clearing remain in place.
+- This narrows a race across separate browser sessions; it cannot make Supabase's separate factor-list read and unenroll calls one atomic provider transaction. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
