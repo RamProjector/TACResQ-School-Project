@@ -49,7 +49,7 @@ final class SupabaseBridge
                 $status,
                 (int) ((hrtime(true) - $startedAt) / 1_000_000),
                 $this->providerRequestId($response),
-                null,
+                $this->providerErrorCode($response),
                 $this->correlationId(),
             );
 
@@ -149,6 +149,33 @@ final class SupabaseBridge
             );
             return ['status' => 502, 'body' => ['message' => 'Supabase is temporarily unavailable.']];
         }
+    }
+
+    /**
+     * Extract only a provider-supplied machine error code. Never persist the
+     * provider message, details, hint, request body, or response body: those
+     * may contain user data or SQL fragments.
+     */
+    private function providerErrorCode(\\Illuminate\\Http\\Client\\Response $response): ?string
+    {
+        if ($response->successful()) {
+            return null;
+        }
+
+        $body = $response->json();
+        if (!is_array($body)) {
+            return null;
+        }
+
+        $value = $body['code'] ?? $body['error_code'] ?? null;
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+        return preg_match('/\\A[A-Za-z0-9_.:-]{1,80}\\z/D', $value) === 1
+            ? $value
+            : null;
     }
 
     /**
