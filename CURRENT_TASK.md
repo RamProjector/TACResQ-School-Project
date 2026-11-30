@@ -3752,3 +3752,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated the contract to assert both cursor fields, matching the implemented anti-loop and keyset-pagination validation rather than weakening the client check.
 - Implementation code and the protected read-only RPC were not changed. No production Supabase/Render state was changed.
 - Commit: `66f1c62b8894fd8a26e4e40b66fcd7d81379d8bc`. Re-run exact-head CI; the prior Source checks failure is not considered cleared until the new head passes.
+
+
+## 2026-12-01 — Align attachment workspace acceptance with live inventory
+
+- Latest-head CI exposed a stale contract that still required the retired static `Live inventory not connected` copy and old SQL-report-only view.
+- Replaced it with assertions against the actual `AdminAttachmentInventory` component, typed Supabase RPC clients, protected aggregate inventory migration, append-only upload/deletion metadata telemetry, bounded AAL2/TOTP reader RPCs, privacy boundaries, and responsive layout.
+- Kept the release caveats explicit: metadata telemetry is not byte integrity or download confirmation; trigger failures may omit events; no cleanup/retention automation or binary verification is implied.
+- No production Storage, Supabase, or Render state was changed. The fix is on PR #370 and awaits exact-head CI/security/QA results.
+- Commit: `89813ca2e99ccd75f77bd7b715ad81891f52e1b3`.
