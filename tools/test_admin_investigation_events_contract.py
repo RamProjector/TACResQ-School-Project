@@ -102,6 +102,10 @@ assert "REFERENCES auth.sessions" not in operation_session_migration
 for marker in (
     "'actor_local_user_id', o.actor_local_user_id",
     "WHEN o.actor_local_user_id IS NOT NULL THEN 'Laravel local account #'",
+    "'account_lifecycle_audit_logs'",
+    "FROM public.account_lifecycle_audit_logs AS l",
+    "'trace_id', o.trace_id",
+    "'contract_version', 'session_trace_v1'",
     "ON actor.auth_user_id = o.actor_auth_user_id",
     "PERFORM private.tacresq_require_admin_mfa()",
     "REVOKE ALL ON FUNCTION public.api_admin_list_investigation_events",
