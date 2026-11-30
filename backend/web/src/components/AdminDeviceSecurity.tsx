@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, LoaderCircle, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Download, LoaderCircle, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import {
   getAdminDeviceSecurityPage,
   revokeAdminDeviceBinding,
@@ -55,6 +55,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const [securityEventsLoading, setSecurityEventsLoading] = useState(true);
   const [securityEventsError, setSecurityEventsError] = useState<string | null>(null);
   const [securityEventsObservedAt, setSecurityEventsObservedAt] = useState<string | null>(null);
+  const [exportingEvents, setExportingEvents] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [historyDevice, setHistoryDevice] = useState<AdminDeviceSecurityRecord | null>(null);
   const [historyEvents, setHistoryEvents] = useState<AdminDeviceSecurityEvent[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -272,6 +274,71 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     }
   }
 
+  function csvCell(value: string | number | boolean | null): string {
+    const raw = value === null ? "" : String(value);
+    // Neutralize spreadsheet formula prefixes before CSV quoting.
+    const safe = /^[\\s]*[=+@\\-]/.test(raw) ? "'" + raw : raw;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }
+
+  async function exportSecurityEvents(device: AdminDeviceSecurityRecord | null) {
+    if (exportingEvents) return;
+    setExportingEvents(true);
+    setExportError(null);
+    try {
+      const pageSize = 100;
+      const maximumRows = 2000;
+      const firstPage = await getAdminDeviceSecurityEvents(device?.device_id ?? null, pageSize, 0);
+      const expectedTotal = firstPage.total_count;
+      if (!Number.isSafeInteger(expectedTotal) || expectedTotal < 0 || expectedTotal > maximumRows) {
+        throw new Error("The result exceeds the safe export limit.");
+      }
+      const rows = [...firstPage.events];
+      const ids = new Set<number>();
+      for (const event of rows) {
+        if (ids.has(event.event_id)) throw new Error("Duplicate event identifiers were returned.");
+        ids.add(event.event_id);
+      }
+      assertNewestFirst(rows);
+      for (let offset = rows.length; offset < expectedTotal; offset += pageSize) {
+        const page = await getAdminDeviceSecurityEvents(device?.device_id ?? null, pageSize, offset);
+        if (page.total_count !== expectedTotal || page.events.length === 0
+            || page.events.length > pageSize || rows.length + page.events.length > expectedTotal) {
+          throw new Error("The event count changed during export.");
+        }
+        assertNewestFirst(page.events, rows[rows.length - 1]);
+        for (const event of page.events) {
+          if (ids.has(event.event_id)) throw new Error("Overlapping event pages were returned.");
+          ids.add(event.event_id);
+        }
+        rows.push(...page.events);
+      }
+      if (rows.length !== expectedTotal) throw new Error("The export did not retrieve every reported event.");
+      const headers = ["event_id", "occurred_at", "event_type", "severity", "account_name", "profile_id", "device_id", "reason", "source", "auth_sessions_terminated", "trace_id"];
+      const csv = [
+        headers.map(csvCell).join(","),
+        ...rows.map((event) => [
+          event.event_id, event.occurred_at, event.event_type, event.severity,
+          event.account_name, event.profile_id, event.device_id, event.reason,
+          event.source, event.auth_sessions_terminated, event.trace_id,
+        ].map(csvCell).join(",")),
+      ].join("\\r\\n");
+      const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = device
+        ? "tacresq-device-security-" + device.device_id + ".csv"
+        : "tacresq-device-security-events.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError("The event export could not be completed. No partial CSV was created; refresh the source and retry.");
+    } finally {
+      setExportingEvents(false);
+    }
+  }
+
   async function revoke() {
     // React state updates are asynchronous; acquire synchronously so a rapid
     // double activation cannot issue two privileged revocation RPCs.
@@ -334,7 +401,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
             </button>
           </div>
         </div>
-        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
+        {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}\n        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
         {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading global security events…</p>
           : securityEventsError ? null
           : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events were returned by the integrated source. This is not proof that no suspicious activity occurred.</p>
@@ -418,9 +485,9 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <section className="admin-device-security__history" aria-labelledby="admin-device-history-title">
           <div className="admin-device-security__device-head">
             <div><h3 id="admin-device-history-title">Verification history · {historyDevice.device_name}</h3><span>Server-recorded events for this device</span></div>
-            <button type="button" onClick={closeHistory}>Close history</button>
+            <div className="admin-device-security__history-actions">\n              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export all history"}</button>\n              <button type="button" onClick={closeHistory}>Close history</button>\n            </div>
           </div>
-          {historyLoading ? <p role="status">Loading event history…</p>
+          {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}\n          {historyLoading ? <p role="status">Loading event history…</p>
             : historyError ? <p className="admin-device-security__message admin-device-security__message--error" role="alert">{historyError} <button type="button" onClick={() => { void showHistory(historyDevice); }}>Retry history</button></p>
             : historyEvents.length === 0 ? <p>No verification or security events are recorded for this device.</p>
             : <ol className="admin-device-security__events">
