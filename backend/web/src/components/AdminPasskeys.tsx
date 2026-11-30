@@ -60,6 +60,9 @@ export default function AdminPasskeys() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const loadRequestRef = useRef(0);
+  // React state updates are asynchronous; serialize WebAuthn ceremonies and
+  // factor mutations before a second click can enter the same operation.
+  const actionInFlightRef = useRef(false);
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
@@ -117,7 +120,7 @@ export default function AdminPasskeys() {
   }
 
   async function register() {
-    if (registering || busyId) return;
+    if (registering || busyId || actionInFlightRef.current) return;
     if (!webAuthnAvailable()) {
       setError("WebAuthn requires a supported browser on HTTPS. Use a platform authenticator or security key.");
       return;
@@ -127,6 +130,7 @@ export default function AdminPasskeys() {
       setError("Enter a passkey name between 1 and 120 characters.");
       return;
     }
+    actionInFlightRef.current = true;
     setRegistering(true);
     setError(null);
     setNotice(null);
@@ -148,16 +152,18 @@ export default function AdminPasskeys() {
           ? cause.message
           : safeWebAuthnError(cause));
     } finally {
+      actionInFlightRef.current = false;
       setRegistering(false);
     }
   }
 
   async function verifyForStepUp(factor: WebAuthnFactor) {
-    if (registering || busyId) return;
+    if (registering || busyId || actionInFlightRef.current) return;
     if (!webAuthnAvailable()) {
       setError("WebAuthn requires a supported browser on HTTPS.");
       return;
     }
+    actionInFlightRef.current = true;
     setBusyId(factor.id);
     setError(null);
     setNotice(null);
@@ -176,12 +182,13 @@ export default function AdminPasskeys() {
         ? cause.message
         : safeWebAuthnError(cause));
     } finally {
+      actionInFlightRef.current = false;
       setBusyId(null);
     }
   }
 
   function requestRemove(factor: WebAuthnFactor) {
-    if (registering || busyId) return;
+    if (registering || busyId || actionInFlightRef.current) return;
     if (!window.confirm("Remove this WebAuthn MFA factor? You will need a fresh Google Authenticator code. TOTP will remain enrolled.")) return;
     setPendingRemovalId(factor.id);
     setTotpCode("");
@@ -190,12 +197,13 @@ export default function AdminPasskeys() {
   }
 
   async function confirmRemove(factor: WebAuthnFactor) {
-    if (registering || busyId || pendingRemovalId !== factor.id) return;
+    if (registering || busyId || actionInFlightRef.current || pendingRemovalId !== factor.id) return;
     const code = totpCode.trim();
     if (!/^\d{6}$/.test(code)) {
       setError("Enter the current six-digit Google Authenticator code to remove this factor.");
       return;
     }
+    actionInFlightRef.current = true;
     setBusyId(factor.id);
     setError(null);
     setNotice(null);
@@ -217,6 +225,7 @@ export default function AdminPasskeys() {
         ? cause.message
         : safeWebAuthnError(cause));
     } finally {
+      actionInFlightRef.current = false;
       setBusyId(null);
     }
   }
