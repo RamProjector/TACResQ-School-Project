@@ -313,3 +313,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Empty initial or subsequent pages with a non-zero reported remainder stop pagination and surface a refresh instruction instead of leaving a misleading “Load older events” action.
 - The UI distinguishes unique events displayed from source rows consumed. This remains offset pagination and can still shift under concurrent writes; it is not a frozen history snapshot.
 - No production changes. No tests/builds/lint/CI were run.
+
+## Section 108 — Device-security history pagination safety
+
+- Device-specific verification history maintains a source-row offset separately from the rendered event count. This prevents deduplication or concurrent source changes from repeatedly requesting the same page.
+- Empty or overlapping pages stop further pagination and instruct the operator to reopen the history for a fresh paging position. Invalid or failed subsequent pages likewise stop unsafe retries at the same cursor.
+- This remains best-effort offset pagination and is not a transactionally frozen snapshot. No production changes. No tests/builds/lint/CI were run.
