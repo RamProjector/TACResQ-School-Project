@@ -724,7 +724,7 @@ export async function getAdminIncidentChatDeletionEventsPage(
         && (!Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0))
       || (raw.mime_type !== null
         && (typeof raw.mime_type !== "string" || raw.mime_type.length > 127
-          || !/^[A-Za-z0-9.+-]+\\/[A-Za-z0-9.+-]+$/.test(raw.mime_type)))
+          || !/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/.test(raw.mime_type)))
       || !isDeviceSecurityTimestamp(raw.deleted_at)
       || ids.has(raw.event_id as number)) {
       throw new Error("The trusted deletion telemetry service returned an invalid event.");
