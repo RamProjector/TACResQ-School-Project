@@ -3107,3 +3107,12 @@ Release-signature verification was skipped because signing credentials were not 
 - The recovery evidence reader now validates `actor_profile_id` as null or a positive safe integer and requires a nonempty, trimmed, bounded, control-free actor label.
 - Commit: `de85046365cd975847691989d02e1cced64cf224`.
 - **Testing intentionally not run**, per request.
+
+
+## 2026-11-30 — Protected live attachment inventory
+
+- Added the AAL2/TOTP-protected, read-only aggregate Storage inventory RPC. It returns only bucket settings and aggregate counts; object paths, IDs, signed URLs, message contents, coordinates, and bytes remain private.
+- Added strict web response validation and a responsive Admin Attachment safeguards inventory panel with refresh, observation time, bucket visibility, object/reference/reservation metrics, and explicit metadata-only limitations.
+- The panel distinguishes a missing bucket from an empty bucket. Upload/download telemetry, byte hashing, backup freshness, and restore verification remain separate unfinished work.
+- Staged migration: `20261130230000_admin_attachment_inventory_rpc.sql`.
+- **Testing intentionally not run**, per request. Migration compatibility and browser rendering are unverified; no production migration or Storage action was performed.
