@@ -685,6 +685,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
         "11111111-2222-4333-8444-555555555555"
     )
     completed.append("global device security alert opens Activity Log with the exact Auth-session correlation filter")
+    page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security").click()
+    expect(page.get_by_role("heading", name="Device security")).to_be_visible(timeout=10000)
     completed.append("device history distinguishes failed reads from a verified empty event list and retries safely")
 
     # Exercise the protected Admin revocation flow with a reason and a
