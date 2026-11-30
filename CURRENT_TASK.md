@@ -3683,3 +3683,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Exact-head CI found a stale assertion expecting the old inline expression `factor.status === "verified"`. The current Admin MFA gate uses a dedicated `parseVerifiedTotpFactors` validator that rejects malformed/duplicate factors, filters to TOTP, and includes only `candidate.status === "verified"`.
 - Updated the contract to assert the actual validator and its TOTP-only filter. This is a test correction; MFA behavior is unchanged.
 - Commit: `5b522d7e`. Re-run Source checks and all other exact-head workflows.
+
+
+## 2026-12-01 — Add executable regression coverage for database backup target guard
+
+- Extracted the Supabase CLI `Target:` diagnostic check from the backup runner into `tools/verify_supabase_dump_target.py`. The backup process now uses the same tested helper after role, schema, and row-data exports.
+- Added six regression cases: exact remote pooler host accepted; local stack rejected; wrong remote host rejected; missing target diagnostic rejected; missing log rejected; invalid URL rejected.
+- Wired the regression suite into TACResQ CI immediately after the PostgreSQL backup manifest test. This validates the guard's behavior without connecting to production or requiring backup credentials.
+- Commits: helper `18adf5e1`; tests `7a7cdabb`; runner refactor `0bbdcc77`; CI wiring `6aa42328`. The workflow remains disabled pending owner-supplied destination configuration.
