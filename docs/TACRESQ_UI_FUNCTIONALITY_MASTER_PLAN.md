@@ -413,3 +413,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Admin Console read surfaces (authentication activity, overview activity, account timelines, lifecycle history, analytics, and the account directory) now display bounded access/connection or refresh guidance rather than raw provider/PostgREST exceptions.
 - Role and account-status mutation failures likewise use generic operator guidance. The compare-and-set conflict case remains distinguishable and refreshes the directory, without echoing the backend exception string.
 - This reduces accidental disclosure of provider/schema internals through privileged UI error surfaces; it does not change backend authorization or mutation behavior. No tests/builds/lint/CI were run.
+
+
+## Section 123 — Activity Log error disclosure
+
+- The investigation feed, account lifecycle history, and all-matching CSV export now use bounded failure messages rather than exposing raw Supabase/PostgREST exception strings.
+- Filter validation and pagination-specific messages remain available; only unexpected backend failure details are suppressed.
+- No Activity Log query scope, export behavior, cap, or audit-source coverage changed. No tests/builds/lint/CI were run.
