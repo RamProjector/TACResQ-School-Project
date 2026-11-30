@@ -3151,3 +3151,14 @@ Release-signature verification was skipped because signing credentials were not 
 - Strengthened the Supabase Auth session inventory reader to enforce newest-first ordering across nullable creation timestamps, deterministic descending UUID tie-breaks, and exact agreement between the final row and the server's keyset cursor.
 - Commits: `907737354dcf7cc76db19afac8a8de7905e07688`, `15756053aea17fde748fb5b8f149eaefa69b6ba4`, `eec4648c1dbe4402bafa26a5c2a6e2b7e8026639`.
 - **Testing intentionally not run**, per request. Runtime compatibility, TypeScript compilation, and hosted RPC behavior remain unverified. No production Supabase or Render state was changed.
+
+
+---
+
+## 2026-11-30 — Admin device-security event export
+
+- Added full CSV export for the global device-security event stream and per-device verification history.
+- Export uses the protected paginated event RPC, a 2,000-row cap, stable count and complete-page checks, cross-page newest-first chronology validation, duplicate-ID rejection, and all-or-nothing file creation.
+- CSV cells are quoted and spreadsheet formula prefixes are neutralized. Account email addresses are intentionally excluded.
+- The UI states that offset pagination is not a transactionally frozen snapshot; same-count concurrent replacements can still evade client-side detection.
+- Changes committed to the existing PR #370. No tests, builds, lint, or CI were run. No production Supabase/Render changes were made.
