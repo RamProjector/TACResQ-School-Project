@@ -67,7 +67,8 @@ export default function AdminDeviceSecurity() {
     }
 
     const dialog = revokeDialogRef.current;
-    if (!dialog) return;
+    if (dialog === null) return;
+    const activeDialog: HTMLElement = dialog;
     const focusableSelector = [
       "button:not([disabled])",
       "textarea:not([disabled])",
@@ -77,9 +78,9 @@ export default function AdminDeviceSecurity() {
       '[tabindex]:not([tabindex="-1"])',
     ].join(",");
     const focusableElements = () => Array.from(
-      dialog.querySelectorAll<HTMLElement>(focusableSelector),
+      activeDialog.querySelectorAll<HTMLElement>(focusableSelector),
     ).filter((element) => !element.hasAttribute("hidden"));
-    (focusableElements()[0] ?? dialog).focus();
+    (focusableElements()[0] ?? activeDialog).focus();
 
     function handleDialogKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -92,15 +93,15 @@ export default function AdminDeviceSecurity() {
       const elements = focusableElements();
       if (elements.length === 0) {
         event.preventDefault();
-        dialog.focus();
+        activeDialog.focus();
         return;
       }
       const first = elements[0];
       const last = elements[elements.length - 1];
-      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      if (event.shiftKey && (document.activeElement === first || !activeDialog.contains(document.activeElement))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      } else if (!event.shiftKey && (document.activeElement === last || !activeDialog.contains(document.activeElement))) {
         event.preventDefault();
         first.focus();
       }
