@@ -36,7 +36,7 @@ $onlyRoles = static function (Request $request, array $roles): void {
         // Record role-gate denials from the trusted Laravel request context.
         // This is best-effort metadata only; the audit sink remains fail-open
         // and this does not cover direct Supabase/PostgREST authorization.
-        app(\\App\\ApiOperationAuditLogger::class)->record(
+        app(\App\ApiOperationAuditLogger::class)->record(
             'laravel_auth',
             'authorization.role_denied',
             'rejected',
