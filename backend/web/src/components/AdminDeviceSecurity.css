@@ -65,3 +65,7 @@
 .admin-device-security__events-pagination{padding-top:8px;color:var(--admin-muted,#667085);font-size:.76rem}
 .admin-device-security__events-pagination>div{display:flex;gap:8px}
 @media(max-width:720px){.admin-device-security__events-heading,.admin-device-security__global-list li,.admin-device-security__events-pagination{align-items:flex-start;flex-direction:column}.admin-device-security__global-meta{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.admin-device-security__events-pagination>div{width:100%}}
+
+.admin-device-security__related{justify-self:start;width:max-content;max-width:100%;border:1px solid var(--admin-border,#d9dee7);background:transparent;color:var(--admin-text,#101828);padding:5px 8px;font-size:.74rem;cursor:pointer}
+.admin-device-security__related:hover{border-color:var(--admin-accent,#667085);background:var(--admin-hover,rgba(16,24,40,.04))}
+.admin-device-security__related:focus-visible{outline:2px solid var(--admin-focus,#667085);outline-offset:2px}
