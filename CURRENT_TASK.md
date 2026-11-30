@@ -2791,3 +2791,11 @@ Release-signature verification was skipped because signing credentials were not 
 - The Security events & alerts panel now returns to the newest page when an operator refreshes from an older page. When already on page one, refresh performs a fresh protected read directly; retry uses the same behavior.
 - Added source-contract coverage for both refresh paths. This prevents a successful refresh from leaving the operator looking at an older offset while newer events remain on page one.
 - No event data, RPC, database, authorization, or production configuration changed. Exact-head CI is pending.
+
+
+## 2026-11-30 — Admin device-history pagination serialization
+
+- Added a synchronous in-flight guard around the Security Center's per-device "load older" history request. This closes the short interval before React commits its loading-state update, preventing rapid repeated activation from launching duplicate requests for the same page.
+- Closing the history view releases the guard and invalidates the prior request generation, so a late response cannot affect a subsequently opened device history.
+- Added source-contract assertions for the guard, request-generation check, and close behavior. Exact-head CI is pending; no local test run is claimed.
+- No event records, RPC definitions, authorization rules, migrations, hosted Supabase settings, or production data were changed.
