@@ -373,3 +373,8 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Corrected the “Export all matches” button tooltip so it displays the configured export cap dynamically instead of showing a literal JSX placeholder.
 - Added a source-contract assertion; not run. No export behavior or backend logic changed.
+
+## Section 117 — Activity Log source inventory contract
+
+- Aligned the source-inventory contract with the twelve Activity Log readers currently represented in the UI. Added explicit expected entries for FCM delivery attempts and incident-chat uploads.
+- Incident-chat deletion telemetry remains a separate Attachment safeguards reader, not an Activity Log source. The assertion was added but not run.
