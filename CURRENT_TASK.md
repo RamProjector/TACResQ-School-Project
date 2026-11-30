@@ -3189,3 +3189,12 @@ The export control wiring was subsequently corrected, and a synchronous in-fligh
 
 
 The Storage trigger is deliberately fail-open: if telemetry persistence fails, the attachment insert continues and a sanitized SQLSTATE warning is emitted. Consequently the event stream is best-effort and cannot be treated as complete without monitoring database warnings. This preserves the emergency chat upload path over telemetry completeness. Commit: `6a20b5d823085fb7a88264ef86738096c2ed6f4a`.
+
+---
+
+## 2026-11-30 — Activity Log Storage upload source
+
+- Added `incident_chat_upload_events` to the protected Admin investigation feed and Activity Log source filter.
+- Source details remain minimized: profile label when linked, bucket, declared size/MIME, timestamp; no object paths or bytes.
+- Upload telemetry is prospective and fail-open. Download/open telemetry and cryptographic byte integrity remain unfinished.
+- Migration staged in PR #370 only; no production changes or tests/builds.
