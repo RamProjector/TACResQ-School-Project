@@ -165,3 +165,39 @@
   .admin-attachment-live__metrics { grid-template-columns: 1fr 1fr; }
   .admin-attachment-live__details { grid-template-columns: 1fr; }
 }
+
+
+.admin-attachment-live__signals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--admin-border, #d9dee7);
+  border-bottom: 1px solid var(--admin-border, #d9dee7);
+}
+
+.admin-attachment-live__signals div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: .78rem;
+}
+
+.admin-attachment-live__signals span {
+  color: var(--admin-muted, #667085);
+}
+
+.admin-attachment-live__signals strong {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .admin-attachment-live__signals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .admin-attachment-live__signals { grid-template-columns: 1fr; }
+}
