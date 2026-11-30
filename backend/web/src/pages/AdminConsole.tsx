@@ -1847,7 +1847,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">BUCKET PRIVACY</p><h3>Private, incident-scoped access</h3>
                   <span className="admin-attachment-state">Live bucket visibility; policy review dated 22 Nov 2026</span>
-                  <p>The live snapshot above reports the bucket public/private flag. The recorded inspection found incident-scoped read policies; the current SQL policy definitions and per-object authorization decisions are not queried by this aggregate reader. Admin role alone does not grant access to participant media.</p>
+                  <p>The live snapshot above reports the bucket public/private flag and checks the two reviewed incident-scoped Storage policies, including their authenticated role and required access predicates. It also counts unexpected permissive client policies and additional buckets. This aggregate does not prove an individual object's authorization decision. Admin role alone does not grant access to participant media.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">UPLOAD POLICY</p><h3>Type and size restrictions</h3>
