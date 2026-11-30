@@ -59,7 +59,7 @@ for marker in (
     "Successful upload events",
     "Storage object deletion events",
     "does not download or hash object bytes",
-    "does not identify the deleted object path",
+    "They do not identify the deleted object path",
 ):
     assert marker in inventory, f"Missing live attachment inventory capability: {marker}"
 
