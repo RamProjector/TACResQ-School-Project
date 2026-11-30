@@ -3050,3 +3050,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Follow-up: the insert client now verifies the returned note and observation timestamp against the submitted values and requires a positive actor profile ID before treating the RPC response as a confirmed save. Commit: `76e0be7a5279b875647f78b62da3bcccb56d68c8`. This remains untested; no production state was changed.
 
 - Follow-up recovery-history hardening: the Admin client now rejects pages that violate the RPC's descending creation-time/ID ordering contract, as well as non-normalized notes/actor labels and pre-2000 timestamps. Commit: `90d9f474c6afd0547f737a2839e11e3ee5db41e5`. No tests/builds were run and no production state changed.
+
+
+## 2026-11-30 — Device-security timeline consistency
+
+- Hardened the Admin device inventory RPC response validator to enforce newest-first registration ordering, deterministic UUID tie-breaks, and the server observation-time boundary.
+- Hardened device-security event history validation to enforce newest-first event ordering with descending event-ID tie-breaks, reject future-dated rows, and enforce the selected device filter.
+- Hardened older-history pagination to reject cross-page overlap/reversal and inconsistent counts rather than silently merging a discontinuous timeline.
+- Commits: `be943ca80efefb25c860c17ef2a810885c344d6f` (typed response validation), `3bc8136460a8acebf59d0f2eaba1b1746a5bcafd` (pagination boundary).
+- **Testing intentionally not run**, per request. TypeScript compilation, RPC compatibility, and browser behavior remain unverified. No production Supabase or Render state was changed.
