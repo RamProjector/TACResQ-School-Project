@@ -27,6 +27,7 @@ const sourceLabels: Record<Exclude<AdminInvestigationSource, "all">, string> = {
   device_security_events: "Device security events",
   api_operation_logs: "Laravel API operations",
   fcm_delivery_attempts: "FCM delivery attempts",
+  incident_chat_upload_events: "Incident-chat uploads",
 };
 
 function formatDate(value: string | null | undefined) {
