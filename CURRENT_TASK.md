@@ -3744,3 +3744,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Browser-test review caught that the new Activity Log correlation assertion navigated away from Security before later revocation checks. The acceptance test now returns to the Security section after confirming the session filter, preserving subsequent device-revocation and stale-inventory checks. Commit: `845d30b1`.
 
 - Exact-head CI's second TOTP contract failure revealed two additional stale assertions in `tools/test_admin_totp_contract.py`: AdminSecurityStatus now calls `parseTotpFactorInventory`, and both security components filter using `candidate.factor_type !== "totp"` rather than the removed inline `.filter(...)` expression. Updated the contracts to assert the actual strict parser and both call sites. Commit: `b1a5c265`.
+
+
+## 2026-12-01 — Repair stale session-inventory cursor contract
+
+- Exact-head Source checks exposed a stale assertion in `tools/test_admin_session_inventory_ui_contract.py`: it expected the session cursor to validate only `session_id`, while the client now correctly validates both `session_id` and `created_at` against the final row.
+- Updated the contract to assert both cursor fields, matching the implemented anti-loop and keyset-pagination validation rather than weakening the client check.
+- Implementation code and the protected read-only RPC were not changed. No production Supabase/Render state was changed.
+- Commit: `66f1c62b8894fd8a26e4e40b66fcd7d81379d8bc`. Re-run exact-head CI; the prior Source checks failure is not considered cleared until the new head passes.
