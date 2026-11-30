@@ -859,6 +859,12 @@ jobs:
           if [ "$config_count" -eq 0 ]; then
             supabase init
           fi
+          # Supabase CLI 3.4.0 creates config.jsonc by default. Convert only
+          # this disposable CI config to TOML so the port override below can
+          # be applied without a second, divergent JSONC parser.
+          if [ -f supabase/config.jsonc ] && [ ! -f supabase/config.toml ]; then
+            supabase config convert --to toml --reason ci-or-deploy
+          fi
           # The default Supabase DB port (54322) can already be occupied on
           # hosted runners. Use a dedicated loopback port for this disposable
           # stack; status -o env will propagate it to the verifier probe.
