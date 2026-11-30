@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Database, RefreshCw, ShieldCheck } from "lucide-react";
 import { getAdminAttachmentInventory, getAdminIncidentChatUploadEventsPage, getAdminIncidentChatDeletionEventsPage, type AdminAttachmentInventory as Inventory, type AdminAttachmentUploadEvent, type AdminAttachmentDeletionEvent } from "@/lib/supabase";
 import "./AdminAttachmentInventory.css";
@@ -55,8 +55,10 @@ export default function AdminAttachmentInventory() {
   const [deletionObservedAt, setDeletionObservedAt] = useState<string | null>(null);
   const [deletionLoading, setDeletionLoading] = useState(true);
   const [deletionError, setDeletionError] = useState<string | null>(null);
+  const refreshRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++refreshRequestRef.current;
     setLoading(true);
     setUploadLoading(true);
     setDeletionLoading(true);
@@ -69,10 +71,11 @@ export default function AdminAttachmentInventory() {
       getAdminIncidentChatUploadEventsPage(10, 0),
       getAdminIncidentChatDeletionEventsPage(10, 0),
     ]);
+    if (requestId !== refreshRequestRef.current) return;
     if (inventoryResult.status === "fulfilled") {
       setInventory(inventoryResult.value);
     } else {
-      setError(inventoryResult.reason instanceof Error ? inventoryResult.reason.message : "Live attachment inventory could not be loaded.");
+      // Keep provider/PostgREST exception details out of the Admin interface.
     }
     if (uploadResult.status === "fulfilled") {
       setUploadEvents(uploadResult.value.events);
@@ -82,7 +85,7 @@ export default function AdminAttachmentInventory() {
       setUploadEvents([]);
       setUploadTotal(0);
       setUploadObservedAt(null);
-      setUploadError(uploadResult.reason instanceof Error ? uploadResult.reason.message : "Trusted upload telemetry could not be loaded.");
+      setUploadError("Trusted upload telemetry could not be loaded. Check Admin access and retry.");
     }
     if (deletionResult.status === "fulfilled") {
       setDeletionEvents(deletionResult.value.events);
@@ -92,7 +95,7 @@ export default function AdminAttachmentInventory() {
       setDeletionEvents([]);
       setDeletionTotal(0);
       setDeletionObservedAt(null);
-      setDeletionError(deletionResult.reason instanceof Error ? deletionResult.reason.message : "Trusted deletion telemetry could not be loaded.");
+      setDeletionError("Trusted deletion telemetry could not be loaded. Check Admin access and retry.");
     }
     setLoading(false);
     setUploadLoading(false);
@@ -101,6 +104,7 @@ export default function AdminAttachmentInventory() {
 
   useEffect(() => {
     void refresh();
+    return () => { refreshRequestRef.current += 1; };
   }, [refresh]);
 
   const bucket = inventory?.bucket;
