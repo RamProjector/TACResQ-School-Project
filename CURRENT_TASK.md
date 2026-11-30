@@ -2807,3 +2807,11 @@ Release-signature verification was skipped because signing credentials were not 
 - Device selection now releases the prior pagination lock while incrementing the history request generation. The old response remains invalidated and the newly selected device can load older events normally.
 - Added a regression source-contract assertion for lock reset ordering on device switch. Automated validation is pending on the current branch head.
 - No database/event state, RPC, authorization rule, or hosted environment changed.
+
+
+## 2026-11-30 — Admin Auth session inventory error privacy
+
+- The read-only Auth session inventory previously rendered arbitrary exception messages from Supabase Auth/PostgREST directly in the Admin account details view. Provider errors can expose internal schema, policy, or service details and are not suitable user-facing diagnostics.
+- Replaced raw exception rendering with a stable, actionable access/connection/retry message. Request-generation handling remains unchanged, and the UI still distinguishes an error from a verified empty result.
+- Added a source-contract assertion that the safe message is present and raw exception-message rendering is absent.
+- This is UI error-surface hardening only; no RPC, migration, session validity semantics, or production configuration changed. Exact-head CI is pending.
