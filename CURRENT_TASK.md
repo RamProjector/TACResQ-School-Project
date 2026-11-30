@@ -3100,3 +3100,10 @@ Release-signature verification was skipped because signing credentials were not 
 - This detects common offset-page shifts but does not claim snapshot isolation under concurrent writes.
 - Commit: `aa344b8993ac776fb10320d8db5573ff37bdc3f3`.
 - **Testing intentionally not run**, per request.
+
+
+## 2026-11-30 — Recovery evidence actor validation
+
+- The recovery evidence reader now validates `actor_profile_id` as null or a positive safe integer and requires a nonempty, trimmed, bounded, control-free actor label.
+- Commit: `de85046365cd975847691989d02e1cced64cf224`.
+- **Testing intentionally not run**, per request.
