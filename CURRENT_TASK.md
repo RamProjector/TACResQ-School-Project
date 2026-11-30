@@ -3247,3 +3247,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added a no-progress guard to per-account activity pagination. If both independent actor/target pages return zero rows while stale source totals still suggest more history, the UI now stops offering the older-events action and explains that the operator should refresh the timeline.
 - Non-empty pages continue advancing their own independent offsets, even when the other source has no rows. This avoids prematurely stopping one source while the other still has results.
 - This handles concurrent source changes without pretending offset pagination is a frozen snapshot. No tests, builds, lint, or CI were run, as requested.
+
+## 2026-12-01 — Account lifecycle history pagination correctness
+
+- Separated the lifecycle history source offset from the number of unique event rows displayed. The next offset now advances by the number of rows actually returned, so deduplicating overlapping pages cannot cause the same offset to be requested repeatedly.
+- Added a no-progress stop when the source returns an empty page while its total still reports older records, including the initial page. The UI now asks the operator to refresh instead of exposing a non-working pagination control.
+- The displayed unique-event count remains distinct from the source offset and total. Concurrent writes can still shift offset pages; no frozen snapshot is claimed.
+- No tests, builds, lint, or CI were run, as requested.
