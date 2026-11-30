@@ -110,3 +110,11 @@ A read-only query of the TACResQ Render web-service application logs for 2026-11
 ### Audit-sink configuration visibility implementation — 2026-11-30
 
 The Laravel audit writer now emits a single sanitized warning per PHP process/worker when the Supabase URL or server-only key is absent. The warning contains boolean configuration-presence fields only. The `tacru:dependency-health` command also reports audit-sink configuration presence and, only when explicitly invoked with `--live`, performs a bounded read-only GET of `api_operation_logs?select=id&limit=0` using the server-key header helper. A successful result establishes table reachability and SELECT permission only; it does not establish INSERT permission, successful writes, or live event capture. No synthetic row was inserted and no production setting was changed. A separately approved controlled write test would be required to prove INSERT delivery end-to-end.
+
+### Local Laravel actor identity — implementation on PR #370
+
+The Laravel/Sanctum audit writer now records the authenticated local TACResQ `users.id` in a separate `actor_local_user_id` column. A branch migration adds the nullable bigint column and a descending actor/time index. Feature and SQL contract tests cover this field for authenticated logout, logout-all, and password-change events; public login and registration events remain without an authenticated actor.
+
+This is intentionally separate from `actor_auth_user_id` (Supabase Auth UUID) and `auth_session_id` (verified Supabase Auth session UUID). A local Sanctum personal-access-token row ID is not an Auth session ID. The change therefore improves attribution for Laravel-originated events without inventing Supabase identity/session correlations.
+
+**Boundary:** the new migration is branch-only and is not applied to hosted Supabase. It does not add browser-side Supabase actor attribution or capture PostgREST permission-denial events. Those still require a supported trusted server-side ingestion/correlation path.
