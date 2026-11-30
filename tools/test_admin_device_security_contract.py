@@ -375,3 +375,13 @@ assert 'return () => window.clearTimeout(timeoutId);' in client
 assert '}, [searchInput]);' in client
 assert 'value={searchInput} onChange={(event) => setSearchInput(event.target.value)}' in client
 assert 'aria-label="Search registered devices and accounts"' in client
+
+
+# Refreshing the global event feed must return to the newest page instead of
+# leaving the operator on an older offset after new events have arrived.
+assert "function refreshLatestSecurityEvents()" in client
+latest_refresh = client.split("function refreshLatestSecurityEvents()", 1)[1].split("\n  }", 1)[0]
+assert "if (securityEventsOffset === 0)" in latest_refresh
+assert "void refreshSecurityEvents();" in latest_refresh
+assert "setSecurityEventsOffset(0);" in latest_refresh
+assert "onClick={refreshLatestSecurityEvents}" in client
