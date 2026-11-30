@@ -441,3 +441,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The Admin device revocation reader validates the RPC's already-revoked and newly-revoked response shapes separately. A prior revocation must report zero newly revoked device-session bindings and no new timestamp; a new revocation must include a valid server timestamp. Both must explicitly confirm that Supabase Auth sessions were not terminated.
 - The UI reports whether the device was already revoked or newly revoked and, for a new action, the exact number of device-registry session bindings revoked. It does not describe those registry bindings as Supabase Auth sessions.
 - The SQL inventory order (registration timestamp descending, device UUID ascending) already matched the frontend comparator; the comparator's ordering contract is now documented. No tests/builds/lint/CI were run.
+
+
+## Section 127 — Admin login MFA error disclosure
+
+- The login-time TOTP gate maps known Supabase MFA verification error codes to bounded, actionable messages and does not echo arbitrary provider exception text into the administrator login page.
+- The gate retains its local assurance-verification failure message; factor enrollment/cancellation and sign-out flows are unchanged. No tests/builds/lint/CI were run.
