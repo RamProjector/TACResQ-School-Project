@@ -347,6 +347,7 @@ for token in (
     'No device-security events were returned by the integrated source.',
     'Security events could not be loaded.',
     'admin-device-security__severity--critical',
+    'event.trace_id ? "Request trace · " + event.trace_id : "Request trace unavailable"',
 ):
     assert token in client or token in styles, f"missing global Admin security-event UI contract: {token}"
 for token in (
