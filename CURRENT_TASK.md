@@ -3701,3 +3701,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added a CI `bash -n` syntax check for `tools/backup_supabase_postgres.sh` alongside the new remote-target guard regression suite. Commit: `fb1c8d9c`.
 
 - Follow-up read-only log query for SQLSTATE `42501` and messages containing `permission denied`, `row-level security`, or `not authorized` also returned zero records in the available 24-hour window. This does not establish that no denials occurred because the unified stream exposed only PostgreSQL and PgBouncer sources. Recorded in `docs/security/trusted-denied-action-evidence-review.md`.
+
+- Expanded the real-browser acceptance test beyond checking that correlation buttons render: it now downloads selected-device history and verifies the CSV contains the Auth-session column/value, then activates the global alert's session action and verifies Activity Log opens with the exact session UUID as its search query. Commit: `c9df16e1`.
