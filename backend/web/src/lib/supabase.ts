@@ -184,6 +184,7 @@ type TacruDatabase = {
       api_admin_record_recovery_evidence: { Args: { p_evidence_type: AdminRecoveryEvidenceType; p_provider: AdminRecoveryEvidenceProvider; p_evidence_reference: string; p_artifact_sha256: string | null; p_observed_at: string; p_note: string }; Returns: Record<string, unknown> };
       api_admin_list_recovery_evidence: { Args: { p_limit: number; p_offset: number; p_provider: string }; Returns: AdminRecoveryEvidencePage };
       api_admin_list_incident_chat_upload_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentUploadEventsPage };
+      api_admin_incident_chat_attachment_inventory: { Args: Record<string, never>; Returns: AdminAttachmentInventory };
       api_admin_list_incident_chat_deletion_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentDeletionEventsPage };
       api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
       api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
@@ -631,6 +632,9 @@ export async function getAdminAttachmentInventory(): Promise<AdminAttachmentInve
     || !isRecord(data.objects) || !isRecord(data.messages) || !isRecord(data.reservations)) {
     throw new Error("The live attachment inventory returned an invalid response.");
   }
+  const objects = data.objects as Record<string, unknown>;
+  const messages = data.messages as Record<string, unknown>;
+  const reservations = data.reservations as Record<string, unknown>;
   const countFields = [
     "object_count", "referenced_object_count", "unreferenced_object_count",
     "pending_unfinalized_object_count", "unreserved_orphan_object_count",
@@ -643,11 +647,11 @@ export async function getAdminAttachmentInventory(): Promise<AdminAttachmentInve
     "active_reservation_without_object_count", "expired_reservation_without_object_count",
     "consumed_reservation_without_message_count",
   ];
-  if (!countFields.every((field) => Number.isSafeInteger(data.objects[field]) && (data.objects[field] as number) >= 0)
-    || !reservationCountFields.every((field) => Number.isSafeInteger(data.reservations[field]) && (data.reservations[field] as number) >= 0)
+  if (!countFields.every((field) => Number.isSafeInteger(objects[field]) && (objects[field] as number) >= 0)
+    || !reservationCountFields.every((field) => Number.isSafeInteger(reservations[field]) && (reservations[field] as number) >= 0)
     || !Number.isSafeInteger(data.messages.messages_with_missing_object_count)
     || (data.messages.messages_with_missing_object_count as number) < 0
-    || !["unreserved_orphan_bytes", "total_metadata_bytes"].every((field) => typeof data.objects[field] === "string" && /^\d+$/.test(data.objects[field] as string))
+    || !["unreserved_orphan_bytes", "total_metadata_bytes"].every((field) => typeof objects[field] === "string" && /^\d+$/.test(objects[field] as string))
     || typeof data.reservations.active_reserved_declared_bytes !== "string"
     || !/^\d+$/.test(data.reservations.active_reserved_declared_bytes)
     || (data.objects.oldest_object_created_at !== null && !isDeviceSecurityTimestamp(data.objects.oldest_object_created_at))
