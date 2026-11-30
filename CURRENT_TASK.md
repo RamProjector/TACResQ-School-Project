@@ -3676,3 +3676,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Follow-up inspection found that the global Security Center event stream exposed **Find session activity**, but the selected-device verification-history timeline still showed only trace and device links. This left a partial correlation experience even though the protected reader now returned the session ID.
 - Added the Auth-session link to per-device history rows, expanded the browser fixture with a synthetic session-revocation event, and asserted the session action appears in both global and selected-device views.
 - Commits: `73f849ef` (UI), `39edbde0` (browser acceptance), `356a6f56` (source contract). No production changes.
+
+
+## 2026-12-01 — Align TOTP source contract with validated provider inventory
+
+- Exact-head CI found a stale assertion expecting the old inline expression `factor.status === "verified"`. The current Admin MFA gate uses a dedicated `parseVerifiedTotpFactors` validator that rejects malformed/duplicate factors, filters to TOTP, and includes only `candidate.status === "verified"`.
+- Updated the contract to assert the actual validator and its TOTP-only filter. This is a test correction; MFA behavior is unchanged.
+- Commit: `5b522d7e`. Re-run Source checks and all other exact-head workflows.
