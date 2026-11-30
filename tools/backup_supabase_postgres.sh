@@ -29,7 +29,10 @@ command -v age >/dev/null 2>&1 || fail "age encryption utility is not installed.
 command -v aws >/dev/null 2>&1 || fail "AWS CLI is not installed."
 command -v python3 >/dev/null 2>&1 || fail "Python 3 is not installed."
 command -v tar >/dev/null 2>&1 || fail "tar is not installed."
+command -v docker >/dev/null 2>&1 || fail "Docker is required by Supabase CLI db dump but is not installed."
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is not installed."
+
+docker info >"$LOG_DIR/docker.log" 2>&1 || fail "Docker daemon is unavailable; Supabase CLI database export requires Docker."
 
 cli_version="$(supabase --version 2>/dev/null || true)"
 [[ "$cli_version" == *"$EXPECTED_SUPABASE_CLI"* ]] || fail "Expected Supabase CLI $EXPECTED_SUPABASE_CLI; got an unexpected CLI version."
