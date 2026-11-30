@@ -13,6 +13,8 @@ Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Su
     $supabaseUrl = rtrim((string) config('tacru.supabase_url', ''), '/');
     $publishableKey = (string) config('tacru.supabase_publishable_key', '');
     $supabaseServer = $configured('tacru.supabase_secret_key');
+    $serverSecret = (string) config('tacru.supabase_secret_key', '');
+    $auditSinkConfigured = $supabaseServer && $configured('tacru.supabase_url');
     $fcmConfigured = $supabaseServer && $configured('tacru.fcm_project_id');
 
     $routingEnabled = (bool) config('tacru.route_preview_enabled', false);
@@ -51,6 +53,10 @@ Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Su
         'status' => $supabaseBase ? 'configuration_present' : 'not_configured',
         'scope' => 'url_and_publishable_key_presence_only',
     ];
+    $auditSinkStatus = [
+        'status' => $auditSinkConfigured ? 'configuration_present' : 'not_configured',
+        'scope' => 'url_and_server_key_presence_only; no connectivity or insert verification',
+    ];
 
     if ($live && $supabaseBase) {
         $authStatus = $probe(
@@ -75,6 +81,18 @@ Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Su
         $rpcStatus['scope'] = 'data_free_database_health_rpc';
     }
 
+    if ($live && $auditSinkConfigured) {
+        $auditSinkStatus = $probe(
+            static fn () => Http::acceptJson()
+                ->withHeaders(\\App\\SupabaseServerHeaders::forSecretKey($serverSecret))
+                ->connectTimeout(2)
+                ->timeout(5)
+                ->get($supabaseUrl.'/rest/v1/api_operation_logs?select=id&limit=0'),
+            static fn ($response): bool => $response->successful(),
+        );
+        $auditSinkStatus['scope'] = 'read_only_table_reachability_and_select_permission_only; insert delivery not verified';
+    }
+
     $report = [
         'mode' => $live ? 'live_read_only' : 'configuration_only',
         'network_requests' => $live && $supabaseBase,
@@ -84,6 +102,7 @@ Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Su
             'app' => ['status' => 'healthy', 'scope' => 'artisan_booted'],
             'supabase_auth' => $authStatus,
             'supabase_rpc' => $rpcStatus,
+            'api_operation_audit_sink' => $auditSinkStatus,
             'fcm' => [
                 'status' => $fcmConfigured ? 'configuration_present' : 'not_configured',
                 'scope' => 'server_key_and_project_id_presence_only',
