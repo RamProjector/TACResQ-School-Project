@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\ApiOperationAuditLogger;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -81,6 +82,37 @@ class ApiOperationAuditLoggerTest extends TestCase
         app(ApiOperationAuditLogger::class)->record('supabase', 'rpc.api_me', 'success', 200, 1);
 
         Http::assertNothingSent();
+    }
+
+    public function test_missing_audit_configuration_emits_one_sanitized_diagnostic_and_remains_fail_open(): void
+    {
+        // The logger intentionally emits this diagnostic once per worker.
+        // Reset the process-local guard so this test is deterministic.
+        $warningGuard = new \\ReflectionProperty(ApiOperationAuditLogger::class, 'missingConfigurationWarningLogged');
+        $warningGuard->setValue(null, false);
+
+        Log::spy();
+        config([
+            'tacru.supabase_url' => 'https://tacresq-audit.example.test',
+            'tacru.supabase_secret_key' => '',
+        ]);
+        Http::preventStrayRequests();
+
+        try {
+            $logger = app(ApiOperationAuditLogger::class);
+            $logger->record('supabase', 'rpc.api_me', 'success', 200, 1);
+            $logger->record('supabase', 'rpc.api_units', 'success', 200, 2);
+
+            Log::shouldHaveReceived('warning')
+                ->once()
+                ->with('TACResQ API operation audit sink is not configured', [
+                    'supabase_url_configured' => true,
+                    'server_key_configured' => false,
+                ]);
+            Http::assertNothingSent();
+        } finally {
+            $warningGuard->setValue(null, false);
+        }
     }
 
     public function test_audit_sink_failure_does_not_throw_or_expose_provider_response(): void
