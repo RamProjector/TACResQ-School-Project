@@ -88,6 +88,13 @@ assert "api_admin_list_users_page_internal" in privacy_migration
 assert "'phone'" not in privacy_migration and "p.phone" not in privacy_migration
 assert "api_admin_list_users_page(" not in privacy_migration, "Keep the public TOTP/AAL2 wrapper intact."
 assert "revoke all on function public.api_admin_list_users_page_internal" in privacy_migration
+email_masking_migration = (ROOT / "supabase/migrations/20261201030000_admin_directory_email_masking.sql").read_text().lower()
+assert "left(page.email, 1) || '***@***'" in email_masking_migration
+assert "'email', case" in email_masking_migration
+assert "strpos(lower(coalesce(p.email, '')), normalized_query)" in email_masking_migration, "Keep email search server-side without returning the raw address."
+assert "'email', page.email" not in email_masking_migration
+assert "api_admin_list_users_page(" not in email_masking_migration, "Preserve the public MFA/TOTP wrapper."
+assert "revoke all on function public.api_admin_list_users_page_internal" in email_masking_migration
 
 # Mobile Admin navigation must remain reachable instead of disappearing with the desktop sidebar.
 admin_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
