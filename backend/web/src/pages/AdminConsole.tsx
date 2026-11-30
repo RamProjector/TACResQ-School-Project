@@ -1677,7 +1677,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </section>
             <AdminSecurityStatus />
             <AdminPasskeys />
-            <AdminDeviceSecurity />
+            <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
             <section className="admin-panel admin-security-events" aria-labelledby="admin-security-events-title" aria-busy={authenticationEventsLoading}>
               <div className="admin-panel__heading">
                 <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">AUTHENTICATION ACTIVITY</p><h2 id="admin-security-events-title"><History size={19} /> Recent authentication and device-security events</h2></div><AdminHelpTip label="About authentication events" message="This is a five-event preview from the protected investigation feed. Supabase Auth events appear only when Auth audit-log database persistence is enabled; external provider logs are not read here. The trusted device-verifier writer exists in this branch but is not deployed in the connected project. Device events appear only after the coordinated verifier deployment. This is not a complete sign-in or session history." /></div>
