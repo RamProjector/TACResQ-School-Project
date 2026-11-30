@@ -522,3 +522,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Forward migration `20261201040000_device_history_event_ids.sql` adds the immutable `device_security_events.id` to the owner-only device-history RPC projection. It preserves the current-session and ownership checks, bounded limit/offset validation, newest-first ordering, SECURITY DEFINER fixed search path, and authenticated-only execution grant.
 - The Android event model requires the returned event ID. Its history pager now rejects non-positive or duplicate IDs and validates the complete `created_at DESC, event_id DESC` order across all loaded pages, including events sharing the same timestamp.
 - The migration is staged in PR #370 and must be applied before distributing a client that requires the field. No hosted schema/data or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## Section 139 — Serialize Android self-service device mutations
+
+- The My Devices panel acquires a synchronous in-flight guard before starting single-device revocation or lost-device recovery. Rapid repeated taps cannot start overlapping privileged RPCs during Compose's asynchronous state update window.
+- Both paths release the guard and clear busy state in `finally`, including cancellation/error exits. Existing server-side ownership checks, five-minute recent-authentication requirements, reason validation, and explicit semantics that Supabase Auth sessions are not terminated remain unchanged.
+- No hosted state or emergency workflow changed. No tests/builds/lint/CI were run.
