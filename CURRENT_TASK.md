@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve a verified backup authenticator after assurance-read failure
+
+- Fixed the Admin MFA backup-enrollment flow so a successful `challengeAndVerify` immediately clears the pending-enrollment cleanup marker and removes the enrollment secret from component state before the follow-up assurance-level read.
+- Previously, if that later read failed (or the component unmounted during it), teardown cleanup could treat an already-verified factor as pending and attempt to unenroll it. The verified factor now survives that failure path; the next explicit status refresh remains authoritative.
+- The flow still requires TOTP verification and AAL2. No factor is removed by this correction, and no Supabase Auth setting or hosted project state changed.
+- No tests/builds/lint/CI were run, as requested.
+
+---
+
 ## 2026-11-27 — Advisory full local Supabase migration replay added
 
 - Added job local-supabase-migration-compatibility to the existing .github/workflows/ci.yml rather than a new workflow file, so the PR can execute it immediately without waiting for the workflow definition to reach main.
