@@ -76,6 +76,13 @@ BEGIN
   );
 
   RETURN NEW;
+EXCEPTION
+  WHEN OTHERS THEN
+    -- Telemetry must not turn a successful emergency attachment upload into
+    -- an outage. The missing event is surfaced only through database logs and
+    -- must not be misrepresented as a complete telemetry stream.
+    RAISE WARNING 'TACResQ incident-chat upload telemetry write failed (SQLSTATE %)', SQLSTATE;
+    RETURN NEW;
 END;
 $function$;
 
