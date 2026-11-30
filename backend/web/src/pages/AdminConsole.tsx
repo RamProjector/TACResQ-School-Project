@@ -685,6 +685,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [accountActivityEvents, setAccountActivityEvents] = useState<AdminInvestigationEvent[]>([]);
   const [accountActivityLoading, setAccountActivityLoading] = useState(false);
   const [accountActivityError, setAccountActivityError] = useState<string | null>(null);
+  const [accountActivityLoadingMore, setAccountActivityLoadingMore] = useState(false);
+  const [accountActivityHasMore, setAccountActivityHasMore] = useState(false);
+  const accountActivityOffsets = useRef({ actor: 0, target: 0 });
   const accountActivityRequestVersion = useRef(0);
   const [nextRole, setNextRole] = useState<AdminManagedRole>("requester");
   const [reason, setReason] = useState("");
@@ -778,6 +781,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setAccountActivityEvents([]);
     setAccountActivityError(null);
     setAccountActivityLoading(true);
+    setAccountActivityLoadingMore(false);
+    setAccountActivityHasMore(false);
+    accountActivityOffsets.current = { actor: 0, target: 0 };
     try {
       // The existing investigation RPC requires Admin TOTP/AAL2. Query both
       // actor and target dimensions so the timeline includes events performed
@@ -790,6 +796,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         getAdminInvestigationEventsPage(10, 0, "", "all", "all", null, null, null, user.id, null),
       ]);
       if (requestId !== accountActivityRequestVersion.current) return;
+      accountActivityOffsets.current = { actor: asActor.events.length, target: asTarget.events.length };
+      setAccountActivityHasMore(asActor.total_count > asActor.events.length || asTarget.total_count > asTarget.events.length);
       const uniqueEvents = new Map<string, AdminInvestigationEvent>();
       for (const event of [...asActor.events, ...asTarget.events]) {
         uniqueEvents.set(event.event_id, event);
@@ -808,6 +816,32 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }
 
+  async function loadMoreAccountActivity(userId: number) {
+    if (accountActivityLoadingMore || !accountActivityHasMore || accountActivityAccountId !== userId) return;
+    const requestId = ++accountActivityRequestVersion.current;
+    const { actor, target } = accountActivityOffsets.current;
+    setAccountActivityLoadingMore(true);
+    setAccountActivityError(null);
+    try {
+      const [asActor, asTarget] = await Promise.all([
+        getAdminInvestigationEventsPage(10, actor, "", "all", "all", null, null, userId, null, null),
+        getAdminInvestigationEventsPage(10, target, "", "all", "all", null, null, null, userId, null),
+      ]);
+      if (requestId !== accountActivityRequestVersion.current) return;
+      accountActivityOffsets.current = { actor: actor + asActor.events.length, target: target + asTarget.events.length };
+      setAccountActivityHasMore(asActor.total_count > accountActivityOffsets.current.actor || asTarget.total_count > accountActivityOffsets.current.target);
+      setAccountActivityEvents((current) => {
+        const merged = new Map(current.map((event) => [event.event_id, event]));
+        for (const event of [...asActor.events, ...asTarget.events]) merged.set(event.event_id, event);
+        return [...merged.values()].sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at));
+      });
+    } catch (cause) {
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityError(cause instanceof Error ? cause.message : "Older account activity could not be loaded.");
+    } finally {
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityLoadingMore(false);
+    }
+  }
+
   function toggleAccountActivity(user: AdminUser) {
     if (accountActivityAccountId === user.id) {
       accountActivityRequestVersion.current += 1;
@@ -815,6 +849,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setAccountActivityEvents([]);
       setAccountActivityError(null);
       setAccountActivityLoading(false);
+      setAccountActivityLoadingMore(false);
+      setAccountActivityHasMore(false);
+      accountActivityOffsets.current = { actor: 0, target: 0 };
       return;
     }
     void loadAccountActivity(user);
@@ -827,6 +864,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setAccountActivityEvents([]);
     setAccountActivityError(null);
     setAccountActivityLoading(false);
+    setAccountActivityLoadingMore(false);
+    setAccountActivityHasMore(false);
+    accountActivityOffsets.current = { actor: 0, target: 0 };
   }, [expandedAccountId, accountActivityAccountId]);
 
   async function loadMoreLifecycleHistory() {
@@ -1474,7 +1514,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                       <p>No matching events were returned for this profile.</p>
                                     ) : (
                                       <>
-                                        <p>Up to 10 recent events where this profile was the actor or target.</p>
+                                        <p>{accountActivityEvents.length.toLocaleString()} events loaded from the connected investigation sources. This is not a complete account history.</p>
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
@@ -1483,6 +1523,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                             </li>
                                           ))}
                                         </ul>
+                                        {accountActivityHasMore && (
+                                          <button className="admin-account-details" type="button" onClick={() => { void loadMoreAccountActivity(user.id); }} disabled={accountActivityLoadingMore}>
+                                            {accountActivityLoadingMore ? "Loading older events…" : "Load older events"}
+                                          </button>
+                                        )}
                                       </>
                                     )}
                                   </div>
