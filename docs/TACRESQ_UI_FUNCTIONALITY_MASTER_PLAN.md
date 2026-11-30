@@ -291,3 +291,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Corrected the Activity Log coverage disclosure to distinguish repository code paths from deployed, end-to-end enforcement. The repository contains device-verifier, Play Integrity, and owner/Admin revocation code paths, but this does not establish hosted deployment, Android Keystore enrollment, physical-device execution, or complete client enforcement.
 - The disclosure now states that registry revocation alone does not terminate Supabase Auth sessions or guarantee rejection of an already-issued token.
 - Device-security event rows remain evidence that an event was recorded, not proof that a device was blocked or that all access paths enforce device binding.
+
+
+## Section 105 — User Management activity history navigation
+
+- Account suspension/reactivation history now has bounded “Load older events” pagination, using the existing protected lifecycle reader and total count. Duplicate IDs are suppressed when appending. Offset pagination is not a frozen snapshot, so concurrent lifecycle writes can shift later pages.
+- Expanded account details now support refresh and pagination for the protected investigation timeline. The reader queries actor and target dimensions independently, merges events by event ID, sorts newest-first, and retains all unique candidates fetched from both pages before advancing offsets. This avoids silently discarding already-fetched rows between pages.
+- The timeline remains limited to currently integrated investigation sources and is explicitly not a complete account history. It does not add client-authored audit claims or widen source permissions.
+- No production changes. No tests/builds/lint/CI were run, as requested.
