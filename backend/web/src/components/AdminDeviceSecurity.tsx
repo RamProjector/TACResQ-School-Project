@@ -53,6 +53,62 @@ export default function AdminDeviceSecurity() {
   const historyMoreRequestRef = useRef(false);
   const revokeRequestInFlightRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
+  const revokeDialogRef = useRef<HTMLElement | null>(null);
+  const revokeTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  // Keep keyboard focus inside the privileged confirmation dialog and return
+  // focus to the initiating control when it closes. Escape never dismisses an
+  // in-flight revocation request.
+  useEffect(() => {
+    if (!selected) {
+      revokeTriggerRef.current?.focus();
+      revokeTriggerRef.current = null;
+      return;
+    }
+
+    const dialog = revokeDialogRef.current;
+    if (!dialog) return;
+    const focusableSelector = [
+      "button:not([disabled])",
+      "textarea:not([disabled])",
+      "input:not([disabled])",
+      "select:not([disabled])",
+      "a[href]",
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(",");
+    const focusableElements = () => Array.from(
+      dialog.querySelectorAll<HTMLElement>(focusableSelector),
+    ).filter((element) => !element.hasAttribute("hidden"));
+    (focusableElements()[0] ?? dialog).focus();
+
+    function handleDialogKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!revokeRequestInFlightRef.current) setSelected(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const elements = focusableElements();
+      if (elements.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleDialogKeyDown);
+    return () => document.removeEventListener("keydown", handleDialogKeyDown);
+  }, [selected]);
 
   const refresh = useCallback(async () => {
     const requestId = ++inventoryRequestRef.current;
@@ -309,7 +365,7 @@ export default function AdminDeviceSecurity() {
               <div className="admin-device-security__device-actions">
                 <button type="button" onClick={() => { void showHistory(device); }}>Verification history</button>
                 {device.trust_status !== "revoked" && (
-                  <button className="admin-device-security__revoke" type="button" onClick={() => { setSelected(device); setReason(""); }}>
+                  <button className="admin-device-security__revoke" type="button" onClick={(event) => { revokeTriggerRef.current = event.currentTarget; setSelected(device); setReason(""); }}>
                     Revoke device registration
                   </button>
                 )}
@@ -357,11 +413,11 @@ export default function AdminDeviceSecurity() {
 
       {selected && (
         <div className="admin-device-security__dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setSelected(null); }}>
-          <section className="admin-device-security__dialog" role="dialog" aria-modal="true" aria-labelledby="admin-device-revoke-title">
+          <section ref={revokeDialogRef} className="admin-device-security__dialog" role="dialog" aria-modal="true" aria-labelledby="admin-device-revoke-title" aria-describedby="admin-device-revoke-description" tabIndex={-1}>
             <button className="admin-device-security__close" type="button" aria-label="Close" onClick={() => setSelected(null)} disabled={!!busyId}><X size={18} /></button>
             <p className="admin-eyebrow">CONFIRM DEVICE ACTION</p>
             <h3 id="admin-device-revoke-title">Revoke {selected.device_name}?</h3>
-            <p>This marks the device registration and its associated registry bindings as revoked. It does not sign out or terminate the account’s Supabase Auth sessions.</p>
+            <p id="admin-device-revoke-description">This marks the device registration and its associated registry bindings as revoked. It does not sign out or terminate the account’s Supabase Auth sessions.</p>
             <label htmlFor="admin-device-revoke-reason">Reason (10–500 characters)</label>
             <textarea id="admin-device-revoke-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={4} />
             <div className="admin-device-security__dialog-actions">
