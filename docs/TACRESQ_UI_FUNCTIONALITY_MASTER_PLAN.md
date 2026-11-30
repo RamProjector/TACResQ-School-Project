@@ -529,3 +529,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The My Devices panel acquires a synchronous in-flight guard before starting single-device revocation or lost-device recovery. Rapid repeated taps cannot start overlapping privileged RPCs during Compose's asynchronous state update window.
 - Both paths release the guard and clear busy state in `finally`, including cancellation/error exits. Existing server-side ownership checks, five-minute recent-authentication requirements, reason validation, and explicit semantics that Supabase Auth sessions are not terminated remain unchanged.
 - No hosted state or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## Section 140 — Preserve verified TOTP during WebAuthn factor removal
+
+- Admin passkey removal validates the complete MFA factor-list envelope before and after the fresh TOTP challenge. It confirms both the selected WebAuthn factor and the exact verified TOTP factor used for the challenge remain enrolled before requesting WebAuthn unenrollment.
+- Concurrent factor-list changes stop the operation and require a refresh; the flow no longer proceeds solely because the passkey still exists when the required TOTP factor may have been removed in another session. Existing fresh six-digit TOTP proof, WebAuthn-only target, and one-time-code clearing remain.
+- Supabase factor-list reads and unenrollment are separate provider calls, so this is a defensive race check, not an atomic provider transaction. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
