@@ -3006,3 +3006,6 @@ Release-signature verification was skipped because signing credentials were not 
 - Updated `docs/admin-portal-operator-guide.md` with the export boundaries and operator guidance.
 - Commits: `307494418d2b381591c236ef7b6323940a73713f` (filtered all-matches export) and `9ba459eb9384183d10bbf9d97316cd7637fdd51e` (operator guide).
 - **Testing intentionally not run**, per user request. Frontend compilation, RPC page behavior, and browser download remain unverified. No production Supabase or Render state was changed.
+
+
+- Follow-up refinement: renamed the shared CSV output to a neutral `tacresq-activity-log-YYYY-MM-DD.csv` filename so both page-only and all-matches exports are accurately named. Commit: `071bfb544ad9fdff993d510c99459247b6f42f29`.
