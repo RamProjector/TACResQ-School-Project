@@ -1,3 +1,12 @@
+## 2026-12-01 — Validate passkey inventory responses before enabling actions
+
+- Added runtime validation for WebAuthn factor inventory returned by Supabase Auth before it is displayed or made actionable.
+- The reader now requires an array response, valid UUID factor IDs, unique IDs, supported verified/unverified states, parseable creation/update/challenge timestamps, and valid optional friendly names.
+- Malformed or ambiguous passkey inventory fails closed into the existing bounded load-error state rather than presenting potentially stale or malformed factor controls.
+- This complements the before/after inventory re-reads in the removal flow. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Revalidate WebAuthn factor identity around removal challenge
 
 - Hardened passkey removal to re-read Supabase Auth factor inventory before the fresh TOTP challenge and again after it succeeds.
