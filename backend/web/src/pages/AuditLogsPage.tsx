@@ -345,7 +345,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
 
       <details className="audit-page__coverage-details">
         <summary>Audit coverage and limitations</summary>
-        <div className="audit-page__coverage"><strong>Coverage boundaries</strong><span>Ten source readers are queried; this describes feed integration, not proof that every source writer or provider setting is active. A zero-row result means no matching records were returned, not that no activity occurred. Supabase Auth capture is conditional on optional Postgres storage being enabled. Denied privileged RPC attempts, direct-client API/Storage activity, and FCM delivery attempts are not included. Device-security rows are read when present. The branch includes trusted device-verifier, Play Integrity, and owner/Admin revocation writers; hosted deployment, physical-device execution, and full client-path coverage remain unverified.</span></div>
+        <div className="audit-page__coverage"><strong>Coverage boundaries</strong><span>Eleven source readers are queried; this describes feed integration, not proof that every source writer or provider setting is active. A zero-row result means no matching records were returned, not that no activity occurred. Supabase Auth capture is conditional on optional Postgres storage being enabled. Laravel role-gate denials are recorded as API-operation events; direct Supabase/PostgREST RPC and Storage permission denials are not comprehensively captured. FCM delivery attempts are included from the server-side ledger, but provider acceptance is not handset receipt. Device-security rows are read when present. The branch includes trusted device-verifier, Play Integrity, and owner/Admin revocation writers; hosted deployment, physical-device execution, and full client-path coverage remain unverified.</span></div>
       </details>
 
       <details className="audit-page__coverage-details">
@@ -370,8 +370,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
           <section aria-labelledby="audit-sources-gaps">
             <h3 id="audit-sources-gaps">Not yet covered</h3>
             <ul>
-              <li><strong>Denied privileged RPC attempts</strong><span>No trusted, durable application event source is integrated yet.</span></li>
-              <li><strong>Direct-client API and Storage activity</strong><span>Laravel telemetry does not cover direct Android or browser Supabase calls.</span></li>
+              <li><strong>Direct Supabase/PostgREST permission denials</strong><span>Laravel route-role denials are recorded, but direct client RPC/table/Storage denials and every privileged RPC rejection are not comprehensively captured in a trusted, durable event source.</span></li>
+              <li><strong>Direct-client API and Storage activity</strong><span>Laravel telemetry does not cover direct Android or browser Supabase calls; request trace context is not itself a complete activity or denial record.</span></li>
               <li><strong>Retention and integrity policy</strong><span>A single reviewed retention schedule, export-control policy, and cross-source integrity/restore standard is not established for every audit source.</span></li>
             </ul>
           </section>
