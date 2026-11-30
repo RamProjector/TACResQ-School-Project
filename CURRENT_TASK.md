@@ -3305,3 +3305,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated the database-only runbook with the Docker and TLS prerequisites.
 - Supabase's current CLI documentation confirms `db dump --remote=<connection URL>`, schema/data/role exports, and Docker-backed pg_dump behavior. See [CLI reference](https://supabase.com/docs/reference/cli/global-flags) and [backup/restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
 - Still staged/setup-required: GitHub Actions secrets and S3-compatible destination variables are not configured, no workflow execution or restore drill has occurred. No production database was touched. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Admin directory email minimization
+
+- Added staged migration `supabase/migrations/20261201030000_admin_directory_email_masking.sql`. The protected private directory reader still supports exact/substring matching against stored email addresses, but its JSON response now returns only a masked hint (`a***@***`) rather than the raw address.
+- Existing Admin directory rows and role-change/account-status confirmations display the returned hint, so the UI does not receive or render the full contact address. Phone was already removed from this Admin directory reader and search by migration `20261123045605_20261122200000_admin_directory_contact_minimization.sql`.
+- Kept the public `api_admin_list_users_page` AAL2/TOTP wrapper intact and preserved private implementation EXECUTE revocation from client roles.
+- Added source-contract assertions in `tools/test_web_admin_only_contract.py`; they were not executed per the current no-tests instruction.
+- Updated the privacy review with the staged implementation boundary. This does not remove email from profiles or non-Admin workflows, and no reveal action was added.
+- Migration remains un-deployed; no production Supabase changes were made. No tests/builds/lint/CI were run.
