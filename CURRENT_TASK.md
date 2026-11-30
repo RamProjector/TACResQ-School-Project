@@ -3355,3 +3355,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Sanitized the recovery evidence reader and writer failure messages. Supabase/PostgREST exception text is no longer reflected into the Admin UI, avoiding disclosure of internal schema/provider details through the evidence register.
 - Kept operator-correctable validation messages specific and actionable; only unexpected backend failures use the generic Admin access/connection message.
 - No database behavior, evidence semantics, or production configuration changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Admin Console error disclosure hardening
+
+- Replaced raw provider/PostgREST exception text across Admin authentication activity, overview activity, account timelines, lifecycle history, analytics, directory loading, and role/account-status action feedback with bounded operator guidance.
+- Preserved the specific concurrent account-status update case: when another administrator wins the compare-and-set race, the UI refreshes and explains that the account was changed elsewhere without reflecting arbitrary backend exception text.
+- No RPC semantics, authorization, database state, or production configuration changed. No tests/builds/lint/CI were run.
