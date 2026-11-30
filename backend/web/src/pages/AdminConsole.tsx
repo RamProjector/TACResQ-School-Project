@@ -35,6 +35,7 @@ import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
 import AdminPasskeys from "@/components/AdminPasskeys";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
 import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
+import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
 import {
   getAdminAnalyticsSummary,
   getAdminAccountLifecycleEvents,
@@ -1833,13 +1834,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           {activeSection === "recovery" && continuityPage === "attachments" && (
             <section className="admin-panel admin-attachment-panel" aria-labelledby="admin-attachment-title">
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view summarizes source and dated inspection evidence. It does not query the live bucket, list files, download media, or change Storage policy." /></div>
-                <span className="admin-count">Live inventory not connected</span>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view queries protected aggregate Storage metadata. It does not expose files, download media, verify object bytes, or change Storage policy." /></div>
+                <span className="admin-count">Live metadata inventory</span>
               </div>
-              <p className="admin-attachment-intro">Incident-chat images are stored in a private Supabase Storage bucket and are intended to remain accessible only to authorized incident-chat participants. This Admin workspace is not a media browser. The latest repository-recorded live bucket inspection is dated 22 November 2026; current provider settings and object integrity are not checked here.</p>
+              <p className="admin-attachment-intro">Incident-chat images are stored in a private Supabase Storage bucket and are intended to remain accessible only to authorized incident-chat participants. This Admin workspace is not a media browser. The protected live snapshot reports bucket configuration and aggregate object, message-reference, and reservation metadata without exposing object paths or media.</p>
+              <AdminAttachmentInventory />
               <div className="admin-attachment-callout" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Storage health is not currently monitored in this portal.</strong><span>No live object inventory, upload/download success telemetry, byte-integrity scan, retention status, or provider-policy check is connected to this page.</span></div>
+                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
               </div>
               <div className="admin-attachment-grid">
                 <article className="admin-attachment-card">
@@ -1881,17 +1883,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <section className="admin-attachment-operations" aria-labelledby="admin-attachment-operations-title">
                 <h3 id="admin-attachment-operations-title">Operator evidence and release gates</h3>
                 <ul>
-                  <li><strong>Aggregate inventory:</strong> use the read-only attachment inventory SQL under a restricted operator role. It omits object paths, reservation IDs, signed URLs, message content, and coordinates; it performs no writes or cleanup.</li>
+                  <li><strong>Aggregate inventory:</strong> use the protected Admin snapshot above or the read-only SQL report under a restricted operator role. Both omit object paths, reservation IDs, signed URLs, message content, and coordinates; neither performs writes or cleanup.</li>
                   <li><strong>Real Storage acceptance:</strong> test upload, duplicate-path rejection, authorized download, unrelated-account denial, removed-member denial, and the 5 MiB/MIME limits in an isolated non-production project.</li>
                   <li><strong>Retention decision:</strong> the owner must approve a grace period, data-retention basis, and storage budget before any orphan cleanup. Keep cleanup disabled until then.</li>
                   <li><strong>Backup coverage:</strong> object bytes require a separate encrypted off-site copy and restore drill; a database backup or object metadata count is not sufficient.</li>
                 </ul>
               </section>
-              <div className="admin-attachment-metrics" aria-label="Attachment evidence status">
-                <div><span>Current bucket configuration</span><strong>Not checked live</strong></div>
-                <div><span>Object inventory</span><strong>Not queried</strong></div>
-                <div><span>Byte integrity</span><strong>Not tested</strong></div>
+              <div className="admin-attachment-metrics" aria-label="Attachment monitoring gaps">
+                <div><span>Upload / download health</span><strong>Not instrumented</strong></div>
+                <div><span>Object-byte integrity</span><strong>Not verified</strong></div>
                 <div><span>Retention / cleanup</span><strong>Not configured</strong></div>
+                <div><span>Backup / restore verification</span><strong>Not connected</strong></div>
               </div>
               <p className="admin-panel__footnote">Source procedures: <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/incident-chat-attachment-lifecycle-review.md" target="_blank" rel="noreferrer">attachment lifecycle review</a>, <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/incident-chat-upload-reservation-design.md" target="_blank" rel="noreferrer">upload reservation design</a>, <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/tools/report_incident_chat_attachment_inventory.sql" target="_blank" rel="noreferrer">read-only inventory query</a>, and <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/storage-object-backup-procedure.md" target="_blank" rel="noreferrer">Storage backup procedure</a>. This page does not list, expose, or modify user attachments.</p>
             </section>
