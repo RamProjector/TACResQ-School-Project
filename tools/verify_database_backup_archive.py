@@ -33,6 +33,7 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
         destination.mkdir(mode=0o700, parents=True)
 
     destination_resolved = destination.resolve(strict=True)
+    destination_resolved.chmod(0o700)
     extracted: list[Path] = []
     try:
         with tarfile.open(archive_path, mode="r:gz") as bundle:
