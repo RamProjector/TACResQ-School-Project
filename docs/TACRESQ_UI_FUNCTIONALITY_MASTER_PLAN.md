@@ -341,3 +341,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Supabase database backups do not include Storage object bytes; attachment object protection requires a separate backup process and restore verification.
 - No production changes. No tests/builds/lint/CI were run.
 - A staged database CHECK constraint in `20261201020000_admin_recovery_restore_drill_note_guard.sql` enforces the same minimum note length and isolated-target/review context for new restore-drill records, including calls that bypass the browser UI. It is added `NOT VALID` so historical rows are not retroactively rejected; new writes are still checked.
+
+## Section 112 — Activity Log export disclosure and recovery evidence paging
+
+- Activity Log now accurately distinguishes the current-page CSV export (up to 25 loaded events) from the all-matching-events export (up to 2,000). The cap is rendered dynamically, and escaped newline artifacts were removed from the page layout.
+- The recovery evidence register detects a short page that conflicts with the server-reported total, blocks further offset navigation, and asks the operator to refresh for a new position. This avoids presenting an empty/incomplete page as a valid continuation.
+- Both remain offset-pagination flows and are not transactionally frozen snapshots. No production changes. No tests/builds/lint/CI were run.
