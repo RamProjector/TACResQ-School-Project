@@ -3241,3 +3241,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 
 The account timeline also exposes a manual Refresh action while expanded. The initial page retains all unique candidates from both ten-row query pages (rather than discarding candidates after the first ten), so subsequent offset reads do not skip events that were fetched but hidden. Older pages append and deduplicate by event ID.
+
+## 2026-12-01 — Account activity pagination no-progress guard
+
+- Added a no-progress guard to per-account activity pagination. If both independent actor/target pages return zero rows while stale source totals still suggest more history, the UI now stops offering the older-events action and explains that the operator should refresh the timeline.
+- Non-empty pages continue advancing their own independent offsets, even when the other source has no rows. This avoids prematurely stopping one source while the other still has results.
+- This handles concurrent source changes without pretending offset pagination is a frozen snapshot. No tests, builds, lint, or CI were run, as requested.
