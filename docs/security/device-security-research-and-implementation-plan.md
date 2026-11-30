@@ -975,3 +975,14 @@ The first passkey slice was corrected after checking the exact installed Supabas
 - **Skipped/not run:** release-signature verification (no signing credentials); Android instrumentation was compiled but not executed on a physical device/emulator; real hosted WebAuthn registration/authentication ceremony was not performed.
 - **External release gates remain:** hosted Supabase transaction-pooler `session_user` identity/TLS validation; owner-approved verifier role/secret/migration/Edge Function deployment; hosted WebAuthn MFA feature enablement and stable RP ID/display name/allowed-origin configuration; real browser authenticator ceremony; separately reviewed device-bound policy for sensitive operations with recovery; independent human security/maintainer review and explicit rollout approval.
 - **Disposition:** repository-side implementation and available automated validation passed on the exact source head above. Device registration remains disabled. No hosted Supabase or Render configuration, production migration/data, secret, or deployment changed. Requester SOS and dispatch remain independent of device enrollment and attestation. PR #370 remains open and unmerged.
+
+
+## 2026-12-01 hosted deployment boundary recheck (read-only)
+
+The connected Supabase project was rechecked through the project and Edge Function inventory APIs. The project is `ACTIVE_HEALTHY` on PostgreSQL 17, but the only deployed Edge Function returned is `tacresq-notify` (active, version 2). The repository's `supabase/functions/tacresq-device-verifier/index.ts` is source-only and is **not deployed** to the connected project. The dedicated verifier login/connection secret and the hosted transaction-pooler `session_user` behavior therefore remain unverified. Do not describe the device registration/session-proof API as operational.
+
+The hosted migration ledger currently ends at `20261125030354_make_actor_role_lookup_read_only_safe`; none of the PR's later security migrations (including the verifier boundary, Admin device event correlation, or recovery/attachment telemetry migrations) is applied. This is a read-only comparison, not approval to deploy them.
+
+The organization plan returned by the connected Supabase account is `free`. No assumption is made that Platform Audit Log drains or other plan-gated log export features are available. The unified logs query returned only `postgres_logs` and `pgbouncer_logs` in the inspected 24-hour window. Aggregated PostgreSQL records contained no `ERROR`, `FATAL`, or `PANIC` severity rows in that window; one `LOG` / SQLSTATE `08006` client connection-reset record was present. These records do not prove the absence of rejected Data API requests, nor do they provide a complete denied-action feed.
+
+No hosted migrations, Edge Functions, database roles, secrets, settings, or application data were changed.
