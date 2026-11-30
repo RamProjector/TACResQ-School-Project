@@ -13,6 +13,9 @@ DECLARE
     'public.api_admin_analytics_summary(timestamp with time zone,timestamp with time zone)',
     'public.api_admin_list_account_lifecycle_events(integer,integer)',
     'public.api_admin_list_auth_sessions_page(bigint,integer,timestamp with time zone,uuid)',
+    'public.api_admin_incident_chat_attachment_inventory()',
+    'public.api_admin_list_incident_chat_upload_events(integer,integer)',
+    'public.api_admin_list_incident_chat_deletion_events(integer,integer)',
     'public.api_admin_list_device_security(integer,integer,text,text)',
     'public.api_admin_revoke_device_binding(uuid,text)',
     'public.device_security_admin_list_events(uuid,integer,integer)',
@@ -200,6 +203,26 @@ BEGIN
     RAISE EXCEPTION 'Admin device-security RPCs must be pinned SECURITY DEFINER functions guarded by Admin MFA';
   END IF;
 
+  -- Attachment inventory and immutable upload/deletion event readers are
+  -- read-only Admin SECURITY DEFINER functions and must use the shared
+  -- active-Admin/AAL2/TOTP guard with a pinned search path.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid IN (
+      to_regprocedure('public.api_admin_incident_chat_attachment_inventory()'),
+      to_regprocedure('public.api_admin_list_incident_chat_upload_events(integer,integer)'),
+      to_regprocedure('public.api_admin_list_incident_chat_deletion_events(integer,integer)')
+    )
+      AND (
+        NOT p.prosecdef
+        OR coalesce(p.proconfig, ARRAY[]::text[]) NOT IN (ARRAY['search_path=pg_catalog'])
+        OR p.prosrc NOT LIKE '%private.tacresq_require_admin_mfa()%'
+      )
+  ) THEN
+    RAISE EXCEPTION 'Admin attachment inventory and event readers must be pinned SECURITY DEFINER functions guarded by Admin MFA';
+  END IF;
+
   -- The three highest-risk Admin mutations must be protected by the
   -- fresh WebAuthn step-up wrapper while the helper itself stays private.
   IF EXISTS (
@@ -215,7 +238,7 @@ BEGIN
     RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
   END IF;
 
-  IF cardinality(expected_signatures) <> 32 OR cardinality(expected_invoker_signatures) <> 11 THEN
+  IF cardinality(expected_signatures) <> 35 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain exactly 32 callable definer signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
@@ -232,14 +255,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 38
-     OR api_definer_count <> 27
+  IF api_callable_count <> 41
+     OR api_definer_count <> 30
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 38/27/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 41/30/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 27 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 30 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
