@@ -28,9 +28,9 @@ class LocalSanctumAccountLifecycleTest extends TestCase
         Http::fake(['*' => Http::response(null, 201)]);
     }
 
-    private function assertAdminReauthenticationAudit(string $outcome, int $status): void
+    private function assertAdminReauthenticationAudit(string $outcome, int $status, int $actorLocalUserId): void
     {
-        Http::assertSent(function ($request) use ($outcome, $status): bool {
+        Http::assertSent(function ($request) use ($outcome, $status, $actorLocalUserId): bool {
             $payload = $request->data();
             return $request->method() === 'POST'
                 && $request->url() === 'https://tacresq-audit.example.test/rest/v1/api_operation_logs'
@@ -39,6 +39,9 @@ class LocalSanctumAccountLifecycleTest extends TestCase
                 && ($payload['source'] ?? null) === 'render_api'
                 && ($payload['outcome'] ?? null) === $outcome
                 && ($payload['http_status'] ?? null) === $status
+                && ($payload['actor_local_user_id'] ?? null) === $actorLocalUserId
+                && ($payload['actor_auth_user_id'] ?? null) === null
+                && ($payload['auth_session_id'] ?? null) === null
                 && !array_key_exists('password', $payload)
                 && !array_key_exists('totp_code', $payload)
                 && !array_key_exists('email', $payload);
@@ -848,7 +851,7 @@ class LocalSanctumAccountLifecycleTest extends TestCase
             'totp_code' => $this->adminTotpCode,
         ])->assertOk()->assertExactJson(['ok' => true]);
 
-        $this->assertAdminReauthenticationAudit('success', 200);
+        $this->assertAdminReauthenticationAudit('success', 200, (int) $admin->getKey());
         Http::assertSentCount(1);
     }
 
@@ -960,7 +963,7 @@ class LocalSanctumAccountLifecycleTest extends TestCase
         ])->assertTooManyRequests()
             ->assertHeader('Cache-Control', 'no-store, private');
 
-        $this->assertAdminReauthenticationAudit('rejected', 429);
+        $this->assertAdminReauthenticationAudit('rejected', 429, (int) $admin->getKey());
         Http::assertSentCount(6);
     }
 
@@ -982,7 +985,7 @@ class LocalSanctumAccountLifecycleTest extends TestCase
             'totp_code' => 'not-a-code',
         ])->assertUnprocessable();
 
-        $this->assertAdminReauthenticationAudit('rejected', 422);
+        $this->assertAdminReauthenticationAudit('rejected', 422, (int) $admin->getKey());
         Http::assertSentCount(1);
     }
 
@@ -1004,7 +1007,7 @@ class LocalSanctumAccountLifecycleTest extends TestCase
             'message' => 'Administrator re-authentication failed.',
         ]);
 
-        $this->assertAdminReauthenticationAudit('rejected', 403);
+        $this->assertAdminReauthenticationAudit('rejected', 403, (int) $admin->getKey());
         Http::assertSentCount(1);
     }
 
