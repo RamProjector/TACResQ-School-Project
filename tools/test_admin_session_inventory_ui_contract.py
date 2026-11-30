@@ -23,7 +23,8 @@ for marker in (
     "page.source_status !== \"available\"",
     'item.validity_assessment !== "not_evaluated"',
     "page.has_more && page.next_cursor === null",
-    "page.items[page.items.length - 1]?.session_id !== page.next_cursor?.session_id",
+    "if (last?.session_id !== page.next_cursor?.session_id",
+    "|| last?.created_at !== page.next_cursor?.created_at",
 ):
     assert marker in client, f"Missing client validation: {marker}"
 
