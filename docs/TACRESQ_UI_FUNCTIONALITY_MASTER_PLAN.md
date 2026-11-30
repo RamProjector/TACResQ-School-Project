@@ -427,3 +427,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The protected Auth-session reader validates input cursors before issuing the RPC and rejects continuation cursors that repeat or move backwards in the newest-first ordering (creation timestamp descending, session UUID descending, null timestamps last).
 - This complements exact last-row/cursor matching and within-page duplicate detection, preventing a faulty or stale backend page from trapping operators in a repeated Next-page sequence.
 - The UI remains read-only: this does not assess live token validity or revoke Auth sessions. No tests/builds/lint/CI were run.
+
+
+## Section 125 — Device verification history paging consistency
+
+- Per-device verification history only offers a continuation page after a full 50-row first page. A short first page with a larger reported total pauses paging because offset continuation could skip rows.
+- Each older page must preserve the first page's total count and contain the exact expected number of rows for its offset. Count drift, short/empty pages, overlap, and chronology reversals stop navigation and require a fresh history read.
+- This is defensive offset-pagination handling, not a frozen snapshot guarantee. No tests/builds/lint/CI were run.
