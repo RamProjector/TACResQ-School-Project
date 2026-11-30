@@ -2,6 +2,7 @@
 """Fail closed unless a Supabase CLI dump log identifies the exact remote host."""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,9 +20,17 @@ def verified_target(database_url: str, log_path: Path) -> bool:
         line for line in lines
         if line.strip().lower().startswith("target:")
     ]
-    host = expected_host.lower()
-    return any(host in line.lower() and "local stack" not in line.lower()
-               for line in target_lines)
+    for line in target_lines:
+        if "local stack" in line.lower():
+            continue
+        endpoint_match = re.search(r"\\(([^()]*)\\)", line)
+        if not endpoint_match:
+            continue
+        endpoint = endpoint_match.group(1).strip().split()[0]
+        resolved_host = urlsplit("//" + endpoint).hostname
+        if resolved_host and resolved_host.lower() == expected_host.lower():
+            return True
+    return False
 
 
 if __name__ == "__main__":
