@@ -1506,6 +1506,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                 </button>
                                 {accountActivityAccountId === user.id && (
                                   <div className="admin-account-activity__results" aria-live="polite">
+                                    <button className="admin-account-details" type="button" onClick={() => { void loadAccountActivity(user); }} disabled={accountActivityLoading || accountActivityLoadingMore}>
+                                      {accountActivityLoading ? "Refreshing activity…" : "Refresh activity"}
+                                    </button>
                                     {accountActivityLoading ? (
                                       <p role="status"><LoaderCircle size={15} className="admin-spin" /> Loading protected account activity…</p>
                                     ) : accountActivityError ? (
