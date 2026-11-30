@@ -147,6 +147,8 @@ PENDING = {
     # PR #370: distinct local Laravel actor attribution and protected feed projection.
     "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
     "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
+    # PR #370: protected Admin device-event request-trace correlation; repository-only until approval.
+    "20261130120000_admin_device_security_trace_correlation.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -195,6 +197,7 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # PR #370: local Laravel actor identity and Admin investigation feed projection.
     "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
     "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
+    "20261130120000_admin_device_security_trace_correlation.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
