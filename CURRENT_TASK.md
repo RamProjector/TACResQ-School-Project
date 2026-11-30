@@ -3697,3 +3697,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The database backup runner now re-verifies the freshly generated manifest against all three dump components and the expected project reference before creating the archive. A mismatch fails closed before encryption/upload. Commit: `eaba5d0b`.
 
 - Further reduced secret exposure in the backup guard: the helper now reads the database URL from the already-exported environment variable instead of receiving the credential-bearing URL again as a process argument. Its test harness supplies the fixture through an isolated subprocess environment. Commits: `77bd3b88`, `3c5d3608`, `64703979`.
+
+- Added a CI `bash -n` syntax check for `tools/backup_supabase_postgres.sh` alongside the new remote-target guard regression suite. Commit: `fb1c8d9c`.
