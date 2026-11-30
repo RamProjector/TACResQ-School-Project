@@ -122,6 +122,14 @@ export default function AdminDeviceSecurity() {
     return () => { securityEventsRequestRef.current += 1; };
   }, [refreshSecurityEvents]);
 
+  function refreshLatestSecurityEvents() {
+    if (securityEventsOffset === 0) {
+      void refreshSecurityEvents();
+      return;
+    }
+    setSecurityEventsOffset(0);
+  }
+
   async function showHistory(device: AdminDeviceSecurityRecord) {
     const requestId = ++historyRequestRef.current;
     setHistoryDevice(device);
@@ -216,12 +224,12 @@ export default function AdminDeviceSecurity() {
           </div>
           <div className="admin-device-security__events-actions">
             <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
-            <button type="button" onClick={() => { void refreshSecurityEvents(); }} disabled={securityEventsLoading}>
+            <button type="button" onClick={refreshLatestSecurityEvents} disabled={securityEventsLoading}>
               <RefreshCw size={14} className={securityEventsLoading ? "admin-spin" : ""} /> Refresh events
             </button>
           </div>
         </div>
-        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={() => { void refreshSecurityEvents(); }}>Retry events</button></p>}
+        {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
         {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading global security events…</p>
           : securityEventsError ? null
           : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events were returned by the integrated source. This is not proof that no suspicious activity occurred.</p>
