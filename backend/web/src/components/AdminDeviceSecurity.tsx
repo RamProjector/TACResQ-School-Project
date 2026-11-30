@@ -18,7 +18,7 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
-export default function AdminDeviceSecurity() {
+export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: (reference: string) => void }) {
   const [devices, setDevices] = useState<AdminDeviceSecurityRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
@@ -313,7 +313,7 @@ export default function AdminDeviceSecurity() {
                   <span>{event.account_name || (event.profile_id ? "Account " + event.profile_id : "Account not identified")}</span>
                   {event.reason && <p>{event.reason}</p>}
                   <small>{event.device_id ? "Device · " + event.device_id.slice(-8) : "No device reference"} · {event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
-                  <small>{event.trace_id ? "Request trace · " + event.trace_id : "Request trace unavailable"}</small>
+                  <small>{event.trace_id ? <><small>Request trace · {event.trace_id}</small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find related activity</button></> : <small>Request trace unavailable</small>}</small>
                 </div>
                 <div className="admin-device-security__global-meta">
                   <span className={"admin-device-security__severity admin-device-security__severity--" + event.severity}>{event.severity}</span>
@@ -391,7 +391,7 @@ export default function AdminDeviceSecurity() {
                 <li key={event.event_id}>
                   <div><strong>{event.event_type.replaceAll("_", " ")}</strong><span>{event.severity} · {formatDate(event.occurred_at)}</span></div>
                   {event.reason && <p>Reason: {event.reason}</p>}
-                  <small>{event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
+                  <small>{event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>{event.trace_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find related activity</button>}
                 </li>
               ))}
             </ol>}
