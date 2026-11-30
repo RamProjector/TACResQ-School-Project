@@ -299,3 +299,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Expanded account details now support refresh and pagination for the protected investigation timeline. The reader queries actor and target dimensions independently, merges events by event ID, sorts newest-first, and retains all unique candidates fetched from both pages before advancing offsets. This avoids silently discarding already-fetched rows between pages.
 - The timeline remains limited to currently integrated investigation sources and is explicitly not a complete account history. It does not add client-authored audit claims or widen source permissions.
 - No production changes. No tests/builds/lint/CI were run, as requested.
+
+## Section 106 — Account activity pagination no-progress handling
+
+- Per-account actor and target timeline reads now calculate their next offsets independently from the number of rows actually returned.
+- If both source pages return zero rows while their reported totals still indicate more records, the timeline stops advertising another page and displays a refresh instruction. This prevents a repeated no-op “Load older events” loop after concurrent source changes or stale counts.
+- If only one source returns an empty page, the other source can continue paging normally; the empty source is not treated as proof that the entire merged timeline is exhausted.
+- The behavior remains best-effort offset pagination, not a transactionally frozen snapshot. No production changes. No tests/builds/lint/CI were run.
