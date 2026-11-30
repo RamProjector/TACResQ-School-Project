@@ -389,6 +389,10 @@ for marker in (
 ):
     assert marker in page, f"Missing Admin investigation UI contract: {marker}"
 
+# Export tooltip must render the actual configured cap, not a literal JSX placeholder.
+assert "up to ${MAX_EXPORT_EVENTS.toLocaleString()}" in page
+assert "up to {MAX_EXPORT_EVENTS.toLocaleString()}" not in page
+
 # Audit metadata is database-backed JSON and must not cause unbounded UI work.
 for marker in (
     "MAX_AUDIT_DETAIL_DEPTH = 3",
