@@ -3515,3 +3515,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Admin Security Status now validates the complete Supabase MFA factor-list envelope before presenting or using TOTP factors. It rejects malformed entries, empty/invalid factor types, malformed or duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names.
 - The same parser is used for initial status refresh and the fresh factor inventories used before/after backup enrollment and factor removal, so malformed provider data cannot be silently filtered into an incomplete-looking security snapshot.
 - Provider calls, TOTP/AAL2 requirements, factor removal challenge, and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Canonicalize MFA factor IDs during duplicate detection
+
+- WebAuthn and TOTP inventory parsers now normalize UUIDs to lowercase for duplicate detection. UUID strings that differ only by letter casing can no longer be accepted as separate factor records.
+- Displayed/provider IDs remain unchanged for subsequent Supabase calls; only the local duplicate-detection key is canonicalized. No hosted Auth state changed. No tests/builds/lint/CI were run.
