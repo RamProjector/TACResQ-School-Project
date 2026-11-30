@@ -25,7 +25,8 @@ function safeMfaPreparationError(error: unknown): string {
   const code = typeof error === "object" && error !== null && "code" in error
     ? String((error as { code?: unknown }).code ?? "")
     : "";
-  if (code === "too_many_enrolled_mfa_factors") {
+  if (code === "too_many_enrolled_mfa_factors" ||
+      (error instanceof Error && error.message === "The account has reached the MFA factor limit.")) {
     return "This account has reached the authenticator limit. Contact the project owner to review enrolled factors.";
   }
   if (code === "mfa_factor_name_conflict") {
@@ -104,7 +105,11 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
 
   // Never delete pending factors during sign-in. A pending enrollment may belong
   // to another active browser/device; only the factor's explicit owner action
-  // should cancel it. Start this session's own enrollment instead.
+  // should cancel it. Start this session's own enrollment instead, unless the
+  // complete account-wide provider factor cap has already been reached.
+  const allFactors = factorsResult.data?.all;
+  if (!Array.isArray(allFactors)) throw new Error("The authenticator inventory response was invalid.");
+  if (allFactors.length >= 10) throw new Error("The account has reached the MFA factor limit.");
   const { data, error } = await auth.mfa.enroll({
     factorType: "totp",
     friendlyName: "TACResQ Administrator",
