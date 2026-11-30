@@ -3568,3 +3568,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Admin login MFA enrollment and backup-authenticator enrollment now validate the Supabase response before storing or displaying it. The factor ID must be a UUID, the QR code must be a bounded image data URL, and the shared secret must be a non-empty bounded string.
 - The backup-authenticator teardown marker is set only from the validated factor ID; late-navigation cleanup and normal verification use that same validated identity. Malformed responses fail closed rather than rendering unusable setup material or passing an unvalidated factor ID to unenrollment.
 - Existing factor enrollment/challenge semantics and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Prevent Admin login MFA enrollment beyond the account factor cap
+
+- When no verified TOTP factor is available, the Admin login gate now checks the complete validated Supabase factor inventory before attempting enrollment. At the ten-factor account limit it stops with bounded owner-contact guidance rather than issuing a doomed enrollment request.
+- Existing verified-factor challenge, pending-factor preservation, and provider-side enforcement remain unchanged. No Auth provider state changed. No tests/builds/lint/CI were run.
