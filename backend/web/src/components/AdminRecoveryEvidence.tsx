@@ -98,7 +98,8 @@ export default function AdminRecoveryEvidence() {
       if (requestId !== requestVersion.current) return;
       setEvents([]);
       setTotal(0);
-      setError(cause instanceof Error ? cause.message : "Recovery evidence could not be loaded.");
+      // Provider/PostgREST exception details can contain internal schema information.
+      setError("Recovery evidence could not be loaded. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
@@ -168,8 +169,9 @@ export default function AdminRecoveryEvidence() {
       } else {
         setProviderFilter("all");
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Recovery evidence could not be recorded.");
+    } catch {
+      // Do not reflect provider or database exception text into the privileged UI.
+      setError("Recovery evidence could not be recorded. Check Admin access and connection, then retry.");
     } finally {
       submitInFlight.current = false;
       setSaving(false);
