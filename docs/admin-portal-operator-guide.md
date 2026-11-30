@@ -416,3 +416,7 @@ The Activity Log includes **Push delivery** and **Push failures** quick views ba
 
 
 **Recovery evidence safety:** Enter an approved non-secret provider or drill reference only. The form and database reject HTTP(S) URLs in references and notes to reduce accidental retention of signed links or credential-bearing URLs. Do not paste access tokens, signed URLs, private attachment paths, or credentials into the register.
+
+## Attachment safeguards — live metadata snapshot
+
+The Attachment safeguards view now includes a protected live aggregate inventory. Refresh it to retrieve the bucket's current visibility/configuration and counts for stored objects, message references, pending uploads, orphan candidates, metadata mismatches, missing objects, and reservation state. The snapshot is read-only and does not expose individual object paths or media. A clean metadata snapshot is not proof of byte integrity or successful upload/download. It also does not replace an encrypted off-site object backup or an independent restore drill. The migration remains staged in PR #370 and must be reviewed and applied through the approved deployment process before the panel can load in a hosted environment.
