@@ -133,6 +133,9 @@ export default function AdminDeviceSecurity() {
 
   async function showHistory(device: AdminDeviceSecurityRecord) {
     const requestId = ++historyRequestRef.current;
+    // A previous device's older-page request may still be settling. Invalidate
+    // its synchronous lock so the newly selected device can paginate.
+    historyMoreRequestRef.current = false;
     setHistoryDevice(device);
     setHistoryEvents([]);
     setHistoryTotal(0);
