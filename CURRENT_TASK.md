@@ -3362,3 +3362,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Replaced raw provider/PostgREST exception text across Admin authentication activity, overview activity, account timelines, lifecycle history, analytics, directory loading, and role/account-status action feedback with bounded operator guidance.
 - Preserved the specific concurrent account-status update case: when another administrator wins the compare-and-set race, the UI refreshes and explains that the account was changed elsewhere without reflecting arbitrary backend exception text.
 - No RPC semantics, authorization, database state, or production configuration changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Activity Log backend error disclosure hardening
+
+- The investigation feed, account lifecycle history, and all-matching CSV export now show bounded retry guidance instead of raw Supabase/PostgREST exception messages.
+- Export failure feedback remains actionable without reflecting backend exception details or schema/provider text into the Admin page.
+- No query, export cap, pagination, authorization, or audit-source semantics changed. No tests/builds/lint/CI were run.
