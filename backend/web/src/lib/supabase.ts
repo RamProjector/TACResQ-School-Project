@@ -403,6 +403,7 @@ export async function getAdminAuthSessionsPage(
   }
 
   const seen = new Set<string>();
+  let previous: AdminAuthSessionPage["items"][number] | null = null;
   for (const item of page.items) {
     if (
       !item || typeof item !== "object"
@@ -419,13 +420,34 @@ export async function getAdminAuthSessionsPage(
       throw new Error("The Admin service returned an invalid session record.");
     }
     seen.add(item.session_id);
+    if (previous) {
+      const previousCreated = previous.created_at === null ? null : Date.parse(previous.created_at);
+      const currentCreated = item.created_at === null ? null : Date.parse(item.created_at);
+      const previousId = previous.session_id.toLowerCase();
+      const currentId = item.session_id.toLowerCase();
+      if (
+        (previousCreated === null && currentCreated !== null)
+        || (previousCreated !== null && currentCreated !== null && (
+          currentCreated > previousCreated
+          || (currentCreated === previousCreated && currentId >= previousId)
+        ))
+        || (previousCreated === null && currentCreated === null && currentId >= previousId)
+      ) {
+        throw new Error("The Admin service returned sessions outside the declared newest-first order.");
+      }
+    }
+    previous = item;
   }
 
   if (page.has_more && page.items.length !== limit) {
     throw new Error("The Admin service returned an incomplete session cursor.");
   }
-  if (page.has_more && page.items[page.items.length - 1]?.session_id !== page.next_cursor?.session_id) {
-    throw new Error("The Admin service returned a mismatched session cursor.");
+  if (page.has_more) {
+    const last = page.items[page.items.length - 1];
+    if (last?.session_id !== page.next_cursor?.session_id
+      || last?.created_at !== page.next_cursor?.created_at) {
+      throw new Error("The Admin service returned a mismatched session cursor.");
+    }
   }
   return page;
 }
