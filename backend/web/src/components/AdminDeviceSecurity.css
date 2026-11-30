@@ -73,3 +73,7 @@
 .admin-device-security__correlations{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
 .admin-device-security__correlations>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .admin-device-security__correlations code{overflow-wrap:anywhere;font-size:.72rem}
+
+.admin-device-security__history-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.admin-device-security__history-actions button{display:inline-flex;align-items:center;gap:6px}
+.admin-device-security__events-export-note{margin:0;color:var(--admin-muted,#667085);font-size:.72rem;line-height:1.45}
