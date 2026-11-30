@@ -1259,7 +1259,15 @@ export async function getAdminDeviceSecurityPage(
   }
   return value as unknown as AdminDeviceSecurityPage;
 }
-export async function revokeAdminDeviceBinding(deviceId: string, reason: string): Promise<void> {
+export interface AdminDeviceRevocationResult {
+  already_revoked: boolean;
+  revoked_session_bindings: number;
+}
+
+export async function revokeAdminDeviceBinding(
+  deviceId: string,
+  reason: string,
+): Promise<AdminDeviceRevocationResult> {
   if (!isDeviceSecurityUuid(deviceId) || typeof reason !== "string"
       || reason.trim().length < 10 || reason.trim().length > 500) {
     throw new Error("A valid device and a reason between 10 and 500 characters are required.");
@@ -1279,6 +1287,10 @@ export async function revokeAdminDeviceBinding(deviceId: string, reason: string)
         && !isDeviceSecurityTimestamp(data.revoked_at))) {
     throw new Error("The device revocation response could not be verified.");
   }
+  return {
+    already_revoked: data.already_revoked,
+    revoked_session_bindings: data.revoked_session_bindings as number,
+  };
 }
 
 
