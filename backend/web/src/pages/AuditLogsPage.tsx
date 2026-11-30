@@ -444,7 +444,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <button className="admin-refresh" type="button" onClick={() => { exportVisibleInvestigationEvents(events, profile); }} disabled={loading || events.length === 0} title="Exports only the currently loaded investigation page; use filters and pagination to export another page.">
           <Download size={15} /> Export this page
         </button>
-        <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Exports all matching investigation events, up to {MAX_EXPORT_EVENTS.toLocaleString()}; account lifecycle history is separate.`}>
+        <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Exports all matching investigation events, up to ${MAX_EXPORT_EVENTS.toLocaleString()}; account lifecycle history is separate.`}>
           {exporting ? <LoaderCircle size={15} className="admin-spin" /> : <Download size={15} />} {exporting ? "Preparing export…" : "Export all matches"}
         </button>
       </div>
