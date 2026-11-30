@@ -6,6 +6,7 @@ DECLARE
 BEGIN
   INSERT INTO public.api_operation_logs (
     correlation_id,
+    actor_local_user_id,
     provider,
     operation,
     source,
@@ -14,6 +15,7 @@ BEGIN
     duration_ms
   ) VALUES (
     '10000000-0000-4000-8000-000000001201',
+    701,
     'laravel_auth',
     'auth.login',
     'render_api',
@@ -27,6 +29,7 @@ BEGIN
     SELECT 1
       FROM public.api_operation_logs
      WHERE id = v_event_id
+       AND actor_local_user_id = 701
        AND provider = 'laravel_auth'
        AND operation = 'auth.login'
        AND source = 'render_api'
