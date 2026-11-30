@@ -139,7 +139,7 @@ class LaravelAuthOperationAuditTest extends TestCase
         $user = $this->user('audit-invalid-password-change@example.test');
         $token = $user->createToken('audit-invalid-password-change')->plainTextToken;
         $this->withToken($token)->postJson('/api/change-password', [])->assertUnprocessable();
-        $this->assertAuthEvent('auth.change_password', 'rejected', 422);
+        $this->assertAuthEvent('auth.change_password', 'rejected', 422, (int) $user->getKey());
 
         Http::assertSentCount(3);
     }
