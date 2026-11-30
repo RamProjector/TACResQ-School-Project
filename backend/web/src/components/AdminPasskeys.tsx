@@ -209,12 +209,33 @@ export default function AdminPasskeys() {
     setNotice(null);
     try {
       const totpFactorId = await ensureTotpAal2();
-      const { error: challengeError } = await getSupabase().auth.mfa.challengeAndVerify({
+      const auth = getSupabase().auth;
+      const { data: beforeRemoval, error: beforeRemovalError } = await auth.mfa.listFactors();
+      if (beforeRemovalError) throw beforeRemovalError;
+      const currentTarget = beforeRemoval.all.find((candidate) =>
+        candidate.id === factor.id && candidate.factor_type === "webauthn"
+      );
+      if (!currentTarget) {
+        setPendingRemovalId(null);
+        throw new Error("This passkey is no longer registered. Refresh the factor list.");
+      }
+      const { error: challengeError } = await auth.mfa.challengeAndVerify({
         factorId: totpFactorId,
         code,
       });
       if (challengeError) throw challengeError;
-      const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId: factor.id });
+      // Re-read after fresh TOTP proof so a stale UI selection cannot remove a
+      // factor that was replaced or removed in another browser session.
+      const { data: afterRemovalChallenge, error: afterRemovalChallengeError } = await auth.mfa.listFactors();
+      if (afterRemovalChallengeError) throw afterRemovalChallengeError;
+      const confirmedTarget = afterRemovalChallenge.all.find((candidate) =>
+        candidate.id === currentTarget.id && candidate.factor_type === "webauthn"
+      );
+      if (!confirmedTarget) {
+        setPendingRemovalId(null);
+        throw new Error("The passkey list changed during verification. Refresh the factor list before retrying.");
+      }
+      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
       setPendingRemovalId(null);
       setTotpCode("");
