@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Clock3, LoaderCircle, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   getAdminRecoveryEvidencePage,
@@ -97,7 +98,7 @@ export default function AdminRecoveryEvidence() {
     return () => { requestVersion.current += 1; };
   }, [refresh]);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitInFlight.current || saving) return;
     const cleanReference = reference.trim();
@@ -142,7 +143,7 @@ export default function AdminRecoveryEvidence() {
       setNote("");
       setPageIndex(0);
       setNotice("Operator-attested evidence was recorded. This entry does not independently verify the provider artifact or restore result.");
-      if (pageIndex === 0 && providerFilter === "all" || pageIndex === 0 && providerFilter === provider) {
+      if (pageIndex === 0 && (providerFilter === "all" || providerFilter === provider)) {
         await refresh();
       } else {
         setProviderFilter("all");
