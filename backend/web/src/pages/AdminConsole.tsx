@@ -270,6 +270,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [lifecycleHistoryError, setLifecycleHistoryError] = useState<string | null>(null);
   const [lifecycleHistoryTotal, setLifecycleHistoryTotal] = useState(0);
   const [lifecycleHistoryLoading, setLifecycleHistoryLoading] = useState(false);
+  const [lifecycleHistoryHasMore, setLifecycleHistoryHasMore] = useState(false);
+  const lifecycleHistoryOffset = useRef(0);
   const lifecycleHistoryRequest = useRef(0);
   const [recentAuthenticationEvents, setRecentAuthenticationEvents] = useState<AdminInvestigationEvent[]>([]);
   const [authenticationEventsLoading, setAuthenticationEventsLoading] = useState(false);
@@ -881,22 +883,29 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }, [expandedAccountId, accountActivityAccountId]);
 
   async function loadMoreLifecycleHistory() {
-    if (lifecycleHistoryLoading || lifecycleEvents.length >= lifecycleHistoryTotal) return;
+    if (lifecycleHistoryLoading || !lifecycleHistoryHasMore) return;
     const requestId = ++lifecycleHistoryRequest.current;
-    const offset = lifecycleEvents.length;
+    const offset = lifecycleHistoryOffset.current;
     setLifecycleHistoryLoading(true);
     setLifecycleHistoryError(null);
     try {
       const history = await getAdminAccountLifecycleEvents(10, offset);
       if (requestId !== lifecycleHistoryRequest.current) return;
-      // Append only unseen IDs so a concurrent status change cannot duplicate
-      // an event across offset pages. Keep the server's exact total for the
-      // remaining-history indicator; offset pagination is not a frozen snapshot.
-      setLifecycleEvents((current) => {
+      // Advance by source rows returned, not unique rows displayed. Concurrent
+      // offset pages can overlap; deduplication must not cause the next request
+      // to repeat an already-read offset.
+      const nextOffset = offset + history.events.length;
+      lifecycleHistoryOffset.current = nextOffset;
+      setLifecycleHistoryEvents((current) => {
         const seen = new Set(current.map((event) => event.id));
         return [...current, ...history.events.filter((event) => !seen.has(event.id))];
       });
       setLifecycleHistoryTotal(history.total_count);
+      const hasMore = history.events.length > 0 && nextOffset < history.total_count;
+      setLifecycleHistoryHasMore(hasMore);
+      if (history.events.length === 0 && nextOffset < history.total_count) {
+        setLifecycleHistoryError("No additional rows were returned. The source total may have changed; refresh the user directory before continuing.");
+      }
     } catch (cause) {
       if (requestId === lifecycleHistoryRequest.current) {
         setLifecycleHistoryError(cause instanceof Error ? cause.message : "Older account lifecycle events could not be loaded.");
@@ -956,13 +965,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       const historyRequestId = ++lifecycleHistoryRequest.current;
       setLifecycleEvents([]);
       setLifecycleHistoryTotal(0);
+      setLifecycleHistoryOffset(0);
+      setLifecycleHistoryHasMore(false);
       setLifecycleHistoryError(null);
       setLifecycleHistoryLoading(true);
       void getAdminAccountLifecycleEvents(10, 0)
         .then((history) => {
           if (requestId !== requestVersion.current || historyRequestId !== lifecycleHistoryRequest.current) return;
           setLifecycleEvents(history.events);
+          lifecycleHistoryOffset.current = history.events.length;
           setLifecycleHistoryTotal(history.total_count);
+          setLifecycleHistoryHasMore(history.events.length > 0 && history.events.length < history.total_count);
         })
         .catch((cause: unknown) => {
           if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError(cause instanceof Error ? cause.message : "Account lifecycle history is unavailable.");
@@ -1585,9 +1598,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   </table>
                 </div>
               )}
-              {lifecycleEvents.length < lifecycleHistoryTotal && (
+              {lifecycleHistoryHasMore && (
                 <div className="admin-pagination" aria-label="Account lifecycle history pagination">
-                  <span>{(lifecycleHistoryTotal - lifecycleEvents.length).toLocaleString()} older events remaining</span>
+                  <span>{Math.max(0, lifecycleHistoryTotal - lifecycleHistoryOffset.current).toLocaleString()} older events remaining</span>
                   <button type="button" onClick={() => { void loadMoreLifecycleHistory(); }} disabled={lifecycleHistoryLoading}>
                     {lifecycleHistoryLoading ? "Loading…" : "Load older events"}
                   </button>
