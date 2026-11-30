@@ -379,7 +379,7 @@ for marker in (
     "database event writers: integrated",
     "date boundaries and displayed times use Asia/Manila",
     "Laravel API operations",
-    "The branch includes trusted verifier, Play Integrity, and owner/Admin revocation writers",
+    "The trusted device-verifier writer exists in this branch but is not deployed in the connected project.",
     "An empty result is not a device-health signal.",
     "the shared Android and browser Supabase transports now generate one per request",
     "FCM delivery attempts",
