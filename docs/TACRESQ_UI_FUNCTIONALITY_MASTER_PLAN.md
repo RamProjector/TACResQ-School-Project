@@ -475,3 +475,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The Admin MFA status component now tracks whether its view is mounted. If a TOTP enrollment request resolves after navigation has already triggered teardown, the returned pending factor is immediately sent to best-effort cancellation instead of being stranded after the cleanup effect has already run.
 - Existing cleanup for pending factors created while the view is mounted remains unchanged. Failed cancellation is not claimed as successful; the next Supabase factor inventory is authoritative.
 - This is a frontend async-lifecycle correction only. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 132 — Revalidate WebAuthn factor identity before unenrollment
+
+- The Admin passkey-removal flow now checks the current Supabase Auth factor inventory before the fresh TOTP challenge and re-reads it after the challenge succeeds.
+- The selected ID must still resolve to a WebAuthn factor at both points. A factor removed or changed in another session causes the operation to stop and request a refresh instead of using a stale UI factor ID.
+- Fresh TOTP proof remains mandatory. The operation only unenrolls the revalidated WebAuthn factor and never targets a TOTP factor. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
