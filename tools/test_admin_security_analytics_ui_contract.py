@@ -134,5 +134,5 @@ passkey_load = PASSKEYS.split("const load = useCallback(async () => {", 1)[1].sp
 assert 'const requestId = ++loadRequestRef.current;' in passkey_load
 assert 'if (requestId !== loadRequestRef.current) return;' in passkey_load
 assert 'if (requestId === loadRequestRef.current) setLoading(false);' in passkey_load
-passkey_effect = PASSKEYS.split('useEffect(() => {\\n    void load();', 1)[1].split('}, [load]);', 1)[0]
+passkey_effect = PASSKEYS.split("void load();", 1)[1].split("}, [load]);", 1)[0]
 assert 'loadRequestRef.current += 1;' in passkey_effect
