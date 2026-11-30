@@ -4,6 +4,39 @@ import { AlertCircle, CheckCircle2, Clock3, Eye, EyeOff, LogOut, RefreshCw, Shie
 import { getSupabase } from "@/lib/supabase";
 
 type SecurityFactor = { id: string; name: string; status: string };
+type TotpFactorRecord = { id: string; friendly_name?: string; status: "verified" | "unverified" };
+
+function parseTotpFactorInventory(value: unknown): TotpFactorRecord[] {
+  if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
+  const seenIds = new Set<string>();
+  const factors: TotpFactorRecord[] = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0) {
+      throw new Error("The authenticator inventory contains an invalid factor record.");
+    }
+    if (candidate.factor_type !== "totp") continue;
+    if (!("id" in candidate) || typeof candidate.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
+      seenIds.has(candidate.id)) {
+      throw new Error("The authenticator inventory contains an invalid or duplicate TOTP factor identifier.");
+    }
+    if (!("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
+      throw new Error("The authenticator inventory contains an invalid TOTP factor status.");
+    }
+    if ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string") {
+      throw new Error("The authenticator inventory contains an invalid TOTP factor name.");
+    }
+    seenIds.add(candidate.id);
+    factors.push({
+      id: candidate.id,
+      friendly_name: typeof candidate.friendly_name === "string" ? candidate.friendly_name : undefined,
+      status: candidate.status,
+    });
+  }
+  return factors;
+}
+
 type SecuritySnapshot = {
   currentLevel: string | null;
   usedTotp: boolean;
@@ -93,10 +126,11 @@ export default function AdminSecurityStatus() {
       if (factorsResult.error) throw factorsResult.error;
       const usedTotp = hasTotpMethod(aalResult.data);
       if (requestId !== refreshVersion.current) return;
+      const totpFactors = parseTotpFactorInventory(factorsResult.data?.all);
       setSnapshot({
         currentLevel: aalResult.data.currentLevel ?? null,
         usedTotp,
-        factors: factorsResult.data.all.filter((factor) => factor.factor_type === "totp").map((factor) => ({
+        factors: totpFactors.map((factor) => ({
           id: factor.id,
           name: factor.friendly_name || "Authenticator app",
           status: factor.status,
@@ -164,7 +198,7 @@ export default function AdminSecurityStatus() {
       // enrolled a device since this page was loaded.
       const { data: latestFactors, error: factorsError } = await auth.mfa.listFactors();
       if (factorsError) throw factorsError;
-      const currentTotpFactors = latestFactors.all.filter((factor) => factor.factor_type === "totp");
+      const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);
       if (currentTotpFactors.length >= 10) {
         await refresh();
         throw new Error("The maximum number of authenticator factors is already registered.");
@@ -298,7 +332,7 @@ export default function AdminSecurityStatus() {
       // snapshot may be stale if another browser removed a backup factor.
       const { data: latestFactors, error: factorsError } = await auth.mfa.listFactors();
       if (factorsError) throw factorsError;
-      const currentTotpFactors = latestFactors.all.filter((item) => item.factor_type === "totp");
+      const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);
       const currentTarget = currentTotpFactors.find((item) => item.id === factor.id);
       if (!currentTarget) {
         setConfirmRemoveFactorId(null);
@@ -320,7 +354,7 @@ export default function AdminSecurityStatus() {
       // either factor while the user was completing the code challenge.
       const { data: confirmedFactors, error: confirmedFactorsError } = await auth.mfa.listFactors();
       if (confirmedFactorsError) throw confirmedFactorsError;
-      const confirmedTotpFactors = confirmedFactors.all.filter((item) => item.factor_type === "totp");
+      const confirmedTotpFactors = parseTotpFactorInventory(confirmedFactors?.all);
       const confirmedTarget = confirmedTotpFactors.find((item) => item.id === currentTarget.id);
       const confirmedChallengeFactor = confirmedTotpFactors.find((item) => item.id === challengeFactor.id && item.status === "verified");
       if (!confirmedTarget || !confirmedChallengeFactor) {
