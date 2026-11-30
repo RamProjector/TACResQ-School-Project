@@ -16,6 +16,8 @@ DECLARE
     'public.api_admin_incident_chat_attachment_inventory()',
     'public.api_admin_list_incident_chat_upload_events(integer,integer)',
     'public.api_admin_list_incident_chat_deletion_events(integer,integer)',
+    'public.api_admin_list_recovery_evidence(integer,integer,text)',
+    'public.api_admin_record_recovery_evidence(text,text,text,text,timestamp with time zone,text)',
     'public.api_admin_list_device_security(integer,integer,text,text)',
     'public.api_admin_revoke_device_binding(uuid,text)',
     'public.device_security_admin_list_events(uuid,integer,integer)',
@@ -212,7 +214,9 @@ BEGIN
     WHERE p.oid IN (
       to_regprocedure('public.api_admin_incident_chat_attachment_inventory()'),
       to_regprocedure('public.api_admin_list_incident_chat_upload_events(integer,integer)'),
-      to_regprocedure('public.api_admin_list_incident_chat_deletion_events(integer,integer)')
+      to_regprocedure('public.api_admin_list_incident_chat_deletion_events(integer,integer)'),
+      to_regprocedure('public.api_admin_list_recovery_evidence(integer,integer,text)'),
+      to_regprocedure('public.api_admin_record_recovery_evidence(text,text,text,text,timestamp with time zone,text)')
     )
       AND (
         NOT p.prosecdef
@@ -238,7 +242,7 @@ BEGIN
     RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
   END IF;
 
-  IF cardinality(expected_signatures) <> 35 OR cardinality(expected_invoker_signatures) <> 11 THEN
+  IF cardinality(expected_signatures) <> 37 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain exactly 32 callable definer signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
@@ -255,14 +259,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 41
-     OR api_definer_count <> 30
+  IF api_callable_count <> 43
+     OR api_definer_count <> 32
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 41/30/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 43/32/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 30 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 32 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
