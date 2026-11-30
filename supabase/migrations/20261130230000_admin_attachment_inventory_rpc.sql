@@ -123,6 +123,35 @@ BEGIN
           AND o.name = m.attachment_path
       )
   ),
+  policy_summary AS (
+    SELECT
+      coalesce(bool_or(
+        pol.polname = 'tacresq_incident_chat_attachment_insert'
+        AND pol.polcmd = 'a'
+        AND pol.polpermissive IS TRUE
+        AND pol.polroles = ARRAY['authenticated'::regrole::oid]
+        AND coalesce(pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid), '') LIKE '%tacresq_auth_profile_id%'
+        AND coalesce(pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid), '') LIKE '%tacresq_auth_can_access_incident_chat%'
+      ), false) AS expected_insert_policy_matches,
+      coalesce(bool_or(
+        pol.polname = 'tacresq_incident_chat_attachment_read'
+        AND pol.polcmd = 'r'
+        AND pol.polpermissive IS TRUE
+        AND pol.polroles = ARRAY['authenticated'::regrole::oid]
+        AND coalesce(pg_catalog.pg_get_expr(pol.polqual, pol.polrelid), '') LIKE '%tacresq_auth_can_access_incident_chat%'
+      ), false) AS expected_select_policy_matches,
+      count(*) FILTER (
+        WHERE pol.polpermissive IS TRUE
+          AND pol.polcmd IN ('*', 'r', 'a', 'w')
+          AND (0 = ANY(pol.polroles) OR 'authenticated'::regrole::oid = ANY(pol.polroles))
+          AND pol.polname NOT IN (
+            'tacresq_incident_chat_attachment_insert',
+            'tacresq_incident_chat_attachment_read'
+          )
+      ) AS unexpected_permissive_client_policy_count
+    FROM pg_catalog.pg_policy pol
+    WHERE pol.polrelid = 'storage.objects'::regclass
+  ),
   reservation_summary AS (
     SELECT
       count(*) AS reservation_count,
@@ -166,6 +195,22 @@ BEGIN
       'versioning_status', b.versioning_status,
       'has_lifecycle_configuration', b.lifecycle_configuration IS NOT NULL
     ),
+    'policy_checks', jsonb_build_object(
+      'expected_insert_policy_matches', ps.expected_insert_policy_matches,
+      'expected_select_policy_matches', ps.expected_select_policy_matches,
+      'unexpected_permissive_client_policy_count', ps.unexpected_permissive_client_policy_count,
+      'unexpected_bucket_count', (
+        SELECT count(*) FROM storage.buckets other_bucket
+        WHERE other_bucket.id <> 'incident-chat-attachments'
+      ),
+      'bucket_configuration_matches_contract', coalesce((
+        SELECT b2.public IS FALSE
+          AND b2.file_size_limit = 5242880
+          AND b2.allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp']::text[]
+        FROM storage.buckets b2
+        WHERE b2.id = 'incident-chat-attachments'
+      ), false)
+    ),
     'objects', jsonb_build_object(
       'object_count', o.object_count,
       'referenced_object_count', o.referenced_object_count,
@@ -203,6 +248,7 @@ BEGIN
   LEFT JOIN bucket b ON true
   CROSS JOIN object_summary o
   CROSS JOIN message_summary m
+  CROSS JOIN policy_summary ps
   CROSS JOIN reservation_summary r;
 
   RETURN v_result;
