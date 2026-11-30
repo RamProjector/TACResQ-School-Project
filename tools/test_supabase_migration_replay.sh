@@ -1111,7 +1111,7 @@ BEGIN
   changed := public.api_admin_list_users_page(25, 0, 'ADMIN-ROLE-TARGET@example.test', 'requester');
   IF changed->>'total_count' <> '1'
      OR jsonb_array_length(changed->'users') <> 1
-     OR changed->'users'->0->>'email' <> 'admin-role-target@example.test' THEN
+     OR changed->'users'->0->>'email' <> 'a***@***' THEN
     RAISE EXCEPTION 'Admin pagination search/filter returned an unexpected result: %', changed;
   END IF;
 
