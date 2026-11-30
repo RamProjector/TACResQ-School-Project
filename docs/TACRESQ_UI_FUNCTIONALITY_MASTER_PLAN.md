@@ -161,3 +161,10 @@ No schema or hosted configuration was changed. The audit writer's live delivery 
 - Updated the operator guide, Admin feature plan, and UI copy to distinguish the new append-only evidence record from provider-side backup/restore control.
 - Migration history inventory updated in both expected/pending lists.
 - **Testing intentionally not run**, per user request. Migration application, RPC behavior, frontend compilation, and browser workflow remain unverified. No production Supabase or Render changes were made.
+
+
+## 85. Database-enforced immutability for recovery evidence (2026-11-30)
+
+The recovery evidence register already revoked direct table privileges and exposed only an insert RPC, but its actor-profile foreign key used `ON DELETE SET NULL`. That meant deleting an administrator profile could rewrite a historical evidence row, contradicting the append-only description. The migration now changes that reference to `ON DELETE RESTRICT` and installs a table trigger that rejects every UPDATE and DELETE with SQLSTATE `55000`. The trigger function is SECURITY INVOKER with a fixed search path and no direct EXECUTE grants. Inserts through the existing MFA/TOTP-protected RPC remain unchanged.
+
+This protects ordinary SQL/API mutation paths while the trigger is enabled; it is not cryptographic tamper evidence against a database owner or privileged operator who can alter the schema or disable triggers. Profile deletion is intentionally blocked while evidence references the profile; use the existing account deactivation/soft-delete lifecycle rather than deleting an actor with retained evidence. Migration remains staged in PR #370. No tests were run, and no production database was changed.
