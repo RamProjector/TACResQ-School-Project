@@ -285,3 +285,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Refresh reuses the current keyset cursor, retains the selected page, and is disabled while a request is in flight. Collapse still invalidates pending responses; refresh does not add session revocation or claim validity evaluation.
 - This provides an operator-controlled way to retrieve a current snapshot without closing and reopening the account details panel.
 - The inventory remains a point-in-time, read-only record list. Session validity, device identity, token expiry acceptance, and provider-side revocation are not inferred from the returned records.
+
+## Section 104 — Device-security audit coverage wording
+
+- Corrected the Activity Log coverage disclosure to distinguish repository code paths from deployed, end-to-end enforcement. The repository contains device-verifier, Play Integrity, and owner/Admin revocation code paths, but this does not establish hosted deployment, Android Keystore enrollment, physical-device execution, or complete client enforcement.
+- The disclosure now states that registry revocation alone does not terminate Supabase Auth sessions or guarantee rejection of an already-issued token.
+- Device-security event rows remain evidence that an event was recorded, not proof that a device was blocked or that all access paths enforce device binding.
