@@ -226,6 +226,24 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     try {
       const page = await getAdminDeviceSecurityEvents(deviceId, 50, currentLength);
       if (requestId !== historyRequestRef.current) return;
+      if (page.total_count < currentLength
+          || page.total_count < currentLength + page.events.length) {
+        throw new Error("The event count changed while older history was being retrieved.");
+      }
+      const currentLast = historyEvents[historyEvents.length - 1];
+      const nextFirst = page.events[0];
+      if (nextFirst && currentLast) {
+        const currentTime = Date.parse(currentLast.occurred_at);
+        const nextTime = Date.parse(nextFirst.occurred_at);
+        if (nextTime > currentTime
+            || (nextTime === currentTime && nextFirst.event_id >= currentLast.event_id)) {
+          throw new Error("The next history page overlaps or reverses the existing timeline.");
+        }
+      }
+      const knownIds = new Set(historyEvents.map((event) => event.event_id));
+      if (page.events.some((event) => knownIds.has(event.event_id))) {
+        throw new Error("The next history page overlaps the existing event records.");
+      }
       setHistoryEvents((current) => current.length === currentLength ? [...current, ...page.events] : current);
       setHistoryTotal(page.total_count);
     } catch {
