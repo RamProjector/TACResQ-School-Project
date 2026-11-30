@@ -3761,3 +3761,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Kept the release caveats explicit: metadata telemetry is not byte integrity or download confirmation; trigger failures may omit events; no cleanup/retention automation or binary verification is implied.
 - No production Storage, Supabase, or Render state was changed. The fix is on PR #370 and awaits exact-head CI/security/QA results.
 - Commit: `89813ca2e99ccd75f77bd7b715ad81891f52e1b3`.
+
+
+## 2026-12-01 — Align Activity Log quick-view regression contract
+
+- Exact-head Source checks passed the new live attachment-storage contract, then exposed an outdated Activity Log test that expected an older, narrower API-failure/rejection disclaimer.
+- Updated `tools/test_admin_audit_filter_contract.py` to assert the current source-bounded coverage statement and the existing role-denial, FCM delivery, and FCM failure quick-view filters. The test now reflects the implemented controls without implying direct Supabase/PostgREST denial coverage or handset receipt.
+- This is a test-contract correction only; no Activity Log UI, event source, RPC, telemetry writer, database grant, or production setting changed.
+- Commit: `abc10ffbc75cc649f2eaff94a95c9c460a9b0af3`. Exact-head CI must rerun after this correction.
