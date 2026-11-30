@@ -2934,3 +2934,13 @@ Release-signature verification was skipped because signing credentials were not 
 - Commits: `30e333788dc57ac2ae65b70034df5ad4b5fd1c82` (TypeScript narrowing), `f107fe9f3a2b4a920dca9d37feee64792971baa0` (CLI JSONC compatibility), and `9e6299529be1f4099699150cd0612663b5690487` (source-contract alignment).
 - **Validation:** the fixes are committed; new exact-head CI is required before these checks can be called passed.
 - No hosted Supabase config, database, migration ledger, secret, Render setting, production deployment, or data was changed.
+
+
+## 2026-11-30 — Admin device-event trace correlation
+
+- Added a follow-up migration that extends the existing AAL2/TOTP- and bound-session-protected device-event reader with a nullable, format-validated W3C trace ID.
+- The Admin Security Center now displays the request trace beside each global device-security event so operators can search the same trace in the protected investigation feed. Missing trace context is shown as unavailable rather than fabricated.
+- The web response validator rejects malformed trace identifiers. Browser fixtures and source contracts cover the valid trace rendering and the migration's authorization boundary.
+- Trace IDs remain request-correlation metadata only; they are not identity, session proof, authorization, or evidence of compromise.
+- The browser test's keyboard focus-loop assertion was also corrected to send keys through the page keyboard rather than re-focusing the dialog locator before each keypress.
+- This migration is staged in PR #370 only. No hosted Supabase schema/data, Render configuration, or production deployment was changed. Exact-head CI must pass before this change is considered validated.
