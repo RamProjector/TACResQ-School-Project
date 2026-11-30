@@ -124,6 +124,11 @@ export default function AdminRecoveryEvidence() {
       setError("A SHA-256 digest is required for checksum verification evidence.");
       return;
     }
+    if ((evidenceType === "restore_drill_passed" || evidenceType === "restore_drill_failed")
+      && (cleanNote.length < 40 || !/isolat/i.test(cleanNote) || !/review/i.test(cleanNote))) {
+      setError("Restore-drill evidence requires a note of at least 40 characters that identifies the isolated restore target and the review performed.");
+      return;
+    }
     const observed = new Date(observedAt);
     if (!Number.isFinite(observed.getTime()) || observed.getTime() > Date.now() + 5 * 60_000) {
       setError("Enter a valid observation time that is not in the future.");
@@ -190,11 +195,11 @@ export default function AdminRecoveryEvidence() {
           <label className="admin-recovery-evidence__wide"><span>Evidence reference</span><input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={240} required placeholder="Approved backup ID, immutable object reference, or drill record ID" /></label>
           <label><span>Observed at</span><input type="datetime-local" value={observedAt} onChange={(event) => setObservedAt(event.target.value)} required /></label>
           <label><span>Artifact SHA-256 {evidenceType === "checksum_verified" ? "(required)" : "(optional)"}</span><input value={sha256} onChange={(event) => setSha256(event.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 64))} maxLength={64} spellCheck={false} placeholder="64 hexadecimal characters" /></label>
-          <label className="admin-recovery-evidence__wide"><span>Operator note</span><textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Record scope, isolated target, reviewer, or measured result. Never include secrets or personal/incident data." /></label>
+          <label className="admin-recovery-evidence__wide"><span>Operator note {evidenceType === "restore_drill_passed" || evidenceType === "restore_drill_failed" ? "(required for restore drills)" : ""}</span><textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={2} placeholder={evidenceType === "restore_drill_passed" || evidenceType === "restore_drill_failed" ? "Identify the isolated restore target, what was restored, reviewer, and measured result. Minimum 40 characters." : "Record scope, isolated target, reviewer, or measured result. Never include secrets or personal/incident data."} /></label>
         </div>
         <div className="admin-recovery-evidence__form-actions">
           <span>Submitted identity is derived from the authenticated administrator session.</span>
-          <button className="admin-settings-save" type="submit" disabled={saving || loading || !reference.trim() || (evidenceType === "checksum_verified" && sha256.length !== 64)}>
+          <button className="admin-settings-save" type="submit" disabled={saving || loading || !reference.trim() || (evidenceType === "checksum_verified" && sha256.length !== 64) || ((evidenceType === "restore_drill_passed" || evidenceType === "restore_drill_failed") && (note.trim().length < 40 || !/isolat/i.test(note) || !/review/i.test(note)))}>
             {saving ? <LoaderCircle size={15} className="admin-spin" /> : <Plus size={15} />} {saving ? "Recording…" : "Record evidence"}
           </button>
         </div>
