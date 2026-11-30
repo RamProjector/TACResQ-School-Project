@@ -65,6 +65,11 @@ export default function AdminPasskeys() {
     const requestId = ++loadRequestRef.current;
     setLoading(true);
     setError(null);
+    // A refresh invalidates the previous factor snapshot immediately. Do not
+    // leave stale credentials actionable if the provider read later fails.
+    setItems([]);
+    setPendingRemovalId(null);
+    setTotpCode("");
     try {
       const { data, error: listError } = await getSupabase().auth.mfa.listFactors();
       if (listError) throw listError;
@@ -72,6 +77,9 @@ export default function AdminPasskeys() {
       setItems((data?.all ?? []).filter((factor): factor is WebAuthnFactor => factor.factor_type === "webauthn"));
     } catch {
       if (requestId !== loadRequestRef.current) return;
+      setItems([]);
+      setPendingRemovalId(null);
+      setTotpCode("");
       setError("MFA factors could not be loaded. Refresh to retry.");
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
