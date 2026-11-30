@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import com.tacresq.app.data.remote.MyDeviceRecord
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -46,6 +48,8 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     val scope = rememberCoroutineScope()
     val deviceRequestGeneration = remember(userId) { AtomicLong(0L) }
     val historyRequestGeneration = remember(userId) { AtomicLong(0L) }
+    val deviceMoreRequestInFlight = remember(userId) { AtomicBoolean(false) }
+    val historyMoreRequestInFlight = remember(userId) { AtomicBoolean(false) }
     var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
     var totalDevices by remember(userId) { mutableStateOf(0) }
     var loadingMoreDevices by remember(userId) { mutableStateOf(false) }
@@ -70,6 +74,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     fun refresh() {
         val requestId = deviceRequestGeneration.incrementAndGet()
         loading = true
+        deviceMoreRequestInFlight.set(false)
         loadingMoreDevices = false
         devicesMoreError = null
         error = null
@@ -90,6 +95,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
 
     fun closeHistory() {
         historyRequestGeneration.incrementAndGet()
+        historyMoreRequestInFlight.set(false)
         historyDevice = null
         history = emptyList()
         historyTotal = 0
@@ -101,6 +107,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
 
     fun loadHistory(device: MyDeviceRecord) {
         val requestId = historyRequestGeneration.incrementAndGet()
+        historyMoreRequestInFlight.set(false)
         historyDevice = device
         history = emptyList()
         historyTotal = 0
@@ -114,6 +121,21 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
             result.onSuccess { history = it.events; historyTotal = it.totalCount }
                 .onFailure { historyError = "Device history could not be loaded. Check your connection and retry." }
             historyLoading = false
+        }
+    }
+
+    DisposableEffect(userId) {
+        val deviceGeneration = deviceRequestGeneration
+        val historyGeneration = historyRequestGeneration
+        val deviceMoreLock = deviceMoreRequestInFlight
+        val historyMoreLock = historyMoreRequestInFlight
+        onDispose {
+            // A coroutine from the previous signed-in account must never update
+            // the next account's device inventory or security history.
+            deviceGeneration.incrementAndGet()
+            historyGeneration.incrementAndGet()
+            deviceMoreLock.set(false)
+            historyMoreLock.set(false)
         }
     }
 
@@ -176,20 +198,27 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     devicesMoreError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedButton(
                         onClick = {
+                            if (!deviceMoreRequestInFlight.compareAndSet(false, true)) return@OutlinedButton
                             val requestId = deviceRequestGeneration.get()
                             val expectedOffset = devices.size
                             loadingMoreDevices = true
                             devicesMoreError = null
                             scope.launch {
-                                val result = repository.myDevices(limit = 25, offset = expectedOffset)
-                                if (requestId == deviceRequestGeneration.get() && devices.size == expectedOffset) {
-                                    result.onSuccess { page ->
-                                        devices = devices + page.devices
-                                        totalDevices = page.totalCount
-                                        devicesMoreError = null
-                                    }.onFailure { devicesMoreError = "More devices could not be loaded. Retry to continue." }
+                                try {
+                                    val result = repository.myDevices(limit = 25, offset = expectedOffset)
+                                    if (requestId == deviceRequestGeneration.get() && devices.size == expectedOffset) {
+                                        result.onSuccess { page ->
+                                            devices = devices + page.devices
+                                            totalDevices = page.totalCount
+                                            devicesMoreError = null
+                                        }.onFailure { devicesMoreError = "More devices could not be loaded. Retry to continue." }
+                                    }
+                                } finally {
+                                    if (requestId == deviceRequestGeneration.get()) {
+                                        deviceMoreRequestInFlight.set(false)
+                                        loadingMoreDevices = false
+                                    }
                                 }
-                                if (requestId == deviceRequestGeneration.get()) loadingMoreDevices = false
                             }
                         },
                         enabled = !loadingMoreDevices && !loading,
@@ -217,22 +246,29 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     TextButton(
                         onClick = {
                             val device = historyDevice ?: return@TextButton
+                            if (!historyMoreRequestInFlight.compareAndSet(false, true)) return@TextButton
                             val requestId = historyRequestGeneration.get()
                             val expectedOffset = history.size
                             historyLoadingMore = true
                             historyMoreError = null
                             scope.launch {
-                                val result = repository.myDeviceEvents(device.deviceId, limit = 25, offset = expectedOffset)
-                                if (requestId == historyRequestGeneration.get()
-                                    && historyDevice?.deviceId == device.deviceId
-                                    && history.size == expectedOffset) {
-                                    result.onSuccess {
-                                        history = history + it.events
-                                        historyTotal = it.totalCount
-                                        historyMoreError = null
-                                    }.onFailure { historyMoreError = "Older device events could not be loaded. Retry to continue." }
+                                try {
+                                    val result = repository.myDeviceEvents(device.deviceId, limit = 25, offset = expectedOffset)
+                                    if (requestId == historyRequestGeneration.get()
+                                        && historyDevice?.deviceId == device.deviceId
+                                        && history.size == expectedOffset) {
+                                        result.onSuccess {
+                                            history = history + it.events
+                                            historyTotal = it.totalCount
+                                            historyMoreError = null
+                                        }.onFailure { historyMoreError = "Older device events could not be loaded. Retry to continue." }
+                                    }
+                                } finally {
+                                    if (requestId == historyRequestGeneration.get()) {
+                                        historyMoreRequestInFlight.set(false)
+                                        historyLoadingMore = false
+                                    }
                                 }
-                                if (requestId == historyRequestGeneration.get()) historyLoadingMore = false
                             }
                         },
                         enabled = !historyLoadingMore,
