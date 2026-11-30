@@ -165,7 +165,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
                 'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
             ]);
         } catch (ValidationException $exception) {
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, $actorLocalUserId);
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
             throw $exception;
         }
         $user = $request->user();
@@ -183,13 +183,13 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
 
         if (!Hash::check($data['current_password'], $user->password)) {
             RateLimiter::hit($attemptKey, 900);
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, $actorLocalUserId);
             return response()->json(['message' => 'The current password is incorrect.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
 
         if (Hash::check($data['password'], $user->password)) {
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, $actorLocalUserId);
             return response()->json(['message' => 'Choose a password different from your current password.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
