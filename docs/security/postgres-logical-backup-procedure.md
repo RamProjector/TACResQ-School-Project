@@ -37,7 +37,7 @@ Configure these under **Repository Settings → Secrets and variables → Action
 
 | Name | Value |
 |---|---|
-| `SUPABASE_DB_URL` | TACResQ PostgreSQL **Session pooler** connection string from Supabase Connect. Use username `postgres.kttguamhznoflzagfutr`, port `5432`, database `postgres`. URL must be for the TACResQ project. |
+| `SUPABASE_DB_URL` | TACResQ PostgreSQL **Session pooler** connection string from Supabase Connect. Use username `postgres.kttguamhznoflzagfutr`, port `5432`, database `postgres`. URL must be for the TACResQ project and include `sslmode=require` (or stronger `verify-ca` / `verify-full`) so the backup connection cannot silently fall back to plaintext. |
 | `BACKUP_AGE_RECIPIENT` | Public age recipient (`age1...`) generated from the offline backup decryption key. This is the encryption recipient, not the private key. |
 | `S3_ACCESS_KEY_ID` | Dedicated write/read credential for the backup bucket only. |
 | `S3_SECRET_ACCESS_KEY` | Secret key paired with the bucket credential. |
@@ -67,7 +67,7 @@ After all secrets and variables are configured:
 4. Record the run URL, backup object key, encrypted size, SHA-256, and UTC timestamp in the restricted recovery register.
 5. Do not call the process operational until the first scheduled run also succeeds and an isolated restore has been reviewed.
 
-The script is `tools/backup_supabase_postgres.sh`. It validates the project-specific Session pooler URL, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, and removes temporary plaintext files when the job exits.
+The script is `tools/backup_supabase_postgres.sh`. It validates the project-specific Session pooler URL and TLS mode, suppresses secret-bearing Supabase CLI output, requires non-empty role/schema/data exports, rejects an empty encrypted result, and removes temporary plaintext files when the job exits.
 
 ## Offline verification and restore
 
