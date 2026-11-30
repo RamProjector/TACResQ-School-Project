@@ -2903,3 +2903,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Added a second Laravel feature test for the complementary missing-URL case (server key present), asserting one warning with boolean-only fields and zero HTTP requests.
 - Corrected and rechecked the fully qualified ReflectionProperty reference in both tests.
 - CI for the preceding head was still running when this extension was made; the new test is awaiting exact-head CI validation.
+
+
+## 2026-11-30 — Audit-sink read-denial regression coverage
+
+- Added `DependencyHealthCommandTest::test_live_mode_reports_audit_sink_read_denial_without_leaking_provider_details_or_writing`.
+- Synthetic Auth and fixed-result database health probes return healthy while the audit-table GET returns HTTP 403. The test asserts the audit sink is `unavailable`, the scope remains explicit that INSERT delivery is unverified, and provider response details plus both publishable/server keys are absent from output.
+- The test verifies the only audit-table operation is the bounded read-only GET and rejects POST/PATCH/PUT/DELETE requests.
+- Commit: `66eb9dd548cb253590010cc8762148c55924c7af`.
+- **Validation:** source and test added; execution is pending exact-head CI. No local Laravel test runner was available through the GitHub connector. No hosted Supabase, Render, secret, grant, migration, or deployment was changed.
