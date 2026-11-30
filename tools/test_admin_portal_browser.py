@@ -643,6 +643,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(global_events.get_by_text("suspicious activity")).to_be_visible(timeout=10000)
     expect(global_events.get_by_text("high", exact=True)).to_be_visible()
     expect(global_events.get_by_text("Synthetic repeated proof failures")).to_be_visible()
+    expect(global_events.get_by_text("Request trace · 0123456789abcdef0123456789abcdef")).to_be_visible()
     expect(global_events.get_by_text("1 recorded event")).to_be_visible()
     completed.append("Security Center loads the protected global device-event stream and displays source severity and evidence")
 
