@@ -3693,3 +3693,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Commits: helper `18adf5e1`; tests `7a7cdabb`; runner refactor `0bbdcc77`; CI wiring `6aa42328`. The workflow remains disabled pending owner-supplied destination configuration.
 
 - Hardened the backup target verifier to parse the CLI's resolved endpoint and compare the hostname exactly (not substring-match). Added a regression case for a hostile hostname that merely contains the expected host as a suffix. The test fixture uses no password-shaped value. Follow-up commits: `25250836`, `636a3bfd`, `5285fcf3`, `760e6069`.
+
+- The database backup runner now re-verifies the freshly generated manifest against all three dump components and the expected project reference before creating the archive. A mismatch fails closed before encryption/upload. Commit: `eaba5d0b`.
