@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Static safety contract for the database-only Supabase backup runner."""
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
