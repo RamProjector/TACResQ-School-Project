@@ -501,3 +501,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - The Admin passkey-removal flow now clears the entered TOTP code after any failed removal attempt and disables the input while the removal request is in flight.
 - Retrying requires a newly entered code; the confirmation UI and bounded provider error handling remain intact. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 136 — Reject malformed MFA inventory entries
+
+- The Admin passkey inventory parser now rejects malformed entries anywhere in Supabase Auth's combined MFA factor list before filtering it down to WebAuthn factors. Null/non-object entries and records without a non-empty string `factor_type` can no longer be silently skipped and misrepresented as a complete inventory.
+- Valid non-WebAuthn factor types remain excluded from the passkey UI. WebAuthn-specific UUID, duplicate-ID, status, timestamp, and optional-name validation remains unchanged; invalid inventory fails closed through the bounded load-error state.
+- No hosted Auth settings, factors, migrations, or production data changed. No tests/builds/lint/CI were run.
