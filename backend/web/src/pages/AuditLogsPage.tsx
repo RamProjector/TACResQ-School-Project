@@ -125,10 +125,10 @@ function parseOptionalPositiveId(value: string): number | null {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
-\n
+
 function csvCell(value: string): string {
   // CSV quoting alone does not stop spreadsheet formula execution.
-  const safe = /^[\\s\\u0000-\\u001f]*[=+@-]/.test(value) ? "'" + value : value;
+  const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(value) ? "'" + value : value;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
@@ -147,7 +147,7 @@ function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], pro
       event.summary,
     ]),
   ];
-  const csv = "\\uFEFF" + rows.map((row) => row.map((value) => csvCell(String(value))).join(",")).join("\\r\\n");
+  const csv = "\uFEFF" + rows.map((row) => row.map((value) => csvCell(String(value))).join(",")).join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
