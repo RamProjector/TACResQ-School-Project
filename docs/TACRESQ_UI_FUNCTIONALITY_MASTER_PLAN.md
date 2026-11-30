@@ -212,3 +212,8 @@ A forward migration adds a `NOT VALID` CHECK constraint rejecting control charac
 ## 94. Recovery evidence reader character validation correction
 
 Corrected the browser-side recovery evidence response validator to use actual ASCII control-character ranges (including DEL), rather than a double-escaped character class that could reject ordinary characters while failing to express the intended range. The reader now applies the printable-character check to evidence references, notes, and administrator labels. Its HTTP(S)-URL checks now use a correctly escaped slash expression. This is important for both accepting valid historical evidence and rejecting malformed or unsafe text from a compromised/malformed response. Implementation commits: `57866b8fe83560a1918997a55d89d08c4f264e2e`, `18398030012316fd97da49bd3b4d3e01a3c5ba76`, and `352164edb55f8ab761c860ee21b2921ce42cc8cc`. No tests/builds were run.
+
+
+## 95. Activity Log full-export overlap rejection
+
+The all-matching-events CSV export now tracks every exported event identifier across its page requests and aborts before creating a CSV if any later page repeats an identifier from an earlier page. The existing total-count and final-row-count checks remain. This detects common offset-pagination shifts that would otherwise produce a same-count export containing duplicates and omitted records. It does not create a transactionally frozen database snapshot; a concurrent replacement that preserves both count and unique identifiers can still evade client-side detection. Implementation commit: `aa344b8993ac776fb10320d8db5573ff37bdc3f3`. No tests/builds were run.
