@@ -2978,3 +2978,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Existing Laravel re-authentication and suspended-account rejection events remain part of the same best-effort feed. Audit-sink live delivery is still not verified.
 - Commits: `f31983ba4d646da811b8fc30de09afd32d7cef5e` (role-gate capture), `e18778917dadcd80fafe026345c87e85d16911d8` (logger class reference correction), `bd82b7c524f6c32c52af6e8289f25cdc6af0a05d` (Activity Log filter), `6540dbd53df7eb24e743b2e14e801963fb5bdb87` (Security coverage), and the documentation commits recorded in Git history.
 - **Testing intentionally not run**, per user request. PHP syntax, API behavior, audit delivery, and exact-head CI remain unverified. No production Supabase/Render change was made.
+
+
+## 2026-11-30 — Corrected Activity Log coverage disclosures
+
+- Corrected `backend/web/src/pages/AuditLogsPage.tsx`: the page had eleven source labels but its coverage panel still claimed ten readers and incorrectly said FCM attempts were excluded. It now reports eleven readers, describes the server-side FCM delivery ledger, and distinguishes Laravel role-gate denials from still-incomplete direct Supabase/PostgREST permission-denial coverage.
+- Updated the Activity Log's “Not yet covered” section so it no longer implies Laravel role denials are missing; it explicitly scopes the remaining gap to direct Supabase/PostgREST RPC/table/Storage denials and incomplete direct-client activity coverage.
+- Updated `docs/admin-portal-operator-guide.md` to match the current implementation: eleven readers, best-effort Laravel role/re-auth/suspension rejection events, FCM attempt visibility, and the remaining hosted/direct-client coverage limits.
+- Commits: `350d225bb60acf46cc1bedbf54a53ffa5012826e` (Activity Log coverage correction) and `6a092641c8b025e06de97c90f5f01fe8492801eb` (operator guide).
+- **Testing intentionally not run**, per user request. These are source/documentation corrections only; runtime behavior and audit sink delivery remain unverified. No production Supabase or Render state was changed.
