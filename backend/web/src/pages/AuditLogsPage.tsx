@@ -7,6 +7,7 @@ import { getAuditDateRangeError } from "@/lib/adminAuditFilters";
 type AuditLogsPageProps = { profile: TacruProfile };
 
 const PAGE_SIZE = 25;
+const MAX_EXPORT_EVENTS = 2000;
 const categoryLabels: Record<Exclude<AdminInvestigationCategory, "all">, string> = {
   administrative: "Administrative",
   authentication: "Authentication",
@@ -193,6 +194,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const [lastSuccessfulRefresh, setLastSuccessfulRefresh] = useState<string | null>(null);
   const [copiedEventId, setCopiedEventId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
 
   // The Admin user-detail session action seeds one search through the URL.
   // Consume that handoff value after initializing state so later manual
@@ -311,6 +314,49 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
     return () => { active = false; };
   }, [lifecyclePage, refreshVersion, lifecycleRefreshVersion]);
 
+  async function exportAllMatchingEvents() {
+    if (exporting || loading || dateRangeError || idFilterError || total === 0) return;
+    setExporting(true);
+    setExportFeedback(null);
+    try {
+      const filters = {
+        query, category, source,
+        from: startOfDay(from),
+        to: startOfNextDay(to),
+        actor: actorFilterId,
+        target: targetFilterId,
+        incident: incidentFilterId,
+      };
+      const first = await getAdminInvestigationEventsPage(
+        PAGE_SIZE, 0, filters.query, filters.category, filters.source,
+        filters.from, filters.to, filters.actor, filters.target, filters.incident,
+      );
+      if (first.total_count > MAX_EXPORT_EVENTS) {
+        throw new Error("This filter matches " + first.total_count.toLocaleString() + " events. Narrow the date range or filters to export no more than " + MAX_EXPORT_EVENTS.toLocaleString() + " events at once.");
+      }
+      const collected = [...first.events];
+      for (let offset = PAGE_SIZE; offset < first.total_count; offset += PAGE_SIZE) {
+        const next = await getAdminInvestigationEventsPage(
+          PAGE_SIZE, offset, filters.query, filters.category, filters.source,
+          filters.from, filters.to, filters.actor, filters.target, filters.incident,
+        );
+        if (next.total_count !== first.total_count) {
+          throw new Error("The matching event count changed during export. Refresh the Activity Log and retry to avoid an inconsistent archive.");
+        }
+        collected.push(...next.events);
+      }
+      if (collected.length !== first.total_count) {
+        throw new Error("The export returned an incomplete event set. No CSV was downloaded; refresh and retry.");
+      }
+      exportVisibleInvestigationEvents(collected, profile);
+      setExportFeedback("Exported " + collected.length.toLocaleString() + " matching events. Account lifecycle history remains a separate list.");
+    } catch (cause) {
+      setExportFeedback(cause instanceof Error ? cause.message : "The matching Activity Log events could not be exported.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function copyEventId(eventId: string) {
     setCopyError(null);
     try {
@@ -379,6 +425,9 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         </button>
         <button className="admin-refresh" type="button" onClick={() => { exportVisibleInvestigationEvents(events, profile); }} disabled={loading || events.length === 0} title="Exports only the currently loaded investigation page; use filters and pagination to export another page.">
           <Download size={15} /> Export this page
+        </button>
+        <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Exports all matching investigation events, up to ${MAX_EXPORT_EVENTS.toLocaleString()}; account lifecycle history is separate.`}>
+          {exporting ? <LoaderCircle size={15} className="admin-spin" /> : <Download size={15} />} {exporting ? "Preparing export…" : "Export all matches"}
         </button>
       </div>
 
@@ -512,6 +561,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       </div>
 
       <p className="audit-page__copy-error" role="status" aria-live="polite">{copyError || (copiedEventId ? "Technical reference copied." : "")}</p>
+      {exportFeedback && <p className="audit-page__copy-error" role="status" aria-live="polite">{exportFeedback}</p>}
 
       <div className="audit-page__list" id="audit-event-list" aria-busy={loading}>
         {loading ? (
