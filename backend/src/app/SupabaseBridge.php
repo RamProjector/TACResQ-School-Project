@@ -131,7 +131,7 @@ final class SupabaseBridge
                 $status,
                 (int) ((hrtime(true) - $startedAt) / 1_000_000),
                 $this->providerRequestId($response),
-                null,
+                $this->providerErrorCode($response),
                 $this->correlationId(),
             );
 
