@@ -3554,3 +3554,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Admin login MFA, Security Status, and passkey management now validate every factor record returned by Supabase, not only the factor type currently displayed. Every record must have a non-empty factor type, valid UUID, supported verified/unverified status, and correctly typed optional friendly name; UUID uniqueness is enforced across factor types after lowercase normalization.
 - TOTP and WebAuthn-specific validation still applies after the shared envelope checks. Malformed non-target factors can no longer be silently skipped while the portal treats the remaining inventory as complete.
 - No Auth provider settings/factors changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Synchronize PR #370 with main and restore mergeability
+
+- PR #370 was one commit behind `main`. The missing main commit only added `backend/web/src/components/AdminRecoveryEvidence.css`; that exact tracked file was incorporated into the feature branch through a two-parent merge commit, preserving both histories without force-pushing or rewriting existing work.
+- The branch now has zero commits behind `main`. GitHub's PR API reports `mergeable: true`; `mergeable_state: unstable` is retained as a separate status/check/review gate and is not treated as approval to merge.
+- PR remains open and unmerged. No checks were run, no production changes were made, and no merge was attempted.
