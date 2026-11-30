@@ -64,6 +64,9 @@ export default function AdminSecurityStatus() {
   const [confirmRemoveFactorId, setConfirmRemoveFactorId] = useState<string | null>(null);
   const refreshVersion = useRef(0);
   const pendingEnrollmentId = useRef<string | null>(null);
+  // React state updates are asynchronous; lock privileged Auth mutations before
+  // a second click can start a duplicate enrollment, verification, or revocation.
+  const actionInFlightRef = useRef(false);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshVersion.current;
@@ -137,7 +140,8 @@ export default function AdminSecurityStatus() {
   const canManageFactors = snapshot?.currentLevel === "aal2" && snapshot.usedTotp === true;
 
   async function addBackupAuthenticator() {
-    if (busy || enrollment || !snapshot || snapshot.factors.length >= 10) return;
+    if (busy || actionInFlightRef.current || enrollment || !snapshot || snapshot.factors.length >= 10) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     setNotice(null);
@@ -175,13 +179,15 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function verifyBackupAuthenticator(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!enrollment || !/^\d{6}$/.test(verificationCode) || busy) return;
+    if (!enrollment || !/^\d{6}$/.test(verificationCode) || busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     try {
@@ -209,12 +215,14 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function signOutAllDevices() {
-    if (busy) return;
+    if (busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     setNotice(null);
@@ -237,16 +245,19 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setActionError(safeAuthErrorMessage(cause, "All-device sign-out could not be completed. Refresh the session status and retry."));
       setBusy(false);
+    } finally {
+      actionInFlightRef.current = false;
     }
   }
 
   async function removeAuthenticatorFactor(factor: SecurityFactor) {
-    if (busy) return;
+    if (busy || actionInFlightRef.current) return;
     if (factor.status === "verified" && verifiedFactors.length <= 1) {
       setActionError("Keep at least one verified authenticator registered for administrator access.");
       setConfirmRemoveFactorId(null);
       return;
     }
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     setNotice(null);
@@ -290,12 +301,14 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed. Refresh the factor list and retry."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function cancelBackupEnrollment() {
-    if (!enrollment || busy) return;
+    if (!enrollment || busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     try {
@@ -310,6 +323,7 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled. Refresh the factor list and retry."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
