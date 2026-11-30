@@ -2,6 +2,7 @@
 """Fail closed unless a Supabase CLI dump log identifies the exact remote host."""
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -34,7 +35,8 @@ def verified_target(database_url: str, log_path: Path) -> bool:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or not verified_target(sys.argv[1], Path(sys.argv[2])):
+    database_url = os.environ.get("SUPABASE_DB_URL", "")
+    if len(sys.argv) != 2 or not verified_target(database_url, Path(sys.argv[1])):
         print(
             "Supabase CLI did not confirm the expected remote database host; refusing to package this dump.",
             file=sys.stderr,
