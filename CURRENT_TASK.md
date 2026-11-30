@@ -3721,3 +3721,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Corrected the S3 JMESPath selectors for hyphenated metadata keys to use quoted identifiers (`Metadata."project-ref"` and `Metadata."backup-format"`), and aligned the backup regression assertion. Commits: runner `cdfae508`; test `74d0408e`.
 
 - Updated `docs/security/postgres-logical-backup-procedure.md` to distinguish implemented runner safeguards and offline CI tests from still-unperformed provider export, encryption, upload, decryption, and isolated restore operations. It explicitly records the DB-only scope and Auth/Storage exclusions. Commit: `85cb3e0e`.
+
+- Exact-head CI caught a Python syntax error in the backup metadata test: embedded quotes for hyphenated JMESPath selectors were escaped incorrectly in the test source. Changed those assertions to single-quoted Python literals; backup runner code was unaffected. Commit: `bd78bd9d`.
