@@ -515,3 +515,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The Android My Devices panel validates the initial device/history page and every continuation page before rendering/appending. It checks source identity, exact expected bounded page length, stable total count, valid device UUIDs and timestamps, duplicate device IDs, and newest-first device ordering. Device-event history timestamps must remain non-increasing across page boundaries.
 - Count drift, short/empty continuation pages, duplicate device IDs, malformed timestamps, and ordering reversals pause paging and require a fresh read rather than silently appending a potentially incomplete timeline. The current device-event RPC does not return event IDs, so the client cannot independently detect duplicate events sharing identical timestamps; that source contract remains a limitation.
 - No device registration policy, server authorization, production data, or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## Section 138 — Stable identity for Android device-history pagination
+
+- Forward migration `20261201040000_device_history_event_ids.sql` adds the immutable `device_security_events.id` to the owner-only device-history RPC projection. It preserves the current-session and ownership checks, bounded limit/offset validation, newest-first ordering, SECURITY DEFINER fixed search path, and authenticated-only execution grant.
+- The Android event model requires the returned event ID. Its history pager now rejects non-positive or duplicate IDs and validates the complete `created_at DESC, event_id DESC` order across all loaded pages, including events sharing the same timestamp.
+- The migration is staged in PR #370 and must be applied before distributing a client that requires the field. No hosted schema/data or emergency workflow changed. No tests/builds/lint/CI were run.
