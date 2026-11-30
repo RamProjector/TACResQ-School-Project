@@ -306,3 +306,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - If both source pages return zero rows while their reported totals still indicate more records, the timeline stops advertising another page and displays a refresh instruction. This prevents a repeated no-op “Load older events” loop after concurrent source changes or stale counts.
 - If only one source returns an empty page, the other source can continue paging normally; the empty source is not treated as proof that the entire merged timeline is exhausted.
 - The behavior remains best-effort offset pagination, not a transactionally frozen snapshot. No production changes. No tests/builds/lint/CI were run.
+
+## Section 107 — Account lifecycle history paging correctness
+
+- The lifecycle history reader now tracks the source offset independently from the deduplicated event list. Each page advances by the number of source rows returned, so duplicate suppression cannot make the next request repeat an earlier offset.
+- Empty initial or subsequent pages with a non-zero reported remainder stop pagination and surface a refresh instruction instead of leaving a misleading “Load older events” action.
+- The UI distinguishes unique events displayed from source rows consumed. This remains offset pagination and can still shift under concurrent writes; it is not a frozen history snapshot.
+- No production changes. No tests/builds/lint/CI were run.
