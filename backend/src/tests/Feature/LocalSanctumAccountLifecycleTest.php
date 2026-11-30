@@ -106,7 +106,7 @@ class LocalSanctumAccountLifecycleTest extends TestCase
 
         $this->withToken($token)->getJson('/api/me')->assertForbidden();
 
-        Http::assertSent(function ($request): bool {
+        Http::assertSent(function ($request) use ($user): bool {
             $payload = $request->data();
 
             return $request->method() === 'POST'
@@ -118,6 +118,7 @@ class LocalSanctumAccountLifecycleTest extends TestCase
                 && ($payload['http_status'] ?? null) === 403
                 && ($payload['actor_auth_user_id'] ?? null) === null
                 && ($payload['auth_session_id'] ?? null) === null
+                && ($payload['actor_local_user_id'] ?? null) === (int) $user->getKey()
                 && !array_key_exists('email', $payload)
                 && !array_key_exists('password', $payload)
                 && !array_key_exists('access_token', $payload)
