@@ -233,3 +233,12 @@ The live inventory's byte totals are serialized as decimal text to avoid JavaScr
 
 
 The live attachment inventory was extended to inspect the current Storage policy catalog without returning policy expressions or object-level data. It checks that the reviewed authenticated INSERT and SELECT policies exist with their required profile/membership predicates, detects additional permissive policies applying to PUBLIC/authenticated clients, detects additional buckets, and checks the expected private/5 MiB/JPEG-PNG-WebP bucket configuration. The UI reports a policy-contract status and folds policy drift into its warning state. This is a catalog contract check, not proof of every object's runtime authorization. Follow-up commits: `6e3f123befa2c6fc5e1e9984e3106f0eb953e57d`, `ea9552fac836938497dbe2623890c7b9b1c0df08`, `4f8f01c4ad35eaad134829b72b0c694c8824e3e9`, and `20fd3ef90f746ceba97f4b6d81ea772a88d3455b`.
+
+
+## 98. Admin preference synchronization and security/session timeline integrity
+
+Admin browser-local display preferences now synchronize across tabs without silently overwriting unsaved changes in the receiving tab. The receiving tab validates the preference payload and updates the account-directory page size only after accepting the remote saved state.
+
+The device-security event timeline now validates positive integer event IDs (matching the RPC contract), newest-first event ordering, duplicate IDs, and adjacent-page boundaries using the device-event pagination offset. The Auth session inventory reader now validates nullable creation-time ordering, descending UUID tie-breaks, and exact agreement between the last returned row and the keyset cursor. These are response-integrity guards; they do not replace database authorization or provide snapshot isolation against concurrent source changes.
+
+Implementation commits: `5f18dfb2b7ef83bab94f60e820869ddd0d261cb7`, `e7c11097b68285a215ac65bb6d325e1d90710b18`, `4bc701e6b1b60dda9cbba0e5bd3b9d20f1c8ad45`, `907737354dcf7cc76db19afac8a8de7905e07688`, `15756053aea17fde748fb5b8f149eaefa69b6ba4`, and `eec4648c1dbe4402bafa26a5c2a6e2b7e8026639`. Testing was intentionally not run; runtime compatibility and browser behavior remain unverified.
