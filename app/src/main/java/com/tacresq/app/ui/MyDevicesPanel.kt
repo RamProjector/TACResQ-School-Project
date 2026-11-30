@@ -93,6 +93,9 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
     val historyRequestGeneration = remember(userId) { AtomicLong(0L) }
     val deviceMoreRequestInFlight = remember(userId) { AtomicBoolean(false) }
     val historyMoreRequestInFlight = remember(userId) { AtomicBoolean(false) }
+    // Compose state is asynchronous; serialize self-service revocation and
+    // lost-device recovery before a second tap can issue another RPC.
+    val deviceActionInFlight = remember(userId) { AtomicBoolean(false) }
     var devices by remember(userId) { mutableStateOf<List<MyDeviceRecord>>(emptyList()) }
     var totalDevices by remember(userId) { mutableStateOf(0) }
     var loadingMoreDevices by remember(userId) { mutableStateOf(false) }
@@ -379,15 +382,20 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     enabled = reason.trim().length in 10..500 && !busy,
                     onClick = {
                         val device = selected ?: return@Button
+                        if (!deviceActionInFlight.compareAndSet(false, true)) return@Button
                         busy = true
                         scope.launch {
-                            repository.revokeMyDevice(device.deviceId, reason).onSuccess {
-                                notice = "Device registration revoked. Existing Auth sessions were not terminated."
-                                actionError = null
-                                selected = null
-                                refresh()
-                            }.onFailure { actionError = "Device revocation could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." }
-                            busy = false
+                            try {
+                                repository.revokeMyDevice(device.deviceId, reason).onSuccess {
+                                    notice = "Device registration revoked. Existing Auth sessions were not terminated."
+                                    actionError = null
+                                    selected = null
+                                    refresh()
+                                }.onFailure { actionError = "Device revocation could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." }
+                            } finally {
+                                deviceActionInFlight.set(false)
+                                busy = false
+                            }
                         }
                     },
                 ) { Text(if (busy) "Revoking…" else "Confirm revocation") }
@@ -416,15 +424,20 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                 Button(
                     enabled = recoveryReason.trim().length in 10..500 && !busy,
                     onClick = {
+                        if (!deviceActionInFlight.compareAndSet(false, true)) return@Button
                         busy = true
                         scope.launch {
-                            repository.recoverLostDevices(recoveryReason).onSuccess { result ->
-                                notice = "${result.revokedDevices} device(s) revoked. Supabase Auth sessions were not terminated; emergency access remains available."
-                                actionError = null
-                                recoveryOpen = false
-                                refresh()
-                            }.onFailure { actionError = "Lost-device recovery could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." }
-                            busy = false
+                            try {
+                                repository.recoverLostDevices(recoveryReason).onSuccess { result ->
+                                    notice = "${result.revokedDevices} device(s) revoked. Supabase Auth sessions were not terminated; emergency access remains available."
+                                    actionError = null
+                                    recoveryOpen = false
+                                    refresh()
+                                }.onFailure { actionError = "Lost-device recovery could not be confirmed. If you have not signed in again within five minutes, sign out and back in, then retry." }
+                            } finally {
+                                deviceActionInFlight.set(false)
+                                busy = false
+                            }
                         }
                     },
                 ) { Text(if (busy) "Recovering…" else "Revoke all devices") }
