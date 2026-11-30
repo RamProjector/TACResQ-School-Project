@@ -123,3 +123,16 @@ assert "Hosted deployment, physical-device execution, and complete event coverag
 assert "no trusted server-side writer currently creates these events" not in SECURITY
 assert "EXECUTE remains revoked from client roles" not in SECURITY
 assert "No suspend/reactivate action is exposed here." not in SECURITY
+
+
+# WebAuthn factor inventory reads are not abortable; a generation guard keeps
+# stale refreshes and post-unmount responses from replacing current security state.
+PASSKEYS = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text(encoding="utf-8")
+assert 'useRef' in PASSKEYS.splitlines()[0]
+assert 'const loadRequestRef = useRef(0);' in PASSKEYS
+passkey_load = PASSKEYS.split("const load = useCallback(async () => {", 1)[1].split("}, []);", 1)[0]
+assert 'const requestId = ++loadRequestRef.current;' in passkey_load
+assert 'if (requestId !== loadRequestRef.current) return;' in passkey_load
+assert 'if (requestId === loadRequestRef.current) setLoading(false);' in passkey_load
+passkey_effect = PASSKEYS.split('useEffect(() => {\\n    void load();', 1)[1].split('}, [load]);', 1)[0]
+assert 'loadRequestRef.current += 1;' in passkey_effect
