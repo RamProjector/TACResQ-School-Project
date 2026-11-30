@@ -2987,3 +2987,12 @@ Release-signature verification was skipped because signing credentials were not 
 - Updated `docs/admin-portal-operator-guide.md` to match the current implementation: eleven readers, best-effort Laravel role/re-auth/suspension rejection events, FCM attempt visibility, and the remaining hosted/direct-client coverage limits.
 - Commits: `350d225bb60acf46cc1bedbf54a53ffa5012826e` (Activity Log coverage correction) and `6a092641c8b025e06de97c90f5f01fe8492801eb` (operator guide).
 - **Testing intentionally not run**, per user request. These are source/documentation corrections only; runtime behavior and audit sink delivery remain unverified. No production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Activity Log filtered-page CSV export
+
+- Added **Export this page** to the Admin Activity Log. It exports the currently loaded, filter-scoped page (maximum 25 events) with event reference, UTC timestamp, source, category, event type, actor, target, incident reference, and summary.
+- Export deliberately omits expanded technical-detail payloads and the separately paginated account-lifecycle list. The UI states the page-only boundary; operators can use filters and pagination to export additional pages. This is not represented as a complete audit archive or legal data-subject export.
+- CSV cells are quoted and spreadsheet formula-prefixed text is neutralized. The export is generated locally from the already-authorized visible page; it adds no backend endpoint, privilege, or database access.
+- Commits: `646672838f535f387dce409ddcb7816f4725c86b` (export action), `2232cfcdca8425f20c5fe80df18ad22dac7bfc06` and `f43fb85c6ce11db2fdfe723de1c161fff7a5d10b` (escaping/markup corrections), and `cccf8a23a8888eaebaf7c0e86aceae9c312a9a8a` (operator guidance).
+- **Testing intentionally not run**, per user request. Browser download behavior and frontend compilation remain unverified. No production Supabase or Render state was changed.
