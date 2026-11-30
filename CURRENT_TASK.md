@@ -3467,3 +3467,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - The administrator login MFA gate no longer displays arbitrary Supabase Auth exception messages after TOTP verification failures. It maps known invalid-code and insufficient-assurance codes to bounded operator guidance and uses a generic fallback for all other provider failures.
 - The gate's own local assurance-verification failure remains actionable. Factor enrollment/cancellation and sign-out behavior were not changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Reject malformed MFA inventory entries
+
+- The Admin passkey inventory parser now rejects malformed entries anywhere in Supabase Auth's combined MFA factor list before filtering it down to WebAuthn factors. Previously, null/non-object entries or records without a usable `factor_type` could be silently skipped, making an incomplete provider response look like a valid passkey inventory.
+- Valid non-WebAuthn factor types remain outside the passkey list; WebAuthn-specific UUID, uniqueness, status, timestamp, and optional-name checks remain in force. Invalid inventory fails closed through the existing bounded load-error state.
+- No Auth factors, hosted settings, migrations, or production data changed. No tests/builds/lint/CI were run.
