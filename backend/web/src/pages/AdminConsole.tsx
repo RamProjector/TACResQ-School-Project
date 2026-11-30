@@ -896,7 +896,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       // to repeat an already-read offset.
       const nextOffset = offset + history.events.length;
       lifecycleHistoryOffset.current = nextOffset;
-      setLifecycleHistoryEvents((current) => {
+      setLifecycleEvents((current) => {
         const seen = new Set(current.map((event) => event.id));
         return [...current, ...history.events.filter((event) => !seen.has(event.id))];
       });
@@ -965,7 +965,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       const historyRequestId = ++lifecycleHistoryRequest.current;
       setLifecycleEvents([]);
       setLifecycleHistoryTotal(0);
-      setLifecycleHistoryOffset(0);
+      lifecycleHistoryOffset.current = 0;
       setLifecycleHistoryHasMore(false);
       setLifecycleHistoryError(null);
       setLifecycleHistoryLoading(true);
