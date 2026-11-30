@@ -3527,3 +3527,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - Admin login MFA preparation now validates the complete factor-list envelope before selecting verified TOTP factors. It rejects malformed entries, invalid/empty factor types, malformed or case-duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names rather than silently filtering malformed provider records.
 - Only verified TOTP factors are offered for the login challenge. Existing sign-in, enrollment, AAL2 confirmation, and sign-out behavior is unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate exact TOTP identity across passkey operations
+
+- Admin passkey management now validates the complete MFA inventory when resolving the verified TOTP factor used for step-up and removal. It rejects malformed factor records, invalid UUIDs, duplicate IDs across factor types, and unsupported statuses instead of trusting the provider's filtered `totp` convenience list.
+- Before and after passkey removal's fresh TOTP challenge, the exact TOTP factor ID must still be present and verified; the selected WebAuthn factor is matched using canonical UUID identity. A changed or malformed inventory stops removal.
+- This supplements the existing WebAuthn-factor parser and cross-session revalidation. Supabase inventory reads and unenrollment remain separate calls, not an atomic transaction. No hosted Auth state changed. No tests/builds/lint/CI were run.
