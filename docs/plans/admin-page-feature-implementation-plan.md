@@ -51,3 +51,5 @@ Automated source-contract coverage is included in `tools/test_admin_hci_layout_c
 3. Consolidate visual rules only after confirming the actual markup and responsive behavior; avoid layering more CSS overrides over existing duplicates.
 4. Run focused frontend checks and repository regression/security checks. Report any checks that remain queued or blocked.
 5. Do not call a page complete until its end-to-end behavior is verified.
+
+| Attachment safeguards | Protected live metadata inventory for the incident-chat bucket, object/message references, and upload reservations | Add trusted upload/download outcome telemetry, object-byte verification, approved retention policy, encrypted off-site backup, and independent restore evidence. The live aggregate is metadata-only and is not a media browser. |
