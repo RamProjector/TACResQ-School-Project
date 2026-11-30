@@ -3075,3 +3075,11 @@ Release-signature verification was skipped because signing credentials were not 
 - If the target account's lifecycle status changed while the confirmation dialog was open, the pending role mutation is abandoned, its reason is cleared, and the directory is refreshed for explicit review.
 - Commit: `ff9a30bab41db39df2d64dc7158fd472abf9dbe1`.
 - **Testing intentionally not run**, per request. UI and RPC behavior remain unverified; no production state changed.
+
+
+## 2026-11-30 — Attachment inventory and recovery evidence safeguards
+
+- Updated the read-only incident-chat attachment inventory to emit a row when the bucket is missing, with an explicit `bucket_exists` indicator; an absent bucket is no longer confused with an empty bucket.
+- Added staged migration `20261130220000_admin_recovery_evidence_note_controls.sql`: a `NOT VALID` CHECK constraint rejects control characters in new/updated evidence notes without rewriting historical attestations.
+- Commits: `225f94bdd816b60e7849fe0bfbee88b221d0cea5` (inventory output) and `048841143f5163cbe3abde5283296d3b2347ca97` (database constraint).
+- **Testing intentionally not run**, per request. SQL execution and hosted Storage state remain unverified. No production migration or Storage operation was performed.
