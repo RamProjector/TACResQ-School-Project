@@ -3,7 +3,6 @@ BEGIN;
 -- Keep local Laravel actor attribution visible in the MFA-protected
 -- investigation feed without mapping local numeric IDs into Supabase profile
 -- IDs or Supabase Auth UUIDs.
-BEGIN;
 
 -- API operation telemetry is written by the Laravel bridge/worker using a
 -- server-generated request correlation ID and provider response request ID.
@@ -412,7 +411,5 @@ COMMENT ON FUNCTION public.api_admin_list_investigation_events(
   integer, integer, text, text, text, timestamptz, timestamptz, bigint, bigint, bigint
 ) IS
   'TOTP/AAL2-protected, bounded Admin investigation feed over existing administrative, authentication, operations, incident, assignment, and metadata-only app-action/API operation event sources.';
-
-COMMIT;
 
 COMMIT;
