@@ -153,7 +153,7 @@ function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], pro
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "tacresq-activity-log-page-" + new Date().toISOString().slice(0, 10) + ".csv";
+  link.download = "tacresq-activity-log-" + new Date().toISOString().slice(0, 10) + ".csv";
   link.hidden = true;
   document.body.appendChild(link);
   link.click();
