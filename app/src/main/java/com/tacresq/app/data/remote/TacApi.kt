@@ -101,6 +101,7 @@ data class MyDeviceEventPage(
     val source: String,
 )
 data class MyDeviceEvent(
+    @SerializedName("event_id") val eventId: Long,
     @SerializedName("event_type") val eventType: String,
     val severity: String,
     @SerializedName("created_at") val createdAt: String,
