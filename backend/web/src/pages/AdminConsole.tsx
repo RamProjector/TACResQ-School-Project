@@ -783,8 +783,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       // actor and target dimensions so the timeline includes events performed
       // by this profile as well as events affecting it.
       const [asActor, asTarget] = await Promise.all([
-        getAdminInvestigationEventsPage(5, 0, "", "all", "all", null, null, user.id, null, null),
-        getAdminInvestigationEventsPage(5, 0, "", "all", "all", null, null, null, user.id, null),
+        // Fetch ten from each dimension before merging. Five per side could
+        // return fewer than the ten newest unique events when the two result
+        // sets overlap heavily.
+        getAdminInvestigationEventsPage(10, 0, "", "all", "all", null, null, user.id, null, null),
+        getAdminInvestigationEventsPage(10, 0, "", "all", "all", null, null, null, user.id, null),
       ]);
       if (requestId !== accountActivityRequestVersion.current) return;
       const uniqueEvents = new Map<string, AdminInvestigationEvent>();
