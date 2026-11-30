@@ -3474,3 +3474,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The Admin passkey inventory parser now rejects malformed entries anywhere in Supabase Auth's combined MFA factor list before filtering it down to WebAuthn factors. Previously, null/non-object entries or records without a usable `factor_type` could be silently skipped, making an incomplete provider response look like a valid passkey inventory.
 - Valid non-WebAuthn factor types remain outside the passkey list; WebAuthn-specific UUID, uniqueness, status, timestamp, and optional-name checks remain in force. Invalid inventory fails closed through the existing bounded load-error state.
 - No Auth factors, hosted settings, migrations, or production data changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Android self-service device pagination consistency
+
+- The Android My Devices panel now validates the first device/history page and every continuation page before displaying/appending it. It checks the expected bounded page length, stable reported total, source identifier, valid device UUIDs/timestamps, duplicate device IDs, and newest-first ordering where the returned fields permit verification.
+- Device-page count drift, duplicate IDs, malformed timestamps, ordering reversals, short pages, and inconsistent history totals pause pagination and require a fresh inventory/history read instead of silently appending potentially skipped or duplicated rows. The history API does not expose event IDs, so equal-timestamp event identity cannot be independently deduplicated at this client layer.
+- No device enrollment policy, server authorization, production data, or emergency workflow changed. No tests/builds/lint/CI were run.
