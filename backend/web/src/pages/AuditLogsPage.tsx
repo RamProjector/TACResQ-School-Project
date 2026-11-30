@@ -275,7 +275,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         setEvents([]);
         setTotal(0);
         setLastSuccessfulRefresh(null);
-        setError(cause instanceof Error ? cause.message : "Investigation history could not be loaded.");
+        setError("Investigation history could not be loaded. Check Admin access and connection, then retry.");
       }).finally(() => {
         if (active) setLoading(false);
       });
@@ -312,7 +312,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       setLifecycleEvents([]);
       setLifecycleTotal(0);
       setLifecycleLastCheckedAt(null);
-      setLifecycleError(cause instanceof Error ? cause.message : "Account lifecycle history is unavailable.");
+      setLifecycleError("Account lifecycle history is unavailable. Check Admin access and connection, then retry.");
     }).finally(() => {
       if (active) setLifecycleLoading(false);
     });
@@ -369,7 +369,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       exportVisibleInvestigationEvents(collected, profile);
       setExportFeedback("Exported " + collected.length.toLocaleString() + " matching events. Account lifecycle history remains a separate list.");
     } catch (cause) {
-      setExportFeedback(cause instanceof Error ? cause.message : "The matching Activity Log events could not be exported.");
+      setExportFeedback("The matching Activity Log events could not be exported. Refresh the filters and retry.");
     } finally {
       setExporting(false);
     }
