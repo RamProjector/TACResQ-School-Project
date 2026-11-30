@@ -3283,3 +3283,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Live Supabase organization metadata reports the TACResQ project is currently on the Free plan. Supabase's current backup documentation states that automatic daily database backups are provided on Pro, Team, and Enterprise, while Free projects should regularly export with the CLI and maintain off-site backups. The repo does not yet have an approved encrypted off-site destination or configured Management API access token, so no automated backup workflow is claimed.
 - No production changes. No tests, builds, lint, or CI were run.
 - Added staged migration `20261201020000_admin_recovery_restore_drill_note_guard.sql` with a database CHECK constraint requiring at least 40 characters plus isolated-target and review context for new passed/failed restore-drill evidence. The constraint is `NOT VALID` to avoid retroactively rejecting historical evidence while still enforcing new writes.
+
+## 2026-12-01 — Activity Log export disclosure and recovery evidence paging
+
+- Corrected the Activity Log export footnote to distinguish the current-page CSV action from the all-matching-events export (capped at 2,000), and removed literal escaped newline characters that were leaking into the rendered page. The cap now renders as a live value.
+- Recovery evidence pagination now pauses when a short source page conflicts with its reported total, disables the Next action, and tells the operator to refresh rather than continuing through potentially missing records.
+- These are client-side correctness safeguards for offset-based reads; they do not create a frozen snapshot. No tests, builds, lint, or CI were run.
