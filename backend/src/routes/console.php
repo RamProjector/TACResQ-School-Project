@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Http;
 
 Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Supabase health probes}', function (): int {
     // The default remains configuration-only. Live mode is explicit and
-    // contacts only the two safe Supabase health endpoints below.
+    // contacts only bounded, read-only Supabase health/table endpoints below.
     $configured = static fn (string $key): bool => trim((string) config($key, '')) !== '';
 
     $supabaseBase = $configured('tacru.supabase_url')
@@ -95,8 +95,8 @@ Artisan::command('tacru:dependency-health {--live : Perform bounded read-only Su
 
     $report = [
         'mode' => $live ? 'live_read_only' : 'configuration_only',
-        'network_requests' => $live && $supabaseBase,
-        'database_queries' => $live && $supabaseBase,
+        'network_requests' => $live && ($supabaseBase || $auditSinkConfigured),
+        'database_queries' => $live && ($supabaseBase || $auditSinkConfigured),
         'mutations' => false,
         'components' => [
             'app' => ['status' => 'healthy', 'scope' => 'artisan_booted'],
