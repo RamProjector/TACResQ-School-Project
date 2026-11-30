@@ -489,3 +489,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The Admin passkey inventory reader now validates Supabase Auth factor data before presenting WebAuthn factors as actionable controls.
 - It requires an array, UUID identifiers, unique factor IDs, verified/unverified status values, parseable creation/update/challenge timestamps, and correctly typed optional names. Invalid or ambiguous inventory fails closed through the existing generic load-error state.
 - Removal still re-reads inventory around its fresh TOTP challenge. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+
+## Section 134 — Validate WebAuthn proof response shape
+
+- Passkey registration and step-up verification now require a non-empty string access token in the Supabase Auth response before showing success.
+- Malformed or incomplete responses fail closed through the existing bounded error handling. The token is not displayed or copied into audit metadata. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
