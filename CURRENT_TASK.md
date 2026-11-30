@@ -2968,3 +2968,13 @@ Release-signature verification was skipped because signing credentials were not 
 - **Testing intentionally not run**, per user request. Migration replay, frontend type/build, and runtime behavior remain unverified. The migration is staged in PR #370 only; no production Supabase or Render change was made.
 
 - Follow-up quick-view commits: `db334f4c2e0f2fc39c4dd6299085626ad78bdf42` (normalized delivery failure event projection) and `630d4b67a02bf3ebbc8af9e485c87a564eeae341` (Push failures UI filter).
+
+
+## 2026-11-30 — Trusted Laravel role-denial capture
+
+- Updated the shared Laravel API role-gate helper to write `authorization.role_denied` through the existing server-side `ApiOperationAuditLogger` before returning 403. The event carries the authenticated local Laravel account ID through the distinct `actor_local_user_id` field; it does not accept browser-supplied denial reports or log request bodies/secrets.
+- Added Activity Log → **Role denials** quick view scoped to the Laravel API-operation source.
+- Updated the Security coverage inventory and denied-action evidence review to distinguish this implemented Laravel slice from incomplete direct Supabase/PostgREST and privileged-RPC denial coverage.
+- Existing Laravel re-authentication and suspended-account rejection events remain part of the same best-effort feed. Audit-sink live delivery is still not verified.
+- Commits: `f31983ba4d646da811b8fc30de09afd32d7cef5e` (role-gate capture), `e18778917dadcd80fafe026345c87e85d16911d8` (logger class reference correction), `bd82b7c524f6c32c52af6e8289f25cdc6af0a05d` (Activity Log filter), `6540dbd53df7eb24e743b2e14e801963fb5bdb87` (Security coverage), and the documentation commits recorded in Git history.
+- **Testing intentionally not run**, per user request. PHP syntax, API behavior, audit delivery, and exact-head CI remain unverified. No production Supabase/Render change was made.
