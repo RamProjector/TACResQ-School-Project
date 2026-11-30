@@ -246,9 +246,11 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       setHistoryEvents(page.events);
       historyOffsetRef.current = page.events.length;
       setHistoryTotal(page.total_count);
-      setHistoryHasMore(page.events.length > 0 && page.events.length < page.total_count);
-      if (page.events.length === 0 && page.total_count > 0) {
-        setHistoryMoreError("No history rows were returned although the source reported a non-zero total. Refresh this device history before continuing.");
+      setHistoryHasMore(page.events.length === 50 && page.events.length < page.total_count);
+      if (page.events.length < Math.min(50, page.total_count)) {
+        setHistoryMoreError(page.total_count > 0
+          ? "The source returned a short first page. Older-page navigation is paused because offset paging could skip records; refresh this device history before continuing."
+          : null);
       }
     } catch {
       if (requestId !== historyRequestRef.current) return;
@@ -271,6 +273,13 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       const page = await getAdminDeviceSecurityEvents(deviceId, 50, sourceOffset);
       if (requestId !== historyRequestRef.current) return;
       if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The verification event count is inconsistent.");
+      if (page.total_count !== historyTotal) {
+        throw new Error("The verification event count changed while paging.");
+      }
+      const expectedPageLength = Math.min(50, Math.max(0, historyTotal - sourceOffset));
+      if (page.events.length !== expectedPageLength) {
+        throw new Error("The verification event page is short or incomplete.");
+      }
       const nextOffset = sourceOffset + page.events.length;
       const knownIds = new Set(historyEvents.map((event) => event.event_id));
       const overlaps = page.events.some((event) => knownIds.has(event.event_id));
@@ -282,8 +291,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       assertNewestFirst(page.events, historyEvents[historyEvents.length - 1]);
       historyOffsetRef.current = nextOffset;
       setHistoryEvents((current) => [...current, ...page.events.filter((event) => !knownIds.has(event.event_id))]);
-      setHistoryTotal(page.total_count);
-      setHistoryHasMore(nextOffset < page.total_count);
+      setHistoryHasMore(nextOffset < historyTotal);
     } catch {
       if (requestId !== historyRequestRef.current) return;
       // A failed or inconsistent offset page is not safe to retry at the same
