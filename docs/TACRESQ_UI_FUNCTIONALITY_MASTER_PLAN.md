@@ -434,3 +434,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Per-device verification history only offers a continuation page after a full 50-row first page. A short first page with a larger reported total pauses paging because offset continuation could skip rows.
 - Each older page must preserve the first page's total count and contain the exact expected number of rows for its offset. Count drift, short/empty pages, overlap, and chronology reversals stop navigation and require a fresh history read.
 - This is defensive offset-pagination handling, not a frozen snapshot guarantee. No tests/builds/lint/CI were run.
+
+
+## Section 126 — Verified device revocation outcomes
+
+- The Admin device revocation reader validates the RPC's already-revoked and newly-revoked response shapes separately. A prior revocation must report zero newly revoked device-session bindings and no new timestamp; a new revocation must include a valid server timestamp. Both must explicitly confirm that Supabase Auth sessions were not terminated.
+- The UI reports whether the device was already revoked or newly revoked and, for a new action, the exact number of device-registry session bindings revoked. It does not describe those registry bindings as Supabase Auth sessions.
+- The SQL inventory order (registration timestamp descending, device UUID ascending) already matched the frontend comparator; the comparator's ordering contract is now documented. No tests/builds/lint/CI were run.
