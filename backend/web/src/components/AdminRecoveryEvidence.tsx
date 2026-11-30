@@ -57,6 +57,7 @@ export default function AdminRecoveryEvidence() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const [paginationBlocked, setPaginationBlocked] = useState(false);
   const [evidenceType, setEvidenceType] = useState<AdminRecoveryEvidenceType>("backup_created");
   const [provider, setProvider] = useState<AdminRecoveryEvidenceProvider>("supabase_database");
   const [reference, setReference] = useState("");
@@ -72,12 +73,22 @@ export default function AdminRecoveryEvidence() {
     setError(null);
     setEvents([]);
     setLastCheckedAt(null);
+    setPaginationBlocked(false);
     try {
       const result = await getAdminRecoveryEvidencePage(PAGE_SIZE, pageIndex * PAGE_SIZE, providerFilter);
       if (requestId !== requestVersion.current) return;
       if (pageIndex > 0 && pageIndex * PAGE_SIZE >= result.total_count) {
         setTotal(result.total_count);
         setPageIndex(Math.max(0, Math.ceil(result.total_count / PAGE_SIZE) - 1));
+        return;
+      }
+      if (pageIndex > 0 && result.events.length < PAGE_SIZE
+        && pageIndex * PAGE_SIZE + result.events.length < result.total_count) {
+        setEvents(result.events);
+        setTotal(result.total_count);
+        setLastCheckedAt(result.observed_at);
+        setPaginationBlocked(true);
+        setError("The evidence source returned a short page while reporting more records. Further paging is paused; refresh the register to obtain a new position.");
         return;
       }
       setEvents(result.events);
@@ -228,9 +239,10 @@ export default function AdminRecoveryEvidence() {
         <span>Page {pageCount === 0 ? 0 : pageIndex + 1} of {pageCount}</span>
         <div>
           <button type="button" onClick={() => setPageIndex(Math.max(0, pageIndex - 1))} disabled={pageIndex === 0 || loading || saving}><ChevronLeft size={14} /> Previous</button>
-          <button type="button" onClick={() => setPageIndex(pageIndex + 1)} disabled={loading || saving || pageIndex + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
+          <button type="button" onClick={() => setPageIndex(pageIndex + 1)} disabled={loading || saving || paginationBlocked || pageIndex + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
         </div>
       </div>
+      {paginationBlocked && <p className="admin-recovery-evidence__message" role="status">Pagination is paused because the source page and reported total disagree. Refresh before continuing.</p>}
       <p className="admin-recovery-evidence__footnote"><Clock3 size={13} /> Entries are append-only and tied to the authenticated administrator. They do not replace encrypted off-site backups, provider retention, immutable manifests, or independent restore validation.</p>
     </section>
   );
