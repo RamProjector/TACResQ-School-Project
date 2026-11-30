@@ -435,6 +435,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("failure"); }}>API failures</button>
         <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "rejected"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected"); }}>API rejections</button>
         <button type="button" aria-pressed={category === "operations" && source === "fcm_delivery_attempts" && query === ""} onClick={() => { setPage(0); setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery(""); }}>Push delivery</button>
+        <button type="button" aria-pressed={category === "operations" && source === "fcm_delivery_attempts" && query === "delivery_failed"} onClick={() => { setPage(0); setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("delivery_failed"); }}>Push failures</button>
       </div>
       <p className="audit-page__preset-note">API failure and rejection views cover Laravel-mediated operations only. Push delivery shows the server-side FCM attempt ledger; a provider-accepted message is not proof of handset receipt, display, or acknowledgement. Direct Android/browser Supabase and Storage calls remain outside Laravel API telemetry.</p>
 
