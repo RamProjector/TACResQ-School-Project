@@ -99,3 +99,12 @@ It does **not** prove that SQL can be restored, that managed Auth identities or 
 - [Supabase CLI `db dump` reference](https://supabase.com/docs/reference/cli/supabase-db-dump)
 - [Supabase automated database backups with GitHub Actions](https://supabase.com/docs/guides/deployment/ci/backups)
 - [TACResQ isolated restore-drill checklist](isolated-restore-drill-checklist.md)
+
+
+## 2026-12-01 runner implementation update
+
+The repository now contains `tools/backup_supabase_postgres.sh` as a database-only operator/runner entry point. Before it archives anything, it requires the exact TACResQ Session-pooler URL shape and pinned Supabase CLI version; checks the CLI's resolved `Target:` diagnostic after each role/schema/row-data export; creates and re-verifies the component manifest; encrypts the archive with age; uploads to an HTTPS S3-compatible destination; verifies object size and required metadata (SHA-256, project reference, format); then downloads the encrypted object and compares its SHA-256 to the local ciphertext.
+
+CI includes offline tests for the target parser, all three dump guard call sites, manifest-before-archive ordering, remote metadata checks, and shell syntax. These tests do not connect to Supabase or an S3 provider.
+
+**Operational status remains unverified:** no database export, encryption, upload, provider HEAD/download verification, decryption, or restore drill has been run. The runner requires owner-provisioned database, age recipient, and S3 destination configuration. It excludes Supabase-managed Auth and Storage schemas and does not back up Storage object bytes. No production state was changed.
