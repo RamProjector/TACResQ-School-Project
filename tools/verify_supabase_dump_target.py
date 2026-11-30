@@ -23,7 +23,7 @@ def verified_target(database_url: str, log_path: Path) -> bool:
     for line in target_lines:
         if "local stack" in line.lower():
             continue
-        endpoint_match = re.search(r"\\(([^()]*)\\)", line)
+        endpoint_match = re.search(r"\(([^()]*)\)", line)
         if not endpoint_match:
             continue
         endpoint = endpoint_match.group(1).strip().split()[0]
