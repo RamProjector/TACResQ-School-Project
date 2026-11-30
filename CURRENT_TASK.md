@@ -3175,3 +3175,14 @@ The export control wiring was subsequently corrected, and a synchronous in-fligh
 - Added a database constraint requiring any local Laravel actor ID stored in `api_operation_logs` to be positive. The Auth session and local actor columns already exist in earlier migrations and were not duplicated.
 - Coverage remains Laravel-bridge-only. Direct browser/Android PostgREST authorization denials remain outside this writer.
 - No tests, builds, lint, or CI were run; no production migration was applied.
+
+
+---
+
+## 2026-11-30 — Trusted incident-chat upload telemetry
+
+- Added immutable metadata-only upload event ledger populated by an AFTER INSERT trigger on `storage.objects`, restricted to `incident-chat-attachments`.
+- Added protected bounded Admin/TOTP/AAL2 reader and latest-ten event timeline in Attachment safeguards.
+- Captures server-side object-row creation, actor UUID when available, metadata size/MIME, bucket, and timestamp. Does not store paths, filenames, message content, coordinates, URLs, or bytes.
+- Telemetry begins only after migration deployment; no historical backfill. It does not prove downloads, recipient opens, byte integrity, or backup/restore.
+- Migration is staged in PR #370 only; not applied to production. No tests/builds/lint/CI were run.
