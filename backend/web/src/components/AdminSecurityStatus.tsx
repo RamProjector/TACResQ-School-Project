@@ -12,22 +12,16 @@ function parseTotpFactorInventory(value: unknown): TotpFactorRecord[] {
   const factors: TotpFactorRecord[] = [];
   for (const candidate of value) {
     if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
-      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0) {
-      throw new Error("The authenticator inventory contains an invalid factor record.");
-    }
-    if (candidate.factor_type !== "totp") continue;
-    if (!("id" in candidate) || typeof candidate.id !== "string" ||
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0 ||
+      !("id" in candidate) || typeof candidate.id !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
-      seenIds.has(candidate.id.toLowerCase())) {
-      throw new Error("The authenticator inventory contains an invalid or duplicate TOTP factor identifier.");
-    }
-    if (!("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified")) {
-      throw new Error("The authenticator inventory contains an invalid TOTP factor status.");
-    }
-    if ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string") {
-      throw new Error("The authenticator inventory contains an invalid TOTP factor name.");
+      seenIds.has(candidate.id.toLowerCase()) ||
+      !("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified") ||
+      ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string")) {
+      throw new Error("The authenticator inventory contains an invalid or duplicate factor record.");
     }
     seenIds.add(candidate.id.toLowerCase());
+    if (candidate.factor_type !== "totp") continue;
     factors.push({
       id: candidate.id,
       friendly_name: typeof candidate.friendly_name === "string" ? candidate.friendly_name : undefined,
