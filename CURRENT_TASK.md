@@ -3521,3 +3521,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - WebAuthn and TOTP inventory parsers now normalize UUIDs to lowercase for duplicate detection. UUID strings that differ only by letter casing can no longer be accepted as separate factor records.
 - Displayed/provider IDs remain unchanged for subsequent Supabase calls; only the local duplicate-detection key is canonicalized. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate MFA gate TOTP inventory
+
+- Admin login MFA preparation now validates the complete factor-list envelope before selecting verified TOTP factors. It rejects malformed entries, invalid/empty factor types, malformed or case-duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names rather than silently filtering malformed provider records.
+- Only verified TOTP factors are offered for the login challenge. Existing sign-in, enrollment, AAL2 confirmation, and sign-out behavior is unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
