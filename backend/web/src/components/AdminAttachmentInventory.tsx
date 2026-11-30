@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Database, RefreshCw, ShieldCheck } from "lucide-react";
-import { getAdminAttachmentInventory, getAdminIncidentChatUploadEventsPage, type AdminAttachmentInventory as Inventory, type AdminAttachmentUploadEvent } from "@/lib/supabase";
+import { getAdminAttachmentInventory, getAdminIncidentChatUploadEventsPage, getAdminIncidentChatDeletionEventsPage, type AdminAttachmentInventory as Inventory, type AdminAttachmentUploadEvent, type AdminAttachmentDeletionEvent } from "@/lib/supabase";
 import "./AdminAttachmentInventory.css";
 
 function formatCount(value: number) {
@@ -50,16 +50,24 @@ export default function AdminAttachmentInventory() {
   const [uploadObservedAt, setUploadObservedAt] = useState<string | null>(null);
   const [uploadLoading, setUploadLoading] = useState(true);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [deletionEvents, setDeletionEvents] = useState<AdminAttachmentDeletionEvent[]>([]);
+  const [deletionTotal, setDeletionTotal] = useState(0);
+  const [deletionObservedAt, setDeletionObservedAt] = useState<string | null>(null);
+  const [deletionLoading, setDeletionLoading] = useState(true);
+  const [deletionError, setDeletionError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setUploadLoading(true);
+    setDeletionLoading(true);
     setError(null);
     setUploadError(null);
+    setDeletionError(null);
     setInventory(null);
     const [inventoryResult, uploadResult] = await Promise.allSettled([
       getAdminAttachmentInventory(),
       getAdminIncidentChatUploadEventsPage(10, 0),
+      getAdminIncidentChatDeletionEventsPage(10, 0),
     ]);
     if (inventoryResult.status === "fulfilled") {
       setInventory(inventoryResult.value);
@@ -76,8 +84,37 @@ export default function AdminAttachmentInventory() {
       setUploadObservedAt(null);
       setUploadError(uploadResult.reason instanceof Error ? uploadResult.reason.message : "Trusted upload telemetry could not be loaded.");
     }
+    if (uploadResult.status === "fulfilled") {
+      setUploadEvents(uploadResult.value.events);
+      setUploadTotal(uploadResult.value.total_count);
+      setUploadObservedAt(uploadResult.value.observed_at);
+    } else {
+      setUploadEvents([]);
+      setUploadTotal(0);
+      setUploadObservedAt(null);
+      setUploadError(uploadResult.reason instanceof Error ? uploadResult.reason.message : "Trusted upload telemetry could not be loaded.");
+    }
+    const deletionResult = await Promise.resolve(
+      // The third read is intentionally independent: missing deletion telemetry
+      // must not hide the inventory or successful-upload stream.
+      getAdminIncidentChatDeletionEventsPage(10, 0).then(
+        (value) => ({ status: "fulfilled" as const, value }),
+        (reason: unknown) => ({ status: "rejected" as const, reason }),
+      ),
+    );
+    if (deletionResult.status === "fulfilled") {
+      setDeletionEvents(deletionResult.value.events);
+      setDeletionTotal(deletionResult.value.total_count);
+      setDeletionObservedAt(deletionResult.value.observed_at);
+    } else {
+      setDeletionEvents([]);
+      setDeletionTotal(0);
+      setDeletionObservedAt(null);
+      setDeletionError(deletionResult.reason instanceof Error ? deletionResult.reason.message : "Trusted deletion telemetry could not be loaded.");
+    }
     setLoading(false);
     setUploadLoading(false);
+    setDeletionLoading(false);
   }, []);
 
   useEffect(() => {
@@ -206,6 +243,29 @@ export default function AdminAttachmentInventory() {
               </ol>
             )}
             <p className="admin-attachment-live__upload-note">This is trusted metadata recorded when a new Storage object row is created. It does not record downloads, prove that a recipient opened an attachment, verify the stored bytes cryptographically, or include uploads made before the migration.</p>
+          </section>
+
+          <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-deletion-events-title">
+            <div className="admin-attachment-live__uploads-heading">
+              <div>
+                <h4 id="admin-attachment-deletion-events-title">Storage object deletion events</h4>
+                <span>{formatCount(deletionTotal)} server-recorded deletions · {deletionObservedAt ? "Observed " + formatDate(deletionObservedAt) : "Not yet retrieved"}</span>
+              </div>
+              {deletionLoading && <span role="status">Refreshing…</span>}
+            </div>
+            {deletionError && <p className="admin-attachment-live__upload-error" role="alert">{deletionError}</p>}
+            {!deletionError && deletionEvents.length === 0 && !deletionLoading && <p className="admin-attachment-live__upload-empty">No deletion events have been recorded. Events begin after the deletion telemetry migration is deployed.</p>}
+            {deletionEvents.length > 0 && (
+              <ol className="admin-attachment-live__upload-list">
+                {deletionEvents.map((event) => (
+                  <li key={event.event_id}>
+                    <div><strong>{event.actor_name}</strong><span>{formatDate(event.deleted_at)}</span></div>
+                    <small>{event.mime_type || "MIME unavailable"} · {event.object_size_bytes === null ? "Size unavailable" : formatBytes(String(event.object_size_bytes))} · {event.bucket_id}</small>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="admin-attachment-live__upload-note">Deletion events record Storage object-row removal metadata only. They do not identify the deleted object path, establish who downloaded or opened an attachment, or prove the underlying bytes were securely erased.</p>
           </section>
 
           <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
