@@ -387,8 +387,10 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     setError(null);
     setNotice(null);
     try {
-      await revokeAdminDeviceBinding(selected.device_id, reason.trim());
-      setNotice("Device registration revoked and associated registry bindings marked revoked. Existing Supabase Auth sessions were not terminated.");
+      const result = await revokeAdminDeviceBinding(selected.device_id, reason.trim());
+      setNotice(result.already_revoked
+        ? "This device registration was already revoked. No additional registry bindings were changed. Existing Supabase Auth sessions were not terminated."
+        : "Device registration revoked and " + result.revoked_session_bindings + " associated registry binding(s) marked revoked. Existing Supabase Auth sessions were not terminated.");
       setSelected(null);
       setReason("");
       await refresh();
