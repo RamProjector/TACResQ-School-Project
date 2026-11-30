@@ -657,6 +657,15 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                         </dd>
                       </div>
                     )}
+                    {getTechnicalReference(event, "device_id") && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(getTechnicalReference(event, "device_id") || "") && (
+                      <div>
+                        <dt>Device reference</dt>
+                        <dd>
+                          <code>{getTechnicalReference(event, "device_id")}</code>
+                          <button type="button" onClick={() => findRelatedEvents(getTechnicalReference(event, "device_id") || "")} aria-label="Find events for this registered device" title="Find device activity">Find device activity</button>
+                        </dd>
+                      </div>
+                    )}
                     {event.actor_user_id !== null && <div><dt>Actor profile reference</dt><dd>{event.actor_user_id}</dd></div>}
                     {event.target_user_id !== null && <div><dt>Target profile reference</dt><dd>{event.target_user_id}</dd></div>}
                     {event.incident_id !== null && <div><dt>Incident reference</dt><dd>{event.incident_id}</dd></div>}
