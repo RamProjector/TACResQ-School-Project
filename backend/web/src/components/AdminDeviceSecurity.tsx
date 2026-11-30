@@ -331,7 +331,11 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
                   <span>{event.account_name || (event.profile_id ? "Account " + event.profile_id : "Account not identified")}</span>
                   {event.reason && <p>{event.reason}</p>}
                   <small>{event.device_id ? "Device · " + event.device_id.slice(-8) : "No device reference"} · {event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
-                  <small>{event.trace_id ? <><small>Request trace · {event.trace_id}</small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find related activity</button></> : <small>Request trace unavailable</small>}</small>
+                  <div className="admin-device-security__correlations">
+                    {event.trace_id && <span><small>Request trace · <code>{event.trace_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find traced activity</button></span>}
+                    {event.device_id && <span><small>Device reference · <code>{event.device_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.device_id!)}>Find device activity</button></span>}
+                    {!event.trace_id && !event.device_id && <small>No trace or device correlation reference was recorded.</small>}
+                  </div>
                 </div>
                 <div className="admin-device-security__global-meta">
                   <span className={"admin-device-security__severity admin-device-security__severity--" + event.severity}>{event.severity}</span>
