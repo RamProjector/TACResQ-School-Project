@@ -512,7 +512,7 @@ export async function recordAdminRecoveryEvidence(input: {
   observedAt: string;
   note: string;
 }): Promise<void> {
-  const { error } = await getSupabase().rpc("api_admin_record_recovery_evidence", {
+  const { data, error } = await getSupabase().rpc("api_admin_record_recovery_evidence", {
     p_evidence_type: input.evidenceType,
     p_provider: input.provider,
     p_evidence_reference: input.reference.trim(),
@@ -524,6 +524,16 @@ export async function recordAdminRecoveryEvidence(input: {
     throw new Error("The recovery evidence register is not available in this database. Apply migration 20261130170000 and refresh the API schema cache.");
   }
   throwAdminError(error);
+  const result = data as Record<string, unknown> | null;
+  if (!result || !Number.isSafeInteger(result.id) || Number(result.id) < 1
+    || result.evidence_type !== input.evidenceType
+    || result.provider !== input.provider
+    || result.evidence_reference !== input.reference.trim()
+    || result.artifact_sha256 !== input.sha256
+    || typeof result.created_at !== "string" || !Number.isFinite(Date.parse(result.created_at))
+    || typeof result.actor_profile_id !== "number" || !Number.isSafeInteger(result.actor_profile_id)) {
+    throw new Error("The recovery evidence service did not return a valid saved-record confirmation. Refresh the evidence history before retrying.");
+  }
 }
 
 export async function getAdminInvestigationEventsPage(
