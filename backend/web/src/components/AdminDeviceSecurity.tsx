@@ -413,7 +413,11 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
                 <li key={event.event_id}>
                   <div><strong>{event.event_type.replaceAll("_", " ")}</strong><span>{event.severity} · {formatDate(event.occurred_at)}</span></div>
                   {event.reason && <p>Reason: {event.reason}</p>}
-                  <small>{event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>{event.trace_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find related activity</button>}
+                  <small>{event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
+                  <div className="admin-device-security__correlations">
+                    {event.trace_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find traced activity</button>}
+                    {event.device_id && <button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.device_id!)}>Find device activity</button>}
+                  </div>
                 </li>
               ))}
             </ol>}
