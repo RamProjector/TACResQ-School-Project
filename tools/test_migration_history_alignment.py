@@ -154,6 +154,17 @@ PENDING = {
     "20261130170000_admin_recovery_evidence_register.sql",
     # PR #370: stable event IDs for owner-scoped Android device-history pagination.
     "20261201040000_device_history_event_ids.sql",
+    # PR #370: evidence-note controls, attachment inventory, and audit correlation extensions.
+    "20261130220000_admin_recovery_evidence_note_controls.sql",
+    "20261130230000_admin_attachment_inventory_rpc.sql",
+    "20261130234000_api_operation_audit_actor_correlation_columns.sql",
+    "20261130235000_admin_incident_chat_upload_telemetry.sql",
+    "20261130235500_admin_investigation_upload_telemetry.sql",
+    "20261201010000_admin_incident_chat_deletion_telemetry.sql",
+    "20261201020000_admin_recovery_restore_drill_note_guard.sql",
+    "20261201030000_admin_directory_email_masking.sql",
+    "20261201050000_reconcile_suspended_account_write_guards.sql",
+    "20261201060000_admin_device_security_session_correlation.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -206,6 +217,16 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261130150000_admin_fcm_delivery_investigation.sql",
     "20261130170000_admin_recovery_evidence_register.sql",
     "20261201040000_device_history_event_ids.sql",
+    "20261130220000_admin_recovery_evidence_note_controls.sql",
+    "20261130230000_admin_attachment_inventory_rpc.sql",
+    "20261130234000_api_operation_audit_actor_correlation_columns.sql",
+    "20261130235000_admin_incident_chat_upload_telemetry.sql",
+    "20261130235500_admin_investigation_upload_telemetry.sql",
+    "20261201010000_admin_incident_chat_deletion_telemetry.sql",
+    "20261201020000_admin_recovery_restore_drill_note_guard.sql",
+    "20261201030000_admin_directory_email_masking.sql",
+    "20261201050000_reconcile_suspended_account_write_guards.sql",
+    "20261201060000_admin_device_security_session_correlation.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
