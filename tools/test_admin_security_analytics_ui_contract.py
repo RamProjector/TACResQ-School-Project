@@ -168,4 +168,4 @@ assert passkey_load.index("setPendingRemovalId(null);") < passkey_load.index("aw
 passkey_load_catch = passkey_load.split("} catch {", 1)[1]
 assert "setItems([]);" in passkey_load_catch
 assert "setPendingRemovalId(null);" in passkey_load_catch
-assert "setTotpCode("");" in passkey_load_catch
+assert 'setTotpCode("");' in passkey_load_catch
