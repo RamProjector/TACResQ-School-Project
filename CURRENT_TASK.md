@@ -2777,3 +2777,10 @@ Release-signature verification was skipped because signing credentials were not 
 - Only a small allowlist of application-authored guard messages and explicitly mapped provider error codes are rendered. Unknown provider messages fall back to action-specific guidance rather than exposing raw Auth response details in the Admin UI.
 - Added source-contract assertions covering every affected error surface and preventing direct `cause.message` rendering from those handlers.
 - No authentication behavior, MFA factor state, authorization policy, hosted Auth setting, migration, production data, or deployment changed. Exact-head automated validation is pending.
+
+
+## 2026-11-30 — Device inventory search request control
+
+- Admin Device Security now separates the typed search text from the applied server query and waits 300 ms after the last keystroke before issuing the protected inventory read. Search changes reset pagination to the first page and the search input has an explicit accessible name.
+- Added source-contract coverage for the debounce timer, cleanup, applied query, page reset, and accessible input.
+- This is request-volume control only; authorization, RPC filters, device state, and event coverage are unchanged. No production service or data was changed. Exact-head CI is pending.
