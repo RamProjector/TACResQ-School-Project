@@ -50,6 +50,28 @@ export AWS_DEFAULT_REGION="$S3_REGION"
 export AWS_EC2_METADATA_DISABLED=true
 export AWS_PAGER=""
 
+# Supabase CLI v3 defaults database commands to the local stack. Require each
+# dump's private diagnostic log to confirm the exact remote host before use.
+verify_remote_dump_target() {
+  python3 - "$SUPABASE_DB_URL" "$1" <<'PY'
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+expected_host = urlsplit(sys.argv[1]).hostname
+log_path = Path(sys.argv[2])
+if not expected_host or not log_path.is_file():
+    raise SystemExit("Could not verify the remote database dump target.")
+target_lines = [
+    line for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if line.strip().startswith("Target:")
+]
+if not any(expected_host.lower() in line.lower() and "local stack" not in line.lower()
+           for line in target_lines):
+    raise SystemExit("Supabase CLI did not confirm the expected remote database host; refusing to package this dump.")
+PY
+}
+
 python3 - <<'PY'
 import os
 import re
@@ -90,14 +112,17 @@ mkdir -p "$WORK_DIR/dumps"
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --role-only --file "$WORK_DIR/roles.sql" >"$LOG_DIR/roles.log" 2>&1; then
   fail "Custom database role export failed. Review the runner's restricted diagnostic context; secret-bearing CLI output was not printed."
 fi
+verify_remote_dump_target "$LOG_DIR/roles.log"
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --file "$WORK_DIR/schema.sql" >"$LOG_DIR/schema.log" 2>&1; then
   fail "Database schema export failed. Secret-bearing CLI output was not printed."
 fi
+verify_remote_dump_target "$LOG_DIR/schema.log"
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy \
   -x "storage.buckets_vectors" -x "storage.vector_indexes" \
   --file "$WORK_DIR/data.sql" >"$LOG_DIR/data.log" 2>&1; then
   fail "Database row-data export failed. Secret-bearing CLI output was not printed."
 fi
+verify_remote_dump_target "$LOG_DIR/data.log"
 
 python3 tools/create_database_backup_manifest.py \
   --directory "$WORK_DIR" \
