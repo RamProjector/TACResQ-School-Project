@@ -82,10 +82,13 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
   if (aalResult.error) throw aalResult.error;
   if (factorsResult.error) throw factorsResult.error;
 
-  const usedTotp = aalResult.data.currentAuthenticationMethods?.some((method) => typeof method === "string" ? method === "totp" : typeof method === "object" && method !== null && method.method === "totp") ?? false;
-  if (aalResult.data.currentLevel === "aal2" && usedTotp) return { state: "ready" };
-
   const verified = parseVerifiedTotpFactors(factorsResult.data?.all);
+  const usedTotp = aalResult.data.currentAuthenticationMethods?.some((method) => typeof method === "string" ? method === "totp" : typeof method === "object" && method !== null && method.method === "totp") ?? false;
+  // AAL2 claims alone are not enough to bypass inventory validation: the
+  // current session must have used TOTP and a verified TOTP factor must still
+  // exist in the complete, validated provider inventory.
+  if (aalResult.data.currentLevel === "aal2" && usedTotp && verified.length > 0) return { state: "ready" };
+
   if (verified.length > 0) return {
     state: "verify",
     factors: verified,
