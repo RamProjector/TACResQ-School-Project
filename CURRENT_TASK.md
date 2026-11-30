@@ -3731,3 +3731,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Removed the output parser and its tests. The runner instead validates the TACResQ project-specific Session-pooler URL (username/project ref, pooler host, port 5432, database name, TLS mode) and passes that exact URL with `--remote` to all three dumps. CI now asserts all three commands use the explicit validated URL and checks the non-destructive DB-only workflow, manifest-before-archive ordering, and remote object metadata/byte verification.
 - Commits: runner `85338cb0`; replacement test `9a3a05a8`; CI `f064078c`; removed parser/tests `ae4c0258`, `aa29ef80`; test cleanup `8507c060`.
 - No production export or remote database connection was attempted.
+
+- Updated the PostgreSQL backup procedure to describe the explicit validated `--remote=<postgres-url>` target instead of the removed undocumented diagnostic parser. Commit: `3413712a`.
