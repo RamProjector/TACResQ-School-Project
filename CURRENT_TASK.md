@@ -3769,3 +3769,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated `tools/test_admin_audit_filter_contract.py` to assert the current source-bounded coverage statement and the existing role-denial, FCM delivery, and FCM failure quick-view filters. The test now reflects the implemented controls without implying direct Supabase/PostgREST denial coverage or handset receipt.
 - This is a test-contract correction only; no Activity Log UI, event source, RPC, telemetry writer, database grant, or production setting changed.
 - Commit: `abc10ffbc75cc649f2eaff94a95c9c460a9b0af3`. Exact-head CI must rerun after this correction.
+
+
+## 2026-12-01 — Add safe offline PostgreSQL archive verification
+
+- Added `tools/verify_database_backup_archive.py` to unpack a previously decrypted DB-only archive into a new/empty private recovery directory. It accepts only the four expected regular files, rejects duplicate/extra/nested/link/device/sparse members, checks available disk space, writes files with owner-only permissions, pins the manifest to the TACResQ project reference, verifies all three component hashes, and removes extracted files on verification failure.
+- Added seven offline regression scenarios covering valid archives, wrong-project manifests, path traversal, duplicate members, symlinks, unsafe destinations, and tampered component hashes. CI now runs this suite without needing age identities, S3 credentials, or a database.
+- This is an offline archive-integrity preflight only; it does not decrypt, connect to a database, execute SQL, restore Auth/Storage, or constitute an isolated restore drill. No provider backup was run.
+- Commits: verifier `<source commit recorded in PR history>`; tests `0af8056f`; CI `104e0bd6`.
