@@ -20,6 +20,22 @@ function safeMfaVerificationError(error: unknown): string {
   }
   return "The code could not be verified. Check Google Authenticator and try again.";
 }
+
+function safeMfaPreparationError(error: unknown): string {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  if (code === "too_many_enrolled_mfa_factors") {
+    return "This account has reached the authenticator limit. Contact the project owner to review enrolled factors.";
+  }
+  if (code === "mfa_factor_name_conflict") {
+    return "An authenticator with this name already exists. Contact the project owner for assistance.";
+  }
+  if (code === "mfa_enroll_not_enabled" || code === "mfa_totp_enroll_not_enabled") {
+    return "Authenticator enrollment is not enabled in the connected Supabase Auth project. Contact the project owner.";
+  }
+  return "The administrator authenticator could not be prepared. Check your connection or contact the project owner; no security check was skipped.";
+}
 import "./AdminMfaGate.css";
 
 type GateState = "checking" | "enroll" | "verify" | "ready" | "error";
@@ -100,7 +116,7 @@ export default function AdminMfaGate({ children, onSignOut }: {
       }
     }).catch((cause: unknown) => {
       if (!active) return;
-      setError(cause instanceof Error ? cause.message : "The authenticator could not be prepared.");
+      setError(safeMfaPreparationError(cause));
       setState("error");
     });
     return () => { active = false; };
