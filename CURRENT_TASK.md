@@ -2996,3 +2996,13 @@ Release-signature verification was skipped because signing credentials were not 
 - CSV cells are quoted and spreadsheet formula-prefixed text is neutralized. The export is generated locally from the already-authorized visible page; it adds no backend endpoint, privilege, or database access.
 - Commits: `646672838f535f387dce409ddcb7816f4725c86b` (export action), `2232cfcdca8425f20c5fe80df18ad22dac7bfc06` and `f43fb85c6ce11db2fdfe723de1c161fff7a5d10b` (escaping/markup corrections), and `cccf8a23a8888eaebaf7c0e86aceae9c312a9a8a` (operator guidance).
 - **Testing intentionally not run**, per user request. Browser download behavior and frontend compilation remain unverified. No production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Full filtered Activity Log CSV export
+
+- Extended the Activity Log with **Export all matches**, using the existing TOTP/AAL2-protected investigation RPC and the exact current search/category/source/date/actor/target/incident filters.
+- Export retrieves all matching pages up to 2,000 events. It refuses larger result sets rather than silently truncating; checks the reported total on every page; and cancels if the total changes or the collected row count is incomplete. The existing page-only export remains available.
+- CSV output remains limited to the allowlisted event columns and excludes expanded technical details and the separate account-lifecycle list. The export is explicitly documented as best-effort pagination, not an immutable audit archive or personal-data export; concurrent record changes can still affect offset pagination even if the count remains unchanged.
+- Updated `docs/admin-portal-operator-guide.md` with the export boundaries and operator guidance.
+- Commits: `307494418d2b381591c236ef7b6323940a73713f` (filtered all-matches export) and `9ba459eb9384183d10bbf9d97316cd7637fdd51e` (operator guide).
+- **Testing intentionally not run**, per user request. Frontend compilation, RPC page behavior, and browser download remain unverified. No production Supabase or Render state was changed.
