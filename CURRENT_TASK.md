@@ -1,3 +1,13 @@
+## 2026-12-01 — Require fresh TOTP challenge before removing an Admin authenticator
+
+- Corrected the Admin MFA factor-removal flow: it now requires a six-digit Google Authenticator code and calls Supabase `challengeAndVerify` against a currently verified TOTP factor before unenrolling the selected factor.
+- The handler re-reads the TOTP factor inventory both before and after the challenge. It confirms that the target still exists, the challenge factor remains verified, and removing the target will not leave the account without a verified TOTP factor.
+- When removing a verified factor while another verified factor exists, the challenge is performed against the other factor where possible. The UI clears the entered code on cancel, failure, or completion.
+- The existing AAL2/TOTP session gate and last-verified-factor protection remain in place. No hosted Auth settings or factor records were changed.
+- No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Serialize Admin TOTP factor mutations
 
 - Added a synchronous in-flight ref guard to Admin MFA backup-factor enrollment, verification, removal, cancellation, and global sign-out. Each operation claims the guard before its first await and releases it in `finally`.
