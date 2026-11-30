@@ -121,3 +121,14 @@ This is a diagnostic-contract test only. A successful GET proves reachability an
 Supabase CLI 3.4.0 changed the default file created by `supabase init` from `config.toml` to `config.jsonc`. The local migration-replay workflow had pinned CLI 3.4.0 but still assumed that initialization produced TOML, causing its config preparation step to stop before starting the disposable local stack.
 
 The CI workflow now converts only the generated, unlinked disposable config to TOML with the CLI's supported `supabase config convert --to toml --reason ci-or-deploy` command. It then applies the existing isolated local database-port override and validates the config. It does not read, link, or mutate hosted project settings. This change addresses CI tool compatibility; a fresh full local migration replay is still required before the migration path is considered validated.
+
+
+## 82. Admin device-event request trace correlation (2026-11-30)
+
+The global Admin Security Center previously showed device event type, severity, source, account/device reference, and timestamp, while the investigation feed independently supported W3C trace-ID search. The event reader did not return the trace ID, leaving operators unable to move directly from a device alert to related request-level records.
+
+The follow-up migration `20261130120000_admin_device_security_trace_correlation.sql` replaces only the existing `device_security_admin_list_events(uuid, integer, integer)` reader. It preserves the shared Admin MFA guard, bound-device-session checkpoint, bounded pagination, minimized event projection, SECURITY DEFINER/search-path boundary, and authenticated-only execution grant. It adds `trace_id` only when the database-stamped value matches 32 lowercase hexadecimal characters; otherwise the value is null.
+
+The web response validator accepts only null or a correctly formatted trace ID. The Security Center displays the value as **Request trace** and the browser fixture verifies that it renders. Operators can use this ID in the protected investigation feed to find records from the same request trace.
+
+This improves request-level correlation only. It does not establish parent/child distributed tracing, identify a user or Auth session, authenticate a device, grant authorization, or prove compromise. Events without valid inbound trace context remain uncorrelated and are explicitly labelled unavailable. No production migration or deployment is authorized by this change; it remains staged in PR #370 pending exact-head validation and review.
