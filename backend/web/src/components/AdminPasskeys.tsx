@@ -263,28 +263,34 @@ export default function AdminPasskeys() {
       const auth = getSupabase().auth;
       const { data: beforeRemoval, error: beforeRemovalError } = await auth.mfa.listFactors();
       if (beforeRemovalError) throw beforeRemovalError;
-      const currentTarget = beforeRemoval.all.find((candidate) =>
-        candidate.id === factor.id && candidate.factor_type === "webauthn"
+      const beforeFactors = parseWebAuthnFactors(beforeRemoval?.all);
+      const currentTarget = beforeFactors.find((candidate) => candidate.id === factor.id);
+      const beforeTotp = beforeRemoval?.totp?.find((candidate) =>
+        candidate.id === totpFactorId && candidate.status === "verified"
       );
-      if (!currentTarget) {
+      if (!currentTarget || !beforeTotp) {
         setPendingRemovalId(null);
-        throw new Error("This passkey is no longer registered. Refresh the factor list.");
+        throw new Error("The passkey or required TOTP factor changed. Refresh the factor list before retrying.");
       }
       const { error: challengeError } = await auth.mfa.challengeAndVerify({
         factorId: totpFactorId,
         code,
       });
       if (challengeError) throw challengeError;
-      // Re-read after fresh TOTP proof so a stale UI selection cannot remove a
-      // factor that was replaced or removed in another browser session.
+      // Re-read after fresh TOTP proof so concurrent factor changes cannot
+      // remove the last required TOTP factor or act on a stale passkey record.
       const { data: afterRemovalChallenge, error: afterRemovalChallengeError } = await auth.mfa.listFactors();
       if (afterRemovalChallengeError) throw afterRemovalChallengeError;
-      const confirmedTarget = afterRemovalChallenge.all.find((candidate) =>
+      const afterFactors = parseWebAuthnFactors(afterRemovalChallenge?.all);
+      const confirmedTarget = afterFactors.find((candidate) =>
         candidate.id === currentTarget.id && candidate.factor_type === "webauthn"
       );
-      if (!confirmedTarget) {
+      const confirmedTotp = afterRemovalChallenge?.totp?.find((candidate) =>
+        candidate.id === totpFactorId && candidate.status === "verified"
+      );
+      if (!confirmedTarget || !confirmedTotp) {
         setPendingRemovalId(null);
-        throw new Error("The passkey list changed during verification. Refresh the factor list before retrying.");
+        throw new Error("The authenticator list changed during verification. Refresh the factor list before retrying.");
       }
       const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
