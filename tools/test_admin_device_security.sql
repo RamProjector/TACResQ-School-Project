@@ -169,7 +169,8 @@ BEGIN
     INTO definition;
   IF position('tacresq_require_admin_mfa' IN definition)=0
      OR position('tacresq_require_bound_device_session' IN definition)=0
-     OR position('public.device_security_events' IN definition)=0 THEN
+     OR position('public.device_security_events' IN definition)=0
+     OR position('auth_session_id' IN definition)=0 THEN
     RAISE EXCEPTION 'Admin event history must enforce AAL2/TOTP and bound-session authorization';
   END IF;
 
