@@ -3201,3 +3201,10 @@ The Storage trigger is deliberately fail-open: if telemetry persistence fails, t
 
 
 Upload events now also retain the verified JWT `session_id` claim when present, with a dedicated partial index and Admin Activity Log technical-reference correlation. The claim is captured from the Storage request JWT context, never supplied as object metadata. The upload inventory reader validates the session UUID before exposing it. Commits: `9ce0de32192dfc10bacfca26230ef4c8966f3c56`, `9ac9faeb4a7b2e7c8fb3b50c111a2c1db41e3d0b`, `87da0e0b568cd06e7cd0f861f7388a414c8f0cd5`, `05dced0fd3a4cdba49203fcdb9eb7cdf796b0072`, and `4c08bd7f957eb017f16788bfd74d88850234be63`.
+
+## 2026-11-30 — Device registry enforcement disclosure correction
+
+- Corrected the Admin Device Security page to state that registry entries and revocation are administrative records only until Android Keystore enrollment and separately reviewed server-side enforcement are approved and connected to operational client flows.
+- Removed wording that could imply bound-session rejection is already active across selected checkpoints. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee rejection of an existing token.
+- Explicitly preserves the boundary that device proof must not gate requester SOS or emergency dispatch without a separately reviewed fail-safe recovery design.
+- No device enforcement, Auth revocation, production configuration, or emergency workflow was changed. No tests or builds were run, as requested.
