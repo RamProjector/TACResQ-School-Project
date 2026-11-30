@@ -33,10 +33,11 @@ $incidentJson = static function (Incident $incident): array {
 $onlyRoles = static function (Request $request, array $roles): void {
     abort_unless(in_array($request->user()->role, $roles, true), 403, 'You are not allowed to perform this action.');
 };
-$auditAuthOperation = static function (string $operation, string $outcome, int $status, int $startedAt): void {
+$auditAuthOperation = static function (string $operation, string $outcome, int $status, int $startedAt, ?int $actorLocalUserId = null): void {
     app(\App\ApiOperationAuditLogger::class)->record(
         'laravel_auth', $operation, $outcome, $status,
         (int) ((hrtime(true) - $startedAt) / 1_000_000),
+        actorLocalUserIdOverride: $actorLocalUserId,
     );
 };
 
@@ -140,7 +141,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
     Route::post('/logout', function (Request $request) use ($auditAuthOperation) {
         $startedAt = hrtime(true);
         $request->user()->currentAccessToken()?->delete();
-        $auditAuthOperation('auth.logout', 'success', 204, $startedAt);
+        $auditAuthOperation('auth.logout', 'success', 204, $startedAt, (int) $request->user()->getAuthIdentifier());
         return response()->noContent()->header('Cache-Control', 'no-store, private');
     })->withoutMiddleware('account.active');
     // Self-service recovery control: invalidate every Sanctum personal access
@@ -148,7 +149,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
     Route::post('/logout-all', function (Request $request) use ($auditAuthOperation) {
         $startedAt = hrtime(true);
         $request->user()->tokens()->delete();
-        $auditAuthOperation('auth.logout_all', 'success', 200, $startedAt);
+        $auditAuthOperation('auth.logout_all', 'success', 200, $startedAt, (int) $request->user()->getAuthIdentifier());
         return response()->json(['message' => 'All Laravel API tokens have been revoked.'], 200)
             ->header('Cache-Control', 'no-store, private');
     })->middleware('throttle:10,1')->withoutMiddleware('account.active');
@@ -160,14 +161,14 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
                 'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
             ]);
         } catch (ValidationException $exception) {
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt);
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
             throw $exception;
         }
         $user = $request->user();
         $attemptKey = 'auth-password-change:'.hash('sha256', (string) $user->getAuthIdentifier());
 
         if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
-            $auditAuthOperation('auth.change_password', 'rejected', 429, $startedAt);
+            $auditAuthOperation('auth.change_password', 'rejected', 429, $startedAt, (int) $request->user()->getAuthIdentifier());
             return response()->json(['message' => 'Too many password-change attempts. Please retry later.'], 429)
                 ->header('Retry-After', (string) RateLimiter::availableIn($attemptKey))
                 ->header('Cache-Control', 'no-store, private');
@@ -175,13 +176,13 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
 
         if (!Hash::check($data['current_password'], $user->password)) {
             RateLimiter::hit($attemptKey, 900);
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt);
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
             return response()->json(['message' => 'The current password is incorrect.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
 
         if (Hash::check($data['password'], $user->password)) {
-            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt);
+            $auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier());
             return response()->json(['message' => 'Choose a password different from your current password.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
@@ -193,7 +194,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () use ($u
         $user->tokens()->delete();
         $token = $user->createToken('android')->plainTextToken;
         RateLimiter::clear($attemptKey);
-        $auditAuthOperation('auth.change_password', 'success', 200, $startedAt);
+        $auditAuthOperation('auth.change_password', 'success', 200, $startedAt, (int) $request->user()->getAuthIdentifier());
 
         return response()->json(['token' => $token, 'user' => $userJson($user->fresh())], 200)
             ->header('Cache-Control', 'no-store, private');
