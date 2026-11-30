@@ -1936,10 +1936,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
               <div className="admin-recovery-grid">
                 <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">DATABASE</p><span className="admin-recovery-state">Procedure documented</span></div>
+                  <div><p className="admin-eyebrow">DATABASE</p><span className="admin-recovery-state">Automation staged · setup required</span></div>
                   <h3>PostgreSQL data &amp; schema</h3>
-                  <p>The documented export separates schema, data, and custom roles. The Supabase CLI dump excludes managed Auth and Storage schemas. No export or destination is verified here.</p>
-                  <details className="admin-info-disclosure"><summary>Database backup procedure</summary><p>Steps for creating and verifying a logical database backup. Use this as an operator reference; the portal does not start a backup.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/postgres-logical-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
+                  <p>A daily GitHub Actions workflow now exports user-managed schema, row data, and custom roles, encrypts the archive, and verifies its off-site upload. It is not operational until the required repository secrets and private S3-compatible destination are configured and a run succeeds. Supabase-managed Auth and Storage schemas are excluded.</p>
+                  <details className="admin-info-disclosure"><summary>Database backup procedure</summary><p>Setup instructions, required credentials, encryption-key custody, workflow schedule, verification, and isolated restore steps.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/postgres-logical-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">ATTACHMENTS</p><span className="admin-recovery-state">Separate procedure</span></div>
