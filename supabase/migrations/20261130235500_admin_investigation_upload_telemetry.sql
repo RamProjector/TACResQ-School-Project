@@ -400,6 +400,7 @@ BEGIN
       'Incident-chat attachment object created',
       jsonb_build_object(
         'bucket_id', u.bucket_id,
+        'auth_session_id', u.auth_session_id,
         'object_size_bytes', u.object_size_bytes,
         'mime_type', u.mime_type
       )
