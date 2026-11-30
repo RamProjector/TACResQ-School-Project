@@ -43,6 +43,46 @@ export interface AdminRecoveryEvidencePage {
   observed_at: string;
   evidence_semantics: "operator_attested_not_provider_verified";
 }
+export interface AdminAttachmentInventory {
+  observed_at: string;
+  bucket: {
+    exists: boolean;
+    is_public: boolean | null;
+    configured_max_bytes: number | null;
+    allowed_mime_types: string[] | null;
+    versioning_status: string | null;
+    has_lifecycle_configuration: boolean | null;
+  };
+  objects: {
+    object_count: number;
+    referenced_object_count: number;
+    unreferenced_object_count: number;
+    pending_unfinalized_object_count: number;
+    unreserved_orphan_object_count: number;
+    unreserved_orphan_bytes: string;
+    path_owner_mismatch_count: number;
+    message_metadata_mismatch_count: number;
+    reservation_metadata_mismatch_count: number;
+    invalid_path_shape_count: number;
+    missing_or_invalid_size_count: number;
+    over_limit_size_count: number;
+    unsupported_mime_type_count: number;
+    oldest_object_created_at: string | null;
+    newest_object_created_at: string | null;
+    total_metadata_bytes: string;
+  };
+  messages: { messages_with_missing_object_count: number };
+  reservations: {
+    reservation_count: number;
+    active_reservation_count: number;
+    expired_unconsumed_reservation_count: number;
+    active_reservation_without_object_count: number;
+    expired_reservation_without_object_count: number;
+    consumed_reservation_without_message_count: number;
+    active_reserved_declared_bytes: string;
+  };
+  inventory_semantics: "live_metadata_aggregate_not_byte_integrity_verified";
+}
 export interface AdminAuthSession { session_id: string; created_at: string | null; updated_at: string | null; last_refreshed_at: string | null; aal: string | null; not_after: string | null; record_status: "record_present"; validity_assessment: "not_evaluated"; }
 export interface AdminAuthSessionCursor { created_at: string | null; session_id: string; }
 export interface AdminAuthSessionPage { items: AdminAuthSession[]; has_more: boolean; next_cursor: AdminAuthSessionCursor | null; source: "supabase_auth_sessions"; source_status: "available"; observed_at: string; status_semantics: string; }
@@ -466,6 +506,55 @@ export async function getAdminAnalyticsSummary(from: string, to: string): Promis
     throw new Error("The analytics service returned invalid aggregate values.");
   }
   return summary;
+}
+
+export async function getAdminAttachmentInventory(): Promise<AdminAttachmentInventory> {
+  const { data, error } = await getSupabase().rpc("api_admin_incident_chat_attachment_inventory");
+  if (error?.code === "PGRST202") {
+    throw new Error("Live attachment inventory is unavailable until migration 20261130230000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.inventory_semantics !== "live_metadata_aggregate_not_byte_integrity_verified"
+    || !isDeviceSecurityTimestamp(data.observed_at)
+    || !isRecord(data.bucket) || typeof data.bucket.exists !== "boolean"
+    || (data.bucket.is_public !== null && typeof data.bucket.is_public !== "boolean")
+    || (data.bucket.configured_max_bytes !== null
+      && (!Number.isSafeInteger(data.bucket.configured_max_bytes) || (data.bucket.configured_max_bytes as number) < 1))
+    || (data.bucket.allowed_mime_types !== null
+      && (!Array.isArray(data.bucket.allowed_mime_types)
+        || !data.bucket.allowed_mime_types.every((item) => typeof item === "string")))
+    || (data.bucket.versioning_status !== null && typeof data.bucket.versioning_status !== "string")
+    || (data.bucket.has_lifecycle_configuration !== null && typeof data.bucket.has_lifecycle_configuration !== "boolean")
+    || !isRecord(data.objects) || !isRecord(data.messages) || !isRecord(data.reservations)) {
+    throw new Error("The live attachment inventory returned an invalid response.");
+  }
+  const countFields = [
+    "object_count", "referenced_object_count", "unreferenced_object_count",
+    "pending_unfinalized_object_count", "unreserved_orphan_object_count",
+    "path_owner_mismatch_count", "message_metadata_mismatch_count",
+    "reservation_metadata_mismatch_count", "invalid_path_shape_count",
+    "missing_or_invalid_size_count", "over_limit_size_count", "unsupported_mime_type_count",
+  ];
+  const reservationCountFields = [
+    "reservation_count", "active_reservation_count", "expired_unconsumed_reservation_count",
+    "active_reservation_without_object_count", "expired_reservation_without_object_count",
+    "consumed_reservation_without_message_count",
+  ];
+  if (!countFields.every((field) => Number.isSafeInteger(data.objects[field]) && (data.objects[field] as number) >= 0)
+    || !reservationCountFields.every((field) => Number.isSafeInteger(data.reservations[field]) && (data.reservations[field] as number) >= 0)
+    || !Number.isSafeInteger(data.messages.messages_with_missing_object_count)
+    || (data.messages.messages_with_missing_object_count as number) < 0
+    || !["unreserved_orphan_bytes", "total_metadata_bytes"].every((field) => typeof data.objects[field] === "string" && /^\d+$/.test(data.objects[field] as string))
+    || typeof data.reservations.active_reserved_declared_bytes !== "string"
+    || !/^\d+$/.test(data.reservations.active_reserved_declared_bytes)
+    || (data.objects.oldest_object_created_at !== null && !isDeviceSecurityTimestamp(data.objects.oldest_object_created_at))
+    || (data.objects.newest_object_created_at !== null && !isDeviceSecurityTimestamp(data.objects.newest_object_created_at))) {
+    throw new Error("The live attachment inventory returned invalid aggregate values.");
+  }
+  if (data.bucket.exists === false && (data.objects.object_count as number) !== 0) {
+    throw new Error("The live attachment inventory reports objects for a missing bucket.");
+  }
+  return data as unknown as AdminAttachmentInventory;
 }
 
 export async function getAdminRecoveryEvidencePage(
