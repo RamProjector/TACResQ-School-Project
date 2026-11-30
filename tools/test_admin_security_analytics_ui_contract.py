@@ -157,3 +157,15 @@ for token in (
     assert token in SECURITY, f"missing safe Admin Auth error mapping: {token}"
 assert "setError(cause instanceof Error ? cause.message" not in SECURITY
 assert "setActionError(cause instanceof Error ? cause.message" not in SECURITY
+
+
+# A failed WebAuthn factor refresh must not leave a stale credential list or
+# stale removal confirmation actionable. Clear the prior snapshot before the
+# provider read and keep it empty on the current request's failure.
+passkey_load = PASSKEYS.split("const load = useCallback(async () => {", 1)[1].split("}, []);", 1)[0]
+assert passkey_load.index("setItems([]);") < passkey_load.index("await getSupabase().auth.mfa.listFactors()")
+assert passkey_load.index("setPendingRemovalId(null);") < passkey_load.index("await getSupabase().auth.mfa.listFactors()")
+passkey_load_catch = passkey_load.split("} catch {", 1)[1]
+assert "setItems([]);" in passkey_load_catch
+assert "setPendingRemovalId(null);" in passkey_load_catch
+assert "setTotpCode("");" in passkey_load_catch
