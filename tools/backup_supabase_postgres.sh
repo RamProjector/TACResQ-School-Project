@@ -50,18 +50,21 @@ export AWS_PAGER=""
 python3 - <<'PY'
 import os
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 db = urlsplit(os.environ["SUPABASE_DB_URL"])
 expected_user = "postgres.kttguamhznoflzagfutr"
+ssl_modes = parse_qs(db.query).get("sslmode", [])
 if (db.scheme not in ("postgres", "postgresql")
     or db.username != expected_user
     or not db.password
     or not db.hostname
     or not db.hostname.endswith(".pooler.supabase.com")
     or db.port != 5432
-    or db.path != "/postgres"):
-    raise SystemExit("SUPABASE_DB_URL must be the TACResQ Session pooler URL for project kttguamhznoflzagfutr on port 5432.")
+    or db.path != "/postgres"
+    or len(ssl_modes) != 1
+    or ssl_modes[0].lower() not in ("require", "verify-ca", "verify-full")):
+    raise SystemExit("SUPABASE_DB_URL must be the TACResQ Session pooler URL for project kttguamhznoflzagfutr on port 5432 with sslmode=require (or stronger).")
 endpoint = urlsplit(os.environ["S3_ENDPOINT_URL"])
 if (endpoint.scheme != "https" or not endpoint.hostname
     or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment
@@ -107,6 +110,7 @@ encrypted="$archive.age"
 tar -C "$WORK_DIR" -czf "$archive" schema.sql data.sql roles.sql manifest.json
 age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted" "$archive"
 rm -f -- "$archive"
+[[ -s "$encrypted" ]] || fail "Age encryption produced an empty backup."
 
 cipher_sha256="$(sha256sum "$encrypted" | awk '{print $1}')"
 cipher_bytes="$(wc -c < "$encrypted" | tr -d '[:space:]')"
