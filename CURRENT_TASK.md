@@ -3699,3 +3699,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Further reduced secret exposure in the backup guard: the helper now reads the database URL from the already-exported environment variable instead of receiving the credential-bearing URL again as a process argument. Its test harness supplies the fixture through an isolated subprocess environment. Commits: `77bd3b88`, `3c5d3608`, `64703979`.
 
 - Added a CI `bash -n` syntax check for `tools/backup_supabase_postgres.sh` alongside the new remote-target guard regression suite. Commit: `fb1c8d9c`.
+
+- Follow-up read-only log query for SQLSTATE `42501` and messages containing `permission denied`, `row-level security`, or `not authorized` also returned zero records in the available 24-hour window. This does not establish that no denials occurred because the unified stream exposed only PostgreSQL and PgBouncer sources. Recorded in `docs/security/trusted-denied-action-evidence-review.md`.
