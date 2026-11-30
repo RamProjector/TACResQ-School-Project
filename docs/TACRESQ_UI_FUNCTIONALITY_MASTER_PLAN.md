@@ -217,3 +217,8 @@ Corrected the browser-side recovery evidence response validator to use actual AS
 ## 95. Activity Log full-export overlap rejection
 
 The all-matching-events CSV export now tracks every exported event identifier across its page requests and aborts before creating a CSV if any later page repeats an identifier from an earlier page. The existing total-count and final-row-count checks remain. This detects common offset-pagination shifts that would otherwise produce a same-count export containing duplicates and omitted records. It does not create a transactionally frozen database snapshot; a concurrent replacement that preserves both count and unique identifiers can still evade client-side detection. Implementation commit: `aa344b8993ac776fb10320d8db5573ff37bdc3f3`. No tests/builds were run.
+
+
+## 96. Recovery evidence actor identity validation
+
+The recovery evidence response reader now validates the optional actor profile ID as either null or a positive safe integer, and requires the returned administrator label to be nonempty, trimmed, bounded, and free of ASCII control characters. This prevents malformed actor identity metadata from being rendered as trusted attribution. The record remains operator-attested; the reader does not independently authenticate historical provider evidence. Implementation commit: `de85046365cd975847691989d02e1cced64cf224`. No tests/builds were run.
