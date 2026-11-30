@@ -3383,3 +3383,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Per-device verification history now advertises another page only when the first page is full (50 rows) and the source reports more rows. A short first page with a larger total pauses navigation and asks the operator to refresh rather than advancing an unsafe offset.
 - Every older page must report the same total count captured by the first page and contain exactly the expected number of rows for that offset. Count drift, short pages, empty pages, overlapping IDs, and chronology reversals stop further paging and require reopening the history.
 - This reduces skipped/duplicated event risk under concurrent source changes; offset pagination still is not a transactionally frozen snapshot. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Device revocation outcome contract
+
+- The device-revocation reader now validates the two distinct RPC outcomes: an already-revoked device must report zero newly revoked registry bindings and omit a new revocation timestamp; a newly revoked device must include a valid server timestamp. Both outcomes must explicitly report that Supabase Auth sessions were not terminated.
+- The reader returns the verified outcome to the UI. The confirmation notice now distinguishes an already-revoked registration from a new revocation and reports the exact number of associated device-registry session bindings changed, without implying Auth session termination.
+- Review correction: the SQL device inventory's timestamp-descending/UUID-ascending order already matched the frontend comparator; no ordering defect was present. The source now documents that existing ordering contract. No tests/builds/lint/CI were run.
