@@ -3594,3 +3594,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - PostgreSQL 17 replay then exposed three new authenticated-callable SECURITY DEFINER readers absent from the account-suspension review inventory: the protected attachment metadata inventory, upload-event reader, and deletion-event reader.
 - Added all three exact signatures to the explicit callable inventory, raised the reviewed definer/API callable counts by three, and added a direct guard/search-path assertion requiring the shared active-Admin/AAL2/TOTP helper.
 - Validation boundary: the source assertion and SQL contract changes are committed on PR #370; rerun exact-head source checks, PostgreSQL 17 RPC grants, and clean PostgreSQL migration replay. No production Supabase/Render state changed.
+
+
+## 2026-12-01 — Extend the callable inventory to recovery evidence RPCs
+
+- The next PostgreSQL 17 account-suspension contract run advanced past the attachment telemetry functions and identified the protected recovery-evidence reader as another authenticated-callable SECURITY DEFINER entry point that had not been explicitly classified.
+- Added both append-only recovery-evidence RPC signatures (record and list) to the reviewed inventory, expanded the exact callable totals, and included both in the direct pinned-search-path/Admin-MFA guard assertion.
+- The record RPC is an intentional append-only operator attestation, not proof of provider backup/restore state; its actor remains derived from `auth.uid()` and its writes remain subject to AAL2/TOTP.
+- Validation boundary: correction committed to PR #370; exact-head PostgreSQL 17 RPC grant replay must be rerun. No production database or provider state was changed.
