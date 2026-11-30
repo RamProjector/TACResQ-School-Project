@@ -3230,3 +3230,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Appends only unseen event IDs and invalidates stale history requests when a fresh directory load begins. Offset pagination is still not a transactionally frozen snapshot when new lifecycle events arrive concurrently.
 - Expanded the per-account recent-activity merge to fetch ten actor-side and ten target-side candidates before deduplication and selecting the ten newest unique events; this avoids returning fewer than ten when the two result sets overlap.
 - No production changes. No tests, builds, lint, or CI were run, as requested.
+
+
+## 2026-11-30 — Per-account activity timeline pagination
+
+- Added a protected “Load older events” path to expanded account details. Actor-side and target-side investigation queries maintain independent offsets, merge by event ID, and sort the combined timeline newest-first.
+- The timeline now reports the number of retrieved events and can continue beyond the initial ten-event preview while the underlying source has more records.
+- The UI continues to disclose that the investigation feed is not a complete account history. Its source coverage and offset pagination are not a transactionally frozen snapshot; records can change while pages are being read.
+- No production changes. No tests, builds, lint, or CI were run, as requested.
