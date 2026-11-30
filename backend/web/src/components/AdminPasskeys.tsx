@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Fingerprint, LoaderCircle, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import "./AdminPasskeys.css";
@@ -59,23 +59,32 @@ export default function AdminPasskeys() {
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const loadRequestRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
     setLoading(true);
     setError(null);
     try {
       const { data, error: listError } = await getSupabase().auth.mfa.listFactors();
       if (listError) throw listError;
+      if (requestId !== loadRequestRef.current) return;
       setItems((data?.all ?? []).filter((factor): factor is WebAuthnFactor => factor.factor_type === "webauthn"));
     } catch {
+      if (requestId !== loadRequestRef.current) return;
       setError("MFA factors could not be loaded. Refresh to retry.");
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    return () => {
+      // Supabase Auth factor reads are not abortable. Invalidate pending
+      // responses on unmount so an old factor snapshot cannot update this view.
+      loadRequestRef.current += 1;
+    };
   }, [load]);
 
   async function ensureTotpAal2() {
