@@ -1,3 +1,12 @@
+## 2026-12-01 — Serialize Admin TOTP factor mutations
+
+- Added a synchronous in-flight ref guard to Admin MFA backup-factor enrollment, verification, removal, cancellation, and global sign-out. Each operation claims the guard before its first await and releases it in `finally`.
+- This closes the double-submit window where React's asynchronous `busy` state update could allow two rapid clicks to start overlapping Supabase Auth mutations before the disabled UI re-rendered.
+- Existing fresh AAL2/TOTP checks, factor re-reads, verified-primary protection, and provider error sanitization remain unchanged. Successful global sign-out continues to leave the current view busy while the Auth session is cleared.
+- No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
 ## 2026-12-01 — Preserve a verified backup authenticator after assurance-read failure
 
 - Fixed the Admin MFA backup-enrollment flow so a successful `challengeAndVerify` immediately clears the pending-enrollment cleanup marker and removes the enrollment secret from component state before the follow-up assurance-level read.
