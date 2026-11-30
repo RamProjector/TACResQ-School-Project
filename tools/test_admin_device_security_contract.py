@@ -458,8 +458,8 @@ for token in (
 ):
     assert token in client, f"missing accessible Admin device-revocation dialog behavior: {token}"
 
-# The global Admin device-event reader exposes only a validated W3C trace ID
-# alongside its minimized event metadata, enabling cross-feed request lookup.
+# The global Admin device-event reader exposes minimized metadata plus validated
+# W3C trace and historical Auth-session IDs for cross-feed investigation.
 trace_migration = (root / "supabase/migrations/20261130120000_admin_device_security_trace_correlation.sql").read_text()
 for token in (
     "device_security_admin_list_events",
