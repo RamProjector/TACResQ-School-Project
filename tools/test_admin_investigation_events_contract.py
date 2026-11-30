@@ -379,7 +379,7 @@ for marker in (
     "database event writers: integrated",
     "date boundaries and displayed times use Asia/Manila",
     "Laravel API operations",
-    "The trusted device-verifier writer exists in this branch but is not deployed in the connected project.",
+    "The repository contains device-verifier, Play Integrity, and owner/Admin revocation code paths, but hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified.",
     "An empty result is not a device-health signal.",
     "the shared Android and browser Supabase transports now generate one per request",
     "FCM delivery attempts",
