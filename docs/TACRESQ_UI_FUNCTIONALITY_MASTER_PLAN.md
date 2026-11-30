@@ -173,3 +173,8 @@ This protects ordinary SQL/API mutation paths while the trigger is enabled; it i
 ## 86. Recovery evidence URL and signed-link exclusion (2026-11-30)
 
 The recovery evidence form and its database recording RPC now reject HTTP(S) URLs in both evidence references and operator notes. The table also enforces this restriction with CHECK constraints, so the policy is not limited to the browser. Operators must use approved non-secret identifiers (for example, a provider snapshot ID or an internal drill record ID), not signed Storage URLs, credential-bearing links, or URL query parameters. This reduces the chance that temporary access tokens are copied into a long-lived audit record. Existing evidence is not rewritten. No production migration was applied; no tests were run.
+
+
+## 87. Recovery evidence response integrity
+
+The Admin recovery-evidence client rejects malformed or internally inconsistent history before rendering it. Validation covers duplicate record IDs, strict event/provider allowlists, bounded printable non-URL references, bounded notes without HTTP(S) links, SHA-256 format and checksum-required semantics, actor-label bounds, valid observation/creation timestamps, and observation/creation times that do not exceed the server page observation by more than five minutes. This is client-side response validation in addition to the staged database constraints and protected RPC; it does not independently verify provider backups, artifact bytes, or restore success. No existing evidence is rewritten. Implementation commit: `db53567d60612f4ce36781e3f4d401d30884650e`.
