@@ -1,3 +1,13 @@
+## 2026-12-01 — Clarify Admin session inventory privacy guidance
+
+- Corrected the session inventory footnote punctuation so the protected Audit History correlation guidance is a separate sentence and does not imply the visible session identifier is exposed.
+- Reviewed the PR's session-metadata observation against the implementation: the MFA-gated SQL RPC uses an explicit six-column Auth-session projection and returns only session ID, created/updated/refreshed timestamps, AAL, and not-after metadata plus pagination/status semantics. It excludes IP, user-agent, factor/OAuth metadata, token counters/HMAC material, scopes, and raw Auth fields; the UI exposes only the final eight session-ID characters and links to the protected full-ID activity filter.
+- Reviewed the request-ID spoofing observation: provider request IDs are taken from upstream response headers only (never the inbound caller header), syntax-validated, and malformed values rejected. Existing regression tests cover valid `sb-request-id`, valid fallback `x-request-id`, malformed upstream header rejection, and caller-supplied `X-Request-Id` not being persisted as provider correlation. No additional code change was needed for that observation.
+- UI copy commit: `e1e0b51bb11eadaf67572f93fb8e71724c13f5af`.
+- Exact-head workflow results are being refreshed after this commit. No production data, Supabase configuration, or Render deployment was changed.
+
+---
+
 ## 2026-12-01 — Normalize audit detail keys before redaction
 
 - Extended Audit History defense-in-depth redaction to normalize camelCase/PascalCase and punctuation before matching sensitive field names. This closes serializer naming variants such as `accessToken`, `refreshToken`, `privateKey`, `deviceToken`, `messageBody`, and `preciseLocation` that a snake_case-only matcher could miss.
