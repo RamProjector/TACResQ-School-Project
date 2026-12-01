@@ -70,7 +70,8 @@ def main() -> int:
     # API_URL is the host-side URL and would resolve to the Edge container itself.
     target.write_text(
         "SUPABASE_ANON_KEY=" + anon_key + "\n"
-        + "TACRESQ_DEVICE_VERIFIER_DATABASE_URL=" + verifier_url + "\n",
+        + "TACRESQ_DEVICE_VERIFIER_DATABASE_URL=" + verifier_url + "\n"
+        + "TACRESQ_DEVICE_VERIFIER_AUTH_ISSUER=" + api_url + "/auth/v1\n",
         encoding="utf-8",
     )
     target.chmod(0o600)
