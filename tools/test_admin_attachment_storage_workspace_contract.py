@@ -9,6 +9,7 @@ client = Path("backend/web/src/lib/supabase.ts").read_text()
 inventory_sql = Path("supabase/migrations/20261130230000_admin_attachment_inventory_rpc.sql").read_text()
 upload_sql = Path("supabase/migrations/20261130235000_admin_incident_chat_upload_telemetry.sql").read_text()
 deletion_sql = Path("supabase/migrations/20261201010000_admin_incident_chat_deletion_telemetry.sql").read_text()
+download_sql = Path("supabase/migrations/20261201070000_admin_incident_chat_download_telemetry.sql").read_text()
 
 # The attachment workspace is nested in the Data & continuity route and is
 # backed by the dedicated protected live inventory component.
@@ -32,6 +33,10 @@ for marker in (
     "Live attachment inventory could not be loaded.",
     "Trusted upload telemetry could not be loaded.",
     "Trusted deletion telemetry could not be loaded.",
+    "Trusted download telemetry could not be loaded.",
+    "Verified attachment download responses",
+    "server-computed SHA-256 receipts",
+    "not proof the client received or opened it",
     "Private bucket present",
     "Public bucket detected",
     "Stored objects",
@@ -83,9 +88,11 @@ for marker in (
     'rpc("api_admin_incident_chat_attachment_inventory")',
     'rpc("api_admin_list_incident_chat_upload_events"',
     'rpc("api_admin_list_incident_chat_deletion_events"',
+    'rpc("api_admin_list_incident_chat_download_events"',
     'inventory_semantics !== "live_metadata_aggregate_not_byte_integrity_verified"',
     'telemetry_semantics !== "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity"',
     'telemetry_semantics !== "storage_object_delete_metadata_only_not_download_or_byte_integrity"',
+    'telemetry_semantics !== "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt"',
     "p_limit: limit, p_offset: offset",
     "raw.bucket_id !== \"incident-chat-attachments\"",
 ):
@@ -144,6 +151,34 @@ for migration, table, trigger, function, semantics in (
     assert "object_path" not in reader_body
     assert "signed_url" not in reader_body
     assert "RAISE WARNING" in migration and "WHEN OTHERS" in migration
+
+# Download telemetry is a distinct, append-only trusted Edge Function source.
+# The Admin reader is MFA-gated and reports a server-prepared response digest,
+# not proof of client receipt or a general-purpose media download capability.
+for marker in (
+    "CREATE TABLE public.incident_chat_download_events",
+    "auth_session_id uuid NOT NULL",
+    "content_sha256 text NOT NULL",
+    "ALTER TABLE public.incident_chat_download_events ENABLE ROW LEVEL SECURITY",
+    "REVOKE ALL PRIVILEGES ON TABLE public.incident_chat_download_events",
+    "GRANT INSERT ON TABLE public.incident_chat_download_events TO service_role",
+    "CREATE TRIGGER incident_chat_download_events_immutable",
+    "BEFORE UPDATE OR DELETE ON public.incident_chat_download_events",
+    "CREATE OR REPLACE FUNCTION public.api_admin_list_incident_chat_download_events",
+    "PERFORM private.tacresq_require_admin_mfa();",
+    "NOT BETWEEN 1 AND 100",
+    "NOT BETWEEN 0 AND 100000",
+    "'telemetry_semantics', 'verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt'",
+    "REVOKE ALL ON FUNCTION public.api_admin_list_incident_chat_download_events(integer, integer)",
+    "GRANT EXECUTE ON FUNCTION public.api_admin_list_incident_chat_download_events(integer, integer)",
+):
+    assert marker in download_sql, f"Missing protected download telemetry contract: {marker}"
+download_reader = download_sql.split("CREATE OR REPLACE FUNCTION public.api_admin_list_incident_chat_download_events", 1)[1].split("$function$;", 1)[0]
+for forbidden in ("object_path", "attachment_path", "signed_url", "filename", "request_body", "response_body"):
+    assert forbidden not in download_reader.lower(), f"Download telemetry reader must not expose {forbidden}."
+assert "AdminAttachmentDownloadEventsPage" in client
+assert "AdminAttachmentDownloadEvent" in client
+assert "getAdminIncidentChatDownloadEventsPage(10, 0)" in inventory
 
 # UI styling must retain the established panel and remain usable at narrow
 # widths; the live component owns its own responsive grid rules.
