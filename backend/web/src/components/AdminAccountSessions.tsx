@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, Copy, LoaderCircle, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, LoaderCircle, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import {
   getAdminAuthSessionsPage,
   type AdminAuthSessionCursor,
@@ -27,8 +27,6 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
   const [pageIndex, setPageIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copiedSessionId, setCopiedSessionId] = useState<string | null>(null);
-  const [copyError, setCopyError] = useState<string | null>(null);
   const requestVersion = useRef(0);
   const pageRequestInFlight = useRef(false);
 
@@ -93,19 +91,6 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
     void loadPage(cursors[previousIndex] ?? null);
   }
 
-  async function copySessionId(sessionId: string) {
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard access is unavailable.");
-      }
-      await navigator.clipboard.writeText(sessionId);
-      setCopiedSessionId(sessionId);
-      setCopyError(null);
-    } catch {
-      setCopyError("Clipboard access is unavailable in this browser context.");
-    }
-  }
-
   return (
     <section className="admin-account-sessions" aria-labelledby={"admin-account-sessions-title-" + profileId}>
       <div className="admin-account-sessions__heading">
@@ -161,21 +146,12 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                     <li key={session.session_id}>
                       <div className="admin-account-sessions__record">
                         <div className="admin-account-sessions__record-title">
-                          <strong title={session.session_id}>Session · {session.session_id.slice(-8)}</strong>
-                          <button
-                            className="admin-account-details"
-                            type="button"
-                            onClick={() => { void copySessionId(session.session_id); }}
-                            aria-label={`Copy full Auth session ID ${session.session_id}`}
-                            title="Copy full Auth session ID"
-                          >
-                            <Copy size={13} /> {copiedSessionId === session.session_id ? "Copied" : "Copy ID"}
-                          </button>
-                          <button
+                          <strong>Session · {session.session_id.slice(-8)}</strong>
+                                                    <button
                             className="admin-account-details"
                             type="button"
                             onClick={() => onFindSessionActivity(session.session_id)}
-                            aria-label={`Find activity for Auth session ${session.session_id}`}
+                            aria-label="Find activity for this session"
                             title="Search linked activity"
                           >
                             <Search size={13} /> Find activity
@@ -202,8 +178,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                   <button type="button" onClick={nextPage} disabled={!page.has_more || !page.next_cursor || loading}>Next <ChevronRight size={15} /></button>
                 </div>
               </div>
-              {copyError && <p className="admin-account-sessions__message" role="status">{copyError}</p>}
-              <p className="admin-account-sessions__footnote"><Clock3 size={13} /> Read-only inventory; it does not revoke sessions or evaluate each listed session's timeout validity. An already-issued access JWT may remain accepted by ordinary endpoints until expiry after sign-out, while protected TACResQ Admin operations and selected sensitive RLS reads also require the current Auth session record. Use Find activity to open the Audit history filtered to this session, or copy the ID for external correlation.</p>
+              <p className="admin-account-sessions__footnote"><Clock3 size={13} /> Read-only inventory; it does not revoke sessions or evaluate each listed session's timeout validity. An already-issued access JWT may remain accepted by ordinary endpoints until expiry after sign-out, while protected TACResQ Admin operations and selected sensitive RLS reads also require the current Auth session record. Use Find activity to open the Audit history filtered to this session, The full session identifier is kept out of the visible interface; use the protected activity search for correlation.</p>
             </>
           ) : (
             <p className="admin-account-sessions__message">Session records have not been loaded.</p>
