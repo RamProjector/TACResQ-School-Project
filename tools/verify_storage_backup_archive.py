@@ -7,7 +7,6 @@ Only manifest.json and regular object files under objects/ are accepted.
 from __future__ import annotations
 
 import argparse
-import io
 import shutil
 import stat
 import tarfile
