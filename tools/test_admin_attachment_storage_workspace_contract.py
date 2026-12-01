@@ -119,6 +119,7 @@ for marker in (
     'telemetry_semantics !== "storage_object_delete_metadata_only_not_download_or_byte_integrity"',
     'telemetry_semantics !== "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt"',
     "p_limit: limit, p_offset: offset",
+    "data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))",
     "raw.bucket_id !== \"incident-chat-attachments\"",
 ):
     assert marker in client, f"Missing typed attachment RPC client contract: {marker}"
