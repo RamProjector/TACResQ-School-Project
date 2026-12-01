@@ -1,3 +1,16 @@
+## 2026-12-01 — Add behavioral integration coverage for encrypted PostgreSQL backups
+
+- Added `tools/test_backup_supabase_postgres_runner.py`, a subprocess harness that invokes the real database backup runner with isolated synthetic Supabase CLI, Docker, age, and S3-compatible executables.
+- The harness covers all three explicit Session-pooler dump calls (roles, schema, and row data), expected COPY and managed-table exclusion flags, real manifest generation/verification, archive membership and SQL component presence, encrypted-object metadata/size/hash read-back, each dump-stage failure with connection-string redaction, invalid pooler/TLS/recipient/endpoint/prefix settings failing before database export, unexpected CLI version, failed upload, remote ciphertext tampering, and private workspace cleanup.
+- The fake age utility copies bytes and is not cryptography; this validates runner orchestration and failure behavior, not real encryption or provider connectivity.
+- Added the harness to required CI Source checks and extended the static backup contract to require the test, disabled-by-default workflow inputs, and source-commit validation before the first dump.
+- Moved `GITHUB_SHA` format validation ahead of all database exports so invalid run metadata cannot trigger expensive plaintext dumps.
+- Updated `docs/security/postgres-logical-backup-procedure.md` to explain the behavioral coverage and its limits.
+- Commits: harness `8ec54e3ef2c39a8a65d14e55d560b87e3e02d10f`; CI `e02d95f0334785ecc076882add60a58f0fbc0e3f`; runner preflight `258db49691956677b28d053b2441bbd183fcb142`; static contract `7db047171b77b87a067179b360a8a6ac4ab69937`; procedure `ff1faec85e61bf9e37b4ba443638a32e5782e03e`.
+- Exact-head CI must validate the new harness before calling it passing. No database connection, SQL dump, encryption, S3 upload, or production data access occurred.
+
+---
+
 ## 2026-12-01 — Correct database backup prefix guard placement and contract matchers
 
 - The first exact-head CI run caught that the PostgreSQL backup runner's new prefix/run metadata assignments had been removed from the early validation block while the guards remained, and that the static test searched for a substring not matching the quoted Bash variable syntax.
