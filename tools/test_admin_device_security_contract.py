@@ -300,7 +300,7 @@ for token in (
     "currentAuthenticationMethods",
     'method === "totp"',
     "assurance?.currentLevel !== \"aal2\" || !usedTotp",
-    "factor.factor_type === \"webauthn\"",
+    "candidate.factor_type === \"webauthn\"",
     "window.isSecureContext",
     "VITE_TACRESQ_WEBAUTHN_RP_ID",
     '"PublicKeyCredential" in window',
