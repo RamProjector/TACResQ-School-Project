@@ -14,6 +14,14 @@ BEGIN
      OR has_table_privilege('authenticated', 'public.incident_chat_download_events', 'SELECT') THEN
     RAISE EXCEPTION 'client roles must not access attachment download receipt table directly';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_trigger
+    WHERE tgrelid = 'public.incident_chat_download_events'::regclass
+      AND tgname = 'tacresq_active_account_write_guard'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'download receipt table is missing the suspended-account write guard';
+  END IF;
   IF NOT has_sequence_privilege('service_role', 'public.incident_chat_download_events_id_seq', 'USAGE')
      OR has_sequence_privilege('authenticated', 'public.incident_chat_download_events_id_seq', 'USAGE')
      OR has_sequence_privilege('anon', 'public.incident_chat_download_events_id_seq', 'USAGE') THEN
