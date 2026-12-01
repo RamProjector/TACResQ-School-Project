@@ -1,3 +1,13 @@
+## 2026-12-01 — Reject incomplete attachment telemetry pages
+
+- The Admin attachment workspace's three paginated telemetry readers (upload, deletion, and verified-download receipts) previously accepted a short non-final page as valid. Because the UI advances by a fixed offset, silently accepting such a page could skip rows in the next page while still displaying the reported total.
+- The typed Supabase client now requires each page to contain exactly `min(limit, max(0, total_count - offset))` rows. A count/page mismatch fails closed through the existing bounded retry/error UI rather than rendering an incomplete timeline.
+- Extended the existing attachment workspace source-contract test to require the exact-page-length guard across the shared readers.
+- Commits: client `c01b0489275ad49ca863d30e8af51e9a7a82ce40`; regression contract `9574f681a4a3a154380d013d0ffcbd03b9a19017`.
+- Exact-head CI has not yet completed for these commits. No hosted Supabase migration, data, Storage object, Render setting, or production deployment was changed.
+
+---
+
 ## 2026-12-01 — Correct and guard exact attachment byte formatting
 
 - Follow-up inspection caught an escaped-regex typo in the new decimal-string guard: the first implementation matched a literal backslash plus `d`, not decimal digits. That caused valid byte totals to fall back to the raw `bytes` label instead of being formatted.
