@@ -59,7 +59,8 @@ def safe_unpack(archive_path: Path, destination: Path, bucket: str) -> None:
                     raise ValueError(f"unsupported archive path: {raw!r}")
                 name = raw.rstrip("/")
                 parts = name.split("/")
-                if (not name or any(part in {"", ".", ".."} for part in parts)
+                if (not name or raw not in {name, name + "/"}
+                        or any(part in {"", ".", ".."} for part in parts)
                         or PurePosixPath(name).is_absolute()):
                     raise ValueError(f"unsupported archive path: {raw!r}")
                 if name != "manifest.json" and name != "objects" and not name.startswith("objects/"):
@@ -69,9 +70,10 @@ def safe_unpack(archive_path: Path, destination: Path, bucket: str) -> None:
                 seen.add(name)
 
                 if name == "manifest.json":
-                    if not member.isreg():
+                    if not member.isreg() or raw.endswith("/"):
                         raise ValueError("manifest.json must be a regular file")
                     has_manifest = True
+                    total_bytes += member.size
                 elif name == "objects":
                     if not member.isdir():
                         raise ValueError("objects archive root must be a directory")
