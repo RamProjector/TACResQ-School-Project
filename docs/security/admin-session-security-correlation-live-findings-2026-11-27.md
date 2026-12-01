@@ -151,3 +151,12 @@ Consequences:
 - An ACTIVE_HEALTHY database status is service availability, not proof of backup freshness, off-site retention, or restore readiness.
 
 No migration was applied, no Edge Function was deployed, and no Auth audit persistence setting, Render service, secret, or production record was changed during this check. This recheck is read-only evidence, not a release approval.
+
+
+### Hosted log-stream observation (read-only, latest 24-hour window)
+
+The Supabase unified log stream was also queried without retrieving raw event payloads. It returned 2 `auth_audit_logs` rows in the observed window: one `token_revoked` and one `token_refreshed` (both `token` log type). The same window included 3 `auth_logs` rows and 6 `edge_logs` rows. This proves the hosted log pipeline is receiving a small number of Auth audit events, but it does not prove those events are persisted in `auth.audit_log_entries` or the Admin investigation tables.
+
+The available Auth audit metadata includes an actor, action, log type, provider request ID, and user-agent fields. Edge request logs include W3C trace IDs and JWT session references for some requests. These are distinct identifiers and should not be joined unless a trusted common key is present. No raw IP, user-agent, token, or user payload was copied into this report.
+
+This narrows the issue: the hosted logging pipeline is not entirely silent, but the Admin UI's database-backed investigation stream still lacks a demonstrated ingestion path for these hosted log records. The two token events are not evidence of complete MFA, login, device-verification, or denied-action coverage.
