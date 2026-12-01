@@ -765,7 +765,9 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("Recovery capability is not currently verified.")).to_be_visible()
     page.get_by_role("navigation", name="Data and continuity views").get_by_role("button", name="Attachment safeguards").click()
     expect(page.get_by_role("heading", name="Attachment storage safeguards")).to_be_visible()
-    expect(page.get_by_text("Live inventory not connected")).to_be_visible()
+    expect(page.get_by_text("PROTECTED LIVE INVENTORY")).to_be_visible()
+    expect(page.get_by_role("heading", name="Incident-chat Storage snapshot")).to_be_visible()
+    expect(page.get_by_text("Read-only aggregate metadata from Supabase Storage, incident messages, and upload reservations.")).to_be_visible()
     completed.append("Data & continuity navigates to recovery and attachment safeguards with explicit read-only evidence limits")
 
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Help & about").click()
