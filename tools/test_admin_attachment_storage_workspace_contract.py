@@ -84,6 +84,14 @@ for marker in (
 ):
     assert marker in inventory, f"Missing live attachment inventory capability: {marker}"
 
+# Byte totals are decimal text because PostgreSQL bigint can exceed the
+# JavaScript safe-integer range. Keep parsing exact and reject malformed input
+# without accidentally escaping the digit matcher itself.
+assert r'if (!/^-?\\d+$/.test(value))' in inventory
+assert 'amount = BigInt(value)' in inventory
+assert 'Number(value)' not in inventory
+assert '(amount * 10n + divisor / 2n) / divisor' in inventory
+
 # The component must not expose file browsing, signed URLs, object paths,
 # download controls, destructive cleanup, or policy mutation.
 for forbidden in (
