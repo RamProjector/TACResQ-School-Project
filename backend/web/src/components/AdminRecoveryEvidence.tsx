@@ -49,7 +49,7 @@ function providerLabel(value: AdminRecoveryEvidenceProvider) {
 
 function csvCell(value: string | number | null) {
   const raw = value === null ? "" : String(value);
-  const safe = /^[\\s]*[=+@\\-]/.test(raw) ? "'" + raw : raw;
+  const safe = /^[\s]*[=+@\-]/.test(raw) ? "'" + raw : raw;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
