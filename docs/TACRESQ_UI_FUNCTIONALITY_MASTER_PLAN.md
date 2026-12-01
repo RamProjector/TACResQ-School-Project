@@ -645,3 +645,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Required CI Source checks run this harness. The fake age executable copies bytes and is not cryptography; the test validates runner orchestration and failure handling only, not real provider connectivity, encryption, S3 compatibility, retention, or restoreability.
 - The database runner now validates the source commit identifier before issuing any dump command. No production database connection, export, upload, or configuration change was performed.
 - Exact-head CI is the validation gate; no passing result is claimed until the current head completes.
+
+
+## Section 157 — PostgreSQL backup failure-path regression coverage
+
+- Extended the PostgreSQL backup runner harness to verify remote metadata corruption is rejected, Docker unavailability stops the run before database export, and malformed Git commit metadata is rejected before dump commands.
+- The initial static-contract run caught only a brittle assertion against a wrapped docstring; the assertion now checks stable component phrases. The behavioral harness itself had not yet executed in that failed run.
+- A new exact-head CI run must execute the expanded harness before this coverage is marked validated. No production database connection or backup operation was performed.
