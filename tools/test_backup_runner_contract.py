@@ -59,6 +59,7 @@ class BackupRunnerContractTests(unittest.TestCase):
         validation = SCRIPT.index("GITHUB_SHA must be a hexadecimal commit identifier")
         dump = SCRIPT.index('supabase db dump --remote="$SUPABASE_DB_URL"')
         self.assertLess(validation, dump)
+        self.assertIn('source_commit="${GITHUB_SHA:-}"', SCRIPT)
         self.assertIn('--commit "$source_commit"', SCRIPT)
         self.assertIn('S3_PREFIX contains an empty path segment', SCRIPT)
 
@@ -75,6 +76,8 @@ class BackupRunnerContractTests(unittest.TestCase):
             "test_unexpected_cli_version_fails_before_dump",
             "test_upload_failure_does_not_report_success_or_leave_workspace",
             "test_remote_ciphertext_tampering_is_detected",
+            "test_remote_metadata_mismatch_is_rejected_before_readback_success",
+            "test_docker_unavailable_fails_before_database_export",
             "FAKE_S3_ROOT",
             "synthetic-database-password-must-never-be-logged",
         ):
