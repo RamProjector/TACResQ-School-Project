@@ -108,7 +108,7 @@ mkdir -p "$WORK_DIR/dumps"
 # Supabase CLI v3 is local-by-default; --remote is mandatory. Keep all CLI
 # output in private temporary logs so connection details never enter Actions logs.
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --role-only --file "$WORK_DIR/roles.sql" >"$LOG_DIR/roles.log" 2>&1; then
-  fail "Custom database role export failed. Review the runner's restricted diagnostic context; secret-bearing CLI output was not printed."
+  fail "Custom database role export failed. Secret-bearing CLI output was not printed."
 fi
 if ! supabase db dump --remote="$SUPABASE_DB_URL" --file "$WORK_DIR/schema.sql" >"$LOG_DIR/schema.log" 2>&1; then
   fail "Database schema export failed. Secret-bearing CLI output was not printed."
