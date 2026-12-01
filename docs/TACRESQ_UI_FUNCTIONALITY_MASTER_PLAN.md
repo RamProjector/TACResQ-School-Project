@@ -630,3 +630,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Credential warning: the CLI personal access token is not bucket-scoped and can be broadly privileged. The workflow must remain disabled until a dedicated service identity and approved credential boundary are established. No PAT, S3 credentials, age private key, destination configuration, or production object data was added to the repository.
 - This is implementation code, not evidence of an active backup. The workflow has not run; off-site destination, retention, key recovery, alerting, and isolated restore remain unverified. It does not cover Auth users, bucket policies, or database metadata.
 
+## Section 155 — Safe offline Supabase Storage archive restore verification
+
+- Added an offline archive verifier for the encrypted Storage backup format. After decryption with the offline age identity, operators can validate and unpack only the expected manifest and regular object files into a private recovery directory before any upload to a recovery project.
+- The verifier rejects noncanonical/traversal paths, duplicate entries, symlinks, hardlinks, devices, FIFOs, unexpected files, wrong bucket identity, insufficient disk space, and object-manifest hash mismatches. Partial extraction is cleaned on failure; extracted files are owner-read/write only.
+- Added regression coverage for successful restore preparation, zero-byte objects, wrong bucket, traversal, duplicate members, symlinks, tampered objects, symlink archives, and non-empty destinations. CI now runs the verifier test.
+- The operator procedure now requires this verifier before restoring to an isolated bucket. It does not write to production, perform the actual restore, or prove a complete disaster-recovery drill.
+
