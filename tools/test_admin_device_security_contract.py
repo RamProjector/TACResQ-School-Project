@@ -510,3 +510,17 @@ for token in (
     "total_count: page.total_count",
 ):
     assert token in global_events_reader, f"missing stable device-security event pagination guard: {token}"
+
+# Admin-originated device events must inherit the verified actor session from
+# PostgREST JWT context when the SECURITY DEFINER writer omits it. Trusted
+# verifier events already pass their session explicitly and remain unchanged.
+for token in (
+    "private.tacresq_current_auth_session_id()",
+    "current_setting('request.jwt.claims', true)",
+    "FROM auth.sessions AS s",
+    "s.id = v_session_uuid",
+    "s.user_id = v_user_uuid",
+    "NEW.auth_session_id := private.tacresq_current_auth_session_id()",
+    "BEFORE INSERT ON public.device_security_events",
+):
+    assert token in session_migration, f"missing verified Admin session writer context: {token}"
