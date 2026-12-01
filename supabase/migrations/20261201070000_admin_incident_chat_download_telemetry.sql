@@ -21,6 +21,12 @@ CREATE INDEX incident_chat_download_events_actor_time_idx
 CREATE INDEX incident_chat_download_events_session_time_idx
   ON public.incident_chat_download_events (auth_session_id, downloaded_at DESC, id DESC);
 
+-- This table is created after the global account-write-guard reconciliation
+-- migration, so attach the same existing guard explicitly at creation time.
+CREATE TRIGGER tacresq_active_account_write_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.incident_chat_download_events
+  FOR EACH ROW EXECUTE FUNCTION private.tacresq_reject_suspended_account_write();
+
 ALTER TABLE public.incident_chat_download_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE public.incident_chat_download_events
   FROM PUBLIC, anon, authenticated, service_role;
