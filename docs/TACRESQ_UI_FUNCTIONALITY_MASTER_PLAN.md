@@ -652,3 +652,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Extended the PostgreSQL backup runner harness to verify remote metadata corruption is rejected, Docker unavailability stops the run before database export, and malformed Git commit metadata is rejected before dump commands.
 - The initial static-contract run caught only a brittle assertion against a wrapped docstring; the assertion now checks stable component phrases. The behavioral harness itself had not yet executed in that failed run.
 - A new exact-head CI run must execute the expanded harness before this coverage is marked validated. No production database connection or backup operation was performed.
+
+
+## Section 158 — PostgreSQL backup negative-path and archive special-member coverage
+
+- Added runner integration cases for Docker daemon failure before database export, malformed source commit metadata before dump, and remote S3 metadata mismatch. All dump stages now return consistent redaction guidance without echoing Supabase CLI output.
+- Expanded the offline PostgreSQL archive verifier suite to reject hard links, FIFOs, device members, and zero-byte SQL components, confirming failed verification leaves no extracted files.
+- These are synthetic regression tests; fake age is not encryption and the tests do not connect to production. Exact-head CI remains required before the coverage is considered validated.
