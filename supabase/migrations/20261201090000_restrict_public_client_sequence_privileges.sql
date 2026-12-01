@@ -10,4 +10,35 @@ REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 
+-- Reinstall the suspended-account write guard after later telemetry migrations
+-- add public tables. The shared trigger permits trusted no-user-JWT server jobs
+-- and serializes any end-user JWT write against account suspension.
+DO $install_account_write_guard$
+DECLARE
+  target_table record;
+BEGIN
+  FOR target_table IN
+    SELECT n.nspname AS schema_name, c.relname AS table_name
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public'
+       AND c.relkind IN ('r', 'p')
+     ORDER BY n.nspname, c.relname
+  LOOP
+    EXECUTE format(
+      'DROP TRIGGER IF EXISTS tacresq_active_account_write_guard ON %I.%I',
+      target_table.schema_name,
+      target_table.table_name
+    );
+    EXECUTE format(
+      'CREATE TRIGGER tacresq_active_account_write_guard '
+      'BEFORE INSERT OR UPDATE OR DELETE ON %I.%I '
+      'FOR EACH ROW EXECUTE FUNCTION private.tacresq_reject_suspended_account_write()',
+      target_table.schema_name,
+      target_table.table_name
+    );
+  END LOOP;
+END;
+$install_account_write_guard$;
+
 COMMIT;
