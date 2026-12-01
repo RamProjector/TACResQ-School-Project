@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 migration = (ROOT / "supabase/migrations/20261201070000_admin_incident_chat_download_telemetry.sql").read_text()
 edge = (ROOT / "supabase/functions/tacresq-incident-chat-download/index.ts").read_text()
+security = (ROOT / "supabase/functions/_shared/attachment_download_security.mjs").read_text()
 android = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 integrity = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/AttachmentIntegrity.kt").read_text()
 web = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
@@ -29,9 +30,8 @@ for forbidden in ("object_path", "attachment_path", "signed_url", "message_conte
 
 for marker in (
     'userClient.auth.getClaims(match[1])',
-    'claims.iss !== expectedIssuer',
-    'claims.role !== "authenticated"',
-    'claims.session_id',
+    'validateAttachmentDownloadClaims(claimsData.claims, supabaseUrl)',
+    'isAllowedAttachmentDownloadPath(path)',
     'Authorization: authorization',
     'fetch(storageUrl',
     'crypto.subtle.digest("SHA-256", bytes)',
@@ -40,6 +40,14 @@ for marker in (
     'path.split("/").map(encodeURIComponent).join("/")',
 ):
     assert marker in edge, f"Edge download trust boundary missing {marker}"
+for marker in (
+    'claims.iss !== issuer',
+    'claims.role !== "authenticated"',
+    'claims.session_id',
+    'claims.exp <= nowSeconds',
+    'export function isAllowedAttachmentDownloadPath',
+):
+    assert marker in security, f"Shared attachment claim/path validator missing {marker}"
 assert 'Authorization: authorization' in edge
 assert 'serviceKey' in edge and 'Authorization: authorization' in edge
 assert 'serviceKey' not in edge.split('const storageResponse = await fetch', 1)[1].split('if (!storageResponse.ok)', 1)[0], (
