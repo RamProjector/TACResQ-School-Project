@@ -8,7 +8,8 @@ The repository now includes `.github/workflows/supabase-storage-backup.yml` and 
 
 Before enabling it, configure all of the following in the repository's protected Actions settings:
 
-- Secrets: `SUPABASE_ACCESS_TOKEN` (a narrowly scoped operator token that can read the target bucket), `BACKUP_AGE_RECIPIENT` (the offline recovery public recipient), `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`.
+- Secrets: `SUPABASE_ACCESS_TOKEN` (the Supabase CLI personal access token), `BACKUP_AGE_RECIPIENT` (the offline recovery public recipient), `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`.
+- **Important credential boundary:** a Supabase CLI personal access token is not a bucket-scoped credential and may grant broad access to the account's projects. Do not describe it as least-privilege. Use a dedicated, tightly controlled service identity/account with access only to the TACResQ project where the provider supports that boundary; otherwise do not enable this workflow until a project-scoped read-only Storage export mechanism replaces the PAT. Protect the token as a high-impact secret and rotate it through the provider's supported process.
 - Variables: `S3_ENDPOINT_URL` (HTTPS endpoint), `S3_BUCKET` (off-site destination bucket), `S3_REGION`, and optionally `S3_STORAGE_PREFIX` (defaults to `tacresq/storage`).
 - Set `STORAGE_BACKUP_ENABLED=true` only after verifying destination ownership, encryption-key recovery, least-privilege bucket permissions, retention, and alert ownership.
 
