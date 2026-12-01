@@ -86,6 +86,16 @@ const MAX_AUDIT_DETAIL_TEXT = 500;
 // field to its allowlisted JSON details, the Admin UI must not render it.
 const SENSITIVE_AUDIT_DETAIL_KEY = /(?:^|_)(?:access_token|refresh_token|id_token|token|secret|password|passwd|authorization|cookie|otp|totp|private_key|device_token|fcm_token|message_body|message_content|attachment_bytes|raw_payload|latitude|longitude|precise_location)(?:$|_)/i;
 
+function isSensitiveAuditDetailKey(key: string): boolean {
+  // Normalize camelCase/PascalCase and punctuation before matching so
+  // accessToken, refreshToken, privateKey, and similar variants are covered.
+  const normalized = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .toLowerCase();
+  return SENSITIVE_AUDIT_DETAIL_KEY.test(normalized);
+}
+
 function boundedAuditText(value: string): string {
   return value.length > MAX_AUDIT_DETAIL_TEXT
     ? value.slice(0, MAX_AUDIT_DETAIL_TEXT) + "…"
@@ -108,7 +118,7 @@ function formatDetailValue(value: unknown, depth = 0): string {
   if (value && typeof value === "object") {
     if (depth >= MAX_AUDIT_DETAIL_DEPTH) return "Additional nested details omitted";
     const entries = Object.entries(value as Record<string, unknown>);
-    const safeEntries = entries.filter(([key]) => !SENSITIVE_AUDIT_DETAIL_KEY.test(key));
+    const safeEntries = entries.filter(([key]) => !isSensitiveAuditDetailKey(key));
     const omittedSensitive = entries.length - safeEntries.length;
     const visible = safeEntries.slice(0, MAX_AUDIT_DETAIL_ITEMS);
     const formatted = visible
