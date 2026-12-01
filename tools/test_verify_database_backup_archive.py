@@ -106,6 +106,44 @@ class DatabaseBackupArchiveTests(unittest.TestCase):
                 safe_unpack(archive, destination, EXPECTED_PROJECT_REF)
             self.assertEqual(list(destination.iterdir()), [])
 
+    def test_rejects_hardlink_fifo_and_device_members(self):
+        for member_type, description in (
+            (tarfile.LNKTYPE, "hardlink"),
+            (tarfile.FIFOTYPE, "fifo"),
+            (tarfile.CHRTYPE, "device"),
+        ):
+            with self.subTest(member_type=member_type, description=description), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                archive = root / "special.tar.gz"
+                with tarfile.open(archive, "w:gz") as bundle:
+                    for name in ("data.sql", "roles.sql", "manifest.json"):
+                        info = tarfile.TarInfo(name)
+                        info.size = 1
+                        bundle.addfile(info, io.BytesIO(b"x"))
+                    special = tarfile.TarInfo("schema.sql")
+                    special.type = member_type
+                    special.linkname = "outside-target"
+                    bundle.addfile(special)
+                destination = root / "recovery"
+                with self.assertRaisesRegex(ValueError, "unsupported archive member"):
+                    safe_unpack(archive, destination, EXPECTED_PROJECT_REF)
+                self.assertEqual(list(destination.iterdir()), [])
+
+    def test_rejects_empty_dump_component_before_manifest_verification(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "empty-component.tar.gz"
+            with tarfile.open(archive, "w:gz") as bundle:
+                for name in sorted(EXPECTED_FILES):
+                    info = tarfile.TarInfo(name)
+                    payload = b"" if name == "schema.sql" else b"x"
+                    info.size = len(payload)
+                    bundle.addfile(info, io.BytesIO(payload))
+            destination = root / "recovery"
+            with self.assertRaisesRegex(ValueError, "empty archive member: schema.sql"):
+                safe_unpack(archive, destination, EXPECTED_PROJECT_REF)
+            self.assertEqual(list(destination.iterdir()), [])
+
     def test_rejects_symlink_archive_and_symlink_or_nonempty_destination(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
