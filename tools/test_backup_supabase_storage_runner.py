@@ -69,10 +69,8 @@ class StorageBackupRunnerIntegrationTests(unittest.TestCase):
             from pathlib import Path
             args = sys.argv[1:]
             if args == ["--version"]:
-                print("2.0.0 (supabase cli 3.3.0)")
-                raise SystemExit(0)
-            if os.environ.get("FAKE_SUPABASE_VERSION_MISMATCH") == "1":
-                print("supabase cli 9.9.9")
+                version = "9.9.9" if os.environ.get("FAKE_SUPABASE_VERSION_MISMATCH") == "1" else "3.3.0"
+                print("supabase cli " + version)
                 raise SystemExit(0)
             if os.environ.get("FAKE_SUPABASE_FAIL") == "1":
                 print(os.environ.get("SUPABASE_ACCESS_TOKEN", "secret"))
@@ -172,7 +170,7 @@ class StorageBackupRunnerIntegrationTests(unittest.TestCase):
                     metadata = json.loads(
                         (remote.parent / (remote.name + ".metadata.json")).read_text(encoding="utf-8")
                     )
-                    key = query.removeprefix("Metadata.").strip('"').lower()
+                    key = query.removeprefix("Metadata.").replace('"', "").lower()
                     print(metadata.get(key, "None"))
                 raise SystemExit(0)
             raise SystemExit("unexpected AWS command")
