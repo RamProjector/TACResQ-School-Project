@@ -84,6 +84,8 @@ for marker in (
     "safe.replaceAll",
     r"/^[\s]*[=+@\-]/",
     "tacresq-recovery-evidence-",
+    'role="navigation" aria-label="Recovery evidence pages"',
+    "CSV export max 2,000",
 ):
     assert marker in evidence_component, f"Missing safe recovery evidence export contract: {marker}"
 assert "admin-recovery-evidence__export:focus-visible" in evidence_styles
