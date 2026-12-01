@@ -1,3 +1,14 @@
+## 2026-12-01 — Serialize recovery evidence writes with full-history export
+
+- The recovery evidence CSV export reads up to 2,000 rows across multiple protected pages and intentionally aborts if the reported total changes. The Add Evidence form could previously be submitted while that export was in flight, creating an avoidable concurrent append that would invalidate the export.
+- The submit handler now rejects submissions while an export lock is held, and the Record Evidence button is disabled during export. The export handler also refuses to start while a submission is already in flight; the Refresh button is disabled during export so the visible register cannot be refreshed concurrently with the export.
+- Added source-contract assertions for both synchronous handler guards and both disabled controls. Existing fail-closed export behavior remains in place; no partial CSV is produced.
+- Commits: UI `1f462ed7d74e2e4d190c474bdd1906adcd0b8aa2`; regression contract `dd71515a46c9106382561ef87f2d2b3991725bd6`.
+- Exact-head CI, Frontend Review, Security, RPC grant, QA, Render smoke, and profile verification were triggered on the latest head. Their results are pending; no passing result is claimed yet.
+- No production Supabase/Render state, evidence records, backup objects, or deployments were changed.
+
+---
+
 ## 2026-12-01 — Validate PostgreSQL backup runner behavioral coverage
 
 - Exact code head `a43a1e729985e2ffead8ce10e8a063773773f8b3` passed all seven PR workflow groups: TACResQ CI, TACResQ Security (Android and Web/Actions CodeQL plus repository guardrails), QA, RPC grant contract, Frontend Review, read-only profile verification, and Render live smoke.
