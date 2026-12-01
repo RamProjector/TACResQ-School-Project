@@ -497,3 +497,16 @@ assert client.count("onFindRelated(event.auth_session_id!)") >= 2, "global and p
 assert 'const headers = ["event_id", "occurred_at", "event_type", "severity", "account_name", "profile_id", "device_id", "reason", "source", "auth_sessions_terminated", "trace_id", "auth_session_id"]' in client
 assert "event.source, event.auth_sessions_terminated, event.trace_id, event.auth_session_id," in client
 
+
+# Global device-security offset paging must fail closed if rows or totals drift
+# between requests. A full-looking final page is not enough when the server's
+# total changes; cross-page order and identity checks remain in place as well.
+global_events_reader = client.split("const refreshSecurityEvents = useCallback(async () => {", 1)[1].split("}, [securityEventsOffset]);", 1)[0]
+for token in (
+    "const expectedPageLength = Math.min(25, Math.max(0, page.total_count - securityEventsOffset));",
+    "page.events.length !== expectedPageLength",
+    "previousPage.offset !== securityEventsOffset - 25",
+    "previousPage.total_count !== page.total_count",
+    "total_count: page.total_count",
+):
+    assert token in global_events_reader, f"missing stable device-security event pagination guard: {token}"
