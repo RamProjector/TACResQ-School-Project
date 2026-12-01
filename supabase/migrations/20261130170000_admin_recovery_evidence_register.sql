@@ -190,14 +190,15 @@ BEGIN
     RAISE EXCEPTION 'Unsupported recovery evidence provider filter' USING ERRCODE = '22023';
   END IF;
 
-  SELECT count(*) INTO v_total
-  FROM public.admin_recovery_evidence AS e
-  WHERE p_provider = 'all' OR e.provider = p_provider;
-
-  SELECT coalesce(jsonb_agg(to_jsonb(page_row)
-    ORDER BY page_row.created_at DESC, page_row.id DESC), '[]'::jsonb)
-  INTO v_events
-  FROM (
+  -- Count and page share one PostgreSQL statement snapshot. This avoids
+  -- returning a total from one READ COMMITTED snapshot and rows from another
+  -- when an operator appends evidence during pagination or export.
+  WITH total AS (
+    SELECT count(*)::bigint AS total_count
+    FROM public.admin_recovery_evidence AS e
+    WHERE p_provider = 'all' OR e.provider = p_provider
+  ),
+  evidence_page AS (
     SELECT
       e.id, e.evidence_type, e.provider, e.evidence_reference,
       e.artifact_sha256, e.observed_at, e.note,
@@ -208,7 +209,20 @@ BEGIN
     WHERE p_provider = 'all' OR e.provider = p_provider
     ORDER BY e.created_at DESC, e.id DESC
     LIMIT p_limit OFFSET p_offset
-  ) AS page_row;
+  )
+  SELECT
+    total.total_count,
+    coalesce(
+      jsonb_agg(
+        to_jsonb(evidence_page)
+        ORDER BY evidence_page.created_at DESC, evidence_page.id DESC
+      ) FILTER (WHERE evidence_page.id IS NOT NULL),
+      '[]'::jsonb
+    )
+    INTO v_total, v_events
+    FROM total
+    LEFT JOIN evidence_page ON true
+    GROUP BY total.total_count;
 
   RETURN jsonb_build_object(
     'events', v_events,
