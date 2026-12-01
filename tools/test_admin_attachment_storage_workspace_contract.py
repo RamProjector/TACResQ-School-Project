@@ -29,7 +29,7 @@ assert "This Admin workspace is not a media browser." in console
 for marker in (
     'getAdminAttachmentInventory()',
     'getAdminIncidentChatUploadEventsPage(10, pageIndex * 10)',
-    '</>)}\n\n      <section className="admin-attachment-live__uploads"',
+    '</>\n      )}\n\n      <section className="admin-attachment-live__uploads"',
     'getAdminIncidentChatDeletionEventsPage(10, pageIndex * 10)',
     "Live attachment inventory could not be loaded.",
     "Trusted upload telemetry could not be loaded.",
