@@ -123,6 +123,23 @@ export interface AdminAttachmentDeletionEventsPage {
   observed_at: string;
   telemetry_semantics: "storage_object_delete_metadata_only_not_download_or_byte_integrity";
 }
+export interface AdminAttachmentDownloadEvent {
+  event_id: number;
+  actor_profile_id: number | null;
+  auth_session_id: string;
+  actor_name: string;
+  bucket_id: "incident-chat-attachments";
+  object_size_bytes: number;
+  mime_type: string;
+  content_sha256: string;
+  downloaded_at: string;
+}
+export interface AdminAttachmentDownloadEventsPage {
+  events: AdminAttachmentDownloadEvent[];
+  total_count: number;
+  observed_at: string;
+  telemetry_semantics: "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt";
+}
 export interface AdminAuthSession { session_id: string; created_at: string | null; updated_at: string | null; last_refreshed_at: string | null; aal: string | null; not_after: string | null; record_status: "record_present"; validity_assessment: "not_evaluated"; }
 export interface AdminAuthSessionCursor { created_at: string | null; session_id: string; }
 export interface AdminAuthSessionPage { items: AdminAuthSession[]; has_more: boolean; next_cursor: AdminAuthSessionCursor | null; source: "supabase_auth_sessions"; source_status: "available"; observed_at: string; status_semantics: string; }
@@ -778,6 +795,62 @@ export async function getAdminIncidentChatDeletionEventsPage(
     previous = event;
   }
   return data as unknown as AdminAttachmentDeletionEventsPage;
+}
+
+export async function getAdminIncidentChatDownloadEventsPage(
+  limit: number,
+  offset: number,
+): Promise<AdminAttachmentDownloadEventsPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+    throw new Error("The attachment download event page is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_incident_chat_download_events", {
+    p_limit: limit, p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Trusted download telemetry is unavailable until migration 20261201070000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.telemetry_semantics !== "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt"
+    || !Array.isArray(data.events)
+    || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
+    || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || !isDeviceSecurityTimestamp(data.observed_at)) {
+    throw new Error("The trusted download telemetry service returned an invalid page.");
+  }
+  const events: AdminAttachmentDownloadEvent[] = [];
+  const ids = new Set<number>();
+  let previous: AdminAttachmentDownloadEvent | null = null;
+  for (const raw of data.events) {
+    if (!isRecord(raw)
+      || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
+      || (raw.actor_profile_id !== null
+        && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
+      || typeof raw.auth_session_id !== "string"
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)
+      || typeof raw.actor_name !== "string" || raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200
+      || raw.bucket_id !== "incident-chat-attachments"
+      || !Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0 || (raw.object_size_bytes as number) > 5 * 1024 * 1024
+      || typeof raw.mime_type !== "string" || !["image/jpeg", "image/png", "image/webp"].includes(raw.mime_type)
+      || typeof raw.content_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(raw.content_sha256)
+      || !isDeviceSecurityTimestamp(raw.downloaded_at)
+      || ids.has(raw.event_id as number)) {
+      throw new Error("The trusted download telemetry service returned an invalid event.");
+    }
+    const event = raw as unknown as AdminAttachmentDownloadEvent;
+    if (previous) {
+      const priorTime = Date.parse(previous.downloaded_at);
+      const currentTime = Date.parse(event.downloaded_at);
+      if (currentTime > priorTime || (currentTime === priorTime && event.event_id >= previous.event_id)) {
+        throw new Error("The trusted download telemetry page is not in newest-first order.");
+      }
+    }
+    ids.add(event.event_id);
+    events.push(event);
+    previous = event;
+  }
+  return data as unknown as AdminAttachmentDownloadEventsPage;
 }
 
 export async function getAdminRecoveryEvidencePage(
