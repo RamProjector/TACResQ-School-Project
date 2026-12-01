@@ -10,7 +10,9 @@ function response(body: string, status: number, headers: HeadersInit = {}) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type, x-client-info", "access-control-allow-methods": "POST, OPTIONS" } });
+  // This endpoint is consumed by the native Android client, not browser JavaScript.
+  // Do not advertise cross-origin access; native HTTP clients do not perform CORS preflights.
+  if (request.method === "OPTIONS") return response('{"error":"method_not_allowed"}', 405);
   if (request.method !== "POST") return response('{"error":"method_not_allowed"}', 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
