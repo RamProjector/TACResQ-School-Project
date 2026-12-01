@@ -47,6 +47,12 @@ function providerLabel(value: AdminRecoveryEvidenceProvider) {
   return providers.find((item) => item.value === value)?.label ?? value;
 }
 
+function csvCell(value: string | number | null) {
+  const raw = value === null ? "" : String(value);
+  const safe = /^[\\s]*[=+@\\-]/.test(raw) ? "'" + raw : raw;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
 export default function AdminRecoveryEvidence() {
   const [events, setEvents] = useState<AdminRecoveryEvidence[]>([]);
   const [total, setTotal] = useState(0);
@@ -58,6 +64,9 @@ export default function AdminRecoveryEvidence() {
   const [notice, setNotice] = useState<string | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [paginationBlocked, setPaginationBlocked] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportInFlight = useRef(false);
   const [evidenceType, setEvidenceType] = useState<AdminRecoveryEvidenceType>("backup_created");
   const [provider, setProvider] = useState<AdminRecoveryEvidenceProvider>("supabase_database");
   const [reference, setReference] = useState("");
@@ -109,6 +118,81 @@ export default function AdminRecoveryEvidence() {
     void refresh();
     return () => { requestVersion.current += 1; };
   }, [refresh]);
+
+
+  async function exportEvidence() {
+    if (exportInFlight.current || loading || saving) return;
+    exportInFlight.current = true;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const pageSize = 100;
+      const maximumRows = 2000;
+      const first = await getAdminRecoveryEvidencePage(pageSize, 0, providerFilter);
+      const expectedTotal = first.total_count;
+      if (!Number.isSafeInteger(expectedTotal) || expectedTotal < 0 || expectedTotal > maximumRows) {
+        throw new Error("The evidence history exceeds the safe export limit.");
+      }
+      const rows = [...first.events];
+      if (rows.length !== Math.min(pageSize, expectedTotal)) throw new Error("The first evidence page is incomplete.");
+      const ids = new Set<number>();
+      for (const item of rows) {
+        if (ids.has(item.id)) throw new Error("Duplicate evidence identifiers were returned.");
+        ids.add(item.id);
+      }
+      const assertOrder = (page: AdminRecoveryEvidence[], previous?: AdminRecoveryEvidence) => {
+        let prior = previous ?? null;
+        for (const item of page) {
+          if (prior) {
+            const priorTime = Date.parse(prior.created_at);
+            const currentTime = Date.parse(item.created_at);
+            if (currentTime > priorTime || (currentTime === priorTime && item.id >= prior.id)) {
+              throw new Error("The evidence source returned an inconsistent order.");
+            }
+          }
+          prior = item;
+        }
+      };
+      assertOrder(rows);
+      for (let offset = pageSize; offset < expectedTotal; offset += pageSize) {
+        const page = await getAdminRecoveryEvidencePage(pageSize, offset, providerFilter);
+        const expectedLength = Math.min(pageSize, expectedTotal - offset);
+        if (page.total_count !== expectedTotal || page.events.length !== expectedLength) {
+          throw new Error("The evidence count changed during export.");
+        }
+        assertOrder(page.events, rows[rows.length - 1]);
+        for (const item of page.events) {
+          if (ids.has(item.id)) throw new Error("Overlapping evidence pages were returned.");
+          ids.add(item.id);
+        }
+        rows.push(...page.events);
+      }
+      if (rows.length !== expectedTotal) throw new Error("The evidence export is incomplete.");
+      const headers = ["record_id", "evidence_type", "provider", "evidence_reference", "artifact_sha256", "observed_at", "operator_note", "actor_name", "actor_profile_id", "recorded_at"];
+      const csv = [
+        headers.map(csvCell).join(","),
+        ...rows.map((item) => [
+          item.id, item.evidence_type, item.provider, item.evidence_reference,
+          item.artifact_sha256, item.observed_at, item.note, item.actor_name,
+          item.actor_profile_id, item.created_at,
+        ].map(csvCell).join(",")),
+      ].join("\\r\\n");
+      const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "tacresq-recovery-evidence-" + providerFilter + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch {
+      setExportError("The evidence export could not be completed. No partial CSV was created; refresh the source and retry. Exports are limited to 2,000 consistent records.");
+    } finally {
+      exportInFlight.current = false;
+      setExporting(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -219,8 +303,10 @@ export default function AdminRecoveryEvidence() {
       </form>
       <div className="admin-recovery-evidence__list-heading">
         <div><h4>Recorded evidence</h4><span>{total.toLocaleString()} entries · {lastCheckedAt ? "Retrieved " + formatDate(lastCheckedAt) : "Not retrieved"}</span></div>
+        <button type="button" className="admin-recovery-evidence__export" onClick={() => { void exportEvidence(); }} disabled={loading || saving || exporting || total > 2000} aria-label="Export recovery evidence CSV">{exporting ? <LoaderCircle size={14} className="admin-spin" /> : <ShieldCheck size={14} />} {exporting ? "Exporting…" : "Export CSV"}</button>
         <label><span>System</span><select value={providerFilter} onChange={(event) => { setPageIndex(0); setProviderFilter(event.target.value as AdminRecoveryEvidenceProvider | "all"); }}><option value="all">All systems</option>{providers.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       </div>
+      {exportError && <p className="admin-recovery-evidence__message admin-recovery-evidence__message--error" role="alert">{exportError}</p>}
       {loading ? <p className="admin-recovery-evidence__empty" role="status"><LoaderCircle size={15} className="admin-spin" /> Loading recorded evidence…</p>
         : events.length === 0 ? <p className="admin-recovery-evidence__empty">No operator-attested recovery evidence has been recorded for this filter.</p>
         : <ol className="admin-recovery-evidence__list">
