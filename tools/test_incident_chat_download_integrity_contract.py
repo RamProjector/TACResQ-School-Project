@@ -18,6 +18,8 @@ for marker in (
     "auth_session_id uuid NOT NULL",
     "content_sha256 text NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$')",
     "CREATE TRIGGER incident_chat_download_events_immutable",
+    "CREATE TRIGGER tacresq_active_account_write_guard",
+    "private.tacresq_reject_suspended_account_write()",
     "PERFORM private.tacresq_require_admin_mfa();",
     "NOT BETWEEN 1 AND 100",
     "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt",
