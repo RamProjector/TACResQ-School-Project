@@ -3800,3 +3800,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added `tools/test_incident_chat_download_integrity_contract.py` and wired it into CI. The attachment lifecycle review documents the design and deployment boundary.
 - Commits: migration `451225e2`; Edge Function `d0b48981`, `19034bd6`; Android helper/test `a305967c`, `4aaa0c33`, `30cfcd75`, `d700556b`; Android transport `a5860a61`; Admin client `1df93845`; Admin UI `6c382ae3`; source contract `95a9a0d5`; CI `57afd2de`; lifecycle docs `740012eb`.
 - **Not deployed:** migration and Edge Function remain in PR #370. No production data, Storage policy, hosted secret, or Render setting was changed. Real Supabase RLS acceptance, Android device execution, and hosted Edge Function behavior remain required before release.
+
+- Added a clean-replay SQL privilege fixture for the new download receipt table. It proves service_role has INSERT and sequence USAGE only (no SELECT/UPDATE/DELETE), client roles have no table/sequence access, and only authenticated can execute the MFA-gated Admin reader. Wired into `tools/test_supabase_migration_replay.sh`. Commits: `c7b7210e`, `5de65877`.
