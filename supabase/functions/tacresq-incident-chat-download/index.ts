@@ -57,6 +57,10 @@ Deno.serve(async (request) => {
     return response('{"error":"attachment_unavailable"}', storageResponse.status === 404 ? 404 : 403);
   }
 
+  const declaredLength = Number(storageResponse.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES) {
+    return response('{"error":"invalid_attachment_response"}', 502);
+  }
   const bytes = new Uint8Array(await storageResponse.arrayBuffer());
   const mime = (storageResponse.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (bytes.byteLength > MAX_BYTES || !MIME.has(mime)) return response('{"error":"invalid_attachment_response"}', 502);
