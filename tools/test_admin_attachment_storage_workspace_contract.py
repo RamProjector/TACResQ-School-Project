@@ -109,6 +109,7 @@ for forbidden in (
 # The browser uses only the three named RPC readers and validates their
 # bounded, typed response contracts before rendering any metadata.
 assert client.count("data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))") == 3
+assert client.count('raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200') == 3
 
 for marker in (
     'rpc("api_admin_incident_chat_attachment_inventory")',
