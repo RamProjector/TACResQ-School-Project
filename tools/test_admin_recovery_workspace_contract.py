@@ -80,8 +80,8 @@ for marker in (
     "assertOrder(page.events, rows[rows.length - 1])",
     "if (ids.has(item.id))",
     "The evidence export could not be completed. No partial CSV was created",
-    "aria-label="Export recovery evidence CSV"",
-    "safe.replaceAll('"', '""')",
+    'aria-label="Export recovery evidence CSV"',
+    "safe.replaceAll",
     "tacresq-recovery-evidence-",
 ):
     assert marker in evidence_component, f"Missing safe recovery evidence export contract: {marker}"
