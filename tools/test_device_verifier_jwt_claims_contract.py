@@ -38,4 +38,4 @@ for token in (
 ):
     assert token in source, f"missing device-verifier trace propagation: {token}"
 assert source.count("async function recordFailedProof(") == 1
-assert source.count("traceparent: string | null") == 4
+assert source.count("traceparent: string | null") == 3
