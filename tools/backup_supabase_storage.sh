@@ -4,21 +4,21 @@ umask 077
 readonly EXPECTED_PROJECT_REF="kttguamhznoflzagfutr"
 readonly EXPECTED_BUCKET="incident-chat-attachments"
 readonly EXPECTED_SUPABASE_CLI="3.3.0"
-readonly WORK_ROOT="\${RUNNER_TEMP:-/tmp}"
-readonly WORK_DIR="$(mktemp -d "\${WORK_ROOT%/}/tacresq-storage-backup.XXXXXX")"
+readonly WORK_ROOT="${RUNNER_TEMP:-/tmp}"
+readonly WORK_DIR="$(mktemp -d "${WORK_ROOT%/}/tacresq-storage-backup.XXXXXX")"
 readonly LOG_DIR="$WORK_DIR/logs"
 mkdir -p "$LOG_DIR"
 cleanup() { rm -rf -- "$WORK_DIR"; }
 trap cleanup EXIT HUP INT TERM
 fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
 
-: "\${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN secret is required}"
-: "\${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT secret is required}"
-: "\${S3_ENDPOINT_URL:?S3_ENDPOINT_URL variable is required}"
-: "\${S3_BUCKET:?S3_BUCKET variable is required}"
-: "\${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID secret is required}"
-: "\${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY secret is required}"
-: "\${S3_REGION:?S3_REGION variable is required}"
+: "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN secret is required}"
+: "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT secret is required}"
+: "${S3_ENDPOINT_URL:?S3_ENDPOINT_URL variable is required}"
+: "${S3_BUCKET:?S3_BUCKET variable is required}"
+: "${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID secret is required}"
+: "${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY secret is required}"
+: "${S3_REGION:?S3_REGION variable is required}"
 command -v supabase >/dev/null 2>&1 || fail "Supabase CLI is not installed."
 command -v age >/dev/null 2>&1 || fail "age encryption utility is not installed."
 command -v aws >/dev/null 2>&1 || fail "AWS CLI is not installed."
@@ -61,7 +61,7 @@ if ! python3 tools/create_storage_backup_manifest.py --directory "$WORK_DIR/obje
 fi
 
 backup_timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-run_id="\${GITHUB_RUN_ID:-manual}" run_attempt="\${GITHUB_RUN_ATTEMPT:-1}"
+run_id="${GITHUB_RUN_ID:-manual}" run_attempt="${GITHUB_RUN_ATTEMPT:-1}"
 archive="$WORK_DIR/tacresq-storage-$backup_timestamp.tar.gz"
 encrypted="$archive.age"
 tar -C "$WORK_DIR" -czf "$archive" objects manifest.json
@@ -70,7 +70,7 @@ rm -f -- "$archive"
 [[ -s "$encrypted" ]] || fail "Age encryption produced an empty Storage backup."
 cipher_sha256="$(sha256sum "$encrypted" | awk '{print $1}')"
 cipher_bytes="$(wc -c < "$encrypted" | tr -d '[:space:]')"
-prefix="\${S3_PREFIX:-tacresq/storage}" prefix="\${prefix#/}" prefix="\${prefix%/}"
+prefix="${S3_PREFIX:-tacresq/storage}" prefix="${prefix#/}" prefix="${prefix%/}"
 [[ -n "$prefix" ]] || fail "S3_PREFIX must not be empty."
 object_key="$prefix/$(date -u +%Y/%m/%d)/tacresq-storage-$backup_timestamp-run-$run_id-attempt-$run_attempt.tar.gz.age"
 remote_uri="s3://$S3_BUCKET/$object_key"
