@@ -2,6 +2,9 @@
 -- Server-side RPCs and trusted writers retain their existing service_role/owner grants.
 BEGIN;
 
+-- Keep trusted service_role sequence grants intact: the download Edge Function
+-- needs USAGE/SELECT for incident_chat_download_events_id_seq, while no client
+-- role should be able to call nextval/currval/setval directly.
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public
   FROM PUBLIC, anon, authenticated;
 
