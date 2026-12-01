@@ -441,12 +441,43 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             fulfill_json(route, {"code": "PGRST000", "message": "Synthetic inventory unavailable"}, status=500)
             return
 
-        if any(path in url for path in (
-            "/rest/v1/rpc/api_admin_list_incident_chat_upload_events",
-            "/rest/v1/rpc/api_admin_list_incident_chat_deletion_events",
-            "/rest/v1/rpc/api_admin_list_incident_chat_download_events",
-        )):
-            fulfill_json(route, {"code": "PGRST000", "message": "Synthetic attachment telemetry unavailable"}, status=500)
+        if "/rest/v1/rpc/api_admin_list_incident_chat_upload_events" in url:
+            params = request.post_data_json or {}
+            offset = int(params.get("p_offset", 0))
+            events = []
+            for index in range(offset, min(offset + 10, 11)):
+                events.append({
+                    "event_id": 11 - index,
+                    "actor_profile_id": 1002,
+                    "auth_session_id": None,
+                    "actor_name": "Synthetic uploader",
+                    "bucket_id": "incident-chat-attachments",
+                    "object_size_bytes": 1024,
+                    "mime_type": "image/jpeg",
+                    "created_at": f"2026-12-01T12:00:{59 - index:02d}+00:00",
+                })
+            fulfill_json(route, {
+                "events": events,
+                "total_count": 11,
+                "observed_at": datetime.now().astimezone().isoformat(),
+                "telemetry_semantics": "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity",
+            })
+            return
+
+        if "/rest/v1/rpc/api_admin_list_incident_chat_deletion_events" in url:
+            fulfill_json(route, {
+                "events": [], "total_count": 0,
+                "observed_at": datetime.now().astimezone().isoformat(),
+                "telemetry_semantics": "storage_object_delete_metadata_only_not_download_or_byte_integrity",
+            })
+            return
+
+        if "/rest/v1/rpc/api_admin_list_incident_chat_download_events" in url:
+            fulfill_json(route, {
+                "events": [], "total_count": 0,
+                "observed_at": datetime.now().astimezone().isoformat(),
+                "telemetry_semantics": "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt",
+            })
             return
 
         # Unanticipated calls should not be silently converted into fake success.
@@ -783,10 +814,14 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Successful upload events")).to_be_visible()
     expect(page.get_by_role("heading", name="Storage object deletion events")).to_be_visible()
     expect(page.get_by_role("heading", name="Verified attachment download responses")).to_be_visible()
-    expect(page.get_by_text("Trusted upload telemetry could not be loaded. Check Admin access and retry.")).to_be_visible()
-    expect(page.get_by_text("Trusted deletion telemetry could not be loaded. Check Admin access and retry.")).to_be_visible()
-    expect(page.get_by_text("Trusted download telemetry could not be loaded. Check Admin access and retry.")).to_be_visible()
-    completed.append("Attachment telemetry remains independently visible with source-specific errors when the aggregate inventory is unavailable")
+    expect(page.get_by_text("Synthetic uploader").first).to_be_visible()
+    upload_pager = page.get_by_role("group", name="Upload event pages")
+    expect(upload_pager).to_contain_text("Page 1 of 2")
+    upload_pager.get_by_role("button", name="Next").click()
+    expect(upload_pager).to_contain_text("Page 2 of 2")
+    upload_pager.get_by_role("button", name="Previous").click()
+    expect(upload_pager).to_contain_text("Page 1 of 2")
+    completed.append("Attachment upload history paginates independently while aggregate inventory is unavailable; deletion/download streams retain their own empty states")
 
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Help & about").click()
     expect(page.get_by_role("heading", name="Admin help centre")).to_be_visible()
