@@ -437,6 +437,18 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             })
             return
 
+        if "/rest/v1/rpc/api_admin_incident_chat_attachment_inventory" in url:
+            fulfill_json(route, {"code": "PGRST000", "message": "Synthetic inventory unavailable"}, status=500)
+            return
+
+        if any(path in url for path in (
+            "/rest/v1/rpc/api_admin_list_incident_chat_upload_events",
+            "/rest/v1/rpc/api_admin_list_incident_chat_deletion_events",
+            "/rest/v1/rpc/api_admin_list_incident_chat_download_events",
+        )):
+            fulfill_json(route, {"code": "PGRST000", "message": "Synthetic attachment telemetry unavailable"}, status=500)
+            return
+
         # Unanticipated calls should not be silently converted into fake success.
         route.continue_()
 
@@ -768,7 +780,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("PROTECTED LIVE INVENTORY")).to_be_visible()
     expect(page.get_by_role("heading", name="Incident-chat Storage snapshot")).to_be_visible()
     expect(page.get_by_text("Read-only aggregate metadata from Supabase Storage, incident messages, and upload reservations.")).to_be_visible()
-    completed.append("Data & continuity navigates to recovery and attachment safeguards with explicit read-only evidence limits")
+    expect(page.get_by_role("heading", name="Successful upload events")).to_be_visible()
+    expect(page.get_by_role("heading", name="Storage object deletion events")).to_be_visible()
+    expect(page.get_by_role("heading", name="Verified attachment download responses")).to_be_visible()
+    expect(page.get_by_text("Trusted upload telemetry could not be loaded. Check Admin access and retry.")).to_be_visible()
+    expect(page.get_by_text("Trusted deletion telemetry could not be loaded. Check Admin access and retry.")).to_be_visible()
+    expect(page.get_by_text("Trusted download telemetry could not be loaded. Check Admin access and retry.")).to_be_visible()
+    completed.append("Attachment telemetry remains independently visible with source-specific errors when the aggregate inventory is unavailable")
 
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Help & about").click()
     expect(page.get_by_role("heading", name="Admin help centre")).to_be_visible()
