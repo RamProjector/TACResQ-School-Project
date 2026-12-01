@@ -40,6 +40,18 @@ class BackupRunnerContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, SCRIPT)
 
+    def test_remote_object_key_prefix_and_run_metadata_are_validated_before_dump(self):
+        validation = SCRIPT.index("S3_PREFIX contains unsupported characters or is too long")
+        dump = SCRIPT.index('supabase db dump --remote="$SUPABASE_DB_URL"')
+        self.assertLess(validation, dump)
+        for marker in (
+            'segment != "."',
+            'segment != ".."',
+            'GITHUB_RUN_ID contains unsupported characters',
+            'GITHUB_RUN_ATTEMPT contains unsupported characters',
+        ):
+            self.assertIn(marker, SCRIPT)
+
     def test_runner_is_database_only_and_non_destructive(self):
         self.assertNotIn("supabase db reset", SCRIPT)
         self.assertNotIn("supabase db push", SCRIPT)
