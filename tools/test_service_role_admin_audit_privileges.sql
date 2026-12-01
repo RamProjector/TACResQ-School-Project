@@ -87,7 +87,7 @@ BEGIN
       AND default_acl.defaclnamespace = 'public'::regnamespace
       AND default_acl.defaclobjtype = 'S'
       AND privilege_row.grantee IN (
-        0,
+        0::oid,
         'anon'::regrole,
         'authenticated'::regrole,
         'service_role'::regrole
