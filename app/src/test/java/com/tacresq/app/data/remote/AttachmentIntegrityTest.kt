@@ -8,7 +8,7 @@ import java.security.MessageDigest
 class AttachmentIntegrityTest {
     private fun digest(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     @Test fun acceptsExactSha256() {
         val bytes = "TACResQ attachment".toByteArray()
