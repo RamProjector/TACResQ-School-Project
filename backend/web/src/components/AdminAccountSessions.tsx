@@ -178,7 +178,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                   <button type="button" onClick={nextPage} disabled={!page.has_more || !page.next_cursor || loading}>Next <ChevronRight size={15} /></button>
                 </div>
               </div>
-              <p className="admin-account-sessions__footnote"><Clock3 size={13} /> Read-only inventory; it does not revoke sessions or evaluate each listed session's timeout validity. An already-issued access JWT may remain accepted by ordinary endpoints until expiry after sign-out, while protected TACResQ Admin operations and selected sensitive RLS reads also require the current Auth session record. Use Find activity to open the Audit history filtered to this session, The full session identifier is kept out of the visible interface; use the protected activity search for correlation.</p>
+              <p className="admin-account-sessions__footnote"><Clock3 size={13} /> Read-only inventory; it does not revoke sessions or evaluate each listed session's timeout validity. An already-issued access JWT may remain accepted by ordinary endpoints until expiry after sign-out, while protected TACResQ Admin operations and selected sensitive RLS reads also require the current Auth session record. Use Find activity to open Audit history filtered to this session. The full session identifier is kept out of the visible interface; use the protected activity search for correlation.</p>
             </>
           ) : (
             <p className="admin-account-sessions__message">Session records have not been loaded.</p>
