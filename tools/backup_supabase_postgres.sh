@@ -88,6 +88,13 @@ if not re.fullmatch(r"[A-Za-z0-9-]{2,32}", region):
     raise SystemExit("S3_REGION contains invalid characters.")
 PY
 
+[[ "$prefix" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$ ]] || fail "S3_PREFIX contains unsupported characters or is too long."
+IFS='/' read -r -a prefix_segments <<< "$prefix"
+for segment in "${prefix_segments[@]}"; do
+  [[ -n "$segment" && "$segment" != "." && "$segment" != ".." ]] || fail "S3_PREFIX contains an unsafe path segment."
+done
+[[ "$run_id" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || fail "GITHUB_RUN_ID contains unsupported characters."
+[[ "$run_attempt" =~ ^[A-Za-z0-9_-]{1,16}$ ]] || fail "GITHUB_RUN_ATTEMPT contains unsupported characters."
 mkdir -p "$WORK_DIR/dumps"
 # Supabase CLI v3 is local-by-default; --remote is mandatory. Keep all CLI
 # output in private temporary logs so connection details never enter Actions logs.
