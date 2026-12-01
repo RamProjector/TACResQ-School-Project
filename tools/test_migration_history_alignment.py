@@ -613,3 +613,17 @@ assert "DELETE " not in dependency_health.upper()
 assert "TRUNCATE " not in dependency_health.upper()
 assert "GRANT EXECUTE ON FUNCTION public.api_dependency_health() TO service_role" not in dependency_health
 print("PASS: dependency health RPC is a fixed-result SECURITY INVOKER with no table access or mutation.")
+
+# The final forward ACL reconciliation removes client access to both existing
+# and future public sequences, then catches public tables added after the
+# earlier account-lifecycle trigger installer.
+sequence_guard = (MIGRATIONS / "20261201090000_restrict_public_client_sequence_privileges.sql").read_text()
+for required in (
+    "REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public",
+    "FROM PUBLIC, anon, authenticated",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public",
+    "REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated",
+    "CREATE TRIGGER tacresq_active_account_write_guard",
+    "private.tacresq_reject_suspended_account_write()",
+):
+    assert required in sequence_guard, f"Missing final public ACL/account-write guard contract: {required}"
