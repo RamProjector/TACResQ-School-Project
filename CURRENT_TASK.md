@@ -3789,3 +3789,14 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Extended tools/test_supabase_migration_replay.sh to assert the postgres/public sequence default-ACL boundary in addition to checking effective access on every existing public sequence.
 - Commits: migration 51f60d8d44e0b86f967eb169e2310a8b318fabf6; replay contract f59e56dd68881aa689f46907fe5c0e076f52ead2.
 - Validation is running in the PostgreSQL 17 RPC-grant workflow. No hosted Supabase migration, live ACL change, Render deployment, or production data change was performed.
+
+## 2026-12-01 — Trusted incident-chat attachment download integrity
+
+- Added `supabase/functions/tacresq-incident-chat-download/index.ts`. It verifies the JWT using Supabase Auth claims, binds issuer/audience/role/subject/session/expiry to the project, validates the deterministic attachment path, and fetches the object using the caller's Authorization token and publishable key. It does not use service role to read Storage, so existing Storage RLS remains the access boundary.
+- The Edge Function enforces the 5 MiB and JPEG/PNG/WebP response bounds, computes SHA-256, and returns `X-TACResQ-Content-SHA256`. A service-role-only append writes a metadata receipt with JWT-derived user/session IDs, size, MIME type, and digest; no object path or bytes are retained. Telemetry failure is disclosed in a response header but does not block emergency image delivery.
+- Added migration `20261201070000_admin_incident_chat_download_telemetry.sql` with RLS, service-role INSERT-only grant, immutable rows, and bounded TOTP/AAL2 Admin reader.
+- Android now routes downloads through the Edge Function and rejects missing, malformed, mismatched, or oversized SHA-256 payloads. JVM tests cover matching digest, tampering, malformed/missing digest, and size limit.
+- Admin Data & continuity attachment workspace now shows bounded verified download receipts, digest prefix, and Auth-session reference, with explicit semantics that a server response receipt does not prove client receipt/opening.
+- Added `tools/test_incident_chat_download_integrity_contract.py` and wired it into CI. The attachment lifecycle review documents the design and deployment boundary.
+- Commits: migration `451225e2`; Edge Function `d0b48981`, `19034bd6`; Android helper/test `a305967c`, `4aaa0c33`, `30cfcd75`, `d700556b`; Android transport `a5860a61`; Admin client `1df93845`; Admin UI `6c382ae3`; source contract `95a9a0d5`; CI `57afd2de`; lifecycle docs `740012eb`.
+- **Not deployed:** migration and Edge Function remain in PR #370. No production data, Storage policy, hosted secret, or Render setting was changed. Real Supabase RLS acceptance, Android device execution, and hosted Edge Function behavior remain required before release.
