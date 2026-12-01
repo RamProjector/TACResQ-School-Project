@@ -1,3 +1,13 @@
+## 2026-12-01 — Correct database backup prefix guard placement and contract matchers
+
+- The first exact-head CI run caught that the PostgreSQL backup runner's new prefix/run metadata assignments had been removed from the early validation block while the guards remained, and that the static test searched for a substring not matching the quoted Bash variable syntax.
+- Repositioned the initialization and validation together before the first `supabase db dump`, removed the later duplicate initialization, and corrected both Storage/PostgreSQL contract matchers to assert the actual quoted segment comparisons.
+- The failed run was not treated as passing; the exact assertion log was inspected and the source was re-fetched before correction.
+- Commits: PostgreSQL runner placement `45e1caa024818a7e3057dbe03b5db01c2fc124b9`, follow-up placement cleanup `8d680527c728bfe2ac97937d8e9b21c10fc510f5`, duplicate guard cleanup `7c82e5b6b0e630058f2afa0e02f9cda22db289f2`, run metadata cleanup `3c98c82d6e8ae3194a3c8bf537a110b8f666fca7`, Storage contract matcher `4c0ac2eb5cf49b5d1e0580e0122b54ce78f1bf8b`, PostgreSQL contract matcher `a0a60e1ec0b481aca91e002486874ef435a53fcc`.
+- A fresh exact-head CI run is required. No database dump, production data, Storage copy, or remote upload occurred.
+
+---
+
 ## 2026-12-01 — Reject empty S3 object-key segments in both backup runners
 
 - Tightened both encrypted Storage and PostgreSQL backup runners to reject repeated separators and trailing empty path segments in configured S3 prefixes, in addition to traversal segments and unsupported characters.
