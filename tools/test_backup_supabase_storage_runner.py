@@ -224,11 +224,17 @@ class StorageBackupRunnerIntegrationTests(unittest.TestCase):
         self.assertEqual(list(self.runner_temp.iterdir()), [])
 
     def test_unsafe_object_prefix_fails_before_storage_access(self):
-        result = self.run_runner(S3_PREFIX="safe/../escape")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("unsafe path segment", result.stderr)
-        self.assertEqual(list(self.remote.rglob("*.age")), [])
-        self.assertEqual(list(self.runner_temp.iterdir()), [])
+        for prefix, expected_error in (
+            ("safe/../escape", "unsafe path segment"),
+            ("safe//nested", "empty path segment"),
+            ("safe///", "empty path segment"),
+        ):
+            with self.subTest(prefix=prefix):
+                result = self.run_runner(S3_PREFIX=prefix)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected_error, result.stderr)
+                self.assertEqual(list(self.remote.rglob("*.age")), [])
+                self.assertEqual(list(self.runner_temp.iterdir()), [])
 
     def test_unexpected_cli_version_fails_before_storage_access(self):
         result = self.run_runner(FAKE_SUPABASE_VERSION_MISMATCH="1")
