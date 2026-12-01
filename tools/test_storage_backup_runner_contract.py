@@ -36,6 +36,7 @@ class StorageBackupRunnerContractTests(unittest.TestCase):
         for marker in (
             'segment != "."',
             'segment != ".."',
+            'S3_PREFIX contains an empty path segment',
             'GITHUB_RUN_ID contains unsupported characters',
             'GITHUB_RUN_ATTEMPT contains unsupported characters',
         ):
