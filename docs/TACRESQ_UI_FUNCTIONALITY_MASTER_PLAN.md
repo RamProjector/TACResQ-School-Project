@@ -633,7 +633,7 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 ## Section 155 — Safe offline Supabase Storage archive restore verification
 
 - Added an offline archive verifier for the encrypted Storage backup format. After decryption with the offline age identity, operators can validate and unpack only the expected manifest and regular object files into a private recovery directory before any upload to a recovery project.
-- The verifier rejects noncanonical/traversal paths, duplicate entries, symlinks, hardlinks, devices, FIFOs, unexpected files, wrong bucket identity, insufficient disk space, and object-manifest hash mismatches. Partial extraction is cleaned on failure; extracted files are owner-read/write only.
+- The verifier rejects noncanonical/traversal paths, duplicate entries, symlinks, hardlinks, devices, FIFOs, sparse files, malformed directory entries, unexpected files, wrong bucket identity, insufficient disk space, and object-manifest hash mismatches. Partial extraction is cleaned on failure; extracted files are owner-read/write only.
 - Added regression coverage for successful restore preparation, zero-byte objects, wrong bucket, traversal, duplicate members, symlinks, tampered objects, symlink archives, and non-empty destinations. CI now runs the verifier test.
 - The operator procedure now requires this verifier before restoring to an isolated bucket. It does not write to production, perform the actual restore, or prove a complete disaster-recovery drill.
 
