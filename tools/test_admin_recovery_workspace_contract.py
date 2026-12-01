@@ -86,6 +86,9 @@ for marker in (
     "tacresq-recovery-evidence-",
     'role="navigation" aria-label="Recovery evidence pages"',
     "CSV export max 2,000",
+    "disabled={loading || saving || exporting}",
+    "disabled={pageIndex === 0 || loading || saving || exporting}",
+    "disabled={loading || saving || exporting || paginationBlocked",
 ):
     assert marker in evidence_component, f"Missing safe recovery evidence export contract: {marker}"
 assert "admin-recovery-evidence__export:focus-visible" in evidence_styles
