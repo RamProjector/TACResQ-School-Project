@@ -437,6 +437,45 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             })
             return
 
+        if "/rest/v1/rpc/api_admin_list_recovery_evidence" in url:
+            params = request.post_data_json or {}
+            offset = int(params.get("p_offset", 0))
+            rows = [
+                {
+                    "id": 2,
+                    "evidence_type": "checksum_verified",
+                    "provider": "supabase_database",
+                    "evidence_reference": "synthetic-db-backup-002",
+                    "artifact_sha256": "a" * 64,
+                    "observed_at": "2026-12-01T07:58:00+00:00",
+                    "note": "=1+1",
+                    "actor_profile_id": 1001,
+                    "auth_session_id": None,
+                    "actor_name": "Synthetic Admin",
+                    "created_at": "2026-12-01T07:59:00+00:00",
+                },
+                {
+                    "id": 1,
+                    "evidence_type": "backup_created",
+                    "provider": "supabase_database",
+                    "evidence_reference": "synthetic-db-backup-001",
+                    "artifact_sha256": None,
+                    "observed_at": "2026-12-01T07:00:00+00:00",
+                    "note": "Synthetic operator attestation only",
+                    "actor_profile_id": 1001,
+                    "auth_session_id": None,
+                    "actor_name": "Synthetic Admin",
+                    "created_at": "2026-12-01T07:01:00+00:00",
+                },
+            ]
+            fulfill_json(route, {
+                "events": rows[offset:offset + int(params.get("p_limit", 10))],
+                "total_count": len(rows),
+                "observed_at": "2026-12-01T08:00:00+00:00",
+                "evidence_semantics": "operator_attested_not_provider_verified",
+            })
+            return
+
         if "/rest/v1/rpc/api_admin_incident_chat_attachment_inventory" in url:
             fulfill_json(route, {"code": "PGRST000", "message": "Synthetic inventory unavailable"}, status=500)
             return
@@ -805,6 +844,18 @@ def run_browser_tests(browser: Browser) -> list[str]:
 
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Data & continuity").click()
     expect(page.get_by_role("heading", name="Backup & recovery readiness")).to_be_visible()
+    expect(page.get_by_role("heading", name="Recorded evidence")).to_be_visible()
+    expect(page.get_by_text("synthetic-db-backup-002")).to_be_visible()
+    with page.expect_download() as recovery_download:
+        page.get_by_role("button", name="Export recovery evidence CSV").click()
+    recovery_file = Path(recovery_download.value.path()).read_bytes()
+    if not recovery_file.startswith(b"\\xef\\xbb\\xbf"):
+        raise AssertionError("Recovery evidence CSV must include a UTF-8 BOM.")
+    recovery_csv = recovery_file.decode("utf-8-sig")
+    if "'=1+1" not in recovery_csv or "synthetic-db-backup-002" not in recovery_csv:
+        raise AssertionError("Recovery evidence CSV must export all rows and neutralize spreadsheet formulas.")
+    if recovery_csv.count("\\r\\n") != 2:
+        raise AssertionError("Recovery evidence CSV must contain exactly one header and two complete rows.")
     expect(page.get_by_text("Recovery capability is not currently verified.")).to_be_visible()
     page.get_by_role("navigation", name="Data and continuity views").get_by_role("button", name="Attachment safeguards").click()
     expect(page.get_by_role("heading", name="Attachment storage safeguards")).to_be_visible()
