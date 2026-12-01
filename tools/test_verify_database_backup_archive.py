@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import stat
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -127,6 +128,29 @@ class DatabaseBackupArchiveTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must be empty"):
                 safe_unpack(archive, nonempty, EXPECTED_PROJECT_REF)
             self.assertEqual((nonempty / "keep.txt").read_text(encoding="utf-8"), "keep")
+
+    def test_cli_refuses_another_project_reference(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            destination = root / "recovery"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(TOOLS / "verify_database_backup_archive.py"),
+                    "--archive",
+                    str(root / "unused.tar.gz"),
+                    "--destination",
+                    str(destination),
+                    "--project-ref",
+                    "b" * 20,
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("project-ref does not match the TACResQ backup project", result.stderr)
+            self.assertFalse(destination.exists())
 
     def test_rejects_tampered_component_hash_and_cleans_extracted_files(self):
         with tempfile.TemporaryDirectory() as temp:
