@@ -815,7 +815,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Storage object deletion events")).to_be_visible()
     expect(page.get_by_role("heading", name="Verified attachment download responses")).to_be_visible()
     expect(page.get_by_text("Synthetic uploader").first).to_be_visible()
-    upload_pager = page.get_by_role("group", name="Upload event pages")
+    upload_pager = page.locator('[aria-label="Upload event pages"]')
     expect(upload_pager).to_contain_text("Page 1 of 2")
     upload_pager.get_by_role("button", name="Next").click()
     expect(upload_pager).to_contain_text("Page 2 of 2")
