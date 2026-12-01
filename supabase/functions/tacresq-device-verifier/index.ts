@@ -24,6 +24,7 @@ const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+
 const MAX_BODY_BYTES = 24576;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+const configuredAuthIssuer = Deno.env.get("TACRESQ_DEVICE_VERIFIER_AUTH_ISSUER") ?? null;
 const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
 const databaseUrl = Deno.env.get("TACRESQ_DEVICE_VERIFIER_DATABASE_URL") ?? "";
 const playIntegrityServiceAccount = Deno.env.get("TACRESQ_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON") ?? "";
@@ -131,7 +132,7 @@ async function verifiedClaims(request: Request): Promise<{
   // For legacy symmetric signing keys the SDK asks Auth to verify the token.
   const { data, error } = await authClient.auth.getClaims(match[1]);
   if (error || !data?.claims) throw new Error("unauthorized");
-  const verified = validateDeviceVerifierClaims(data.claims, supabaseUrl);
+  const verified = validateDeviceVerifierClaims(data.claims, supabaseUrl, undefined, configuredAuthIssuer);
   if (!verified) throw new Error("unauthorized");
   return verified;
 }
