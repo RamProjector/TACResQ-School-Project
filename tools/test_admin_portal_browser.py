@@ -468,6 +468,16 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                     "created_at": "2026-12-01T07:01:00+00:00",
                 },
             ]
+            if params.get("p_provider") == "other":
+                # Deliberately inconsistent fixture: the source reports two
+                # rows but returns an empty first page. Export must fail closed.
+                fulfill_json(route, {
+                    "events": [],
+                    "total_count": 2,
+                    "observed_at": "2026-12-01T08:00:00+00:00",
+                    "evidence_semantics": "operator_attested_not_provider_verified",
+                })
+                return
             fulfill_json(route, {
                 "events": rows[offset:offset + int(params.get("p_limit", 10))],
                 "total_count": len(rows),
@@ -856,6 +866,11 @@ def run_browser_tests(browser: Browser) -> list[str]:
         raise AssertionError("Recovery evidence CSV must export all rows and neutralize spreadsheet formulas.")
     if recovery_csv.count("\r\n") != 2:
         raise AssertionError("Recovery evidence CSV must contain exactly one header and two complete rows.")
+    page.get_by_label("System").select_option("other")
+    expect(page.get_by_text("No operator-attested recovery evidence has been recorded for this filter.")).to_be_visible()
+    page.get_by_role("button", name="Export recovery evidence CSV").click()
+    expect(page.get_by_role("alert")).to_contain_text("No partial CSV was created")
+    completed.append("Recovery evidence CSV exports complete synthetic pages, neutralizes formulas, and fails closed on inconsistent source pages")
     expect(page.get_by_text("Recovery capability is not currently verified.")).to_be_visible()
     page.get_by_role("navigation", name="Data and continuity views").get_by_role("button", name="Attachment safeguards").click()
     expect(page.get_by_role("heading", name="Attachment storage safeguards")).to_be_visible()
