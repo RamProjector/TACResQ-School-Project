@@ -1,3 +1,13 @@
+## 2026-12-01 — Reject empty S3 object-key segments in both backup runners
+
+- Tightened both encrypted Storage and PostgreSQL backup runners to reject repeated separators and trailing empty path segments in configured S3 prefixes, in addition to traversal segments and unsupported characters.
+- Expanded the Storage runner behavioral harness to exercise dot-dot traversal, repeated separators, and repeated trailing separators; each case must fail before Supabase Storage access or remote upload and clean up its private workspace.
+- Extended both backup runner static contracts to require the empty-segment guard.
+- Commits: Storage runner `25eaed25c002c19e40a1541296c51a5461c1012f`; PostgreSQL runner `75f3eeb9d117dcefb2608f948207a08c1d6f6895`; Storage behavioral tests `f7987b9c85de1cfb74d0475945957f38f719de39`; Storage contract `5d7572a22c370ccb09cf6596fdcdb91e74225b6c`; PostgreSQL contract `5e2fcc5b3d7ed481989b1d2f9c97239b6eb4d8bc`.
+- Exact-head CI is required. No production backups or uploads were performed.
+
+---
+
 ## 2026-12-01 — Apply destination namespace validation to PostgreSQL backups
 
 - Applied the same bounded S3 object-key prefix and workflow run metadata validation to `tools/backup_supabase_postgres.sh`, before any database dump begins.
