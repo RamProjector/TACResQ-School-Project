@@ -117,3 +117,12 @@ for marker in (
     'No partial CSV was created',
 ):
     assert marker in browser_test, f"Missing recovery evidence browser coverage: {marker}"
+
+
+# Evidence export and evidence submission are mutually exclusive. A new
+# append during a multi-page export would change the source count and force a
+# fail-closed abort; prevent that avoidable race at both the UI and handler.
+assert "if (exportInFlight.current || loading || saving || submitInFlight.current) return;" in evidence_component
+assert "if (submitInFlight.current || saving || exportInFlight.current) return;" in evidence_component
+assert "disabled={loading || saving || exporting}" in evidence_component
+assert "disabled={saving || loading || exporting || !reference.trim()" in evidence_component
