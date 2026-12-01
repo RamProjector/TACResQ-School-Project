@@ -73,6 +73,22 @@ class StorageBackupRunnerContractTests(unittest.TestCase):
         self.assertIn("${{ secrets.SUPABASE_ACCESS_TOKEN }}", WORKFLOW)
         self.assertIn('cron: "30 18 * * *"', WORKFLOW)
 
+    def test_behavioral_runner_harness_is_required_in_ci(self):
+        harness = ROOT / "tools/test_backup_supabase_storage_runner.py"
+        self.assertTrue(harness.is_file())
+        self.assertIn("test_backup_supabase_storage_runner.py", (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+        source = harness.read_text(encoding="utf-8")
+        for marker in (
+            "test_success_uploads_and_verifies_remote_encrypted_object",
+            "test_supabase_failure_does_not_leak_cli_output_or_upload_partial_backup",
+            "test_remote_download_tampering_is_detected",
+            "test_unexpected_cli_version_fails_before_storage_access",
+            "FAKE_S3_ROOT",
+            "synthetic-supabase-pat-must-never-be-logged",
+        ):
+            self.assertIn(marker, source)
+        self.assertIn("No Supabase, encryption provider, S3 service, credentials, or production data", source)
+
     def test_procedure_explains_storage_and_recovery_boundaries(self):
         self.assertIn("disabled-by-default scheduled off-site backup runner", PROCEDURE)
         self.assertIn("Auth, bucket policies, and database metadata", SCRIPT)
