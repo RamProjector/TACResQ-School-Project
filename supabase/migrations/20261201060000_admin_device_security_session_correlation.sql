@@ -103,7 +103,9 @@ BEGIN
   v_claims := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
   v_user_id := v_claims ->> 'sub';
   v_session_id := v_claims ->> 'session_id';
-  IF v_user_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+  IF v_user_id IS NULL OR v_session_id IS NULL
+     OR v_user_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     OR v_session_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     RETURN NULL;
   END IF;
   v_user_uuid := v_user_id::uuid;
