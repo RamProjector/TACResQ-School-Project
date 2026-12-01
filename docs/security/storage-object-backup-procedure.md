@@ -2,6 +2,20 @@
 
 This procedure applies to the private `incident-chat-attachments` bucket. It does not change Supabase or copy data to a remote destination.
 
+## 0. Scheduled off-site backup implementation
+
+The repository now includes `.github/workflows/supabase-storage-backup.yml` and `tools/backup_supabase_storage.sh`. The workflow runs daily at 02:30 Philippines time and can also be dispatched manually, but it is deliberately disabled unless the repository variable `STORAGE_BACKUP_ENABLED` is exactly `true`.
+
+Before enabling it, configure all of the following in the repository's protected Actions settings:
+
+- Secrets: `SUPABASE_ACCESS_TOKEN` (a narrowly scoped operator token that can read the target bucket), `BACKUP_AGE_RECIPIENT` (the offline recovery public recipient), `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`.
+- Variables: `S3_ENDPOINT_URL` (HTTPS endpoint), `S3_BUCKET` (off-site destination bucket), `S3_REGION`, and optionally `S3_STORAGE_PREFIX` (defaults to `tacresq/storage`).
+- Set `STORAGE_BACKUP_ENABLED=true` only after verifying destination ownership, encryption-key recovery, least-privilege bucket permissions, retention, and alert ownership.
+
+The runner pins Supabase CLI 3.3.0 and explicitly targets project `kttguamhznoflzagfutr` and bucket `incident-chat-attachments`. It downloads the private bucket with the CLI's experimental recursive copy command, creates and re-verifies the object manifest, encrypts the archive with age before transfer, uploads to the off-site S3-compatible destination, verifies remote size and metadata, then downloads the encrypted object and compares SHA-256. CLI output is kept in a private temporary log and is not printed on failure.
+
+The workflow does not create credentials or destination buckets, configure lifecycle retention, test private-key recovery, or prove a restore. Its successful run is evidence of a verified encrypted off-site copy of the bucket bytes only. Keep the workflow disabled until all required repository secrets and variables have been independently provisioned and reviewed.
+
 ## 1. Download a point-in-time object copy
 
 Use a trusted operator workstation or a protected runner. Authenticate with the Supabase CLI using an appropriately scoped operator account, confirm the linked project is TACResQ, and download the bucket to a new empty local directory:
