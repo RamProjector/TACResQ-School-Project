@@ -79,7 +79,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
             if len(args) < 2 or args[:2] != ["db", "dump"]:
                 raise SystemExit("unexpected Supabase command")
             with open(os.environ["FAKE_SUPABASE_CALL_LOG"], "a", encoding="utf-8") as stream:
-                stream.write(json.dumps(args) + "\\n")
+                stream.write(json.dumps(args) + "\\\\n")
             if not any(item.startswith("--remote=") and "pooler.supabase.com" in item for item in args):
                 raise SystemExit("explicit remote pooler URL missing")
             if "--file" not in args:
@@ -98,9 +98,9 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
                     raise SystemExit("managed storage exclusions missing")
             output = Path(args[args.index("--file") + 1])
             output.write_text(
-                {"roles": "-- synthetic custom roles\\nCREATE ROLE tacresq_backup_fixture;\\n",
-                 "schema": "-- synthetic schema\\nCREATE TABLE public.backup_fixture(id integer);\\n",
-                 "data": "-- synthetic row data\\nCOPY public.backup_fixture (id) FROM stdin;\\n1\\n\\.\\n"}[component],
+                {"roles": "-- synthetic custom roles\\\\nCREATE ROLE tacresq_backup_fixture;\\\\n",
+                 "schema": "-- synthetic schema\\\\nCREATE TABLE public.backup_fixture(id integer);\\\\n",
+                 "data": "-- synthetic row data\\\\nCOPY public.backup_fixture (id) FROM stdin;\\\\n1\\\\n\\\\.\\\\n"}[component],
                 encoding="utf-8",
             )
         """)
