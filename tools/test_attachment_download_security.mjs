@@ -30,7 +30,7 @@ test("rejects wrong project, audience, anonymous, role, and expired claims", () 
 test("accepts only deterministic incident/profile/UUID image paths", () => {
   assert.equal(isAllowedAttachmentDownloadPath("1/2/11111111-2222-4333-8444-555555555555.jpg"), true);
   for (const path of ["../1/2/x.jpg", "0/2/11111111-2222-4333-8444-555555555555.jpg",
-    "1/2/11111111-2222-4333-8444-555555555555.svg", "1/2/../secret.jpg", null]) {
+    "1/2/11111111-2222-4333-8444-555555555555.svg", "1/2/../secret.jpg", "1/2/zzzzzzzz-2222-4333-8444-555555555555.jpg", null]) {
     assert.equal(isAllowedAttachmentDownloadPath(path), false);
   }
 });
