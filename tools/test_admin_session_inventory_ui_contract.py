@@ -58,7 +58,7 @@ for marker in (
     "onClick={() => onFindSessionActivity(session.session_id)}",
     "aria-label=\"Find activity for this session\"",
     "Find activity",
-    "Use Find activity to open the Audit history filtered to this session",
+    "Use Find activity to open Audit history filtered to this session.",
     "Previous",
     "Next",
     "aria-busy={loading}",
