@@ -4027,3 +4027,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 
 - CI closeout on 2026-12-01: the exact head `51c79784ad8dc0deda23c81bc7783f6884d0ff31` exposed one source-contract failure in `tools/test_admin_session_inventory_ui_contract.py`. The component's privacy footnote had already been corrected to “Use Find activity to open Audit history filtered to this session.”, but the source contract still expected the previous wording (“the Audit history”). Updated the assertion to match the intentional UI copy; no runtime behavior or authorization was changed. Follow-up commit: `9e1e1a4d75485fef531b25b3ea1960bd028f6dd2`. Exact-head CI rerun is required; the previous CI run's other successful workflow groups do not validate this new head.
+
+
+- Attachment-download CORS hardening: confirmed the Edge Function is called by the native Android Retrofit POST client only; removed wildcard CORS and made browser OPTIONS preflight return 405. Added a source-contract regression. Commits: `222aee6b`, `9c348961`.
+- Admin Device Security global event paging: added exact page-length, previous-offset continuity, cross-page ordering, and stable-total checks so changing offset pages fail closed instead of silently omitting or duplicating alerts. Added a source-contract regression. Commits: `35a6348b`, `f68aa8a2`.
+- PR #370 was synchronized with main by a non-force two-parent merge commit `74b6b051`; comparison now reports zero commits behind. The main tree matched the merge base, so the branch tree and all feature work were preserved.
+- These source changes and the merge are repository-only. No Supabase migration, Edge Function deployment, Render configuration, production data, backup, or restore operation was performed. Fresh exact-head CI is still required.
