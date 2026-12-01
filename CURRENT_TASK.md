@@ -3779,3 +3779,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Commits: tests `0af8056f`; CI `104e0bd6`. The verifier source is included on this PR branch.
 
 - Documented the offline archive verification command and its boundary in `docs/security/postgres-logical-backup-procedure.md`: it is a preflight after operator decryption, not a database restore or proof of Auth/Storage recovery. Commit: `df7fbf0a`.
+
+- Exact-head Source checks passed backup archive, TOTP, session inventory, attachment workspace, directory pagination, and recovery workspace contracts, then found the Admin device-security contract still expected shorter history error strings. Updated it to the current privacy-safe retry messages, including the explicit stale-page recovery guidance. UI behavior is unchanged. Commit: `d3f9241f`.
