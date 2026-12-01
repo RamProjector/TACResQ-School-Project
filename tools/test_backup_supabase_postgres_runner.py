@@ -202,6 +202,18 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
     def remote_archives(self) -> list[Path]:
         return list(self.remote.glob("tacresq-backups/test/tacresq/postgres/**/*.age"))
 
+    def test_fake_supabase_cli_fixture_reports_the_pinned_version(self):
+        result = subprocess.run(
+            [str(self.bin / "supabase"), "--version"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("3.3.0", result.stdout)
+
     def test_success_exports_all_components_and_verifies_remote_ciphertext(self):
         result = self.run_runner()
         self.assertEqual(result.returncode, 0, result.stderr)
