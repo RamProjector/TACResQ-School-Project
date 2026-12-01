@@ -327,7 +327,7 @@ export default function AdminRecoveryEvidence() {
         <span>Page {pageCount === 0 ? 0 : pageIndex + 1} of {pageCount}</span>
         <div>
           <button type="button" onClick={() => setPageIndex(Math.max(0, pageIndex - 1))} disabled={pageIndex === 0 || loading || saving || exporting}><ChevronLeft size={14} /> Previous</button>
-          <button type="button" onClick={() => setPageIndex(pageIndex + 1)} disabled={loading || saving || paginationBlocked || pageIndex + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
+          <button type="button" onClick={() => setPageIndex(pageIndex + 1)} disabled={loading || saving || exporting || paginationBlocked || pageIndex + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
         </div>
       </div>
       {paginationBlocked && <p className="admin-recovery-evidence__message" role="status">Pagination is paused because the source page and reported total disagree. Refresh before continuing.</p>}
