@@ -82,6 +82,7 @@ for marker in (
     "The evidence export could not be completed. No partial CSV was created",
     'aria-label="Export recovery evidence CSV"',
     "safe.replaceAll",
+    r"/^[\s]*[=+@\-]/",
     "tacresq-recovery-evidence-",
 ):
     assert marker in evidence_component, f"Missing safe recovery evidence export contract: {marker}"
