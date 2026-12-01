@@ -2366,6 +2366,26 @@ END;
 $legacy_incident_sequence_privilege_contract$;
 SQL
 
+# The trusted download Edge Function writes immutable response metadata
+# directly as service_role; clients never receive sequence access or setval.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $incident_chat_download_sequence_contract$
+BEGIN
+  IF has_sequence_privilege('anon', 'public.incident_chat_download_events_id_seq', 'USAGE')
+     OR has_sequence_privilege('anon', 'public.incident_chat_download_events_id_seq', 'SELECT')
+     OR has_sequence_privilege('anon', 'public.incident_chat_download_events_id_seq', 'UPDATE')
+     OR has_sequence_privilege('authenticated', 'public.incident_chat_download_events_id_seq', 'USAGE')
+     OR has_sequence_privilege('authenticated', 'public.incident_chat_download_events_id_seq', 'SELECT')
+     OR has_sequence_privilege('authenticated', 'public.incident_chat_download_events_id_seq', 'UPDATE')
+     OR NOT has_sequence_privilege('service_role', 'public.incident_chat_download_events_id_seq', 'USAGE')
+     OR NOT has_sequence_privilege('service_role', 'public.incident_chat_download_events_id_seq', 'SELECT')
+     OR has_sequence_privilege('service_role', 'public.incident_chat_download_events_id_seq', 'UPDATE') THEN
+    RAISE EXCEPTION 'Incident-chat download sequence must be service-role USAGE/SELECT only';
+  END IF;
+END;
+$incident_chat_download_sequence_contract$;
+SQL
+
 # Verify the backend-only device registry and dedicated verifier execution boundary.
 psql -v ON_ERROR_STOP=1 -f tools/test_device_security_privileges.sql
 
