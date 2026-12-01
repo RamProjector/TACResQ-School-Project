@@ -2118,7 +2118,8 @@ BEGIN
         'incidents_id_seq',
         'location_logs_id_seq',
         'device_security_events_id_seq',
-        'device_integrity_checks_id_seq'
+        'device_integrity_checks_id_seq',
+        'incident_chat_download_events_id_seq'
       )
       AND (
         has_sequence_privilege('service_role', sequence.oid, 'USAGE')
@@ -2134,7 +2135,8 @@ BEGIN
        OR NOT has_sequence_privilege('service_role', 'public.device_security_events_id_seq', privilege_name)
        OR NOT has_sequence_privilege('service_role', 'public.device_integrity_checks_id_seq', privilege_name)
        OR NOT has_sequence_privilege('service_role', 'public.incidents_id_seq', privilege_name)
-       OR NOT has_sequence_privilege('service_role', 'public.location_logs_id_seq', privilege_name) THEN
+       OR NOT has_sequence_privilege('service_role', 'public.location_logs_id_seq', privilege_name)
+       OR NOT has_sequence_privilege('service_role', 'public.incident_chat_download_events_id_seq', privilege_name) THEN
       RAISE EXCEPTION 'Trusted direct-insert/legacy RPC sequence consumers lost required % privilege', privilege_name;
     END IF;
   END LOOP;
@@ -2143,7 +2145,8 @@ BEGIN
      OR has_sequence_privilege('service_role', 'public.device_security_events_id_seq', 'UPDATE')
      OR has_sequence_privilege('service_role', 'public.device_integrity_checks_id_seq', 'UPDATE')
      OR has_sequence_privilege('service_role', 'public.incidents_id_seq', 'UPDATE')
-     OR has_sequence_privilege('service_role', 'public.location_logs_id_seq', 'UPDATE') THEN
+     OR has_sequence_privilege('service_role', 'public.location_logs_id_seq', 'UPDATE')
+     OR has_sequence_privilege('service_role', 'public.incident_chat_download_events_id_seq', 'UPDATE') THEN
     RAISE EXCEPTION 'Trusted server sequence consumers must not retain UPDATE/setval';
   END IF;
 
