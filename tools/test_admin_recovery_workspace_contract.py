@@ -103,3 +103,17 @@ assert "evidence_page AS (" in reader
 assert "INTO v_total, v_events" in reader
 assert "GROUP BY total.total_count" in reader
 assert "SELECT count(*) INTO v_total" not in reader
+
+# Browser-level coverage proves that the actual Admin workspace can download
+# the complete CSV, neutralize a formula cell, and refuse inconsistent pages.
+browser_test = Path("tools/test_admin_portal_browser.py").read_text()
+for marker in (
+    "api_admin_list_recovery_evidence",
+    "page.expect_download() as recovery_download",
+    'recovery_file.startswith(b"\\xef\\xbb\\xbf")',
+    'recovery_file.decode("utf-8-sig")',
+    '"\'=1+1" not in recovery_csv',
+    'recovery_csv.count("\\r\\n") != 2',
+    'No partial CSV was created',
+):
+    assert marker in browser_test, f"Missing recovery evidence browser coverage: {marker}"
