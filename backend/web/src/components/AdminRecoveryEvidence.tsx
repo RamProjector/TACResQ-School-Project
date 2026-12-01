@@ -304,7 +304,7 @@ export default function AdminRecoveryEvidence() {
       <div className="admin-recovery-evidence__list-heading">
         <div><h4>Recorded evidence</h4><span>{total.toLocaleString()} entries · {lastCheckedAt ? "Retrieved " + formatDate(lastCheckedAt) : "Not retrieved"} · CSV export max 2,000</span></div>
         <button type="button" className="admin-recovery-evidence__export" onClick={() => { void exportEvidence(); }} disabled={loading || saving || exporting || total > 2000} aria-label="Export recovery evidence CSV">{exporting ? <LoaderCircle size={14} className="admin-spin" /> : <ShieldCheck size={14} />} {exporting ? "Exporting…" : "Export CSV"}</button>
-        <label><span>System</span><select value={providerFilter} onChange={(event) => { setPageIndex(0); setProviderFilter(event.target.value as AdminRecoveryEvidenceProvider | "all"); }}><option value="all">All systems</option>{providers.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <label><span>System</span><select value={providerFilter} disabled={loading || saving || exporting} onChange={(event) => { setPageIndex(0); setProviderFilter(event.target.value as AdminRecoveryEvidenceProvider | "all"); }}><option value="all">All systems</option>{providers.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       </div>
       {exportError && <p className="admin-recovery-evidence__message admin-recovery-evidence__message--error" role="alert">{exportError}</p>}
       {loading ? <p className="admin-recovery-evidence__empty" role="status"><LoaderCircle size={15} className="admin-spin" /> Loading recorded evidence…</p>
@@ -326,7 +326,7 @@ export default function AdminRecoveryEvidence() {
       <div className="admin-recovery-evidence__pagination" role="navigation" aria-label="Recovery evidence pages">
         <span>Page {pageCount === 0 ? 0 : pageIndex + 1} of {pageCount}</span>
         <div>
-          <button type="button" onClick={() => setPageIndex(Math.max(0, pageIndex - 1))} disabled={pageIndex === 0 || loading || saving}><ChevronLeft size={14} /> Previous</button>
+          <button type="button" onClick={() => setPageIndex(Math.max(0, pageIndex - 1))} disabled={pageIndex === 0 || loading || saving || exporting}><ChevronLeft size={14} /> Previous</button>
           <button type="button" onClick={() => setPageIndex(pageIndex + 1)} disabled={loading || saving || paginationBlocked || pageIndex + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
         </div>
       </div>
