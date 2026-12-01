@@ -210,7 +210,7 @@ for required in (
     "AS active_reserved_declared_bytes",
     "r.active_reserved_declared_bytes",
     "m.messages_with_missing_object_count",
-    "FROM bucket b",
+    "LEFT JOIN bucket b ON true",
     "CROSS JOIN object_summary o",
     "CROSS JOIN message_summary m",
     "CROSS JOIN reservation_summary r",
