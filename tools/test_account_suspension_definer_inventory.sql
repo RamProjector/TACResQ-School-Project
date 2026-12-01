@@ -16,6 +16,7 @@ DECLARE
     'public.api_admin_incident_chat_attachment_inventory()',
     'public.api_admin_list_incident_chat_upload_events(integer,integer)',
     'public.api_admin_list_incident_chat_deletion_events(integer,integer)',
+    'public.api_admin_list_incident_chat_download_events(integer,integer)',
     'public.api_admin_list_recovery_evidence(integer,integer,text)',
     'public.api_admin_record_recovery_evidence(text,text,text,text,timestamp with time zone,text)',
     'public.api_admin_list_device_security(integer,integer,text,text)',
@@ -215,6 +216,7 @@ BEGIN
       to_regprocedure('public.api_admin_incident_chat_attachment_inventory()'),
       to_regprocedure('public.api_admin_list_incident_chat_upload_events(integer,integer)'),
       to_regprocedure('public.api_admin_list_incident_chat_deletion_events(integer,integer)'),
+      to_regprocedure('public.api_admin_list_incident_chat_download_events(integer,integer)'),
       to_regprocedure('public.api_admin_list_recovery_evidence(integer,integer,text)'),
       to_regprocedure('public.api_admin_record_recovery_evidence(text,text,text,text,timestamp with time zone,text)')
     )
@@ -225,6 +227,23 @@ BEGIN
       )
   ) THEN
     RAISE EXCEPTION 'Admin attachment inventory and event readers must be pinned SECURITY DEFINER functions guarded by Admin MFA';
+  END IF;
+
+  -- Incident-chat download telemetry is a read-only Admin projection. It
+  -- must use the same active-Admin/AAL2/TOTP gate and a pinned search path.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure(
+      'public.api_admin_list_incident_chat_download_events(integer,integer)'
+    )
+      AND p.prosecdef
+      AND p.provolatile = 's'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_require_admin_mfa()%'
+      AND p.prosrc LIKE '%FROM public.incident_chat_download_events%'
+  ) THEN
+    RAISE EXCEPTION 'Incident-chat download telemetry reader must be a stable, pinned SECURITY DEFINER function guarded by Admin MFA';
   END IF;
 
   -- The three highest-risk Admin mutations must be protected by the
@@ -242,7 +261,7 @@ BEGIN
     RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
   END IF;
 
-  IF cardinality(expected_signatures) <> 37 OR cardinality(expected_invoker_signatures) <> 11 THEN
+  IF cardinality(expected_signatures) <> 38 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain exactly 32 callable definer signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
@@ -259,14 +278,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 43
-     OR api_definer_count <> 32
+  IF api_callable_count <> 44
+     OR api_definer_count <> 33
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 43/32/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 44/33/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 32 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 33 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
