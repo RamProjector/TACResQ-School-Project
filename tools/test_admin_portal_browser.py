@@ -104,7 +104,6 @@ def fulfill_json(route: Route, payload: Any, *, status: int = 200) -> None:
 def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str = "aal1") -> None:
     """Intercept only the known Auth/RPC endpoints used by this flow."""
     managed_lifecycle_events: list[dict[str, Any]] = []
-    device_inventory_calls = 0
     device_event_history_calls = 0
     global_device_event_calls = 0
     managed_device: dict[str, Any] = {
@@ -138,7 +137,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     }
 
     def handle(route: Route) -> None:
-        nonlocal device_inventory_calls, device_event_history_calls, global_device_event_calls
+        nonlocal device_event_history_calls, global_device_event_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -265,12 +264,8 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/api_admin_list_device_security" in url:
-            device_inventory_calls += 1
-            # React StrictMode replays the effect on mount. This flow opens
-            # Activity Log twice and restores Security before revocation. Preserve
-            # those reads, the post-revoke refresh, and one explicit successful
-            # refresh; inject the outage only on the following refresh.
-            if device_inventory_calls > 7:
+            params = request.post_data_json or {}
+            if params.get("p_query") == "__test_inventory_failure__":
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device inventory outage"}, status=500)
                 return
             fulfill_json(route, {
@@ -736,7 +731,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     # the stale snapshot timestamp and session interpretation are cleared.
     device_panel.get_by_role("button", name="Refresh", exact=True).click()
     expect(device_panel.get_by_text("Test Android Device")).to_be_visible(timeout=10000)
-    device_panel.get_by_role("button", name="Refresh", exact=True).click()
+    device_panel.get_by_role("textbox", name="Search registered devices and accounts").fill("__test_inventory_failure__")
     expect(device_panel.get_by_role("alert")).to_contain_text("Device inventory could not be loaded", timeout=10000)
     expect(device_panel.get_by_role("alert")).not_to_contain_text("Synthetic device inventory outage")
     expect(device_panel.get_by_text("Not yet retrieved")).to_be_visible()
