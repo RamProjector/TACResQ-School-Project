@@ -338,6 +338,37 @@ class SupabaseBridgeTest extends TestCase
         });
     }
 
+    public function test_caller_supplied_request_id_is_not_used_as_provider_correlation(): void
+    {
+        config(['tacru.supabase_secret_key' => 'synthetic-server-secret']);
+        request()->attributes->set('correlation_id', '4f0eebcc-3d52-4f0f-986b-9e91ec70ab27');
+        request()->headers->set('X-Request-Id', 'attacker-controlled-request-id');
+
+        Http::fake([
+            'https://tacresq-bridge.example.test/rest/v1/rpc/api_units' => Http::response([], 200),
+            'https://tacresq-bridge.example.test/rest/v1/api_operation_logs' => Http::response(null, 201),
+        ]);
+
+        app(SupabaseBridge::class)->callRpc(
+            $this->syntheticJwt([
+                'sub' => 'ab7d4ac2-2e0f-4b88-a1e1-0d8c7d7f1001',
+                'exp' => time() + 300,
+            ]),
+            'api_units',
+            [],
+        );
+
+        Http::assertSent(function ($request): bool {
+            if (!str_contains($request->url(), '/rest/v1/api_operation_logs')) {
+                return false;
+            }
+            $payload = $request->data();
+            return is_array($payload)
+                && array_key_exists('provider_request_id', $payload)
+                && $payload['provider_request_id'] === null;
+        });
+    }
+
     public function test_session_claim_is_not_attributed_when_auth_user_does_not_match_jwt_subject(): void
     {
         config(['tacru.supabase_secret_key' => 'synthetic-server-secret']);
