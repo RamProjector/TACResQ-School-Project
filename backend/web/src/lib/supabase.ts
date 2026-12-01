@@ -203,6 +203,7 @@ type TacruDatabase = {
       api_admin_list_incident_chat_upload_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentUploadEventsPage };
       api_admin_incident_chat_attachment_inventory: { Args: Record<string, never>; Returns: AdminAttachmentInventory };
       api_admin_list_incident_chat_deletion_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentDeletionEventsPage };
+      api_admin_list_incident_chat_download_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentDownloadEventsPage };
       api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
       api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
       api_admin_revoke_device_binding: { Args: { p_device_id: string; p_reason: string }; Returns: Record<string, unknown> };
