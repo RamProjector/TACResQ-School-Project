@@ -45,8 +45,8 @@ class BackupRunnerContractTests(unittest.TestCase):
         dump = SCRIPT.index('supabase db dump --remote="$SUPABASE_DB_URL"')
         self.assertLess(validation, dump)
         for marker in (
-            'segment != "."',
-            'segment != ".."',
+            '\"$segment\" != "."',
+            '\"$segment\" != ".."',
             'S3_PREFIX contains an empty path segment',
             'GITHUB_RUN_ID contains unsupported characters',
             'GITHUB_RUN_ATTEMPT contains unsupported characters',
