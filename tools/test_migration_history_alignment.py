@@ -230,6 +230,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261201030000_admin_directory_email_masking.sql",
     "20261201050000_reconcile_suspended_account_write_guards.sql",
     "20261201060000_admin_device_security_session_correlation.sql",
+    # PR #370: trusted incident-chat download receipts and protected Admin reader; not deployed.
+    "20261201070000_admin_incident_chat_download_telemetry.sql",
     "20261201090000_restrict_public_client_sequence_privileges.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
