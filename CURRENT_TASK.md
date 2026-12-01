@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve exact precision in Admin attachment byte totals
+
+- Corrected the Admin incident-chat Storage workspace formatter to retain PostgreSQL bigint byte totals as decimal strings and parse them with JavaScript `BigInt`, rather than converting them to floating-point `Number`.
+- Unit selection and one-decimal rounding now use integer arithmetic, including promotion at rounded unit boundaries. Values outside the supported decimal-integer format remain visibly unformatted instead of being silently coerced.
+- This preserves exact source values for very large storage inventories. It does not change database serialization, Storage objects, or production configuration.
+- Implementation commit: `ba676c5eb4dbe7f9183d03f353cd5083d7bb406a`. No tests/builds/lint/CI were run, per the current implementation-only direction.
+
+---
+
 ## 2026-12-01 — Clear passkey-removal TOTP input after failed attempts
 
 - The WebAuthn factor-removal flow now clears the one-time TOTP code after any failed removal attempt and disables the code input while that factor's removal request is in flight.
