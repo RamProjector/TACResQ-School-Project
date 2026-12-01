@@ -1,3 +1,13 @@
+## 2026-12-01 — Apply destination namespace validation to PostgreSQL backups
+
+- Applied the same bounded S3 object-key prefix and workflow run metadata validation to `tools/backup_supabase_postgres.sh`, before any database dump begins.
+- Rejected empty, dot, dot-dot, empty, oversized, or unsupported path segments and malformed workflow run/attempt identifiers.
+- Extended `tools/test_backup_runner_contract.py` so the database backup's namespace validation must precede the first `supabase db dump` call.
+- Commits: database runner `4d80808009e3e64c8ed67a814e1a64e120a2a8f5`; contract `6608cde45e6981d3cd514289c0d3c623d1fb4974`.
+- Exact-head CI is required. No database export, off-site upload, production DB operation, or credential use was performed.
+
+---
+
 ## 2026-12-01 — Validate Storage backup destination namespace before export
 
 - Hardened `tools/backup_supabase_storage.sh` so the configurable S3 object-key prefix is normalized and checked before any private Storage download. It is bounded to 128 characters, uses a conservative allowlist, and rejects empty, dot, dot-dot, and empty path segments.
