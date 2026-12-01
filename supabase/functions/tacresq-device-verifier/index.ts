@@ -229,20 +229,24 @@ async function complete(
   authUserId: string,
   authSessionId: string,
   payload: Record<string, unknown>,
+  traceparent: string | null,
 ) {
-  const rows = await db`
-    select private.device_verifier_complete_challenge(
-      ${authUserId}::uuid,
-      ${authSessionId}::uuid,
-      ${payload.challengeId as string}::uuid,
-      ${payload.challenge as string}::text,
-      ${(payload.publicKeySpkiBase64 ?? null) as string | null}::text,
-      ${(payload.deviceName ?? "Android device") as string}::text,
-      ${(payload.deviceModel ?? null) as string | null}::text,
-      ${(payload.appVersion ?? null) as string | null}::text
-    ) as result
-  `;
-  return rows[0]?.result;
+  return await db.begin(async (tx) => {
+    await tx`select set_config('request.headers', ${JSON.stringify(traceparent ? { traceparent } : {})}, true)`;
+    const rows = await tx`
+      select private.device_verifier_complete_challenge(
+        ${authUserId}::uuid,
+        ${authSessionId}::uuid,
+        ${payload.challengeId as string}::uuid,
+        ${payload.challenge as string}::text,
+        ${(payload.publicKeySpkiBase64 ?? null) as string | null}::text,
+        ${(payload.deviceName ?? "Android device") as string}::text,
+        ${(payload.deviceModel ?? null) as string | null}::text,
+        ${(payload.appVersion ?? null) as string | null}::text
+      ) as result
+    `;
+    return rows[0]?.result;
+  });
 }
 
 function databaseErrorCode(error: unknown): string {
@@ -250,19 +254,30 @@ function databaseErrorCode(error: unknown): string {
     ? String((error as { code?: unknown }).code ?? "")
     : "";
 }
+function traceparentForRequest(request: Request): string | null {
+  const value = request.headers.get("traceparent");
+  if (!value || value.length !== 55) return null;
+  const match = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/i.exec(value);
+  if (!match || /^0+$/.test(match[1]) || /^0+$/.test(match[2])) return null;
+  return value.toLowerCase();
+}
 
 async function recordFailedProof(
   authUserId: string,
   authSessionId: string,
   challengeId: string,
+  traceparent: string | null,
 ): Promise<number> {
   try {
-    const rows = await db`
-      select private.device_verifier_record_failure(
-        ${authUserId}::uuid, ${authSessionId}::uuid, ${challengeId}::uuid
-      ) as attempts
-    `;
-    return Number(rows[0]?.attempts ?? 0);
+    return await db.begin(async (tx) => {
+      await tx`select set_config('request.headers', ${JSON.stringify(traceparent ? { traceparent } : {})}, true)`;
+      const rows = await tx`
+        select private.device_verifier_record_failure(
+          ${authUserId}::uuid, ${authSessionId}::uuid, ${challengeId}::uuid
+        ) as attempts
+      `;
+      return Number(rows[0]?.attempts ?? 0);
+    });
   } catch (error) {
     // A concurrent successful proof, expiry, or prior lock can make the
     // challenge unavailable before failure accounting obtains its row lock.
@@ -281,7 +296,9 @@ Deno.serve(async (request: Request) => {
   }
 
   const payload = await readJsonBounded(request);
-  if (!payload) return json({ error: "Invalid or oversized request body" }, 400);
+  if (!payload) return json({ error: "Invalid or oversized request body" }, 400);  // Trace context is attribution-only. The DB trigger validates the W3C
+  // version, non-zero trace ID, and non-zero span ID before stamping events.
+  const traceparent = traceparentForRequest(request);
 
   try {
     if (payload.action === "issue_integrity_challenge") {
@@ -351,6 +368,7 @@ Deno.serve(async (request: Request) => {
         verdict.appRecognized,
         verdict.deviceIntegrity,
         verdict.requestTimestamp,
+        traceparent,
       );
       return json(result);
     }
@@ -418,6 +436,7 @@ Deno.serve(async (request: Request) => {
         auth.authUserId,
         auth.authSessionId,
         context.challenge_id,
+        traceparent,
       );
       return attempts >= 3
         ? json({ error: "Too many invalid proofs. Request a new device challenge." }, 429)
@@ -435,7 +454,7 @@ Deno.serve(async (request: Request) => {
     }
 
     try {
-      const result = await complete(auth.authUserId, auth.authSessionId, payload);
+      const result = await complete(auth.authUserId, auth.authSessionId, payload, traceparent);
       return json(result);
     } catch (error) {
       // A cryptographically valid signature over a caller-substituted raw
