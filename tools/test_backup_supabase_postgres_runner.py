@@ -34,7 +34,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
         self.runner_temp = self.root / "runner-temp"
         self.runner_temp.mkdir()
         self.call_log = self.root / "supabase-calls.jsonl"
-        self._write_tool("docker", "#!/usr/bin/env python3\\nimport os, sys\\nraise SystemExit(1 if os.environ.get('FAKE_DOCKER_UNAVAILABLE') == '1' else (0 if sys.argv[1:] == ['info'] else 2))\\n")
+        self._write_tool("docker", "#!/usr/bin/env python3\nimport os, sys\nraise SystemExit(1 if os.environ.get('FAKE_DOCKER_UNAVAILABLE') == '1' else (0 if sys.argv[1:] == ['info'] else 2))\n")
         self._write_tool("supabase", self._supabase_stub())
         self._write_tool("age", self._age_stub())
         self._write_tool("aws", self._aws_stub())
