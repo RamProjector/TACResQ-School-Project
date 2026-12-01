@@ -189,3 +189,12 @@ for marker in (
 ):
     assert marker in ADMIN_CSS, f"Missing accessible API issue quick-view styling: {marker}"
 
+
+
+# Defense-in-depth rendering must suppress credential, message, attachment,
+# and precise-location keys even if an upstream event detail is misconfigured.
+assert "SENSITIVE_AUDIT_DETAIL_KEY" in AUDIT_PAGE
+for sensitive_key in ("access_token", "refresh_token", "authorization", "cookie", "otp", "device_token", "message_body", "attachment_bytes", "raw_payload", "latitude", "longitude"):
+    assert sensitive_key in AUDIT_PAGE, f"Audit detail renderer must redact {sensitive_key}"
+assert "safeEntries = entries.filter(([key]) => !SENSITIVE_AUDIT_DETAIL_KEY.test(key))" in AUDIT_PAGE
+assert "sensitive field" in AUDIT_PAGE
