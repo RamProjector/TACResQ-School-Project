@@ -284,7 +284,10 @@ export default function AdminAttachmentInventory() {
             <div><span>Consumed reservations without messages</span><strong>{formatCount(reservations.consumed_reservation_without_message_count)}</strong></div>
           </div>
 
-          <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-upload-events-title">
+        </>
+      )}
+
+      <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-upload-events-title">
             <div className="admin-attachment-live__uploads-heading">
               <div>
                 <h4 id="admin-attachment-upload-events-title">Successful upload events</h4>
@@ -356,16 +359,16 @@ export default function AdminAttachmentInventory() {
             <p className="admin-attachment-live__upload-note">The Edge Function retrieves bytes through the caller’s authenticated Storage policy, computes SHA-256, and records metadata without storing object paths or image bytes. The response digest is checked by Android. A server receipt means the response was prepared, not proof the client received or opened it.</p>
           </section>
 
-          <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
-            {integrityWarnings > 0 ? <AlertTriangle size={17} /> : <Database size={17} />}
-            <span>
-              {integrityWarnings > 0
-                ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
-                : "No metadata/reference inconsistencies were reported in this snapshot."}
-              {" "}This inventory does not download or hash object bytes and is not proof of successful upload/download, backup freshness, or restore integrity.
-            </span>
-          </div>
-        </>
+      {inventory && bucket && objects && reservations && (
+        <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
+          {integrityWarnings > 0 ? <AlertTriangle size={17} /> : <Database size={17} />}
+          <span>
+            {integrityWarnings > 0
+              ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
+              : "No metadata/reference inconsistencies were reported in this snapshot."}
+            {" "}This inventory does not download or hash object bytes and is not proof of successful upload/download, backup freshness, or restore integrity.
+          </span>
+        </div>
       )}
     </section>
   );
