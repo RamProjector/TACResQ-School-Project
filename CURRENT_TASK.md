@@ -1,3 +1,14 @@
+## 2026-12-01 — Close attachment telemetry and provider-ID review gaps
+
+- Tightened the upload telemetry parser to reject blank, padded, or overlong actor names, matching the deletion and download readers. The three attachment telemetry readers also require the exact expected page length for the requested limit/offset and reported total; a short non-final page fails closed rather than risking skipped history rows.
+- Added a Laravel bridge feature test proving a caller-supplied incoming `X-Request-Id` is not used as the provider request ID. Provider IDs are read only from upstream response headers and validated against the bounded identifier format. Existing Auth-session RPC projection and SQL regression checks confirm the response is restricted to the explicit session metadata allowlist.
+- Implementation commits: attachment page validation `c01b0489275ad49ca863d30e8af51e9a7a82ce40`; attachment actor validation `7aa653175bf7883c499fbbddbd0872000f59a3c7`; provider-ID regression `82c0d92e96275b8a013355fd3596aa72552889d1`. Attachment source-contract additions are in `9574f681a4a3a154380d013d0ffcbd03b9a19017` and `9ef5452355ff4251c572b099e6ec15b2d4ee5545`.
+- **Exact implementation/test head `82c0d92e96275b8a013355fd3596aa72552889d1`: all 9 workflow groups completed successfully.** TACResQ CI, Security, QA, RPC grant contract, Frontend Review, read-only profile verification, Render live smoke, automated code review, and Gradle dependency submission passed. The source checks, Admin browser exercise, Laravel feature tests, clean PostgreSQL migration replay, local Supabase migration replay, RPC privilege tests, Android JVM tests, Android Lint, debug APK builds, and release APK build passed.
+- Validation limits: Android instrumentation tests were compiled but not executed on a physical device/emulator; release-signature verification was skipped because signing configuration was not supplied. Aggregate CodeQL was neutral while both Android and Web/GitHub Actions CodeQL analyses passed. CodeRabbit was skipped by repository policy and is not a human approval.
+- No production Supabase migration, Auth setting, Edge Function, Storage operation, Render configuration, or deployment was changed. PR #370 remains open and unmerged pending independent maintainer/security review and the previously documented hosted/device rollout gates.
+
+---
+
 ## 2026-12-01 — Reject incomplete attachment telemetry pages
 
 - The Admin attachment workspace's three paginated telemetry readers (upload, deletion, and verified-download receipts) previously accepted a short non-final page as valid. Because the UI advances by a fixed offset, silently accepting such a page could skip rows in the next page while still displaying the reported total.
