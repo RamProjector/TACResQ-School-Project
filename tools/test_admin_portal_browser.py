@@ -266,10 +266,11 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
 
         if "/rest/v1/rpc/api_admin_list_device_security" in url:
             device_inventory_calls += 1
-            # React StrictMode replays the effect on first mount and after the
-            # Security -> Activity Log -> Security route remount. Preserve both
-            # reads plus one successful refresh before injecting the next failure.
-            if device_inventory_calls > 5:
+            # React StrictMode replays the effect on mount. This flow mounts
+            # Security three times while opening Activity Log twice, then performs
+            # a post-revoke refresh and one explicit successful refresh. Inject the
+            # outage only on the following refresh, not during route restoration.
+            if device_inventory_calls > 8:
                 fulfill_json(route, {"code": "PGRST000", "message": "Synthetic device inventory outage"}, status=500)
                 return
             fulfill_json(route, {
