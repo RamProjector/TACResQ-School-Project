@@ -107,6 +107,8 @@ The repository now contains `tools/backup_supabase_postgres.sh` as a database-on
 
 CI includes offline tests for the exact explicit remote URL on all three dump commands, project/pooler/TLS validation, manifest-before-archive ordering, remote metadata checks, database-only scope, and shell syntax. These tests do not connect to Supabase or an S3 provider.
 
+The required CI source-check job also runs `tools/test_backup_supabase_postgres_runner.py`. This subprocess harness invokes the real backup runner with synthetic Supabase CLI, Docker, age, and S3-compatible executables. It checks all three dump components and their flags, archive contents and manifest, remote metadata/size/hash round-trip, failures in each dump phase with connection-string redaction, invalid pooler/TLS/recipient/endpoint/prefix settings failing before database export, CLI-version rejection, upload failure, ciphertext tampering, and private temporary-workspace cleanup. The fake age command copies bytes and is **not cryptography**; the harness validates orchestration only. It does not prove a live database connection, actual encryption, real S3 compatibility, credentials, retention, or restoreability.
+
 **Operational status remains unverified:** no database export, encryption, upload, provider HEAD/download verification, decryption, or restore drill has been run. The runner requires owner-provisioned database, age recipient, and S3 destination configuration. It excludes Supabase-managed Auth and Storage schemas and does not back up Storage object bytes. No production state was changed.
 
 
