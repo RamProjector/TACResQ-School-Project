@@ -40,6 +40,43 @@ test("rejects expired and malformed subject/session claims", () => {
   assert.equal(validateDeviceVerifierClaims({ ...claims, role: "service_role" }, projectUrl, 1_900_000_000), null);
 });
 
+test("accepts an explicitly configured loopback Auth issuer when the Edge runtime uses an internal URL", () => {
+  const externalIssuer = "http://127.0.0.1:54321/auth/v1";
+  assert.deepEqual(
+    validateDeviceVerifierClaims(
+      { ...claims, iss: externalIssuer },
+      "http://kong:8000",
+      1_900_000_000,
+      externalIssuer,
+    ),
+    { authUserId: claims.sub, authSessionId: claims.session_id },
+  );
+});
+
+test("an explicit Auth issuer remains exact and rejects unsafe overrides", () => {
+  const issuer = "https://auth.example.test/auth/v1";
+  assert.equal(
+    validateDeviceVerifierClaims(
+      { ...claims, iss: "https://other.example.test/auth/v1" },
+      "http://kong:8000",
+      1_900_000_000,
+      issuer,
+    ),
+    null,
+  );
+  for (const unsafe of [
+    "http://auth.example.test/auth/v1",
+    "https://user:pass@auth.example.test/auth/v1",
+    "https://auth.example.test/other",
+    "https://auth.example.test/auth/v1?next=evil",
+  ]) {
+    assert.equal(
+      validateDeviceVerifierClaims({ ...claims, iss: unsafe }, projectUrl, 1_900_000_000, unsafe),
+      null,
+    );
+  }
+});
+
 test("rejects malformed claim objects and project URLs", () => {
   assert.equal(validateDeviceVerifierClaims(null, projectUrl, 1_900_000_000), null);
   assert.equal(validateDeviceVerifierClaims(claims, "not-a-url", 1_900_000_000), null);
