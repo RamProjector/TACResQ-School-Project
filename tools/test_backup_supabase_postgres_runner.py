@@ -34,7 +34,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
         self.runner_temp = self.root / "runner-temp"
         self.runner_temp.mkdir()
         self.call_log = self.root / "supabase-calls.jsonl"
-        self._write_tool("docker", "#!/usr/bin/env python3\nimport sys\nraise SystemExit(0 if sys.argv[1:] == ['info'] else 2)\n")
+        self._write_tool("docker", "#!/usr/bin/env python3\\nimport os, sys\\nraise SystemExit(1 if os.environ.get('FAKE_DOCKER_UNAVAILABLE') == '1' else (0 if sys.argv[1:] == ['info'] else 2))\\n")
         self._write_tool("supabase", self._supabase_stub())
         self._write_tool("age", self._age_stub())
         self._write_tool("aws", self._aws_stub())
@@ -136,6 +136,8 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
                         value = args[i + 1]
                         if token == "--metadata":
                             metadata = dict(item.split("=", 1) for item in value.split(","))
+                            if os.environ.get("FAKE_AWS_BAD_METADATA") == "1":
+                                metadata["project-ref"] = "wrong-project-ref"
                         i += 2
                     elif token == "--only-show-errors":
                         i += 1
@@ -250,6 +252,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
             ({"S3_PREFIX": "safe//nested"}, "empty path segment"),
             ({"S3_PREFIX": "safe///"}, "empty path segment"),
             ({"BACKUP_AGE_RECIPIENT": "invalid-recipient"}, "age public recipient"),
+            ({"GITHUB_SHA": "not-a-commit"}, "GITHUB_SHA must be a hexadecimal commit identifier"),
         )
         for overrides, message in cases:
             with self.subTest(overrides=overrides):
@@ -280,6 +283,21 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
         result = self.run_runner(FAKE_AWS_TAMPER_DOWNLOAD="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Remote encrypted backup SHA-256 does not match", result.stderr)
+        self.assertEqual(list(self.runner_temp.iterdir()), [])
+
+    def test_remote_metadata_mismatch_is_rejected_before_readback_success(self):
+        result = self.run_runner(FAKE_AWS_BAD_METADATA="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Remote backup object metadata does not match", result.stderr)
+        self.assertNotIn("SUCCESS:", result.stdout)
+        self.assertEqual(list(self.runner_temp.iterdir()), [])
+
+    def test_docker_unavailable_fails_before_database_export(self):
+        result = self.run_runner(FAKE_DOCKER_UNAVAILABLE="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Docker daemon is unavailable", result.stderr)
+        self.assertFalse(self.call_log.exists())
+        self.assertEqual(self.remote_archives(), [])
         self.assertEqual(list(self.runner_temp.iterdir()), [])
 
 
