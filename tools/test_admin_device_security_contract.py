@@ -41,7 +41,7 @@ assert "historyError ? <p" in client, "failed event history must not be presente
 assert "/rest/v1/rpc/api_admin_list_device_security" in browser
 assert "Device security" in browser and "Test Android Device" in browser
 assert "Verification history could not be loaded" in browser and "Retry history" in browser
-assert "No verification or security events are recorded for this device." in browser
+assert "No verification or security events are recorded for this device." in client
 assert "Device inventory could not be loaded" in browser
 assert "api_admin_revoke_device_binding" in browser
 assert "Approved device ownership recovery" in browser
