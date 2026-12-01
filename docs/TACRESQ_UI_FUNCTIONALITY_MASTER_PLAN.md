@@ -660,8 +660,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Expanded the offline PostgreSQL archive verifier suite to reject hard links, FIFOs, device members, and zero-byte SQL components, confirming failed verification leaves no extracted files.
 - These are synthetic regression tests; fake age is not encryption and the tests do not connect to production. Exact-head CI remains required before the coverage is considered validated.
 
-## Section 159 — PostgreSQL backup harness executable fixture correction
+## Section 159 — PostgreSQL backup harness executable fixture correction and validation
 
-- The first PostgreSQL backup behavioral run revealed that generated fake provider scripts had a blank line before their shebang, causing `Exec format error`; all subsequent runner failures were cascades from the CLI version check.
-- Added a direct synthetic CLI version smoke test and corrected the generated Supabase, age, and AWS fake executable prefixes so the shebang begins at byte zero. Offline archive/manifest tests and the static runner contract had already passed.
-- The corrected exact-head CI run must validate the fixture before the new behavioral coverage is marked complete. No production database or backup destination was used.
+- The initial PostgreSQL backup behavioral run revealed that generated fake provider scripts had a blank line before their shebang, causing `Exec format error`; all subsequent runner failures were cascades from the CLI version check.
+- Added a direct synthetic CLI version smoke test, corrected the Supabase/age/AWS fake executable prefixes so each shebang begins at byte zero, and preserved real newline generation in fake SQL dump/call-log content.
+- Exact code head `a43a1e729985e2ffead8ce10e8a063773773f8b3` subsequently passed the PostgreSQL backup behavioral harness and all seven workflow groups. Source checks also passed the Admin browser suite, offline archive/manifest tests, and all backup contracts.
+- Android JVM tests, Lint, instrumentation-test compilation, debug/release APK builds, clean PostgreSQL and local Supabase migration replays, Laravel/dashboard integration, Android/Web CodeQL, RPC grants, QA, Frontend Review, profile verification, and Render live smoke passed.
+- Instrumentation was compiled but not run on a device/emulator; release signature verification was skipped without signing credentials. Fake age is not cryptography. No production backup or restore was performed.
+- PR #370 remains open and unmerged pending independent human review and hosted/device/recovery gates.
