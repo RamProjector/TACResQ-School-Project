@@ -89,6 +89,7 @@ if not re.fullmatch(r"[A-Za-z0-9-]{2,32}", region):
 PY
 
 [[ "$prefix" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$ ]] || fail "S3_PREFIX contains unsupported characters or is too long."
+[[ "$prefix" != */ && "$prefix" != *//* ]] || fail "S3_PREFIX contains an empty path segment."
 IFS='/' read -r -a prefix_segments <<< "$prefix"
 for segment in "${prefix_segments[@]}"; do
   [[ -n "$segment" && "$segment" != "." && "$segment" != ".." ]] || fail "S3_PREFIX contains an unsafe path segment."
