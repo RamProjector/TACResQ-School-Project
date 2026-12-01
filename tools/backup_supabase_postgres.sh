@@ -102,6 +102,8 @@ IFS='/' read -r -a prefix_segments <<< "$prefix"
 for segment in "${prefix_segments[@]}"; do
   [[ -n "$segment" && "$segment" != "." && "$segment" != ".." ]] || fail "S3_PREFIX contains an unsafe path segment."
 done
+source_commit="${GITHUB_SHA:-}"
+[[ "$source_commit" =~ ^[0-9a-f]{7,40}$ ]] || fail "GITHUB_SHA must be a hexadecimal commit identifier."
 mkdir -p "$WORK_DIR/dumps"
 # Supabase CLI v3 is local-by-default; --remote is mandatory. Keep all CLI
 # output in private temporary logs so connection details never enter Actions logs.
@@ -120,7 +122,7 @@ fi
 python3 tools/create_database_backup_manifest.py \
   --directory "$WORK_DIR" \
   --project-ref "$EXPECTED_PROJECT_REF" \
-  --commit "${GITHUB_SHA:?GITHUB_SHA is required}" \
+  --commit "$source_commit" \
   --output "$WORK_DIR/manifest.json" >/dev/null
 if ! python3 tools/create_database_backup_manifest.py \
   --directory "$WORK_DIR" \
