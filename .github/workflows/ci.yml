@@ -126,6 +126,8 @@ jobs:
 
       - name: Test scheduled encrypted Supabase Storage backup contract
         run: python3 tools/test_storage_backup_runner_contract.py
+      - name: Exercise encrypted Supabase Storage backup runner with isolated fake services
+        run: python3 tools/test_backup_supabase_storage_runner.py
       - name: Syntax-check scheduled encrypted Supabase Storage backup runner
         run: |
           bash -n tools/backup_supabase_storage.sh
