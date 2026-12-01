@@ -160,3 +160,17 @@ The Supabase unified log stream was also queried without retrieving raw event pa
 The available Auth audit metadata includes an actor, action, log type, provider request ID, and user-agent fields. Edge request logs include W3C trace IDs and JWT session references for some requests. These are distinct identifiers and should not be joined unless a trusted common key is present. No raw IP, user-agent, token, or user payload was copied into this report.
 
 This narrows the issue: the hosted logging pipeline is not entirely silent, but the Admin UI's database-backed investigation stream still lacks a demonstrated ingestion path for these hosted log records. The two token events are not evidence of complete MFA, login, device-verification, or denied-action coverage.
+
+
+### Direct database count recheck — 2026-12-01
+
+A read-only SQL count against the hosted PostgreSQL project reconfirmed that the four relevant database-backed event sources are present but empty at the time of this check:
+
+| Source | Rows |
+|---|---:|
+| `auth.audit_log_entries` | 0 |
+| `public.device_security_events` | 0 |
+| `public.api_operation_logs` | 0 |
+| `public.app_action_audit_logs` | 0 |
+
+This is consistent with the distinction above: two Auth audit events were visible in the hosted log stream during its latest 24-hour window, while the corresponding database audit table and the other Admin event ledgers had zero rows at query time. The log-stream observations are transient provider telemetry, not a backfilled or queryable application audit history. The Admin investigation page must continue to disclose the missing coverage rather than present an empty database result as a healthy alert state.
