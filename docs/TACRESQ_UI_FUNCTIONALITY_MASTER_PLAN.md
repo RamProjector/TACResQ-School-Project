@@ -622,3 +622,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Exact code/test head `82c0d92e96275b8a013355fd3596aa72552889d1` passed all nine workflow groups. Android instrumentation was compiled but not executed on a physical device/emulator; release signing was skipped without signing configuration. CodeRabbit was skipped by repository policy; the human review on PR #370 is a comment-only review, not an approval.
 - No production Supabase or Render changes were made. PR #370 remains open pending independent maintainer/security review and hosted/device rollout gates.
 
+## Section 154 — Scheduled encrypted Supabase Storage object backup
+
+- Added a daily 02:30 Philippines-time GitHub Actions workflow and manual dispatch for the private `incident-chat-attachments` bucket. The job is fail-closed and disabled unless the protected repository variable `STORAGE_BACKUP_ENABLED` is exactly `true`.
+- The runner pins Supabase CLI 3.3.0, specifies the TACResQ project and bucket explicitly, downloads objects recursively, creates and verifies the object-path/size/SHA-256 manifest, encrypts the archive with age before off-site transfer, validates remote object size and identifying metadata, then downloads the ciphertext and verifies its SHA-256 against the uploaded source.
+- Added a static contract test, Bash syntax validation, and ShellCheck to the repository CI. The workflow does not print CLI diagnostics that may contain sensitive context and performs no Storage delete/move operation.
+- Credential warning: the CLI personal access token is not bucket-scoped and can be broadly privileged. The workflow must remain disabled until a dedicated service identity and approved credential boundary are established. No PAT, S3 credentials, age private key, destination configuration, or production object data was added to the repository.
+- This is implementation code, not evidence of an active backup. The workflow has not run; off-site destination, retention, key recovery, alerting, and isolated restore remain unverified. It does not cover Auth users, bucket policies, or database metadata.
+
