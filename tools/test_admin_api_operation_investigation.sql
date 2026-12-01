@@ -377,6 +377,28 @@ BEGIN
     RAISE EXCEPTION 'Searching the Auth session ID must return both bridge events: %', v_by_correlation;
   END IF;
 
+  -- The final reader migration must retain the FCM and upload sources
+  -- added after the original session/trace-aware feed definition.
+  v_page := public.api_admin_list_investigation_events(
+    10, 0, '', 'operations', 'fcm_delivery_attempts',
+    NULL, NULL, NULL, NULL, NULL
+  );
+  IF v_page ->> 'contract_version' <> 'session_trace_v1'
+     OR v_page ->> 'total_count' <> '0'
+     OR jsonb_array_length(v_page -> 'events') <> 0 THEN
+    RAISE EXCEPTION 'FCM delivery source must remain queryable through the protected Admin feed: %', v_page;
+  END IF;
+
+  v_page := public.api_admin_list_investigation_events(
+    10, 0, '', 'operations', 'incident_chat_upload_events',
+    NULL, NULL, NULL, NULL, NULL
+  );
+  IF v_page ->> 'contract_version' <> 'session_trace_v1'
+     OR v_page ->> 'total_count' <> '0'
+     OR jsonb_array_length(v_page -> 'events') <> 0 THEN
+    RAISE EXCEPTION 'Incident-chat upload source must remain queryable through the protected Admin feed: %', v_page;
+  END IF;
+
   -- The Admin session must find Admin role, lifecycle, claimability, and
   -- assignment events through the same Auth session ID.
   v_by_correlation := public.api_admin_list_investigation_events(
