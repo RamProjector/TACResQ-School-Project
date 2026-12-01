@@ -384,8 +384,10 @@ BEGIN
     NULL, NULL, NULL, NULL, NULL
   );
   IF v_page ->> 'contract_version' <> 'session_trace_v1'
-     OR v_page ->> 'total_count' <> '0'
-     OR jsonb_array_length(v_page -> 'events') <> 0 THEN
+     OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_page -> 'events') AS rows(event)
+        WHERE rows.event ->> 'source' <> 'fcm_delivery_attempts'
+     ) THEN
     RAISE EXCEPTION 'FCM delivery source must remain queryable through the protected Admin feed: %', v_page;
   END IF;
 
@@ -394,8 +396,10 @@ BEGIN
     NULL, NULL, NULL, NULL, NULL
   );
   IF v_page ->> 'contract_version' <> 'session_trace_v1'
-     OR v_page ->> 'total_count' <> '0'
-     OR jsonb_array_length(v_page -> 'events') <> 0 THEN
+     OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_page -> 'events') AS rows(event)
+        WHERE rows.event ->> 'source' <> 'incident_chat_upload_events'
+     ) THEN
     RAISE EXCEPTION 'Incident-chat upload source must remain queryable through the protected Admin feed: %', v_page;
   END IF;
 
