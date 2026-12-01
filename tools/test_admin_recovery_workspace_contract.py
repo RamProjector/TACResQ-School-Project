@@ -66,3 +66,24 @@ assert "<span>Data &amp; continuity</span>" in source
 assert "Data &amp; continuity</th><td>Admin portal · read-only guidance</td>" in source
 assert '["recovery", "backup", "restore", "disaster recovery", "continuity", "storage backup", "rpo", "rto"]' in source
 assert "grid-template-columns:repeat(auto-fit,minmax(220px,1fr))" in styles
+
+# Recovery evidence exports are bounded, filter-aware, and fail closed when
+# pagination changes or overlaps; CSV cells are protected against formulas.
+evidence_component = Path("backend/web/src/components/AdminRecoveryEvidence.tsx").read_text()
+evidence_styles = Path("backend/web/src/components/AdminRecoveryEvidence.css").read_text()
+for marker in (
+    "async function exportEvidence()",
+    "const maximumRows = 2000",
+    "getAdminRecoveryEvidencePage(pageSize, 0, providerFilter)",
+    "page.total_count !== expectedTotal",
+    "page.events.length !== expectedLength",
+    "assertOrder(page.events, rows[rows.length - 1])",
+    "if (ids.has(item.id))",
+    "The evidence export could not be completed. No partial CSV was created",
+    "aria-label="Export recovery evidence CSV"",
+    "safe.replaceAll('"', '""')",
+    "tacresq-recovery-evidence-",
+):
+    assert marker in evidence_component, f"Missing safe recovery evidence export contract: {marker}"
+assert "admin-recovery-evidence__export:focus-visible" in evidence_styles
+assert "admin-recovery-evidence__export { width: 100%; }" in evidence_styles
