@@ -2374,6 +2374,7 @@ psql -v ON_ERROR_STOP=1 -f tools/test_admin_auth_sessions.sql
 
 # Exercise Admin API-operation source filters, provider IDs, W3C trace search/stamping, session attribution, and MFA denial.
 psql -v ON_ERROR_STOP=1 -f tools/test_admin_api_operation_investigation.sql
+psql -v ON_ERROR_STOP=1 -f tools/test_incident_chat_download_telemetry_privileges.sql
 
 # Verify the Laravel/Sanctum auth event source is accepted while unknown providers remain rejected.
 psql -v ON_ERROR_STOP=1 -f tools/test_laravel_auth_operation_audit.sql
