@@ -262,7 +262,7 @@ BEGIN
   END IF;
 
   IF cardinality(expected_signatures) <> 38 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain exactly 32 callable definer signatures plus 11 API invoker signatures; found %',
+    RAISE EXCEPTION 'Inventory contract must contain 33 public API and five private device SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
