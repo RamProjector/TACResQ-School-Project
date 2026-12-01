@@ -3781,3 +3781,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Documented the offline archive verification command and its boundary in `docs/security/postgres-logical-backup-procedure.md`: it is a preflight after operator decryption, not a database restore or proof of Auth/Storage recovery. Commit: `df7fbf0a`.
 
 - Exact-head Source checks passed backup archive, TOTP, session inventory, attachment workspace, directory pagination, and recovery workspace contracts, then found the Admin device-security contract still expected shorter history error strings. Updated it to the current privacy-safe retry messages, including the explicit stale-page recovery guidance. UI behavior is unchanged. Commit: `d3f9241f`.
+
+## 2026-12-01 — Close public client sequence ACL replay gap
+
+- PostgreSQL 17 RPC-grant replay exposed remaining effective USAGE/SELECT/UPDATE sequence access for anon or authenticated on at least one public sequence. The existing replay assertion correctly failed closed; it was not weakened.
+- Added 20261201090000_restrict_public_client_sequence_privileges.sql to revoke all privileges on existing public sequences from PUBLIC, anon, and authenticated, while leaving trusted service_role and owner grants unchanged. The migration also removes those client grants from the postgres/public default sequence ACL so future application sequences do not reintroduce the exposure.
+- Extended tools/test_supabase_migration_replay.sh to assert the postgres/public sequence default-ACL boundary in addition to checking effective access on every existing public sequence.
+- Commits: migration 51f60d8d44e0b86f967eb169e2310a8b318fabf6; replay contract f59e56dd68881aa689f46907fe5c0e076f52ead2.
+- Validation is running in the PostgreSQL 17 RPC-grant workflow. No hosted Supabase migration, live ACL change, Render deployment, or production data change was performed.
