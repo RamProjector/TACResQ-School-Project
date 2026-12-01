@@ -1,3 +1,14 @@
+## 2026-12-01 — Add disabled-by-default encrypted Supabase Storage backup
+
+- Added `.github/workflows/supabase-storage-backup.yml`, scheduled daily at 02:30 Philippines time with manual dispatch. The job is gated on `STORAGE_BACKUP_ENABLED == 'true'` and therefore remains inactive until repository secrets, destination variables, encryption-key recovery, retention, and alert ownership are configured and reviewed.
+- Added `tools/backup_supabase_storage.sh`: pins Supabase CLI 3.3.0, explicitly targets project `kttguamhznoflzagfutr` and private bucket `incident-chat-attachments`, downloads recursively, creates and verifies the existing Storage object manifest, encrypts with age before off-site transfer, validates S3 metadata/size, and downloads the remote ciphertext for byte-for-byte SHA-256 verification. CLI diagnostics are redirected to a private temporary log and are not printed.
+- Added `tools/test_storage_backup_runner_contract.py`; wired it into TACResQ CI along with Bash syntax validation and ShellCheck. Updated the Storage backup procedure with setup requirements, activation gates, and the Supabase CLI PAT privilege warning.
+- Important limitation: the workflow uses `SUPABASE_ACCESS_TOKEN`, which is not bucket-scoped and may grant broad account access. It must remain disabled unless a dedicated, tightly controlled service identity and approved credential boundary are established. The workflow does not configure retention, verify private-key recovery, back up Auth/configuration/policies, or perform a restore drill.
+- Commits: runner `5f718c1119364caccfd61317433f5bcc35a24225`; workflow `508e7eb026a7aa3077d8dbf699648d2612865dda`; runner contract `dee4ebbf49baa4c7a1064fc75d095377050debb0`; subsequent shell/workflow interpolation and metadata query fixes `e2b86d5d908c0398cc9e79ab50dfe494cd8d78bf`, `e269274cc3719bd12be1373582e70693d6237dbf`, `8661dda4269499c7ac63d0d7845bd5520a106dda`; CI integration `7ea59cedbc1b93b5b19c001142ee3063f3df2974`, `934755b31e0c776096a0484c5a1064d7ce15715e`; documentation and regression updates `14506ad0cb41f47e07a421149730eb0762937ea3`, `13b17357024cabe400303d0335b9cc2bb193002a`, `bd8862c2ba772e1ea084196059c7e8fc6cef8911`, `82baed8c1e736d363c9264993ef8555d37d845dd`.
+- Exact-head CI validation is pending. No production Supabase, Storage, Render, or off-site destination was accessed or changed; no backup was run.
+
+---
+
 ## 2026-12-01 — Close attachment telemetry and provider-ID review gaps
 
 - Tightened the upload telemetry parser to reject blank, padded, or overlong actor names, matching the deletion and download readers. The three attachment telemetry readers also require the exact expected page length for the requested limit/offset and reported total; a short non-final page fails closed rather than risking skipped history rows.
