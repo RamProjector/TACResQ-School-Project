@@ -12,7 +12,7 @@ function formatBytes(value: string) {
   // values can exceed JavaScript's exact integer range. Keep them as BigInt
   // through unit selection and rounding so large inventories are not silently
   // displayed with a rounded byte count.
-  if (!/^-?\\d+$/.test(value)) return value + " bytes";
+  if (!/^-?\d+$/.test(value)) return value + " bytes";
   let amount: bigint;
   try {
     amount = BigInt(value);
