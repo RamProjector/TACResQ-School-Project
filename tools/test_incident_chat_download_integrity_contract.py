@@ -51,6 +51,10 @@ for marker in (
 ):
     assert marker in security, f"Shared attachment claim/path validator missing {marker}"
 assert 'Authorization: authorization' in edge
+assert '"access-control-allow-origin": "*"' not in edge, "Native-only attachment download must not allow wildcard CORS"
+assert 'if (request.method === "OPTIONS") return response(\'{"error":"method_not_allowed"}\', 405);' in edge, (
+    "Browser preflight must not be accepted without an explicit browser client and origin allowlist"
+)
 assert 'serviceKey' in edge and 'Authorization: authorization' in edge
 assert 'serviceKey' not in edge.split('const storageResponse = await fetch', 1)[1].split('if (!storageResponse.ok)', 1)[0], (
     "Storage download must use caller JWT, never service role"
