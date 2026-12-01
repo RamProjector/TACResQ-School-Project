@@ -715,7 +715,7 @@ export async function getAdminIncidentChatUploadEventsPage(
         && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
       || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string"
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
-      || typeof raw.actor_name !== "string" || raw.actor_name.length > 200
+      || typeof raw.actor_name !== "string" || raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200
       || raw.bucket_id !== "incident-chat-attachments"
       || (raw.object_size_bytes !== null
         && (!Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0))
