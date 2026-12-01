@@ -61,14 +61,14 @@ def fixture_session(aal: str = "aal1") -> dict[str, Any]:
             "app_metadata": {"provider": "email", "providers": ["email"]},
             "user_metadata": {},
             "factors": [{
-                "id": "browser-test-totp-factor",
+                "id": "11111111-2222-4333-8444-555555555555",
                 "friendly_name": "Test authenticator",
                 "factor_type": "totp",
                 "status": "verified",
                 "created_at": "2026-01-01T00:00:00.000Z",
                 "updated_at": "2026-01-01T00:00:00.000Z",
             }, {
-                "id": "browser-test-webauthn-factor",
+                "id": "22222222-3333-4444-8555-666666666666",
                 "friendly_name": "Browser test passkey",
                 "factor_type": "webauthn",
                 "status": "verified",
@@ -160,6 +160,15 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 }, status=400)
             else:
                 fulfill_json(route, fixture_session(aal))
+            return
+
+        if "/auth/v1/factors" in url:
+            factors = fixture_session(aal)["user"]["factors"]
+            fulfill_json(route, {
+                "all": factors,
+                "totp": [factor for factor in factors if factor["factor_type"] == "totp"],
+                "webauthn": [factor for factor in factors if factor["factor_type"] == "webauthn"],
+            })
             return
 
         if "/auth/v1/user" in url:
