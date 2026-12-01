@@ -5,13 +5,28 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  * Signature verification is performed by Supabase Auth; this function binds
  * the verified claims to this project and the authenticated audience.
  */
-export function validateDeviceVerifierClaims(claims, supabaseUrl, nowSeconds = Math.floor(Date.now() / 1000)) {
+export function validateDeviceVerifierClaims(
+  claims,
+  supabaseUrl,
+  nowSeconds = Math.floor(Date.now() / 1000),
+  configuredAuthIssuer = null,
+) {
   if (!claims || typeof claims !== "object" || Array.isArray(claims)
       || typeof supabaseUrl !== "string" || !supabaseUrl) return null;
 
   let expectedIssuer;
   try {
-    expectedIssuer = new URL("/auth/v1", supabaseUrl).toString();
+    if (configuredAuthIssuer === null) {
+      expectedIssuer = new URL("/auth/v1", supabaseUrl).toString();
+    } else {
+      const issuer = new URL(configuredAuthIssuer);
+      const localHttp = issuer.protocol === "http:"
+        && ["127.0.0.1", "localhost"].includes(issuer.hostname);
+      if ((!localHttp && issuer.protocol !== "https:")
+          || issuer.username || issuer.password || issuer.search || issuer.hash
+          || issuer.pathname !== "/auth/v1") return null;
+      expectedIssuer = issuer.toString();
+    }
   } catch {
     return null;
   }
