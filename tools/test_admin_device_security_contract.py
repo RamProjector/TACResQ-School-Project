@@ -524,3 +524,6 @@ for token in (
     "BEFORE INSERT ON public.device_security_events",
 ):
     assert token in session_migration, f"missing verified Admin session writer context: {token}"
+
+assert session_migration.rstrip().endswith("COMMIT;"), "session-correlation migration must end at its transaction commit"
+assert session_migration.count("COMMIT;") == 1, "session-correlation migration must not contain duplicated trailing SQL"
