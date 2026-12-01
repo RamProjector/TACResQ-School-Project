@@ -60,71 +60,127 @@ export default function AdminAttachmentInventory() {
   const [downloadObservedAt, setDownloadObservedAt] = useState<string | null>(null);
   const [downloadLoading, setDownloadLoading] = useState(true);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [uploadPageIndex, setUploadPageIndex] = useState(0);
+  const [deletionPageIndex, setDeletionPageIndex] = useState(0);
+  const [downloadPageIndex, setDownloadPageIndex] = useState(0);
   const refreshRequestRef = useRef(0);
+  const uploadRequestRef = useRef(0);
+  const deletionRequestRef = useRef(0);
+  const downloadRequestRef = useRef(0);
+
+  const loadUploadPage = useCallback(async (pageIndex: number) => {
+    const requestId = ++uploadRequestRef.current;
+    setUploadLoading(true);
+    setUploadError(null);
+    try {
+      const result = await getAdminIncidentChatUploadEventsPage(10, pageIndex * 10);
+      if (requestId !== uploadRequestRef.current) return;
+      if (pageIndex > 0 && result.events.length === 0 && pageIndex * 10 >= result.total_count) {
+        const lastPage = Math.max(0, Math.ceil(result.total_count / 10) - 1);
+        setUploadPageIndex(lastPage);
+        if (lastPage !== pageIndex) {
+          void loadUploadPage(lastPage);
+          return;
+        }
+      }
+      setUploadEvents(result.events);
+      setUploadTotal(result.total_count);
+      setUploadObservedAt(result.observed_at);
+    } catch {
+      if (requestId !== uploadRequestRef.current) return;
+      setUploadEvents([]);
+      setUploadTotal(0);
+      setUploadObservedAt(null);
+      setUploadError("Trusted upload telemetry could not be loaded. Check Admin access and retry.");
+    } finally {
+      if (requestId === uploadRequestRef.current) setUploadLoading(false);
+    }
+  }, []);
+
+  const loadDeletionPage = useCallback(async (pageIndex: number) => {
+    const requestId = ++deletionRequestRef.current;
+    setDeletionLoading(true);
+    setDeletionError(null);
+    try {
+      const result = await getAdminIncidentChatDeletionEventsPage(10, pageIndex * 10);
+      if (requestId !== deletionRequestRef.current) return;
+      if (pageIndex > 0 && result.events.length === 0 && pageIndex * 10 >= result.total_count) {
+        const lastPage = Math.max(0, Math.ceil(result.total_count / 10) - 1);
+        setDeletionPageIndex(lastPage);
+        if (lastPage !== pageIndex) {
+          void loadDeletionPage(lastPage);
+          return;
+        }
+      }
+      setDeletionEvents(result.events);
+      setDeletionTotal(result.total_count);
+      setDeletionObservedAt(result.observed_at);
+    } catch {
+      if (requestId !== deletionRequestRef.current) return;
+      setDeletionEvents([]);
+      setDeletionTotal(0);
+      setDeletionObservedAt(null);
+      setDeletionError("Trusted deletion telemetry could not be loaded. Check Admin access and retry.");
+    } finally {
+      if (requestId === deletionRequestRef.current) setDeletionLoading(false);
+    }
+  }, []);
+
+  const loadDownloadPage = useCallback(async (pageIndex: number) => {
+    const requestId = ++downloadRequestRef.current;
+    setDownloadLoading(true);
+    setDownloadError(null);
+    try {
+      const result = await getAdminIncidentChatDownloadEventsPage(10, pageIndex * 10);
+      if (requestId !== downloadRequestRef.current) return;
+      if (pageIndex > 0 && result.events.length === 0 && pageIndex * 10 >= result.total_count) {
+        const lastPage = Math.max(0, Math.ceil(result.total_count / 10) - 1);
+        setDownloadPageIndex(lastPage);
+        if (lastPage !== pageIndex) {
+          void loadDownloadPage(lastPage);
+          return;
+        }
+      }
+      setDownloadEvents(result.events);
+      setDownloadTotal(result.total_count);
+      setDownloadObservedAt(result.observed_at);
+    } catch {
+      if (requestId !== downloadRequestRef.current) return;
+      setDownloadEvents([]);
+      setDownloadTotal(0);
+      setDownloadObservedAt(null);
+      setDownloadError("Trusted download telemetry could not be loaded. Check Admin access and retry.");
+    } finally {
+      if (requestId === downloadRequestRef.current) setDownloadLoading(false);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshRequestRef.current;
     setLoading(true);
-    setUploadLoading(true);
-    setDeletionLoading(true);
-    setDownloadLoading(true);
     setError(null);
-    setUploadError(null);
-    setDeletionError(null);
-    setDownloadError(null);
     setInventory(null);
-    const [inventoryResult, uploadResult, deletionResult, downloadResult] = await Promise.allSettled([
+    setUploadPageIndex(0);
+    setDeletionPageIndex(0);
+    setDownloadPageIndex(0);
+    const [inventoryResult] = await Promise.allSettled([
       getAdminAttachmentInventory(),
-      getAdminIncidentChatUploadEventsPage(10, 0),
-      getAdminIncidentChatDeletionEventsPage(10, 0),
-      getAdminIncidentChatDownloadEventsPage(10, 0),
+      loadUploadPage(0),
+      loadDeletionPage(0),
+      loadDownloadPage(0),
     ]);
     if (requestId !== refreshRequestRef.current) return;
     if (inventoryResult.status === "fulfilled") {
       setInventory(inventoryResult.value);
     } else {
-      // Keep provider/PostgREST exception details out of the Admin interface.
       setError("Live attachment inventory could not be loaded. Check Admin access and retry.");
     }
-    if (uploadResult.status === "fulfilled") {
-      setUploadEvents(uploadResult.value.events);
-      setUploadTotal(uploadResult.value.total_count);
-      setUploadObservedAt(uploadResult.value.observed_at);
-    } else {
-      setUploadEvents([]);
-      setUploadTotal(0);
-      setUploadObservedAt(null);
-      setUploadError("Trusted upload telemetry could not be loaded. Check Admin access and retry.");
-    }
-    if (deletionResult.status === "fulfilled") {
-      setDeletionEvents(deletionResult.value.events);
-      setDeletionTotal(deletionResult.value.total_count);
-      setDeletionObservedAt(deletionResult.value.observed_at);
-    } else {
-      setDeletionEvents([]);
-      setDeletionTotal(0);
-      setDeletionObservedAt(null);
-      setDeletionError("Trusted deletion telemetry could not be loaded. Check Admin access and retry.");
-    }
-    if (downloadResult.status === "fulfilled") {
-      setDownloadEvents(downloadResult.value.events);
-      setDownloadTotal(downloadResult.value.total_count);
-      setDownloadObservedAt(downloadResult.value.observed_at);
-    } else {
-      setDownloadEvents([]);
-      setDownloadTotal(0);
-      setDownloadObservedAt(null);
-      setDownloadError("Trusted download telemetry could not be loaded. Check Admin access and retry.");
-    }
     setLoading(false);
-    setUploadLoading(false);
-    setDeletionLoading(false);
-    setDownloadLoading(false);
-  }, []);
+  }, [loadUploadPage, loadDeletionPage, loadDownloadPage]);
 
   useEffect(() => {
     void refresh();
-    return () => { refreshRequestRef.current += 1; };
+    return () => { refreshRequestRef.current += 1; uploadRequestRef.current += 1; deletionRequestRef.current += 1; downloadRequestRef.current += 1; };
   }, [refresh]);
 
   const bucket = inventory?.bucket;
@@ -248,6 +304,7 @@ export default function AdminAttachmentInventory() {
                 ))}
               </ol>
             )}
+            {uploadTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Upload event pages"><span>Page {uploadPageIndex + 1} of {Math.ceil(uploadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, uploadPageIndex - 1); setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || uploadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = uploadPageIndex + 1; setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || (uploadPageIndex + 1) * 10 >= uploadTotal}>Next</button></div></div>}
             <p className="admin-attachment-live__upload-note">This is trusted metadata recorded when a new Storage object row is created. It does not record downloads, prove that a recipient opened an attachment, verify the stored bytes cryptographically, or include uploads made before the migration.</p>
           </section>
 
@@ -271,6 +328,7 @@ export default function AdminAttachmentInventory() {
                 ))}
               </ol>
             )}
+            {deletionTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Deletion event pages"><span>Page {deletionPageIndex + 1} of {Math.ceil(deletionTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, deletionPageIndex - 1); setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || deletionPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = deletionPageIndex + 1; setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || (deletionPageIndex + 1) * 10 >= deletionTotal}>Next</button></div></div>}
             <p className="admin-attachment-live__upload-note">Deletion events record Storage object-row removal metadata only. They do not identify the deleted object path, establish who downloaded or opened an attachment, or prove the underlying bytes were securely erased.</p>
           </section>
 
@@ -294,6 +352,7 @@ export default function AdminAttachmentInventory() {
                 ))}
               </ol>
             )}
+            {downloadTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Download response pages"><span>Page {downloadPageIndex + 1} of {Math.ceil(downloadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, downloadPageIndex - 1); setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || downloadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = downloadPageIndex + 1; setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || (downloadPageIndex + 1) * 10 >= downloadTotal}>Next</button></div></div>}
             <p className="admin-attachment-live__upload-note">The Edge Function retrieves bytes through the caller’s authenticated Storage policy, computes SHA-256, and records metadata without storing object paths or image bytes. The response digest is checked by Android. A server receipt means the response was prepared, not proof the client received or opened it.</p>
           </section>
 
