@@ -62,18 +62,6 @@ BEGIN
       RAISE EXCEPTION 'Replay fixture must model all hosted public-table defaults for %', grantee_name;
     END IF;
 
-    SELECT count(DISTINCT privilege_row.privilege_type)
-      INTO default_privilege_count
-      FROM pg_catalog.pg_default_acl AS default_acl
-      CROSS JOIN LATERAL pg_catalog.aclexplode(default_acl.defaclacl) AS privilege_row
-     WHERE default_acl.defaclrole = 'postgres'::regrole
-       AND default_acl.defaclnamespace = 'public'::regnamespace
-       AND default_acl.defaclobjtype = 'S'
-       AND privilege_row.grantee = grantee_name::regrole;
-    IF default_privilege_count < 3 THEN
-      RAISE EXCEPTION 'Replay fixture must model all hosted public-sequence defaults for %', grantee_name;
-    END IF;
-
     IF NOT EXISTS (
       SELECT 1
       FROM pg_catalog.pg_default_acl AS default_acl
@@ -87,6 +75,26 @@ BEGIN
       RAISE EXCEPTION 'Replay fixture must model hosted public-function EXECUTE defaults for %', grantee_name;
     END IF;
   END LOOP;
+
+  -- The forward sequence-hardening migration must remove the hosted broad
+  -- defaults for every client/server API role and PUBLIC, including UPDATE
+  -- (setval). Table and function defaults remain independently inventoried.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_default_acl AS default_acl
+    CROSS JOIN LATERAL pg_catalog.aclexplode(default_acl.defaclacl) AS privilege_row
+    WHERE default_acl.defaclrole = 'postgres'::regrole
+      AND default_acl.defaclnamespace = 'public'::regnamespace
+      AND default_acl.defaclobjtype = 'S'
+      AND privilege_row.grantee IN (
+        0,
+        'anon'::regrole,
+        'authenticated'::regrole,
+        'service_role'::regrole
+      )
+  ) THEN
+    RAISE EXCEPTION 'Public sequence defaults must be revoked from PUBLIC and all Supabase API roles';
+  END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_class
