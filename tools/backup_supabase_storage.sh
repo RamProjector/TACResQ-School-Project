@@ -81,9 +81,9 @@ aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp "$encrypted" "$remote_uri" --only-sh
 remote_bytes="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'ContentLength' --output text)"
 [[ "$remote_bytes" == "$cipher_bytes" ]] || fail "Remote object size does not match the encrypted Storage backup."
 remote_sha256_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.sha256' --output text)"
-remote_project_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.\"project-ref\"' --output text)"
+remote_project_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata."project-ref"' --output text)"
 remote_bucket_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.bucket' --output text)"
-remote_format_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata.\"backup-format\"' --output text)"
+remote_format_metadata="$(aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-object --bucket "$S3_BUCKET" --key "$object_key" --query 'Metadata."backup-format"' --output text)"
 [[ "$remote_sha256_metadata" == "$cipher_sha256" && "$remote_project_metadata" == "$EXPECTED_PROJECT_REF" \
   && "$remote_bucket_metadata" == "$EXPECTED_BUCKET" && "$remote_format_metadata" == "tacresq-storage-logical-v1" ]] \
   || fail "Remote Storage backup object metadata does not match the uploaded backup."
