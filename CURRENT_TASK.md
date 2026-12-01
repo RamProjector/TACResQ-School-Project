@@ -1,3 +1,13 @@
+## 2026-12-01 — Extend PostgreSQL backup runner failure-path coverage
+
+- Expanded the isolated database-backup harness with remote metadata corruption detection and Docker-daemon-unavailable preflight coverage. Added malformed source-commit metadata to the pre-dump rejection cases.
+- The first CI run executed the existing database archive tests successfully, then caught a brittle static contract that expected a long docstring sentence without accounting for its line wrap. Corrected the contract to assert stable phrases rather than a wrapped full sentence.
+- The new behavioral harness had not yet run in that failed workflow because Source checks stopped at the earlier static-contract failure. A fresh exact-head CI run is required to validate it.
+- Commits: extended harness `347e0fed451877ee51d90c0c3913fabc7416cc70`; Docker fake newline correction `7680d8560312fd1cf63434225589041b40003668`; contract expansion `c290b5d31660b03b4fe1414a86ed7e83162a3e85`; static assertion correction `302bd83d23c75015c26ed4a7585fa1178e67288b`.
+- No production database connection, SQL export, encryption, S3 upload, or configuration change occurred.
+
+---
+
 ## 2026-12-01 — Add behavioral integration coverage for encrypted PostgreSQL backups
 
 - Added `tools/test_backup_supabase_postgres_runner.py`, a subprocess harness that invokes the real database backup runner with isolated synthetic Supabase CLI, Docker, age, and S3-compatible executables.
