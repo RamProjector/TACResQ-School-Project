@@ -683,3 +683,20 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The previous page's final event remains the cross-page ordering boundary. This prevents a new event or a changing source total from silently shifting offset pages and presenting a misleadingly complete alert history.
 - Added a source-contract regression for exact page length, cursor continuity, and stable totals. Commits: `35a6348b`, `f68aa8a2`.
 - No database schema, production data, or emergency workflow changed. Exact-head CI remains required.
+
+
+## Section 162 — Restore end-to-end device-verifier trace correlation and Play Integrity adapters
+
+- Root cause: Android already sends W3C `traceparent`, and the database trigger already derives `trace_id` from transaction-local `request.headers`, but the Edge Function used a direct PostgreSQL connection without setting that request context. Verifier events therefore had a session ID but no trace ID.
+- The Edge Function now validates the W3C version-00 header shape and non-zero trace/span identifiers, then sets `request.headers` transaction-locally in the same transaction as event writes. Registration completion, failed-proof accounting, and Play Integrity completion now persist the trace ID through the existing trigger. Trace context is attribution metadata only and is never used for authentication or authorization.
+- Implemented the missing `issueIntegrityChallenge`, `getIntegrityChallenge`, and `completeIntegrityCheck` database adapters. The local integration test now exercises the real Edge Function challenge-issuance action and checks trace IDs on successful registration and failed-proof events.
+- Exact-head validation on `6f66ddf3`: source checks, Admin browser checks, local Supabase migration replay, live local Edge Function/Auth/PostgreSQL integration, PostgreSQL 16 and 17 migration replay, RPC grants, Laravel/dashboard integration, Render smoke, CodeQL, automated review, and Android debug/release builds all passed.
+- Android APK artifacts were uploaded by CI. Release-signature verification was skipped because release signing is not configured in the CI environment.
+- No hosted Supabase migration, Edge Function deployment, Render configuration, or production data change was performed.
+
+## Section 163 — Attribute Admin device-security events to the verified actor session
+
+- Root cause: the Admin device-revocation RPC appended a `device_security_events` row without `auth_session_id`, so the UI's session-activity correlation action had no actor-session reference.
+- The session-correlation migration now validates the PostgREST JWT `sub` and `session_id` claims against a live `auth.sessions` row and stamps that session on device-security inserts only when the trusted writer did not supply one. Explicit session IDs from the native device verifier remain unchanged.
+- The local integration test asserts that an Admin device-revocation event carries the actual administrator session ID. A source-contract assertion also rejects duplicated SQL after the migration's single terminal `COMMIT`.
+- The trigger provides attribution for investigation only; it does not grant access or alter authorization decisions.

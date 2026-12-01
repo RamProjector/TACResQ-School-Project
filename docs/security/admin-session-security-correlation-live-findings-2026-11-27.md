@@ -174,3 +174,16 @@ A read-only SQL count against the hosted PostgreSQL project reconfirmed that the
 | `public.app_action_audit_logs` | 0 |
 
 This is consistent with the distinction above: two Auth audit events were visible in the hosted log stream during its latest 24-hour window, while the corresponding database audit table and the other Admin event ledgers had zero rows at query time. The log-stream observations are transient provider telemetry, not a backfilled or queryable application audit history. The Admin investigation page must continue to disclose the missing coverage rather than present an empty database result as a healthy alert state.
+
+
+## Follow-up implementation — 2026-12-02
+
+The source-level correlation gaps identified in this investigation have now been addressed on PR #370:
+
+1. **Native verifier trace propagation.** Android's W3C trace interceptor was already sending `traceparent`, but the device-verifier Edge Function wrote through a direct PostgreSQL connection and did not populate the transaction-local `request.headers` context used by `private.tacresq_current_trace_id()`. The Edge Function now validates the incoming version-00 traceparent and sets that context inside the same transaction as successful registration, failed-proof, and Play Integrity event writes. The existing database trigger then stamps `device_security_events.trace_id`.
+2. **Admin actor-session attribution.** The Admin device-revocation RPC created device-security events without `auth_session_id`. The session-correlation migration now derives the actor session from verified PostgREST JWT claims, confirms the subject/session pair against a live `auth.sessions` row, and fills only a missing event session ID. Device-verifier events that already supply their verified session ID are preserved.
+3. **Play Integrity runtime wiring.** The Edge Function referenced issue/get/complete integrity database adapters that were not defined. All three parameterized adapters are now implemented; the local integration exercises the real issue-challenge action.
+
+Exact-head CI at `6f66ddf3` passed source and browser checks, clean local Supabase migration replay, local Edge Function/Auth/PostgreSQL integration (including trace and actor-session assertions), PostgreSQL 16/17 migration replay, RPC grant checks, Laravel/dashboard integration, Render smoke, CodeQL, automated review, and Android debug/release build validation. APK artifacts were uploaded. Release signing verification was skipped because no CI signing configuration is available.
+
+These are repository changes only. The hosted Supabase migration and Edge Function have not been deployed, and no production configuration or data was changed. Until an approved hosted rollout and physical-device acceptance are completed, live production alert coverage remains unverified.
