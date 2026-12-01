@@ -1,3 +1,12 @@
+## 2026-12-01 — Fix generated provider executable shebangs in PostgreSQL runner harness
+
+- The first behavioral CI execution exposed a fixture-construction defect: the three generated fake provider scripts had two backslashes before the first newline in their triple-quoted source, leaving a blank first line before `#!/usr/bin/env python3`. Direct execution therefore failed with `Exec format error`; the runner's intentionally suppressed version-command stderr surfaced only as an unexpected CLI version.
+- Added a direct fake-Supabase CLI version smoke test and corrected all three generated fake executable prefixes so their shebang is byte zero. The Supabase stub's embedded newline/SQL literals remain escaped for the generated script.
+- The previous run's other 14 failures were cascading from that one fixture defect; the offline manifest and archive verifier tests and static backup contract passed. The corrected exact-head workflow is required before considering the integration harness validated.
+- Commits: direct CLI smoke test `c133f367f5b6575e4162c95a67e1a76f842f024b`; contract marker `6288180d45e08ed371dc812fa1667d0a56b7dc82`; shebang fix `11101e28e5155f1faa2ff33b88005a84f7dc3ec9`.
+- No live database, encryption, S3 destination, or production data was accessed.
+
+---
 ## 2026-12-01 — Expand PostgreSQL backup negative-path and archive tests
 
 - Added database-backup harness cases for Docker daemon failure before any dump, invalid source commit before dump, and remote object metadata corruption. Standardized the role-dump failure message so every dump stage uses the same explicit diagnostic-redaction wording.
