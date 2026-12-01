@@ -17,6 +17,10 @@ The runner pins Supabase CLI 3.3.0 and explicitly targets project `kttguamhznofl
 
 The workflow does not create credentials or destination buckets, configure lifecycle retention, test private-key recovery, or prove a restore. Its successful run is evidence of a verified encrypted off-site copy of the bucket bytes only. Keep the workflow disabled until all required repository secrets and variables have been independently provisioned and reviewed.
 
+### Runner regression coverage
+
+The required TACResQ CI source-check job also runs `tools/test_backup_supabase_storage_runner.py`. It launches the real shell runner with isolated fake `supabase`, `age`, and `aws` executables and a temporary local object-store directory. The harness exercises a successful upload/metadata/size/hash round trip, a Supabase download failure with secret-bearing diagnostic output, remote-download tampering, and an unexpected CLI version. It verifies temporary workspace cleanup and that secret-bearing diagnostics are not echoed. The fake `age` executable copies bytes and is **not cryptography**; this harness proves orchestration and failure handling only. It does not prove provider credentials, real age encryption, S3 compatibility, remote permissions, retention, alerting, or a production restore.
+
 ## 1. Download a point-in-time object copy
 
 Use a trusted operator workstation or a protected runner. Authenticate with the Supabase CLI using an appropriately scoped operator account, confirm the linked project is TACResQ, and download the bucket to a new empty local directory:
