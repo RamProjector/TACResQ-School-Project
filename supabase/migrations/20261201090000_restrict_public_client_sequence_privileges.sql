@@ -6,12 +6,23 @@ BEGIN;
 -- needs USAGE/SELECT for incident_chat_download_events_id_seq, while no client
 -- role should be able to call nextval/currval/setval directly.
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public
-  FROM PUBLIC, anon, authenticated;
+  FROM PUBLIC, anon, authenticated, service_role;
+
+-- Only these narrowly scoped server-side writers use public identity sequences
+-- directly. RPC/trigger-owned sequences remain inaccessible to service_role.
+GRANT USAGE, SELECT ON SEQUENCE
+  public.api_operation_logs_id_seq,
+  public.incidents_id_seq,
+  public.location_logs_id_seq,
+  public.device_security_events_id_seq,
+  public.device_integrity_checks_id_seq,
+  public.incident_chat_download_events_id_seq
+TO service_role;
 
 -- Prevent the postgres migration owner from reintroducing client sequence grants
 -- when future application sequences are created in public.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
+  REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated, service_role;
 
 -- Reinstall the suspended-account write guard after later telemetry migrations
 -- add public tables. The shared trigger permits trusted no-user-JWT server jobs
