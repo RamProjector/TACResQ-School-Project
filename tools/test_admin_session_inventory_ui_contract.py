@@ -56,6 +56,7 @@ for marker in (
     "it does not revoke sessions",
     "onFindSessionActivity: (sessionId: string) => void",
     "onClick={() => onFindSessionActivity(session.session_id)}",
+    "aria-label=\"Find activity for this session\"",
     "Find activity",
     "Use Find activity to open the Audit history filtered to this session",
     "Previous",
@@ -84,6 +85,9 @@ for forbidden in (
     "refresh_token",
     "user_agent",
     "session.ip",
+    "navigator.clipboard",
+    "Copy full Auth session ID",
+    "Copy ID",
 ):
     assert forbidden not in component, f"Session inventory must remain read-only/minimized: {forbidden}"
 
