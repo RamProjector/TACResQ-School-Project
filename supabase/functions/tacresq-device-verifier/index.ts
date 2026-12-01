@@ -447,6 +447,7 @@ Deno.serve(async (request: Request) => {
         auth.authUserId,
         auth.authSessionId,
         context.challenge_id,
+        traceparent,
       );
       return attempts >= 3
         ? json({ error: "Too many invalid proofs. Request a new device challenge." }, 429)
@@ -465,6 +466,7 @@ Deno.serve(async (request: Request) => {
           auth.authUserId,
           auth.authSessionId,
           context.challenge_id,
+          traceparent,
         );
         if (attempts >= 3) {
           return json({ error: "Too many invalid proofs. Request a new device challenge." }, 429);
