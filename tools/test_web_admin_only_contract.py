@@ -364,7 +364,7 @@ assert 'roleChangeInFlight.current = true;' in admin_console
 assert 'roleChangeInFlight.current = false;' in admin_console
 assert 'setRoleToast({ type: "error", message: "Enter an audit reason between 10 and 500 characters." })' in admin_console
 assert 'setRoleToast({ type: "success", message: changed.name +' in admin_console
-assert 'setRoleToast({ type: "error", message: cause instanceof Error ? cause.message' in admin_console
+assert 'setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." })' in admin_console
 assert 'className="admin-modal__error"' not in admin_console
 assert 'aria-describedby="admin-role-dialog-description admin-role-dialog-guidance"' in admin_console
 assert 'id="admin-role-dialog-description"' in admin_console
