@@ -726,7 +726,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(revoke_dialog.get_by_role("button", name="Close")).to_be_focused()
     confirm_revoke.click()
     expect(device_panel.get_by_text(
-        "Device registration revoked and associated registry bindings marked revoked. Existing Supabase Auth sessions were not terminated."
+        "Device registration revoked and 1 associated registry binding(s) marked revoked. Existing Supabase Auth sessions were not terminated."
     )).to_be_visible(timeout=10000)
     expect(device_panel.locator(".admin-device-security__state")).to_have_text("revoked")
     completed.append("Admin device revocation requires a reason, confirms the protected RPC result, and refreshes trust state")
