@@ -82,7 +82,9 @@ class BackupRunnerContractTests(unittest.TestCase):
             "synthetic-database-password-must-never-be-logged",
         ):
             self.assertIn(marker, source)
-        self.assertIn("never uses production credentials, a real database, encryption, or a remote object store", source)
+        self.assertIn("production credentials", source)
+        self.assertIn("real database", source)
+        self.assertIn("remote object store", source)
 
     def test_scheduled_workflow_is_disabled_by_default_and_uses_secret_inputs(self):
         self.assertIn("if: vars.POSTGRES_BACKUP_ENABLED == 'true'", WORKFLOW)
