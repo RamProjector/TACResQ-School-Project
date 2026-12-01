@@ -668,3 +668,18 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Android JVM tests, Lint, instrumentation-test compilation, debug/release APK builds, clean PostgreSQL and local Supabase migration replays, Laravel/dashboard integration, Android/Web CodeQL, RPC grants, QA, Frontend Review, profile verification, and Render live smoke passed.
 - Instrumentation was compiled but not run on a device/emulator; release signature verification was skipped without signing credentials. Fake age is not cryptography. No production backup or restore was performed.
 - PR #370 remains open and unmerged pending independent human review and hosted/device/recovery gates.
+
+
+## Section 160 — Remove wildcard CORS from the native-only attachment download endpoint
+
+- Confirmed the only client call site for `tacresq-incident-chat-download` is the native Android Retrofit POST path; no browser/Admin portal caller was found.
+- Removed the wildcard `Access-Control-Allow-Origin: *` preflight response. The function now rejects `OPTIONS` with 405 and continues to accept its authenticated native POST path. This avoids advertising cross-origin browser access for an endpoint with no supported browser consumer; native Android networking does not enforce browser CORS.
+- Added a source-contract regression asserting the wildcard header is absent and preflight is rejected. Commits: `222aee6b`, `9c348961`.
+- No Edge Function deployment or production configuration change was made. Exact-head CI remains required.
+
+## Section 161 — Fail closed on global device-security event page drift
+
+- The global Admin device-security event feed now validates the exact expected page length against the reported total, requires the preceding offset page to be the expected cursor, and rejects a changed total count between pages.
+- The previous page's final event remains the cross-page ordering boundary. This prevents a new event or a changing source total from silently shifting offset pages and presenting a misleadingly complete alert history.
+- Added a source-contract regression for exact page length, cursor continuity, and stable totals. Commits: `35a6348b`, `f68aa8a2`.
+- No database schema, production data, or emergency workflow changed. Exact-head CI remains required.
