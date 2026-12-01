@@ -659,3 +659,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Added runner integration cases for Docker daemon failure before database export, malformed source commit metadata before dump, and remote S3 metadata mismatch. All dump stages now return consistent redaction guidance without echoing Supabase CLI output.
 - Expanded the offline PostgreSQL archive verifier suite to reject hard links, FIFOs, device members, and zero-byte SQL components, confirming failed verification leaves no extracted files.
 - These are synthetic regression tests; fake age is not encryption and the tests do not connect to production. Exact-head CI remains required before the coverage is considered validated.
+
+## Section 159 — PostgreSQL backup harness executable fixture correction
+
+- The first PostgreSQL backup behavioral run revealed that generated fake provider scripts had a blank line before their shebang, causing `Exec format error`; all subsequent runner failures were cascades from the CLI version check.
+- Added a direct synthetic CLI version smoke test and corrected the generated Supabase, age, and AWS fake executable prefixes so the shebang begins at byte zero. Offline archive/manifest tests and the static runner contract had already passed.
+- The corrected exact-head CI run must validate the fixture before the new behavioral coverage is marked complete. No production database or backup destination was used.
