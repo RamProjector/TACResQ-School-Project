@@ -1,3 +1,14 @@
+## 2026-12-01 — Exercise the encrypted Storage backup runner with isolated provider fakes
+
+- Added `tools/test_backup_supabase_storage_runner.py`, a subprocess integration harness that runs the real backup shell runner against isolated fake Supabase CLI, age, and AWS-compatible executables plus a temporary local object-store directory.
+- The harness covers successful Storage copy/manifest/encryption-command/upload/metadata/size/hash orchestration, secret-bearing Supabase CLI failure redaction and no partial upload, tampered remote download detection, unexpected CLI version rejection, and private temporary workspace cleanup.
+- Wired the behavioral harness into the required Source checks job and strengthened the existing static runner contract to require the integration test in CI.
+- Documented the boundary: the fake age executable copies bytes and is not cryptography; the harness validates orchestration and failure handling only. It does not prove real provider credentials, cryptographic encryption, S3 compatibility, retention, alerting, or restore.
+- Commits: harness `9171cb9476a1ba2c4f72e4a26008fa8a77aeba59`; CI `6c2772fcb39c291f3e43f01dad509147c90761ae`; static CI requirement `392b5c6ffc0125d04ce3b495bc25603cdb4f9f26`; fake provider fixture corrections `b3f7693409c599c36ac9bc73d8578cc3cb12f19a`; procedure `ff3467cea71473113455ea423af1fd351ad24389`.
+- Exact-head CI is required before calling the harness validated. No production Supabase, Storage, Render, encryption, or off-site destination was accessed or changed.
+
+---
+
 ## 2026-12-01 — Add safe offline Supabase Storage archive verification
 
 - Added `tools/verify_storage_backup_archive.py` to complement the encrypted Storage backup runner. It accepts only the TACResQ attachment bucket, a decrypted archive, a new/empty private destination, one manifest, and regular object files under `objects/`. It rejects traversal/noncanonical paths, duplicate members, links, special files, unexpected members, insufficient disk space, and manifest/object hash mismatches; it cleans partial extraction on failure.
