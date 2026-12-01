@@ -866,7 +866,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
         raise AssertionError("Recovery evidence CSV must export all rows and neutralize spreadsheet formulas.")
     if recovery_csv.count("\r\n") != 2:
         raise AssertionError("Recovery evidence CSV must contain exactly one header and two complete rows.")
-    page.get_by_label("System").select_option("other")
+    page.locator(".admin-recovery-evidence__list-heading").get_by_label("System").select_option("other")
     expect(page.get_by_text("No operator-attested recovery evidence has been recorded for this filter.")).to_be_visible()
     page.get_by_role("button", name="Export recovery evidence CSV").click()
     expect(page.get_by_role("alert")).to_contain_text("No partial CSV was created")
