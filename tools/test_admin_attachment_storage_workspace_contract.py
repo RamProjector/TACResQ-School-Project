@@ -89,6 +89,7 @@ for marker in (
     'rpc("api_admin_list_incident_chat_upload_events"',
     'rpc("api_admin_list_incident_chat_deletion_events"',
     'rpc("api_admin_list_incident_chat_download_events"',
+    "api_admin_list_incident_chat_download_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentDownloadEventsPage }",
     'inventory_semantics !== "live_metadata_aggregate_not_byte_integrity_verified"',
     'telemetry_semantics !== "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity"',
     'telemetry_semantics !== "storage_object_delete_metadata_only_not_download_or_byte_integrity"',
