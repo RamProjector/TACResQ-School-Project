@@ -129,7 +129,21 @@ for marker in (
     "WHEN o.actor_local_user_id IS NOT NULL THEN 'Laravel local account #'",
     "'trace_id', o.trace_id",
     "'trace_id', d.trace_id",
-    "v_query ~ '^[0-9a-f]{32}# to the live Auth session table.
+    "v_query ~ '^[0-9a-f]{32}$'",
+    "e.details ->> 'trace_id' = v_query",
+    "'fcm_delivery_attempts'",
+    "'incident_chat_upload_events'",
+    "FROM public.fcm_delivery_attempts AS d",
+    "FROM public.incident_chat_upload_events AS u",
+    "PERFORM private.tacresq_require_admin_mfa()",
+):
+    assert marker in final_feed_migration, f"Final investigation reader dropped a required source or correlation contract: {marker}"
+assert "request_body" not in final_feed_migration.lower()
+assert "response_body" not in final_feed_migration.lower()
+assert "access_token" not in final_feed_migration.lower()
+assert "refresh_token" not in final_feed_migration.lower()
+
+# Trusted event-table writers stamp signed Auth session claims without an FK
 for marker in (
     "private.tacresq_current_auth_session_id()",
     "private.tacresq_stamp_auth_session_id()",
