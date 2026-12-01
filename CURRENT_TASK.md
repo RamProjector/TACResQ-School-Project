@@ -3774,7 +3774,7 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 ## 2026-12-01 — Add safe offline PostgreSQL archive verification
 
 - Added `tools/verify_database_backup_archive.py` to unpack a previously decrypted DB-only archive into a new/empty private recovery directory. It accepts only the four expected regular files, rejects duplicate/extra/nested/link/device/sparse members, checks available disk space, writes files with owner-only permissions, pins the manifest to the TACResQ project reference, verifies all three component hashes, and removes extracted files on verification failure.
-- Added seven offline regression scenarios covering valid archives, wrong-project manifests, path traversal, duplicate members, symlinks, unsafe destinations, and tampered component hashes. CI now runs this suite without needing age identities, S3 credentials, or a database.
+- Added eight offline regression scenarios covering valid archives, wrong-project manifests, path traversal, duplicate members, symlinks, unsafe destinations, tampered component hashes, and CLI rejection of a non-TACResQ project reference. CI now runs this suite without needing age identities, S3 credentials, or a database.
 - This is an offline archive-integrity preflight only; it does not decrypt, connect to a database, execute SQL, restore Auth/Storage, or constitute an isolated restore drill. No provider backup was run.
 - Commits: tests `0af8056f`; CI `104e0bd6`. The verifier source is included on this PR branch.
 
