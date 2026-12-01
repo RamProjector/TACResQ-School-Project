@@ -1,3 +1,14 @@
+## 2026-12-01 — Normalize audit detail keys before redaction
+
+- Extended Audit History defense-in-depth redaction to normalize camelCase/PascalCase and punctuation before matching sensitive field names. This closes serializer naming variants such as `accessToken`, `refreshToken`, `privateKey`, `deviceToken`, `messageBody`, and `preciseLocation` that a snake_case-only matcher could miss.
+- The renderer still omits values and reports only the count of omitted sensitive fields. It does not log or display the original key names or values.
+- Updated the audit source-contract test to require normalization and the normalized filter call.
+- Commits: UI `ecb9cd87ca9b535442210178175a30583477107d`; contract correction `879620aaeb16ca1917de45c8732a650e25491530` (includes earlier test update `9bd0c029fc0c0afbbf53d5e809dfdceef6ca6025`).
+- Validation on the final head is pending; earlier in-flight workflow runs predate this final update and are not evidence for it.
+- No production records, Supabase configuration, Edge Functions, or Render deployments were changed.
+
+---
+
 ## 2026-12-01 — Redact sensitive fields in Admin investigation details
 
 - Added defense-in-depth filtering to the Audit History detail renderer. Even if an upstream event source accidentally includes credential, OTP, cookie, device-token, message-body, attachment-byte, raw-payload, or precise-location keys in its JSON details, the Admin UI omits those values before rendering.
