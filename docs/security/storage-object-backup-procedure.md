@@ -53,7 +53,26 @@ Before off-site transfer, encrypt both the object archive and manifest with an a
 
 ## 4. Restore drill
 
-Restore into an isolated test bucket/project, never over production. Verify the manifest after download, restore the objects with the documented recursive `supabase storage cp` operation, and compare object counts, sizes, and checksums. Confirm bucket privacy, MIME restrictions, object access policies, and representative attachment retrieval through the application before marking the drill successful.
+Restore into an isolated test bucket/project, never over production. First decrypt the downloaded archive using the offline age identity file; never place the private key in GitHub, shell history, or workflow logs:
+
+```sh
+age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$DECRYPTED_ARCHIVE" "$ENCRYPTED_ARCHIVE"
+python3 tools/verify_storage_backup_archive.py \
+  --archive "$DECRYPTED_ARCHIVE" \
+  --destination "$RECOVERY_DIRECTORY" \
+  --bucket incident-chat-attachments
+```
+
+The verifier rejects path traversal, duplicate entries, symlinks, hardlinks, special files, unexpected archive members, and manifest/object hash mismatches. It unpacks only regular object files under a private recovery directory and verifies the embedded manifest before reporting success.
+
+After confirming the isolated recovery bucket exists with the intended private visibility and restrictions, restore the verified local objects with the pinned CLI and the explicit recovery project reference:
+
+```sh
+supabase storage cp "$RECOVERY_DIRECTORY/objects" ss:///incident-chat-attachments \
+  --recursive --experimental --remote="$RECOVERY_PROJECT_REF"
+```
+
+Then independently enumerate or re-download the restored objects and verify their manifest. Confirm bucket privacy, MIME restrictions, object access policies, and representative attachment retrieval through the application before marking the drill successful. Do not use the production project reference as the recovery target.
 
 ## Current TACResQ baseline
 
@@ -61,7 +80,7 @@ The read-only inventory recorded one private bucket, `incident-chat-attachments`
 
 ## Limitations
 
-- This procedure is operator-run; it is not a scheduled backup service.
+- The repository contains a scheduled backup workflow, but it remains disabled by default until its protected repository configuration and credential boundary are approved. The restore procedure remains operator-run.
 - It does not back up database rows, Auth users, project configuration, or Storage policies.
 - A successful copy/manifest check is not a restore drill.
 - Do not store object bytes, signed URLs, access tokens, service-role keys, or database passwords in Git.
