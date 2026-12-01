@@ -1,3 +1,14 @@
+## 2026-12-01 — Redact sensitive fields in Admin investigation details
+
+- Added defense-in-depth filtering to the Audit History detail renderer. Even if an upstream event source accidentally includes credential, OTP, cookie, device-token, message-body, attachment-byte, raw-payload, or precise-location keys in its JSON details, the Admin UI omits those values before rendering.
+- The renderer reports only the number of omitted sensitive fields; it does not echo their names or values. Existing depth, item-count, and text-length bounds remain in place.
+- Added source-contract assertions for the sensitive-key denylist and safe-entry filtering.
+- Commits: UI `14d4af25a54c0db0cebc3ec9d7cd343bf2c886c7`; regression contract `8719115742ccc8402ae7b122b1016d981fcfe196`.
+- Exact-head workflows have been triggered; their results are pending. No test pass is claimed for this latest change.
+- No production data, audit records, Supabase configuration, or deployments were changed.
+
+---
+
 ## 2026-12-01 — Serialize recovery evidence writes with full-history export
 
 - The recovery evidence CSV export reads up to 2,000 rows across multiple protected pages and intentionally aborts if the reported total changes. The Add Evidence form could previously be submitted while that export was in flight, creating an avoidable concurrent append that would invalidate the export.
