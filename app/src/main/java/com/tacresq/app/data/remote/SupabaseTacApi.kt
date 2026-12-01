@@ -17,6 +17,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import retrofit2.Response
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
@@ -287,7 +288,19 @@ class SupabaseTacApi private constructor(
         require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\\.(jpg|png|webp)$"))) {
             "Image attachment path is invalid."
         }
-        return storage.download("incident-chat-attachments", path).use { it.bytes() }
+        val result = storage.downloadAuthorized(DownloadIncidentChatAttachmentRequest(path))
+        if (!result.isSuccessful) {
+            result.errorBody()?.close()
+            throw IOException("Image attachment could not be downloaded.")
+        }
+        val responseBody = result.body()
+            ?: throw IOException("Image attachment response was empty.")
+        val bytes = responseBody.use { it.bytes() }
+        val expectedDigest = result.headers()["X-TACResQ-Content-SHA256"]
+        if (!hasMatchingAttachmentSha256(bytes, expectedDigest)) {
+            throw IOException("Image attachment integrity verification failed.")
+        }
+        return bytes
     }
 
     companion object {
@@ -527,6 +540,12 @@ private interface SupabaseRpcWire {
 }
 
 private interface SupabaseStorageWire {
+    @POST("functions/v1/tacresq-incident-chat-download")
+    @Streaming
+    suspend fun downloadAuthorized(
+        @Body body: DownloadIncidentChatAttachmentRequest,
+    ): Response<ResponseBody>
+
     @POST("storage/v1/object/{bucket}/{path}")
     @Headers("x-upsert: false")
     suspend fun upload(
@@ -544,6 +563,7 @@ private interface SupabaseStorageWire {
     ): ResponseBody
 }
 
+private data class DownloadIncidentChatAttachmentRequest(val path: String)
 private data class SupabaseSession(@SerializedName("access_token") val accessToken: String?)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
 private class EmptyRpcBody
