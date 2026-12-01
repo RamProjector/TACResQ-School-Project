@@ -88,6 +88,8 @@ for forbidden in (
     "navigator.clipboard",
     "Copy full Auth session ID",
     "Copy ID",
+    "title={session.session_id}",
+    "aria-label={`Find activity for Auth session ${session.session_id}`}",
 ):
     assert forbidden not in component, f"Session inventory must remain read-only/minimized: {forbidden}"
 
