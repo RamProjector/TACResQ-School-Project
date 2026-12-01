@@ -81,4 +81,82 @@ GRANT EXECUTE ON FUNCTION public.device_security_admin_list_events(uuid, integer
 COMMENT ON FUNCTION public.device_security_admin_list_events(uuid, integer, integer) IS
   'AAL2/TOTP and bound-device protected Admin reader. Returns minimized metadata, validated W3C trace ID, and historical signed Auth session ID for cross-feed investigation; neither correlation key is authorization.';
 
+-- Admin-created device events (for example, device revocation) are written
+-- through SECURITY DEFINER RPCs and historically omitted auth_session_id.
+-- Stamp the verified PostgREST Auth session when the writer did not already
+-- supply one. The Edge verifier's direct-Postgres path passes its verified
+-- session explicitly and is preserved by COALESCE.
+CREATE OR REPLACE FUNCTION private.tacresq_current_auth_session_id()
+RETURNS uuid
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_claims jsonb;
+  v_user_id text;
+  v_session_id text;
+  v_user_uuid uuid;
+  v_session_uuid uuid;
+BEGIN
+  v_claims := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
+  v_user_id := v_claims ->> 'sub';
+  v_session_id := v_claims ->> 'session_id';
+  IF v_user_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+     OR v_session_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} THEN
+    RETURN NULL;
+  END IF;
+  v_user_uuid := v_user_id::uuid;
+  v_session_uuid := v_session_id::uuid;
+  IF v_user_uuid = '00000000-0000-0000-0000-000000000000'::uuid
+     OR v_session_uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN
+    RETURN NULL;
+  END IF;
+  PERFORM 1
+    FROM auth.sessions AS s
+   WHERE s.id = v_session_uuid
+     AND s.user_id = v_user_uuid
+     AND (s.not_after IS NULL OR s.not_after > clock_timestamp());
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  RETURN v_session_uuid;
+EXCEPTION WHEN OTHERS THEN
+  -- Missing/malformed request context is not allowed to break event writes.
+  RETURN NULL;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.tacresq_stamp_device_security_session_id()
+RETURNS trigger
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+BEGIN
+  IF NEW.auth_session_id IS NULL THEN
+    NEW.auth_session_id := private.tacresq_current_auth_session_id();
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.tacresq_current_auth_session_id()
+  FROM PUBLIC, anon, authenticated, service_role, tacresq_device_verifier;
+REVOKE ALL ON FUNCTION private.tacresq_stamp_device_security_session_id()
+  FROM PUBLIC, anon, authenticated, service_role, tacresq_device_verifier;
+
+DROP TRIGGER IF EXISTS tacresq_stamp_device_security_session_id
+  ON public.device_security_events;
+CREATE TRIGGER tacresq_stamp_device_security_session_id
+  BEFORE INSERT ON public.device_security_events
+  FOR EACH ROW EXECUTE FUNCTION private.tacresq_stamp_device_security_session_id();
+
+COMMENT ON FUNCTION private.tacresq_current_auth_session_id() IS
+  'Returns only a live session_id from the verified PostgREST JWT claims after matching it to the provider-owned Auth session row; malformed or absent context returns NULL.';
+COMMENT ON FUNCTION private.tacresq_stamp_device_security_session_id() IS
+  'Stamps the verified actor Auth session on device-security events when the trusted writer has not already supplied it; historical attribution only, never authorization.';
+
 COMMIT;
