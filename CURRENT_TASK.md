@@ -1,3 +1,13 @@
+## 2026-12-01 — Expand PostgreSQL backup negative-path and archive tests
+
+- Added database-backup harness cases for Docker daemon failure before any dump, invalid source commit before dump, and remote object metadata corruption. Standardized the role-dump failure message so every dump stage uses the same explicit diagnostic-redaction wording.
+- Expanded offline PostgreSQL archive-verifier coverage for hard links, FIFOs, device members, and zero-byte dump components; each malformed archive must leave the recovery directory empty.
+- The first run's static-contract failure was fixed before the expanded harness was executed. A later exact-head CI run is now queued for the expanded changes; no passing result is claimed yet.
+- Commits: runner redaction `ba52a912bd4567fd7c4471e9dca84e7b4ab07ff3`; expanded archive tests `6caf2f1a4ed10460bcf54fb5f42e2bdc1c7f5769`; harness additions and static assertions are recorded in the preceding entries.
+- No live database connection, dump, encryption, remote upload, or production restore occurred.
+
+---
+
 ## 2026-12-01 — Extend PostgreSQL backup runner failure-path coverage
 
 - Expanded the isolated database-backup harness with remote metadata corruption detection and Docker-daemon-unavailable preflight coverage. Added malformed source-commit metadata to the pre-dump rejection cases.
