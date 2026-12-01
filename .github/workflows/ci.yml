@@ -411,6 +411,8 @@ jobs:
 
       - name: Check incident chat image attachment security and UI contract
         run: python3 tools/test_incident_chat_attachments_contract.py
+      - name: Check trusted incident chat download integrity contract
+        run: python3 tools/test_incident_chat_download_integrity_contract.py
 
       - name: Check mutually exclusive pending chat retries
         run: python3 tools/test_chat_retry_mutual_exclusion_contract.py
