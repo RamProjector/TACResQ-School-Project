@@ -166,7 +166,6 @@ PENDING = {
     "20261201050000_reconcile_suspended_account_write_guards.sql",
     "20261201060000_admin_device_security_session_correlation.sql",
     "20261201090000_restrict_public_client_sequence_privileges.sql",
-    "20261201090000_restrict_public_client_sequence_privileges.sql",
 }
 # These two source files use new local timestamps, while the connected
 # project's migration ledger records the same logical migration names under
@@ -229,6 +228,7 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261201030000_admin_directory_email_masking.sql",
     "20261201050000_reconcile_suspended_account_write_guards.sql",
     "20261201060000_admin_device_security_session_correlation.sql",
+    "20261201090000_restrict_public_client_sequence_privileges.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
