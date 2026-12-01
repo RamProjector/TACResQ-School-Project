@@ -53,6 +53,7 @@ class StorageBackupRunnerContractTests(unittest.TestCase):
             self.assertIn(name, SCRIPT)
         self.assertIn('>"$LOG_DIR/storage-copy.log" 2>&1', SCRIPT)
         self.assertNotIn("set -x", SCRIPT)
+        self.assertNotIn('\\${', SCRIPT)
         self.assertNotIn("echo $SUPABASE_ACCESS_TOKEN", SCRIPT)
 
     def test_workflow_is_disabled_until_explicit_repository_configuration(self):
@@ -68,10 +69,12 @@ class StorageBackupRunnerContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, WORKFLOW)
         self.assertIn("workflow_dispatch:", WORKFLOW)
+        self.assertNotIn('\\${{', WORKFLOW)
+        self.assertIn("${{ secrets.SUPABASE_ACCESS_TOKEN }}", WORKFLOW)
         self.assertIn('cron: "30 18 * * *"', WORKFLOW)
 
     def test_procedure_explains_storage_and_recovery_boundaries(self):
-        self.assertIn("does not change Supabase or copy data to a remote destination", PROCEDURE)
+        self.assertIn("disabled-by-default scheduled off-site backup runner", PROCEDURE)
         self.assertIn("Auth, bucket policies, and database metadata", SCRIPT)
         self.assertIn("isolated test bucket/project", PROCEDURE)
         self.assertNotIn("storage rm", SCRIPT)
