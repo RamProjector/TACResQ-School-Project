@@ -73,14 +73,14 @@ export default function AdminAttachmentInventory() {
     setUploadLoading(true);
     setUploadError(null);
     try {
-      const result = await getAdminIncidentChatUploadEventsPage(10, pageIndex * 10);
+      let result = await getAdminIncidentChatUploadEventsPage(10, pageIndex * 10);
       if (requestId !== uploadRequestRef.current) return;
       if (pageIndex > 0 && result.events.length === 0 && pageIndex * 10 >= result.total_count) {
         const lastPage = Math.max(0, Math.ceil(result.total_count / 10) - 1);
         setUploadPageIndex(lastPage);
         if (lastPage !== pageIndex) {
-          void loadUploadPage(lastPage);
-          return;
+          result = await getAdminIncidentChatUploadEventsPage(10, lastPage * 10);
+          if (requestId !== uploadRequestRef.current) return;
         }
       }
       setUploadEvents(result.events);
@@ -102,14 +102,14 @@ export default function AdminAttachmentInventory() {
     setDeletionLoading(true);
     setDeletionError(null);
     try {
-      const result = await getAdminIncidentChatDeletionEventsPage(10, pageIndex * 10);
+      let result = await getAdminIncidentChatDeletionEventsPage(10, pageIndex * 10);
       if (requestId !== deletionRequestRef.current) return;
       if (pageIndex > 0 && result.events.length === 0 && pageIndex * 10 >= result.total_count) {
         const lastPage = Math.max(0, Math.ceil(result.total_count / 10) - 1);
         setDeletionPageIndex(lastPage);
         if (lastPage !== pageIndex) {
-          void loadDeletionPage(lastPage);
-          return;
+          result = await getAdminIncidentChatDeletionEventsPage(10, lastPage * 10);
+          if (requestId !== deletionRequestRef.current) return;
         }
       }
       setDeletionEvents(result.events);
@@ -131,14 +131,14 @@ export default function AdminAttachmentInventory() {
     setDownloadLoading(true);
     setDownloadError(null);
     try {
-      const result = await getAdminIncidentChatDownloadEventsPage(10, pageIndex * 10);
+      let result = await getAdminIncidentChatDownloadEventsPage(10, pageIndex * 10);
       if (requestId !== downloadRequestRef.current) return;
       if (pageIndex > 0 && result.events.length === 0 && pageIndex * 10 >= result.total_count) {
         const lastPage = Math.max(0, Math.ceil(result.total_count / 10) - 1);
         setDownloadPageIndex(lastPage);
         if (lastPage !== pageIndex) {
-          void loadDownloadPage(lastPage);
-          return;
+          result = await getAdminIncidentChatDownloadEventsPage(10, lastPage * 10);
+          if (requestId !== downloadRequestRef.current) return;
         }
       }
       setDownloadEvents(result.events);
