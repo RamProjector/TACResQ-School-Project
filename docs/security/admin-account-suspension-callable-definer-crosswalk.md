@@ -411,6 +411,6 @@ The public device self-service and Admin event-history entry points are intentio
 - device_security_revoke_all_my_devices(text)
 - device_security_admin_list_events(uuid, integer, integer)
 
-These five functions increase the complete callable SECURITY DEFINER signature inventory from 27 to 33. The established 38/27/11 application API baseline remains unchanged because its count is specifically restricted to public functions prefixed api_; the five device_security_ entry points are tracked separately in the explicit expected-signature inventory.
+These five functions increase the complete callable SECURITY DEFINER signature inventory from 27 to 32. The established 38/27/11 application API baseline remains unchanged because its count is specifically restricted to public functions prefixed api_; the five device_security_ entry points are tracked separately in the explicit expected-signature inventory.
 
 The private.tacresq_require_bound_device_session() checkpoint is not client-executable. It is tracked in the internal private implementation inventory and is called by the shared private.tacresq_require_admin_mfa() helper. This means existing Admin RPCs already using the shared MFA guard also reject a revoked, expired, or stale device-bound Admin session. The helper returns without a device restriction for legacy sessions with no device binding while device enrollment remains disabled.
