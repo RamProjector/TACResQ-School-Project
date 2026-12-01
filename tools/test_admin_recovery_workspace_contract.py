@@ -14,7 +14,7 @@ assert 'id="admin-recovery-title"' in source
 
 # The page must distinguish documented procedures from live evidence.
 for marker in (
-    "No live recovery evidence connected",
+    "The evidence register records administrator attestations but does not verify provider artifacts, backup freshness, checksum bytes, or restore outcomes.",
     "Recovery capability is not currently verified.",
     "No backup schedule, off-site copy, backup freshness record, or completed restore drill",
     "PostgreSQL data &amp; schema",
