@@ -84,10 +84,10 @@ async function createAdditionalSession(user) {
   assert.notEqual(claims.session_id, user.sessionId);
   return { ...user, token: signedIn.data.access_token, sessionId: claims.session_id, refreshToken: signedIn.data.refresh_token };
 }
-async function invoke(user, body) {
+async function invoke(user, body, extraHeaders = {}) {
   return request(endpoint, {
     method: "POST",
-    headers: { ...authHeaders, Authorization: `Bearer ${user.token}` },
+    headers: { ...authHeaders, Authorization: `Bearer ${user.token}`, ...extraHeaders },
     body,
   });
 }
@@ -457,17 +457,37 @@ try {
   const wrongPair = await makeKeyPair();
   const wrongKeyProof = await signedRequest(alpha, alphaHashChallenge, wrongPair, alphaPublicKey);
   assert.equal((await invoke(alpha, wrongKeyProof.payload)).status, 400, "signature from a different private key must be rejected");
-  const registered = await invoke(alpha, alphaSigned.payload);
+  const registrationTraceparent = "00-11111111111111111111111111111111-2222222222222222-01";
+  const registered = await invoke(alpha, alphaSigned.payload, { traceparent: registrationTraceparent });
   assert.equal(registered.status, 200, `valid registration proof failed: HTTP ${registered.status}`);
   assert.equal(registered.data.trust_status, "active");
   const alphaDeviceId = registered.data.device_id;
   const alphaDeviceUid = registered.data.device_uid;
+  const registrationTraceId = psql(`
+    SELECT coalesce(trace_id, '')
+      FROM public.device_security_events
+     WHERE device_id = '${alphaDeviceId}'::uuid
+       AND event_type = 'registration_verified'
+     ORDER BY created_at DESC, id DESC
+     LIMIT 1
+  `);
+  assert.equal(registrationTraceId, "11111111111111111111111111111111",
+    "the verifier must stamp the W3C trace ID onto the registration event");
   assert.equal((await invoke(bravo, {
     action: "issue", purpose: "session_proof", deviceId: alphaDeviceId,
   })).status, 400, "a different profile must not issue a challenge for this device");
   assert.equal((await invoke(alphaSecondSession, {
     action: "issue", purpose: "session_proof", deviceId: alphaDeviceId,
   })).status, 200, "a new session for the same profile may request a proof for its registered device");
+  const integrityChallengeResponse = await invoke(alpha, {
+    action: "issue_integrity_challenge",
+    deviceId: alphaDeviceId,
+  });
+  assert.equal(integrityChallengeResponse.status, 200,
+    `Play Integrity challenge adapter failed: HTTP ${integrityChallengeResponse.status}`);
+  assert.equal(integrityChallengeResponse.data?.purpose, "integrity_check");
+  assert.equal(integrityChallengeResponse.data?.device_id, alphaDeviceId);
+  console.log("PASS: Play Integrity challenge action is wired to its protected database adapter");
   console.log("PASS: P-256 registration proof created one active device; foreign profiles cannot claim it");
 
   const replay = await invoke(alpha, alphaSigned.payload);
@@ -487,7 +507,8 @@ try {
   const alphaLockedChallenge = await issue(alphaSecondSession, "registration");
   const lockedProof = await signedRequest(alphaSecondSession, alphaLockedChallenge, alphaPair, alphaPublicKey);
   const invalidProof = { ...lockedProof.payload, signatureDerBase64Url: "AA" };
-  assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 400, "first invalid signature should be counted");
+  const failureTraceparent = "00-33333333333333333333333333333333-4444444444444444-01";
+  assert.equal((await invoke(alphaSecondSession, invalidProof, { traceparent: failureTraceparent })).status, 400, "first invalid signature should be counted");
   assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 400, "second invalid signature should be counted");
   assert.equal((await invoke(alphaSecondSession, invalidProof)).status, 429, "third invalid signature must lock only this challenge");
   assert.equal((await invoke(alphaSecondSession, lockedProof.payload)).status, 400, "a challenge locked after three failures must reject a valid proof");
@@ -511,6 +532,17 @@ try {
   assert.equal(Number(lockedState.failed_attempts), 3, "database must persist exactly three failed attempts");
   assert.equal(lockedState.consumed, true, "third failure must consume the challenge");
   assert.equal(Number(lockedState.rejected_events), 3, "each failed proof must append one correlated event");
+  const failureTraceId = psql(`
+    SELECT coalesce(trace_id, '')
+      FROM public.device_security_events
+     WHERE device_id IS NULL
+       AND event_type = 'proof_rejected'
+       AND details->>'challenge_id' = '${alphaLockedChallenge.challenge_id}'::text
+     ORDER BY created_at ASC, id ASC
+     LIMIT 1
+  `);
+  assert.equal(failureTraceId, "33333333333333333333333333333333",
+    "the verifier must stamp the W3C trace ID onto failed-proof events");
   assert.equal(lockedState.account_active, true, "challenge lockout must not suspend the account");
   console.log("PASS: three invalid signatures consume only the affected challenge and append correlated events without account lockout");
 
