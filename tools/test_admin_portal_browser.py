@@ -849,12 +849,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
     with page.expect_download() as recovery_download:
         page.get_by_role("button", name="Export recovery evidence CSV").click()
     recovery_file = Path(recovery_download.value.path()).read_bytes()
-    if not recovery_file.startswith(b"\\xef\\xbb\\xbf"):
+    if not recovery_file.startswith(b"\xef\xbb\xbf"):
         raise AssertionError("Recovery evidence CSV must include a UTF-8 BOM.")
     recovery_csv = recovery_file.decode("utf-8-sig")
     if "'=1+1" not in recovery_csv or "synthetic-db-backup-002" not in recovery_csv:
         raise AssertionError("Recovery evidence CSV must export all rows and neutralize spreadsheet formulas.")
-    if recovery_csv.count("\\r\\n") != 2:
+    if recovery_csv.count("\r\n") != 2:
         raise AssertionError("Recovery evidence CSV must contain exactly one header and two complete rows.")
     expect(page.get_by_text("Recovery capability is not currently verified.")).to_be_visible()
     page.get_by_role("navigation", name="Data and continuity views").get_by_role("button", name="Attachment safeguards").click()
