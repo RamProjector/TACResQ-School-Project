@@ -2061,6 +2061,18 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
+    FROM pg_catalog.pg_default_acl AS defaults
+    CROSS JOIN LATERAL pg_catalog.aclexplode(defaults.defaclacl) AS expanded
+    WHERE defaults.defaclrole = 'postgres'::regrole::oid
+      AND defaults.defaclnamespace = 'public'::regnamespace
+      AND defaults.defaclobjtype = 'S'
+      AND expanded.grantee IN (0::oid, anon_oid, authenticated_oid)
+  ) THEN
+    RAISE EXCEPTION 'postgres/public sequence defaults must not grant future sequence access to PUBLIC or Supabase client roles';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
     FROM pg_catalog.pg_class AS relation
     JOIN pg_catalog.pg_namespace AS schema_name ON schema_name.oid = relation.relnamespace
     WHERE schema_name.nspname = 'public'
