@@ -209,7 +209,7 @@ assert "grid-template-columns: 1fr;" in inventory_styles
 
 # Event telemetry has its own protected readers and must remain visible even
 # when the separate aggregate inventory query is unavailable.
-inventory_gate = inventory.index('</>)}\n\n      <section className="admin-attachment-live__uploads"')
+inventory_gate = inventory.index('</>\n      )}\n\n      <section className="admin-attachment-live__uploads"')
 upload_section = inventory.index('aria-labelledby="admin-attachment-upload-events-title"')
 assert inventory_gate < upload_section, "attachment telemetry must not be hidden behind aggregate inventory success"
 assert "Trusted upload telemetry could not be loaded." in inventory
