@@ -136,3 +136,18 @@ A fresh read-only query of the connected Supabase migration ledger confirmed:
 Therefore, the branch's session inventory and new correlation projection are **not yet available in the hosted project**. A green local replay is not evidence of hosted deployment. The Admin portal and database migration must be released together after the project's operator authorizes deployment.
 
 No hosted migration, schema-cache reload, Auth setting, session, Render configuration, or production data was changed during this follow-up.
+
+
+## Read-only hosted deployment recheck — 2026-12-01
+
+A fresh read-only check of the connected Supabase project was performed while continuing PR #370. The target is the TACResQ-School-Project project in ap-southeast-1; its control-plane status reports ACTIVE_HEALTHY and PostgreSQL 17.11.0.003.
+
+The hosted migration ledger still ends at version `20261125030354`. It does **not** include the PR's later Admin session/correlation migrations or the recovery-evidence register migration `20261130170000`. The live Edge Functions inventory currently lists only `tacresq-notify` (ACTIVE, version 2); `tacresq-device-verifier` is not deployed.
+
+Consequences:
+- Admin session inventory and cross-source session/trace correlation remain unavailable under the branch's newer database contract until the matching migrations are approved and deployed.
+- The recovery-evidence UI and its append-only RPC contract are branch code only; the hosted database does not yet expose the recovery evidence RPCs.
+- Android device-verifier challenge issuance/proof completion cannot reach the branch verifier through the hosted Edge Functions endpoint because that function is not deployed.
+- An ACTIVE_HEALTHY database status is service availability, not proof of backup freshness, off-site retention, or restore readiness.
+
+No migration was applied, no Edge Function was deployed, and no Auth audit persistence setting, Render service, secret, or production record was changed during this check. This recheck is read-only evidence, not a release approval.
