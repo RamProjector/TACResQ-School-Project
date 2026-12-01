@@ -1,3 +1,13 @@
+## 2026-12-01 — Correct and guard exact attachment byte formatting
+
+- Follow-up inspection caught an escaped-regex typo in the new decimal-string guard: the first implementation matched a literal backslash plus `d`, not decimal digits. That caused valid byte totals to fall back to the raw `bytes` label instead of being formatted.
+- Corrected the matcher to accept decimal integer strings, while retaining `BigInt` parsing and integer-only unit rounding.
+- Extended the existing Admin attachment storage workspace source-contract check (already part of the repository Source checks workflow) to require the digit matcher, `BigInt`, integer rounding, and absence of floating-point `Number(value)` conversion.
+- Commits: `15108e1c0c5512b5b56db75536c898ad1aa983c2` (matcher fix), `9c8a9a29be0c42eb7875239e697eb5422324caae` (contract addition), `6dceef990ef0b384fd8138515954d4eac60db166` (contract assertion correction).
+- The source-contract workflow has been triggered by these commits; no test result is claimed until the exact current head completes CI. No production data, migrations, Edge Functions, or deployment settings were changed.
+
+---
+
 ## 2026-12-01 — Preserve exact precision in Admin attachment byte totals
 
 - Corrected the Admin incident-chat Storage workspace formatter to retain PostgreSQL bigint byte totals as decimal strings and parse them with JavaScript `BigInt`, rather than converting them to floating-point `Number`.
