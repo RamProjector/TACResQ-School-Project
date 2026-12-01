@@ -627,6 +627,9 @@ for required in (
     "FROM PUBLIC, anon, authenticated",
     "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public",
     "REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated",
+    "FROM PUBLIC, anon, authenticated, service_role",
+    "GRANT USAGE, SELECT ON SEQUENCE",
+    "public.incident_chat_download_events_id_seq",
     "CREATE TRIGGER tacresq_active_account_write_guard",
     "private.tacresq_reject_suspended_account_write()",
 ):
