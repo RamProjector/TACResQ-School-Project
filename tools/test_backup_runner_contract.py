@@ -71,6 +71,7 @@ class BackupRunnerContractTests(unittest.TestCase):
         source = harness.read_text(encoding="utf-8")
         for marker in (
             "test_success_exports_all_components_and_verifies_remote_ciphertext",
+            "test_fake_supabase_cli_fixture_reports_the_pinned_version",
             "test_database_dump_failure_redacts_connection_string_and_prevents_upload",
             "test_invalid_connection_and_destination_prefix_fail_before_dump",
             "test_unexpected_cli_version_fails_before_dump",
