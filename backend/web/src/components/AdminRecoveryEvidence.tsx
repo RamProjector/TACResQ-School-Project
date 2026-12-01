@@ -121,7 +121,7 @@ export default function AdminRecoveryEvidence() {
 
 
   async function exportEvidence() {
-    if (exportInFlight.current || loading || saving) return;
+    if (exportInFlight.current || loading || saving || submitInFlight.current) return;
     exportInFlight.current = true;
     setExporting(true);
     setExportError(null);
@@ -196,7 +196,7 @@ export default function AdminRecoveryEvidence() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitInFlight.current || saving) return;
+    if (submitInFlight.current || saving || exportInFlight.current) return;
     const cleanReference = reference.trim();
     const cleanNote = note.trim();
     const cleanHash = sha256.trim().toLowerCase();
@@ -271,7 +271,7 @@ export default function AdminRecoveryEvidence() {
           <h3 id="admin-recovery-evidence-title"><ShieldCheck size={18} /> Record recovery evidence</h3>
           <p>Append-only, administrator-attributed records of backup and restore checks.</p>
         </div>
-        <button type="button" className="admin-refresh" onClick={() => { void refresh(); }} disabled={loading || saving}>
+        <button type="button" className="admin-refresh" onClick={() => { void refresh(); }} disabled={loading || saving || exporting}>
           <RefreshCw size={14} className={loading ? "admin-spin" : ""} /> Refresh
         </button>
       </div>
@@ -296,7 +296,7 @@ export default function AdminRecoveryEvidence() {
         </div>
         <div className="admin-recovery-evidence__form-actions">
           <span>Submitted identity is derived from the authenticated administrator session.</span>
-          <button className="admin-settings-save" type="submit" disabled={saving || loading || !reference.trim() || (evidenceType === "checksum_verified" && sha256.length !== 64) || ((evidenceType === "restore_drill_passed" || evidenceType === "restore_drill_failed") && (note.trim().length < 40 || !/isolat/i.test(note) || !/review/i.test(note)))}>
+          <button className="admin-settings-save" type="submit" disabled={saving || loading || exporting || !reference.trim() || (evidenceType === "checksum_verified" && sha256.length !== 64) || ((evidenceType === "restore_drill_passed" || evidenceType === "restore_drill_failed") && (note.trim().length < 40 || !/isolat/i.test(note) || !/review/i.test(note)))}>
             {saving ? <LoaderCircle size={15} className="admin-spin" /> : <Plus size={15} />} {saving ? "Recording…" : "Record evidence"}
           </button>
         </div>
