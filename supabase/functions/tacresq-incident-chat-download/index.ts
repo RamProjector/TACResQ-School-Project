@@ -3,8 +3,6 @@ import { isAllowedAttachmentDownloadPath, validateAttachmentDownloadClaims } fro
 
 const BUCKET = "incident-chat-attachments";
 const MAX_BYTES = 5 * 1024 * 1024;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PATH = /^[1-9][0-9]*\/[1-9][0-9]*\/[0-9a-f-]{36}\.(jpg|png|webp)$/i;
 const MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function response(body: string, status: number, headers: HeadersInit = {}) {
