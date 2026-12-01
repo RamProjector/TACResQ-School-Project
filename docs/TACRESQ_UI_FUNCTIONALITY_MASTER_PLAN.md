@@ -615,3 +615,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - This matters because the workspace uses fixed-offset pagination: silently accepting a short page could cause the next request to skip events while the UI still reports the original total. The existing bounded error/retry path asks the Admin to refresh rather than presenting a potentially incomplete timeline.
 - The shared source-contract test asserts the page-length check appears exactly three times, once in each reader. Exact-head CI remains the validation gate. No hosted Supabase state or production deployment changed.
 
+## Section 153 — Validate attachment actor labels and trusted provider correlation
+
+- The upload-event reader now rejects empty, whitespace-padded, or overlong actor labels, aligning it with the stricter deletion/download readers. All three telemetry readers enforce exact page lengths from the bounded limit, offset, and total count; inconsistent pages fail closed to prevent fixed-offset history gaps.
+- A Laravel feature regression test supplies an attacker-controlled incoming `X-Request-Id` while the mocked upstream response has no request-ID header. The audit record must keep `provider_request_id` null; only validated provider response headers may populate it. The session inventory remains a read-only allowlisted projection of session ID, timestamps, AAL, and not-after metadata.
+- Exact code/test head `82c0d92e96275b8a013355fd3596aa72552889d1` passed all nine workflow groups. Android instrumentation was compiled but not executed on a physical device/emulator; release signing was skipped without signing configuration. CodeRabbit was skipped by repository policy; the human review on PR #370 is a comment-only review, not an approval.
+- No production Supabase or Render changes were made. PR #370 remains open pending independent maintainer/security review and hosted/device rollout gates.
+
