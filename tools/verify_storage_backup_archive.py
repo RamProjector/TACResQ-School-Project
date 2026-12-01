@@ -70,16 +70,18 @@ def safe_unpack(archive_path: Path, destination: Path, bucket: str) -> None:
                 seen.add(name)
 
                 if name == "manifest.json":
-                    if not member.isreg() or raw.endswith("/"):
-                        raise ValueError("manifest.json must be a regular file")
+                    if (not member.isreg() or raw.endswith("/")
+                            or getattr(member, "sparse", None) is not None):
+                        raise ValueError("manifest.json must be a regular, non-sparse file")
                     has_manifest = True
                     total_bytes += member.size
                 elif name == "objects":
-                    if not member.isdir():
-                        raise ValueError("objects archive root must be a directory")
+                    if not member.isdir() or member.size != 0:
+                        raise ValueError("objects archive root must be an empty directory entry")
                     has_objects_root = True
                 elif member.isdir():
-                    pass
+                    if member.size != 0:
+                        raise ValueError(f"directory archive member has a nonzero size: {name}")
                 elif member.isreg():
                     if getattr(member, "sparse", None) is not None:
                         raise ValueError(f"sparse object is not allowed: {name}")
