@@ -2,7 +2,7 @@
 
 - The Admin attachment workspace's three paginated telemetry readers (upload, deletion, and verified-download receipts) previously accepted a short non-final page as valid. Because the UI advances by a fixed offset, silently accepting such a page could skip rows in the next page while still displaying the reported total.
 - The typed Supabase client now requires each page to contain exactly `min(limit, max(0, total_count - offset))` rows. A count/page mismatch fails closed through the existing bounded retry/error UI rather than rendering an incomplete timeline.
-- Extended the existing attachment workspace source-contract test to require the exact-page-length guard across the shared readers.
+- Extended the existing attachment workspace source-contract test to require the exact-page-length guard and assert that all three telemetry readers (upload, deletion, download) contain it.
 - Commits: client `c01b0489275ad49ca863d30e8af51e9a7a82ce40`; regression contract `9574f681a4a3a154380d013d0ffcbd03b9a19017`.
 - Exact-head CI has not yet completed for these commits. No hosted Supabase migration, data, Storage object, Render setting, or production deployment was changed.
 
