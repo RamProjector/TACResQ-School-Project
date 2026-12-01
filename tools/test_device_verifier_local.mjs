@@ -961,6 +961,16 @@ try {
   assert.equal(psql(`SELECT details->>'source' FROM public.device_security_events
     WHERE device_id='${adminDeviceId}'::uuid AND event_type='device_revoked'
     ORDER BY id DESC LIMIT 1`), "admin_device_security", "Admin revocation must append a sourced audit event");
+  const adminRevocationSession = psql(`
+    SELECT coalesce(auth_session_id::text, '')
+      FROM public.device_security_events
+     WHERE device_id = '${adminDeviceId}'::uuid
+       AND event_type = 'device_revoked'
+     ORDER BY id DESC
+     LIMIT 1
+  `);
+  assert.equal(adminRevocationSession, admin.sessionId,
+    "Admin-created device-security events must retain the verified actor Auth session");
   assertAdminMfaGuard(admin, "aal2", "totp", false);
   console.log("PASS: Admin revocation requires AAL2/TOTP and a valid reason, writes an audit event, and rejects the revoked bound session");
 } finally {
