@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { isAllowedAttachmentDownloadPath, validateAttachmentDownloadClaims } from "../_shared/attachment_download_security.mjs";
 
 const BUCKET = "incident-chat-attachments";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -27,16 +28,8 @@ Deno.serve(async (request) => {
   });
   const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(match[1]);
   if (claimsError || !claimsData?.claims) return response('{"error":"unauthorized"}', 401);
-  const claims = claimsData.claims as Record<string, unknown>;
-  const expectedIssuer = new URL("/auth/v1", supabaseUrl).toString();
-  const audience = claims.aud;
-  const validAudience = audience === "authenticated" || (Array.isArray(audience) && audience.includes("authenticated"));
-  if (claims.iss !== expectedIssuer || !validAudience || claims.role !== "authenticated"
-      || claims.is_anonymous === true || typeof claims.sub !== "string" || !UUID.test(claims.sub)
-      || typeof claims.session_id !== "string" || !UUID.test(claims.session_id)
-      || typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) {
-    return response('{"error":"unauthorized"}', 401);
-  }
+  const verifiedClaims = validateAttachmentDownloadClaims(claimsData.claims, supabaseUrl);
+  if (!verifiedClaims) return response('{"error":"unauthorized"}', 401);
 
   let path = "";
   try {
@@ -45,7 +38,7 @@ Deno.serve(async (request) => {
   } catch {
     return response('{"error":"invalid_request"}', 400);
   }
-  if (!PATH.test(path)) return response('{"error":"invalid_attachment_path"}', 400);
+  if (!isAllowedAttachmentDownloadPath(path)) return response('{"error":"invalid_attachment_path"}', 400);
 
   // Forward the caller JWT to Storage. Do not use the service role for the
   // download: Storage RLS must independently authorize this exact object.
@@ -71,8 +64,8 @@ Deno.serve(async (request) => {
   // receipt. The database never receives the object path or the image bytes.
   const writer = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error: auditError } = await writer.from("incident_chat_download_events").insert({
-    actor_auth_user_id: claims.sub,
-    auth_session_id: claims.session_id,
+    actor_auth_user_id: verifiedClaims.authUserId,
+    auth_session_id: verifiedClaims.authSessionId,
     bucket_id: BUCKET,
     object_size_bytes: bytes.byteLength,
     mime_type: mime,
