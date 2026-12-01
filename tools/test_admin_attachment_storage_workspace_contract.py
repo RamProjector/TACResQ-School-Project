@@ -87,7 +87,7 @@ for marker in (
 # Byte totals are decimal text because PostgreSQL bigint can exceed the
 # JavaScript safe-integer range. Keep parsing exact and reject malformed input
 # without accidentally escaping the digit matcher itself.
-assert r'if (!/^-?\\d+$/.test(value))' in inventory
+assert "if (!/^-?" + chr(92) + "d+$/.test(value))" in inventory
 assert 'amount = BigInt(value)' in inventory
 assert 'Number(value)' not in inventory
 assert '(amount * 10n + divisor / 2n) / divisor' in inventory
