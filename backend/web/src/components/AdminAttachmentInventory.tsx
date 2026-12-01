@@ -8,18 +8,39 @@ function formatCount(value: number) {
 }
 
 function formatBytes(value: string) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 0) return value + " bytes";
-  if (amount < 1024) return formatCount(amount) + " B";
-  const units = ["KB", "MB", "GB", "TB"];
-  let scaled = amount;
-  let unit = "B";
-  for (const next of units) {
-    scaled /= 1024;
-    unit = next;
-    if (scaled < 1024 || next === "TB") break;
+  // Storage totals are transported as decimal text because PostgreSQL bigint
+  // values can exceed JavaScript's exact integer range. Keep them as BigInt
+  // through unit selection and rounding so large inventories are not silently
+  // displayed with a rounded byte count.
+  if (!/^-?\\d+$/.test(value)) return value + " bytes";
+  let amount: bigint;
+  try {
+    amount = BigInt(value);
+  } catch {
+    return value + " bytes";
   }
-  return scaled.toFixed(1) + " " + unit;
+  if (amount < 0n) return value + " bytes";
+  if (amount < 1024n) return new Intl.NumberFormat("en-PH").format(amount) + " B";
+
+  const units = ["KB", "MB", "GB", "TB"];
+  let divisor = 1024n;
+  let unitIndex = 0;
+  while (amount >= divisor * 1024n && unitIndex < units.length - 1) {
+    divisor *= 1024n;
+    unitIndex += 1;
+  }
+
+  // Round to one decimal place using integer arithmetic. Promote a rounded
+  // 1024.0 value to the next unit instead of displaying a misleading boundary.
+  let tenths = (amount * 10n + divisor / 2n) / divisor;
+  if (tenths >= 10240n && unitIndex < units.length - 1) {
+    divisor *= 1024n;
+    unitIndex += 1;
+    tenths = (amount * 10n + divisor / 2n) / divisor;
+  }
+  const whole = tenths / 10n;
+  const fraction = tenths % 10n;
+  return new Intl.NumberFormat("en-PH").format(whole) + "." + fraction.toString() + " " + units[unitIndex];
 }
 
 function formatDate(value: string | null) {
