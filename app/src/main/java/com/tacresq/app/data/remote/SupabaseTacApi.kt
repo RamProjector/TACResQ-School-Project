@@ -285,7 +285,7 @@ class SupabaseTacApi private constructor(
     }
 
     override suspend fun downloadIncidentImage(path: String): ByteArray {
-        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\\.(jpg|png|webp)$"))) {
+        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(jpg|png|webp)$"))) {
             "Image attachment path is invalid."
         }
         val result = storage.downloadAuthorized(DownloadIncidentChatAttachmentRequest(path))
