@@ -67,7 +67,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
 
     @staticmethod
     def _supabase_stub() -> str:
-        return textwrap.dedent("""\\
+        return textwrap.dedent("""\
             #!/usr/bin/env python3
             import json, os, sys
             from pathlib import Path
@@ -107,7 +107,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
 
     @staticmethod
     def _age_stub() -> str:
-        return textwrap.dedent("""\\
+        return textwrap.dedent("""\
             #!/usr/bin/env python3
             import shutil, sys
             args = sys.argv[1:]
@@ -118,7 +118,7 @@ class PostgresBackupRunnerIntegrationTests(unittest.TestCase):
 
     @staticmethod
     def _aws_stub() -> str:
-        return textwrap.dedent("""\\
+        return textwrap.dedent("""\
             #!/usr/bin/env python3
             import json, os, shutil, sys
             from pathlib import Path
