@@ -608,3 +608,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - When no verified TOTP factor is available, the Admin login gate checks the complete validated Supabase factor inventory before attempting enrollment. At the ten-factor account limit it stops with bounded owner-contact guidance rather than issuing an enrollment request that cannot succeed.
 - Verified-factor challenge, pending-factor preservation, and provider-side factor enforcement remain unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+## Section 152 — Fail closed on incomplete attachment telemetry pages
+
+- The upload, deletion, and verified-download event readers now validate the exact expected page length against the reported total and requested offset. A short non-final page or a page/count mismatch is rejected instead of being treated as a valid partial result.
+- This matters because the workspace uses fixed-offset pagination: silently accepting a short page could cause the next request to skip events while the UI still reports the original total. The existing bounded error/retry path asks the Admin to refresh rather than presenting a potentially incomplete timeline.
+- The shared source-contract test asserts the page-length check is present for all three readers. Exact-head CI remains the validation gate. No hosted Supabase state or production deployment changed.
+
