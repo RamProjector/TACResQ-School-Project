@@ -46,6 +46,19 @@ if not re.fullmatch(r"[A-Za-z0-9-]{2,32}", os.environ["S3_REGION"]):
     raise SystemExit("S3_REGION contains invalid characters.")
 PY
 
+prefix="${S3_PREFIX:-tacresq/storage}"
+prefix="${prefix#/}"
+prefix="${prefix%/}"
+[[ -n "$prefix" ]] || fail "S3_PREFIX must not be empty."
+[[ "$prefix" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$ ]] || fail "S3_PREFIX contains unsupported characters or is too long."
+IFS='/' read -r -a prefix_segments <<< "$prefix"
+for segment in "${prefix_segments[@]}"; do
+  [[ -n "$segment" && "$segment" != "." && "$segment" != ".." ]] || fail "S3_PREFIX contains an unsafe path segment."
+done
+run_id="${GITHUB_RUN_ID:-manual}"
+run_attempt="${GITHUB_RUN_ATTEMPT:-1}"
+[[ "$run_id" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || fail "GITHUB_RUN_ID contains unsupported characters."
+[[ "$run_attempt" =~ ^[A-Za-z0-9_-]{1,16}$ ]] || fail "GITHUB_RUN_ATTEMPT contains unsupported characters."
 mkdir -p "$WORK_DIR/objects"
 # Storage copy is experimental in the pinned CLI. Always specify the remote project.
 if ! supabase storage cp "ss:///$EXPECTED_BUCKET" "$WORK_DIR/objects" \
@@ -61,7 +74,6 @@ if ! python3 tools/create_storage_backup_manifest.py --directory "$WORK_DIR/obje
 fi
 
 backup_timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-run_id="${GITHUB_RUN_ID:-manual}" run_attempt="${GITHUB_RUN_ATTEMPT:-1}"
 archive="$WORK_DIR/tacresq-storage-$backup_timestamp.tar.gz"
 encrypted="$archive.age"
 tar -C "$WORK_DIR" -czf "$archive" objects manifest.json
@@ -70,8 +82,6 @@ rm -f -- "$archive"
 [[ -s "$encrypted" ]] || fail "Age encryption produced an empty Storage backup."
 cipher_sha256="$(sha256sum "$encrypted" | awk '{print $1}')"
 cipher_bytes="$(wc -c < "$encrypted" | tr -d '[:space:]')"
-prefix="${S3_PREFIX:-tacresq/storage}" prefix="${prefix#/}" prefix="${prefix%/}"
-[[ -n "$prefix" ]] || fail "S3_PREFIX must not be empty."
 object_key="$prefix/$(date -u +%Y/%m/%d)/tacresq-storage-$backup_timestamp-run-$run_id-attempt-$run_attempt.tar.gz.age"
 remote_uri="s3://$S3_BUCKET/$object_key"
 aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp "$encrypted" "$remote_uri" --only-show-errors \
