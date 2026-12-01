@@ -196,7 +196,7 @@ for marker in (
 assert "SENSITIVE_AUDIT_DETAIL_KEY" in AUDIT_PAGE
 for sensitive_key in ("access_token", "refresh_token", "authorization", "cookie", "otp", "device_token", "message_body", "attachment_bytes", "raw_payload", "latitude", "longitude"):
     assert sensitive_key in AUDIT_PAGE, f"Audit detail renderer must redact {sensitive_key}"
-assert "safeEntries = entries.filter(([key]) => !SENSITIVE_AUDIT_DETAIL_KEY.test(key))" in AUDIT_PAGE
+assert "safeEntries = entries.filter(([key]) => !isSensitiveAuditDetailKey(key))" in AUDIT_PAGE
 assert "sensitive field" in AUDIT_PAGE
 
 
@@ -205,5 +205,5 @@ assert "sensitive field" in AUDIT_PAGE
 assert "function isSensitiveAuditDetailKey(key: string)" in AUDIT_PAGE
 assert '.replace(/([a-z0-9])([A-Z])/g, "$1_$2")' in AUDIT_PAGE
 assert "entries.filter(([key]) => !isSensitiveAuditDetailKey(key))" in AUDIT_PAGE
-for variant in ("accessToken", "refreshToken", "privateKey", "deviceToken", "messageBody", "preciseLocation"):
-    assert variant.lower().replace("token", "_token") in AUDIT_PAGE or "isSensitiveAuditDetailKey" in AUDIT_PAGE
+assert '.replace(/[^a-zA-Z0-9]+/g, "_")' in AUDIT_PAGE
+assert ".toLowerCase()" in AUDIT_PAGE
