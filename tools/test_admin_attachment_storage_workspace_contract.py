@@ -194,7 +194,7 @@ for forbidden in ("object_path", "attachment_path", "signed_url", "filename", "r
     assert forbidden not in download_reader.lower(), f"Download telemetry reader must not expose {forbidden}."
 assert "AdminAttachmentDownloadEventsPage" in client
 assert "AdminAttachmentDownloadEvent" in client
-assert "getAdminIncidentChatDownloadEventsPage(10, 0)" in inventory
+assert "getAdminIncidentChatDownloadEventsPage(10, pageIndex * 10)" in inventory
 
 # UI styling must retain the established panel and remain usable at narrow
 # widths; the live component owns its own responsive grid rules.
