@@ -701,6 +701,7 @@ export async function getAdminIncidentChatUploadEventsPage(
     || !Array.isArray(data.events)
     || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
     || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))
     || !isDeviceSecurityTimestamp(data.observed_at)) {
     throw new Error("The trusted upload telemetry service returned an invalid page.");
   }
@@ -759,6 +760,7 @@ export async function getAdminIncidentChatDeletionEventsPage(
     || !Array.isArray(data.events)
     || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
     || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))
     || !isDeviceSecurityTimestamp(data.observed_at)) {
     throw new Error("The trusted deletion telemetry service returned an invalid page.");
   }
@@ -817,6 +819,7 @@ export async function getAdminIncidentChatDownloadEventsPage(
     || !Array.isArray(data.events)
     || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
     || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))
     || !isDeviceSecurityTimestamp(data.observed_at)) {
     throw new Error("The trusted download telemetry service returned an invalid page.");
   }
