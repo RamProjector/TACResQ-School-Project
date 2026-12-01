@@ -413,8 +413,6 @@ jobs:
         run: python3 tools/test_incident_chat_attachments_contract.py
       - name: Check trusted incident chat download integrity contract
         run: python3 tools/test_incident_chat_download_integrity_contract.py
-      - name: Test attachment download JWT claims and path validation
-        run: node --test tools/test_attachment_download_security.mjs
 
       - name: Check mutually exclusive pending chat retries
         run: python3 tools/test_chat_retry_mutual_exclusion_contract.py
@@ -436,6 +434,9 @@ jobs:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: backend/web/pnpm-lock.yaml
+
+      - name: Test attachment download JWT claims and path validation
+        run: node --test tools/test_attachment_download_security.mjs
 
       - name: Validate device verifier test tooling
         run: |
