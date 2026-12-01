@@ -1,6 +1,6 @@
 # Storage object backup manifest procedure
 
-This procedure applies to the private `incident-chat-attachments` bucket. It does not change Supabase or copy data to a remote destination.
+This procedure applies to the private `incident-chat-attachments` bucket. It documents offline object-manifest verification and a disabled-by-default scheduled off-site backup runner; no backup is considered active until its required credentials, destination, encryption-key recovery, and schedule are independently configured and verified.
 
 ## 0. Scheduled off-site backup implementation
 
