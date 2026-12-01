@@ -479,15 +479,6 @@ try {
   assert.equal((await invoke(alphaSecondSession, {
     action: "issue", purpose: "session_proof", deviceId: alphaDeviceId,
   })).status, 200, "a new session for the same profile may request a proof for its registered device");
-  const integrityChallengeResponse = await invoke(alpha, {
-    action: "issue_integrity_challenge",
-    deviceId: alphaDeviceId,
-  });
-  assert.equal(integrityChallengeResponse.status, 200,
-    `Play Integrity challenge adapter failed: HTTP ${integrityChallengeResponse.status}`);
-  assert.equal(integrityChallengeResponse.data?.purpose, "integrity_check");
-  assert.equal(integrityChallengeResponse.data?.device_id, alphaDeviceId);
-  console.log("PASS: Play Integrity challenge action is wired to its protected database adapter");
   console.log("PASS: P-256 registration proof created one active device; foreign profiles cannot claim it");
 
   const replay = await invoke(alpha, alphaSigned.payload);
@@ -558,13 +549,16 @@ try {
 
   // Exercise the Play Integrity database boundary as the dedicated verifier
   // login. The provider decode itself is covered by deterministic mock tests.
-  const integrityChallenge = JSON.parse(verifierPsql(`
-    SELECT private.device_verifier_issue_integrity_challenge(
-      '${alpha.id}'::uuid, '${alpha.sessionId}'::uuid, '${alphaDeviceId}'::uuid
-    )::text
-  `));
+  const integrityChallengeResponse = await invoke(alpha, {
+    action: "issue_integrity_challenge",
+    deviceId: alphaDeviceId,
+  });
+  assert.equal(integrityChallengeResponse.status, 200,
+    `Play Integrity challenge adapter failed: HTTP ${integrityChallengeResponse.status}`);
+  const integrityChallenge = integrityChallengeResponse.data;
   assert.equal(integrityChallenge.purpose, "integrity_check");
   assert.equal(integrityChallenge.device_id, alphaDeviceId);
+  console.log("PASS: Play Integrity challenge action is wired to its protected database adapter");
   const integrityHash = await playIntegrityRequestHash(integrityChallenge, alpha.sessionId);
   const integrityTimestamp = new Date().toISOString();
   const integrityResult = JSON.parse(verifierPsql(`
