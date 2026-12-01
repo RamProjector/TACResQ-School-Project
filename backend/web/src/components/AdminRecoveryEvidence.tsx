@@ -264,7 +264,7 @@ export default function AdminRecoveryEvidence() {
 
   const pageCount = Math.ceil(total / PAGE_SIZE);
   return (
-    <section className="admin-recovery-evidence" aria-labelledby="admin-recovery-evidence-title" aria-busy={loading || saving}>
+    <section className="admin-recovery-evidence" aria-labelledby="admin-recovery-evidence-title" aria-busy={loading || saving || exporting}>
       <div className="admin-recovery-evidence__heading">
         <div>
           <p className="admin-eyebrow">OPERATOR EVIDENCE REGISTER</p>
@@ -302,7 +302,7 @@ export default function AdminRecoveryEvidence() {
         </div>
       </form>
       <div className="admin-recovery-evidence__list-heading">
-        <div><h4>Recorded evidence</h4><span>{total.toLocaleString()} entries · {lastCheckedAt ? "Retrieved " + formatDate(lastCheckedAt) : "Not retrieved"}</span></div>
+        <div><h4>Recorded evidence</h4><span>{total.toLocaleString()} entries · {lastCheckedAt ? "Retrieved " + formatDate(lastCheckedAt) : "Not retrieved"} · CSV export max 2,000</span></div>
         <button type="button" className="admin-recovery-evidence__export" onClick={() => { void exportEvidence(); }} disabled={loading || saving || exporting || total > 2000} aria-label="Export recovery evidence CSV">{exporting ? <LoaderCircle size={14} className="admin-spin" /> : <ShieldCheck size={14} />} {exporting ? "Exporting…" : "Export CSV"}</button>
         <label><span>System</span><select value={providerFilter} onChange={(event) => { setPageIndex(0); setProviderFilter(event.target.value as AdminRecoveryEvidenceProvider | "all"); }}><option value="all">All systems</option>{providers.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       </div>
@@ -323,7 +323,7 @@ export default function AdminRecoveryEvidence() {
             </li>
           ))}
         </ol>}
-      <div className="admin-recovery-evidence__pagination">
+      <div className="admin-recovery-evidence__pagination" role="navigation" aria-label="Recovery evidence pages">
         <span>Page {pageCount === 0 ? 0 : pageIndex + 1} of {pageCount}</span>
         <div>
           <button type="button" onClick={() => setPageIndex(Math.max(0, pageIndex - 1))} disabled={pageIndex === 0 || loading || saving}><ChevronLeft size={14} /> Previous</button>
