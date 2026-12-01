@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Database, RefreshCw, ShieldCheck } from "lucide-react";
-import { getAdminAttachmentInventory, getAdminIncidentChatUploadEventsPage, getAdminIncidentChatDeletionEventsPage, type AdminAttachmentInventory as Inventory, type AdminAttachmentUploadEvent, type AdminAttachmentDeletionEvent } from "@/lib/supabase";
+import { getAdminAttachmentInventory, getAdminIncidentChatUploadEventsPage, getAdminIncidentChatDeletionEventsPage, getAdminIncidentChatDownloadEventsPage, type AdminAttachmentInventory as Inventory, type AdminAttachmentUploadEvent, type AdminAttachmentDeletionEvent, type AdminAttachmentDownloadEvent } from "@/lib/supabase";
 import "./AdminAttachmentInventory.css";
 
 function formatCount(value: number) {
@@ -55,6 +55,11 @@ export default function AdminAttachmentInventory() {
   const [deletionObservedAt, setDeletionObservedAt] = useState<string | null>(null);
   const [deletionLoading, setDeletionLoading] = useState(true);
   const [deletionError, setDeletionError] = useState<string | null>(null);
+  const [downloadEvents, setDownloadEvents] = useState<AdminAttachmentDownloadEvent[]>([]);
+  const [downloadTotal, setDownloadTotal] = useState(0);
+  const [downloadObservedAt, setDownloadObservedAt] = useState<string | null>(null);
+  const [downloadLoading, setDownloadLoading] = useState(true);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const refreshRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -62,14 +67,17 @@ export default function AdminAttachmentInventory() {
     setLoading(true);
     setUploadLoading(true);
     setDeletionLoading(true);
+    setDownloadLoading(true);
     setError(null);
     setUploadError(null);
     setDeletionError(null);
+    setDownloadError(null);
     setInventory(null);
-    const [inventoryResult, uploadResult, deletionResult] = await Promise.allSettled([
+    const [inventoryResult, uploadResult, deletionResult, downloadResult] = await Promise.allSettled([
       getAdminAttachmentInventory(),
       getAdminIncidentChatUploadEventsPage(10, 0),
       getAdminIncidentChatDeletionEventsPage(10, 0),
+      getAdminIncidentChatDownloadEventsPage(10, 0),
     ]);
     if (requestId !== refreshRequestRef.current) return;
     if (inventoryResult.status === "fulfilled") {
@@ -98,9 +106,20 @@ export default function AdminAttachmentInventory() {
       setDeletionObservedAt(null);
       setDeletionError("Trusted deletion telemetry could not be loaded. Check Admin access and retry.");
     }
+    if (downloadResult.status === "fulfilled") {
+      setDownloadEvents(downloadResult.value.events);
+      setDownloadTotal(downloadResult.value.total_count);
+      setDownloadObservedAt(downloadResult.value.observed_at);
+    } else {
+      setDownloadEvents([]);
+      setDownloadTotal(0);
+      setDownloadObservedAt(null);
+      setDownloadError("Trusted download telemetry could not be loaded. Check Admin access and retry.");
+    }
     setLoading(false);
     setUploadLoading(false);
     setDeletionLoading(false);
+    setDownloadLoading(false);
   }, []);
 
   useEffect(() => {
@@ -253,6 +272,29 @@ export default function AdminAttachmentInventory() {
               </ol>
             )}
             <p className="admin-attachment-live__upload-note">Deletion events record Storage object-row removal metadata only. They do not identify the deleted object path, establish who downloaded or opened an attachment, or prove the underlying bytes were securely erased.</p>
+          </section>
+
+          <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-download-events-title">
+            <div className="admin-attachment-live__uploads-heading">
+              <div>
+                <h4 id="admin-attachment-download-events-title">Verified attachment download responses</h4>
+                <span>{formatCount(downloadTotal)} server-computed SHA-256 receipts · {downloadObservedAt ? "Observed " + formatDate(downloadObservedAt) : "Not yet retrieved"}</span>
+              </div>
+              {downloadLoading && <span role="status">Refreshing…</span>}
+            </div>
+            {downloadError && <p className="admin-attachment-live__upload-error" role="alert">{downloadError}</p>}
+            {!downloadError && downloadEvents.length === 0 && !downloadLoading && <p className="admin-attachment-live__upload-empty">No verified download responses have been recorded. This begins after the Edge Function and database migration are deployed.</p>}
+            {downloadEvents.length > 0 && (
+              <ol className="admin-attachment-live__upload-list">
+                {downloadEvents.map((event) => (
+                  <li key={event.event_id}>
+                    <div><strong>{event.actor_name}</strong><span>{formatDate(event.downloaded_at)}</span></div>
+                    <small>{event.mime_type} · {formatBytes(String(event.object_size_bytes))} · SHA-256 {event.content_sha256.slice(0, 16)}… · session {event.auth_session_id.slice(0, 8)}…</small>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="admin-attachment-live__upload-note">The Edge Function retrieves bytes through the caller’s authenticated Storage policy, computes SHA-256, and records metadata without storing object paths or image bytes. The response digest is checked by Android. A server receipt means the response was prepared, not proof the client received or opened it.</p>
           </section>
 
           <div className={integrityWarnings > 0 ? "admin-attachment-live__warning" : "admin-attachment-live__note"} role="status">
