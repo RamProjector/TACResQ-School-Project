@@ -27,8 +27,8 @@ assert "api_admin_list_device_security" in supabase and "api_admin_revoke_device
 for token in (
     "const [historyError, setHistoryError] = useState<string | null>(null)",
     "const [historyMoreError, setHistoryMoreError] = useState<string | null>(null)",
-    "setHistoryError(\"Verification history could not be loaded.",
-    "setHistoryMoreError(\"Older verification events could not be loaded.",
+    "setHistoryError(\"Verification history could not be loaded. Check your access and connection, then retry.\")",
+    "setHistoryMoreError(\"Older verification events could not be loaded safely. Close and reopen this device history to refresh its paging position.\")",
     "historyError ? <p",
     "Retry history",
     "historyMoreError ? \"Retry older events\"",
