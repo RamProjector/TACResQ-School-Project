@@ -1,3 +1,14 @@
+## 2026-12-01 — Validate PostgreSQL backup runner behavioral coverage
+
+- Exact code head `a43a1e729985e2ffead8ce10e8a063773773f8b3` passed all seven PR workflow groups: TACResQ CI, TACResQ Security (Android and Web/Actions CodeQL plus repository guardrails), QA, RPC grant contract, Frontend Review, read-only profile verification, and Render live smoke.
+- Required Source checks passed, including the PostgreSQL runner's isolated fake-provider integration suite, both backup archive verifiers, manifest tests, static contracts, shell syntax checks, Admin portal build, and full Playwright Admin browser exercise.
+- Android JVM tests, Android Lint, instrumentation-test compilation, demo-mode and Supabase-mode debug APKs, and release APK build passed. Instrumentation tests were compiled but not run on a device/emulator; release-signature verification was skipped because signing credentials were not configured.
+- Clean PostgreSQL migration replay, local Supabase migration replay, Laravel/dashboard integration, Android and Web/Actions CodeQL, RPC grant contract, QA stress/prototype capture, Frontend Review, profile verification, and Render live smoke all passed.
+- Android artifact `15488226676` (114,311,634 bytes; SHA-256 `2e34001f6d0263b534b0b122b0f979c24822f89273a0bcd056e95ead5d987f81`); lint report artifact `15488206379` (44,827 bytes; SHA-256 `9ee83e68a3fae010b7edaf7191000ebcf41ac3ee0db3d71b411be9f595a40199`).
+- The fake age utility copies bytes and is not cryptography; no real backup, database dump, encryption, off-site upload, decryption, or restore drill occurred. No production Supabase/Render state changed.
+- PR #370 remains open and unmerged. The only recorded human review remains COMMENTED (not APPROVED), with no inline review threads. Independent human security/maintainer review and hosted/device/recovery gates remain.
+
+---
 ## 2026-12-01 — Fix generated provider executable shebangs in PostgreSQL runner harness
 
 - The first behavioral CI execution exposed a fixture-construction defect: the three generated fake provider scripts had two backslashes before the first newline in their triple-quoted source, leaving a blank first line before `#!/usr/bin/env python3`. Direct execution therefore failed with `Exec format error`; the runner's intentionally suppressed version-command stderr surfaced only as an unexpected CLI version.
