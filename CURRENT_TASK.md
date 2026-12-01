@@ -3,7 +3,7 @@
 - Added `tools/verify_storage_backup_archive.py` to complement the encrypted Storage backup runner. It accepts only the TACResQ attachment bucket, a decrypted archive, a new/empty private destination, one manifest, and regular object files under `objects/`. It rejects traversal/noncanonical paths, duplicate members, links, special files, unexpected members, insufficient disk space, and manifest/object hash mismatches; it cleans partial extraction on failure.
 - Added `tools/test_verify_storage_backup_archive.py` covering valid extraction (including zero-byte objects), wrong bucket, traversal, duplicate members, symlink members, tampered object bytes, symlink archive, and non-empty destination.
 - Wired the test into TACResQ CI and updated the restore procedure to require offline decryption followed by the safe verifier before copying objects into an isolated recovery bucket.
-- Follow-up hardening counts the manifest in required free space and rejects noncanonical trailing-slash paths.
+- Follow-up hardening counts the manifest in required free space, rejects noncanonical trailing-slash paths, requires empty directory entries, and rejects sparse manifest files.
 - Commits: verifier `b9e180e5f9112442f71b9a4578fb7e55fbc90919`; tests `ea72d8d2be0acc6e8f4b8e44d0dfc174fb0d7b32`; CI `89044a1f0db5b2a39c50ca828fcec92dfd0674e2`; restore docs `3ba7e2a66294323bf9125b6a3593c6d8970c7b08`; archive hardening `b1277c091a1290f710025903fea17087d7e878ed`.
 - Exact-head CI has not yet completed. No production data or Storage objects were downloaded, changed, or restored.
 
