@@ -291,7 +291,8 @@ passkeys_css = (root / "backend/web/src/components/AdminPasskeys.css").read_text
 for token in (
     "auth.mfa.webauthn.register({",
     "auth.mfa.webauthn.authenticate({",
-    "auth.mfa.unenroll({ factorId: factor.id })",
+    "auth.mfa.unenroll({ factorId: confirmedTarget.id })",
+    "const currentTarget = beforeFactors.find((candidate) => candidate.id.toLowerCase() === factor.id.toLowerCase())",
     "auth.mfa.challengeAndVerify({",
     "fresh Google Authenticator verification",
     "auth.mfa.listFactors()",
