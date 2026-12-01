@@ -1,3 +1,14 @@
+## 2026-12-01 — Validate Storage backup destination namespace before export
+
+- Hardened `tools/backup_supabase_storage.sh` so the configurable S3 object-key prefix is normalized and checked before any private Storage download. It is bounded to 128 characters, uses a conservative allowlist, and rejects empty, dot, dot-dot, and empty path segments.
+- Validated the GitHub run ID and attempt before including them in the remote object key, preventing malformed workflow metadata from altering the key namespace.
+- Added behavioral regression coverage for traversal-like prefixes and a static contract requiring validation to precede the Storage download.
+- The behavioral test confirms unsafe prefixes fail before Storage access, remote upload, or retention of temporary workspace data.
+- Commits: runner `d4231fc5e62a9627b6cd02acd58470317d4a81ce`; behavioral test `0c1af13f93177cbf909f1a8eb639bc5303c7bef2`; static contract `3469daa3ded5b7e33b47e9556454a24d121f69d5`; procedure `838121558b72b6050e88ebbc5e938388152e9652`.
+- Exact-head CI is required before reporting validation. No production Storage, S3 destination, Supabase, Render, or secret configuration was accessed or changed.
+
+---
+
 ## 2026-12-01 — Exercise the encrypted Storage backup runner with isolated provider fakes
 
 - Added `tools/test_backup_supabase_storage_runner.py`, a subprocess integration harness that runs the real backup shell runner against isolated fake Supabase CLI, age, and AWS-compatible executables plus a temporary local object-store directory.
