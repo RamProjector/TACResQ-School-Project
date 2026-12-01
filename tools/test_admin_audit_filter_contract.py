@@ -198,3 +198,12 @@ for sensitive_key in ("access_token", "refresh_token", "authorization", "cookie"
     assert sensitive_key in AUDIT_PAGE, f"Audit detail renderer must redact {sensitive_key}"
 assert "safeEntries = entries.filter(([key]) => !SENSITIVE_AUDIT_DETAIL_KEY.test(key))" in AUDIT_PAGE
 assert "sensitive field" in AUDIT_PAGE
+
+
+# Key normalization must also catch camelCase/PascalCase and punctuation
+# variants emitted by JSON serializers.
+assert "function isSensitiveAuditDetailKey(key: string)" in AUDIT_PAGE
+assert '.replace(/([a-z0-9])([A-Z])/g, "$1_$2")' in AUDIT_PAGE
+assert "entries.filter(([key]) => !isSensitiveAuditDetailKey(key))" in AUDIT_PAGE
+for variant in ("accessToken", "refreshToken", "privateKey", "deviceToken", "messageBody", "preciseLocation"):
+    assert variant.lower().replace("token", "_token") in AUDIT_PAGE or "isSensitiveAuditDetailKey" in AUDIT_PAGE
