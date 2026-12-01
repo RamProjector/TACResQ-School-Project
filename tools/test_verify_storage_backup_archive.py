@@ -37,8 +37,12 @@ class StorageBackupArchiveTests(unittest.TestCase):
         with tarfile.open(path, "w:gz") as bundle:
             for name, payload in entries:
                 info = tarfile.TarInfo(name)
-                info.size = len(payload)
-                bundle.addfile(info, io.BytesIO(payload))
+                if name.endswith("/"):
+                    info.type = tarfile.DIRTYPE
+                    bundle.addfile(info)
+                else:
+                    info.size = len(payload)
+                    bundle.addfile(info, io.BytesIO(payload))
 
     def test_valid_archive_unpacks_with_private_permissions_and_manifest_verified(self):
         with tempfile.TemporaryDirectory() as temp:
