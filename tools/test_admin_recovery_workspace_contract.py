@@ -90,3 +90,13 @@ for marker in (
     assert marker in evidence_component, f"Missing safe recovery evidence export contract: {marker}"
 assert "admin-recovery-evidence__export:focus-visible" in evidence_styles
 assert "admin-recovery-evidence__export { width: 100%; }" in evidence_styles
+
+# Recovery evidence count and rows must be read from one PostgreSQL statement
+# snapshot so concurrent append-only inserts cannot skew page totals.
+recovery_migration = Path("supabase/migrations/20261130170000_admin_recovery_evidence_register.sql").read_text()
+reader = recovery_migration.split("CREATE OR REPLACE FUNCTION public.api_admin_list_recovery_evidence", 1)[1]
+assert "WITH total AS (" in reader
+assert "evidence_page AS (" in reader
+assert "INTO v_total, v_events" in reader
+assert "GROUP BY total.total_count" in reader
+assert "SELECT count(*) INTO v_total" not in reader
