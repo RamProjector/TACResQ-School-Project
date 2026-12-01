@@ -55,6 +55,16 @@ type ChallengeContext = {
   expires_at: string;
 };
 
+type IntegrityChallengeContext = {
+  challenge_id: string;
+  purpose: "integrity_check";
+  profile_id: string;
+  auth_session_id: string;
+  device_id: string;
+  device_uid: string;
+  expires_at: string;
+};
+
 function isChallengeContext(value: unknown): value is ChallengeContext {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const context = value as Record<string, unknown>;
@@ -164,6 +174,55 @@ async function getChallenge(
     ) as result
   `;
   return rows[0]?.result as ChallengeContext;
+}
+async function issueIntegrityChallenge(
+  authUserId: string,
+  authSessionId: string,
+  deviceId: string,
+) {
+  const rows = await db`
+    select private.device_verifier_issue_integrity_challenge(
+      ${authUserId}::uuid, ${authSessionId}::uuid, ${deviceId}::uuid
+    ) as result
+  `;
+  return rows[0]?.result;
+}
+
+async function getIntegrityChallenge(
+  authUserId: string,
+  authSessionId: string,
+  challengeId: string,
+): Promise<IntegrityChallengeContext | null> {
+  const rows = await db`
+    select private.device_verifier_get_integrity_challenge(
+      ${authUserId}::uuid, ${authSessionId}::uuid, ${challengeId}::uuid
+    ) as result
+  `;
+  return (rows[0]?.result ?? null) as IntegrityChallengeContext | null;
+}
+
+async function completeIntegrityCheck(
+  authUserId: string,
+  authSessionId: string,
+  challengeId: string,
+  rawChallenge: string,
+  requestHash: string,
+  appRecognized: boolean,
+  deviceIntegrity: boolean,
+  requestTimestamp: string,
+  traceparent: string | null,
+) {
+  return await db.begin(async (tx) => {
+    await tx`select set_config('request.headers', ${JSON.stringify(traceparent ? { traceparent } : {})}, true)`;
+    const rows = await tx`
+      select private.device_verifier_complete_integrity_check(
+        ${authUserId}::uuid, ${authSessionId}::uuid, ${challengeId}::uuid,
+        ${rawChallenge}::text, ${requestHash}::text, ${appRecognized}::boolean,
+        ${deviceIntegrity}::boolean, ${requestTimestamp}::timestamptz
+      ) as result
+    `;
+    return rows[0]?.result;
+  });
 }
 
 async function complete(
