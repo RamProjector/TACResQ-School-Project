@@ -29,6 +29,18 @@ class StorageBackupRunnerContractTests(unittest.TestCase):
         self.assertLess(archive, upload)
         self.assertIn('"$WORK_DIR/objects"', SCRIPT)
 
+    def test_remote_object_key_prefix_is_validated_before_download(self):
+        validation = SCRIPT.index('S3_PREFIX contains unsupported characters or is too long')
+        download = SCRIPT.index('supabase storage cp "ss:///$EXPECTED_BUCKET"')
+        self.assertLess(validation, download)
+        for marker in (
+            'segment != "."',
+            'segment != ".."',
+            'GITHUB_RUN_ID contains unsupported characters',
+            'GITHUB_RUN_ATTEMPT contains unsupported characters',
+        ):
+            self.assertIn(marker, SCRIPT)
+
     def test_encryption_and_remote_copy_are_verified(self):
         for marker in (
             "age --encrypt --recipient",
@@ -83,6 +95,7 @@ class StorageBackupRunnerContractTests(unittest.TestCase):
             "test_supabase_failure_does_not_leak_cli_output_or_upload_partial_backup",
             "test_remote_download_tampering_is_detected",
             "test_unexpected_cli_version_fails_before_storage_access",
+            "test_unsafe_object_prefix_fails_before_storage_access",
             "FAKE_S3_ROOT",
             "synthetic-supabase-pat-must-never-be-logged",
         ):
