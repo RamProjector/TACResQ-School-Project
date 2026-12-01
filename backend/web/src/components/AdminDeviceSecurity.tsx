@@ -75,7 +75,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const revokeRequestInFlightRef = useRef(false);
   const exportRequestInFlightRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
-  const securityEventsCursorRef = useRef<{ offset: number; last: AdminDeviceSecurityEvent | null } | null>(null);
+  const securityEventsCursorRef = useRef<{ offset: number; last: AdminDeviceSecurityEvent | null; total_count: number } | null>(null);
   const revokeDialogRef = useRef<HTMLElement | null>(null);
   const revokeTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -186,11 +186,24 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       // or infer a threat from an empty event source.
       const page = await getAdminDeviceSecurityEvents(null, 25, securityEventsOffset);
       if (requestId !== securityEventsRequestRef.current) return;
-      if (!Number.isSafeInteger(page.total_count) || page.total_count < page.events.length) throw new Error("The security event count is inconsistent.");
+      if (!Number.isSafeInteger(page.total_count) || page.total_count < 0) throw new Error("The security event count is inconsistent.");
+      const expectedPageLength = Math.min(25, Math.max(0, page.total_count - securityEventsOffset));
+      if (page.events.length !== expectedPageLength) {
+        throw new Error("The security event page is short or inconsistent with its reported total.");
+      }
       const previousPage = securityEventsCursorRef.current;
-      const previousLast = securityEventsOffset > 0 && previousPage?.offset === securityEventsOffset - 25 ? previousPage.last ?? undefined : undefined;
+      if (securityEventsOffset > 0
+          && (!previousPage || previousPage.offset !== securityEventsOffset - 25
+            || previousPage.total_count !== page.total_count)) {
+        throw new Error("The security event count changed while paging.");
+      }
+      const previousLast = securityEventsOffset > 0 ? previousPage?.last ?? undefined : undefined;
       assertNewestFirst(page.events, previousLast);
-      securityEventsCursorRef.current = { offset: securityEventsOffset, last: page.events[page.events.length - 1] ?? previousLast ?? null };
+      securityEventsCursorRef.current = {
+        offset: securityEventsOffset,
+        last: page.events[page.events.length - 1] ?? previousLast ?? null,
+        total_count: page.total_count,
+      };
       setSecurityEvents(page.events);
       setSecurityEventsTotal(page.total_count);
       // Only advertise another offset page when a full source page was
