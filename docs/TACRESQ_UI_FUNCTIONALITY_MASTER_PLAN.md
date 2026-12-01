@@ -637,3 +637,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Added regression coverage for successful restore preparation, zero-byte objects, wrong bucket, traversal, duplicate members, symlinks, tampered objects, symlink archives, and non-empty destinations. CI now runs the verifier test.
 - The operator procedure now requires this verifier before restoring to an isolated bucket. It does not write to production, perform the actual restore, or prove a complete disaster-recovery drill.
 
+
+
+## Section 156 — PostgreSQL backup runner behavioral integration coverage
+
+- Added a subprocess test harness for the actual encrypted PostgreSQL backup runner, with isolated fake Supabase CLI, Docker, age, and S3-compatible commands. It verifies the three explicit project Session-pooler dump calls, component flags/exclusions, real manifest creation and verification, exact archive membership, remote metadata/size/ciphertext hash round-trip, dump-stage secret redaction, invalid target/recipient/endpoint/prefix preflight, CLI version rejection, upload failure, remote tampering, and temporary workspace cleanup.
+- Required CI Source checks run this harness. The fake age executable copies bytes and is not cryptography; the test validates runner orchestration and failure handling only, not real provider connectivity, encryption, S3 compatibility, retention, or restoreability.
+- The database runner now validates the source commit identifier before issuing any dump command. No production database connection, export, upload, or configuration change was performed.
+- Exact-head CI is the validation gate; no passing result is claimed until the current head completes.
