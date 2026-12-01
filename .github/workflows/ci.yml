@@ -113,6 +113,8 @@ jobs:
 
       - name: Test Supabase Storage backup manifest integrity
         run: python3 tools/test_create_storage_backup_manifest.py
+      - name: Test safe offline Supabase Storage backup archive verification
+        run: python3 tools/test_verify_storage_backup_archive.py
       - name: Test PostgreSQL backup manifest integrity
         run: python3 tools/test_create_database_backup_manifest.py
       - name: Test safe offline PostgreSQL backup archive verification
