@@ -14,6 +14,7 @@ Before enabling it, configure all of the following in the repository's protected
 - Set `STORAGE_BACKUP_ENABLED=true` only after verifying destination ownership, encryption-key recovery, least-privilege bucket permissions, retention, and alert ownership.
 
 The runner pins Supabase CLI 3.3.0 and explicitly targets project `kttguamhznoflzagfutr` and bucket `incident-chat-attachments`. It downloads the private bucket with the CLI's experimental recursive copy command, creates and re-verifies the object manifest, encrypts the archive with age before transfer, uploads to the off-site S3-compatible destination, verifies remote size and metadata, then downloads the encrypted object and compares SHA-256. CLI output is kept in a private temporary log and is not printed on failure.
+The configured object-key prefix is normalized and validated before any Storage download: it is bounded, restricted to a conservative character set, and rejects empty, `.` or `..` path segments. The workflow run ID and attempt are also validated before they are incorporated into the remote key.
 
 The workflow does not create credentials or destination buckets, configure lifecycle retention, test private-key recovery, or prove a restore. Its successful run is evidence of a verified encrypted off-site copy of the bucket bytes only. Keep the workflow disabled until all required repository secrets and variables have been independently provisioned and reviewed.
 
