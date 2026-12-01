@@ -394,12 +394,12 @@ assert '.admin-security-status__factor-list li > .admin-security-status__actions
 
 # Authenticator mutations re-read current factor inventory instead of trusting stale UI state.
 assert 'function hasTotpMethod(data:' in admin_security
-assert 'const currentTotpFactors = latestFactors.all.filter((item) => item.factor_type === "totp");' in admin_security
+assert 'const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);' in admin_security
 assert 'const currentTarget = currentTotpFactors.find((item) => item.id === factor.id);' in admin_security
-assert 'const currentVerifiedCount = currentTotpFactors.filter((item) => item.status === "verified").length;' in admin_security
-assert 'if (currentTarget.status === "verified" && currentVerifiedCount <= 1)' in admin_security
-assert 'const currentTotpFactors = latestFactors.all.filter((factor) => factor.factor_type === "totp");' in admin_security
-assert 'if (currentTotpFactors.length >= 10)' in admin_security
+assert 'const currentVerifiedFactors = currentTotpFactors.filter((item) => item.status === "verified");' in admin_security
+assert 'if (currentTarget.status === "verified" && currentVerifiedFactors.length <= 1)' in admin_security
+assert 'const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);' in admin_security
+assert 'if (!Array.isArray(latestFactors?.all) || latestFactors.all.length >= 10)' in admin_security
 assert 'const existingNames = new Set(currentTotpFactors.map((factor) => factor.friendly_name || "Authenticator app"));' in admin_security
 
 
