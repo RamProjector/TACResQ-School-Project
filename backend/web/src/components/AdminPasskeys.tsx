@@ -334,7 +334,6 @@ export default function AdminPasskeys() {
         <div><p className="admin-eyebrow">ADDITIONAL MFA · WEBAUTHN</p><h2 id="admin-passkeys-title"><Fingerprint size={19} /> WebAuthn passkeys</h2></div>
         <button className="admin-refresh" type="button" onClick={() => { void load(); }} disabled={loading || registering || Boolean(busyId)}><RefreshCw size={14} /> Refresh</button>
       </div>
-      <p className="admin-passkeys__intro">Register a platform passkey or hardware security key as an additional Supabase MFA factor. This is separate from passwordless sign-in and does not replace the existing Google Authenticator requirement.</p>
       <div className="admin-passkeys__assurance"><ShieldCheck size={17} /><span>Google Authenticator TOTP and AAL2 remain mandatory for Admin access. Role changes, account suspension/reactivation, and Admin device revocation also require a fresh WebAuthn assertion from the current session within five minutes.</span></div>
       {error && <p className="admin-passkeys__message admin-passkeys__message--error" role="alert"><AlertCircle size={16} />{error}</p>}
       {notice && <p className="admin-passkeys__message admin-passkeys__message--success" role="status">{notice}</p>}
