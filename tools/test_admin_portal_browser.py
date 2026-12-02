@@ -768,7 +768,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     # Cover the remaining Admin workspaces. These pages are intentionally
     # transparent when a workflow is guidance-only rather than live-connected.
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security").click()
-    expect(page.get_by_role("heading", name="Security overview")).to_be_visible()
+    expect(page.get_by_role("heading", name="Security", level=2)).to_be_visible()
     expect(page.get_by_role("heading", name="WebAuthn passkeys")).to_be_visible()
     passkey_panel = page.locator(".admin-passkeys")
     expect(passkey_panel).to_contain_text("Google Authenticator TOTP")
