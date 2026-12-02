@@ -467,3 +467,41 @@
 @media (max-width: 600px) {
   .admin-workspace .admin-ips-flowchart__steps { padding: 16px; }
 }
+
+
+.admin-workspace .admin-overview-grid { grid-template-columns: minmax(0, 1fr); }
+.admin-workspace .admin-ips-flowchart__branches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0 24px 24px;
+}
+.admin-workspace .admin-ips-flowchart__branch {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-surface);
+}
+.admin-workspace .admin-ips-flowchart__branch > strong {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--admin-ink);
+}
+.admin-workspace .admin-ips-flowchart__branch ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-workspace .admin-ips-flowchart__branch--allow { border-color: #9bbba3; }
+.admin-workspace .admin-ips-flowchart__branch--deny { border-color: #d8a2a2; }
+@media (max-width: 760px) {
+  .admin-workspace .admin-ips-flowchart__branches {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 16px 16px;
+  }
+}
