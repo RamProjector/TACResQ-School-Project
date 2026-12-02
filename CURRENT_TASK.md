@@ -1,3 +1,15 @@
+## 2026-12-03 — Align Admin workspaces to the Activity Log layout
+
+- Added one responsive workspace frame shared by Overview, User Management, Security, Analytics, Activity Log, Settings, and Data & Continuity. It standardizes outer gutters, vertical rhythm, page controls, table spacing, panel edges, and keyboard-focus treatment.
+- Flattened nested Settings, Analytics, Recovery, Attachment, and dependency-health content cards into simple divider-led groups while preserving their existing data and actions.
+- Removed the Overview's duplicate destination shortcuts because the primary sidebar already provides the same navigation.
+- Renamed repeated inner page titles to distinct section labels: Account directory and Account protection.
+- Added a dedicated alignment regression contract and updated the existing navigation/security source contracts.
+- Branch: `agent/admin-workspace-alignment`; PR #381.
+- Validation: source changes and PR diff reviewed; GitHub reports the PR mergeable. No workflow runs or commit statuses were returned for the PR head, so automated tests, frontend build, live browser visual QA, and deployment remain unverified. No production database or service configuration was changed.
+
+---
+
 ## 2026-12-02 — Normalize Admin panel edge spacing
 
 - Added a shared panel inset for headings, labels, filter/search rows, settings navigation, action buttons, footnotes, and content grids.
