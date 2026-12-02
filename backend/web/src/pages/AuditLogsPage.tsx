@@ -399,6 +399,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
     <section className="audit-page" aria-labelledby="audit-page-title" aria-busy={loading}>
       <div className="audit-page__intro">
         <div>
+          <p className="admin-eyebrow">ADMINISTRATION / RECORDS</p>
           <h2 id="audit-page-title">Activity log</h2>
         </div>
         <button className="admin-refresh" type="button" onClick={() => {
@@ -408,7 +409,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
           <RefreshCw size={15} className={loading ? "admin-spin" : undefined} /> {loading ? "Refreshing…" : error ? "Retry" : "Refresh"}
         </button>
         <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Export all matching events, up to ${MAX_EXPORT_EVENTS.toLocaleString()}.`}>
-          {exporting ? <LoaderCircle size={15} className="admin-spin" /> : <Download size={15} />} {exporting ? "Preparing export…" : "Export all matches"}
+          {exporting ? <LoaderCircle size={15} className="admin-spin" /> : <Download size={15} />} {exporting ? "Preparing…" : "Export CSV"}
         </button>
       </div>
 
@@ -477,11 +478,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
             </div>
             {expanded === event.event_id && (
               <div className="audit-event-card__details" id={"audit-event-details-" + event.event_id}>
-                <p>{event.summary}</p>
                 <dl>
-                  <div><dt>Event source</dt><dd>{sourceDisplay(event.source)}</dd></div>
-                  <div><dt>Performed by</dt><dd>{actorDisplay(event, profile)}</dd></div>
-                  <div><dt>Related record</dt><dd>{event.target_label || (event.incident_id !== null ? "Incident activity" : "Not applicable")}</dd></div>
                   {Object.entries(event.details).filter(([key]) => key !== "edit_number" && key !== "trace_id").map(([key, value]) => (
                     <div key={key}><dt>{formatDetailLabel(key)}</dt><dd>{formatDetailValue(value)}</dd></div>
                   ))}
