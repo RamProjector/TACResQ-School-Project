@@ -31,7 +31,7 @@ assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session m
 assert 'className="admin-security-intro"' in admin
 assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
 assert "Administrator access requires Google Authenticator TOTP." not in admin
-assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin
+assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-label="System logs"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
 assert "previousFocus.current = document.activeElement instanceof HTMLElement" in admin
 assert "if (trigger?.isConnected) trigger.focus()" in admin, "Closing the role-change dialog must restore focus to its trigger when it still exists."
