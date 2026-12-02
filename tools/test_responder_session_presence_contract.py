@@ -13,6 +13,8 @@ api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_te
 supabase_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
+models = (ROOT / "app/src/main/java/com/tacresq/app/data/model/Models.kt").read_text()
+dispatcher_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 
 checks = {
     "presence is stored per profile and signed Auth session in the private schema": (
@@ -67,6 +69,15 @@ checks = {
         and "container.repository.heartbeatResponderPresence()" in app_root
         and "delay(30_000L)" in app_root
         and "Presence is independent of GPS consent" in app_root
+    ),
+    "dispatcher model parses online and last-seen metadata": (
+        '@SerializedName("is_online") val isOnline: Boolean? = null' in models
+        and '@SerializedName("last_seen_at") val lastSeenAt: String? = null' in models
+    ),
+    "offline units are excluded from new assignment choices and status is visible": (
+        "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false" in dispatcher_screen
+        and 'true -> "Online"' in dispatcher_screen
+        and 'false -> "Offline"' in dispatcher_screen
     ),
 }
 
