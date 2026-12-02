@@ -329,7 +329,6 @@ export default function AdminAttachmentInventory() {
               </ol>
             )}
             {uploadTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Upload event pages"><span>Page {uploadPageIndex + 1} of {Math.ceil(uploadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, uploadPageIndex - 1); setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || uploadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = uploadPageIndex + 1; setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || (uploadPageIndex + 1) * 10 >= uploadTotal}>Next</button></div></div>}
-            <p className="admin-attachment-live__upload-note">This is trusted metadata recorded when a new Storage object row is created. It does not record downloads, prove that a recipient opened an attachment, verify the stored bytes cryptographically, or include uploads made before the migration.</p>
           </section>
 
           <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-deletion-events-title">
@@ -353,7 +352,6 @@ export default function AdminAttachmentInventory() {
               </ol>
             )}
             {deletionTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Deletion event pages"><span>Page {deletionPageIndex + 1} of {Math.ceil(deletionTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, deletionPageIndex - 1); setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || deletionPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = deletionPageIndex + 1; setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || (deletionPageIndex + 1) * 10 >= deletionTotal}>Next</button></div></div>}
-            <p className="admin-attachment-live__upload-note">Deletion events record Storage object-row removal metadata only. They do not identify the deleted object path, establish who downloaded or opened an attachment, or prove the underlying bytes were securely erased.</p>
           </section>
 
           <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-download-events-title">
@@ -377,7 +375,6 @@ export default function AdminAttachmentInventory() {
               </ol>
             )}
             {downloadTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Download response pages"><span>Page {downloadPageIndex + 1} of {Math.ceil(downloadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, downloadPageIndex - 1); setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || downloadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = downloadPageIndex + 1; setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || (downloadPageIndex + 1) * 10 >= downloadTotal}>Next</button></div></div>}
-            <p className="admin-attachment-live__upload-note">The Edge Function retrieves bytes through the caller’s authenticated Storage policy, computes SHA-256, and records metadata without storing object paths or image bytes. The response digest is checked by Android. A server receipt means the response was prepared, not proof the client received or opened it.</p>
           </section>
 
       {inventory && bucket && objects && reservations && (
