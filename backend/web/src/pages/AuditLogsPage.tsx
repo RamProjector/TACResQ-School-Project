@@ -411,6 +411,16 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
   const hasFilters = Boolean(query || category !== "all" || source !== "all" || from || to || actorId || targetId || incidentId);
+  const activeFilters: { key: string; label: string; clear: () => void }[] = [
+    ...(query ? [{ key: "query", label: "Search: " + query, clear: () => setQuery("") }] : []),
+    ...(category !== "all" ? [{ key: "category", label: "Category: " + categoryLabels[category], clear: () => setCategory("all") }] : []),
+    ...(source !== "all" ? [{ key: "source", label: "Source: " + sourceDisplay(source), clear: () => setSource("all") }] : []),
+    ...(from ? [{ key: "from", label: "From: " + from, clear: () => setFrom("") }] : []),
+    ...(to ? [{ key: "to", label: "To: " + to, clear: () => setTo("") }] : []),
+    ...(actorId ? [{ key: "actor", label: "Actor ID: " + actorId, clear: () => setActorId("") }] : []),
+    ...(targetId ? [{ key: "target", label: "Target ID: " + targetId, clear: () => setTargetId("") }] : []),
+    ...(incidentId ? [{ key: "incident", label: "Incident ID: " + incidentId, clear: () => setIncidentId("") }] : []),
+  ];
   const advancedFilterCount = [actorId, targetId, incidentId].filter((value) => value.trim().length > 0).length;
   const firstVisiblePage = Math.max(0, Math.min(page - 2, pageCount - 5));
   const visiblePages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => firstVisiblePage + index);
@@ -459,6 +469,17 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <button className="audit-page__reset" type="button" onClick={resetFilters} disabled={!hasFilters}>Clear filters</button>
       </div>
 
+      {activeFilters.length > 0 && (
+        <div className="audit-page__active-filters" aria-label="Active filters">
+          <span className="audit-page__active-label">Filtered by</span>
+          {activeFilters.map((filter) => (
+            <button key={filter.key} type="button" className="audit-page__filter-chip" onClick={() => { filter.clear(); setPage(0); }} aria-label={"Remove " + filter.label}>
+              {filter.label}<span aria-hidden="true">×</span>
+            </button>
+          ))}
+          <button type="button" className="audit-page__clear-inline" onClick={resetFilters}>Clear all</button>
+        </div>
+      )}
       {error && <div className="admin-banner admin-banner--error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
 
       <div className="audit-page__summary" role="status" aria-live="polite">
@@ -511,12 +532,12 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                       <td colSpan={7}>
               <div className="audit-event-card__details" id={"audit-event-details-" + event.event_id}>
                 <dl>
-                  {Object.entries(event.details).filter(([key]) => key !== "edit_number" && key !== "trace_id").map(([key, value]) => (
+                  {Object.entries(event.details).filter(([key]) => !isSensitiveAuditDetailKey(key) && key !== "edit_number" && key !== "trace_id").map(([key, value]) => (
                     <div key={key}><dt>{formatDetailLabel(key)}</dt><dd>{formatDetailValue(value)}</dd></div>
                   ))}
                 </dl>
                 <details className="audit-event-card__references">
-                  <summary>Technical references</summary>
+                  <summary>Technical context and references</summary>
                   <dl>
                     <div><dt>Event reference</dt><dd><code>{event.event_id}</code><button type="button" onClick={() => void copyEventId(event.event_id)} aria-label={copiedEventId === event.event_id ? "Reference copied" : "Copy technical reference"} title={copiedEventId === event.event_id ? "Copied" : "Copy reference"}>{copiedEventId === event.event_id ? <Check size={12} /> : <Copy size={12} />}{copiedEventId === event.event_id ? "Copied" : "Copy"}</button></dd></div>
                     <div><dt>Source key</dt><dd><code>{event.source}</code></dd></div>
