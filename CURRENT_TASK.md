@@ -1,3 +1,15 @@
+## 2026-12-03 — Expand Admin workspace refactor and frontend CI
+
+- Extracted the Settings workspace from `AdminConsole.tsx` into `AdminSettingsWorkspace.tsx` and moved its shared settings/page-size types into `adminSettingsTypes.ts`.
+- Kept route changes, unsaved-change confirmation, browser-local persistence, page-size synchronization, reset, and save behavior in the parent console. The extracted component is presentation-only and receives controlled values and callbacks; it does not call Supabase or access browser storage.
+- The extraction removes roughly 73 net lines of Settings markup from the 2,062-line console and gives the Settings page a separate component boundary without changing its existing privacy, notification, accessibility, or general-settings content.
+- Added a regression contract for the component boundary, controlled callbacks, navigation semantics, and preservation of the Settings subpages.
+- Added a dedicated CI job that installs the exact locked frontend dependencies with pnpm 10.18.0 and runs `pnpm build`, which includes TypeScript checking and the Vite production build.
+- Source inspection confirms the new component is imported and rendered once, parent callbacks remain connected, presentation code has no Supabase/localStorage dependency, and the frontend build job is present.
+- No TypeScript build or Python test execution has yet been observed for the latest head. Browser visual QA and interactive accessibility checks remain outstanding. No production deployment or database changes were made.
+
+---
+
 ## 2026-12-03 — Make Admin regression contracts execute in CI
 
 - Corrected both Admin workspace alignment and directory pagination contract scripts: direct Python execution now discovers and runs every `test_*` function, prints each passing check, and fails on assertion errors or an empty test set.
