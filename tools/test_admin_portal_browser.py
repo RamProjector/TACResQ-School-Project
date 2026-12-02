@@ -747,7 +747,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("button", name="View details for API operation auth.get_user (rejected)").click()
     expect(page.get_by_text("AUTH_DENIED")).to_be_visible()
     page.get_by_role("button", name="Clear filters").click()
-    expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("Test Requester account suspended")).to_be_visible(timeout=10000)
     completed.append("Activity Log searches bounded API failure and rejection events using the source and text filters")
 
     # Aggregate analytics and CSV export use validated reporting data only.
