@@ -623,7 +623,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("Admin credentials cannot bypass the verified TOTP/AAL2 gate")
     page.close()
 
-    # A verified AAL2 Admin sees exactly the four coursework-scoped sections.
+    # A verified AAL2 Admin sees the four operational sections plus Settings.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(page, login="valid", role="admin", aal="aal2")
     page.goto(BASE_URL, wait_until="domcontentloaded")
@@ -633,12 +633,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "System logs", "IDS/IPS flowchart"):
+    for label in ("Overview", "Users & roles", "System logs", "IDS/IPS flowchart", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Analytics & reports", "Data & continuity", "Settings", "Security"):
+    for removed in ("Analytics & reports", "Data & continuity", "Security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with only Overview, Users & roles, System logs, and IDS/IPS flowchart")
+    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, IDS/IPS flowchart, and Settings")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
     navigation.get_by_role("button", name="Users & roles", exact=True).click()
@@ -695,6 +695,17 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("region", name="Role or permission discrepancy path")).to_be_visible()
     expect(page.get_by_text("Warn and notify the administrator")).to_be_visible()
     completed.append("IDS/IPS flowchart renders the authorized and discrepancy paths with required audit fields and administrator warning")
+
+    # Settings is restored as a real workspace with editable local preferences and an honest security boundary.
+    navigation.get_by_role("button", name="Settings", exact=True).click()
+    expect(page.get_by_role("heading", name="General & appearance")).to_be_visible()
+    for label in ("Workspace", "Accessibility", "Notifications", "Privacy & data", "Sign-in & security"):
+        expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
+    page.get_by_role("button", name="Sign-in & security", exact=True).click()
+    expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
+    expect(page.get_by_text("Login throttling", exact=True)).to_be_visible()
+    expect(page.get_by_text("Forgot password", exact=True)).to_be_visible()
+    completed.append("Settings restores the custom workspace tabs and reports real Supabase sign-in and recovery boundaries")
 
     # The authenticated workspace must fit a phone viewport and its drawer must route and close.
     page.set_viewport_size({"width": 390, "height": 844})

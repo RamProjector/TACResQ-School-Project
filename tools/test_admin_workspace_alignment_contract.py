@@ -56,12 +56,12 @@ def test_current_overview_directory_flowchart_and_logs_have_distinct_composition
     assert "nth-child(4)" in COMPOSITION and "nth-child(5)" in COMPOSITION
 
 
-def test_removed_workspaces_do_not_return_to_primary_navigation():
+def test_primary_navigation_restores_settings_without_readding_retired_workspaces():
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "IDS/IPS flowchart"')
+    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "IDS/IPS flowchart"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
-    for removed in ("Analytics & reports", "Data & continuity", "Settings", 'label: "Security"'):
+    for removed in ("Analytics & reports", "Data & continuity", 'label: "Security"'):
         assert removed not in nav
 
 
