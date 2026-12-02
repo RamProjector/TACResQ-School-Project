@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 migration = (ROOT / "supabase/migrations/20261202194507_responder_session_presence_and_assignment_guard.sql").read_text()
 hardening = (ROOT / "supabase/migrations/20261202194516_harden_responder_presence_helper_access.sql").read_text()
 expiry = (ROOT / "supabase/migrations/20261202195750_use_statement_time_for_responder_presence_expiry.sql").read_text()
+assignment_acl = (ROOT / "supabase/migrations/20261202200246_revoke_client_execute_on_internal_team_assignment.sql").read_text()
 api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
 supabase_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
@@ -76,6 +77,11 @@ checks = {
     "dispatcher model parses online and last-seen metadata": (
         '@SerializedName("is_online") val isOnline: Boolean? = null' in models
         and '@SerializedName("last_seen_at") val lastSeenAt: String? = null' in models
+    ),
+    "internal assignment implementation stays non-client-executable": (
+        "REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[])" in assignment_acl
+        and "FROM PUBLIC, anon, authenticated" in assignment_acl
+        and "GRANT EXECUTE" not in assignment_acl
     ),
     "offline units are excluded from new assignment choices and status is visible": (
         "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false" in dispatcher_screen
