@@ -273,10 +273,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [lifecycleHistoryHasMore, setLifecycleHistoryHasMore] = useState(false);
   const lifecycleHistoryOffset = useRef(0);
   const lifecycleHistoryRequest = useRef(0);
-  const [recentAuthenticationEvents, setRecentAuthenticationEvents] = useState<AdminInvestigationEvent[]>([]);
-  const [authenticationEventsLoading, setAuthenticationEventsLoading] = useState(false);
-  const [authenticationEventsError, setAuthenticationEventsError] = useState<string | null>(null);
-  const [authenticationEventsLoadedAt, setAuthenticationEventsLoadedAt] = useState<string | null>(null);
   const [todayActivityEvents, setTodayActivityEvents] = useState<AdminInvestigationEvent[]>([]);
   const [todayActivityCount, setTodayActivityCount] = useState<number | null>(null);
   const [todayActivityLoading, setTodayActivityLoading] = useState(false);
@@ -324,28 +320,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }, [query]);
   const [activeSection, setActiveSection] = useState<AdminSection>(() => resolveAdminSection(window.location.search));
   const [continuityPage, setContinuityPage] = useState<AdminContinuityPage>(() => new URLSearchParams(window.location.search).get("adminPage") === "attachments" ? "attachments" : "recovery");
-  const authenticationEventsRequest = useRef(0);
-  const refreshAuthenticationEvents = useCallback(async () => {
-    const requestId = ++authenticationEventsRequest.current;
-    setAuthenticationEventsLoading(true);
-    setAuthenticationEventsError(null);
-    try {
-      const result = await getAdminInvestigationEventsPage(5, 0, "", "authentication", "all", null, null, null, null, null);
-      if (requestId !== authenticationEventsRequest.current) return;
-      setRecentAuthenticationEvents(result.events);
-      setAuthenticationEventsLoadedAt(new Date().toISOString());
-    } catch {
-      if (requestId !== authenticationEventsRequest.current) return;
-      setAuthenticationEventsError("Authentication activity could not be loaded. Check Admin access and connection, then retry.");
-    } finally {
-      if (requestId === authenticationEventsRequest.current) setAuthenticationEventsLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    if (activeSection !== "security") return;
-    void refreshAuthenticationEvents();
-    return () => { authenticationEventsRequest.current += 1; };
-  }, [activeSection, refreshAuthenticationEvents]);
   const refreshTodayActivity = useCallback(async () => {
     const requestId = ++todayActivityRequest.current;
     setTodayActivityLoading(true);
@@ -1828,92 +1802,16 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           )}
           {activeSection === "security" && (
             <>
-            <section className="admin-panel admin-roadmap-panel">
-              <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2><ShieldCheck size={19} /> Security overview</h2></div><AdminHelpTip label="About security coverage" message="This section describes the repository implementation and current administrator session controls. It is not a complete security-event monitoring centre and does not prove that every branch migration is deployed." /></div>
-                <span className="admin-count">Branch policy · deployment unverified</span>
-              </div>
-              <div className="admin-roadmap-content">
-                <strong>Administrator access requires Google Authenticator TOTP.</strong>
-                <p>In this branch, the Supabase Auth flow supports a six-digit Google Authenticator TOTP factor, and protected Admin RPCs and audit-log reads check for an AAL2 session with a TOTP authentication method. This describes the repository implementation only; deployment and live-project enforcement have not been independently verified. No SMS or email OTP is configured by this flow. Supabase Auth does not currently provide app-generated recovery codes, so keep your authenticator available and do not remove your only verified factor.</p>
-                <span className="admin-roadmap-status"><ShieldCheck size={14} /> Password + Google Authenticator TOTP · enforced server-side</span>
-              </div>
-            </section>
-            <AdminSecurityStatus />
-            <AdminPasskeys />
-            <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
-            <section className="admin-panel admin-security-events" aria-labelledby="admin-security-events-title" aria-busy={authenticationEventsLoading}>
-              <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">AUTHENTICATION ACTIVITY</p><h2 id="admin-security-events-title"><History size={19} /> Recent authentication and device-security events</h2></div><AdminHelpTip label="About authentication events" message="This is a five-event preview from the protected investigation feed. Supabase Auth events appear only when Auth audit-log database persistence is enabled; external provider logs are not read here. The trusted device-verifier writer exists in this branch but is not deployed in the connected project. Device events appear only after the coordinated verifier deployment. This is not a complete sign-in or session history." /></div>
-                <div className="admin-analytics-controls">
-                  <span className="admin-data-freshness" data-state={authenticationEventsError ? "error" : authenticationEventsLoading ? "loading" : authenticationEventsLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{authenticationEventsError ? "Unavailable" : authenticationEventsLoading ? "Refreshing…" : authenticationEventsLoadedAt ? "Updated " + formatManilaDateTime(authenticationEventsLoadedAt) + " · Asia/Manila" : "Not yet retrieved"}</span>
-                  <button className="admin-refresh" type="button" onClick={() => { void refreshAuthenticationEvents(); }} disabled={authenticationEventsLoading}><RefreshCw size={15} className={authenticationEventsLoading ? "admin-spin" : ""} /> {authenticationEventsError ? "Retry" : "Refresh"}</button>
+              <section className="admin-security-intro" aria-labelledby="admin-security-page-title">
+                <div>
+                  <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
+                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Security</h2>
                 </div>
-              </div>
-              {authenticationEventsError ? (
-                <div className="admin-health-unavailable" role="alert">{authenticationEventsError} Use Retry above to request this authentication preview again.</div>
-              ) : authenticationEventsLoading && recentAuthenticationEvents.length === 0 ? (
-                <div className="admin-empty" role="status"><LoaderCircle size={18} className="admin-spin" /> Loading authentication activity…</div>
-              ) : recentAuthenticationEvents.length === 0 ? (
-                <p className="admin-panel__footnote" role="status">No authentication events were returned by the connected source for this preview. This does not prove that no sign-ins occurred.</p>
-              ) : (
-                <div className="admin-table-wrap">
-                  <table className="admin-table">
-                    <caption className="admin-table-caption">Latest five authentication and device-security events returned by the protected investigation feed</caption>
-                    <thead><tr><th scope="col">Event</th><th scope="col">Severity</th><th scope="col">Account / actor</th><th scope="col">Auth session</th><th scope="col">Trace / correlation</th><th scope="col">Recorded (Manila)</th><th scope="col">Source</th></tr></thead>
-                    <tbody>{recentAuthenticationEvents.map((event) => {
-                      const authSessionId = typeof event.details.auth_session_id === "string" ? event.details.auth_session_id : null;
-                      const traceId = typeof event.details.trace_id === "string" ? event.details.trace_id : null;
-                      const correlationId = typeof event.details.correlation_id === "string" ? event.details.correlation_id : null;
-                      const relatedReference = traceId ?? correlationId;
-                      const relatedReferenceType = traceId ? "Trace" : correlationId ? "Correlation" : null;
-                      const severity = typeof event.details.severity === "string" ? event.details.severity : null;
-                      return (
-                        <tr key={event.event_id}>
-                          <td>{event.summary}</td>
-                          <td>{severity ? severity.toUpperCase() : "—"}</td>
-                          <td>{event.actor_label}</td>
-                          <td>{authSessionId ? <div className="admin-security-event-reference"><code title={authSessionId}>Session · {authSessionId.slice(-8)}</code><button className="admin-account-details" type="button" onClick={() => navigateToSection("audit", authSessionId)} aria-label={`Find activity from Auth session ${authSessionId}`}>Find activity</button></div> : "Not recorded"}</td>
-                          <td>{relatedReference && relatedReferenceType ? <div className="admin-security-event-reference"><code title={relatedReference}>{relatedReferenceType} · {relatedReference.slice(-8)}</code><button className="admin-account-details" type="button" onClick={() => navigateToSection("audit", relatedReference)} aria-label={`Find events with ${relatedReferenceType.toLowerCase()} ID ${relatedReference}`}>Find related</button></div> : "Not recorded"}</td>
-                          <td className="admin-date">{formatDate(event.occurred_at)}</td>
-                          <td><code>{event.source}</code></td>
-                        </tr>
-                      );
-                    })}</tbody>
-                  </table>
-                </div>
-              )}
-              <div className="admin-settings-actions">
-                <span className="admin-panel__footnote">Preview only · five most recent returned records. Session IDs are shown only when the source records one; use Activity log to search linked events.</span>
-                <button className="admin-filter-reset" type="button" onClick={() => navigateToSection("audit")}>Open activity log</button>
-              </div>
-            </section>
-            <section className="admin-panel admin-access-review" aria-labelledby="admin-access-review-title">
-              <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">LEAST-PRIVILEGE REVIEW</p><h2 id="admin-access-review-title"><ShieldCheck size={19} /> Admin access review</h2></div><AdminHelpTip label="About Admin access review" message="This matrix summarizes the current Admin portal boundary from the repository. It is not a live scan of every database policy, API, Storage object, or user permission." /></div>
-                <span className="admin-count">Single Admin role</span>
-              </div>
-              <p className="admin-panel__footnote">The portal currently uses one Admin application role, not separate Auditor, Security Admin, or User Manager roles. Protected Admin RPCs require the current Admin profile and an AAL2 session containing TOTP. Navigation visibility is not an authorization boundary; the database remains authoritative.</p>
-              <div className="admin-table-wrap" role="region" aria-label="Admin portal permission matrix; horizontally scrollable" tabIndex={0}>
-                <table className="admin-table" aria-describedby="admin-access-review-limitations">
-                  <caption className="admin-table-caption">Repository-backed access boundaries for the current Admin portal</caption>
-                  <thead><tr><th scope="col">Capability</th><th scope="col">Current authorization</th><th scope="col">Boundary / limitation</th></tr></thead>
-                  <tbody>
-                    <tr><th scope="row">Overview and dependency reachability</th><td>Admin portal</td><td>Fixed reachability probes only; not emergency-service readiness.</td></tr>
-                    <tr><th scope="row">Data &amp; continuity</th><td>Admin portal · read-only guidance</td><td>Links operator procedures and stores protected operator attestations; no provider backup, restore, or configuration controls are connected.</td></tr>
-                    <tr><th scope="row">Attachment storage</th><td>Admin portal · read-only guidance</td><td>Summarizes source and dated inspection evidence only; no live bucket query, object listing, media access, or cleanup action is available.</td></tr>
-                    <tr><th scope="row">Account directory</th><td>Admin + AAL2 + TOTP</td><td>Bounded account directory with current Active/Suspended state; it is not a complete authentication history.</td></tr>
-                    <tr><th scope="row">Change an ordinary account role</th><td>Admin + AAL2 + TOTP; reason required</td><td>Only requester, responder, driver, and dispatcher roles. Admin promotion/demotion is trusted-operator-only; active incident assignments block changes.</td></tr>
-                    <tr><th scope="row">Activity and investigation history</th><td>Admin + AAL2 + TOTP</td><td>Read-only, source-bounded history. Denied privileged RPC attempts and some direct-client operations are not comprehensively recorded.</td></tr>
-                    <tr><th scope="row">Aggregate reports</th><td>Admin + AAL2 + TOTP</td><td>Aggregate request metrics only; no requester names, contact details, descriptions, or coordinates in the report export.</td></tr>
-                    <tr><th scope="row">Authenticator and session controls</th><td>Current signed-in Admin account</td><td>Self-service factor/session operations only; not arbitrary management of another user's factors or sessions.</td></tr>
-                    <tr><th scope="row">Suspend or reactivate accounts</th><td>Admin + AAL2 + TOTP; reason required</td><td>Suspension and reactivation are available for non-Admin accounts. Active incident assignments must be released or completed before suspension; duty status remains separate.</td></tr>
-                  </tbody>
-                </table>
-              </div>
-              <p className="admin-panel__footnote" id="admin-access-review-limitations">This is a reviewed portal capability summary, not a live per-user permission calculation or exhaustive cross-layer authorization audit. Requester, responder, driver, and dispatcher operational permissions remain separately enforced by their own server-side policies. Admin access does not implicitly grant dispatch or field-unit powers.</p>
-            </section>
-
+                <p>Manage your authenticator, passkeys, registered devices, and security alerts.</p>
+              </section>
+              <AdminSecurityStatus />
+              <AdminPasskeys />
+              <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
             </>
           )}
           {activeSection === "recovery" && (
