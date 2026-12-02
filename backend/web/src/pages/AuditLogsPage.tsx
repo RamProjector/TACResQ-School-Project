@@ -155,6 +155,30 @@ function csvCell(value: string): string {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
+function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], profile: TacruProfile): string {
+  const rows = [
+    ["Event reference", "Recorded at (UTC)", "Source", "Category", "Event type", "Actor", "Target", "Incident reference", "Summary"],
+    ...events.map((event) => [
+      event.event_id, event.occurred_at, sourceDisplay(event.source), categoryLabels[event.category],
+      formatDetailLabel(event.event_type), actorDisplay(event, profile), event.target_label ?? "",
+      event.incident_id === null ? "" : String(event.incident_id), event.summary,
+    ]),
+  ];
+  const csv = "\uFEFF" + rows.map((row) => row.map((value) => csvCell(String(value))).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "tacresq-activity-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  const filename = link.download;
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
+}
+
 export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const [events, setEvents] = useState<AdminInvestigationEvent[]>([]);
   // Clipboard promises can resolve after a filter/page change has cleared the
@@ -265,39 +289,6 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
     };
   }, [page, query, category, source, from, to, actorId, targetId, incidentId, actorFilterId, targetFilterId, incidentFilterId, idFilterError, refreshVersion, dateRangeError]);
 
-  useEffect(() => {
-    let active = true;
-    setLifecycleLoading(true);
-    setLifecycleError(null);
-    // A new page or retry starts a new read. Remove the prior page's rows and
-    // count until this response succeeds so stale lifecycle data is not shown
-    // as though it belongs to the requested page.
-    setLifecycleEvents([]);
-    setLifecycleTotal(0);
-    setLifecycleLastCheckedAt(null);
-    void getAdminAccountLifecycleEvents(lifecyclePageSize, lifecyclePage * lifecyclePageSize).then((result) => {
-      if (!active) return;
-      if (lifecyclePage > 0 && lifecyclePage * lifecyclePageSize >= result.total_count) {
-        setLifecycleTotal(result.total_count);
-        setLifecycleEvents([]);
-        setLifecyclePage(Math.max(0, Math.ceil(result.total_count / lifecyclePageSize) - 1));
-        return;
-      }
-      setLifecycleEvents(result.events);
-      setLifecycleTotal(result.total_count);
-      setLifecycleLastCheckedAt(new Date().toISOString());
-    }).catch((cause: unknown) => {
-      if (!active) return;
-      setLifecycleEvents([]);
-      setLifecycleTotal(0);
-      setLifecycleLastCheckedAt(null);
-      setLifecycleError("Account lifecycle history is unavailable. Check Admin access and connection, then retry.");
-    }).finally(() => {
-      if (active) setLifecycleLoading(false);
-    });
-    return () => { active = false; };
-  }, [lifecyclePage, refreshVersion, lifecycleRefreshVersion]);
-
   async function exportAllMatchingEvents() {
     if (exporting || loading || dateRangeError || idFilterError || total === 0) return;
     setExporting(true);
@@ -346,7 +337,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         throw new Error("The export returned an incomplete event set. No CSV was downloaded; refresh and retry.");
       }
       exportVisibleInvestigationEvents(collected, profile);
-      setExportFeedback("Exported " + collected.length.toLocaleString() + " matching events. Account lifecycle history remains a separate list.");
+      setExportFeedback("Exported " + collected.length.toLocaleString() + " matching events.");
     } catch {
       setExportFeedback("The matching Activity Log events could not be exported. Refresh the filters and retry.");
     } finally {
@@ -397,11 +388,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
     setExpanded(null);
   }
 
-  const lifecyclePageCount = Math.ceil(lifecycleTotal / lifecyclePageSize);
   const pageCount = Math.ceil(total / PAGE_SIZE);
-  const notificationReadCount = events.filter((event) =>
-    event.source === "app_action_audit_logs" && event.event_type === "notification_marked_read"
-  ).length;
 
   const hasFilters = Boolean(query || category !== "all" || source !== "all" || from || to || actorId || targetId || incidentId);
   const firstVisiblePage = Math.max(0, Math.min(page - 2, pageCount - 5));
