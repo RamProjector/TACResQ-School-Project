@@ -167,6 +167,22 @@ class DatabaseBackupArchiveTests(unittest.TestCase):
                 safe_unpack(archive, nonempty, EXPECTED_PROJECT_REF)
             self.assertEqual((nonempty / "keep.txt").read_text(encoding="utf-8"), "keep")
 
+    def test_rejects_excessive_member_count_before_materializing_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "many-members.tar.gz"
+            # Repeated headers are intentionally invalid; the verifier must
+            # stop at the fifth header rather than loading the whole archive.
+            with tarfile.open(archive, "w:gz") as bundle:
+                for index in range(10_000):
+                    info = tarfile.TarInfo(f"extra-{index}.bin")
+                    info.size = 1
+                    bundle.addfile(info, io.BytesIO(b"x"))
+            destination = root / "recovery"
+            with self.assertRaisesRegex(ValueError, "too many members"):
+                safe_unpack(archive, destination, EXPECTED_PROJECT_REF)
+            self.assertEqual(list(destination.iterdir()), [])
+
     def test_cli_refuses_another_project_reference(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
