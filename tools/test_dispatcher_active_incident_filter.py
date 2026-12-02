@@ -8,7 +8,7 @@ screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScre
 assert "val activeIncidents = state.incidents.filter { it.status.isActive }" in screen, (
     "The active incident collection must use the shared lifecycle predicate."
 )
-assert "items(activeIncidents, key = { it.id })" in screen, (
+assert 'items(activeIncidents, key = { "active-" + it.id })' in screen, (
     "The Active incidents section must render the filtered active collection."
 )
 assert "val recentClosedIncidents = state.incidents" in screen, (
