@@ -308,7 +308,7 @@ assert "trim(p_reason)" in role_body and "user_role_changed" in role_body
 # Security keeps the live controls visible and moves long deployment caveats
 # into a collapsed disclosure; the Activity Log is the single event-history view.
 assert 'className="admin-security-intro"' in admin
-assert "Security coverage &amp; deployment notes" in security_status
+assert '<h2 id="admin-security-status-title"><ShieldCheck size={19} /> Current MFA status</h2>' in security_status, "The live MFA status component must retain its current-status heading."
 assert "Recent authentication and device-security events" not in admin
 assert "Admin access review" not in admin
 assert "api_admin_list_investigation_events" in (ROOT / "supabase/migrations/20261122120710_admin_investigation_events.sql").read_text().lower()
