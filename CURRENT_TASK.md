@@ -4135,3 +4135,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added All/Unread filtering, visible result counts, an explicit refresh action, empty-unread state, Escape/outside-click dismissal, and focus return to the notification trigger. No new notification RPC, delivery claim, or database behavior was introduced.
 - Added notification-center regression assertions and scoped responsive controls styling.
 - Validation at edit time: source-level contract added; exact-head CI/build and browser keyboard/visual checks remain pending. No production data or deployment changes.
+
+## 2026-12-03 — Correct Security event and correlation semantics
+
+- Updated the Security workspace copy to distinguish the source-specific device-security event feed from a unified alert engine; the page no longer implies that cross-source security alerts are generated.
+- Renamed correlation actions to identify the exact reference being searched. A stored `trace_id` is presented as a recorded trace reference, not automatically as a verified distributed trace.
+- Clarified that missing correlation fields cannot be reconstructed by matching timestamps or account names. Existing Activity Log search remains the destination; no fabricated joins, new alert rules, device trust enforcement, session revocation, or production changes were added.
+- Added source-level regression assertions to the existing Security/Analytics UI contract. Execution and browser acceptance remain pending until CI runs on the updated head.
