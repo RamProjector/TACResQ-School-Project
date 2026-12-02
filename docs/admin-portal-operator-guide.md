@@ -68,15 +68,11 @@ The directory still applies search and role filters on the server, and paginatio
 The Overview page provides direct shortcuts to User Management, Reports, and Activity Log. These use the same section-navigation handler as the sidebar, so the selected workspace and `adminPage` URL parameter remain synchronized and browser Back/Forward navigation continues to work. The shortcuts do not introduce new privileges or data access; each destination retains its existing authorization and loading behavior.
 
 
-## Security workspace layout
+## Security workspace
 
-The Security page heading explains the current administrator-session and authenticator scope, while Reports describes the aggregate measures and reporting period available there. Long authenticator names wrap within the factor inventory on narrow screens; factor-management actions move below the factor details on small viewports to avoid horizontal overflow. The interface remains read-only for account suspension/reactivation until the documented security release gates pass. The database transition RPC is staged, but its EXECUTE grant remains revoked from client roles. Same-valid-JWT authorization coverage, migration/deployment verification, session-revocation behavior, and the Admin workflow are not complete. Do not attempt to invoke the RPC directly or treat the existence of the function as an enabled control.
+Security is organized around the controls administrators use: current MFA/session status, authenticator enrollment and removal, backup authenticator setup, WebAuthn passkeys, registered devices, and device-security alerts. The page keeps those live controls prominent and moves the longer branch/deployment caveats into the collapsed **Security coverage & deployment notes** disclosure.
 
-## Admin access review
-
-The Security workspace includes a read-only **Admin access review** matrix. It summarizes the current portal-level capabilities, the Admin + AAL2 + TOTP gate on protected Admin RPCs, the ordinary-role change restrictions, and operations that remain unavailable. The current portal uses one Admin application role; it does not create separate Auditor, Security Admin, or User Manager roles.
-
-The matrix is a repository-backed capability summary, not a live scan of every RLS policy, API route, Edge Function, Storage object, or individual user's effective permissions. Operational permissions for requesters, responders, drivers, and dispatchers remain separately enforced by their server-side policies. Admin access does not implicitly grant dispatch or field-unit powers.
+Device-security alerts retain actionable trace, device, and Auth-session references that open the unified Activity Log. Authentication history is searched in Activity Log rather than duplicated in a second five-event preview. The page is not a complete security monitoring centre; an empty event list does not prove that no suspicious activity occurred, and branch implementation notes do not by themselves prove deployment state.
 
 ## Mobile account directory navigation
 
@@ -93,7 +89,7 @@ The Settings page also explains current capability boundaries:
 
 ## Help & About workspace
 
-The Help & About section explains the purpose and limitations of Overview, User Management, Security, Reports, and Activity Log, with direct links to each workspace, including Settings and Admin access review. It identifies the Admin portal as a privileged administration interface rather than a dispatch console and does not claim an unconfigured support contact or release version.
+The Help & About section explains the purpose and limitations of Overview, User Management, Security, Reports, and Activity Log, with direct links to each workspace, including Settings. It identifies the Admin portal as a privileged administration interface rather than a dispatch console and does not claim an unconfigured support contact or release version.
 
 Contextual question-mark disclosures in Settings work with pointer, keyboard, and touch interaction through native disclosure controls. Their explanatory content is optional and can be hidden using the contextual-help preference. Important capability limitations remain visible in the page content and are not tooltip-only.
 
