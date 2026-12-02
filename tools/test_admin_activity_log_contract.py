@@ -5,8 +5,8 @@ PAGE = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(encoding="ut
 
 
 def test_activity_log_keeps_primary_search_and_source_category_filters():
-    assert 'aria-label="Search activity log"' in PAGE
-    assert 'aria-label="Activity log"' in PAGE
+    assert 'aria-label="Search system logs"' in PAGE
+    assert 'aria-label="System logs"' in PAGE
     assert '<option value="all">All categories</option>' in PAGE
     assert '<option value="all">All sources</option>' in PAGE
 
