@@ -1963,6 +1963,8 @@ psql -v ON_ERROR_STOP=1 -f tools/test_dependency_health_rpc.sql
 
 # Verify incident-image Storage RLS and the authenticated image-message RPC
 # against the minimal Storage schema created above.
+# Assignment fixtures in this replay seed private.responder_presence with
+# synthetic live sessions; duty_status alone is intentionally insufficient.
 psql -v ON_ERROR_STOP=1 -f tools/test_incident_chat_storage_policies.sql
 
 # Execute the read-only attachment inventory against the replayed schema.
