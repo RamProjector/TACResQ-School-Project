@@ -4143,3 +4143,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Clarified that missing correlation fields cannot be reconstructed by matching timestamps or account names. Existing Activity Log search remains the destination; no fabricated joins, new alert rules, device trust enforcement, session revocation, or production changes were added.
 - Added source-level regression assertions to the existing Security/Analytics UI contract. Execution and browser acceptance remain pending until CI runs on the updated head.
 - Analytics terminology now says protected aggregates are loading rather than calling values verified before they are returned; source-level contract protects the distinction.
+
+## 2026-12-03 — Scope Admin IPS navigation to the IDS/IPS criteria
+
+- Reduced the visible Admin navigation to Overview, Users & roles, System logs, and IDS/IPS flowchart. Old direct links for removed workspaces resolve to Overview.
+- Removed the Overview's dependency-reachability panel, dependency probe calls, and explanatory coverage/count notes.
+- Added the required IDS/IPS process flow with user identification, session recording, role/permission validation, ADD/EDIT/DELETE logging using the seven required field names, and administrator warning/notification.
+- Replaced the operator guide with criteria-scoped sections and removed unrelated workspace guidance.
+- Added a dedicated source contract and CI invocation for the scoped navigation, removed Overview diagnostics, and flowchart requirements. Removed obsolete contracts for the removed Overview dependency-health and Analytics workspace presentation.
+- No database schema, authorization policy, Supabase RPC, production data, Render configuration, or deployment was changed. The flowchart documents the required process; it does not by itself prove that role/permission discrepancy detection or notifications are implemented in the backend.
