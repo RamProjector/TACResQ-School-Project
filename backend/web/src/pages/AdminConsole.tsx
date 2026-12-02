@@ -1457,13 +1457,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </details>
           </section>
 
-          <nav className="admin-overview-shortcuts" aria-label="Additional Admin workspaces" hidden={activeSection !== "overview"}>
-            <button type="button" onClick={() => navigateToSection("users")}><Users size={15} /><span>User management</span></button>
-            <button type="button" onClick={() => navigateToSection("analytics")}><BarChart3 size={15} /><span>Analytics &amp; reports</span></button>
-            <button type="button" onClick={() => navigateToSection("audit")}><History size={15} /><span>Activity log</span></button>
-            <button type="button" onClick={() => navigateToContinuityPage("recovery")}><HardDrive size={15} /><span>Data &amp; continuity</span></button>
-          </nav>
-
           <section className="admin-panel admin-health-panel" aria-labelledby="admin-health-title" aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading">
               <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">SERVICE REACHABILITY</p><h2 id="admin-health-title"><ShieldCheck size={19} /> Dependency reachability</h2></div></div>
@@ -1517,7 +1510,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <section className="admin-panel" id="admin-user-management" aria-labelledby="admin-user-management-title" hidden={activeSection !== "users"}>
             <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> User management</h2></div></div>
+              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> Account directory</h2></div></div>
               <span className="admin-count">{directoryError ? "Account results unavailable" : totalUsers === 0 ? "0 matching accounts" : (page * pageSize + 1) + "–" + Math.min((page + 1) * pageSize, totalUsers) + " of " + totalUsers + " matching"}</span>
             </div>
             <div className="admin-toolbar">
@@ -1868,7 +1861,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <section className="admin-security-intro" aria-labelledby="admin-security-page-title">
                 <div>
                   <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Security</h2>
+                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>
                 </div>
                 <p>Manage your authenticator, passkeys, registered devices, and security alerts.</p>
               </section>
