@@ -293,7 +293,6 @@ jobs:
         run: python3 tools/test_manual_location_source.py
       - name: Check Supabase migration history alignment
         run: python3 tools/test_migration_history_alignment.py
-      - name: Check Admin analytics authorization and privacy contract
 
       - name: Check administrator TOTP MFA enforcement
         run: python3 tools/test_admin_totp_contract.py
@@ -327,7 +326,6 @@ jobs:
         run: python3 tools/test_admin_mobile_navigation_contract.py
       - name: Check Admin navigation focus contract
         run: python3 tools/test_admin_navigation_focus_contract.py
-      - name: Check Admin pending MFA cleanup contract
       - name: Check Admin privacy workspace contract
         run: python3 tools/test_admin_privacy_workspace_contract.py
       - name: Check Admin role dialog scroll-lock contract
