@@ -444,8 +444,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <span className="admin-data-freshness" data-state={error ? "error" : loading ? "loading" : lastSuccessfulRefresh ? "success" : "empty"}>{error ? "Unavailable" : loading ? "Refreshing…" : lastSuccessfulRefresh ? "Updated " + formatDate(lastSuccessfulRefresh) + " · Asia/Manila" : "Not yet refreshed"}</span>
       </div>
 
-      {(copyError || copiedEventId) && <p className="audit-page__feedback" role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
-      {exportFeedback && <p className="audit-page__feedback" role="status" aria-live="polite">{exportFeedback}</p>}
+      {(copyError || copiedEventId) && <p className={"audit-page__feedback" + (copyError ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
+      {exportFeedback && <p className={"audit-page__feedback" + (exportFeedback.startsWith("The matching") ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{exportFeedback}</p>}
 
       <div className="audit-page__list" id="audit-event-list" aria-busy={loading}>
         {loading ? (
