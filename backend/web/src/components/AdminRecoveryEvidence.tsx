@@ -331,7 +331,6 @@ export default function AdminRecoveryEvidence() {
         </div>
       </div>
       {paginationBlocked && <p className="admin-recovery-evidence__message" role="status">Pagination is paused because the source page and reported total disagree. Refresh before continuing.</p>}
-      <p className="admin-recovery-evidence__footnote"><Clock3 size={13} /> Entries are append-only and tied to the authenticated administrator. They do not replace encrypted off-site backups, provider retention, immutable manifests, or independent restore validation.</p>
     </section>
   );
 }
