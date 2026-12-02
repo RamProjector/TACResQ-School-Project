@@ -5,6 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 gate = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
+totp_settings = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text()
+settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
 home = (ROOT / "backend/web/src/pages/Home.tsx").read_text()
 admin = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 migration = (ROOT / "supabase/migrations/20261122050858_require_totp_for_admin_rpcs.sql").read_text().lower()
@@ -23,9 +25,15 @@ for marker in (
     'autocomplete="one-time-code"',
     'pattern="[0-9]{6}"',
 ):
-    assert marker in gate.lower(), f"Missing Admin TOTP flow marker: {marker}"
+    assert marker in (gate + totp_settings).lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
+assert '<AdminTotpSettings />' in settings_workspace
+assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
+assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
+assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
+assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
+
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
 assert 'className="admin-security-intro"' in admin
