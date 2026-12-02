@@ -196,3 +196,8 @@ assert "Search device reference" in DEVICE_SECURITY
 assert "Search Auth session" in DEVICE_SECURITY
 assert "It cannot be linked to another source by timestamp or account name alone." in DEVICE_SECURITY
 assert "Cross-source alerts are not currently generated." in ADMIN
+
+# The Analytics loading state describes the protected reporting source, not a
+# claim that aggregate values have been independently verified.
+assert "Loading protected incident aggregates…" in ADMIN
+assert "Loading verified incident aggregates…" not in ADMIN
