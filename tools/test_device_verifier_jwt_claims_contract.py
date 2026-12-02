@@ -11,6 +11,16 @@ assert "validateDeviceVerifierClaims(data.claims, supabaseUrl, undefined, config
 assert 'Deno.env.get("TACRESQ_DEVICE_VERIFIER_AUTH_ISSUER")' in source
 assert 'if (!verified) throw new Error("unauthorized")' in verified
 
+# The bounded request reader must release its stream lock on normal completion,
+# overflow, and read failure; a broken client stream must not retain resources.
+bounded_reader = source.split("async function readJsonBounded", 1)[1].split("async function verifiedClaims", 1)[0]
+assert "const reader = request.body.getReader();" in bounded_reader
+assert "size += value.byteLength;" in bounded_reader
+assert "if (size > MAX_BODY_BYTES)" in bounded_reader
+assert 'await reader.cancel("Request body exceeds the permitted size.")' in bounded_reader
+assert 'await reader.cancel("Request body stream could not be read.")' in bounded_reader
+assert "finally {\n    reader.releaseLock();\n  }" in bounded_reader
+
 print("Device verifier delegates verified project-bound claims to the tested JWT validator.")
 
 # The Edge Function must implement every Play Integrity SQL adapter it calls.
