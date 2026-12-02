@@ -4117,3 +4117,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 
 - Activity Log redesign: replaced the crowded audit-history screen with a focused report layout, cleaner heading/actions, compact search and filter controls, advanced actor/target/incident filters, responsive event cards, and simpler result/pagination status. Removed duplicated source-coverage essays, repeated operational disclaimers, the separate duplicate account-lifecycle panel (lifecycle events remain selectable in the unified protected investigation feed), redundant per-page export, and the page-only notification-read count. Kept server-side search/filter/pagination, CSV export of all matching results with the 2,000-event ceiling and consistency checks, event detail expansion, technical-reference correlation searches, and sensitive-field redaction. Updated Activity Log contract tests and operator export guidance. Commits include a39a1921, 2c08f331, 35c3485c, aae99f6a, f91e29df, a576775f, 39e90ef8, 7a6980db, 0458a3ab, 25c0e631, f545e8b6, and bb7fcfdd. Repository-only UI, tests, and documentation changes; no database, API, authorization, or deployment changes. Automated tests and browser visual QA have not yet been run.
+
+
+## 2026-12-03 — Extract and improve the Admin notification center
+
+- Extracted the notification inbox into a dedicated controlled presentation component. AdminConsole retains the Supabase reads, mark-read mutation, refresh lifecycle, unread count, and error/loading state ownership.
+- Added All/Unread filtering, visible result counts, an explicit refresh action, empty-unread state, Escape/outside-click dismissal, and focus return to the notification trigger. No new notification RPC, delivery claim, or database behavior was introduced.
+- Added notification-center regression assertions and scoped responsive controls styling.
+- Validation at edit time: source-level contract added; exact-head CI/build and browser keyboard/visual checks remain pending. No production data or deployment changes.
