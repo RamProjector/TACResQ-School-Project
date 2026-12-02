@@ -30,15 +30,16 @@ import retrofit2.http.Header
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Supabase Auth + optional authenticated Render RPC transport; only the publishable key is embedded in the app. */
+/** Supabase sessions with Render-throttled password sign-in and optional authenticated Render RPC transport. */
 class SupabaseTacApi private constructor(
+    private val renderAuth: RenderAuthWire,
     private val auth: SupabaseAuthWire,
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
 ) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi {
     override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
-        auth.login(body)
+        renderAuth.login(body)
     }
 
     override suspend fun register(body: RegisterRequest): AuthResponse = authenticate {
@@ -315,15 +316,16 @@ class SupabaseTacApi private constructor(
 
     companion object {
         fun create(tokenProvider: () -> String?, useRenderBridge: Boolean = false): TacApi =
-            createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL)
+            createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL, AppConfig.BASE_URL)
 
         internal fun createForTesting(tokenProvider: () -> String?, baseUrl: String): TacApi =
-            createInternal(tokenProvider, useRenderBridge = false, baseUrl = baseUrl)
+            createInternal(tokenProvider, useRenderBridge = false, baseUrl = baseUrl, renderBaseUrl = baseUrl)
 
         private fun createInternal(
             tokenProvider: () -> String?,
             useRenderBridge: Boolean,
             baseUrl: String,
+            renderBaseUrl: String,
         ): TacApi {
             val logging = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
             val common = OkHttpClient.Builder()
@@ -344,6 +346,18 @@ class SupabaseTacApi private constructor(
                 .client(common)
                 .addConverterFactory(GsonConverterFactory.create(gson))
                 .build()
+            val renderAuthClient = OkHttpClient.Builder()
+                .addInterceptor(TraceparentInterceptor())
+                .addInterceptor(logging)
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .build()
+            val renderAuthRetrofit = Retrofit.Builder()
+                .baseUrl(renderBaseUrl.trimEnd('/') + "/")
+                .client(renderAuthClient)
+                .addConverterFactory(GsonConverterFactory.create(gson))
+                .build()
+            val renderAuth = renderAuthRetrofit.create(RenderAuthWire::class.java)
             val bridgeRpc = if (useRenderBridge) {
                 val bridgeClient = OkHttpClient.Builder()
                     .addInterceptor { chain ->
@@ -358,13 +372,14 @@ class SupabaseTacApi private constructor(
                     .readTimeout(20, TimeUnit.SECONDS)
                     .build()
                 Retrofit.Builder()
-                    .baseUrl(AppConfig.BASE_URL)
+                    .baseUrl(renderBaseUrl.trimEnd('/') + "/")
                     .client(bridgeClient)
                     .addConverterFactory(GsonConverterFactory.create(gson))
                     .build()
                     .create(SupabaseBridgeRpcWire::class.java)
             } else null
             return SupabaseTacApi(
+                renderAuth,
                 retrofit.create(SupabaseAuthWire::class.java),
                 retrofit.create(SupabaseRpcWire::class.java),
                 retrofit.create(SupabaseStorageWire::class.java),
@@ -388,10 +403,13 @@ internal fun withStoredSessionAuthorization(
     return original.newBuilder().header("Authorization", "Bearer $token").build()
 }
 
-private interface SupabaseAuthWire {
-    @POST("auth/v1/token")
-    suspend fun login(@Body body: LoginRequest, @Query("grant_type") grantType: String = "password"): SupabaseSession
+private interface RenderAuthWire {
+    @Headers("Accept: application/json", "Cache-Control: no-store")
+    @POST("supabase/auth/login")
+    suspend fun login(@Body body: LoginRequest): SupabaseSession
+}
 
+private interface SupabaseAuthWire {
     @POST("auth/v1/signup")
     suspend fun signup(
         @Body body: SignupBody,

@@ -181,7 +181,11 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             val emailConfirmationRequired = failure?.message?.startsWith("Account created.") == true
             val loginRateLimited = isLogin && failure is ApiException && failure.httpCode == 429
             if (loginRateLimited) {
-                loginCooldown.start(SystemClock.elapsedRealtime())
+                val retryAfterMillis = (failure as? ApiException)?.retryAfterSeconds
+                    ?.coerceIn(1, 900)
+                    ?.times(1_000L)
+                    ?: 60_000L
+                loginCooldown.start(SystemClock.elapsedRealtime(), retryAfterMillis)
                 startLoginCooldownTicker()
             }
             _state.value = AuthUiState(

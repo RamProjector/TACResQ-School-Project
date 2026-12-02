@@ -58,7 +58,11 @@ class TokenHolder {
     var value: String? = null
 }
 
-class ApiException(message: String, val httpCode: Int? = null) : Exception(message)
+class ApiException(
+    message: String,
+    val httpCode: Int? = null,
+    val retryAfterSeconds: Int? = null,
+) : Exception(message)
 
 /**
  * Only discard a saved SOS after a response that definitively rejects the operation.
@@ -580,7 +584,15 @@ class TacRepository(
         } catch (e: HttpException) {
             // An expired or revoked token sends the user back to the login screen.
             if (e.code() == 401 && tokenHolder.value != null) endSession()
-            Result.failure(ApiException(errorMessage(e), e.code()))
+            val retryAfterSeconds = if (e.code() == 429) {
+                e.response()?.headers()?.get("Retry-After")
+                    ?.toLongOrNull()
+                    ?.coerceIn(1L, 900L)
+                    ?.toInt()
+            } else {
+                null
+            }
+            Result.failure(ApiException(errorMessage(e), e.code(), retryAfterSeconds))
         } catch (e: IOException) {
             Result.failure(ApiException("No connection. Check your network and try again."))
         } catch (e: ApiException) {
@@ -603,7 +615,7 @@ class TacRepository(
         // Keep the response generic even when Supabase returns a more specific
         // provider message such as "User already registered".
         val authPath = e.response()?.raw()?.request?.url?.encodedPath.orEmpty()
-        if (authPath.endsWith("/auth/v1/token")) {
+        if (authPath.endsWith("/supabase/auth/login") || authPath.endsWith("/auth/v1/token")) {
             return signInHttpErrorMessage(e.code())
         }
         if (authPath.endsWith("/auth/v1/signup")) {

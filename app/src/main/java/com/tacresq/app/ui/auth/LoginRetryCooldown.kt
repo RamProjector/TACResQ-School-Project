@@ -1,9 +1,9 @@
 package com.tacresq.app.ui.auth
 
 /**
- * A local user-experience cooldown activated only after Supabase Auth rejects
- * a password sign-in with HTTP 429. Supabase remains the authoritative
- * enforcement point; this class only prevents repeated retries from this UI.
+ * A local user-experience cooldown that mirrors the trusted Render/Laravel
+ * Supabase password-login proxy's Retry-After response. Server-side rate
+ * limiting is authoritative; this helper only disables repeated UI retries.
  */
 internal class LoginRetryCooldown(
     private val cooldownMillis: Long = DEFAULT_COOLDOWN_MILLIS,
@@ -14,9 +14,10 @@ internal class LoginRetryCooldown(
         require(cooldownMillis > 0) { "Cooldown must be positive." }
     }
 
-    fun start(nowElapsedMillis: Long) {
+    fun start(nowElapsedMillis: Long, durationMillis: Long = cooldownMillis) {
         require(nowElapsedMillis >= 0) { "Elapsed time cannot be negative." }
-        blockedUntilElapsedMillis = maxOf(blockedUntilElapsedMillis, nowElapsedMillis + cooldownMillis)
+        require(durationMillis > 0) { "Cooldown must be positive." }
+        blockedUntilElapsedMillis = maxOf(blockedUntilElapsedMillis, nowElapsedMillis + durationMillis)
     }
 
     fun remainingMillis(nowElapsedMillis: Long): Long {

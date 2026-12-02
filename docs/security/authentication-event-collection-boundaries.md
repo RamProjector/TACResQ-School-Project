@@ -134,3 +134,12 @@ The Laravel account.active middleware now emits a metadata-only laravel_auth / a
 The middleware denial remains authoritative even if audit delivery is unavailable: the event write cannot turn a suspended request into an allowed request or make SOS/dispatch functionality depend on the audit service. The feature test exercises the real middleware route and asserts the metadata-only event contract; the source contract requires this denial instrumentation.
 
 This source does not capture unauthenticated requests rejected before Sanctum resolves a user, every framework-level exception, direct Supabase Android/browser Auth events, or all direct database authorization denials. Those remain separate collection boundaries; no completeness claim is made.
+
+
+## Android Supabase password sign-in proxy
+
+Android password sign-in now calls the Render API route POST /api/supabase/auth/login. The route applies the trusted source-IP ceiling and the per-normalized-email-plus-source failure bucket before forwarding credentials to Supabase Auth. The response is the original Supabase session; this route does not create a Laravel user or Sanctum token.
+
+Only password sign-in is proxied. Signup, logout, password recovery, MFA enrollment/challenge, and normal Supabase RPC calls remain on their existing Supabase paths. The optional Render RPC bridge remains a separate opt-in transport.
+
+The Render route accepts the Cloudflare-overwritten CF-Connecting-IP header only and fails closed if it is missing or invalid. It does not fall back to caller-controlled X-Forwarded-For. Audit events record provider, operation, outcome, HTTP status, duration, provider request ID, error code, and request correlation only; email, password, access token, and refresh token are not recorded.

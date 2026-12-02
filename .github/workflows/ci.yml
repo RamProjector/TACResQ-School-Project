@@ -154,6 +154,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_auth_inline_validation.py
 
+      - name: Check Android Supabase login throttle proxy contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_supabase_auth_login_proxy_contract.py
+
       - name: Check Laravel login throttling contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_login_rate_limit_contract.py

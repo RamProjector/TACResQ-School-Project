@@ -10,6 +10,8 @@ required = (
     "val retryAfterSeconds: Int = 0",
     "loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())",
     "failure is ApiException && failure.httpCode == 429",
+    "failure.retryAfterSeconds",
+    "loginCooldown.start(SystemClock.elapsedRealtime(), retryAfterMillis)",    "failure is ApiException && failure.httpCode == 429",
     "startLoginCooldownTicker()",
     "delay(250)",
     "enabled = !state.loading && (registering || state.retryAfterSeconds == 0)",
@@ -61,7 +63,8 @@ if missing:
 
 auth_error_contract = (
     'val authPath = e.response()?.raw()?.request?.url?.encodedPath.orEmpty()',
-    'if (authPath.endsWith("/auth/v1/token"))',
+    'if (authPath.endsWith("/supabase/auth/login") || authPath.endsWith("/auth/v1/token"))',
+    'e.response()?.headers()?.get("Retry-After")',
     '"Email or password is incorrect."',
     'if (authPath.endsWith("/auth/v1/signup"))',
     "We couldn't complete sign-up. Check your details or try again later.",

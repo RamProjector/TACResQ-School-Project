@@ -37,4 +37,14 @@ class LoginRetryCooldownTest {
         assertEquals(1, cooldown.remainingSeconds(4_100L))
         assertEquals(0, cooldown.remainingSeconds(5_100L))
     }
+
+    @Test
+    fun serverRetryAfterCanSetALongerCooldownThanTheLocalFallback() {
+        val cooldown = LoginRetryCooldown()
+        cooldown.start(10_000L, durationMillis = 900_000L)
+        assertEquals(900, cooldown.remainingSeconds(10_000L))
+        assertEquals(60, cooldown.remainingSeconds(850_000L))
+        assertEquals(0, cooldown.remainingSeconds(910_000L))
+    }
+
 }
