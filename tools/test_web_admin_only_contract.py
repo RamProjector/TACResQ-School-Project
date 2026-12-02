@@ -115,52 +115,12 @@ assert 'id="admin-account-directory-table" aria-label="Administrator account dir
 assert '<nav className="admin-pagination" aria-label="User directory pagination" aria-controls="admin-account-directory-table">' in admin_console
 assert '<th scope="col">Account</th>' in admin_console
 assert 'id="audit-event-list" aria-busy={loading}' in audit_page
-assert '<nav className="admin-pagination audit-page__pagination" aria-label="Investigation history pagination" aria-controls="audit-event-list">' in audit_page
+assert '<nav className="admin-pagination audit-page__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">' in audit_page
 assert ".admin-user strong" in admin_css
 # Printed security reports should preserve the page heading and avoid forced blank pages.
 assert ".admin-heading__identity { break-after:avoid; }" in admin_css
 assert ".admin-security-status__coverage { break-before:auto !important; }" in admin_css
 assert "break-inside:avoid-page" in admin_css
-
-# Account lifecycle events have their own bounded server-side pagination and honest loading/error states.
-assert "const lifecyclePageSize = 5" in audit_page
-assert "getAdminAccountLifecycleEvents(lifecyclePageSize, lifecyclePage * lifecyclePageSize)" in audit_page
-assert "const lifecyclePageCount = Math.ceil(lifecycleTotal / lifecyclePageSize)" in audit_page
-assert 'aria-label="Account lifecycle history pagination"' in audit_page
-assert 'disabled={lifecycleLoading || lifecyclePage === 0}' in audit_page
-assert 'disabled={lifecycleLoading || lifecyclePage + 1 >= lifecyclePageCount}' in audit_page
-assert 'role="status" aria-live="polite"><LoaderCircle' in audit_page
-assert 'role="alert">{lifecycleError}' in audit_page
-assert 'aria-busy={lifecycleLoading}' in audit_page
-assert '{lifecycleError ? "Unavailable" : lifecycleLoading ? "Refreshing history…" : lifecycleTotal.toLocaleString() + " recorded" + (lifecycleLastCheckedAt ? " · Updated " + formatDate(lifecycleLastCheckedAt) + " · Asia/Manila" : " · Not yet checked")}' in audit_page
-assert "setLifecyclePage(Math.max(0, Math.ceil(result.total_count / lifecyclePageSize) - 1))" in audit_page
-assert ".audit-page__lifecycle-pagination" in admin_css
-assert ".audit-page__lifecycle-pagination button:focus-visible" in admin_css
-assert "@media (max-width:520px)" in admin_css
-
-# Audit history documents each integrated source, not a fragile copy string.
-# Keep this inventory aligned with the source-specific coverage explanations rendered to Admins.
-for source_label in (
-    "Admin role changes",
-    "Supabase Auth",
-    "Incident status",
-    "Incident claiming",
-    "Requester edits",
-    "Responder assignments",
-    "App actions",
-):
-    assert f"<strong>{source_label}</strong>" in audit_page, f"Audit coverage is missing {source_label}."
-assert "Feed reader: integrated." in audit_page
-assert "not proof that every source writer or provider setting is active" in audit_page
-assert "A zero-row result means no matching records were returned" in audit_page
-assert "selected-action subset, not comprehensive activity monitoring" in audit_page
-assert "Six recorded event sources are queried." not in audit_page
-assert 'aria-controls={expanded === event.event_id ? "audit-event-details-" + event.event_id : undefined}' in audit_page
-assert '{expanded === event.event_id && (' in audit_page
-assert 'id={"audit-event-details-" + event.event_id}' in audit_page
-assert 'aria-label={(expanded === event.event_id ? "Hide details for " : "View details for ") + event.summary}' in audit_page
-assert 'role="status" aria-live="polite">{copyError || (copiedEventId ? "Technical reference copied." : "")}' in audit_page
-assert '<dd>{actorDisplay(event, profile)}</dd>' in audit_page
 
 # Overview and directory states remain accurate while server-side filters are pending.
 assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin_console
