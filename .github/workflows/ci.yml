@@ -46,6 +46,10 @@ jobs:
 
       - name: Check Admin HCI layout and form contracts
         run: python3 tools/test_admin_hci_layout_contract.py
+      - name: Check Admin workspace alignment contracts
+        run: |
+          python3 tools/test_admin_workspace_alignment_contract.py
+          python3 tools/test_admin_directory_pagination_contract.py
 
       - name: Check GitHub Actions workflow security
         run: python3 tools/test_workflow_security.py
