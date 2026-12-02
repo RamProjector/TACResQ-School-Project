@@ -153,3 +153,16 @@ def test_directory_error_state_offers_an_inline_retry():
     assert 'onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>' in source
     assert 'role="region" aria-label="Account results; horizontally scrollable" tabIndex={0} aria-busy={loading || refreshing || directoryFilterPending}' in source
     assert 'aria-describedby="admin-directory-status"' in source
+
+if __name__ == "__main__":
+    contract_tests = sorted(
+        (name, test)
+        for name, test in globals().items()
+        if name.startswith("test_") and callable(test)
+    )
+    if not contract_tests:
+        raise SystemExit("No Admin contract tests were discovered.")
+    for name, test in contract_tests:
+        test()
+        print(f"PASS {name}")
+    print(f"Passed {len(contract_tests)} Admin contract tests.")
