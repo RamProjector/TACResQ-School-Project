@@ -25,14 +25,13 @@ def test_directory_page_size_control_has_visible_keyboard_focus():
     assert ".admin-page-size select:focus-visible" in css
 
 
-def test_overview_shortcuts_use_the_shared_section_navigation():
+def test_overview_uses_primary_sidebar_navigation_without_duplicate_shortcuts():
     source = SOURCE.read_text(encoding="utf-8")
     assert "function navigateToSection(section: AdminSection)" in source
-    assert 'onClick={() => navigateToSection("users")}' in source
-    assert 'onClick={() => navigateToSection("analytics")}' in source
-    assert 'onClick={() => navigateToSection("audit")}' in source
-    assert 'aria-labelledby="admin-overview-shortcuts-title"' in source
-    assert "admin-overview-shortcuts__grid" in source
+    assert 'className="admin-overview-shortcuts"' not in source
+    assert 'className="admin-navigation"' in source
+    assert 'aria-label="Admin sections"' in source
+    assert "Additional Admin workspaces" not in source
 
 def test_mobile_directory_keeps_account_identity_visible_during_horizontal_scroll():
     css = CSS.read_text(encoding="utf-8")
