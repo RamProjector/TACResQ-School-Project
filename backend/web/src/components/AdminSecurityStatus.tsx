@@ -541,37 +541,39 @@ export default function AdminSecurityStatus() {
           )}
           {actionError && <p className="admin-security-status__message admin-security-status__message--error" role="alert"><AlertCircle size={16} /> {actionError}</p>}
           {notice && <p className="admin-security-status__message admin-security-status__message--success" role="status"><CheckCircle2 size={16} /> {notice}</p>}
-          <section className="admin-security-status__coverage" aria-labelledby="admin-security-coverage-title">
-            <div className="admin-security-status__coverage-heading">
-              <div>
-                <p className="admin-eyebrow">BRANCH IMPLEMENTATION INVENTORY</p>
-                <h3 id="admin-security-coverage-title">Database controls defined in this branch</h3>
-                <p>This inventory describes code and migrations in the current branch only. It is separate from the live MFA and session controls above and does not confirm that any database migration has been applied to a deployed environment.</p>
+          <details className="admin-security-status__coverage">
+            <summary>Security coverage &amp; deployment notes</summary>
+              <div className="admin-security-status__coverage-heading">
+                <div>
+                  <p className="admin-eyebrow">BRANCH IMPLEMENTATION INVENTORY</p>
+                  <h3 id="admin-security-coverage-title">Database controls defined in this branch</h3>
+                  <p>This inventory describes code and migrations in the current branch only. It is separate from the live MFA and session controls above and does not confirm that any database migration has been applied to a deployed environment.</p>
+                </div>
               </div>
-            </div>
-            <div className="admin-security-status__coverage-grid">
-              <div className="admin-security-status__coverage-group">
-                <h4><ShieldCheck size={15} /> Implemented in branch · deployment unverified</h4>
-                <ul>
-                  <li><strong>TOTP + AAL2 gate</strong><span>Admin RPCs require an active Admin profile, a TOTP method in the session claims, AAL2, and a current matching Auth session record.</span></li>
-                  <li><strong>Protected Admin operations</strong><span>User listing, role changes, audit retrieval, and analytics summary are wrapped by the MFA gate.</span></li>
-                  <li><strong>Audit-table read protection</strong><span>Direct reads of Admin audit records also require TOTP-verified AAL2 claims.</span></li>
-                  <li><strong>Role-change accountability</strong><span>Role changes require a reason and are recorded through the protected Admin operation.</span></li>
-                </ul>
-                <p className="admin-security-status__coverage-caveat">Environment verification: unavailable. Do not treat these controls as active in production until the target project's migration history and deployed database behavior have been independently checked.</p>
+              <div className="admin-security-status__coverage-grid">
+                <div className="admin-security-status__coverage-group">
+                  <h4><ShieldCheck size={15} /> Implemented in branch · deployment unverified</h4>
+                  <ul>
+                    <li><strong>TOTP + AAL2 gate</strong><span>Admin RPCs require an active Admin profile, a TOTP method in the session claims, AAL2, and a current matching Auth session record.</span></li>
+                    <li><strong>Protected Admin operations</strong><span>User listing, role changes, audit retrieval, and analytics summary are wrapped by the MFA gate.</span></li>
+                    <li><strong>Audit-table read protection</strong><span>Direct reads of Admin audit records also require TOTP-verified AAL2 claims.</span></li>
+                    <li><strong>Role-change accountability</strong><span>Role changes require a reason and are recorded through the protected Admin operation.</span></li>
+                  </ul>
+                  <p className="admin-security-status__coverage-caveat">Environment verification: unavailable. Do not treat these controls as active in production until the target project's migration history and deployed database behavior have been independently checked.</p>
+                </div>
+                <div className="admin-security-status__coverage-group admin-security-status__coverage-group--gaps">
+                  <h4><ShieldX size={15} /> Not verified by this Admin console</h4>
+                  <ul>
+                    <li><strong>Account suspension</strong><span>The User management page implements reason-required suspend/reactivate actions for ordinary non-Admin accounts. The connected Supabase migration ledger includes 20261125020926, and read-only catalog inspection confirms the deployed transition RPC grants EXECUTE to authenticated while denying anon and PUBLIC; it is SECURITY DEFINER with search_path pinned to pg_catalog. The function independently enforces active Admin + AAL2/TOTP, expected-status compare-and-set, self/Admin-target exclusion, active-assignment protection, and atomic lifecycle audit. This verifies the transition-RPC boundary only—not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path. Already-issued access JWTs are not globally revoked by this action.</span></li>
+                    <li><strong>Denied-action audit trail</strong><span>Trusted Laravel-mediated role-gate denials are now written as rejected API-operation events with the authenticated local account ID and can be reviewed through Activity Log → Role denials. Admin re-authentication failures and suspended-account requests also have Laravel-side rejection events. This remains best-effort and covers only the Laravel API path; direct Supabase/PostgREST permission denials, unauthenticated requests, and all privileged RPC denials are not yet captured in this feed. Audit-sink delivery is not live-verified.</span></li>
+                    <li><strong>Device-security telemetry</strong><span>The branch includes a trusted database writer for device-verifier and Play Integrity outcomes, plus owner/Admin revocation events, using minimized event records. Hosted deployment, physical-device execution, and complete event coverage across every client path remain unverified. Empty results are not evidence that devices are safe.</span></li>
+                    <li><strong>Backup and restore status</strong><span>Live backup-job and restore-drill evidence is not connected to this page.</span></li>
+                    <li><strong>Push-delivery monitoring</strong><span>The protected Activity Log now includes the server-side FCM delivery-attempt ledger with recipient, attempt count, status, retry time, and sanitized error code. Render worker scheduling and physical-device receipt/display remain unverified; provider acceptance is not proof of delivery to a handset.</span></li>
+                  </ul>
+                </div>
               </div>
-              <div className="admin-security-status__coverage-group admin-security-status__coverage-group--gaps">
-                <h4><ShieldX size={15} /> Not verified by this Admin console</h4>
-                <ul>
-                  <li><strong>Account suspension</strong><span>The User management page implements reason-required suspend/reactivate actions for ordinary non-Admin accounts. The connected Supabase migration ledger includes 20261125020926, and read-only catalog inspection confirms the deployed transition RPC grants EXECUTE to authenticated while denying anon and PUBLIC; it is SECURITY DEFINER with search_path pinned to pg_catalog. The function independently enforces active Admin + AAL2/TOTP, expected-status compare-and-set, self/Admin-target exclusion, active-assignment protection, and atomic lifecycle audit. This verifies the transition-RPC boundary only—not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path. Already-issued access JWTs are not globally revoked by this action.</span></li>
-                  <li><strong>Denied-action audit trail</strong><span>Trusted Laravel-mediated role-gate denials are now written as rejected API-operation events with the authenticated local account ID and can be reviewed through Activity Log → Role denials. Admin re-authentication failures and suspended-account requests also have Laravel-side rejection events. This remains best-effort and covers only the Laravel API path; direct Supabase/PostgREST permission denials, unauthenticated requests, and all privileged RPC denials are not yet captured in this feed. Audit-sink delivery is not live-verified.</span></li>
-                  <li><strong>Device-security telemetry</strong><span>The branch includes a trusted database writer for device-verifier and Play Integrity outcomes, plus owner/Admin revocation events, using minimized event records. Hosted deployment, physical-device execution, and complete event coverage across every client path remain unverified. Empty results are not evidence that devices are safe.</span></li>
-                  <li><strong>Backup and restore status</strong><span>Live backup-job and restore-drill evidence is not connected to this page.</span></li>
-                  <li><strong>Push-delivery monitoring</strong><span>The protected Activity Log now includes the server-side FCM delivery-attempt ledger with recipient, attempt count, status, retry time, and sanitized error code. Render worker scheduling and physical-device receipt/display remain unverified; provider acceptance is not proof of delivery to a handset.</span></li>
-                </ul>
-              </div>
-            </div>
-          </section>
+  
+          </details>
           <p className="admin-security-status__footnote">Authenticator setup keys and QR codes are shown only while registering a factor. A verified factor can be removed only when another verified factor remains, and removal requires fresh TOTP verification. Cancel only removes the unverified factor created by the active setup flow. Global sign-out revokes refreshable sessions; ordinary JWT-verified endpoints may continue accepting already-issued access tokens until expiry. Protected Admin RPCs and selected sensitive RLS reads additionally require the matching Auth session record to remain present.</p>
         </>
       ) : null}
