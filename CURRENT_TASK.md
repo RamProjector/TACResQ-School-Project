@@ -1,3 +1,13 @@
+## 2026-12-03 — Protect the Activity Log workflow and repair Admin stylesheet artifact
+
+- Added an Activity Log regression contract covering search, category/source filters, Manila date presets, actor/target/incident filters, active-filter clearing, refresh, pagination, bounded complete CSV export, event detail expansion, sensitive-field redaction, and technical correlation searches.
+- Added the contract to the existing Admin CI source-check job so it will run with the other Admin contracts.
+- Removed a literal escaped-newline artifact from the end of `AdminConsole.css` that had been introduced alongside notification-center styles.
+- This update does not alter Activity Log query semantics, audit data, export limits, authorization, Supabase behavior, or production services.
+- Validation performed: inspected the current Activity Log implementation and confirmed the protected behaviors are present in source; verified the malformed CSS artifact existed and was removed. The Python contract has not yet been executed, and the frontend build/browser QA remain unverified until CI/runtime results are available.
+
+---
+
 ## 2026-12-03 — Expand Admin workspace refactor and frontend CI
 
 - Extracted the Settings workspace from `AdminConsole.tsx` into `AdminSettingsWorkspace.tsx` and moved its shared settings/page-size types into `adminSettingsTypes.ts`.
