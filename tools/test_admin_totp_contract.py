@@ -32,6 +32,7 @@ assert '<AdminTotpSettings />' in settings_workspace
 assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
 assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
 assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
+assert "Previously issued access tokens may remain valid until expiration" in totp_settings, "Disabling MFA must disclose the access-token expiry window after global sign-out."
 assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
 
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
