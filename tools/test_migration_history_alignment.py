@@ -177,9 +177,8 @@ PENDING = {
     "20261201070000_admin_incident_chat_download_telemetry.sql",
     "20261201090000_restrict_public_client_sequence_privileges.sql",
 }
-# These source files use local version aliases, while the connected project's
-# migration ledger records the same logical migration names under earlier
-# versions. This is a reviewed alias map, not proof of byte-identical SQL.
+# These source files use local timestamps that differ from their live-ledger
+# versions. This reviewed alias map records identity, not byte-identical SQL.
 LIVE_VERSION_ALIASES = {
     "20261125120000_read_only_account_profile_rls.sql": (
         "20261125025825",
