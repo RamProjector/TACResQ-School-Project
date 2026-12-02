@@ -3,6 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
 CSS = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text(encoding="utf-8")
+COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
 
 
 def test_every_admin_page_uses_one_activity_log_aligned_workspace_frame():
@@ -67,10 +68,21 @@ def test_page_specific_compositions_are_distinct_and_responsive():
         ".admin-workspace .admin-settings-nav,",
         ".admin-workspace .admin-continuity-nav {",
     ):
-        assert selector in CSS
-    assert "grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);" in CSS
-    assert "grid-template-columns: repeat(4, minmax(0, 1fr));" in CSS
-    assert "grid-template-columns: minmax(240px, 1fr) minmax(150px, 190px) minmax(100px, 120px) auto;" in CSS
-    assert "@media (max-width: 1100px)" in CSS
-    assert "@media (max-width: 760px)" in CSS
-    assert "@media (max-width: 520px)" in CSS
+        assert selector in COMPOSITION
+    assert "grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);" in COMPOSITION
+    assert "grid-template-columns: repeat(4, minmax(0, 1fr));" in COMPOSITION
+    assert "grid-template-columns: minmax(240px, 1fr) minmax(150px, 190px) minmax(100px, 120px) auto;" in COMPOSITION
+    assert "@media (max-width: 1100px)" in COMPOSITION
+    assert "@media (max-width: 760px)" in COMPOSITION
+    assert "@media (max-width: 520px)" in COMPOSITION
+
+
+def test_page_composition_styles_are_loaded_after_shared_resolution_styles():
+    resolution_import = 'import "./AdminResolution.css";'
+    composition_import = 'import "./AdminPageComposition.css";'
+    assert resolution_import in SOURCE
+    assert composition_import in SOURCE
+    assert SOURCE.index(resolution_import) < SOURCE.index(composition_import)
+    assert "/* Page-specific composition pass:" not in CSS
+    assert "/* Page-specific composition pass:" in COMPOSITION
+    assert ".admin-workspace #admin-user-management > .admin-toolbar {" in COMPOSITION
