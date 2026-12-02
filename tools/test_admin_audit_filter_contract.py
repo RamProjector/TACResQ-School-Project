@@ -154,7 +154,8 @@ assert ".toLowerCase()" in AUDIT_PAGE
 
 # Activity Log is a focused report view: no duplicate coverage essay or
 # second lifecycle panel, while lifecycle rows remain available in the feed.
-assert 'id="audit-page-title">Activity log' in AUDIT_PAGE
+assert '<section className="audit-page" aria-label="System logs"' in AUDIT_PAGE
+assert 'id="audit-page-title"' not in AUDIT_PAGE
 assert "Audit coverage and limitations" not in AUDIT_PAGE
 assert "Included sources and known limitations" not in AUDIT_PAGE
 assert "audit-page__lifecycle" not in AUDIT_PAGE
