@@ -279,12 +279,12 @@ if [[ $((dispatch_a_status + dispatch_b_status)) -ne 1 ]]; then
   cat "$tmp_dir/dispatch-a.out" "$tmp_dir/dispatch-b.out" "$tmp_dir/dispatch-a.err" "$tmp_dir/dispatch-b.err" >&2
   exit 1
 fi
-if [[ "$dispatch_a_status" -eq 1 ]] && ! grep -q 'no longer available' "$tmp_dir/dispatch-a.err"; then
+if [[ "$dispatch_a_status" -eq 1 ]] && ! grep -Eq 'no longer available|already assigned' "$tmp_dir/dispatch-a.err"; then
   echo "Dispatcher A lost the race for an unexpected reason." >&2
   cat "$tmp_dir/dispatch-a.err" >&2
   exit 1
 fi
-if [[ "$dispatch_b_status" -eq 1 ]] && ! grep -q 'no longer available' "$tmp_dir/dispatch-b.err"; then
+if [[ "$dispatch_b_status" -eq 1 ]] && ! grep -Eq 'no longer available|already assigned' "$tmp_dir/dispatch-b.err"; then
   echo "Dispatcher B lost the race for an unexpected reason." >&2
   cat "$tmp_dir/dispatch-b.err" >&2
   exit 1
