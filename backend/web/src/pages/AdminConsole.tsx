@@ -1315,6 +1315,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         </div>
       </aside>
       {mobileSidebarOpen && <button className="admin-sidebar-backdrop" type="button" aria-label="Close navigation" tabIndex={-1} onClick={() => closeMobileSidebar(true)} />}
+      {sidebarCollapsed && !mobileSidebarOpen && <button className="admin-sidebar-backdrop admin-sidebar-backdrop--desktop" type="button" aria-label="Close navigation" tabIndex={-1} onClick={() => setSidebarCollapsed(false)} />}
 
       <main className="admin-main" id="admin-workspace-main" tabIndex={-1}>
         <header className="admin-topbar" aria-label="Admin header">
@@ -1329,6 +1330,16 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               onClick={() => setMobileSidebarOpen(true)}
             >
               <Menu size={19} aria-hidden="true" />
+            </button>
+            <button
+              className="admin-desktop-sidebar-toggle"
+              type="button"
+              aria-label={sidebarCollapsed ? "Open navigation" : "Close navigation"}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="admin-primary-sidebar"
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             </button>
             <nav className="admin-breadcrumb" aria-label="Breadcrumb">
               <span>TACRESQ</span><b aria-hidden="true">/</b><span>ADMIN</span><b aria-hidden="true">/</b>
