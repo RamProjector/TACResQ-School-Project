@@ -1330,14 +1330,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           )}
 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
-            <section className="admin-metrics" aria-label="Operational snapshot" aria-describedby="admin-overview-metrics-context">
-              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Current directory filters</small></article>
-              <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Integrated investigation sources · Manila day</small></article>
+            <section className="admin-metrics" aria-label="Operational snapshot">
+              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Active filters</small></article>
+              <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Integrated sources · Manila time</small></article>
             </section>
-            <p id="admin-overview-metrics-context" className="admin-overview-metrics__scope">Counts are scoped: directory totals follow active filters, and activity covers only integrated investigation sources.</p>
             <details className="admin-overview-disclosure">
-              <summary>About these counts</summary>
-              <p>Matching accounts follows the active directory search and role filters. Today's activity is the exact count returned by the protected investigation feed since Manila midnight, not a count of the five preview rows. It covers only the event sources currently integrated into that feed and is not a complete record of every action or denied attempt.</p>
+              <summary>Count details</summary>
+              <p>Matching accounts follows the active directory search and role filters. Today's activity is the exact count returned by the protected investigation feed since Manila midnight, not the five preview rows. It includes only sources currently integrated into that feed and is not a complete record of every action or denied attempt.</p>
             </details>
           </div>
           <div className="admin-overview-grid" aria-label="Overview workspace">
@@ -1401,7 +1400,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       ? "All three dependencies responded within the probe threshold"
                       : reachableDependencyCount + " of " + dependencyProbes.length + " dependencies responded within the probe threshold"}
                   </strong>
-                  <span>This summary covers only the three probes listed below, not complete emergency-service readiness.</span>
                 </div>
                 <div className="admin-health-grid">
                 {dependencyProbes.map(([label, result]) => (
