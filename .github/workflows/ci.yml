@@ -49,14 +49,17 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Check out source
+        id: source-checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Python
+        id: source-python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.11'
 
       - name: Validate shell scripts before integration tests
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y shellcheck
@@ -69,14 +72,18 @@ jobs:
           shellcheck --include=SC2215 tools/test_supabase_migration_replay.sh tools/test_field_claim_concurrency.sh tools/test_assignment_cross_path_concurrency.sh tools/test_claimability_cancellation_concurrency.sh
 
       - name: Test TACResQ automated code reviewer
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_tacresq_code_reviewer.py
 
       - name: Check responder session-presence and assignment eligibility contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_responder_session_presence_contract.py
 
       - name: Check Admin HCI layout and form contracts
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_hci_layout_contract.py
       - name: Check Admin workspace alignment contracts
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: |
           python3 tools/test_admin_workspace_alignment_contract.py
           python3 tools/test_admin_directory_pagination_contract.py
@@ -85,376 +92,512 @@ jobs:
           python3 tools/test_admin_portal_auth_recovery_contract.py
 
       - name: Check GitHub Actions workflow security
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_workflow_security.py
 
       - name: Check notification account-state rollout boundary
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_notification_account_state_rollout.py
 
       - name: Check notification Edge Function account-state authorization order
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_account_lifecycle_notification_edge_contract.py
 
       - name: Check Storage bucket inventory and suspended-session contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_storage_bucket_inventory_contract.py
 
       - name: Check callable authorization catalog completeness
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_account_lifecycle_callable_inventory_contract.py
 
       - name: Run offline dispatcher workflow test
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_workflow.py
 
       - name: Check cross-layer TACResQ app-flow validation inventory
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_app_flow_coverage.py
 
       - name: Check Admin investigation and app-action audit contracts
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_investigation_events_contract.py
 
       - name: Check Admin account-lifecycle audit reader and pagination
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_lifecycle_audit_reader_contract.py
 
       - name: Check inline authentication validation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_auth_inline_validation.py
 
       - name: Check Laravel login throttling contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_login_rate_limit_contract.py
 
       - name: Check route preview provider throttling contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_route_preview_provider_throttle.py
 
       - name: Check public registration throttling contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_registration_rate_limit_contract.py
 
       - name: Check bounded API collection responses
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_api_collection_bounds_contract.py
       - name: Check authenticated mutation throttling
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_authenticated_mutation_throttles.py
       - name: Check privacy-safe bridge rate-limit keys
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_bridge_rate_limit_key_privacy.py
 
       - name: Check Laravel bridge account lifecycle enforcement
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_laravel_bridge_account_lifecycle_contract.py
 
       - name: Check separate Laravel Sanctum identity boundary
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_sanctum_identity_boundary.py
 
       - name: Check local Laravel Sanctum suspension enforcement
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_local_sanctum_account_lifecycle.py
 
       - name: Check Laravel assignment duty-state visibility
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_laravel_assignment_duty_state.py
 
       - name: Check Sanctum session revocation contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_session_revocation_contract.py
 
       - name: Check password change and session rotation contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_password_change_contract.py
 
       - name: Test Supabase Storage backup manifest integrity
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_create_storage_backup_manifest.py
       - name: Test safe offline Supabase Storage backup archive verification
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_verify_storage_backup_archive.py
       - name: Test PostgreSQL backup manifest integrity
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_create_database_backup_manifest.py
       - name: Test safe offline PostgreSQL backup archive verification
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_verify_database_backup_archive.py
       - name: Test database-only PostgreSQL backup runner contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_backup_runner_contract.py
       - name: Syntax-check database-only PostgreSQL backup runner
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: bash -n tools/backup_supabase_postgres.sh
 
       - name: Test scheduled encrypted Supabase Storage backup contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_storage_backup_runner_contract.py
       - name: Exercise encrypted Supabase Storage backup runner with isolated fake services
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_backup_supabase_storage_runner.py
       - name: Exercise encrypted PostgreSQL backup runner with isolated fake services
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_backup_supabase_postgres_runner.py
       - name: Syntax-check scheduled encrypted Supabase Storage backup runner
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: |
           bash -n tools/backup_supabase_storage.sh
           shellcheck --severity=error tools/backup_supabase_storage.sh
 
       - name: Check API response privacy and security headers
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_api_security_headers_contract.py
       - name: Check Supabase bridge RPC JSON object contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_bridge_rpc_json_object_contract.py
 
       - name: Check persistent feedback banner semantics
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_feedback_banner_semantics.py
 
       - name: Check notification action feedback hierarchy
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_notification_action_feedback.py
       - name: Check responder sync feedback hierarchy
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_responder_sync_feedback.py
       - name: Check responder status confirmation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_responder_status_confirmation.py
       - name: Check requester primary feedback hierarchy
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_feedback_hierarchy.py
       - name: Check single requester SOS review action
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_sos_single_review_action.py
       - name: Check pending SOS retry action label
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_pending_sos_retry_label.py
       - name: Check pending SOS verification state
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_pending_sos_verification_state.py
 
       - name: Check requester SOS progress accessibility
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_sos_progress_accessibility.py
 
       - name: Check requester emergency type selection accessibility
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_emergency_type_selection.py
 
       - name: Check requester SOS stage heading accessibility
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_sos_stage_headings.py
 
       - name: Check required requester, SOS location, and admin feedback
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_required_request_and_admin_feedback.py
 
       - name: Check Android Supabase auth redirect contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_auth_redirect_contract.py
 
       - name: Test bounded stress utility without Docker
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_stress_test.py
 
       - name: Check encrypted Android session storage contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_session_security.py
 
       - name: Check Android HTTP logging privacy contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_http_logging_privacy.py
 
       - name: Test bounded Docker Compose retry helper
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_docker_compose_retry.py
 
       - name: Check incident report authorization contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_incident_authorization.py
       - name: Check durable SOS idempotency contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_durable_sos_idempotency.py
       - name: Check Laravel incident submission idempotency contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_laravel_incident_idempotency_contract.py
 
       - name: Check requester active-incident and cancellation contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_active_incident.py
 
       - name: Check requester offline status cache safety contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_offline_cache.py
       - name: Check requester read-only incident authorization
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_read_only_incident_authorization.py
       - name: Check responder incident requester-contact read boundary
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_responder_incident_requester_contact_read.py
 
       - name: Check requester active-emergency visual contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_active_emergency_visual_contract.py
 
       - name: Check dispatcher multi-responder assignment
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatch_team_assignment.py
       - name: Check field-claim exclusivity and lifecycle safety
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_field_claim_exclusivity.py
       - name: Check dispatcher assignment freshness safety
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatcher_assignment_freshness.py
       - name: Check dispatcher queue wait-time prioritization
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatcher_wait_time_queue.py
 
       - name: Check dispatcher status color semantics
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatcher_status_color_semantics.py
 
       - name: Check dispatcher active incident lifecycle filtering
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatcher_active_incident_filter.py
       - name: Check dispatcher historical lookup transport contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatcher_historical_lookup_contract.py
 
       - name: Check per-responder assignment status contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_per_responder_assignment_status.py
 
       - name: Check urgent location correction cooldown bypass
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_urgent_location_correction.py
 
       - name: Check requester location edit validation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_location_edit_validation.py
       - name: Requester edit and cancellation workflow contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_edit_workflow.py
 
       - name: Check requester edit and cancellation dispatch notifications
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_edit_dispatch_notifications.py
 
       - name: Check dispatcher claimability lifecycle
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatch_claimability_lifecycle.py
 
       - name: Check profile identity metadata immutability
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_profile_identity_metadata.py
 
       - name: Check legacy Admin user-list RPC restriction
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_legacy_admin_user_list_rpc.py
 
       - name: Check responder-location SQL contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_location_contract.py
 
       - name: Check continuous navigation lifecycle contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_continuous_navigation_contract.py
 
       - name: Check private OSRM local deployment contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_osrm_local_deployment_contract.py
 
       - name: Check Render OSRM template contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_render_osrm_template.py
 
       - name: Check manual SOS pin provenance and requester UI
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_manual_location_source.py
       - name: Check Supabase migration history alignment
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_migration_history_alignment.py
 
       - name: Check administrator TOTP MFA enforcement
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_totp_contract.py
 
       - name: Check protected Admin session inventory SQL contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_session_inventory_contract.py
 
       - name: Check Admin session inventory web contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_session_inventory_ui_contract.py
       - name: Check pending MFA cleanup on gate sign-out
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_gate_signout_cleanup_contract.py
 
       - name: Check dependency health monitoring safety contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dependency_health_monitoring_contract.py
       - name: Check Admin audit loading state contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_audit_busy_state_contract.py
       - name: Check Admin audit date filter contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_audit_filter_contract.py
       - name: Check Admin audit high-contrast accessibility contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_audit_high_contrast_contract.py
       - name: Check Admin audit pagination announcement contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
       - name: Check Admin directory pagination contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_directory_pagination_contract.py
       - name: Check Admin IDS/IPS scope contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_ids_ips_scope_contract.py
 
       - name: Check Admin mobile navigation contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_mobile_navigation_contract.py
       - name: Check Admin navigation focus contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_navigation_focus_contract.py
       - name: Check Admin role dialog scroll-lock contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_role_dialog_scroll_lock_contract.py
       - name: Check Admin account lifecycle UI and rollout status contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_account_status_scope.py
 
       - name: Check GPS location-disabled regression
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_location_disabled_regression.py
 
       - name: Check MapLibre vector map provider and lifecycle
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_osmdroid_tile_cache.py
 
       - name: Check GPS map empty-state messaging
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_empty_state.py
 
       - name: Check GPS cluster location counts
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_cluster_count_contract.py
 
       - name: Check GPS camera restoration bounds
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_camera_restore_contract.py
 
       - name: Check GPS location loading accessibility
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_location_loading_accessibility.py
 
       - name: Check stale GPS cluster page feedback
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_cluster_stale_page_contract.py
 
       - name: Check GPS cluster tap targets
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_cluster_hit_target_contract.py
 
       - name: Check GPS cluster count-label contrast
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_cluster_count_label_contract.py
 
       - name: Check persistent theme preferences
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_theme_preferences_contract.py
 
       - name: Check draggable GPS incident sheet
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_draggable_sheet.py
 
       - name: Check full-screen GPS map viewport
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_fullscreen.py
       - name: Check draggable GPS incident detail sheet
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_bottom_sheet.py
 
       - name: Check persistent OpenStreetMap attribution
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_osm_map_attribution.py
 
       - name: Check role-aware GPS map presentation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_role_presentation.py
 
       - name: Check requester Messages tab scroll crash regression
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_messages_list_scroll_contract.py
 
       - name: Check five-destination navigation labels
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_bottom_navigation_labels.py
 
       - name: Check adaptive multi-pane incident history scaffold
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_adaptive_multi_pane_scaffolds.py
 
       - name: Check map network-state permission
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_map_network_permissions.py
 
       - name: Check GPS map offline connection status
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_network_status.py
 
       - name: Check GPS map foreground-only polling
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_lifecycle_polling.py
 
       - name: Check external turn-by-turn map intent recovery
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_external_map_intent_recovery.py
 
       - name: Check GPS permission-denial settings recovery
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_permission_settings_recovery.py
 
       - name: Check accuracy-aware GPS map preview
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_accuracy_aware_preview.py
 
       - name: Check Android notification inbox security and lifecycle
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_notifications_contract.py
 
       - name: Check Kotlin and Compose compiler version alignment
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_kotlin_compose_alignment.py
 
       - name: Check Android incident chat security and lifecycle
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_chat_contract.py
 
       - name: Check Android activity and incident lifecycle failure safety
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_activity_lifecycle_failure_safety.py
 
       - name: Check trusted FCM server sender boundaries
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_fcm_server_contract.py
 
       - name: Check FCM token lifecycle and account switching
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_fcm_token_lifecycle_contract.py
 
       - name: Check offline synchronization safety boundaries
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_offline_sync_contract.py
 
       - name: Check target-2 release controls
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_target2_release_controls.py
 
       - name: Check phase-3 realtime readiness boundaries
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_realtime_readiness_contract.py
 
       - name: Check notification realtime authorization and fallback
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_notification_realtime_contract.py
 
       - name: Check incident chat image attachment security and UI contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_incident_chat_attachments_contract.py
       - name: Check trusted incident chat download integrity contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_incident_chat_download_integrity_contract.py
 
       - name: Check mutually exclusive pending chat retries
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_chat_retry_mutual_exclusion_contract.py
 
       - name: Check Android Admin removal and server RPC preservation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_admin_rpc_contract.py
 
       - name: Set up pnpm
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.18.0
 
       - name: Check location RPC search-path contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_location_rpc_search_path.py
 
       - name: Set up Node.js
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
@@ -462,9 +605,11 @@ jobs:
           cache-dependency-path: backend/web/pnpm-lock.yaml
 
       - name: Test attachment download JWT claims and path validation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: node --test tools/test_attachment_download_security.mjs
 
       - name: Validate device verifier test tooling
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: |
           python3 -m py_compile tools/prepare_device_verifier_local_env.py
           node --check tools/test_device_verifier_local.mjs
@@ -473,42 +618,53 @@ jobs:
           node --test tools/test_bounded_json_body.mjs
 
       - name: Test P-256 device proof cryptography contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: node --test tools/test_device_proof_crypto.mjs
 
       - name: Test Play Integrity server verifier contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: node --experimental-strip-types tools/test_play_integrity_verifier.mjs
 
       - name: Check SECURITY DEFINER trigger search paths
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_trigger_search_paths.py
 
       - name: Check Android-only web dispatch boundary
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_web_admin_only_contract.py
 
       - name: Check TACResQ website visual foundation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_web_visual_foundation_contract.py
 
       - name: Install dashboard dependencies
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         working-directory: backend/web
         run: pnpm install --frozen-lockfile
 
       - name: Type-check and build admin portal for /admin/
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         working-directory: backend/web
         env:
           VITE_BASE_PATH: /admin/
         run: pnpm build
 
       - name: Install Playwright Chromium for Admin browser tests
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: |
           python -m pip install --disable-pip-version-check playwright
           python -m playwright install --with-deps chromium
 
       - name: Exercise the Admin portal in a real browser
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_portal_browser.py
 
       - name: Check RPC and table privilege grants
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_rpc_grants.py
 
       - name: Check Render startup migration safety
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_render_startup_migrations.py
 
   android-builds:
