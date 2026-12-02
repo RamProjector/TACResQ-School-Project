@@ -36,7 +36,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi {
     override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
         auth.login(body)
     }
@@ -59,6 +59,16 @@ class SupabaseTacApi private constructor(
     }
 
     override suspend fun logout() { auth.logout() }
+
+    override suspend fun heartbeatResponderPresence() {
+        rpc.responderPresenceHeartbeat(EmptyRpcBody())
+    }
+
+    override suspend fun endResponderPresence(accessToken: String) {
+        if (accessToken.isNotBlank()) {
+            rpc.responderPresenceEnd(EmptyRpcBody(), "Bearer $accessToken")
+        }
+    }
 
     override suspend fun logout(token: String?) {
         if (!token.isNullOrBlank()) auth.logout("Bearer $token")
@@ -447,6 +457,15 @@ private interface SupabaseRpcWire {
         @Query("limit") limit: Int,
     ): List<AssignmentHistoryEvent>
 
+
+    @POST("rest/v1/rpc/api_responder_presence_heartbeat")
+    suspend fun responderPresenceHeartbeat(@Body body: EmptyRpcBody)
+
+    @POST("rest/v1/rpc/api_responder_presence_end")
+    suspend fun responderPresenceEnd(
+        @Body body: EmptyRpcBody,
+        @Header("Authorization") authorization: String,
+    )
 
     @POST("rest/v1/rpc/api_me")
     suspend fun me(@Header("Authorization") authorization: String? = null, @Body body: EmptyRpcBody = EmptyRpcBody()): User
