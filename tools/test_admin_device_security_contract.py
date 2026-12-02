@@ -349,7 +349,7 @@ for token in (
     'No device-security events were returned by the integrated source.',
     'Security events could not be loaded.',
     'admin-device-security__severity--critical',
-    'Request trace · <code>{event.trace_id}</code>',
+    "Recorded trace reference · <code>{event.trace_id}</code>",
     'onFindRelated(event.trace_id!)',
 ):
     assert token in client or token in styles, f"missing global Admin security-event UI contract: {token}"
