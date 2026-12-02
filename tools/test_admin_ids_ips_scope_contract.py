@@ -34,9 +34,12 @@ for required in (
     "ADD, EDIT, or DELETE",
     "session_id, log_id, actions, description, ip_address, timestamp, and device_used",
     "Warn and notify the administrator",
+    "admin-ips-flowchart__branches",
+    "Authorized operation path",
+    "Role or permission discrepancy path",
 ):
     assert required in ADMIN, required
-for required in (".admin-ips-flowchart__steps", "counter-increment: ips-step", "@media (max-width: 600px)"):
+for required in (".admin-ips-flowchart__steps", ".admin-ips-flowchart__branches", "counter-increment: ips-step", "@media (max-width: 600px)", "@media (max-width: 760px)"):
     assert required in CSS, required
 
 print("Admin IDS/IPS scope contract passed.")
