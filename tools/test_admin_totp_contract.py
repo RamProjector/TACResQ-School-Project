@@ -26,7 +26,7 @@ for marker in (
     assert marker in gate.lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
-assert "[session?.user.id, session?.access_token]" in home, "Profile role must be rechecked when the auth token/session changes."
+assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
 assert 'className="admin-security-intro"' in admin
 assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
