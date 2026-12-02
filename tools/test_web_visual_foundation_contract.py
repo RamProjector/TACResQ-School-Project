@@ -14,7 +14,7 @@ assert "AdminMfaGate" in home
 assert 'profile.role === "dispatcher"' in home
 
 # The admin workspace has clear navigation groups and a section identity marker.
-assert "admin-sidebar__context" in admin
+assert 'className="admin-sidebar__header"' in admin
 assert "admin-navigation__group-label" in admin
 assert "admin-heading__icon" in admin
 assert "ActiveSectionIcon" in admin
