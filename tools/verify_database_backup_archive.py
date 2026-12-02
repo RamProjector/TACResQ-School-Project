@@ -41,12 +41,18 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
             # materializes every header and lets a hostile archive exhaust
             # memory before the expected-file check can reject it.
             members = []
+            seen_names = set()
             for member in bundle:
+                # Reject unknown names and duplicates before retaining another
+                # header. Since only four unique names are accepted, the
+                # in-memory member list is inherently bounded to four entries.
+                if member.name not in EXPECTED_FILES:
+                    raise ValueError(f"unsupported archive member: {member.name!r}")
+                if member.name in seen_names:
+                    raise ValueError("archive must contain each expected backup file exactly once")
+                seen_names.add(member.name)
                 members.append(member)
-                if len(members) > len(EXPECTED_FILES):
-                    raise ValueError("archive contains too many members")
-            names = [member.name for member in members]
-            if len(names) != len(set(names)) or set(names) != EXPECTED_FILES:
+            if seen_names != EXPECTED_FILES:
                 raise ValueError("archive must contain each expected backup file exactly once")
             required_bytes = sum(member.size for member in members)
             available_bytes = shutil.disk_usage(destination_resolved).free
