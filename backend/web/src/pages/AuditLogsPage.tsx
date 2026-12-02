@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Download, LoaderCircle, RefreshCw, Search } from "lucide-react";
-import { getAdminAccountLifecycleEvents, getAdminInvestigationEventsPage } from "@/lib/supabase";
-import type { AdminAccountLifecycleEvent, AdminInvestigationCategory, AdminInvestigationEvent, AdminInvestigationSource, TacruProfile } from "@/lib/supabase";
+import { getAdminInvestigationEventsPage } from "@/lib/supabase";
+import type { AdminInvestigationCategory, AdminInvestigationEvent, AdminInvestigationSource, TacruProfile } from "@/lib/supabase";
 import { getAuditDateRangeError } from "@/lib/adminAuditFilters";
 
 type AuditLogsPageProps = { profile: TacruProfile };
@@ -191,14 +191,6 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   // current result set. Track the IDs rendered now, not the stale closure.
   const visibleEventIds = useRef<Set<string>>(new Set());
   visibleEventIds.current = new Set(events.map((event) => String(event.event_id)));
-  const [lifecycleEvents, setLifecycleEvents] = useState<AdminAccountLifecycleEvent[]>([]);
-  const [lifecycleTotal, setLifecycleTotal] = useState(0);
-  const [lifecyclePage, setLifecyclePage] = useState(0);
-  const [lifecycleLoading, setLifecycleLoading] = useState(true);
-  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
-  const [lifecycleLastCheckedAt, setLifecycleLastCheckedAt] = useState<string | null>(null);
-  const [lifecycleRefreshVersion, setLifecycleRefreshVersion] = useState(0);
-  const lifecyclePageSize = 5;
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get("auditQuery") ?? "");
   const [category, setCategory] = useState<AdminInvestigationCategory>("all");
@@ -466,104 +458,6 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         </button>
       </div>
 
-      <details className="audit-page__coverage-details">
-        <summary>Audit coverage and limitations</summary>
-        <div className="audit-page__coverage"><strong>Coverage boundaries</strong><span>Twelve source readers are queried; this describes feed integration, not proof that every source writer or provider setting is active. A zero-row result means no matching records were returned, not that no activity occurred. Supabase Auth capture is conditional on optional Postgres storage being enabled. Laravel role-gate denials are recorded as API-operation events; direct Supabase/PostgREST RPC and Storage permission denials are not comprehensively captured. FCM delivery attempts are included from the server-side ledger, but provider acceptance is not handset receipt. Incident-chat upload events are captured at Storage object-row insertion after deployment; they do not establish download completion or byte integrity. Device-security rows are read when present. The repository contains device-verifier, Play Integrity, and owner/Admin revocation code paths, but hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified. Registry revocation alone does not terminate Supabase Auth sessions or guarantee rejection of an existing token.</span></div>
-      </details>
-
-      <details className="audit-page__coverage-details">
-        <summary>Included sources and known limitations</summary>
-        <div className="audit-page__coverage-grid">
-          <section aria-labelledby="audit-sources-included">
-            <h3 id="audit-sources-included">Included sources</h3>
-            <ul>
-              <li><strong>Admin role changes</strong><span>Feed reader: integrated. Shows role-change records and recorded reasons; an empty result is not a health check for the writer.</span></li>
-              <li><strong>Account lifecycle</strong><span>Dedicated lifecycle reader and investigation source: integrated for recorded suspension/reactivation events. These rows describe recorded transitions, not a complete account-status history; an empty result is not a status check.</span></li>
-              <li><strong>Supabase Auth</strong><span>Feed reader: integrated for the optional Postgres mirror only. Supabase provider Auth audit events are separately available in external log storage; this page does not query that external stream. The project’s Postgres-persistence setting is not observable here, so an empty database result cannot distinguish disabled persistence from no rows captured and cannot establish that authentication activity did not occur.</span></li>
-              <li><strong>Incident status</strong><span>Feed reader: integrated. Shows recorded resulting-status outcomes; not necessarily a complete before-and-after transition. No rows means no matching records were returned.</span></li>
-              <li><strong>Incident claiming</strong><span>Feed reader: integrated. Shows recorded claimability history; an empty result does not verify trigger health or prove no claimability changes occurred.</span></li>
-              <li><strong>Requester edits</strong><span>Feed reader: integrated. Shows allowlisted changed-field names only; private before/after snapshots are excluded. Empty results are not a writer-health check.</span></li>
-              <li><strong>Responder assignments</strong><span>Feed reader: integrated. Shows recorded assignment, release, and team-closure events; an empty result may simply mean none were recorded in the selected range.</span></li>
-              <li><strong>App actions</strong><span>Feed reader and database event writers: integrated for chat-message sends, notification-read changes, and field-unit duty-status changes. Bounded metadata includes the verified Auth session ID when the action has a user JWT; message content and credentials are excluded. This is a selected-action subset, not comprehensive activity monitoring.</span></li>
-              <li><strong>Device security events</strong><span>Feed reader: integrated. Sanitized event type, severity, and recorded Auth session ID are searchable alongside API operations. The repository contains verifier, Play Integrity, and owner/Admin revocation code paths; hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified. Registry revocation does not terminate Supabase Auth sessions or guarantee rejection of existing tokens. An empty result is not a device-health signal.</span></li>
-              <li><strong>Laravel API operations</strong><span>Feed reader: integrated for bridge-mediated requests. Records request correlation ID, provider request ID, and verified Auth session ID when available. This best-effort source does not cover direct Android/browser Supabase or Storage calls.</span></li>
-              <li><strong>FCM delivery attempts</strong><span>Feed reader: integrated for the server-only delivery ledger. It shows recipient, notification reference, attempt count, delivery status, retry time, and sanitized error code. It never exposes device tokens and cannot prove handset receipt or user acknowledgement.</span></li>
-              <li><strong>Incident-chat uploads</strong><span>Feed reader: integrated for prospective database-triggered Storage object creation events. Shows actor profile when linked, bucket, metadata-declared size/MIME, and timestamp; object paths and bytes are excluded. The trigger is fail-open, so database warning monitoring is required before treating this as a complete stream. It does not capture downloads, opens, byte hashes, or historical uploads.</span></li>
-            </ul>
-          </section>
-          <section aria-labelledby="audit-sources-gaps">
-            <h3 id="audit-sources-gaps">Not yet covered</h3>
-            <ul>
-              <li><strong>Direct Supabase/PostgREST permission denials</strong><span>Laravel route-role denials are recorded, but direct client RPC/table/Storage denials and every privileged RPC rejection are not comprehensively captured in a trusted, durable event source.</span></li>
-              <li><strong>Direct-client API and Storage activity</strong><span>Laravel telemetry does not cover direct Android or browser Supabase calls; request trace context is not itself a complete activity or denial record. Storage download telemetry remains unavailable from the database object-insert trigger.</span></li>
-              <li><strong>Retention and integrity policy</strong><span>A single reviewed retention schedule, export-control policy, and cross-source integrity/restore standard is not established for every audit source.</span></li>
-            </ul>
-          </section>
-        </div>
-      </details>
-
-      <section className="audit-page__lifecycle" aria-labelledby="account-lifecycle-history-title" aria-busy={lifecycleLoading}>
-        <div className="audit-page__heading">
-          <div>
-            <h3 id="account-lifecycle-history-title">Account suspension and reactivation</h3>
-            <p>Trusted account-status transitions recorded by the database. This history is separate from ordinary role changes.</p>
-          </div>
-          <div className="audit-page__lifecycle-actions">
-            <span className="admin-data-freshness" data-state={lifecycleError ? "error" : lifecycleLoading ? "loading" : lifecycleLastCheckedAt ? "success" : "empty"} role="status" aria-live="polite">{lifecycleError ? "Unavailable" : lifecycleLoading ? "Refreshing history…" : lifecycleTotal.toLocaleString() + " recorded" + (lifecycleLastCheckedAt ? " · Updated " + formatDate(lifecycleLastCheckedAt) + " · Asia/Manila" : " · Not yet checked")}</span>
-            <button className="admin-refresh" type="button" onClick={() => setLifecycleRefreshVersion((current) => current + 1)} disabled={lifecycleLoading}>
-              <RefreshCw size={15} className={lifecycleLoading ? "admin-spin" : undefined} /> {lifecycleError ? "Retry history" : "Refresh history"}
-            </button>
-          </div>
-        </div>
-        {lifecycleError ? (
-          <div className="audit-page__lifecycle-error"><p className="admin-panel__footnote" role="alert">{lifecycleError}</p></div>
-        ) : lifecycleLoading ? (
-          <p className="admin-panel__footnote audit-page__lifecycle-loading" role="status" aria-live="polite"><LoaderCircle size={15} className="admin-spin" /> Loading account lifecycle history…</p>
-        ) : lifecycleEvents.length === 0 ? (
-          <p className="admin-panel__footnote">No account suspension or reactivation events have been recorded.</p>
-        ) : (
-          <div className="audit-page__list" aria-busy={lifecycleLoading}>
-            {lifecycleEvents.map((event) => (
-              <article className="audit-event-card" key={event.id}>
-                <div className="audit-event-card__top">
-                  <span className={"audit-page__category audit-page__category--" + (event.action === "account_suspended" ? "administrative" : "assignment")}>{event.action === "account_suspended" ? "Account suspended" : "Account reactivated"}</span>
-                  <time dateTime={event.created_at}>{formatDate(event.created_at)}</time>
-                </div>
-                <div className="audit-event-card__heading">
-                  <div><p>{event.actor_identity}</p><h3>{event.target_name}</h3></div>
-                </div>
-                <div className="audit-event-card__meta">
-                  <span><small>Status transition</small><strong>{formatDetailLabel(event.previous_status)} → {formatDetailLabel(event.new_status)}</strong></span>
-                  <span><small>Recorded by</small><strong>{event.actor_identity}</strong></span>
-                </div>
-                <div className="audit-event-card__details"><p>{event.reason}</p></div>
-              </article>
-            ))}
-          </div>
-        )}
-        {lifecyclePageCount > 1 && !lifecycleError && (
-          <nav className="audit-page__lifecycle-pagination" aria-label="Account lifecycle history pagination">
-            <span aria-live="polite" aria-atomic="true">Page {lifecyclePage + 1} of {lifecyclePageCount} · {lifecycleTotal.toLocaleString()} events</span>
-            <div>
-              <button type="button" onClick={() => setLifecyclePage((current) => Math.max(0, current - 1))} disabled={lifecycleLoading || lifecyclePage === 0}><ChevronLeft size={14} /> Previous</button>
-              <button type="button" onClick={() => setLifecyclePage((current) => Math.min(lifecyclePageCount - 1, current + 1))} disabled={lifecycleLoading || lifecyclePage + 1 >= lifecyclePageCount}>Next <ChevronRight size={14} /></button>
-            </div>
-          </nav>
-        )}
-        <p className="admin-panel__footnote">This section is independently paginated and reads only trusted account-status transitions through the protected database reader.</p>
-      </section>
-
-      <div className="audit-page__presets" role="group" aria-label="Investigation views">
-        <span>Quick views</span>
-        <button type="button" aria-pressed={category === "all" && source === "all" && query === ""} onClick={() => { setPage(0); setCategory("all"); setSource("all"); setQuery(""); }}>All activity</button>
-        <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("failure"); }}>API failures</button>
-        <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "rejected"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected"); }}>API rejections</button>
-        <button type="button" aria-pressed={category === "operations" && source === "api_operation_logs" && query === "authorization.role_denied"} onClick={() => { setPage(0); setCategory("operations"); setSource("api_operation_logs"); setQuery("authorization.role_denied"); }}>Role denials</button>
-        <button type="button" aria-pressed={category === "operations" && source === "fcm_delivery_attempts" && query === ""} onClick={() => { setPage(0); setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery(""); }}>Push delivery</button>
-        <button type="button" aria-pressed={category === "operations" && source === "fcm_delivery_attempts" && query === "delivery_failed"} onClick={() => { setPage(0); setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("delivery_failed"); }}>Push failures</button>
-      </div>
-      <p className="audit-page__preset-note">API failure, rejection, and role-denial views cover Laravel-mediated operations only; role denials are recorded at the server-side route-role gate. This is not complete Supabase/PostgREST denial coverage. Push delivery shows the server-side FCM attempt ledger; a provider-accepted message is not proof of handset receipt, display, or acknowledgement. Direct Android/browser Supabase and Storage calls remain outside Laravel API telemetry.</p>
-
       <div className="audit-page__filters">
         <label className="admin-search audit-page__search">
           <Search size={16} />
@@ -589,8 +483,6 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       </div>
 
       {error && <div className="admin-banner admin-banner--error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
-
-      <p className="admin-panel__footnote">“Export this page” includes only the currently loaded investigation page (up to 25 events). “Export all matches” retrieves every matching investigation event up to ${MAX_EXPORT_EVENTS.toLocaleString()} and refuses incomplete or overlapping pages. Both exports respect the active filters and omit expanded technical detail payloads. Account lifecycle history remains a separate list and is not included.</p>
 
       <div className="audit-page__summary" role="status" aria-live="polite">
         <span>{loading ? "Loading activity…" : error ? "Results unavailable" : total.toLocaleString() + " matching events"}</span>
@@ -722,7 +614,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
           <button type="button" onClick={() => setPage((current) => current + 1)} disabled={loading || page + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
         </div>
       </nav>
-      <p className="admin-panel__footnote">This feed reads administrative role-change and account-lifecycle, Supabase Auth, incident-status, claimability, sanitized requester-edit, responder-assignment, metadata-only app-action, device-security, and Laravel API-operation records through a TOTP/AAL2-protected, server-side query. App-action events represent server-recorded message sends, notification reads, and field-unit duty-status changes; they do not expose message content. Auth session IDs are recorded only when the source has a verified JWT context; W3C trace IDs, Laravel correlation IDs, Auth session IDs, and provider request IDs remain distinct. Trace IDs are caller-influenced observability references, not identity or security verdicts. A trace ID appears only when a valid traceparent reaches the event writer; the shared Android and browser Supabase transports now generate one per request, while calls that bypass those transports and provider-managed Auth audit rows remain outside this trace coverage. This page reads only the optional Supabase Auth Audit Logs Postgres mirror, not the separate external provider log stream. The project's mirror setting is not verified here; an empty table cannot distinguish disabled persistence from no rows captured and does not prove no sign-in activity occurred. Incident status records show the resulting status, not a guaranteed before/after pair. Requester edit events expose changed-field names only; raw snapshots are never shown. Denied privileged RPC attempts are not yet durably represented in this feed. Device-security rows are included when present; repository code paths cover verifier, Play Integrity, and owner/Admin revocation events, but hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified. Registry revocation does not terminate Supabase Auth sessions or guarantee rejection of existing tokens. Direct-client API/Storage activity remains outside this feed. FCM delivery attempts are included as server-side delivery telemetry only; provider acceptance does not prove handset receipt or user acknowledgement. Raw Auth payloads, IP addresses, precise coordinates, incident narratives, messages, attachments, and credentials are not exposed. Filters and pagination run server-side; date boundaries and displayed times use Asia/Manila (UTC+08:00). This interface is read-only.</p>
+
     </section>
   );
 }
