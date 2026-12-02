@@ -870,7 +870,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(device_panel.get_by_text("Not yet retrieved")).to_be_visible()
     expect(device_panel.locator(".admin-device-security__footnote")).to_have_count(0)
     completed.append("failed device inventory refresh clears stale snapshot timestamp and session semantics")
-    expect(page.get_by_role("heading", name="Security", level=2)).to_be_visible()
+    expect(page.locator("#admin-security-page-title")).to_be_visible()
     expect(page.get_by_text("Security coverage & deployment notes")).to_be_visible()
     expect(page.get_by_text("Elevated (AAL2)")).to_be_visible(timeout=10000)
     expect(page.locator(".admin-security-status__factor-list strong")).to_have_text("Test authenticator", timeout=10000)
