@@ -5,6 +5,8 @@ import {
   BarChart3,
   Download,
   History,
+  HardDrive,
+  Images,
   Workflow,
   LayoutDashboard,
   ShieldAlert,
