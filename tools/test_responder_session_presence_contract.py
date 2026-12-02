@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 migration = (ROOT / "supabase/migrations/20261202194507_responder_session_presence_and_assignment_guard.sql").read_text()
 hardening = (ROOT / "supabase/migrations/20261202194516_harden_responder_presence_helper_access.sql").read_text()
+expiry = (ROOT / "supabase/migrations/20261202195750_use_statement_time_for_responder_presence_expiry.sql").read_text()
 api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
 supabase_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
@@ -35,6 +36,8 @@ checks = {
     "presence expires after missed heartbeats and stale rows are bounded": (
         "interval '90 seconds'" in migration
         and "interval '30 days'" in migration
+        and "statement_timestamp() - interval '90 seconds'" in expiry
+        and "REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon, authenticated" in expiry
     ),
     "clients can call only the authenticated heartbeat/end RPCs, not read the table or helper": (
         "GRANT EXECUTE ON FUNCTION public.api_responder_presence_heartbeat() TO authenticated" in migration
