@@ -176,7 +176,6 @@ BEGIN
 END;
 $function$;
 REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[]) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[]) TO authenticated;
 
 -- Enforce current presence inside field-claim authorization, not only in UI.
 CREATE OR REPLACE FUNCTION public.api_claim_incident(p_incident_id bigint)
