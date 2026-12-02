@@ -14,7 +14,7 @@ for excluded in ('Analytics & reports', 'Data & continuity', 'Settings', 'Securi
 # Old deep links to removed workspaces return to the scoped Overview.
 resolver = ADMIN.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '["overview", "users", "audit", "flowchart"]' in resolver
-assert 'return "overview";' in resolver
+assert ': "overview";' in resolver
 
 # The Overview does not surface unrelated service-health diagnostics or caveat notes.
 assert "Dependency reachability" not in ADMIN
