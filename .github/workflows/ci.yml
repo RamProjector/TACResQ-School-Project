@@ -300,7 +300,7 @@ jobs:
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
       - name: Check Admin directory pagination contract
         run: python3 tools/test_admin_directory_pagination_contract.py
-      - name: Check Admin help search contract
+      - name: Check Admin guidance copy removal
         run: python3 tools/test_admin_help_search_contract.py
       - name: Check Admin mobile navigation contract
         run: python3 tools/test_admin_mobile_navigation_contract.py
