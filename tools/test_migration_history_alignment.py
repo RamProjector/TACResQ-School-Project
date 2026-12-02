@@ -107,6 +107,7 @@ EXPECTED = {
     "20261125020922_guard_active_assignment_targets.sql",
     "20261125020924_admin_website_account_lifecycle_controls.sql",
     "20261125020926_admin_account_lifecycle_compare_and_set.sql",
+    "20261202083437_requester_read_only_incident_authorization.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -117,6 +118,8 @@ PENDING = {
     # but these repository filenames use different version identities.
     "20261125120000_read_only_account_profile_rls.sql",
     "20261125130000_remove_legacy_fcm_active_account_policy.sql",
+    # Live ledger uses 20261202091710 for this source migration filename.
+    "20261202170000_responder_incident_requester_contact_read.sql",
     # PR #370: unapplied draft; must be regenerated with `supabase migration new`.
     "20261126100000_revoke_incident_trigger_function_client_execute.sql",
     # PR #370: repository-only forward migrations; do not deploy without approval.
@@ -169,10 +172,13 @@ PENDING = {
     "20261201070000_admin_incident_chat_download_telemetry.sql",
     "20261201090000_restrict_public_client_sequence_privileges.sql",
 }
-# These two source files use new local timestamps, while the connected
-# project's migration ledger records the same logical migration names under
-# earlier versions. This is a reviewed alias map, not proof of byte-identical SQL.
+# These source files use local timestamps that differ from their live-ledger
+# versions. This reviewed alias map records identity, not byte-identical SQL.
 LIVE_VERSION_ALIASES = {
+    "20261202170000_responder_incident_requester_contact_read.sql": (
+        "20261202091710",
+        "responder_incident_requester_contact_read",
+    ),
     "20261125120000_read_only_account_profile_rls.sql": (
         "20261125025825",
         "read_only_account_profile_rls",
