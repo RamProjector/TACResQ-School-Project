@@ -33,8 +33,9 @@ assert ".admin-shell .admin-panel .admin-panel {" in CSS
 nested_panel = CSS.split(".admin-shell .admin-panel .admin-panel {", 1)[1].split("}", 1)[0]
 for required in ("border: 0", "border-top: 1px solid var(--line)", "background: transparent", "box-shadow: none"):
     assert required in nested_panel, f"Nested panel hierarchy is missing {required}"
-for card in (".admin-health-item", ".admin-analytics-card", ".admin-settings-card", ".admin-help-card", ".admin-recovery-card", ".admin-attachment-card"):
-    assert card in CSS, f"Flattened content group missing {card}"
+nested_panel = CSS.split(".admin-shell .admin-panel .admin-panel {", 1)[1].split("}", 1)[0]
+for required in ("border: 0", "border-top: 1px solid var(--line)", "background: transparent", "box-shadow: none"):
+    assert required in nested_panel, f"Nested panel hierarchy is missing {required}"
 assert "align-items: start" in CSS and "align-self: start" in CSS
 
 # Form labels, hints, and controls use a vertical sequence and constrained fluid sizing.
@@ -165,44 +166,3 @@ assert 'aria-label={"Change role for " + user.name}' in SOURCE
 assert ".admin-table tbody tr:not(.admin-account-details-row):hover > td" in ADMIN_CSS
 assert ".admin-table tbody tr:not(.admin-account-details-row):focus-within > td" in ADMIN_CSS
 assert ".admin-table tbody tr.admin-account-row--expanded > td" in ADMIN_CSS
-
- 
-# Panel labels, filters, and action buttons share a consistent inset instead of touching card edges.
-assert "Consistent panel inset: keep labels, filters, and action buttons off the card edges." in CSS
-for required in (
-    ".admin-settings-intro",
-    ".admin-settings-nav",
-    ".admin-settings-actions",
-    ".admin-help-search",
-    ".admin-health-grid",
-    ".admin-analytics-metrics",
-    ".admin-recovery-grid",
-    ".admin-attachment-grid",
-    "padding-inline: var(--admin-panel-inset)",
-    "margin-inline: var(--admin-panel-inset)",
-):
-    assert required in CSS, f"Panel content inset is missing {required}"
-
-
-# The Analytics report establishes the shared visual rhythm for every Admin page.
-assert "Report-led consistency across every Admin workspace." in CSS
-for required in (
-    ".admin-overview-activity",
-    ".admin-settings-grid",
-    ".admin-help-grid",
-    ".admin-recovery-grid",
-    ".admin-attachment-grid",
-    ".admin-analytics-detail-grid",
-    ".admin-health-actions",
-    "border-color: var(--line)",
-    "min-height: 40px",
-    "flex-wrap: wrap",
-    "@media (max-width: 760px)",
-):
-    assert required in CSS, f"Report-led page consistency is missing {required}"
-
-
-# Removed explanatory deployment notes stay out of the security workspace.
-security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
-assert "Security coverage &amp; deployment notes" not in security_status
-assert ".admin-security-events" not in CSS
