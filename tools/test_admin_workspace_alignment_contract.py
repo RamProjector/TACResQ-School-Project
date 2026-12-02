@@ -112,6 +112,27 @@ def test_settings_workspace_is_a_separate_controlled_presentation_component():
     assert "Data subject rights and request handling" not in SOURCE
     assert "Emergency alert delivery" not in SOURCE
 
+def test_notification_center_is_extracted_and_keeps_data_mutations_parent_controlled():
+    component_path = ROOT / "backend/web/src/pages/AdminNotificationCenter.tsx"
+    component = component_path.read_text(encoding="utf-8")
+    assert 'import AdminNotificationCenter from "@/pages/AdminNotificationCenter";' in SOURCE
+    assert "<AdminNotificationCenter" in SOURCE
+    assert "onOpenChange={handleNotificationOpenChange}" in SOURCE
+    assert "onRefresh={() => void refreshNotifications()}" in SOURCE
+    assert "onMarkRead={(id) => void markNotificationRead(id)}" in SOURCE
+    assert "getMyAdminNotifications" not in component
+    assert "markMyAdminNotificationRead" not in component
+    assert "AdminInboxNotification" in component
+    assert 'aria-label="Filter notifications"' in component
+    assert 'aria-pressed={filter === "unread"}' in component
+    assert "No unread notifications." in component
+    assert 'aria-label="Refresh notifications"' in component
+    assert "Escape" in component
+    assert "notificationPanelRef" not in SOURCE
+    assert "notificationButtonRef" not in SOURCE
+    assert ".admin-notification-filters" in (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
+
+
 if __name__ == "__main__":
     contract_tests = sorted(
         (name, test)
