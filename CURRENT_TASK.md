@@ -1,3 +1,13 @@
+## 2026-12-02 — Normalize Admin panel edge spacing
+
+- Added a shared panel inset for headings, labels, filter/search rows, settings navigation, action buttons, footnotes, and content grids.
+- Replaced inconsistent fixed 14/22px edge offsets with the responsive `--admin-panel-inset` token so controls do not sit flush against panel edges at desktop or mobile widths.
+- Preserved intentional button alignment within action groups and existing responsive stacking.
+- Extended the Admin HCI layout contract to guard the shared inset rules.
+- Validation: source and contract changes are recorded on `main`; runtime browser visual QA and local test execution are still required.
+
+---
+
 ## 2026-12-02 — Trim redundant Admin Overview card copy
 
 - Tightened the two Overview metric-card notes and removed the duplicate scope paragraph beneath the cards.
