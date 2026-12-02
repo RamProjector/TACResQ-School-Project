@@ -79,6 +79,7 @@ jobs:
         run: |
           python3 tools/test_admin_workspace_alignment_contract.py
           python3 tools/test_admin_directory_pagination_contract.py
+          python3 tools/test_admin_activity_log_contract.py
 
       - name: Check GitHub Actions workflow security
         run: python3 tools/test_workflow_security.py
