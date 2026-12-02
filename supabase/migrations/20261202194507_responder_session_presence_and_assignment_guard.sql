@@ -21,8 +21,7 @@ AS $function$
       AND rp.last_seen_at >= clock_timestamp() - interval '90 seconds'
   );
 $function$;
-REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.tacresq_responder_is_online(bigint) TO authenticated;
+REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon, authenticated;
 
 -- Android calls this every 30 seconds while an authenticated responder/driver session is active.
 -- The session identifier is read from the signed JWT, never accepted from the client payload.
