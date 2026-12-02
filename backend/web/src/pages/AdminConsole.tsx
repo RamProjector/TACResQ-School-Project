@@ -8,6 +8,7 @@ import {
   HardDrive,
   Images,
   Workflow,
+  Settings,
   LayoutDashboard,
   ShieldAlert,
   ArrowDownUp,
@@ -111,19 +112,20 @@ const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashb
   { id: "users", label: "Users & roles", icon: Users },
   { id: "audit", label: "System logs", icon: History },
   { id: "flowchart", label: "IDS/IPS flowchart", icon: Workflow },
+  { id: "settings", label: "Settings", icon: Settings },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
 function resolveSettingsPage(search: string): AdminSettingsPage {
   const page = new URLSearchParams(search).get("adminSettings");
-  return ["general", "accessibility", "notifications", "privacy"].includes(page ?? "") ? page as AdminSettingsPage : "general";
+  return ["general", "accessibility", "notifications", "privacy", "security"].includes(page ?? "") ? page as AdminSettingsPage : "general";
 }
 
 function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
-  return ["overview", "users", "audit", "flowchart"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "audit", "flowchart", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -599,7 +601,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     if (url.searchParams.get("adminPage") !== route) url.searchParams.set("adminPage", route);
     if (section !== "settings") {
       url.searchParams.delete("adminSettings");
-    } else if (currentSettingsPage === "security") {
+    } else if (!currentSettingsPage) {
       url.searchParams.set("adminSettings", "general");
     }
     if (section !== "audit") {
@@ -1076,8 +1078,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <div className="admin-nav-entry" key={id}>
               {index === 0 && <div className="admin-navigation__group-label">WORKSPACE</div>}
               {index === 1 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">GOVERNANCE</div>}
-              {index === 5 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">DATA &amp; CONTINUITY</div>}
-              {index === 6 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES &amp; SUPPORT</div>}
+              {index === 4 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
               <button type="button" className={"admin-nav-item" + (activeSection === id ? " admin-nav-item--active" : "")} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={activeSection === id ? "page" : undefined} onClick={() => navigateToSection(id)}>
                 <Icon size={17} aria-hidden="true" /><span>{label}</span>
               </button>
@@ -1440,6 +1441,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               }}
               onReducedMotionChange={(enabled) => setPreferences((current) => ({ ...current, reducedMotion: enabled }))}
               onHighContrastChange={(enabled) => setPreferences((current) => ({ ...current, highContrast: enabled }))}
+              onContextualHelpChange={(enabled) => setPreferences((current) => ({ ...current, contextualHelp: enabled }))}
               onReset={resetPreferences}
               onSave={savePreferences}
             />

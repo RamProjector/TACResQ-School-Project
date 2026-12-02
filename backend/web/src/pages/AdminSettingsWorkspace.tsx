@@ -1,4 +1,4 @@
-import { RotateCcw, Save, Settings } from "lucide-react";
+import { Bell, Eye, LockKeyhole, RotateCcw, Save, Settings, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "./adminSettingsTypes";
 
 type AdminSettingsWorkspaceProps = {
@@ -11,22 +11,25 @@ type AdminSettingsWorkspaceProps = {
   onDirectoryPageSizeChange: (pageSize: AdminPageSize) => void;
   onReducedMotionChange: (enabled: boolean) => void;
   onHighContrastChange: (enabled: boolean) => void;
+  onContextualHelpChange: (enabled: boolean) => void;
   onReset: () => void;
   onSave: () => void;
 };
 
-const settingsPages: { id: AdminSettingsPage; label: string }[] = [
-  { id: "general", label: "General" },
-  { id: "accessibility", label: "Accessibility" },
-  { id: "notifications", label: "Notifications" },
-  { id: "privacy", label: "Privacy & data" },
-];
+const settingsPages = [
+  { id: "general", label: "Workspace", icon: SlidersHorizontal },
+  { id: "accessibility", label: "Accessibility", icon: Eye },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
+  { id: "security", label: "Sign-in & security", icon: LockKeyhole },
+] satisfies { id: AdminSettingsPage; label: string; icon: typeof Settings }[];
 
 const settingsTitles: Record<AdminSettingsPage, string> = {
   general: "General & appearance",
   accessibility: "Accessibility",
   notifications: "Notifications",
   privacy: "Privacy & data",
+  security: "Sign-in & security",
 };
 
 /** Presentation-only settings workspace. Persistence and route guards stay in AdminConsole. */
@@ -40,6 +43,7 @@ export default function AdminSettingsWorkspace({
   onDirectoryPageSizeChange,
   onReducedMotionChange,
   onHighContrastChange,
+  onContextualHelpChange,
   onReset,
   onSave,
 }: AdminSettingsWorkspaceProps) {
@@ -57,8 +61,16 @@ export default function AdminSettingsWorkspace({
         </span>
       </div>
 
+      <div className="admin-settings-overview">
+        <div className="admin-settings-overview__copy">
+          <span className="admin-settings-overview__mark"><Settings size={18} /></span>
+          <div><strong>Make the workspace work your way</strong><p>Manage the admin interface, accessibility, and operational guidance from one place.</p></div>
+        </div>
+        <div className="admin-settings-overview__meta"><span>LOCAL PREFERENCES</span><span>SECURITY CONTROLS ARE SERVER-MANAGED</span></div>
+      </div>
+
       <nav className="admin-settings-nav" aria-label="Settings pages">
-        {settingsPages.map(({ id, label }) => (
+        {settingsPages.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
@@ -66,7 +78,7 @@ export default function AdminSettingsWorkspace({
             aria-current={settingsPage === id ? "page" : undefined}
             onClick={() => onNavigate(id)}
           >
-            {label}
+            <Icon size={15} aria-hidden="true" /><span>{label}</span>
           </button>
         ))}
       </nav>
@@ -92,6 +104,10 @@ export default function AdminSettingsWorkspace({
                 <option value={50}>50 accounts</option>
                 <option value={100}>100 accounts</option>
               </select>
+            </label>
+            <label className="admin-settings-toggle">
+              <span><strong>Contextual guidance</strong><small>Show or hide helper hints across the admin workspace.</small></span>
+              <input type="checkbox" checked={preferences.contextualHelp} onChange={(event) => onContextualHelpChange(event.target.checked)} />
             </label>
           </article>
         </div>
@@ -164,6 +180,40 @@ export default function AdminSettingsWorkspace({
               <li>Implement and test per-request authorization, secure evidence handling, export redaction, deletion/retention exceptions, and append-only case audit.</li>
               <li>Obtain privacy and security review before enabling requester submission or administrative fulfillment controls.</li>
             </ul>
+          </div>
+        </div>
+      )}
+
+      {settingsPage === "security" && (
+        <div className="admin-settings-subsection admin-settings-security">
+          <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
+          <h3>Sign-in protection and account recovery</h3>
+          <p>These controls are handled by Supabase Auth and the portal's existing administrator MFA gate. This page reports the implementation boundary; it does not expose switches that could weaken authentication.</p>
+          <div className="admin-settings-security-grid">
+            <article className="admin-settings-security-card">
+              <span className="admin-settings-security-card__icon"><ShieldCheck size={18} /></span>
+              <div><strong>Administrator MFA</strong><p>The portal continues to require its administrator MFA gate after password sign-in.</p></div>
+              <span className="admin-settings-security-card__state">ENFORCED IN PORTAL</span>
+            </article>
+            <article className="admin-settings-security-card">
+              <span className="admin-settings-security-card__icon"><LockKeyhole size={18} /></span>
+              <div><strong>Login throttling</strong><p>Supabase Auth applies endpoint rate limits. Password sign-in uses the Auth token endpoint; project-specific limits must be checked in Authentication → Rate Limits.</p></div>
+              <span className="admin-settings-security-card__state">SUPABASE-MANAGED</span>
+            </article>
+            <article className="admin-settings-security-card">
+              <span className="admin-settings-security-card__icon"><Bell size={18} /></span>
+              <div><strong>Failed sign-in lockout</strong><p>No additional per-account failed-password lockout is implemented by this browser portal. A local UI cooldown is not treated as a security control.</p></div>
+              <span className="admin-settings-security-card__state">NOT SEPARATELY CONFIGURED</span>
+            </article>
+            <article className="admin-settings-security-card">
+              <span className="admin-settings-security-card__icon"><ShieldCheck size={18} /></span>
+              <div><strong>Forgot password</strong><p>The portal can request a Supabase recovery email and accept a new password from a valid recovery session. Delivery depends on the project's SMTP and redirect allowlist.</p></div>
+              <span className="admin-settings-security-card__state">PORTAL FLOW AVAILABLE</span>
+            </article>
+          </div>
+          <div className="admin-settings-security-note" role="note">
+            <strong>Deployment verification still required</strong>
+            <span>Confirm the deployed portal URL is allowlisted for password recovery, verify the recovery email template and SMTP delivery, and review the project's actual Auth rate-limit values. This code change does not modify Supabase Dashboard settings.</span>
           </div>
         </div>
       )}

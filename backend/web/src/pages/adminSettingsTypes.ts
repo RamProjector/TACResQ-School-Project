@@ -1,4 +1,4 @@
-export type AdminSettingsPage = "general" | "accessibility" | "notifications" | "privacy";
+export type AdminSettingsPage = "general" | "accessibility" | "notifications" | "privacy" | "security";
 export type AdminPageSize = 10 | 25 | 50 | 100;
 
 export type AdminPreferences = {

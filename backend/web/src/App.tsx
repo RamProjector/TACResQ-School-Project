@@ -38,6 +38,7 @@ function ConfigurationScreen() {
 
 function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(() => new URLSearchParams(window.location.search).get("auth") === "recovery");
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -45,8 +46,10 @@ function AuthGate() {
     let mounted = true;
     let authEventVersion = 0;
     const initialAuthEventVersion = authEventVersion;
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+      else if (event === "SIGNED_OUT" || event === "SIGNED_IN") setPasswordRecovery(false);
       // A live auth event is newer than the initial getSession() snapshot.
       // Prevent that slower snapshot from overwriting a sign-in/sign-out event.
       authEventVersion += 1;
@@ -68,7 +71,7 @@ function AuthGate() {
   }, []);
 
   if (checking) return <LoadingScreen />;
-  return <Home session={session} />;
+  return <Home session={session} passwordRecovery={passwordRecovery} />;
 }
 
 export default function App() {

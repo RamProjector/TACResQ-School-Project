@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { AlertCircle, ArrowUpRight, LoaderCircle, LogOut, ShieldAlert } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, CheckCircle2, LoaderCircle, LogOut, Mail, ShieldAlert } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import AdminMfaGate from "@/components/AdminMfaGate";
 import { getMyProfile, getSupabase } from "@/lib/supabase";
@@ -11,6 +11,13 @@ const AdminConsole = lazy(() => import("@/pages/AdminConsole"));
 
 interface HomeProps {
   session: Session | null;
+  passwordRecovery: boolean;
+}
+
+function authErrorStatus(cause: unknown): number | null {
+  if (typeof cause !== "object" || cause === null || !("status" in cause)) return null;
+  const status = (cause as { status?: unknown }).status;
+  return typeof status === "number" ? status : null;
 }
 
 function AdminWorkspaceLoading() {
@@ -27,17 +34,47 @@ function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [mode, setMode] = useState<"signin" | "forgot">("signin");
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
+    setNotice(null);
     try {
       const { error: authError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
-      if (authError) throw authError;
+      if (authError) {
+        if (authErrorStatus(authError) === 429 || /rate limit|too many requests/i.test(authError.message)) {
+          throw new Error("Too many sign-in requests were received. Supabase Auth has temporarily limited this network; wait before trying again.");
+        }
+        throw new Error("The email or password is incorrect. Check your details and try again.");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Sign-in did not complete. Check your details and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleForgotPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const redirectTo = new URL("/?auth=recovery", window.location.origin).toString();
+      const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (resetError) {
+        if (authErrorStatus(resetError) === 429 || /rate limit|too many requests/i.test(resetError.message)) {
+          throw new Error("A recovery request was recently sent. Wait before requesting another email.");
+        }
+        throw new Error("We couldn't send the recovery request right now. Please try again later.");
+      }
+      setNotice("If an account matches that email address, a password-reset link will be sent. Check your inbox and spam folder.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't send the recovery request right now. Please try again later.");
     } finally {
       setSubmitting(false);
     }
@@ -91,18 +128,80 @@ function LoginScreen() {
         <div className="login-form-card">
           <div className="login-mobile-brand"><Brand /></div>
           <p className="eyebrow">ADMIN PORTAL ACCESS</p>
-          <h2>Administrator sign in</h2>
-          <p className="muted">Sign in with the email and password for your TACResQ administrator account.</p>
-          <form className="login-form" onSubmit={handleSubmit}>
+          <h2>{mode === "forgot" ? "Reset your password" : "Administrator sign in"}</h2>
+          <p className="muted">{mode === "forgot" ? "Enter the email address associated with your TACResQ account. We'll send a recovery link if an account matches." : "Sign in with the email and password for your TACResQ administrator account."}</p>
+          <form className="login-form" onSubmit={mode === "forgot" ? handleForgotPassword : handleSubmit}>
             <label htmlFor="email">Email address</label>
             <input id="email" name="email" type="email" autoComplete="username" placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required />
-            <label htmlFor="password">Password</label>
-            <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            {mode === "signin" && <>
+              <label htmlFor="password">Password</label>
+              <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>Forgot password?</button></div>
+            </>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
+            {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={17} />{notice}</div>}
             <button className="button button--primary button--wide" type="submit" disabled={submitting}>
-              {submitting ? <><LoaderCircle size={17} className="spin" /> Verifying access…</> : <>Open admin portal <ArrowUpRight size={17} /></>}
+              {submitting ? <><LoaderCircle size={17} className="spin" /> {mode === "forgot" ? "Sending recovery link…" : "Verifying access…"}</> : mode === "forgot" ? <>Send recovery link <Mail size={17} /></> : <>Open admin portal <ArrowUpRight size={17} /></>}
             </button>
+            {mode === "forgot" && <button className="login-form__back" type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
           </form>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (password.length < 12 || password.length > 72) {
+      setError("Use a password between 12 and 72 characters.");
+      return;
+    }
+    if (password !== confirmation) {
+      setError("The passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error: updateError } = await getSupabase().auth.updateUser({ password });
+      if (updateError) throw updateError;
+      setCompleted(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The password could not be updated. Request a new recovery link and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="login-page login-page--recovery">
+      <section className="login-form-wrap">
+        <div className="login-form-card">
+          <div className="login-mobile-brand"><Brand /></div>
+          <p className="eyebrow">ACCOUNT RECOVERY</p>
+          <h2>{completed ? "Password updated" : "Choose a new password"}</h2>
+          <p className="muted">{completed ? "Your TACResQ password has been updated. Return to sign in with the new password." : "Use a new password for your TACResQ account. Your recovery link must still be valid."}</p>
+          {!completed ? (
+            <form className="login-form" onSubmit={handleUpdate}>
+              <label htmlFor="new-password">New password</label>
+              <input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <label htmlFor="confirm-password">Confirm new password</label>
+              <input id="confirm-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+              <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
+              {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
+              <button className="button button--primary button--wide" type="submit" disabled={submitting}>{submitting ? <><LoaderCircle size={17} className="spin" /> Updating password…</> : "Update password"}</button>
+            </form>
+          ) : (
+            <button className="button button--primary button--wide" type="button" onClick={onReturnToSignIn}>Return to sign in</button>
+          )}
         </div>
       </section>
     </main>
@@ -128,13 +227,13 @@ function AccessScreen({ title, description, onSignOut, icon = "shield" }: {
   );
 }
 
-export default function Home({ session }: HomeProps) {
+export default function Home({ session, passwordRecovery }: HomeProps) {
   const [profile, setProfile] = useState<TacruProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(Boolean(session));
   const [profileError, setProfileError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!session) {
+    if (!session || passwordRecovery) {
       setProfile(null);
       setProfileLoading(false);
       setProfileError(null);
@@ -152,12 +251,13 @@ export default function Home({ session }: HomeProps) {
       if (current) setProfileLoading(false);
     });
     return () => { current = false; };
-  }, [session?.user.id, session?.access_token]);
+  }, [session?.user.id, session?.access_token, passwordRecovery]);
 
   const handleSignOut = useCallback(() => {
     void getSupabase().auth.signOut({ scope: "local" });
   }, []);
 
+  if (passwordRecovery && session) return <PasswordRecoveryScreen onReturnToSignIn={() => { void getSupabase().auth.signOut({ scope: "local" }); }} />;
   if (!session) return <LoginScreen />;
   if (profileLoading) return <main className="loading-screen"><Brand /><LoaderCircle size={22} className="spin" /><span>Checking administrator access…</span></main>;
   if (profileError) return <AccessScreen title="We couldn't verify this profile." description={profileError} onSignOut={handleSignOut} icon="error" />;
