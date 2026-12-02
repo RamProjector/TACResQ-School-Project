@@ -156,3 +156,20 @@ assert 'aria-label={"Change role for " + user.name}' in SOURCE
 assert ".admin-table tbody tr:not(.admin-account-details-row):hover > td" in ADMIN_CSS
 assert ".admin-table tbody tr:not(.admin-account-details-row):focus-within > td" in ADMIN_CSS
 assert ".admin-table tbody tr.admin-account-row--expanded > td" in ADMIN_CSS
+
+ 
+# Panel labels, filters, and action buttons share a consistent inset instead of touching card edges.
+assert "Consistent panel inset: keep labels, filters, and action buttons off the card edges." in CSS
+for required in (
+    ".admin-settings-intro",
+    ".admin-settings-nav",
+    ".admin-settings-actions",
+    ".admin-help-search",
+    ".admin-health-grid",
+    ".admin-analytics-metrics",
+    ".admin-recovery-grid",
+    ".admin-attachment-grid",
+    "padding-inline: var(--admin-panel-inset)",
+    "margin-inline: var(--admin-panel-inset)",
+):
+    assert required in CSS, f"Panel content inset is missing {required}"
