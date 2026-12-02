@@ -1926,16 +1926,16 @@
   gap: var(--admin-page-gap);
   padding-inline: 0;
 }
-.admin-workspace > .admin-panel {
+.admin-workspace .admin-panel {
   border-radius: 7px;
   box-shadow: none;
 }
-.admin-workspace > .admin-panel > .admin-panel__heading {
+.admin-workspace .admin-panel > .admin-panel__heading {
   min-height: 0;
   padding: 16px 18px;
   border-bottom: 1px solid #e7ece4;
 }
-.admin-workspace > .admin-panel > .admin-toolbar {
+.admin-workspace .admin-panel .admin-toolbar {
   padding: 14px 18px;
 }
 .admin-workspace > .admin-panel > .admin-table-wrap { min-width: 0; }
@@ -1993,11 +1993,10 @@
   margin: 0;
   padding: 0 0 4px;
 }
-.admin-workspace .admin-continuity-nav,
-.admin-workspace .admin-settings-nav {
-  margin-inline: 0;
-}
-.admin-workspace .admin-settings-nav { padding-inline: 0; }
+.admin-workspace > .admin-continuity-nav { margin-inline: 0; }
+.admin-workspace .admin-settings-nav { margin-inline: 18px; padding-inline: 0; }
+.admin-workspace .admin-health-grid { padding-inline: 18px; }
+.admin-workspace .admin-health-summary { margin-inline: 18px; }
 .admin-workspace .admin-panel__heading h2 {
   font-size: 16px;
   line-height: 1.35;
@@ -2012,7 +2011,10 @@
   .admin-workspace { padding: 22px var(--admin-page-gutter) 28px; }
   .admin-workspace > .admin-heading { align-items: flex-start; gap: 12px; }
   .admin-workspace > .admin-panel > .admin-panel__heading { padding: 14px; }
-  .admin-workspace > .admin-panel > .admin-toolbar { padding: 12px 14px; }
+  .admin-workspace .admin-panel .admin-toolbar { padding: 12px 14px; }
+  .admin-workspace .admin-settings-nav { margin-inline: 14px; }
+  .admin-workspace .admin-health-grid { padding-inline: 14px; }
+  .admin-workspace .admin-health-summary { margin-inline: 14px; }
   .admin-workspace .admin-settings-grid,
   .admin-workspace .admin-analytics-detail-grid,
   .admin-workspace .admin-recovery-grid,
@@ -2027,13 +2029,16 @@
   .admin-workspace { padding: 18px var(--admin-page-gutter) 24px; }
   .admin-workspace > .admin-heading { flex-wrap: wrap; }
   .admin-workspace > .admin-heading > .admin-refresh { margin-left: auto; }
-  .admin-workspace > .admin-panel > .admin-panel__heading {
+  .admin-workspace .admin-panel > .admin-panel__heading {
     align-items: flex-start;
     flex-wrap: wrap;
     gap: 8px;
     padding: 13px;
   }
-  .admin-workspace > .admin-panel > .admin-toolbar { padding: 11px 13px; }
+  .admin-workspace .admin-panel .admin-toolbar { padding: 11px 13px; }
+  .admin-workspace .admin-settings-nav { margin-inline: 13px; }
+  .admin-workspace .admin-health-grid { padding-inline: 13px; }
+  .admin-workspace .admin-health-summary { margin-inline: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-workspace :where(button, a, input, select, textarea, summary) { transition: none !important; }
