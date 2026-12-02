@@ -763,11 +763,11 @@ def run_browser_tests(browser: Browser) -> list[str]:
     global_events = device_panel.locator(".admin-device-security__global-events")
     expect(global_events.get_by_role("heading", name="Security events & alerts")).to_be_visible()
     expect(global_events.get_by_text("suspicious activity")).to_be_visible(timeout=10000)
-    expect(global_events.get_by_text("high", exact=True)).to_be_visible()
-    expect(global_events.get_by_text("Synthetic repeated proof failures")).to_be_visible()
-    expect(global_events.get_by_text("Request trace · 0123456789abcdef0123456789abcdef")).to_be_visible()
-    expect(global_events.get_by_text("Auth session · 11111111-2222-4333-8444-555555555555")).to_be_visible()
-    expect(global_events.get_by_role("button", name="Find session activity")).to_be_visible()
+    expect(global_events.get_by_text("high", exact=True).first).to_be_visible()
+    expect(global_events.get_by_text("Synthetic repeated proof failures").first).to_be_visible()
+    expect(global_events.get_by_text("Request trace · 0123456789abcdef0123456789abcdef").first).to_be_visible()
+    expect(global_events.get_by_text("Auth session · 11111111-2222-4333-8444-555555555555").first).to_be_visible()
+    expect(global_events.get_by_role("button", name="Find session activity").first).to_be_visible()
     expect(global_events.get_by_text("51 recorded events")).to_be_visible()
     expect(global_events.get_by_text("page 1", exact=False)).to_be_visible()
     global_events.get_by_role("button", name="Next").click()
@@ -795,7 +795,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     assert "auth_session_id" in exported_device_history
     assert "22222222-3333-4444-8555-666666666666" in exported_device_history
     completed.append("device security history CSV retains the Auth-session correlation reference")
-    global_events.get_by_role("button", name="Find session activity").click()
+    global_events.get_by_role("button", name="Find session activity").first.click()
     expect(page.get_by_role("heading", name="Audit history")).to_be_visible(timeout=10000)
     expect(page.get_by_label("Search investigation history")).to_have_value(
         "11111111-2222-4333-8444-555555555555"
