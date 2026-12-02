@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, LoaderCircle, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import {
   getAdminAuthSessionsPage,
   type AdminAuthSessionCursor,
