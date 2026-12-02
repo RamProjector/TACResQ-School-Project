@@ -1559,3 +1559,330 @@
   .admin-security-intro { align-items: flex-start; flex-direction: column; }
   .admin-security-intro > p { text-align: left; }
 }
+
+
+/* Activity workspace refinement: one toolbar, one flat event register, minimal rules. */
+.admin-shell .audit-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.admin-shell .audit-page__intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-shell .audit-page__intro > div { flex: 1 1 auto; }
+.admin-shell .audit-page__intro .admin-eyebrow { display: none; }
+.admin-shell .audit-page__intro h2 {
+  margin: 0;
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.2;
+}
+.admin-shell .audit-page__intro > button {
+  min-height: 38px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.admin-shell .audit-page__filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.7fr) minmax(145px, .8fr) minmax(165px, 1fr) minmax(310px, 1.5fr) auto auto;
+  align-items: end;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.admin-shell .audit-page__filters > label:not(.admin-search),
+.admin-shell .audit-page__date-range > label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: #657771;
+  font-size: 11px;
+  font-weight: 600;
+}
+.admin-shell .audit-page__filters > label > span,
+.admin-shell .audit-page__date-range label > span {
+  padding-left: 1px;
+  color: #78877f;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.admin-shell .audit-page__filters :where(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 39px;
+  padding: 0 10px;
+  border: 1px solid #dce3da;
+  border-radius: 7px;
+  color: #354e4b;
+  background: #fffefa;
+  font-size: 12px;
+  box-shadow: none;
+}
+.admin-shell .audit-page__filters .audit-page__search {
+  min-width: 0;
+  min-height: 39px;
+  height: 39px;
+  align-self: end;
+  border: 1px solid #dce3da;
+  border-radius: 7px;
+  background: #fffefa;
+  box-shadow: none;
+}
+.admin-shell .audit-page__date-range {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
+  align-items: end;
+  gap: 7px;
+  min-width: 0;
+}
+.admin-shell .audit-page__date-presets {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+}
+.admin-shell .audit-page__date-presets > span { display: none; }
+.admin-shell .audit-page__date-presets button {
+  min-height: 34px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #687970;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 600;
+}
+.admin-shell .audit-page__date-presets button:hover,
+.admin-shell .audit-page__date-presets button[aria-pressed="true"] {
+  border-color: #d6e2d5;
+  color: #315f4d;
+  background: #eef5ec;
+}
+.admin-shell .audit-page__technical-filters {
+  position: relative;
+  align-self: end;
+}
+.admin-shell .audit-page__technical-filters > summary {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #dce3da;
+  border-radius: 7px;
+  color: #526b60;
+  background: #fffefa;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+.admin-shell .audit-page__technical-filters > summary::-webkit-details-marker { display: none; }
+.admin-shell .audit-page__filter-count {
+  display: inline-grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #527b64;
+  font-size: 9px;
+}
+.admin-shell .audit-page__advanced-grid {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  width: min(520px, calc(100vw - 48px));
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #dfe6dc;
+  border-radius: 8px;
+  background: #fffefa;
+  box-shadow: 0 12px 28px rgba(20,42,49,.12);
+}
+.admin-shell .audit-page__advanced-grid label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: #657771;
+  font-size: 10px;
+  font-weight: 600;
+}
+.admin-shell .audit-page__advanced-grid label > span { color: #78877f; }
+.admin-shell .audit-page__reset {
+  min-height: 39px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #718078;
+  background: transparent;
+  font-size: 11px;
+  box-shadow: none;
+}
+.admin-shell .audit-page__reset:hover:not(:disabled) {
+  border-color: #e0e7de;
+  color: #365d4c;
+  background: #f5f8f2;
+}
+.admin-shell .audit-page__summary {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+}
+.admin-shell .audit-page__list {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-shell .audit-event-card {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 8px 18px;
+  padding: 15px 2px;
+  border: 0;
+  border-bottom: 1px solid #e8ece5;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-shell .audit-event-card:first-child { border-top: 1px solid #e8ece5; }
+.admin-shell .audit-event-card:hover {
+  border-color: #e0e8de;
+  background: #f8faf6;
+  box-shadow: none;
+}
+.admin-shell .audit-event-card__top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-shell .audit-event-card__heading {
+  grid-column: 1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+.admin-shell .audit-event-card__heading > div { min-width: 0; }
+.admin-shell .audit-event-card__heading p {
+  margin: 0 0 3px;
+  color: #78877f;
+  font-size: 10px;
+}
+.admin-shell .audit-event-card__heading h3 {
+  margin: 0;
+  color: #304b4c;
+  font-size: 14px;
+  font-weight: 650;
+}
+.admin-shell .audit-page__details {
+  min-height: 34px;
+  border: 1px solid #e0e7de;
+  border-radius: 6px;
+  color: #4d6b5b;
+  background: #fffefa;
+  font-size: 11px;
+}
+.admin-shell .audit-event-card__meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+  padding: 0;
+}
+.admin-shell .audit-event-card__meta > span {
+  display: grid;
+  gap: 2px;
+  min-width: 120px;
+}
+.admin-shell .audit-event-card__meta small {
+  color: #829087;
+  font-size: 9px;
+}
+.admin-shell .audit-event-card__meta strong {
+  color: #50665c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.admin-shell .audit-event-card__details {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  padding: 13px 0 2px;
+  border: 0;
+  border-top: 1px solid #e8ece5;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-shell .audit-event-card__references {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e8ece5;
+}
+.admin-shell .audit-page__pagination {
+  padding: 12px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+@media (max-width: 1200px) {
+  .admin-shell .audit-page__filters {
+    grid-template-columns: minmax(220px,1.5fr) repeat(2,minmax(135px,1fr));
+  }
+  .admin-shell .audit-page__date-range { grid-column: 1 / span 2; }
+  .admin-shell .audit-page__technical-filters { grid-column: 3; }
+}
+@media (max-width: 760px) {
+  .admin-shell .audit-page__intro { flex-direction: row; flex-wrap: wrap; }
+  .admin-shell .audit-page__intro > button { flex: 0 0 auto; }
+  .admin-shell .audit-page__filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .admin-shell .audit-page__search { grid-column: 1 / -1; }
+  .admin-shell .audit-page__date-range { grid-column: 1 / -1; }
+  .admin-shell .audit-page__technical-filters { grid-column: 1; }
+  .admin-shell .audit-page__advanced-grid { left: 0; right: auto; grid-template-columns: 1fr; width: min(340px, calc(100vw - 40px)); }
+  .admin-shell .audit-page__reset { justify-self: end; }
+  .admin-shell .audit-event-card { grid-template-columns: minmax(0,1fr) auto; }
+  .admin-shell .audit-event-card__heading { align-items: flex-start; }
+  .admin-shell .audit-event-card__meta { gap: 9px 18px; }
+}
+@media (max-width: 420px) {
+  .admin-shell .audit-page__filters { grid-template-columns: minmax(0,1fr); }
+  .admin-shell .audit-page__search,
+  .admin-shell .audit-page__date-range,
+  .admin-shell .audit-page__technical-filters { grid-column: 1; }
+  .admin-shell .audit-page__date-range { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-shell .audit-page__date-presets { grid-column: 1 / -1; }
+  .admin-shell .audit-event-card { grid-template-columns: minmax(0,1fr); }
+  .admin-shell .audit-event-card__top,
+  .admin-shell .audit-event-card__heading,
+  .admin-shell .audit-event-card__meta,
+  .admin-shell .audit-event-card__details { grid-column: 1; }
+  .admin-shell .audit-event-card__heading { flex-direction: row; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell .audit-event-card { transition: none; }
+}
