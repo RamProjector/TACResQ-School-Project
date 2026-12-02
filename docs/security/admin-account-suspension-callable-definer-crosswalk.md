@@ -414,3 +414,17 @@ The public device self-service and Admin event-history entry points are intentio
 These five functions increase the complete callable SECURITY DEFINER signature inventory from 27 to 32. The established 38/27/11 application API baseline remains unchanged because its count is specifically restricted to public functions prefixed api_; the five device_security_ entry points are tracked separately in the explicit expected-signature inventory.
 
 The private.tacresq_require_bound_device_session() checkpoint is not client-executable. It is tracked in the internal private implementation inventory and is called by the shared private.tacresq_require_admin_mfa() helper. This means existing Admin RPCs already using the shared MFA guard also reject a revoked, expired, or stale device-bound Admin session. The helper returns without a device restriction for legacy sessions with no device binding while device enrollment remains disabled.
+
+
+## 2026-12-02 — responder session-presence callable additions
+
+The responder-presence change adds two authenticated-callable public SECURITY DEFINER RPCs to the callable inventory:
+
+- `public.api_responder_presence_heartbeat()` — requires an active responder/driver profile, derives the profile from `auth.uid()`, derives the session from the signed JWT `session_id`, and refreshes only that session's 90-second lease.
+- `public.api_responder_presence_end()` — derives the same caller/session identity and deletes only that session's presence row. It intentionally remains callable by a suspended account for self-cleanup; it does not expose profile data or accept a caller-selected profile/session identifier.
+
+The internal `private.tacresq_responder_is_online(bigint)` helper is not directly executable by client roles. The private presence table has RLS enabled and no client table privileges. The dispatcher assignment, field-claim, and claimable-queue boundaries require fresh presence in addition to active account and available duty status. The dispatcher directory returns only aggregate `is_online` and `last_seen_at` values, not session identifiers.
+
+The checked-in account-suspension callable inventory now records 35 public `api_*` SECURITY DEFINER functions and 11 public `api_*` SECURITY INVOKER functions (46 total), plus the five separately named public `device_security_*` definers. The connected Supabase catalog was checked with the updated `tools/test_account_suspension_definer_inventory.sql`; the assertion block passed after the two presence RPC signatures and the explicit active-heartbeat/self-cleanup rules were added.
+
+This catalog check does not prove physical-device heartbeat delivery or Android logout behavior. Those remain separate app/device validation gates.
