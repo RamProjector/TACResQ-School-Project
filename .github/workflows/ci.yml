@@ -199,6 +199,8 @@ jobs:
         run: python3 tools/test_requester_offline_cache.py
       - name: Check requester read-only incident authorization
         run: python3 tools/test_requester_read_only_incident_authorization.py
+      - name: Check responder incident requester-contact read boundary
+        run: python3 tools/test_responder_incident_requester_contact_read.py
 
       - name: Check requester active-emergency visual contract
         run: python3 tools/test_requester_active_emergency_visual_contract.py
