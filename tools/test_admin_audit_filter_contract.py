@@ -60,32 +60,6 @@ assert 'aria-controls={expanded === event.event_id ? "audit-event-details-" + ev
 assert '{expanded === event.event_id && (' in AUDIT_PAGE
 
 
-# Account lifecycle history can be refreshed independently, including after
-# a successful read or an empty result; failures retain an explicit retry action.
-assert "lifecycleRefreshVersion" in AUDIT_PAGE
-assert "setLifecycleRefreshVersion((current) => current + 1)" in AUDIT_PAGE
-assert 'lifecycleError ? "Retry history" : "Refresh history"' in AUDIT_PAGE
-assert 'className="audit-page__lifecycle-actions"' in AUDIT_PAGE
-assert "}, [lifecyclePage, refreshVersion, lifecycleRefreshVersion]);" in AUDIT_PAGE
-assert ".audit-page__lifecycle-error" in ADMIN_CSS
-assert ".audit-page__lifecycle-actions .admin-refresh:focus-visible" in ADMIN_CSS
-assert ".audit-page__lifecycle-actions" in ADMIN_CSS
-
-
-# Account lifecycle history freshness is scoped to its own successful retrieval.
-assert "lifecycleLastCheckedAt" in AUDIT_PAGE
-assert "setLifecycleEvents([]);" in AUDIT_PAGE
-assert "setLifecycleTotal(0);" in AUDIT_PAGE
-assert "stale lifecycle data is not shown" in AUDIT_PAGE
-assert "setLifecycleLastCheckedAt(null);" in AUDIT_PAGE
-assert "setLifecycleLastCheckedAt(new Date().toISOString());" in AUDIT_PAGE
-assert 'Updated " + formatDate(lifecycleLastCheckedAt) + " · Asia/Manila' in AUDIT_PAGE
-assert "setLifecycleRefreshVersion((current) => current + 1)" in AUDIT_PAGE
-
-assert ".audit-page__lifecycle .audit-page__heading > span" in ADMIN_CSS
-assert "text-align:left;" in ADMIN_CSS
-
-
 # Clipboard success/error feedback is scoped to the active audit query.
 query_effect_marker = AUDIT_PAGE.index("// Invalidate the prior result as soon as filters/page change")
 query_effect_start = AUDIT_PAGE.rfind("useEffect(() => {", 0, query_effect_marker)
@@ -124,12 +98,8 @@ for marker in (
 # The seventh, metadata-only app-action source must be described accurately in
 # the UI and operator guide without implying comprehensive activity tracking.
 assert 'app_action_audit_logs: "App actions"' in AUDIT_PAGE
-assert "<strong>App actions</strong>" in AUDIT_PAGE
-assert "chat-message sends, notification-read changes, and field-unit duty-status changes" in AUDIT_PAGE
-assert "Notification reads on this page:" in AUDIT_PAGE
-assert 'event.source === "app_action_audit_logs" && event.event_type === "notification_marked_read"' in AUDIT_PAGE
 assert "do not expose message content" in AUDIT_PAGE
-# The App actions source selector and notification-read count must be backed by
+# The App actions source selector remains backed by
 # the migration that extends the protected investigation RPC, not just a label.
 assert "'app_action_audit_logs'" in APP_ACTION_MIGRATION
 assert "FROM public.app_action_audit_logs AS a" in APP_ACTION_MIGRATION
@@ -155,41 +125,15 @@ for marker in (
     "actorFilterId,",
     "targetFilterId,",
     "incidentFilterId,",
-    'Actor profile reference',
-    'Target profile reference',
-    'Incident reference',
+    'Actor profile ID',
+    'Target profile ID',
+    'Incident ID',
     'setActorId("")',
     'setTargetId("")',
     'setIncidentId("")',
     "idFilterError",
 ):
     assert marker in AUDIT_PAGE, f"Missing server-backed audit identifier filter contract: {marker}"
-
-# Quick investigation views reuse the existing protected feed and constrain
-# the query to the Laravel API-operation source. They do not create an error
-# table or imply coverage of direct Android/browser Supabase calls.
-for marker in (
-    'className="audit-page__presets"',
-    'aria-label="Investigation views"',
-    'aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"}',
-    'setCategory("operations"); setSource("api_operation_logs"); setQuery("failure")',
-    'setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected")',
-    'API failure, rejection, and role-denial views cover Laravel-mediated operations only; role denials are recorded at the server-side route-role gate.',
-    'This is not complete Supabase/PostgREST denial coverage.',
-    'Direct Android/browser Supabase and Storage calls remain outside Laravel API telemetry.',
-    'setCategory("operations"); setSource("api_operation_logs"); setQuery("authorization.role_denied")',
-    'setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("")',
-    'setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("delivery_failed")',
-):
-    assert marker in AUDIT_PAGE, f"Missing bounded API issue quick-view behavior: {marker}"
-for marker in (
-    ".audit-page__presets",
-    'button[aria-pressed="true"]',
-    ".audit-page__preset-note",
-):
-    assert marker in ADMIN_CSS, f"Missing accessible API issue quick-view styling: {marker}"
-
-
 
 # Defense-in-depth rendering must suppress credential, message, attachment,
 # and precise-location keys even if an upstream event detail is misconfigured.
@@ -207,3 +151,16 @@ assert '.replace(/([a-z0-9])([A-Z])/g, "$1_$2")' in AUDIT_PAGE
 assert "entries.filter(([key]) => !isSensitiveAuditDetailKey(key))" in AUDIT_PAGE
 assert '.replace(/[^a-zA-Z0-9]+/g, "_")' in AUDIT_PAGE
 assert ".toLowerCase()" in AUDIT_PAGE
+
+
+# Activity Log is a focused report view: no duplicate coverage essay or
+# second lifecycle panel, while lifecycle rows remain available in the feed.
+assert 'id="audit-page-title">Activity log' in AUDIT_PAGE
+assert "Audit coverage and limitations" not in AUDIT_PAGE
+assert "Included sources and known limitations" not in AUDIT_PAGE
+assert "audit-page__lifecycle" not in AUDIT_PAGE
+assert "Export all matches" in AUDIT_PAGE
+assert "Export this page" not in AUDIT_PAGE
+assert "Advanced filters" in AUDIT_PAGE
+assert "Activity log pagination" in AUDIT_PAGE
+assert "function exportVisibleInvestigationEvents" in AUDIT_PAGE
