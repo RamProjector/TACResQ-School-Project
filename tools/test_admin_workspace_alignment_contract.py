@@ -66,3 +66,14 @@ def test_shared_resolution_styles_load_before_page_composition_styles():
     assert 'import "./AdminResolution.css";' in SOURCE
     assert 'import "./AdminPageComposition.css";' in SOURCE
     assert SOURCE.index('import "./AdminResolution.css";') < SOURCE.index('import "./AdminPageComposition.css";')
+
+def test_system_logs_fit_laptop_content_width_without_hiding_event_details():
+    audit = (ROOT / "backend/web/src/pages/AuditLogsPage.css").read_text(encoding="utf-8")
+    assert "@media (min-width: 761px) and (max-width: 1450px)" in audit
+    assert ".audit-page .audit-page__table {\n    width: 100%;\n    min-width: 0;" in audit
+    assert ".audit-page .audit-page__table th:nth-child(4)" in audit
+    assert ".audit-page .audit-page__table td:nth-child(5)" in audit
+    assert ".audit-page .audit-page__event-cell" in audit
+    assert ".audit-page .audit-page__advanced-grid" in audit
+    assert "@media (max-width: 760px)" in audit
+    assert ".audit-page .audit-page__pagination > div" in audit
