@@ -2646,3 +2646,26 @@
 @media (prefers-reduced-motion:reduce) {
   .admin-security-status *, .admin-passkeys *, .admin-device-security * { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
 }
+
+
+/* Data & continuity — compact, report-led presentation. */
+.admin-recovery-panel,.admin-attachment-panel { padding-bottom:18px; }
+.admin-recovery-intro,.admin-attachment-intro { max-width:900px; padding-bottom:12px; line-height:1.55; }
+.admin-recovery-status,.admin-attachment-callout { margin-bottom:14px; padding:11px 13px; border-radius:4px; }
+.admin-recovery-grid,.admin-attachment-grid { gap:0 18px; padding-bottom:14px; }
+.admin-recovery-card,.admin-attachment-card { padding:13px 2px; border:0; border-top:1px solid #e5eae3; border-radius:0; background:transparent; }
+.admin-recovery-card > div { align-items:flex-start; }
+.admin-recovery-card h3 { margin-top:8px; }
+.admin-recovery-card p,.admin-attachment-card p:not(.admin-eyebrow) { max-width:62ch; line-height:1.55; }
+.admin-recovery-state,.admin-attachment-state { border-radius:3px; font-size:8px; }
+.admin-recovery-next,.admin-attachment-operations { margin-bottom:14px; padding:14px 2px; border:0; border-top:1px solid #e2e8df; border-bottom:1px solid #e2e8df; border-radius:0; background:transparent; }
+.admin-recovery-next ol { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px 24px; }
+.admin-recovery-metrics,.admin-attachment-metrics { gap:0 18px; }
+.admin-recovery-metrics > div,.admin-attachment-metrics > div { padding:10px 2px; border:0; border-top:1px solid #e5eae3; border-radius:0; background:transparent; }
+.admin-recovery-panel > .admin-panel__footnote,.admin-attachment-panel > .admin-panel__footnote { max-width:100ch; line-height:1.55; }
+@media (max-width:760px) {
+ .admin-recovery-grid,.admin-attachment-grid { grid-template-columns:minmax(0,1fr); }
+ .admin-recovery-next ol { grid-template-columns:minmax(0,1fr); }
+ .admin-recovery-metrics,.admin-attachment-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .admin-recovery-card > div { flex-wrap:wrap; }
+}
