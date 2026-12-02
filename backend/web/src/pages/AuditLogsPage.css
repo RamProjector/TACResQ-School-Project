@@ -339,3 +339,13 @@
   .audit-page .audit-page__pagination { align-items: flex-start; flex-direction: column; }
   .audit-page .audit-page__pagination > div { width: 100%; justify-content: space-between; }
 }
+
+.audit-page .audit-page__list {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
