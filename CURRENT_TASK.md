@@ -1,3 +1,12 @@
+## 2026-12-03 — Help workspace alignment follow-up
+
+- Extended the divider-led treatment to Help cards and normalized the Help grid spacing so it follows the same page-content rhythm.
+- Added Help-card coverage to the Admin workspace alignment regression contract.
+- Static source review confirms all targeted selectors are present and the updated CSS braces remain balanced. This does not replace execution of the Python tests, TypeScript build, or browser QA.
+- PR #381 remains open and unmerged; current head is `b6bfa7444e9e1f08bcacdd7630ac7eab54ef600e`, 15 commits ahead and 0 behind main. GitHub currently reports `mergeable=false`; no workflow runs or status checks are available for this head.
+
+---
+
 ## 2026-12-03 — Follow-up Admin alignment review
 
 - Extended the shared frame to the nested Overview grid and settings subpages; Overview now has a two-column desktop layout and a single-column layout below 900px.
