@@ -188,6 +188,11 @@ assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admi
 assert admin_console.index('className="admin-panel admin-overview-activity"') < admin_console.index('className="admin-panel admin-health-panel"')
 assert '<nav className="admin-overview-shortcuts" aria-label="Additional Admin workspaces"' in admin_console
 assert '<details className="admin-overview-disclosure">' in admin_console
+assert '<summary>Count details</summary>' in admin_console
+assert "Counts are scoped:" not in admin_console
+assert "This summary covers only the three probes listed below" not in admin_console
+assert "Active filters" in admin_console
+assert "Integrated sources · Manila time" in admin_console
 assert 'id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations"' in admin_console
 assert "exact count returned by the protected investigation feed since Manila midnight" in admin_console
 assert "not a complete record of every action or denied attempt" in admin_console
