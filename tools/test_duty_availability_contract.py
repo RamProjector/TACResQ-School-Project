@@ -44,7 +44,7 @@ assert "Finish the active incident before changing a field unit role or duty sta
 
 # Dispatch can select only currently Available units; the UI reconciles an open
 # selection against the latest successful availability snapshot.
-assert "val availableUnits = state.units.filter { it.dutyStatus == DutyStatus.AVAILABLE }" in dispatcher
+assert "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false" in dispatcher
 assert "selectedUnitIds = selectedUnitIds.intersect(currentlyAvailableIds)" in dispatcher
 assert "state.assignmentDataFresh" in dispatcher
 

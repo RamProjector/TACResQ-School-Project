@@ -30,6 +30,12 @@ interface TacNotificationApi {
     suspend fun markNotificationRead(notificationId: Long): Boolean
 }
 
+/** Supabase-only session presence; identity and session ID are derived from the signed JWT. */
+interface TacPresenceApi {
+    suspend fun heartbeatResponderPresence()
+    suspend fun endResponderPresence(accessToken: String)
+}
+
 /** Supabase-only device-token lifecycle; FCM credentials never enter the app. */
 interface TacPushApi {
     suspend fun registerFcmToken(token: String)
