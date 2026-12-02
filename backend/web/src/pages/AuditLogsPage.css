@@ -574,3 +574,51 @@
   .audit-page .audit-page__reset { grid-column: auto; grid-row: auto; }
   .audit-page .audit-event-card__references { padding: 14px 0 0; border-top: 1px solid #e0e8df; border-left: 0; }
 }
+
+
+/* Match the workspace gutter and spacing used by the other Admin pages. */
+.audit-page { gap: 22px; }
+.audit-page__toolbar {
+  display: flex;
+  min-width: 0;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 2px;
+}
+.audit-page .audit-page__filters {
+  margin: 0;
+  padding: 18px 20px;
+  border: 1px solid #e1e8df;
+  border-radius: 9px;
+  background: #fffefa;
+  column-gap: 14px;
+  row-gap: 14px;
+}
+.audit-page .audit-page__filters > label:not(.admin-search) {
+  gap: 8px;
+  padding: 0 2px;
+}
+.audit-page .audit-page__date-range > label,
+.audit-page .audit-page__advanced-grid label { gap: 8px; }
+.audit-page .audit-page__active-filters {
+  margin: -8px 0 0;
+  padding: 0 2px;
+  gap: 9px;
+}
+.audit-page .audit-page__summary {
+  margin: 0 2px;
+  padding: 0 2px 12px;
+}
+.audit-page .audit-page__results { margin-top: 0; }
+.audit-page .audit-page__pagination { margin-top: 2px; }
+@media (max-width: 760px) {
+  .audit-page { gap: 18px; }
+  .audit-page .audit-page__filters { padding: 15px; }
+  .audit-page__toolbar { justify-content: flex-start; }
+}
+@media (max-width: 480px) {
+  .audit-page .audit-page__filters { padding: 13px; }
+  .audit-page__toolbar .admin-refresh { flex: 1 1 auto; justify-content: center; }
+}
