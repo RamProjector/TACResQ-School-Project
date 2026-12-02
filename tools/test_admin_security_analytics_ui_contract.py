@@ -185,3 +185,14 @@ for action, next_action in (
     assert "actionInFlightRef.current = true;" in block
     assert "actionInFlightRef.current = false;" in block
 assert "if (registering || busyId || actionInFlightRef.current) return;" in PASSKEYS
+
+# Security terminology must not imply that the device event feed is a unified
+# alert engine or that a trace_id is a verified distributed trace by itself.
+DEVICE_SECURITY = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text(encoding="utf-8")
+assert "source-specific device-security event feed, not a unified alert engine" in DEVICE_SECURITY
+assert "Recorded trace reference" in DEVICE_SECURITY
+assert "Search trace reference" in DEVICE_SECURITY
+assert "Search device reference" in DEVICE_SECURITY
+assert "Search Auth session" in DEVICE_SECURITY
+assert "It cannot be linked to another source by timestamp or account name alone." in DEVICE_SECURITY
+assert "Cross-source alerts are not currently generated." in ADMIN
