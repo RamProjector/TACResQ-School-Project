@@ -2845,3 +2845,39 @@
 @media (prefers-reduced-motion:reduce) {
   .admin-notification-trigger { transition:none; }
 }
+
+
+/* Desktop collapsed navigation is a modal overlay drawer; the workspace remains full-width. */
+@media (min-width: 901px) {
+  .admin-shell--sidebar-collapsed > .admin-sidebar.admin-sidebar--desktop-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .admin-shell > .admin-sidebar.admin-sidebar--desktop-open {
+    z-index: 120;
+  }
+  .admin-shell > .admin-sidebar-backdrop {
+    position: fixed;
+    z-index: 110;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgba(12, 25, 23, .42);
+    cursor: default;
+    animation: admin-sidebar-backdrop-enter .18s ease-out both;
+  }
+}
+@keyframes admin-sidebar-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell--sidebar-collapsed > .admin-sidebar,
+  .admin-sidebar-backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}
