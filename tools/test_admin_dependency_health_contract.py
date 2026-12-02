@@ -53,7 +53,7 @@ assert 'status: controller.signal.aborted ? "slow" : "unavailable"' in client
 assert '"All three dependencies responded within the probe threshold"' in console
 assert 'reachableDependencyCount + " of " + dependencyProbes.length + " dependencies responded within the probe threshold"' in console
 assert 'result.status === "slow" ? "timed out" : "unavailable"' in console
-assert "not complete emergency-service readiness" in console
+assert "Reachability only — not service readiness or emergency-operational status." in console
 
 print("PASS: admin dependency health is role-gated, bounded, data-free, and reports probe scope clearly.")
 
