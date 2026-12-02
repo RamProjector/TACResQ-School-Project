@@ -675,7 +675,9 @@ BEGIN
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = legacy_requester_id;
 
   INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
-  VALUES (responder_id, '00000000-0000-4000-8000-000000000133', statement_timestamp());
+  VALUES
+    (responder_id, '00000000-0000-4000-8000-000000000133', statement_timestamp()),
+    (legacy_responder_id, '00000000-0000-4000-8000-000000000134', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
