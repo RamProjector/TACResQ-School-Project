@@ -1,3 +1,14 @@
+## 2026-12-02 — Trim redundant Admin Overview card copy
+
+- Tightened the two Overview metric-card notes and removed the duplicate scope paragraph beneath the cards.
+- Shortened the count disclosure while retaining the exact Manila-day total semantics, active directory-filter scope, integrated-source limitation, and incomplete-audit warning.
+- Removed the repeated dependency-status caveat from the summary; the expandable probe-coverage section remains the detailed source of limitations.
+- Removed the now-unused scope CSS and the orphaned summary-span styling.
+- Added source-contract assertions for the concise copy and retained disclosure.
+- Validation: changes were inspected through the GitHub source API; local tests, web build, and browser visual QA were not run in this session. Remote checks must be inspected on the resulting exact commit.
+
+---
+
 ## 2026-12-01 — Clarify Admin session inventory privacy guidance
 
 - Corrected the session inventory footnote punctuation so the protected Audit History correlation guidance is a separate sentence and does not imply the visible session identifier is exposed.
