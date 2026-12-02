@@ -1528,6 +1528,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <details id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations">
               <summary>Probe coverage and limitations</summary>
               <p>Reachability only — not service readiness or emergency-operational status. Laravel /up confirms application liveness; Supabase Auth checks its health endpoint; the database probe executes a fixed, data-free RPC using the current Admin session. These checks do not verify incident creation, responder assignment, location accuracy, routing, push delivery, or end-to-end sign-in. “Timed out” means the probe exceeded five seconds; startup delay or network latency may contribute and does not by itself prove an outage. Refresh to retry.</p>
+            </details>
             <section className="admin-health-coverage" aria-labelledby="admin-health-coverage-title">
               <div className="admin-health-coverage__heading"><div><p className="admin-eyebrow">MONITORING BOUNDARIES</p><h3 id="admin-health-coverage-title">Not covered by these probes</h3></div><span>Not monitored here</span></div>
               <ul>
@@ -1539,7 +1540,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </ul>
               <p>“Not monitored here” means this page has no verified probe for that capability. It does not mean the provider or workflow is down, healthy, or configured.</p>
             </section>
-            </details>
           </section>
           </div>
 
@@ -1694,6 +1694,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
               {lifecycleHistoryError && <p className="admin-panel__footnote" role="alert">{lifecycleHistoryError}</p>}
               {lifecycleEvents.length === 0 ? (
+                <div className="admin-empty" role="status">
+                  {lifecycleHistoryLoading ? "Loading suspension activity…" : lifecycleHistoryError ? "Suspension activity is unavailable." : "No suspension or reactivation events recorded."}
+                </div>
               ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table" aria-label="Recent account suspension and reactivation history">
