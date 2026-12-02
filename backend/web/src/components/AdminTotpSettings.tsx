@@ -30,6 +30,12 @@ function hasTotpMethod(methods: unknown): boolean {
     method === "totp" || (typeof method === "object" && method !== null && "method" in method && method.method === "totp"));
 }
 
+async function fetchTotpFactors(): Promise<TotpFactor[]> {
+  const { data, error } = await getSupabase().auth.mfa.listFactors();
+  if (error) throw error;
+  return parseFactors(data?.all);
+}
+
 export default function AdminTotpSettings() {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,9 +53,7 @@ export default function AdminTotpSettings() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: factorError } = await getSupabase().auth.mfa.listFactors();
-      if (factorError) throw factorError;
-      const next = parseFactors(data?.all);
+      const next = await fetchTotpFactors();
       setFactors(next);
       setStatusUnavailable(false);
       setSelectedFactor((current) => next.some((factor) => factor.id === current && factor.status === "verified")
@@ -128,6 +132,16 @@ export default function AdminTotpSettings() {
     setError(null);
     setNotice(null);
     try {
+      const currentFactors = await fetchTotpFactors();
+      const currentFactor = currentFactors.find((factor) => factor.id === factorId);
+      if (!currentFactor) {
+        await refresh();
+        setNotice("That unfinished setup was already removed.");
+        return;
+      }
+      if (currentFactor.status !== "unverified") {
+        throw new Error("This factor is no longer pending.");
+      }
       const { error: removeError } = await getSupabase().auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
       if (enrollment?.id === factorId) {
@@ -158,12 +172,20 @@ export default function AdminTotpSettings() {
       if (aal.currentLevel !== "aal2" || !hasTotpMethod(aal.currentAuthenticationMethods)) {
         throw new Error("AAL2 verification was not confirmed.");
       }
-      // This is an explicit account-owner action. Remove all TOTP factors so
-      // the setting really becomes Off, including additional verified devices.
-      for (const factor of factors) {
+      // Refresh the provider inventory after step-up so newly added devices are
+      // not missed and stale pending records are not treated as current state.
+      const currentFactors = await fetchTotpFactors();
+      if (!currentFactors.some((factor) => factor.id === selectedFactor && factor.status === "verified")) {
+        throw new Error("The selected authenticator is no longer verified.");
+      }
+      // This is an explicit account-owner action. Remove all current TOTP
+      // factors so the setting really becomes Off, including additional devices.
+      for (const factor of currentFactors) {
         const { error: removeError } = await auth.mfa.unenroll({ factorId: factor.id });
         if (removeError) throw removeError;
       }
+      const remainingFactors = await fetchTotpFactors();
+      if (remainingFactors.length > 0) throw new Error("One or more TOTP factors remain enrolled.");
       const { error: signOutError } = await auth.signOut({ scope: "global" });
       if (signOutError) throw signOutError;
       setCode("");
