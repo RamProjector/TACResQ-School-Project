@@ -44,6 +44,12 @@ jobs:
       - name: Test TACResQ automated code reviewer
         run: python3 tools/test_tacresq_code_reviewer.py
 
+      - name: Check responder session-presence and assignment eligibility contract
+        run: python3 tools/test_responder_session_presence_contract.py
+
+      - name: Check Supabase migration history alignment
+        run: python3 tools/test_migration_history_alignment.py
+
 
 
       - name: Check Admin HCI layout and form contracts
@@ -250,8 +256,6 @@ jobs:
       - name: Check responder-location SQL contract
         run: python3 tools/test_location_contract.py
 
-      - name: Check responder session-presence and assignment eligibility contract
-        run: python3 tools/test_responder_session_presence_contract.py
 
       - name: Check continuous navigation lifecycle contract
         run: python3 tools/test_continuous_navigation_contract.py
@@ -264,8 +268,6 @@ jobs:
 
       - name: Check manual SOS pin provenance and requester UI
         run: python3 tools/test_manual_location_source.py
-      - name: Check Supabase migration history alignment
-        run: python3 tools/test_migration_history_alignment.py
       - name: Check Admin analytics authorization and privacy contract
         run: python3 tools/test_admin_analytics_contract.py
 
