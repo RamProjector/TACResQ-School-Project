@@ -430,7 +430,7 @@ export default function AdminSecurityStatus() {
           <RefreshCw size={15} className={loading ? "admin-spin" : ""} /> Refresh status
         </button>
       </div>
-      {lastCheckedAt && snapshot && <p className="admin-security-status__checked">Last checked {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(new Date(lastCheckedAt))} (Asia/Manila). Refresh to retrieve the latest session and factor state.</p>}
+      {lastCheckedAt && snapshot && <p className="admin-security-status__checked">Last checked {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(new Date(lastCheckedAt))} · Asia/Manila</p>}
       {loading && snapshot && <p className="admin-security-status__message" role="status" aria-live="polite"><Clock3 size={16} /> Refreshing Supabase Auth status…</p>}
       {loading && !snapshot ? (
         <p className="admin-security-status__message" role="status" aria-live="polite"><Clock3 size={16} /> Checking Supabase Auth…</p>
@@ -574,7 +574,6 @@ export default function AdminSecurityStatus() {
               </div>
   
           </details>
-          <p className="admin-security-status__footnote">Keep at least one verified authenticator available. Global sign-out revokes refreshable sessions; already-issued access tokens may remain valid until they expire.</p>
         </>
       ) : null}
     </section>
