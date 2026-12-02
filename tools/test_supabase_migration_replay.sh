@@ -483,9 +483,7 @@ BEGIN
   -- The synthetic field units have active authenticated sessions in this
   -- replay fixture; assignment now rejects duty-status-only availability.
   INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
-  VALUES
-    (responder_one_id, '00000000-0000-4000-8000-000000000125', statement_timestamp()),
-    (responder_two_id, '00000000-0000-4000-8000-000000000126', statement_timestamp());
+  VALUES (responder_one_id, '00000000-0000-4000-8000-000000000125', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude, location_recorded_at, location_source
@@ -494,6 +492,18 @@ BEGIN
   RETURNING id INTO test_incident_id;
 
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000124', true);
+  rejected := false;
+  BEGIN
+    PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Dispatcher must not assign a field unit without a fresh responder session heartbeat';
+  END IF;
+
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (responder_two_id, '00000000-0000-4000-8000-000000000126', statement_timestamp());
   PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
 
   IF has_function_privilege('authenticated', 'public.api_update_my_assignment_status(bigint,text)', 'EXECUTE')
