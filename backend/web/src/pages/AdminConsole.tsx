@@ -1630,7 +1630,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
               {analyticsExportNotice && <p className="admin-analytics-export-notice" role="status" aria-live="polite">{analyticsExportNotice}</p>}
               {analyticsLoading ? (
-                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading verified incident aggregates…</div>
+                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading protected incident aggregates…</div>
               ) : analyticsError ? (
                 <div className="admin-health-unavailable" role="alert"><strong>Analytics unavailable.</strong> {analyticsError} Check your connection and access, then use Retry report above. If the problem continues, ask the system maintainer to verify that the analytics service is deployed and reachable.</div>
               ) : analytics ? (
