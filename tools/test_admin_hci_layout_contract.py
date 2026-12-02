@@ -143,7 +143,6 @@ assert "desktopDrawerOpen" not in SOURCE
 for required in (".admin-sidebar--mobile-open", ".admin-sidebar-backdrop", ".admin-mobile-sidebar-toggle", ".admin-mobile-sidebar-close", "position: fixed", "transform: translateX(-105%)", "overflow-y: auto", "@media (prefers-reduced-motion: reduce)"):
     assert required in CSS, f"Mobile navigation drawer is missing {required}"
 assert 'className="admin-desktop-sidebar-toggle"' in SOURCE
-assert "aria-expanded={!sidebarCollapsed || desktopDrawerOpen}" in SOURCE
 assert "aria-expanded={mobileSidebarOpen}" in SOURCE
 assert "aria-current={activeSection === id ? \"page\" : undefined}" in SOURCE
 
