@@ -84,7 +84,7 @@ required = {
         admin_contract,
         "app_action_audit_logs",
         "private.tacresq_require_admin_mfa()",
-        "Coverage boundaries",
+        "SENSITIVE_AUDIT_DETAIL_KEY",
     ),
 }
 for journey, (source, *markers) in required.items():
