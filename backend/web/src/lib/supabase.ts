@@ -1446,3 +1446,52 @@ export async function getAdminDeviceSecurityEvents(
   }
   return value as unknown as AdminDeviceSecurityEventPage;
 }
+
+export interface AdminInboxNotification {
+  id: number;
+  incident_id: number | null;
+  event_type: string;
+  title: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export async function getMyAdminNotifications(limit = 50): Promise<AdminInboxNotification[]> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error("Notification page size is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_my_notifications", { p_limit: limit });
+  throwAdminError(error);
+  if (!Array.isArray(data)) throw new Error("Notifications could not be loaded.");
+  const ids = new Set<number>();
+  return data.map((value: unknown) => {
+    if (!isRecord(value)
+      || !Number.isSafeInteger(value.id) || (value.id as number) < 1
+      || (value.incident_id !== null && (!Number.isSafeInteger(value.incident_id) || (value.incident_id as number) < 1))
+      || typeof value.event_type !== "string" || value.event_type.length < 1 || value.event_type.length > 80
+      || typeof value.title !== "string" || value.title.trim().length < 1 || value.title.length > 120
+      || typeof value.body !== "string" || value.body.trim().length < 1 || value.body.length > 300
+      || typeof value.created_at !== "string" || !Number.isFinite(Date.parse(value.created_at))
+      || (value.read_at !== null && (typeof value.read_at !== "string" || !Number.isFinite(Date.parse(value.read_at))))) {
+      throw new Error("Notifications returned an invalid response.");
+    }
+    const notification = value as unknown as AdminInboxNotification;
+    if (ids.has(notification.id)) throw new Error("Notifications returned duplicate records.");
+    ids.add(notification.id);
+    return notification;
+  });
+}
+
+export async function markMyAdminNotificationRead(notificationId: number): Promise<boolean> {
+  if (!Number.isSafeInteger(notificationId) || notificationId < 1) {
+    throw new Error("Notification ID is invalid.");
+  }
+  const { data, error } = await getSupabase().rpc("api_mark_notification_read", {
+    p_notification_id: notificationId,
+  });
+  throwAdminError(error);
+  if (typeof data !== "boolean") throw new Error("Notification read state could not be confirmed.");
+  return data;
+}
+
