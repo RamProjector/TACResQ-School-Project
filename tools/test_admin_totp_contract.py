@@ -28,7 +28,9 @@ for marker in (
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
 assert "[session?.user.id, session?.access_token]" in home, "Profile role must be rechecked when the auth token/session changes."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
-assert "Administrator access requires Google Authenticator TOTP." in admin
+assert 'className="admin-security-intro"' in admin
+assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
+assert "Administrator access requires Google Authenticator TOTP." not in admin
 assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
 assert "previousFocus.current = document.activeElement instanceof HTMLElement" in admin
@@ -125,7 +127,7 @@ assert "Backup authenticator" in security_status and "separate device" in securi
 assert "{verifiedFactors.length < 2 && (" in security_status, "The Security page must prominently warn when fewer than two verified factors are enrolled."
 assert "Add a backup authenticator to prevent lockout" in security_status
 assert '"Primary factor locked" : "Remove"' in security_status, "The sole verified factor must be visibly locked rather than presenting a contradictory Remove action."
-assert "A verified factor can be removed only when another verified factor remains" in security_status, "Security guidance must match the supported secondary-factor removal flow."
+assert "Keep at least one verified authenticator registered for administrator access." in security_status, "Factor removal must preserve at least one verified authenticator."
 assert "This page cannot remove verified factors" not in security_status
 assert "availableFactors" in (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
 assert "Authenticator device" in (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
@@ -137,7 +139,7 @@ assert "getAuthenticatorAssuranceLevel()" in global_sign_out
 assert 'data.currentLevel !== "aal2" || !usedTotp' in global_sign_out
 assert "setConfirmGlobalSignOut(true)" in security_status
 assert "Confirm sign out everywhere" in security_status
-assert "Already-issued access tokens may remain valid until they expire." in security_status
+assert "already-issued access tokens may remain valid until they expire." in security_status
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
@@ -305,19 +307,13 @@ assert audit_insert > profile_update, (
 )
 assert "trim(p_reason)" in role_body and "user_role_changed" in role_body
 
-# The Admin Security page exposes a readable, source-backed permission matrix.
-# Keep this as a portal capability summary, not a fabricated live policy scan.
-for marker in (
-    "Admin access review",
-    "Single Admin role",
-    "Admin + AAL2 + TOTP",
-    "Admin promotion/demotion is trusted-operator-only",
-    "Denied privileged RPC attempts and some direct-client operations are not comprehensively recorded",
-    "Suspend or reactivate accounts",
-    "This is a reviewed portal capability summary, not a live per-user permission calculation",
-    "Admin access does not implicitly grant dispatch or field-unit powers",
-):
-    assert marker in admin, f"Admin access review omits permission boundary: {marker}"
+# Security keeps the live controls visible and moves long deployment caveats
+# into a collapsed disclosure; the Activity Log is the single event-history view.
+assert 'className="admin-security-intro"' in admin
+assert "Security coverage &amp; deployment notes" in security_status
+assert "Recent authentication and device-security events" not in admin
+assert "Admin access review" not in admin
+assert "api_admin_list_investigation_events" in (ROOT / "supabase/migrations/20261122120710_admin_investigation_events.sql").read_text().lower()
 
 # The unified investigation feed is a separate callable Admin endpoint. Keep its
 # trusted MFA check inside the database function and before any source-history reads.
