@@ -2557,3 +2557,12 @@
 @media (prefers-reduced-motion: reduce) {
   .audit-event-card { transition: none; }
 }
+
+.audit-page__intro .admin-eyebrow {
+  margin: 0 0 6px;
+  color: #7d8a82;
+  font: 600 9px/1.4 var(--mono);
+  letter-spacing: .12em;
+}
+.audit-page__intro .admin-eyebrow + h2 { margin: 0; }
+.audit-page__intro .admin-refresh:last-child { font-weight: 700; }
