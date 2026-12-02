@@ -4161,3 +4161,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Reworked the flowchart into distinct authorized and discrepancy branches: the authorized branch logs ADD/EDIT/DELETE with the seven required fields; the discrepancy branch prevents the operation and notifies the administrator.
 - Updated directory, session, account-lifecycle, and IDS/IPS source contracts to protect the reduced scope. Existing protected backend lifecycle code is unchanged; the related website controls are no longer exposed.
 - No database schema, policies, RPCs, Auth configuration, production data, Render settings, or deployment changed. CI/build execution remains pending on the final PR head.
+
+## 2026-12-03 — Finalize IDS/IPS-only Admin surface
+
+- Updated the User Directory table to show only account identity, assigned role, creation date, and role actions. Removed account-status and operational-duty columns, suspension/reactivation actions, and suspension-history UI.
+- Removed stale session notes and non-required validity/assurance fields from the per-user session display. Kept session identity, timestamps, pagination, and the System logs link.
+- Changed the flowchart from a single linear list to an explicit decision followed by separate authorized and discrepancy branches.
+- Updated System logs accessible names and search wording; kept application operation sources and session references.
+- Replaced the old account-status UI contract with assertions that the website no longer exposes those controls while leaving protected backend functions untouched.
+- Exact PR head and CI status are being refreshed; no test execution or build success is claimed until a workflow result is observed.
