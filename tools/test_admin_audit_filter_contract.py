@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILTERS = (ROOT / "backend/web/src/lib/adminAuditFilters.ts").read_text(encoding="utf-8")
 AUDIT_PAGE = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(encoding="utf-8")
 APP_ACTION_MIGRATION = (ROOT / "supabase/migrations/20261123045611_20261122230000_app_action_audit_coverage.sql").read_text(encoding="utf-8")
-ADMIN_CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
+ADMIN_CSS = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
 
 # The validator must reject malformed calendar dates and impossible dates,
 # while allowing either boundary to be omitted.
@@ -39,8 +39,8 @@ assert 'function isDatePresetSelected(days: number, from: string, to: string)' i
 assert 'role="group" aria-label="Quick date range"' in AUDIT_PAGE
 assert 'aria-pressed={isDatePresetSelected(days, from, to)}' in AUDIT_PAGE
 assert 'setFrom(manilaDateOffset(days - 1)); setTo(manilaDateOffset(0));' in AUDIT_PAGE
-assert ".audit-page__date-presets button[aria-pressed=\"true\"]" in ADMIN_CSS
-assert ".audit-page__date-presets button:focus-visible" in ADMIN_CSS
+assert '.admin-workspace .admin-activity-log .admin-activity-log__date-presets button[aria-pressed="true"]' in ADMIN_CSS
+assert '.admin-workspace .admin-activity-log :is(button' in ADMIN_CSS and ":focus-visible" in ADMIN_CSS
 
 # Results and metadata are invalidated immediately, before the debounced request.
 query_effect_marker = AUDIT_PAGE.index("// Invalidate the prior result as soon as filters/page change")
