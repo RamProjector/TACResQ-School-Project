@@ -727,7 +727,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
 
     # The same verified Admin session can open the unified read-only audit feed.
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Activity log").click()
-    expect(page.get_by_role("heading", name="Activity log")).to_be_visible()
+    expect(page.get_by_role("heading", name="Activity log", level=2)).to_be_visible()
     suspension_card = page.locator(".audit-event-card").filter(has_text="Test Requester account suspended")
     expect(suspension_card).to_be_visible(timeout=10000)
     suspension_card.get_by_role("button", name="View details for Test Requester account suspended").click()
@@ -821,7 +821,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     assert "22222222-3333-4444-8555-666666666666" in exported_device_history
     completed.append("device security history CSV retains the Auth-session correlation reference")
     global_events.get_by_role("button", name="Find session activity").first.click()
-    expect(page.get_by_role("heading", name="Activity log")).to_be_visible(timeout=10000)
+    expect(page.get_by_role("heading", name="Activity log", level=2)).to_be_visible(timeout=10000)
     expect(page.get_by_label("Search activity log")).to_have_value(
         "11111111-2222-4333-8444-555555555555"
     )
