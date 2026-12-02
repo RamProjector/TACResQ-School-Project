@@ -107,6 +107,7 @@ EXPECTED = {
     "20261125020922_guard_active_assignment_targets.sql",
     "20261125020924_admin_website_account_lifecycle_controls.sql",
     "20261125020926_admin_account_lifecycle_compare_and_set.sql",
+    "20261202083437_requester_read_only_incident_authorization.sql",
     "20261202194507_responder_session_presence_and_assignment_guard.sql",
     "20261202194516_harden_responder_presence_helper_access.sql",
     "20261202195750_use_statement_time_for_responder_presence_expiry.sql",
@@ -122,6 +123,7 @@ PENDING = {
     # but these repository filenames use different version identities.
     "20261125120000_read_only_account_profile_rls.sql",
     "20261125130000_remove_legacy_fcm_active_account_policy.sql",
+    "20261202170000_responder_incident_requester_contact_read.sql",
     # PR #370: unapplied draft; must be regenerated with `supabase migration new`.
     "20261126100000_revoke_incident_trigger_function_client_execute.sql",
     # PR #370: repository-only forward migrations; do not deploy without approval.
