@@ -1351,3 +1351,161 @@
     padding-inline: var(--admin-panel-inset);
   }
 }
+
+
+/* Report-led consistency across every Admin workspace.
+   Analytics is the reference for clear hierarchy, restrained surfaces, and
+   aligned controls; apply the same rhythm to Overview, Users, Security,
+   Activity, Continuity, Settings, and Help without changing their behavior. */
+.admin-shell .admin-panel > :is(
+  .admin-overview-activity,
+  .admin-overview-shortcuts__grid,
+  .admin-security-events,
+  .admin-security-note,
+  .admin-lifecycle-history,
+  .admin-account-activity,
+  .admin-settings-intro,
+  .admin-settings-nav,
+  .admin-settings-error,
+  .admin-settings-subsection,
+  .admin-help-note,
+  .admin-help-search,
+  .admin-help-empty,
+  .admin-recovery-intro,
+  .admin-recovery-next,
+  .admin-attachment-intro,
+  .admin-attachment-operations,
+  .admin-health-limitations,
+  .admin-health-unavailable
+) {
+  margin-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > :is(
+  .admin-overview-grid,
+  .admin-overview-summary,
+  .admin-overview-activity__list,
+  .admin-settings-grid,
+  .admin-help-grid,
+  .admin-health-grid,
+  .admin-recovery-grid,
+  .admin-recovery-metrics,
+  .admin-attachment-grid,
+  .admin-attachment-metrics,
+  .admin-analytics-metrics,
+  .admin-analytics-detail-grid,
+  .admin-analytics-status-grid
+) {
+  padding-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > :is(
+  .admin-toolbar,
+  .admin-analytics-controls,
+  .admin-settings-actions,
+  .admin-health-actions,
+  .admin-continuity-nav,
+  .admin-pagination
+) {
+  margin-inline: var(--admin-panel-inset);
+  gap: 10px;
+}
+.admin-shell .admin-panel > .admin-settings-actions {
+  padding-inline: 0;
+}
+.admin-shell .admin-panel > :is(.admin-toolbar, .admin-pagination) {
+  padding-inline: 0;
+}
+.admin-shell .admin-panel > * {
+  min-width: 0;
+}
+.admin-shell :is(
+  .admin-analytics-card,
+  .admin-health-item,
+  .admin-settings-card,
+  .admin-help-card,
+  .admin-recovery-card,
+  .admin-attachment-card,
+  .admin-overview-activity,
+  .admin-overview-summary
+) {
+  border-color: var(--line);
+  box-shadow: none;
+}
+.admin-shell :is(
+  .admin-analytics-card,
+  .admin-health-item,
+  .admin-settings-card,
+  .admin-help-card,
+  .admin-recovery-card,
+  .admin-attachment-card
+) {
+  border-radius: 7px;
+}
+.admin-shell :is(
+  .admin-toolbar,
+  .admin-analytics-controls,
+  .admin-settings-actions,
+  .admin-health-actions,
+  .admin-continuity-nav,
+  .admin-overview-activity__actions
+) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.admin-shell :is(
+  .admin-refresh,
+  .admin-settings-save,
+  .admin-modal button,
+  .admin-toolbar button,
+  .admin-pagination button
+) {
+  min-height: 40px;
+}
+.admin-shell :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-shell :is(.admin-settings-field, .admin-form-label, .admin-form-hint) {
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-panel__heading {
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.admin-shell .admin-panel__heading > :is(.admin-panel__title-with-help, .admin-analytics-controls) {
+  min-width: min(100%, 280px);
+}
+@media (max-width: 760px) {
+  .admin-shell .admin-panel > :is(
+    .admin-overview-activity,
+    .admin-overview-shortcuts__grid,
+    .admin-security-events,
+    .admin-security-note,
+    .admin-lifecycle-history,
+    .admin-account-activity,
+    .admin-settings-intro,
+    .admin-settings-nav,
+    .admin-settings-error,
+    .admin-settings-subsection,
+    .admin-help-note,
+    .admin-help-search,
+    .admin-help-empty,
+    .admin-recovery-intro,
+    .admin-recovery-next,
+    .admin-attachment-intro,
+    .admin-attachment-operations,
+    .admin-health-limitations,
+    .admin-health-unavailable
+  ) {
+    margin-inline: var(--admin-panel-inset);
+  }
+  .admin-shell .admin-panel__heading {
+    align-items: flex-start;
+  }
+  .admin-shell .admin-panel__heading > :is(.admin-panel__title-with-help, .admin-analytics-controls) {
+    min-width: 0;
+    width: 100%;
+  }
+}
