@@ -544,6 +544,12 @@ for required in (
 ):
     assert required in private_inventory, f"Private helper grant boundary is incomplete: {required}"
 
+assignment_acl = (ROOT / "supabase/migrations/20261202200246_revoke_client_execute_on_internal_team_assignment.sql").read_text(encoding="utf-8").lower()
+assert "revoke all on function private.tacresq_assign_incident_team(bigint,bigint[])" in assignment_acl
+assert "from public, anon, authenticated" in assignment_acl
+assert "grant execute" not in assignment_acl
+
+
 private_crosswalk = (ROOT / "docs/security/admin-account-suspension-callable-definer-crosswalk.md").read_text(encoding="utf-8").lower()
 for required in (
     "private callable-helper dependency audit",
