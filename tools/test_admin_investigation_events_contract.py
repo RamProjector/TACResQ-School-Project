@@ -392,26 +392,35 @@ for marker in (
     "Authentication",
     "Incident",
     "Assignment",
-    "Source",
     "sourceLabels",
     "All sources",
-    "Coverage boundaries",
-    "Supabase provider Auth audit events are separately available in external log storage; this page does not query that external stream.",
-    "The project’s Postgres-persistence setting is not observable here",
-    "This page reads only the optional Supabase Auth Audit Logs Postgres mirror, not the separate external provider log stream.",
-    "A zero-row result means no matching records were returned, not that no activity occurred.",
-    "database event writers: integrated",
-    "date boundaries and displayed times use Asia/Manila",
+    'timeZone: "Asia/Manila"',
+    "T00:00:00+08:00",
     "Laravel API operations",
-    "The repository contains device-verifier, Play Integrity, and owner/Admin revocation code paths, but hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified.",
-    "An empty result is not a device-health signal.",
-    "the shared Android and browser Supabase transports now generate one per request",
     "FCM delivery attempts",
-    "provider acceptance does not prove handset receipt or user acknowledgement.",
-    "Retention and integrity policy",
-    "cross-source integrity/restore standard is not established",
 ):
-    assert marker in page, f"Missing Admin investigation UI contract: {marker}"
+    assert marker in page, f"Missing concise Admin investigation UI contract: {marker}"
+
+# All twelve approved sources remain selectable without repeating the full
+# coverage essay in the Activity Log itself.
+for source in (
+    'admin_audit_logs: "Admin role changes"',
+    'account_lifecycle_audit_logs: "Account lifecycle"',
+    'supabase_auth_audit_logs: "Supabase Auth"',
+    'incident_status_logs: "Incident status"',
+    'incident_claimability_logs: "Incident claiming"',
+    'incident_request_edit_logs: "Requester edits"',
+    'incident_assignment_events: "Responder assignments"',
+    'app_action_audit_logs: "App actions"',
+    'device_security_events: "Device security events"',
+    'api_operation_logs: "Laravel API operations"',
+    'fcm_delivery_attempts: "FCM delivery attempts"',
+    'incident_chat_upload_events: "Incident-chat uploads"',
+):
+    assert source in page, f"Missing Activity Log source option: {source}"
+assert "Audit coverage and limitations" not in page
+assert "Included sources and known limitations" not in page
+assert "Twelve source readers are queried;" not in page
 
 # Export tooltip must render the actual configured cap, not a literal JSX placeholder.
 assert "up to ${MAX_EXPORT_EVENTS.toLocaleString()}" in page
@@ -429,27 +438,5 @@ for marker in (
 ):
     assert marker in page, f"Missing bounded audit-detail rendering guard: {marker}"
 
-# The visible source inventory must match all twelve source readers after
-# FCM delivery-attempt and incident-chat upload readers were added.
-included_sources = page.split('<section aria-labelledby="audit-sources-included">', 1)[1].split("</section>", 1)[0]
-included_labels = re.findall(r"<li><strong>([^<]+)</strong>", included_sources)
-expected_labels = {
-    "Admin role changes",
-    "Account lifecycle",
-    "Supabase Auth",
-    "Incident status",
-    "Incident claiming",
-    "Requester edits",
-    "Responder assignments",
-    "App actions",
-    "Device security events",
-    "Laravel API operations",
-    "FCM delivery attempts",
-    "Incident-chat uploads",
-}
-assert len(included_labels) == 12, f"Expected 12 included source rows, got {len(included_labels)}: {included_labels}"
-assert len(set(included_labels)) == len(included_labels), f"Duplicate source labels: {included_labels}"
-assert set(included_labels) == expected_labels, f"Coverage inventory does not match source readers: {included_labels}"
-assert "Twelve source readers are queried;" in page
 
 print("PASS: Admin investigation source, authorization, privacy, and UI contracts are present.")
