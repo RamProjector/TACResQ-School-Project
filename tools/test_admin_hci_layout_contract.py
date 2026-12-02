@@ -197,8 +197,7 @@ for required in (
     assert required in CSS, f"Report-led page consistency is missing {required}"
 
 
-# Security keeps the live controls prominent and moves implementation caveats
-# into a disclosure so they do not overwhelm routine account protection tasks.
-assert ".admin-security-intro" in CSS
-assert "Security coverage &amp; deployment notes" in (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
+# Removed explanatory deployment notes stay out of the security workspace.
+security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
+assert "Security coverage &amp; deployment notes" not in security_status
 assert ".admin-security-events" not in CSS
