@@ -43,19 +43,16 @@ def test_mobile_directory_keeps_account_identity_visible_during_horizontal_scrol
     assert "background:#fffefa;" in css
 
 
-def test_admin_settings_and_help_workspaces_are_routed_and_persist_personal_preferences():
+def test_primary_navigation_is_limited_to_ids_ips_workspaces():
     source = SOURCE.read_text(encoding="utf-8")
-    assert 'type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "settings" | "help";' in source
-    assert '{ id: "settings", label: "Settings", icon: Settings }' in source
-    assert '{ id: "help", label: "Help & about", icon: BookOpen }' in source
-    assert 'ADMIN_PREFERENCES_KEY = "tacresq.admin.preferences.v1"' in source
-    assert "window.localStorage.getItem(ADMIN_PREFERENCES_KEY)" in source
-    assert "window.localStorage.setItem(ADMIN_PREFERENCES_KEY" in source
-    assert "Your Admin display preferences were saved on this device." in source
-    assert "admin-settings-panel" in source
-    assert "admin-help-panel" in source
-    assert "no verified preference-enforcement workflow" in source
-    assert "Not available as an online workflow" in source
+    nav = source.split("const adminSections:", 1)[1].split("];", 1)[0]
+    for label in ("Overview", "Users & roles", "System logs", "IDS/IPS flowchart"):
+        assert f'label: "{label}"' in nav
+    for label in ("Analytics & reports", "Data & continuity", "Settings", "Security"):
+        assert label not in nav
+    resolver = source.split("function resolveAdminSection", 1)[1].split("\\n}", 1)[0]
+    assert '["overview", "users", "audit", "flowchart"]' in resolver
+    assert 'return "overview";' in resolver
 
 
 def test_admin_settings_preferences_have_real_presentation_effects_and_responsive_styles():
@@ -70,49 +67,31 @@ def test_admin_settings_preferences_have_real_presentation_effects_and_responsiv
     assert "@media (max-width:520px)" in css
 
 
-def test_settings_subpages_are_deep_linkable_and_separate_policy_boundaries():
-    source = SOURCE.read_text(encoding="utf-8")
-    assert 'type AdminSettingsPage = "general" | "accessibility" | "notifications" | "security" | "privacy";' in source
-    assert "function resolveSettingsPage(search: string)" in source
-    assert 'url.searchParams.set("adminSettings", page)' in source
-    assert "setSettingsPage(resolveSettingsPage(window.location.search))" in source
-    assert 'aria-label="Settings pages"' in source
-    for page in ("general", "accessibility", "notifications", "security", "privacy"):
-        assert f'settingsPage === "{page}"' in source
-    assert "no verified settings service" in source
-    assert "No deletion, export-of-personal-data, or retention controls are provided here." in source
 
 
-def test_core_admin_workspaces_expose_contextual_help_for_metric_and_permission_boundaries():
-    source = SOURCE.read_text(encoding="utf-8")
-    assert "function AdminHelpTip({ label, message }" in source
-    for label in (
-        "About dependency reachability",
-        "About user management",
-        "About request performance",
-        "About security coverage",
-    ):
-        assert label in source
-    assert 'className="admin-context-help"' in source
-    css = CSS.read_text(encoding="utf-8")
-    assert ".admin-panel__title-with-help" in css
-    assert ".admin-context-help summary:focus-visible" in css
 
 
-def test_directory_account_details_are_expandable_read_only_and_source_bounded():
+def test_directory_account_details_are_expandable_and_show_user_logs_and_sessions():
     source = SOURCE.read_text(encoding="utf-8")
     assert "const [expandedAccountId, setExpandedAccountId] = useState<number | null>(null);" in source
     assert 'aria-expanded={expandedAccountId === user.id}' in source
-    assert 'aria-controls={`admin-account-details-${user.id}`}' in source
-    assert 'aria-label={`Details for ${user.name}`}' in source
+    assert 'aria-controls={"admin-account-details-" + user.id}' in source
+    assert 'aria-label={"Details for " + user.name}' in source
     assert "Profile identifier" in source
-    assert "user.duty_status ? user.duty_status.replaceAll(\"_\", \" \") : \"Not applicable\"" in source
+    assert "Account role" in source
+    assert "Account created" in source
+    assert "Operational duty status" not in source
+    assert "Duty status" not in source
     assert "admin-account-details-panel" in CSS.read_text(encoding="utf-8")
     assert "admin-account-details:focus-visible" in CSS.read_text(encoding="utf-8")
-    assert "getAdminInvestigationEventsPage(5, 0, \"\", \"all\", \"all\", null, null, user.id, null, null)" in source
-    assert "getAdminInvestigationEventsPage(5, 0, \"\", \"all\", \"all\", null, null, null, user.id, null)" in source
+    assert "getAdminInvestigationEventsPage(10, 0, \"\", \"all\", \"all\", null, null, user.id, null, null)" in source
+    assert "getAdminInvestigationEventsPage(10, 0, \"\", \"all\", \"all\", null, null, null, user.id, null)" in source
     assert "accountActivityRequestVersion.current" in source
     assert "admin-account-activity__results" in CSS.read_text(encoding="utf-8")
+    assert '<AdminAccountSessions key={user.id}' in source
+    assert "Suspend account for" not in source
+    assert "Reactivate account for" not in source
+    assert "Recent suspension activity" not in source
 
 
 def test_directory_refresh_invalidates_old_filter_timestamp_and_expanded_row():
