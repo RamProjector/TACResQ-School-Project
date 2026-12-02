@@ -76,7 +76,7 @@ assert 'new Date(point.day + "T00:00:00Z").toLocaleDateString' in admin and 'tim
 assert "admin-audit-panel" not in admin
 assert "api_admin_list_audit_logs_page" in supabase_client
 assert '<h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>' in audit_page, "Internal identifiers must remain in the separate technical-context disclosure."
-assert 'className="audit-page__technical-filters"' in audit_page and "Advanced filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
+assert 'className="audit-page__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
 assert "Actor profile ID" in audit_page and "Target profile ID" in audit_page
 assert 'account_lifecycle_audit_logs: "Account lifecycle"' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed."
 assert "api_admin_list_account_lifecycle_events" in supabase_client
