@@ -469,7 +469,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       {(copyError || copiedEventId) && <p className={"audit-page__feedback" + (copyError ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
       {exportFeedback && <p className={"audit-page__feedback" + (exportFeedback.startsWith("The matching") ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{exportFeedback}</p>}
 
-      <div className="audit-page__results" id="audit-event-list" aria-busy={loading}>
+      <div className="audit-page__list audit-page__results" id="audit-event-list" aria-busy={loading}>
         <div className="admin-table-wrap audit-page__table-wrap" role="region" aria-label="Recorded activity; horizontally scrollable" tabIndex={0}>
           <table className="admin-table audit-page__table" aria-label="Recorded administrative and operational activity">
             <thead>
