@@ -94,7 +94,7 @@ checks = {
     "field-claim SQL test rejects offline responder and accepts fresh presence": (
         "v_result->>'code' IS DISTINCT FROM 'OFFLINE'" in claiming_test
         and "INSERT INTO private.responder_presence" in claiming_test
-        and "v_result->>'status' IS DISTINCT FROM 'claimed'" in claiming_test
+        and "(v_result->>'status') IS DISTINCT FROM 'claimed'" in claiming_test
     ),
     "clean-replay fixture rejects assignment to a responder without a heartbeat": (
         "INSERT INTO private.responder_presence" in replay
