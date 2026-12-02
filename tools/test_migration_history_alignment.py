@@ -116,9 +116,9 @@ EXPECTED = {
     "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
-# live-ledger query and does not prove one-to-one version identity. The two
-# read-only account migrations below are already represented in the live ledger
-# under different versions; the trigger-grant migration is still a draft.
+# live-ledger query and does not prove one-to-one version identity. The three
+# read-only account/contact source aliases below are already represented in the
+# live ledger under different versions; the trigger-grant migration is still a draft.
 PENDING = {
     # Logical changes are live under 20261125025825 and 20261125030010,
     # but these repository filenames use different version identities.
