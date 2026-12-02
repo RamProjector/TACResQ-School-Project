@@ -25,8 +25,8 @@ assert "document.addEventListener(\"keydown\", closeOnEscape)" in SOURCE
 assert "window.addEventListener(\"resize\", closeWhenDesktop)" in SOURCE
 assert "event.key === \"Escape\"" in SOURCE and "event.key !== \"Tab\"" in SOURCE
 assert "querySelectorAll<HTMLElement>" in SOURCE and "element.getClientRects().length > 0" in SOURCE
-assert 'role={mobileSidebarOpen ? "dialog" : undefined}' in SOURCE
-assert 'aria-modal={mobileSidebarOpen ? true : undefined}' in SOURCE
+assert 'role={mobileSidebarOpen || desktopDrawerOpen ? "dialog" : undefined}' in SOURCE
+assert 'aria-modal={mobileSidebarOpen || desktopDrawerOpen ? true : undefined}' in SOURCE
 assert 'document.body.style.overflow = "hidden"' in SOURCE
 assert "closeMobileSidebar(true);" in SOURCE
 assert "visibility: hidden" in CSS and "visibility: visible" in CSS
