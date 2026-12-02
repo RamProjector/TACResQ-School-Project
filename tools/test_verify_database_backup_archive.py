@@ -73,7 +73,7 @@ class DatabaseBackupArchiveTests(unittest.TestCase):
             entries.append(("../outside.txt", b"escaped"))
             self.make_custom_archive(archive, entries)
             destination = root / "recovery"
-            with self.assertRaisesRegex(ValueError, "expected backup file"):
+            with self.assertRaisesRegex(ValueError, "unsupported archive member"):
                 safe_unpack(archive, destination, EXPECTED_PROJECT_REF)
             self.assertFalse((root / "outside.txt").exists())
             self.assertEqual(list(destination.iterdir()), [])
