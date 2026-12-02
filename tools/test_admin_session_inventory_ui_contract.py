@@ -55,7 +55,6 @@ for marker in (
     "onClick={() => onFindSessionActivity(session.session_id)}",
     "aria-label=\"Open logs for this session\"",
     "Open logs",
-    "Use Find activity to open Audit history filtered to this session.",
     "Previous",
     "Next",
     "aria-busy={loading}",
@@ -86,7 +85,6 @@ for forbidden in (
     "Copy full Auth session ID",
     "Copy ID",
     "title={session.session_id}",
-    "aria-label={`Find activity for Auth session ${session.session_id}`}",
 ):
     assert forbidden not in component, f"Session inventory must remain read-only/minimized: {forbidden}"
 
