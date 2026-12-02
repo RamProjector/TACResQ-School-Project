@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { AlertCircle, ArrowUpRight, BadgeCheck, LoaderCircle, LogOut, ShieldAlert } from "lucide-react";
+import { AlertCircle, ArrowUpRight, LoaderCircle, LogOut, ShieldAlert } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import AdminMfaGate from "@/components/AdminMfaGate";
 import { getMyProfile, getSupabase } from "@/lib/supabase";
@@ -50,7 +50,6 @@ function LoginScreen() {
         <div className="login-story__body">
           <p className="eyebrow eyebrow--light"><span className="login-story__signal-dot" /> TACRESQ · ADMIN PORTAL</p>
           <h1>A clear view of the accounts and activity behind TACResQ.</h1>
-          <p className="login-story__copy">Manage administrator access, review user accounts, and check service connections. Emergency dispatch remains in the TACResQ Android app.</p>
           <div className="login-story__visual" aria-hidden="true">
             <svg viewBox="0 0 620 270" role="presentation">
               <defs>
@@ -104,9 +103,7 @@ function LoginScreen() {
               {submitting ? <><LoaderCircle size={17} className="spin" /> Verifying access…</> : <>Open admin portal <ArrowUpRight size={17} /></>}
             </button>
           </form>
-          <div className="login-access-note"><BadgeCheck size={17} /><p>This portal is for administrator accounts. Dispatchers should use the TACResQ Android app to handle emergency requests.</p></div>
         </div>
-        <p className="login-footnote">TACRESQ · ADMIN PORTAL</p>
       </section>
     </main>
   );
@@ -126,7 +123,6 @@ function AccessScreen({ title, description, onSignOut, icon = "shield" }: {
         <p className="eyebrow">ACCOUNT ACCESS</p>
         <h1>{title}</h1>
         <p className="muted">{description}</p>
-        <div className="gate-footnote">The web portal is reserved for administrator account management. Dispatchers should use the TACResQ Android app for all incident dispatch operations.</div>
       </section>
     </main>
   );
