@@ -17,6 +17,7 @@ repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.
 app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
 models = (ROOT / "app/src/main/java/com/tacresq/app/data/model/Models.kt").read_text()
 dispatcher_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
+replay = (ROOT / "tools/test_supabase_migration_replay.sh").read_text()
 
 checks = {
     "presence is stored per profile and signed Auth session in the private schema": (
@@ -82,6 +83,10 @@ checks = {
         "REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[])" in assignment_acl
         and "FROM PUBLIC, anon, authenticated" in assignment_acl
         and "GRANT EXECUTE" not in assignment_acl
+    ),
+    "clean-replay fixture rejects assignment to a responder without a heartbeat": (
+        "INSERT INTO private.responder_presence" in replay
+        and "Dispatcher must not assign a field unit without a fresh responder session heartbeat" in replay
     ),
     "offline units are excluded from new assignment choices and status is visible": (
         "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false" in dispatcher_screen
