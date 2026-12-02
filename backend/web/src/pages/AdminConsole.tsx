@@ -428,13 +428,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const mobileSidebarCloseRef = useRef<HTMLButtonElement>(null);
   const mobileSidebarRef = useRef<HTMLElement>(null);
   const sidebarCollapseRef = useRef<HTMLButtonElement>(null);
-  const desktopSidebarToggleRef = useRef<HTMLButtonElement>(null);
   const previousSidebarCollapsedRef = useRef(sidebarCollapsed);
 
   useEffect(() => {
     if (previousSidebarCollapsedRef.current !== sidebarCollapsed && window.matchMedia("(min-width: 901px)").matches) {
-      if (sidebarCollapsed) desktopSidebarToggleRef.current?.focus();
-      else sidebarCollapseRef.current?.focus();
+      sidebarCollapseRef.current?.focus();
     }
     previousSidebarCollapsedRef.current = sidebarCollapsed;
   }, [sidebarCollapsed]);
@@ -468,7 +466,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       if (event.key === "Escape") {
         event.preventDefault();
         setMobileSidebarOpen(false);
-        (mobileSidebarOpen ? mobileSidebarTriggerRef.current : desktopSidebarToggleRef.current)?.focus();
+        (mobileSidebarOpen ? mobileSidebarTriggerRef.current : sidebarCollapseRef.current)?.focus();
         return;
       }
       if (event.key !== "Tab") return;
@@ -1283,10 +1281,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <X size={19} aria-hidden="true" />
           </button>
         </div>
-        <div className="admin-sidebar__context">
-          <span>ADMIN WORKSPACE</span>
-          <p>Manage accounts, security, and activity.</p>
-        </div>
         <nav className="admin-navigation" aria-label="Admin sections">
           {adminSections.map(({ id, label, icon: Icon }, index) => (
             <div className="admin-nav-entry" key={id}>
@@ -1319,17 +1313,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               onClick={() => setMobileSidebarOpen(true)}
             >
               <Menu size={19} aria-hidden="true" />
-            </button>
-            <button
-              ref={desktopSidebarToggleRef}
-              className="admin-desktop-sidebar-toggle"
-              type="button"
-              aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
-              aria-expanded={!sidebarCollapsed}
-              aria-controls="admin-primary-sidebar"
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            >
-              {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             </button>
             <nav className="admin-breadcrumb" aria-label="Breadcrumb">
               <span>TACRESQ</span><b aria-hidden="true">/</b><span>ADMIN</span><b aria-hidden="true">/</b>
