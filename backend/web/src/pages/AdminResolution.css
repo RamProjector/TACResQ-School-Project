@@ -1295,3 +1295,59 @@
     transition: none !important;
   }
 }
+
+
+/* Consistent panel inset: keep labels, filters, and action buttons off the card edges. */
+.admin-shell .admin-panel__heading {
+  padding-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > :is(
+  .admin-settings-intro,
+  .admin-settings-nav,
+  .admin-settings-error,
+  .admin-help-note,
+  .admin-settings-subsection,
+  .admin-help-search,
+  .admin-help-empty
+) {
+  margin-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > :is(
+  .admin-settings-actions,
+  .admin-analytics-controls
+) {
+  margin-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > .admin-settings-actions {
+  padding-inline: 0;
+}
+.admin-shell .admin-panel > :is(
+  .admin-settings-grid,
+  .admin-help-grid,
+  .admin-health-grid,
+  .admin-analytics-metrics,
+  .admin-analytics-detail-grid,
+  .admin-recovery-grid,
+  .admin-attachment-grid,
+  .admin-attachment-metrics
+) {
+  padding-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > .admin-panel__footnote {
+  padding-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > :is(.admin-toolbar, .admin-pagination) {
+  padding-inline: var(--admin-panel-inset);
+}
+.admin-shell .admin-panel > :is(
+  .admin-settings-intro,
+  .admin-settings-error,
+  .admin-help-search label
+) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .admin-shell .admin-panel__heading {
+    padding-inline: var(--admin-panel-inset);
+  }
+}
