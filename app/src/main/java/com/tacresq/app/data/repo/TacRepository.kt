@@ -33,6 +33,7 @@ import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacNotificationApi
 import com.tacresq.app.data.remote.TacPushApi
+import com.tacresq.app.data.remote.TacPresenceApi
 import com.tacresq.app.data.remote.TacChatApi
 import com.tacresq.app.data.remote.UpdateStatusRequest
 import com.tacresq.app.data.remote.UpdateMyIncidentRequest
@@ -111,14 +112,24 @@ class TacRepository(
     }
 
     suspend fun logout() {
-        // Clear local access immediately; remote revocation must never block sign-out UI.
+        // Clear local access immediately; remote presence/session cleanup must never block sign-out UI.
         val capturedToken = tokenHolder.value
+        val capturedUser = (sessionState.value as? SessionState.LoggedIn)?.session?.user
         endSession()
         if (capturedToken.isNullOrBlank()) return
-        // The injected application scope outlives this screen, so network revocation
-        // cannot delay navigation away from the signed-in UI or be cancelled with it.
+        // The injected application scope outlives this screen, so presence cleanup can use
+        // the captured bearer token after local credentials have been cleared.
         appScope.launch(Dispatchers.IO) {
             try {
+                if (capturedUser?.role == com.tacresq.app.data.model.Role.RESPONDER ||
+                    capturedUser?.role == com.tacresq.app.data.model.Role.DRIVER
+                ) {
+                    try {
+                        (api as? TacPresenceApi)?.endResponderPresence(capturedToken)
+                    } catch (_: Exception) {
+                        // The 90-second server TTL is the fallback if sign-out cleanup cannot reach Supabase.
+                    }
+                }
                 api.logout(capturedToken)
             } catch (e: CancellationException) {
                 throw e
@@ -127,6 +138,13 @@ class TacRepository(
                 // remains authoritative even if this best-effort network call cannot complete.
             }
         }
+    }
+
+    /** Refresh session presence; assignment authorization remains enforced by Supabase. */
+    suspend fun heartbeatResponderPresence(): Result<Unit> = call {
+        // The local/demo FakeTacApi has no live server session to publish.
+        val presenceApi = api as? TacPresenceApi ?: return@call Unit
+        presenceApi.heartbeatResponderPresence()
     }
 
     suspend fun me(): Result<User> = call { api.me() }
@@ -349,10 +367,15 @@ class TacRepository(
 
     suspend fun claimIncident(incidentId: Long): Result<com.tacresq.app.data.model.ClaimIncidentResult> = call {
         require(incidentId > 0) { "Incident ID must be positive." }
+        (api as? TacPresenceApi)?.heartbeatResponderPresence()
         api.claimIncident(incidentId)
     }
 
     suspend fun getClaimableIncidents(): Result<List<Incident>> = call {
+        // Ensure the initial queue read follows a successful session heartbeat.
+        // This avoids a first-render race between AppRoot's periodic heartbeat and
+        // the responder screen's first claimable-incident request.
+        (api as? TacPresenceApi)?.heartbeatResponderPresence()
         api.claimableIncidents()
     }
 
