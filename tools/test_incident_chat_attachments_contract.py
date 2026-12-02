@@ -265,8 +265,9 @@ admin_page = read("backend/web/src/pages/AdminConsole.tsx")
 for required in (
     "END-TO-END ACCEPTANCE",
     "HTTP and device verification",
-    "Isolated HTTP Storage acceptance and Android device verification remain outstanding",
-    "production rollout is not approved by this workspace",
+    "Live metadata is not the same as end-to-end Storage health.",
+    "Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.",
+    "Reservation enforcement remains a separate rollout gate; this page does not verify the live switch.",
 ):
     assert required in admin_page, f"Admin attachment rollout disclosure missing: {required}"
 
