@@ -148,16 +148,14 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       setDevices(page.devices);
       setTotal(page.total_count);
       setObservedAt(page.observed_at);
-      setSessionSemantics(page.session_semantics);
     } catch {
       if (requestId !== inventoryRequestRef.current) return;
       setError("Device inventory could not be loaded. Check your access and connection, then retry.");
       setDevices([]);
       setTotal(0);
-      // Do not leave a previous successful snapshot timestamp or session
-      // interpretation visible after the current protected read has failed.
+      // Do not leave a previous successful snapshot timestamp visible after
+      // the current protected read has failed.
       setObservedAt(null);
-      setSessionSemantics("");
     } finally {
       if (requestId === inventoryRequestRef.current) setLoading(false);
     }
