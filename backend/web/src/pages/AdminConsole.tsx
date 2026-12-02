@@ -1826,46 +1826,46 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">BUSINESS CONTINUITY</p><h2 id="admin-recovery-title"><HardDrive size={19} /> Backup &amp; recovery readiness</h2></div><AdminHelpTip label="About recovery readiness" message="This workspace summarizes documented procedures and known gaps. It is not connected to backup jobs, provider snapshots, off-site storage, or restore evidence." /></div>
                 <span className="admin-count">Operator evidence register</span>
               </div>
-              <p className="admin-recovery-intro">TACResQ has operator-run database and Storage backup procedures plus an isolated restore-drill checklist. The evidence register records administrator attestations but does not verify provider artifacts, backup freshness, checksum bytes, or restore outcomes. Do not treat repository documentation or a submitted reference as proof of recoverability.</p>
+              <p className="admin-recovery-intro">Procedures and operator evidence are listed below. Submitted references are attestations, not provider-verified backups or restore results.</p>
               <div className="admin-recovery-status" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Recovery capability is not currently verified.</strong><span>No backup schedule, off-site copy, backup freshness record, or completed restore drill is connected to this Admin portal.</span></div>
+                <div><strong>Recovery capability is not currently verified.</strong><span>Backup schedule, off-site copy, freshness, and restore completion are not verified here.</span></div>
               </div>
               <div className="admin-recovery-grid">
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">DATABASE</p><span className="admin-recovery-state">Automation staged · setup required</span></div>
                   <h3>PostgreSQL data &amp; schema</h3>
-                  <p>A daily GitHub Actions workflow now exports user-managed schema, row data, and custom roles, encrypts the archive, and verifies its off-site upload. It is not operational until the required repository secrets and private S3-compatible destination are configured and a run succeeds. Supabase-managed Auth and Storage schemas are excluded.</p>
+                  <p>Automation is staged, but setup and a successful run are still required. Auth and Storage objects are separate recovery layers.</p>
                   <details className="admin-info-disclosure"><summary>Database backup procedure</summary><p>Setup instructions, required credentials, encryption-key custody, workflow schedule, verification, and isolated restore steps.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/postgres-logical-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">ATTACHMENTS</p><span className="admin-recovery-state">Separate procedure</span></div>
                   <h3>Storage object bytes</h3>
-                  <p>Incident attachments require a separate object copy and manifest. Database metadata alone cannot recover deleted object bytes. No off-site object copy or restore is verified here.</p>
+                  <p>Attachment bytes need a separate encrypted object copy and restore check; database metadata alone is insufficient.</p>
                   <details className="admin-info-disclosure"><summary>Storage object backup</summary><p>Explains the separate backup and verification steps for uploaded objects, which are not covered by a database dump alone.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/storage-object-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">IDENTITY &amp; CONFIGURATION</p><span className="admin-recovery-state">Recovery unresolved</span></div>
                   <h3>Auth users &amp; project settings</h3>
-                  <p>Auth identities, MFA/provider configuration, project secrets, redirect settings, and Storage policies are separate recovery concerns. They are not included in the three logical database dump components.</p>
+                  <p>Auth identities, MFA, provider settings, secrets, redirects, and Storage policies need separate recovery evidence.</p>
                   <span className="admin-recovery-note">No verified Auth/configuration recovery evidence</span>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">APPLICATION HOSTING</p><span className="admin-recovery-state">Source-controlled</span></div>
                   <h3>Render Admin portal &amp; API</h3>
-                  <p>Git preserves source history, not the deployed runtime configuration. Render filesystems are ephemeral by default; do not use the service filesystem as a backup destination. Environment values and secret files require separate protected recovery.</p>
+                  <p>Git preserves source, not runtime configuration. Render filesystems are ephemeral; recover environment values and secret files separately.</p>
                   <details className="admin-info-disclosure"><summary>Render deployment guide</summary><p>Deployment configuration, release sequence, and post-deploy checks for the hosted web service.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/RENDER_DEPLOYMENT.md" target="_blank" rel="noreferrer">Open guide <span aria-hidden="true">↗</span></a></details>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">NOTIFICATIONS</p><span className="admin-recovery-state">Execution not verified</span></div>
                   <h3>FCM dispatcher continuity</h3>
-                  <p>The documented Render web-service startup does not launch the FCM dispatcher, scheduler, or worker. Credential availability is not proof of queue execution or device delivery.</p>
+                  <p>Credentials alone do not prove dispatcher execution, queue processing, or device delivery.</p>
                   <details className="admin-info-disclosure"><summary>Push notification operations</summary><p>Operational guidance for Firebase Cloud Messaging delivery and troubleshooting.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/FCM_OPERATIONS_RUNBOOK.md" target="_blank" rel="noreferrer">Open runbook <span aria-hidden="true">↗</span></a></details>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">VALIDATION</p><span className="admin-recovery-state">No drill recorded</span></div>
                   <h3>Isolated restore drill</h3>
-                  <p>A successful manifest check is not a restore test. Recovery requires an approved isolated project, database and Storage restore validation, Auth recovery, application smoke checks, and reviewer acceptance.</p>
+                  <p>A manifest check is not a restore test. Validate database, Storage, Auth, and application behavior in an isolated project.</p>
                   <details className="admin-info-disclosure"><summary>Restore-drill checklist</summary><p>Checklist for validating recovery in an isolated environment before relying on a backup.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/isolated-restore-drill-checklist.md" target="_blank" rel="noreferrer">Open checklist <span aria-hidden="true">↗</span></a></details>
                 </article>
               </div>
@@ -1885,7 +1885,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div><span>Restore success</span><strong>Not tested</strong></div>
                 <div><span>Achieved RPO / RTO</span><strong>Not measured</strong></div>
               </div>
-              <p className="admin-panel__footnote">The research plan contains provisional RPO/RTO planning targets, not measured service objectives or guarantees. The guidance and evidence register do not start exports, schedule jobs, alter provider settings, create recovery projects, or restore production. Submitted entries are operator attestations, not provider-verified status. See the <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/backup-disaster-recovery-research-and-implementation-plan.md" target="_blank" rel="noreferrer">backup and disaster-recovery research plan</a> for the complete architecture and approval gates.</p>
+              <p className="admin-panel__footnote">RPO/RTO values in the research plan are provisional, not measured objectives. This workspace records evidence only; it does not run backups or restore production. See the <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/backup-disaster-recovery-research-and-implementation-plan.md" target="_blank" rel="noreferrer">backup and disaster-recovery research plan</a> for the complete architecture and approval gates.</p>
               <AdminRecoveryEvidence />
             </section>
           )}
@@ -1896,56 +1896,56 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view queries protected aggregate Storage metadata. It does not expose files, download media, verify object bytes, or change Storage policy." /></div>
                 <span className="admin-count">Live metadata inventory</span>
               </div>
-              <p className="admin-attachment-intro">Incident-chat images are stored in a private Supabase Storage bucket and are intended to remain accessible only to authorized incident-chat participants. This Admin workspace is not a media browser. The protected live snapshot reports bucket configuration and aggregate object, message-reference, and reservation metadata without exposing object paths or media.</p>
+              <p className="admin-attachment-intro">Private incident-chat Storage is summarized through protected aggregate metadata. This is not a media browser and does not expose object paths or files.</p>
               <AdminAttachmentInventory />
               <div className="admin-attachment-callout" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
+                <div><strong>Metadata visibility does not establish end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
               </div>
               <div className="admin-attachment-grid">
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">BUCKET PRIVACY</p><h3>Private, incident-scoped access</h3>
                   <span className="admin-attachment-state">Live bucket visibility; policy review dated 22 Nov 2026</span>
-                  <p>The live snapshot above reports the bucket public/private flag and checks the two reviewed incident-scoped Storage policies, including their authenticated role and required access predicates. It also counts unexpected permissive client policies and additional buckets. This aggregate does not prove an individual object's authorization decision. Admin role alone does not grant access to participant media.</p>
+                  <p>The snapshot summarizes bucket privacy and reviewed incident-scoped policies. It does not prove an individual object's authorization; Admin role does not grant participant-media access.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">UPLOAD POLICY</p><h3>Type and size restrictions</h3>
                   <span className="admin-attachment-state">Live bucket settings + client contract</span>
-                  <p>The snapshot above reports configured maximum size and allowed MIME types. The application contract supports JPEG, PNG, and WebP with a 5 MiB per-object maximum; isolated HTTP acceptance and Android device verification remain separate release gates.</p>
+                  <p>The application contract allows JPEG, PNG, and WebP up to 5 MiB. Isolated HTTP and Android device checks remain separate release gates.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">ACCESS POLICIES</p><h3>Insert and read only</h3>
                   <span className="admin-attachment-state">Last inspected 22 Nov 2026</span>
-                  <p>The recorded policy inventory showed authenticated INSERT and SELECT only, with no authenticated UPDATE or DELETE policy. Upload and read access are incident-scoped; do not add broad client deletion.</p>
+                  <p>Reviewed policies allow incident-scoped authenticated INSERT and SELECT; no broad client UPDATE or DELETE.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">UPLOAD RESERVATIONS</p><h3>Staged enforcement</h3>
                   <span className="admin-attachment-state">Live switch not verified</span>
-                  <p>The repository contains a private one-operation reservation ledger and a reservation-aware Storage policy. Its migration default keeps strict reservation enforcement disabled for legacy-client compatibility; this page does not read the live switch or prove rollout completion.</p>
+                  <p>Reservation enforcement remains a separate rollout gate; this page does not verify the live switch.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">END-TO-END ACCEPTANCE</p><h3>HTTP and device verification</h3>
                   <span className="admin-attachment-state">Not completed</span>
-                  <p>SQL policy replay and source tests do not prove real binary upload/download behavior. Isolated HTTP Storage acceptance and Android device verification remain outstanding; production rollout is not approved by this workspace.</p>
+                  <p>Source and SQL tests do not prove binary transfer behavior. Isolated HTTP and Android verification are still required.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">LIFECYCLE</p><h3>Orphans and retention</h3>
                   <span className="admin-attachment-state">No cleanup schedule</span>
-                  <p>Uploads can exist before their message is finalized. The live aggregate classifies referenced objects, pending uploads, and orphan candidates, but no approved retention period or automated cleanup worker is in place.</p>
+                  <p>The inventory classifies referenced, pending, and orphan-candidate objects. Retention and automated cleanup are not configured.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">INTEGRITY</p><h3>Object bytes not verified</h3>
                   <span className="admin-attachment-state">Not tested here</span>
-                  <p>Metadata and message references can be compared by the inventory query. That does not download or hash object bytes, prove successful authenticated retrieval, or establish backup/restore integrity.</p>
+                  <p>Metadata comparisons do not hash bytes, prove authenticated retrieval, or establish backup integrity.</p>
                 </article>
               </div>
               <section className="admin-attachment-operations" aria-labelledby="admin-attachment-operations-title">
                 <h3 id="admin-attachment-operations-title">Operator evidence and release gates</h3>
                 <ul>
-                  <li><strong>Aggregate inventory:</strong> use the protected Admin snapshot above or the read-only SQL report under a restricted operator role. Both omit object paths, reservation IDs, signed URLs, message content, and coordinates; neither performs writes or cleanup.</li>
-                  <li><strong>Real Storage acceptance:</strong> test upload, duplicate-path rejection, authorized download, unrelated-account denial, removed-member denial, and the 5 MiB/MIME limits in an isolated non-production project.</li>
-                  <li><strong>Retention decision:</strong> the owner must approve a grace period, data-retention basis, and storage budget before any orphan cleanup. Keep cleanup disabled until then.</li>
-                  <li><strong>Backup coverage:</strong> object bytes require a separate encrypted off-site copy and restore drill; a database backup or object metadata count is not sufficient.</li>
+                  <li><strong>Aggregate inventory:</strong> use the protected aggregate snapshot or restricted read-only SQL report; neither exposes object paths or performs cleanup.</li>
+                  <li><strong>Real Storage acceptance:</strong> test upload, duplicate-path rejection, authorized/denied downloads, and size/type limits in an isolated project.</li>
+                  <li><strong>Retention decision:</strong> approve retention basis, grace period, and storage budget before enabling orphan cleanup.</li>
+                  <li><strong>Backup coverage:</strong> object bytes need a separate encrypted off-site copy and restore drill.</li>
                 </ul>
               </section>
               <div className="admin-attachment-metrics" aria-label="Attachment monitoring gaps">
