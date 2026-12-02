@@ -3,21 +3,25 @@
 ## Available sections
 
 - **Overview:** account totals and recent recorded system activity.
-- **Users & roles:** application users, assigned roles, role changes, and each user's recorded authentication sessions.
+- **Users & roles:** application users, assigned roles, role changes, per-user activity, and each user's recorded authentication sessions.
 - **System logs:** recorded user operations and session activity.
-- **IDS/IPS flowchart:** the user, session, role/permission validation, operation logging, and administrator notification process.
+- **IDS/IPS flowchart:** the required user, session, role/permission validation, operation logging, and administrator notification process.
 
-## System log fields
+## Required system log record
 
-Each user operation is recorded with the required fields:
+Each user operation must use these fields:
 
 `session_id`, `log_id`, `actions`, `description`, `ip_address`, `timestamp`, and `device_used`.
 
-The allowed operation values are **ADD**, **EDIT**, and **DELETE**.
+The allowed `actions` values are **ADD**, **EDIT**, and **DELETE**.
+
+The System logs page reads the protected event feed. Do not treat the presence of an event in that feed as proof that every source writes all seven required fields. Confirm each action writer and its field mapping before marking the logging criterion complete.
 
 ## Role and permission checks
 
-The administrator reviews each user's assigned role and its applicable permissions. A role or permission assignment that does not apply to the user must be treated as a discrepancy and reported to the administrator.
+The required IDS/IPS process compares each user's assigned role or roles and permissions with the requested operation. An assignment that does not apply to the user must prevent the operation, be recorded, and trigger an administrator warning and notification.
+
+The directory currently displays the assigned role. A complete role/permission mapping and trusted discrepancy-detection/notification path must be verified before this criterion is considered complete.
 
 ## Administrator access
 
