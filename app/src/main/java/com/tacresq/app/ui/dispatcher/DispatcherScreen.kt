@@ -53,6 +53,7 @@ import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,7 +95,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
             return
         }
         _state.update { it.copy(loading = true, assignmentDataFresh = false) }
-        refreshJob = viewModelScope.launch {
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val incidents = repositoryCallOrFailure { repo.allIncidents() }
                 val units = repositoryCallOrFailure { repo.units() }
@@ -124,12 +125,18 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     )
                 }
             } finally {
-                val runQueuedRefresh = refreshRequested
-                refreshRequested = false
-                refreshJob = null
-                if (runQueuedRefresh) refresh()
+                // Only the job that currently owns refreshJob may clear it. A stale
+                // completion must never erase a newer refresh reference.
+                if (refreshJob === kotlinx.coroutines.currentCoroutineContext()[Job]) {
+                    val runQueuedRefresh = refreshRequested
+                    refreshRequested = false
+                    refreshJob = null
+                    if (runQueuedRefresh) refresh()
+                }
             }
         }
+        refreshJob = job
+        job.start()
     }
 
     fun assign(incident: Incident, userIds: List<Long>) {
@@ -234,7 +241,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                             incidents = state.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
-                    refreshJob?.cancel()
+                    // Let an in-flight refresh finish; refresh() coalesces a follow-up pass.
                     refresh()
                 }
                 .onFailure { e -> _state.update { it.copy(busy = false, error = e.message) } }
@@ -437,7 +444,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 )
             }
         }
-        items(pending, key = { it.id }) { incident ->
+        items(pending, key = { "pending-" + it.id }) { incident ->
             IncidentCard(incident) {
                 Text(
                     waitingAgeLabel(incident.createdAt, queueClock),
@@ -490,7 +497,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 )
             }
         }
-        items(activeIncidents, key = { it.id }) { incident ->
+        items(activeIncidents, key = { "active-" + it.id }) { incident ->
             IncidentCard(incident) {
                 val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
                 val teamNames = state.units.filter { it.id in teamIds }.joinToString(", ") { it.name }
@@ -642,7 +649,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         // Put actionable units first without hiding other statuses or changing assignment eligibility.
-        items(state.units.sortedBy { it.dutyStatus != DutyStatus.AVAILABLE }, key = { it.id }) { unit ->
+        items(state.units.sortedBy { it.dutyStatus != DutyStatus.AVAILABLE }, key = { "unit-" + it.id }) { unit ->
             UnitCard(unit)
         }
     }
