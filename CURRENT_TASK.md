@@ -1,3 +1,12 @@
+## 2026-12-03 — Make Admin regression contracts execute in CI
+
+- Corrected both Admin workspace alignment and directory pagination contract scripts: direct Python execution now discovers and runs every `test_*` function, prints each passing check, and fails on assertion errors or an empty test set.
+- The CI workflow already invokes these scripts directly, so no additional dependency or workflow change is required.
+- This fixes a false-green risk where the scripts previously defined assertions but did not execute them when called with `python3`.
+- Current PR #381 head at the start of this update: `191f8d2403723b71ff4b6f09f80601db9adb4159`. GitHub reported the PR open and mergeable, but no workflow runs or commit statuses were available for that head. This update has not yet been validated by a new CI run; frontend build/type-check and browser visual/accessibility QA remain unverified.
+
+---
+
 ## 2026-12-03 — Help workspace alignment follow-up
 
 - Extended the divider-led treatment to Help cards and normalized the Help grid spacing so it follows the same page-content rhythm.
