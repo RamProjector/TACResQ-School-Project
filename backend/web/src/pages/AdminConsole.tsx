@@ -1207,21 +1207,20 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <p className="admin-directory-status" id="admin-directory-status" role="status" aria-live="polite">{directoryFilterPending ? "Updating account results…" : refreshing ? "Updating account results…" : directoryError ? "Account results could not be retrieved. Use Refresh data to try again." : hasDirectoryFilters ? "Showing " + totalUsers.toLocaleString() + " matching accounts. Search and role filters are applied on the server." : "Showing all accounts. Search and role filters are applied on the server."}{directoryLoadedAt && !directoryError ? " Last successful retrieval: " + formatManilaDateTime(directoryLoadedAt) + " (Asia/Manila)." : ""}</p>
             <div className="admin-table-wrap" role="region" aria-label="Account results; horizontally scrollable" tabIndex={0} aria-busy={loading || refreshing || directoryFilterPending}>
               <table className="admin-table" id="admin-account-directory-table" aria-label="Administrator account directory" aria-describedby="admin-directory-status">
-                <caption className="admin-table-caption">Application users, assigned roles, account status, and role actions.</caption>
-                <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Account status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
+                <caption className="admin-table-caption">Application users, assigned roles, and role actions.</caption>
+                <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
                 <tbody>
                   {directoryFilterPending ? (
-                    <tr><td colSpan={5}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Applying search…</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Applying search…</div></td></tr>
                   ) : loading && users.length === 0 ? (
-                    <tr><td colSpan={5}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
                   ) : filteredUsers.length === 0 ? (
-                    <tr><td colSpan={5}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
                   ) : filteredUsers.map((user) => (
                     <Fragment key={user.id}>
                       <tr className={expandedAccountId === user.id ? "admin-account-row--expanded" : undefined}>
                         <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small></span></div></td>
                         <td><span className={"admin-role admin-role--" + user.role}>{displayRole(user.role)}</span></td>
-                        <td><span className={"admin-account-status admin-account-status--" + user.account_status}>{user.account_status === "active" ? "Active" : "Suspended"}</span></td>
                         <td className="admin-date">{formatDate(user.created_at)}</td>
                         <td>
                           <div className="admin-account-actions">
@@ -1253,7 +1252,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       </tr>
                       {expandedAccountId === user.id && (
                         <tr className="admin-account-details-row">
-                          <td colSpan={5}>
+                          <td colSpan={4}>
                             <section
                               className="admin-account-details-panel"
                               id={"admin-account-details-" + user.id}
@@ -1261,7 +1260,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                             >
                               <div><span>Profile identifier</span><strong>#{user.id}</strong></div>
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
-                              <div><span>Account status</span><strong>{user.account_status === "active" ? "Active" : "Suspended"}</strong></div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
                               <div className="admin-account-activity">
                                 <button
@@ -1329,14 +1327,28 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 </div>
               </div>
               <ol className="admin-ips-flowchart__steps">
-                <li><strong>Identify the user</strong><span>Resolve the application account and assigned role or roles.</span></li>
+                <li><strong>Identify the user</strong><span>Resolve the application account and its assigned role or roles.</span></li>
                 <li><strong>Record the session</strong><span>Associate the user's activity with the authenticated session.</span></li>
                 <li><strong>Check role and permission</strong><span>Compare the requested operation with the permissions assigned to the user's role.</span></li>
-                <li className="admin-ips-flowchart__decision"><strong>Is the assignment valid?</strong><span>Continue only when the role and permission apply to the user.</span></li>
-                <li><strong>Allow or prevent the operation</strong><span>Permit an authorized operation; prevent an operation associated with an invalid role or permission assignment.</span></li>
-                <li><strong>Write the user's system log</strong><span>Record ADD, EDIT, or DELETE with session_id, log_id, actions, description, ip_address, timestamp, and device_used.</span></li>
-                <li className="admin-ips-flowchart__alert"><strong>Warn and notify the administrator</strong><span>Record and report a role or permission discrepancy.</span></li>
+                <li className="admin-ips-flowchart__decision"><strong>Is the assignment valid?</strong><span>Follow the authorized or discrepancy path.</span></li>
               </ol>
+              <div className="admin-ips-flowchart__branches">
+                <section className="admin-ips-flowchart__branch admin-ips-flowchart__branch--allow" aria-label="Authorized operation path">
+                  <strong>YES · Authorized</strong>
+                  <ol>
+                    <li>Allow the ADD, EDIT, or DELETE operation.</li>
+                    <li>Write the user's system log with session_id, log_id, actions, description, ip_address, timestamp, and device_used.</li>
+                  </ol>
+                </section>
+                <section className="admin-ips-flowchart__branch admin-ips-flowchart__branch--deny" aria-label="Role or permission discrepancy path">
+                  <strong>NO · Discrepancy detected</strong>
+                  <ol>
+                    <li>Prevent the operation.</li>
+                    <li>Record the role or permission discrepancy.</li>
+                    <li>Warn and notify the administrator.</li>
+                  </ol>
+                </section>
+              </div>
             </section>
           )}
           {activeSection === "analytics" && (
