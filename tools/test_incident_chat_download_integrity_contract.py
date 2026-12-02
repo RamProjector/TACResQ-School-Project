@@ -36,6 +36,12 @@ for marker in (
     'isAllowedAttachmentDownloadPath(path)',
     'Authorization: authorization',
     'fetch(storageUrl',
+    'async function readBoundedBody(stream: ReadableStream<Uint8Array> | null, maxBytes: number)',
+    'const reader = stream.getReader()',
+    'total += value.byteLength',
+    'if (total > maxBytes)',
+    'await reader.cancel("Attachment exceeds the permitted size.")',
+    'bytes = await readBoundedBody(storageResponse.body, MAX_BYTES)',
     'crypto.subtle.digest("SHA-256", bytes)',
     'writer.from("incident_chat_download_events").insert',
     '"x-tacresq-content-sha256": sha256',
@@ -51,6 +57,7 @@ for marker in (
 ):
     assert marker in security, f"Shared attachment claim/path validator missing {marker}"
 assert 'Authorization: authorization' in edge
+assert 'storageResponse.arrayBuffer()' not in edge, "Storage bytes must be size-limited during streaming, not after full buffering"
 wildcard_origin_header = '"access-control-allow-origin": '
 wildcard_origin_value = chr(34) + chr(42) + chr(34)
 assert wildcard_origin_header + wildcard_origin_value not in edge, (
