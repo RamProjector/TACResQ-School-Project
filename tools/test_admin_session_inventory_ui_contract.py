@@ -50,7 +50,7 @@ for marker in (
     "page.source_status",
     "session.session_id.slice(-8)",
     "Record present",
-    "it does not revoke sessions",
+    '"View sessions"',
     "onFindSessionActivity: (sessionId: string) => void",
     "onClick={() => onFindSessionActivity(session.session_id)}",
     "aria-label=\"Open logs for this session\"",
