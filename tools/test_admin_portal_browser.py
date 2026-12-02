@@ -14,7 +14,7 @@ import socket
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from typing import Any
@@ -305,23 +305,30 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             params = request.post_data_json or {}
             if params.get("p_device_id") is None:
                 global_device_event_calls += 1
-                fulfill_json(route, {
-                    "events": [{
-                        "event_id": 9001,
+                offset = int(params.get("p_offset") or 0)
+                limit = int(params.get("p_limit") or 25)
+                total = 51
+                first_event_time = datetime.fromisoformat("2026-11-29T10:00:00+08:00")
+                events = []
+                for index in range(offset, min(offset + limit, total)):
+                    events.append({
+                        "event_id": 9001 - index,
                         "device_id": managed_device["device_id"],
                         "profile_id": managed_device["profile_id"],
                         "account_name": managed_device["account_name"],
                         "account_email": managed_device["account_email"],
-                        "event_type": "suspicious_activity",
+                        "event_type": "suspicious_activity" if index == 0 else "proof_rejected",
                         "severity": "high",
-                        "occurred_at": "2026-11-29T10:00:00+08:00",
+                        "occurred_at": (first_event_time - timedelta(minutes=index)).isoformat(),
                         "reason": "Synthetic repeated proof failures",
                         "source": "device_verifier",
                         "auth_sessions_terminated": False,
                         "trace_id": "0123456789abcdef0123456789abcdef",
                         "auth_session_id": "11111111-2222-4333-8444-555555555555",
-                    }],
-                    "total_count": 1,
+                    })
+                fulfill_json(route, {
+                    "events": events,
+                    "total_count": total,
                     "observed_at": datetime.now().astimezone().isoformat(),
                 })
                 return
@@ -761,8 +768,17 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(global_events.get_by_text("Request trace · 0123456789abcdef0123456789abcdef")).to_be_visible()
     expect(global_events.get_by_text("Auth session · 11111111-2222-4333-8444-555555555555")).to_be_visible()
     expect(global_events.get_by_role("button", name="Find session activity")).to_be_visible()
-    expect(global_events.get_by_text("1 recorded event")).to_be_visible()
-    completed.append("Security Center loads the protected global device-event stream and displays source severity and evidence")
+    expect(global_events.get_by_text("51 recorded events")).to_be_visible()
+    expect(global_events.get_by_text("page 1", exact=False)).to_be_visible()
+    global_events.get_by_role("button", name="Next").click()
+    expect(global_events.get_by_text("page 2", exact=False)).to_be_visible(timeout=5000)
+    global_events.get_by_role("button", name="Next").click()
+    expect(global_events.get_by_text("page 3", exact=False)).to_be_visible(timeout=5000)
+    global_events.get_by_role("button", name="Previous").click()
+    expect(global_events.get_by_text("page 2", exact=False)).to_be_visible(timeout=5000)
+    global_events.get_by_role("button", name="Previous").click()
+    expect(global_events.get_by_text("page 1", exact=False)).to_be_visible(timeout=5000)
+    completed.append("Security Center displays global event evidence and supports validated Next/Previous paging across three pages")
 
     # A failed history request must not be rendered as an empty successful history.
     device_panel.get_by_role("button", name="Verification history").click()
