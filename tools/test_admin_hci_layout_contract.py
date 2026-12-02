@@ -179,7 +179,6 @@ for required in (
 assert "Report-led consistency across every Admin workspace." in CSS
 for required in (
     ".admin-overview-activity",
-    ".admin-security-events",
     ".admin-settings-grid",
     ".admin-help-grid",
     ".admin-recovery-grid",
@@ -192,3 +191,10 @@ for required in (
     "@media (max-width: 760px)",
 ):
     assert required in CSS, f"Report-led page consistency is missing {required}"
+
+
+# Security keeps the live controls prominent and moves implementation caveats
+# into a disclosure so they do not overwhelm routine account protection tasks.
+assert ".admin-security-intro" in CSS
+assert "Security coverage &amp; deployment notes" in (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
+assert ".admin-security-events" not in CSS
