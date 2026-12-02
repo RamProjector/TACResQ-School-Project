@@ -75,6 +75,12 @@ checks = {
         and "delay(30_000L)" in app_root
         and "Presence is independent of GPS consent" in app_root
     ),
+    "claim queue and claim action refresh presence before making the request": (
+        repository.split("suspend fun getClaimableIncidents()", 1)[1].split("suspend fun setIncidentClaimable", 1)[0].index("heartbeatResponderPresence()")
+        < repository.split("suspend fun getClaimableIncidents()", 1)[1].split("suspend fun setIncidentClaimable", 1)[0].index("api.claimableIncidents()")
+        and repository.split("suspend fun claimIncident(", 1)[1].split("suspend fun getClaimableIncidents()", 1)[0].index("heartbeatResponderPresence()")
+        < repository.split("suspend fun claimIncident(", 1)[1].split("suspend fun getClaimableIncidents()", 1)[0].index("api.claimIncident(incidentId)")
+    ),
     "dispatcher model parses online and last-seen metadata": (
         '@SerializedName("is_online") val isOnline: Boolean? = null' in models
         and '@SerializedName("last_seen_at") val lastSeenAt: String? = null' in models
