@@ -38,7 +38,10 @@ function ConfigurationScreen() {
 
 function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
-  const [passwordRecovery, setPasswordRecovery] = useState(() => new URLSearchParams(window.location.search).get("auth") === "recovery");
+  // Supabase may emit SIGNED_IN while exchanging the recovery callback's PKCE code.
+  // Keep the URL's recovery intent until the user completes recovery or signs out.
+  const isRecoveryCallback = new URLSearchParams(window.location.search).get("auth") === "recovery";
+  const [passwordRecovery, setPasswordRecovery] = useState(isRecoveryCallback);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -49,7 +52,8 @@ function AuthGate() {
     const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
-      else if (event === "SIGNED_OUT" || event === "SIGNED_IN") setPasswordRecovery(false);
+      else if (event === "SIGNED_OUT") setPasswordRecovery(false);
+      else if (event === "SIGNED_IN" && !isRecoveryCallback) setPasswordRecovery(false);
       // A live auth event is newer than the initial getSession() snapshot.
       // Prevent that slower snapshot from overwriting a sign-in/sign-out event.
       authEventVersion += 1;
