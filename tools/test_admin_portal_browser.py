@@ -394,10 +394,31 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                     "total_count": 1,
                 })
                 return
+            lifecycle_events = [
+                {
+                    "event_id": "account-lifecycle:" + str(event["id"]),
+                    "source": "account_lifecycle_audit_logs",
+                    "category": "administrative",
+                    "event_type": event["action"],
+                    "occurred_at": event["created_at"],
+                    "actor_user_id": event["actor_profile_id"],
+                    "actor_label": event["actor_identity"],
+                    "target_user_id": event["target_profile_id"],
+                    "target_label": event["target_name"],
+                    "incident_id": None,
+                    "summary": event["target_name"] + (" account suspended" if event["action"] == "account_suspended" else " account reactivated"),
+                    "details": {
+                        "reason": event["reason"],
+                        "previous_status": event["previous_status"],
+                        "new_status": event["new_status"],
+                    },
+                }
+                for event in reversed(managed_lifecycle_events)
+            ] if source == "all" and not query else []
             fulfill_json(route, {
                 "contract_version": "session_trace_v1",
-                "events": [],
-                "total_count": 0,
+                "events": lifecycle_events,
+                "total_count": len(lifecycle_events),
             })
             return
 
@@ -706,24 +727,28 @@ def run_browser_tests(browser: Browser) -> list[str]:
 
     # The same verified Admin session can open the unified read-only audit feed.
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Activity log").click()
-    expect(page.get_by_role("heading", name="Audit history")).to_be_visible()
-    expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
-    expect(page.locator(".audit-event-card__details").get_by_text("Temporary account suspension")).to_be_visible()
-    expect(page.locator(".audit-event-card__details").get_by_text("Account access reinstated")).to_be_visible()
-    completed.append("activity log loads investigation activity and displays both validated account lifecycle records")
-    page.get_by_role("button", name="API failures").click()
+    expect(page.get_by_role("heading", name="Activity log")).to_be_visible()
+    suspension_card = page.locator(".audit-event-card").filter(has_text="Test Requester account suspended")
+    expect(suspension_card).to_be_visible(timeout=10000)
+    suspension_card.get_by_role("button", name="View details for Test Requester account suspended").click()
+    expect(suspension_card.locator(".audit-event-card__details").get_by_text("Temporary account suspension")).to_be_visible()
+    reactivation_card = page.locator(".audit-event-card").filter(has_text="Test Requester account reactivated")
+    expect(reactivation_card).to_be_visible(timeout=10000)
+    reactivation_card.get_by_role("button", name="View details for Test Requester account reactivated").click()
+    expect(reactivation_card.locator(".audit-event-card__details").get_by_text("Account access reinstated")).to_be_visible()
+    completed.append("Activity Log includes account lifecycle records in the unified protected feed")
+    page.get_by_label("Source").select_option("api_operation_logs")
+    page.get_by_label("Search activity log").fill("failure")
     expect(page.get_by_text("API operation auth.get_user (failure)")).to_be_visible(timeout=10000)
     page.get_by_role("button", name="View details for API operation auth.get_user (failure)").click()
     expect(page.get_by_text("UPSTREAM_UNAVAILABLE")).to_be_visible()
-    expect(page.get_by_text("API failures", exact=True)).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name="API rejections").click()
+    page.get_by_label("Search activity log").fill("rejected")
     expect(page.get_by_text("API operation auth.get_user (rejected)")).to_be_visible(timeout=10000)
     page.get_by_role("button", name="View details for API operation auth.get_user (rejected)").click()
     expect(page.get_by_text("AUTH_DENIED")).to_be_visible()
-    expect(page.get_by_text("API rejections", exact=True)).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name="All activity").click()
+    page.get_by_role("button", name="Clear filters").click()
     expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
-    completed.append("Activity Log exposes bounded API failure and rejection views from existing Laravel operation telemetry")
+    completed.append("Activity Log searches bounded API failure and rejection events using the source and text filters")
 
     # Aggregate analytics and CSV export use validated reporting data only.
     page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Analytics & reports").click()
@@ -797,7 +822,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("device security history CSV retains the Auth-session correlation reference")
     global_events.get_by_role("button", name="Find session activity").first.click()
     expect(page.get_by_role("heading", name="Audit history")).to_be_visible(timeout=10000)
-    expect(page.get_by_label("Search investigation history")).to_have_value(
+    expect(page.get_by_label("Search activity log")).to_have_value(
         "11111111-2222-4333-8444-555555555555"
     )
     completed.append("global device security alert opens Activity Log with the exact Auth-session correlation filter")
