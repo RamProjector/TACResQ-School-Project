@@ -457,6 +457,7 @@ jobs:
           node --check tools/test_device_verifier_local.mjs
           python3 tools/test_device_verifier_jwt_claims_contract.py
           node --test tools/test_device_verifier_jwt_claims.mjs
+          node --test tools/test_bounded_json_body.mjs
 
       - name: Test P-256 device proof cryptography contract
         run: node --test tools/test_device_proof_crypto.mjs
