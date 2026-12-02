@@ -1509,3 +1509,8 @@
     width: 100%;
   }
 }
+
+
+@media (max-width: 760px) {
+  .admin-analytics-detail-grid { grid-template-columns: minmax(0,1fr); }
+}
