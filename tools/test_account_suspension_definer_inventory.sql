@@ -275,7 +275,7 @@ BEGIN
       AND p.prosrc LIKE '%auth.jwt()%'
       AND p.prosrc LIKE '%session_id%'
       AND p.prosrc LIKE '%p.account_status = ''active''%'
-      AND p.prosrc LIKE '%p.role IN (''responder'',''driver'')%'
+      AND p.prosrc LIKE '%p.role IN (''responder'',%''driver'')%'
       AND p.prosrc LIKE '%INSERT INTO private.responder_presence%'
   ) THEN
     RAISE EXCEPTION 'Responder heartbeat must use signed session identity and require an active responder/driver profile';
