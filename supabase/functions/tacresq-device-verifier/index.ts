@@ -107,13 +107,20 @@ async function readJsonBounded(request: Request): Promise<Record<string, unknown
       if (done) break;
       size += value.byteLength;
       if (size > MAX_BODY_BYTES) {
-        await reader.cancel();
+        await reader.cancel("Request body exceeds the permitted size.");
         return null;
       }
       chunks.push(value);
     }
   } catch {
+    try {
+      await reader.cancel("Request body stream could not be read.");
+    } catch {
+      // A failed/cancelled stream must not prevent the bounded 400 response.
+    }
     return null;
+  } finally {
+    reader.releaseLock();
   }
   const bytes = new Uint8Array(size);
   let offset = 0;
