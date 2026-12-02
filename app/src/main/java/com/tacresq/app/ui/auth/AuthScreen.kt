@@ -1,5 +1,6 @@
 package com.tacresq.app.ui.auth
 
+import android.os.SystemClock
 import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -48,10 +49,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.tacresq.app.BuildConfig
 import com.tacresq.app.R
+import com.tacresq.app.data.repo.ApiException
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,13 +69,24 @@ data class AuthUiState(
     val emailError: String? = null,
     val phoneError: String? = null,
     val passwordError: String? = null,
+    val retryAfterSeconds: Int = 0,
 )
 
 class AuthViewModel(private val repo: TacRepository) : ViewModel() {
+    private val loginCooldown = LoginRetryCooldown()
+    private var loginCooldownJob: Job? = null
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
     fun login(email: String, password: String) {
+        val remainingSeconds = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        if (remainingSeconds > 0) {
+            _state.value = _state.value.copy(
+                error = "Too many sign-in attempts. Wait before trying again.",
+                retryAfterSeconds = remainingSeconds,
+            )
+            return
+        }
         val emailError = when {
             email.isBlank() -> "Enter your email address."
             !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Enter a valid email address."
@@ -82,7 +97,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             _state.value = AuthUiState(emailError = emailError, passwordError = passwordError)
             return
         }
-        submit { repo.login(email.trim(), password) }
+        submit(isLogin = true) { repo.login(email.trim(), password) }
     }
 
     fun register(name: String, email: String, phone: String, password: String) {
@@ -149,7 +164,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     /** On success the session flips to LoggedIn and AppRoot swaps this screen out by itself. */
-    private fun submit(call: suspend () -> Result<Unit>) {
+    private fun submit(isLogin: Boolean = false, call: suspend () -> Result<Unit>) {
         if (_state.value.loading) return
         // Claim the operation synchronously so rapid repeated taps cannot launch
         // duplicate login/signup requests before the coroutine starts running.
@@ -164,6 +179,11 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             }
             val failure = result.exceptionOrNull()
             val emailConfirmationRequired = failure?.message?.startsWith("Account created.") == true
+            val loginRateLimited = isLogin && failure is ApiException && failure.httpCode == 429
+            if (loginRateLimited) {
+                loginCooldown.start(SystemClock.elapsedRealtime())
+                startLoginCooldownTicker()
+            }
             _state.value = AuthUiState(
                 error = when {
                     failure is CompromisedPasswordException || emailConfirmationRequired -> null
@@ -175,7 +195,22 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                 passwordError = if (failure is CompromisedPasswordException) {
                     "This password appears in known data breaches. Choose a different password."
                 } else null,
+                retryAfterSeconds = if (loginRateLimited) {
+                    loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                } else 0,
             )
+        }
+    }
+
+    private fun startLoginCooldownTicker() {
+        loginCooldownJob?.cancel()
+        loginCooldownJob = viewModelScope.launch {
+            while (true) {
+                val remaining = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                _state.value = _state.value.copy(retryAfterSeconds = remaining)
+                if (remaining == 0) break
+                delay(250)
+            }
         }
     }
 }
@@ -425,12 +460,20 @@ fun AuthScreen(
                     )
                 }
 
+                if (!registering && state.retryAfterSeconds > 0) {
+                    Text(
+                        "You can try again in ${state.retryAfterSeconds} seconds.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+
                 Button(
                     onClick = {
                         passwordVisible = false
                         if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
                     },
-                    enabled = !state.loading,
+                    enabled = !state.loading && (registering || state.retryAfterSeconds == 0),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -441,7 +484,7 @@ fun AuthScreen(
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                     } else {
-                        Text(if (registering) "Create account" else "Sign in")
+                        Text(if (registering) "Create account" else if (state.retryAfterSeconds > 0) "Wait ${state.retryAfterSeconds}s" else "Sign in")
                     }
                 }
 
