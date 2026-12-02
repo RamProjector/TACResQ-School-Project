@@ -158,6 +158,18 @@ assert "aria-expanded={!sidebarCollapsed || desktopDrawerOpen}" in SOURCE
 assert "aria-expanded={mobileSidebarOpen}" in SOURCE
 assert "aria-current={activeSection === id ? \"page\" : undefined}" in SOURCE
 
+# Collapsing the desktop drawer must release the entire grid track to the workspace.
+assert ".admin-shell.admin-shell--sidebar-collapsed {" in ADMIN_CSS
+assert "grid-template-columns: minmax(0, 1fr) !important" in ADMIN_CSS
+assert ".admin-shell.admin-shell--sidebar-collapsed > .admin-main" in ADMIN_CSS
+assert "justify-self: stretch" in ADMIN_CSS
+assert "max-width: none" in ADMIN_CSS
+# Sidebar remains scrollable while its visual scrollbar is hidden.
+assert "scrollbar-width: none" in ADMIN_CSS
+assert "-ms-overflow-style: none" in ADMIN_CSS
+assert ".admin-sidebar::-webkit-scrollbar" in ADMIN_CSS
+assert "overflow-y: auto" in ADMIN_CSS
+
 
 # Repeated directory actions expose the affected account in their accessible names.
 assert 'aria-label={(expandedAccountId === user.id ? "Hide details for " : "View details for ") + user.name}' in SOURCE
