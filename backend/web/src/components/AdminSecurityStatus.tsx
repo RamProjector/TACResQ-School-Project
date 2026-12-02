@@ -574,7 +574,7 @@ export default function AdminSecurityStatus() {
               </div>
   
           </details>
-          <p className="admin-security-status__footnote">Authenticator setup keys and QR codes are shown only while registering a factor. A verified factor can be removed only when another verified factor remains, and removal requires fresh TOTP verification. Cancel only removes the unverified factor created by the active setup flow. Global sign-out revokes refreshable sessions; ordinary JWT-verified endpoints may continue accepting already-issued access tokens until expiry. Protected Admin RPCs and selected sensitive RLS reads additionally require the matching Auth session record to remain present.</p>
+          <p className="admin-security-status__footnote">Keep at least one verified authenticator available. Global sign-out revokes refreshable sessions; already-issued access tokens may remain valid until they expire.</p>
         </>
       ) : null}
     </section>
