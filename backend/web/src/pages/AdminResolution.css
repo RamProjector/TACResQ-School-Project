@@ -1938,7 +1938,7 @@
 .admin-workspace .admin-panel .admin-toolbar {
   padding: 14px 18px;
 }
-.admin-workspace > .admin-panel > .admin-table-wrap { min-width: 0; }
+.admin-workspace .admin-panel .admin-table-wrap { min-width: 0; }
 .admin-workspace .admin-count {
   max-width: min(100%, 360px);
   overflow-wrap: anywhere;
@@ -2010,7 +2010,7 @@
   .admin-shell { --admin-page-gutter: 16px; --admin-page-gap: 16px; }
   .admin-workspace { padding: 22px var(--admin-page-gutter) 28px; }
   .admin-workspace > .admin-heading { align-items: flex-start; gap: 12px; }
-  .admin-workspace > .admin-panel > .admin-panel__heading { padding: 14px; }
+  .admin-workspace .admin-panel > .admin-panel__heading { padding: 14px; }
   .admin-workspace .admin-panel .admin-toolbar { padding: 12px 14px; }
   .admin-workspace .admin-settings-nav { margin-inline: 14px; }
   .admin-workspace .admin-health-grid { padding-inline: 14px; }
