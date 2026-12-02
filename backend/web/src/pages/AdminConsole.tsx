@@ -1265,7 +1265,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           <Brand inverse />
           <button
             ref={sidebarCollapseRef}
-            className="admin-desktop-sidebar-toggle admin-sidebar-toggle"
+            className="admin-sidebar-toggle"
             type="button"
             aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
             title={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
