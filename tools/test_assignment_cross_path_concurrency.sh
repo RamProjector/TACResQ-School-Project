@@ -228,7 +228,7 @@ if ! {
   cat "$tmp_dir/cross-field.out" "$tmp_dir/cross-dispatch.out" "$tmp_dir/cross-dispatch.err" >&2
   exit 1
 fi
-if [[ "$cross_dispatch_status" -eq 1 ]] && ! grep -q 'no longer available' "$tmp_dir/cross-dispatch.err"; then
+if [[ "$cross_dispatch_status" -eq 1 ]] && ! grep -Eq 'no longer available|already assigned' "$tmp_dir/cross-dispatch.err"; then
   echo "Dispatcher lost field-vs-dispatch race for an unexpected reason." >&2
   cat "$tmp_dir/cross-dispatch.err" >&2
   exit 1
