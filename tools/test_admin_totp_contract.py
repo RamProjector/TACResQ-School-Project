@@ -15,7 +15,8 @@ for marker in (
     'friendlyname: "tacresq administrator"',
     "auth.mfa.enroll(",
     "auth.mfa.listfactors()",
-    'factor.status === "verified"',
+    'candidate.status === "verified"',
+    'candidate.factor_type !== "totp"',
     "auth.mfa.challengeandverify({ factorid, code })",
     'method.method === "totp"',
     'data.currentlevel !== "aal2"',
@@ -77,7 +78,9 @@ assert "api_admin_list_audit_logs_page" in supabase_client
 assert "Technical references" in audit_page, "Internal identifiers must be available only in the separate technical-reference disclosure."
 assert "Actor profile ID" not in audit_page and "Target profile ID" not in audit_page, "The normal audit filters must not expose numeric profile-ID fields."
 assert "This interface is read-only." in audit_page
-assert "Authentication events depend on Supabase Auth Audit Logs Postgres storage" in audit_page
+assert "This page reads only the optional Supabase Auth Audit Logs Postgres mirror" in audit_page
+assert "this page does not query that external stream" in audit_page
+assert "The project's mirror setting is not verified here" in audit_page
 assert "Denied privileged RPC attempts are not yet durably represented in this feed." in audit_page
 assert "const lifecyclePageSize = 5;" in audit_page and "getAdminAccountLifecycleEvents(lifecyclePageSize, lifecyclePage * lifecyclePageSize)" in audit_page, "Audit history must load the separate trusted account lifecycle source with bounded pagination."
 assert "Account suspension and reactivation" in audit_page
@@ -141,8 +144,9 @@ assert "setConfirmGlobalSignOut(true)" in security_status
 assert "Confirm sign out everywhere" in security_status
 assert "Already-issued access tokens may remain valid until they expire." in security_status
 assert "admin-security-status__danger-action" in security_status
-assert 'factorsResult.data.all.filter((factor) => factor.factor_type === "totp")' in security_status
-assert 'factorsResult.data.all.filter((factor) => factor.factor_type === "totp")' in (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
+assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
+assert 'if (candidate.factor_type !== "totp") continue;' in security_status
+assert 'if (candidate.factor_type !== "totp") continue;' in (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
 assert "p_actor_user_id: actorUserId" not in analytics_validator
 
 for marker in (
@@ -424,4 +428,23 @@ assert "to authenticated" in investigation_migration.split(
     "grant execute on function public.api_admin_list_investigation_events(", 1
 )[1].split(";", 1)[0], "Investigation RPC must remain authenticated-callable through its MFA-checked body"
 
-print("Admin TOTP, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")
+webauthn_step_up = (ROOT / "supabase/migrations/20261129140000_admin_webauthn_step_up.sql").read_text().lower()
+for marker in (
+    "private.tacresq_require_recent_admin_webauthn_step_up",
+    "perform private.tacresq_require_admin_mfa()",
+    "auth.jwt() -> 'amr'",
+    "amr.value ->> 'method' = 'mfa/webauthn'",
+    "v_now - interval '5 minutes'",
+    "v_now + interval '30 seconds'",
+    "public.api_admin_set_user_role(",
+    "public.api_admin_set_account_status(",
+    "public.api_admin_revoke_device_binding(",
+    "api_admin_set_account_status_webauthn_internal",
+    "api_admin_revoke_device_binding_webauthn_internal",
+    "to authenticated",
+):
+    assert marker in webauthn_step_up, f"Missing WebAuthn step-up migration contract: {marker}"
+assert "mfa/webauthn" in webauthn_step_up and "totp" not in webauthn_step_up.split("create or replace function private.tacresq_require_recent_admin_webauthn_step_up", 1)[1].split("$function$;", 1)[0], "WebAuthn helper must delegate TOTP/AAL2 enforcement to the shared Admin MFA guard"
+assert "experimental: { passkey: true }" not in (ROOT / "backend/web/src/lib/supabase.ts").read_text(), "MFA WebAuthn must not depend on passwordless passkey opt-in"
+
+print("Admin TOTP + WebAuthn step-up, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")

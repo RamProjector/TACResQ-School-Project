@@ -4,8 +4,8 @@ export type TacruRole = "requester" | "responder" | "driver" | "dispatcher" | "a
 export type AdminManagedRole = Exclude<TacruRole, "admin">;
 export interface AdminUser { id: number; name: string; email: string; role: TacruRole; duty_status: DutyStatus | null; account_status: "active" | "suspended"; created_at: string; }
 export interface AdminAuditEvent { id: number; actor_user_id: number | null; actor_identity: string; target_user_id: number | null; action: "user_role_changed"; old_role: TacruRole; new_role: TacruRole; reason: string; created_at: string; }
-export type AdminInvestigationCategory = "all" | "administrative" | "authentication" | "incident" | "assignment";
-export type AdminInvestigationSource = "all" | "admin_audit_logs" | "supabase_auth_audit_logs" | "incident_status_logs" | "incident_claimability_logs" | "incident_request_edit_logs" | "incident_assignment_events" | "app_action_audit_logs";
+export type AdminInvestigationCategory = "all" | "administrative" | "authentication" | "operations" | "incident" | "assignment";
+export type AdminInvestigationSource = "all" | "admin_audit_logs" | "account_lifecycle_audit_logs" | "supabase_auth_audit_logs" | "incident_status_logs" | "incident_claimability_logs" | "incident_request_edit_logs" | "incident_assignment_events" | "app_action_audit_logs" | "device_security_events" | "api_operation_logs" | "fcm_delivery_attempts" | "incident_chat_upload_events";
 export interface AdminInvestigationEvent {
   event_id: string;
   source: string;
@@ -20,9 +20,129 @@ export interface AdminInvestigationEvent {
   summary: string;
   details: Record<string, unknown>;
 }
-export interface AdminInvestigationPage { events: AdminInvestigationEvent[]; total_count: number; }
+export interface AdminInvestigationPage { contract_version: "session_trace_v1"; events: AdminInvestigationEvent[]; total_count: number; }
 export interface AdminAccountLifecycleEvent { id: number; actor_profile_id: number; actor_identity: string; target_profile_id: number; target_name: string; action: "account_suspended" | "account_reactivated"; previous_status: "active" | "suspended"; new_status: "active" | "suspended"; reason: string; created_at: string; }
 export interface AdminAccountLifecyclePage { events: AdminAccountLifecycleEvent[]; total_count: number; }
+export type AdminRecoveryEvidenceType = "backup_created" | "checksum_verified" | "restore_drill_passed" | "restore_drill_failed" | "recovery_configuration_reviewed";
+export type AdminRecoveryEvidenceProvider = "supabase_database" | "supabase_storage" | "supabase_auth" | "render" | "fcm" | "other";
+export interface AdminRecoveryEvidence {
+  id: number;
+  evidence_type: AdminRecoveryEvidenceType;
+  provider: AdminRecoveryEvidenceProvider;
+  evidence_reference: string;
+  artifact_sha256: string | null;
+  observed_at: string;
+  note: string;
+  actor_profile_id: number | null;
+  auth_session_id: string | null;
+  actor_name: string;
+  created_at: string;
+}
+export interface AdminRecoveryEvidencePage {
+  events: AdminRecoveryEvidence[];
+  total_count: number;
+  observed_at: string;
+  evidence_semantics: "operator_attested_not_provider_verified";
+}
+export interface AdminAttachmentInventory {
+  observed_at: string;
+  bucket: {
+    exists: boolean;
+    is_public: boolean | null;
+    configured_max_bytes: number | null;
+    allowed_mime_types: string[] | null;
+    versioning_status: string | null;
+    has_lifecycle_configuration: boolean | null;
+  };
+  policy_checks: {
+    expected_insert_policy_matches: boolean;
+    expected_select_policy_matches: boolean;
+    unexpected_permissive_client_policy_count: number;
+    unexpected_bucket_count: number;
+    bucket_configuration_matches_contract: boolean;
+  };
+  objects: {
+    object_count: number;
+    referenced_object_count: number;
+    unreferenced_object_count: number;
+    pending_unfinalized_object_count: number;
+    unreserved_orphan_object_count: number;
+    unreserved_orphan_bytes: string;
+    path_owner_mismatch_count: number;
+    message_metadata_mismatch_count: number;
+    reservation_metadata_mismatch_count: number;
+    invalid_path_shape_count: number;
+    missing_or_invalid_size_count: number;
+    over_limit_size_count: number;
+    unsupported_mime_type_count: number;
+    oldest_object_created_at: string | null;
+    newest_object_created_at: string | null;
+    total_metadata_bytes: string;
+  };
+  messages: { messages_with_missing_object_count: number };
+  reservations: {
+    reservation_count: number;
+    active_reservation_count: number;
+    expired_unconsumed_reservation_count: number;
+    active_reservation_without_object_count: number;
+    expired_reservation_without_object_count: number;
+    consumed_reservation_without_message_count: number;
+    active_reserved_declared_bytes: string;
+  };
+  inventory_semantics: "live_metadata_aggregate_not_byte_integrity_verified";
+}
+export interface AdminAttachmentUploadEvent {
+  event_id: number;
+  actor_profile_id: number | null;
+  auth_session_id: string | null;
+  actor_name: string;
+  bucket_id: "incident-chat-attachments";
+  object_size_bytes: number | null;
+  mime_type: string | null;
+  created_at: string;
+}
+export interface AdminAttachmentUploadEventsPage {
+  events: AdminAttachmentUploadEvent[];
+  total_count: number;
+  observed_at: string;
+  telemetry_semantics: "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity";
+}
+export interface AdminAttachmentDeletionEvent {
+  event_id: number;
+  actor_profile_id: number | null;
+  auth_session_id: string | null;
+  actor_name: string;
+  bucket_id: "incident-chat-attachments";
+  object_size_bytes: number | null;
+  mime_type: string | null;
+  deleted_at: string;
+}
+export interface AdminAttachmentDeletionEventsPage {
+  events: AdminAttachmentDeletionEvent[];
+  total_count: number;
+  observed_at: string;
+  telemetry_semantics: "storage_object_delete_metadata_only_not_download_or_byte_integrity";
+}
+export interface AdminAttachmentDownloadEvent {
+  event_id: number;
+  actor_profile_id: number | null;
+  auth_session_id: string;
+  actor_name: string;
+  bucket_id: "incident-chat-attachments";
+  object_size_bytes: number;
+  mime_type: string;
+  content_sha256: string;
+  downloaded_at: string;
+}
+export interface AdminAttachmentDownloadEventsPage {
+  events: AdminAttachmentDownloadEvent[];
+  total_count: number;
+  observed_at: string;
+  telemetry_semantics: "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt";
+}
+export interface AdminAuthSession { session_id: string; created_at: string | null; updated_at: string | null; last_refreshed_at: string | null; aal: string | null; not_after: string | null; record_status: "record_present"; validity_assessment: "not_evaluated"; }
+export interface AdminAuthSessionCursor { created_at: string | null; session_id: string; }
+export interface AdminAuthSessionPage { items: AdminAuthSession[]; has_more: boolean; next_cursor: AdminAuthSessionCursor | null; source: "supabase_auth_sessions"; source_status: "available"; observed_at: string; status_semantics: string; }
 export interface AdminRoleChangeResult { id: number; name: string; email: string; old_role: AdminManagedRole; role: AdminManagedRole; duty_status: DutyStatus | null; }
 export type DutyStatus = "off_duty" | "available" | "en_route" | "on_scene" | "transporting";
 export type IncidentType = "medical" | "fire" | "vehicular" | "disaster" | "other";
@@ -78,6 +198,16 @@ type TacruDatabase = {
       api_admin_list_audit_logs: { Args: { p_limit: number }; Returns: AdminAuditEvent[] };
       api_admin_list_audit_logs_page: { Args: { p_limit: number; p_offset: number; p_query: string; p_action: string; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null }; Returns: { events: AdminAuditEvent[]; total_count: number } };
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
+      api_admin_record_recovery_evidence: { Args: { p_evidence_type: AdminRecoveryEvidenceType; p_provider: AdminRecoveryEvidenceProvider; p_evidence_reference: string; p_artifact_sha256: string | null; p_observed_at: string; p_note: string }; Returns: Record<string, unknown> };
+      api_admin_list_recovery_evidence: { Args: { p_limit: number; p_offset: number; p_provider: string }; Returns: AdminRecoveryEvidencePage };
+      api_admin_list_incident_chat_upload_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentUploadEventsPage };
+      api_admin_incident_chat_attachment_inventory: { Args: Record<string, never>; Returns: AdminAttachmentInventory };
+      api_admin_list_incident_chat_deletion_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentDeletionEventsPage };
+      api_admin_list_incident_chat_download_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentDownloadEventsPage };
+      api_admin_list_auth_sessions_page: { Args: { p_target_profile_id: number; p_limit: number; p_before_created_at: string | null; p_before_session_id: string | null }; Returns: AdminAuthSessionPage };
+      api_admin_list_device_security: { Args: { p_limit: number; p_offset: number; p_query: string; p_status: string }; Returns: Record<string, unknown> };
+      api_admin_revoke_device_binding: { Args: { p_device_id: string; p_reason: string }; Returns: Record<string, unknown> };
+      device_security_admin_list_events: { Args: { p_device_id: string | null; p_limit: number; p_offset: number }; Returns: Record<string, unknown> };
       api_admin_list_investigation_events: { Args: { p_limit: number; p_offset: number; p_query: string; p_category: AdminInvestigationCategory; p_source: AdminInvestigationSource; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null; p_incident_id: number | null }; Returns: AdminInvestigationPage };
       api_admin_analytics_summary: { Args: { p_from: string; p_to: string }; Returns: AdminAnalyticsSummary };
       api_dependency_health: { Args: Record<string, never>; Returns: string };
@@ -91,6 +221,38 @@ interface RuntimeSupabaseConfig {
   supabaseUrl?: string | null;
   supabasePublishableKey?: string | null;
 }
+
+function randomNonZeroHex(byteCount: number): string | null {
+  if (!globalThis.crypto?.getRandomValues) return null;
+  try {
+    const bytes = new Uint8Array(byteCount);
+    do {
+      globalThis.crypto.getRandomValues(bytes);
+    } while (bytes.every((value) => value === 0));
+    return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  } catch {
+    // Tracing is optional; an unavailable random source must not block an API call.
+    return null;
+  }
+}
+
+// A new trace and span are generated for each Supabase HTTP request. This is
+// caller-side observability context only; it is never used for authorization.
+function createTraceparent(): string | null {
+  const traceId = randomNonZeroHex(16);
+  const spanId = randomNonZeroHex(8);
+  return traceId && spanId ? `00-${traceId}-${spanId}-01` : null;
+}
+
+const traceAwareFetch: typeof fetch = (input, init) => {
+  const traceparent = createTraceparent();
+  if (!traceparent) return globalThis.fetch(input, init);
+
+  const headers = new Headers(input instanceof Request ? input.headers : undefined);
+  new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+  headers.set("traceparent", traceparent);
+  return globalThis.fetch(input, { ...init, headers });
+};
 
 let supabaseClient: SupabaseClient<TacruDatabase> | null = null;
 let supabaseHealthConfig: { url: string; publishableKey: string } | null = null;
@@ -119,6 +281,9 @@ export async function initializeSupabase(): Promise<boolean> {
       autoRefreshToken: true,
       detectSessionInUrl: true,
       persistSession: true,
+    },
+    global: {
+      fetch: traceAwareFetch,
     },
   });
   return true;
@@ -172,6 +337,9 @@ export async function assignIncident(incidentId: number, unitId: number): Promis
 
 function throwAdminError(error: { code?: string; message?: string } | null) {
   if (!error) return;
+  if (error.code === "42501" && error.message?.toLowerCase().includes("webauthn")) {
+    throw new Error("Verify a registered WebAuthn passkey in Admin Security, then retry this protected action within five minutes. Google Authenticator TOTP remains required.");
+  }
   if (error.code === "42501") throw new Error("Administrator access and a verified authenticator session are required.");
   if (error.code === "22023") throw new Error(error.message || "The requested administrative change is not valid.");
   if (error.code === "P0002") throw new Error("The selected account could not be found.");
@@ -237,6 +405,138 @@ export async function getAdminUsersPage(limit: number, offset: number, query: st
   }
   return page;
 }
+export async function getAdminAuthSessionsPage(
+  profileId: number,
+  limit = 10,
+  cursor: AdminAuthSessionCursor | null = null,
+): Promise<AdminAuthSessionPage> {
+  if (!Number.isSafeInteger(profileId) || profileId < 1) {
+    throw new Error("A valid account is required to retrieve session records.");
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+    throw new Error("The session page size is outside the allowed range.");
+  }
+  if (cursor !== null && (
+    !cursor || typeof cursor !== "object"
+    || typeof cursor.session_id !== "string"
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor.session_id)
+    || (cursor.created_at !== null
+      && (typeof cursor.created_at !== "string" || !Number.isFinite(Date.parse(cursor.created_at))))
+  )) {
+    throw new Error("The session page cursor is invalid. Refresh the session inventory and retry.");
+  }
+
+  const { data, error } = await getSupabase().rpc("api_admin_list_auth_sessions_page", {
+    p_target_profile_id: profileId,
+    p_limit: limit,
+    p_before_created_at: cursor?.created_at ?? null,
+    p_before_session_id: cursor?.session_id ?? null,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("The Admin session inventory RPC is not visible in this database's API schema cache. Confirm migration 20261127020000 is applied, refresh the schema cache, and reload the Admin portal.");
+  }
+  throwAdminError(error);
+
+  if (!data || typeof data !== "object") {
+    throw new Error("The Admin service returned an invalid session page.");
+  }
+  const page = data as unknown as AdminAuthSessionPage;
+  if (
+    !Array.isArray(page.items)
+    || page.items.length > limit
+    || typeof page.has_more !== "boolean"
+    || page.source !== "supabase_auth_sessions"
+    || page.source_status !== "available"
+    || typeof page.observed_at !== "string"
+    || !Number.isFinite(Date.parse(page.observed_at))
+    || typeof page.status_semantics !== "string"
+    || (page.next_cursor !== null && (
+      !page.next_cursor
+      || typeof page.next_cursor.session_id !== "string"
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(page.next_cursor.session_id)
+      || (page.next_cursor.created_at !== null && (
+        typeof page.next_cursor.created_at !== "string"
+        || !Number.isFinite(Date.parse(page.next_cursor.created_at))
+      ))
+    ))
+    || (page.has_more && page.next_cursor === null)
+    || (!page.has_more && page.next_cursor !== null)
+  ) {
+    throw new Error("The Admin service returned an invalid session page.");
+  }
+
+  const seen = new Set<string>();
+  let previous: AdminAuthSessionPage["items"][number] | null = null;
+  for (const item of page.items) {
+    if (
+      !item || typeof item !== "object"
+      || typeof item.session_id !== "string"
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.session_id)
+      || !["record_present"].includes(item.record_status)
+      || item.validity_assessment !== "not_evaluated"
+      || (item.aal !== null && !["aal1", "aal2"].includes(item.aal))
+      || [item.created_at, item.updated_at, item.last_refreshed_at, item.not_after].some(
+        (value) => value !== null && (typeof value !== "string" || !Number.isFinite(Date.parse(value))),
+      )
+      || seen.has(item.session_id)
+    ) {
+      throw new Error("The Admin service returned an invalid session record.");
+    }
+    seen.add(item.session_id);
+    if (previous) {
+      const previousCreated = previous.created_at === null ? null : Date.parse(previous.created_at);
+      const currentCreated = item.created_at === null ? null : Date.parse(item.created_at);
+      const previousId = previous.session_id.toLowerCase();
+      const currentId = item.session_id.toLowerCase();
+      if (
+        (previousCreated === null && currentCreated !== null)
+        || (previousCreated !== null && currentCreated !== null && (
+          currentCreated > previousCreated
+          || (currentCreated === previousCreated && currentId >= previousId)
+        ))
+        || (previousCreated === null && currentCreated === null && currentId >= previousId)
+      ) {
+        throw new Error("The Admin service returned sessions outside the declared newest-first order.");
+      }
+    }
+    previous = item;
+  }
+
+  if (page.has_more && page.items.length !== limit) {
+    throw new Error("The Admin service returned an incomplete session cursor.");
+  }
+  if (page.has_more) {
+    const last = page.items[page.items.length - 1];
+    if (last?.session_id !== page.next_cursor?.session_id
+      || last?.created_at !== page.next_cursor?.created_at) {
+      throw new Error("The Admin service returned a mismatched session cursor.");
+    }
+
+    // A cursor must move strictly forward through the declared newest-first
+    // ordering. This prevents a faulty/stale RPC response from creating an
+    // endless Next-page loop that repeatedly returns the same page.
+    if (cursor !== null) {
+      const incomingCreated = cursor.created_at === null ? null : Date.parse(cursor.created_at);
+      const outgoingCreated = page.next_cursor?.created_at === null
+        ? null
+        : Date.parse(page.next_cursor?.created_at ?? "");
+      const incomingId = cursor.session_id.toLowerCase();
+      const outgoingId = page.next_cursor?.session_id.toLowerCase() ?? "";
+      const advances = incomingCreated === null
+        ? outgoingCreated === null && outgoingId < incomingId
+        : outgoingCreated === null
+          || (outgoingCreated !== null && (
+            outgoingCreated < incomingCreated
+            || (outgoingCreated === incomingCreated && outgoingId < incomingId)
+          ));
+      if (!advances) {
+        throw new Error("The Admin service returned a session cursor that did not advance. Refresh the session inventory before continuing.");
+      }
+    }
+  }
+  return page;
+}
+
 export async function setAdminUserRole(userId: number, role: AdminManagedRole, reason: string): Promise<AdminRoleChangeResult> {
   const { data, error } = await getSupabase().rpc("api_admin_set_user_role", { p_user_id: userId, p_role: role, p_reason: reason });
   if (error) {
@@ -322,6 +622,344 @@ export async function getAdminAnalyticsSummary(from: string, to: string): Promis
   return summary;
 }
 
+export async function getAdminAttachmentInventory(): Promise<AdminAttachmentInventory> {
+  const { data, error } = await getSupabase().rpc("api_admin_incident_chat_attachment_inventory");
+  if (error?.code === "PGRST202") {
+    throw new Error("Live attachment inventory is unavailable until migration 20261130230000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.inventory_semantics !== "live_metadata_aggregate_not_byte_integrity_verified"
+    || !isDeviceSecurityTimestamp(data.observed_at)
+    || !isRecord(data.bucket) || typeof data.bucket.exists !== "boolean"
+    || (data.bucket.is_public !== null && typeof data.bucket.is_public !== "boolean")
+    || (data.bucket.configured_max_bytes !== null
+      && (!Number.isSafeInteger(data.bucket.configured_max_bytes) || (data.bucket.configured_max_bytes as number) < 1))
+    || (data.bucket.allowed_mime_types !== null
+      && (!Array.isArray(data.bucket.allowed_mime_types)
+        || !data.bucket.allowed_mime_types.every((item) => typeof item === "string")))
+    || (data.bucket.versioning_status !== null && typeof data.bucket.versioning_status !== "string")
+    || (data.bucket.has_lifecycle_configuration !== null && typeof data.bucket.has_lifecycle_configuration !== "boolean")
+    || !isRecord(data.policy_checks)
+    || typeof data.policy_checks.expected_insert_policy_matches !== "boolean"
+    || typeof data.policy_checks.expected_select_policy_matches !== "boolean"
+    || !Number.isSafeInteger(data.policy_checks.unexpected_permissive_client_policy_count)
+    || (data.policy_checks.unexpected_permissive_client_policy_count as number) < 0
+    || !Number.isSafeInteger(data.policy_checks.unexpected_bucket_count)
+    || (data.policy_checks.unexpected_bucket_count as number) < 0
+    || typeof data.policy_checks.bucket_configuration_matches_contract !== "boolean"
+    || !isRecord(data.objects) || !isRecord(data.messages) || !isRecord(data.reservations)) {
+    throw new Error("The live attachment inventory returned an invalid response.");
+  }
+  const objects = data.objects as Record<string, unknown>;
+  const messages = data.messages as Record<string, unknown>;
+  const reservations = data.reservations as Record<string, unknown>;
+  const countFields = [
+    "object_count", "referenced_object_count", "unreferenced_object_count",
+    "pending_unfinalized_object_count", "unreserved_orphan_object_count",
+    "path_owner_mismatch_count", "message_metadata_mismatch_count",
+    "reservation_metadata_mismatch_count", "invalid_path_shape_count",
+    "missing_or_invalid_size_count", "over_limit_size_count", "unsupported_mime_type_count",
+  ];
+  const reservationCountFields = [
+    "reservation_count", "active_reservation_count", "expired_unconsumed_reservation_count",
+    "active_reservation_without_object_count", "expired_reservation_without_object_count",
+    "consumed_reservation_without_message_count",
+  ];
+  if (!countFields.every((field) => Number.isSafeInteger(objects[field]) && (objects[field] as number) >= 0)
+    || !reservationCountFields.every((field) => Number.isSafeInteger(reservations[field]) && (reservations[field] as number) >= 0)
+    || !Number.isSafeInteger(data.messages.messages_with_missing_object_count)
+    || (data.messages.messages_with_missing_object_count as number) < 0
+    || !["unreserved_orphan_bytes", "total_metadata_bytes"].every((field) => typeof objects[field] === "string" && /^\d+$/.test(objects[field] as string))
+    || typeof data.reservations.active_reserved_declared_bytes !== "string"
+    || !/^\d+$/.test(data.reservations.active_reserved_declared_bytes)
+    || (data.objects.oldest_object_created_at !== null && !isDeviceSecurityTimestamp(data.objects.oldest_object_created_at))
+    || (data.objects.newest_object_created_at !== null && !isDeviceSecurityTimestamp(data.objects.newest_object_created_at))) {
+    throw new Error("The live attachment inventory returned invalid aggregate values.");
+  }
+  if (data.bucket.exists === false && (data.objects.object_count as number) !== 0) {
+    throw new Error("The live attachment inventory reports objects for a missing bucket.");
+  }
+  return data as unknown as AdminAttachmentInventory;
+}
+
+export async function getAdminIncidentChatUploadEventsPage(
+  limit: number,
+  offset: number,
+): Promise<AdminAttachmentUploadEventsPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+    throw new Error("The attachment upload event page is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_incident_chat_upload_events", {
+    p_limit: limit, p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Trusted upload telemetry is unavailable until migration 20261130235000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.telemetry_semantics !== "successful_storage_object_insert_metadata_only_not_download_or_byte_integrity"
+    || !Array.isArray(data.events)
+    || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
+    || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))
+    || !isDeviceSecurityTimestamp(data.observed_at)) {
+    throw new Error("The trusted upload telemetry service returned an invalid page.");
+  }
+  const events: AdminAttachmentUploadEvent[] = [];
+  const ids = new Set<number>();
+  let previous: AdminAttachmentUploadEvent | null = null;
+  for (const raw of data.events) {
+    if (!isRecord(raw)
+      || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
+      || (raw.actor_profile_id !== null
+        && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
+      || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
+      || typeof raw.actor_name !== "string" || raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200
+      || raw.bucket_id !== "incident-chat-attachments"
+      || (raw.object_size_bytes !== null
+        && (!Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0))
+      || (raw.mime_type !== null
+        && (typeof raw.mime_type !== "string" || raw.mime_type.length > 127
+          || !/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/.test(raw.mime_type)))
+      || !isDeviceSecurityTimestamp(raw.created_at)
+      || ids.has(raw.event_id as number)) {
+      throw new Error("The trusted upload telemetry service returned an invalid event.");
+    }
+    const event = raw as unknown as AdminAttachmentUploadEvent;
+    if (previous) {
+      const priorTime = Date.parse(previous.created_at);
+      const currentTime = Date.parse(event.created_at);
+      if (currentTime > priorTime || (currentTime === priorTime && event.event_id >= previous.event_id)) {
+        throw new Error("The trusted upload telemetry page is not in newest-first order.");
+      }
+    }
+    ids.add(event.event_id);
+    events.push(event);
+    previous = event;
+  }
+  return data as unknown as AdminAttachmentUploadEventsPage;
+}
+
+export async function getAdminIncidentChatDeletionEventsPage(
+  limit: number,
+  offset: number,
+): Promise<AdminAttachmentDeletionEventsPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+    throw new Error("The attachment deletion event page is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_incident_chat_deletion_events", {
+    p_limit: limit, p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Trusted deletion telemetry is unavailable until migration 20261201010000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.telemetry_semantics !== "storage_object_delete_metadata_only_not_download_or_byte_integrity"
+    || !Array.isArray(data.events)
+    || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
+    || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))
+    || !isDeviceSecurityTimestamp(data.observed_at)) {
+    throw new Error("The trusted deletion telemetry service returned an invalid page.");
+  }
+  const events: AdminAttachmentDeletionEvent[] = [];
+  const ids = new Set<number>();
+  let previous: AdminAttachmentDeletionEvent | null = null;
+  for (const raw of data.events) {
+    if (!isRecord(raw)
+      || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
+      || (raw.actor_profile_id !== null
+        && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
+      || (raw.auth_session_id !== null && (typeof raw.auth_session_id !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)))
+      || typeof raw.actor_name !== "string" || raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200
+      || raw.bucket_id !== "incident-chat-attachments"
+      || (raw.object_size_bytes !== null
+        && (!Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0))
+      || (raw.mime_type !== null
+        && (typeof raw.mime_type !== "string" || raw.mime_type.length > 127
+          || !/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/.test(raw.mime_type)))
+      || !isDeviceSecurityTimestamp(raw.deleted_at)
+      || ids.has(raw.event_id as number)) {
+      throw new Error("The trusted deletion telemetry service returned an invalid event.");
+    }
+    const event = raw as unknown as AdminAttachmentDeletionEvent;
+    if (previous) {
+      const priorTime = Date.parse(previous.deleted_at);
+      const currentTime = Date.parse(event.deleted_at);
+      if (currentTime > priorTime || (currentTime === priorTime && event.event_id >= previous.event_id)) {
+        throw new Error("The trusted deletion telemetry page is not in newest-first order.");
+      }
+    }
+    ids.add(event.event_id);
+    events.push(event);
+    previous = event;
+  }
+  return data as unknown as AdminAttachmentDeletionEventsPage;
+}
+
+export async function getAdminIncidentChatDownloadEventsPage(
+  limit: number,
+  offset: number,
+): Promise<AdminAttachmentDownloadEventsPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+    throw new Error("The attachment download event page is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_incident_chat_download_events", {
+    p_limit: limit, p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Trusted download telemetry is unavailable until migration 20261201070000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!isRecord(data) || data.telemetry_semantics !== "verified_storage_response_prepared_and_sha256_computed_not_proof_client_receipt"
+    || !Array.isArray(data.events)
+    || !Number.isSafeInteger(data.total_count) || (data.total_count as number) < 0
+    || data.events.length > limit || (data.total_count as number) < offset + data.events.length
+    || data.events.length !== Math.min(limit, Math.max(0, (data.total_count as number) - offset))
+    || !isDeviceSecurityTimestamp(data.observed_at)) {
+    throw new Error("The trusted download telemetry service returned an invalid page.");
+  }
+  const events: AdminAttachmentDownloadEvent[] = [];
+  const ids = new Set<number>();
+  let previous: AdminAttachmentDownloadEvent | null = null;
+  for (const raw of data.events) {
+    if (!isRecord(raw)
+      || !Number.isSafeInteger(raw.event_id) || (raw.event_id as number) < 1
+      || (raw.actor_profile_id !== null
+        && (!Number.isSafeInteger(raw.actor_profile_id) || (raw.actor_profile_id as number) < 1))
+      || typeof raw.auth_session_id !== "string"
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.auth_session_id)
+      || typeof raw.actor_name !== "string" || raw.actor_name.trim() !== raw.actor_name || raw.actor_name.length < 1 || raw.actor_name.length > 200
+      || raw.bucket_id !== "incident-chat-attachments"
+      || !Number.isSafeInteger(raw.object_size_bytes) || (raw.object_size_bytes as number) < 0 || (raw.object_size_bytes as number) > 5 * 1024 * 1024
+      || typeof raw.mime_type !== "string" || !["image/jpeg", "image/png", "image/webp"].includes(raw.mime_type)
+      || typeof raw.content_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(raw.content_sha256)
+      || !isDeviceSecurityTimestamp(raw.downloaded_at)
+      || ids.has(raw.event_id as number)) {
+      throw new Error("The trusted download telemetry service returned an invalid event.");
+    }
+    const event = raw as unknown as AdminAttachmentDownloadEvent;
+    if (previous) {
+      const priorTime = Date.parse(previous.downloaded_at);
+      const currentTime = Date.parse(event.downloaded_at);
+      if (currentTime > priorTime || (currentTime === priorTime && event.event_id >= previous.event_id)) {
+        throw new Error("The trusted download telemetry page is not in newest-first order.");
+      }
+    }
+    ids.add(event.event_id);
+    events.push(event);
+    previous = event;
+  }
+  return data as unknown as AdminAttachmentDownloadEventsPage;
+}
+
+export async function getAdminRecoveryEvidencePage(
+  limit: number,
+  offset: number,
+  provider: AdminRecoveryEvidenceProvider | "all",
+): Promise<AdminRecoveryEvidencePage> {
+  const { data, error } = await getSupabase().rpc("api_admin_list_recovery_evidence", {
+    p_limit: limit, p_offset: offset, p_provider: provider,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("The recovery evidence register is not available in this database. Apply migration 20261130170000 and refresh the API schema cache.");
+  }
+  throwAdminError(error);
+  if (!data || typeof data !== "object") throw new Error("The recovery evidence service returned an invalid page.");
+  const page = data as unknown as AdminRecoveryEvidencePage;
+  if (page.evidence_semantics !== "operator_attested_not_provider_verified"
+    || !Array.isArray(page.events)
+    || !Number.isSafeInteger(page.total_count) || page.total_count < 0
+    || page.events.length > limit || page.total_count < offset + page.events.length
+    || typeof page.observed_at !== "string" || !Number.isFinite(Date.parse(page.observed_at))) {
+    throw new Error("The recovery evidence service returned an invalid page.");
+  }
+  const eventIds = new Set<number>();
+  let previousEvent: AdminRecoveryEvidence | null = null;
+  for (const event of page.events) {
+    if (!event || !Number.isSafeInteger(event.id) || event.id < 1 || eventIds.has(event.id)
+      || !["backup_created", "checksum_verified", "restore_drill_passed", "restore_drill_failed", "recovery_configuration_reviewed"].includes(event.evidence_type)
+      || !["supabase_database", "supabase_storage", "supabase_auth", "render", "fcm", "other"].includes(event.provider)
+      || typeof event.evidence_reference !== "string" || event.evidence_reference.trim() !== event.evidence_reference
+      || event.evidence_reference.length < 1 || event.evidence_reference.length > 240
+      || /[\u0000-\u001f\u007f]/.test(event.evidence_reference) || /https?:\/\//i.test(event.evidence_reference)
+      || (event.artifact_sha256 !== null && (typeof event.artifact_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(event.artifact_sha256)))
+      || (event.evidence_type === "checksum_verified" && event.artifact_sha256 === null)
+      || typeof event.observed_at !== "string" || !Number.isFinite(Date.parse(event.observed_at))
+      || Date.parse(event.observed_at) > Date.parse(page.observed_at) + 5 * 60_000
+      || typeof event.note !== "string" || event.note.length > 500 || /[\u0000-\u001f\u007f]/.test(event.note) || /https?:\/\//i.test(event.note)
+      || (event.actor_profile_id !== null && (!Number.isSafeInteger(event.actor_profile_id) || event.actor_profile_id < 1))
+      || typeof event.actor_name !== "string" || event.actor_name.trim() !== event.actor_name
+      || event.actor_name.length < 1 || event.actor_name.length > 255
+      || /[\u0000-\u001f\u007f]/.test(event.actor_name)
+      || typeof event.created_at !== "string" || !Number.isFinite(Date.parse(event.created_at))
+      || Date.parse(event.observed_at) < Date.parse("2000-01-01T00:00:00Z")
+      || Date.parse(event.created_at) > Date.parse(page.observed_at) + 5 * 60_000) {
+      throw new Error("The recovery evidence service returned an invalid event.");
+    }
+    const observedTime = Date.parse(event.observed_at);
+    const createdTime = Date.parse(event.created_at);
+    if (previousEvent) {
+      const previousCreatedTime = Date.parse(previousEvent.created_at);
+      // The RPC promises newest-first ordering with ID as a deterministic
+      // tie-breaker. Reject reordered/duplicated pages rather than silently
+      // presenting a misleading evidence timeline.
+      if (createdTime > previousCreatedTime
+        || (createdTime === previousCreatedTime && event.id >= previousEvent.id)) {
+        throw new Error("The recovery evidence service returned an incorrectly ordered history page.");
+      }
+    }
+    if (event.note.trim() !== event.note || event.actor_name.trim() !== event.actor_name
+      || observedTime < Date.parse("2000-01-01T00:00:00Z")
+      || createdTime < Date.parse("2000-01-01T00:00:00Z")) {
+      throw new Error("The recovery evidence service returned an invalid event.");
+    }
+    eventIds.add(event.id);
+    previousEvent = event;
+  }
+  return page;
+}
+
+export async function recordAdminRecoveryEvidence(input: {
+  evidenceType: AdminRecoveryEvidenceType;
+  provider: AdminRecoveryEvidenceProvider;
+  reference: string;
+  sha256: string | null;
+  observedAt: string;
+  note: string;
+}): Promise<void> {
+  const { data, error } = await getSupabase().rpc("api_admin_record_recovery_evidence", {
+    p_evidence_type: input.evidenceType,
+    p_provider: input.provider,
+    p_evidence_reference: input.reference.trim(),
+    p_artifact_sha256: input.sha256,
+    p_observed_at: input.observedAt,
+    p_note: input.note.trim(),
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("The recovery evidence register is not available in this database. Apply migration 20261130170000 and refresh the API schema cache.");
+  }
+  throwAdminError(error);
+  const result = data as Record<string, unknown> | null;
+  if (!result || !Number.isSafeInteger(result.id) || Number(result.id) < 1
+    || result.evidence_type !== input.evidenceType
+    || result.provider !== input.provider
+    || result.evidence_reference !== input.reference.trim()
+    || result.artifact_sha256 !== input.sha256
+    || result.note !== input.note.trim()
+    || typeof result.observed_at !== "string" || !Number.isFinite(Date.parse(result.observed_at))
+    || Date.parse(result.observed_at) !== Date.parse(input.observedAt)
+    || typeof result.created_at !== "string" || !Number.isFinite(Date.parse(result.created_at))
+    || typeof result.actor_profile_id !== "number" || !Number.isSafeInteger(result.actor_profile_id)
+    || result.actor_profile_id < 1) {
+    throw new Error("The recovery evidence service did not return a valid saved-record confirmation. Refresh the evidence history before retrying.");
+  }
+}
+
 export async function getAdminInvestigationEventsPage(
   limit: number,
   offset: number,
@@ -346,11 +984,17 @@ export async function getAdminInvestigationEventsPage(
     p_target_user_id: targetUserId,
     p_incident_id: incidentId,
   });
+  if (error?.code === "PGRST202") {
+    throw new Error("The Admin investigation reader is not visible in this database's API schema cache. Confirm migration 20261127080000 is applied, refresh the schema cache, and reload the Admin portal.");
+  }
   throwAdminError(error);
   if (!data || typeof data !== "object") {
     throw new Error("The investigation service returned an invalid page.");
   }
   const page = data as unknown as AdminInvestigationPage;
+  if (page.contract_version !== "session_trace_v1") {
+    throw new Error("This database's Admin investigation feed does not include the reviewed session and trace correlation contract. Apply migration 20261127080000 and refresh the Admin portal before relying on cross-source searches.");
+  }
   if (
     !Array.isArray(page.events)
     || !Number.isSafeInteger(page.total_count)
@@ -360,7 +1004,7 @@ export async function getAdminInvestigationEventsPage(
   ) {
     throw new Error("The investigation service returned an invalid page.");
   }
-  const categories = new Set(["administrative", "authentication", "incident", "assignment"]);
+  const categories = new Set(["administrative", "authentication", "operations", "incident", "assignment"]);
   const eventIds = new Set<string>();
   for (const event of page.events) {
     if (
@@ -556,4 +1200,249 @@ export async function getAdminDependencyHealth(): Promise<AdminDependencyHealth>
     supabase_auth: auth,
     supabase_database: database,
   };
+}
+
+
+export interface AdminDeviceSecurityRecord {
+  device_id: string;
+  profile_id: number;
+  account_name: string;
+  account_email: string;
+  account_role: string;
+  device_name: string;
+  platform: string;
+  device_model: string | null;
+  app_version: string | null;
+  key_algorithm: string;
+  trust_status: "pending" | "active" | "restricted" | "revoked";
+  registered_at: string;
+  last_seen_at: string | null;
+  last_verified_at: string | null;
+  revoked_at: string | null;
+  revoked_reason: string | null;
+  associated_session_records: number;
+  last_security_event_at: string | null;
+}
+export interface AdminDeviceSecurityPage {
+  devices: AdminDeviceSecurityRecord[];
+  total_count: number;
+  observed_at: string;
+  source: "device_registry";
+  session_semantics: string;
+}
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isDeviceSecurityUuid(value: unknown): value is string {
+  return typeof value === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+function isDeviceSecurityTimestamp(value: unknown): value is string {
+  return typeof value === "string"
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+    && Number.isFinite(Date.parse(value));
+}
+
+function isNullableBoundedText(value: unknown, maxLength: number): value is string | null {
+  return value === null || (typeof value === "string" && value.length <= maxLength);
+}
+
+function isAdminDeviceSecurityRecord(value: unknown): value is AdminDeviceSecurityRecord {
+  if (!isRecord(value)) return false;
+  return isDeviceSecurityUuid(value.device_id)
+    && Number.isSafeInteger(value.profile_id) && (value.profile_id as number) > 0
+    && typeof value.account_name === "string" && value.account_name.length > 0 && value.account_name.length <= 255
+    && typeof value.account_email === "string" && value.account_email.length > 0 && value.account_email.length <= 320
+    && typeof value.account_role === "string" && value.account_role.length > 0 && value.account_role.length <= 32
+    && typeof value.device_name === "string" && value.device_name.length > 0 && value.device_name.length <= 120
+    && typeof value.platform === "string" && value.platform.length > 0 && value.platform.length <= 32
+    && isNullableBoundedText(value.device_model, 120)
+    && isNullableBoundedText(value.app_version, 80)
+    && typeof value.key_algorithm === "string" && value.key_algorithm.length > 0 && value.key_algorithm.length <= 32
+    && ["pending", "active", "restricted", "revoked"].includes(String(value.trust_status))
+    && isDeviceSecurityTimestamp(value.registered_at)
+    && (value.last_seen_at === null || isDeviceSecurityTimestamp(value.last_seen_at))
+    && (value.last_verified_at === null || isDeviceSecurityTimestamp(value.last_verified_at))
+    && (value.revoked_at === null || isDeviceSecurityTimestamp(value.revoked_at))
+    && isNullableBoundedText(value.revoked_reason, 500)
+    && Number.isSafeInteger(value.associated_session_records)
+    && (value.associated_session_records as number) >= 0
+    && (value.last_security_event_at === null || isDeviceSecurityTimestamp(value.last_security_event_at));
+}
+
+function isAdminDeviceSecurityEvent(value: unknown): value is AdminDeviceSecurityEvent {
+  if (!isRecord(value)) return false;
+  return Number.isSafeInteger(value.event_id) && (value.event_id as number) > 0
+    && (value.device_id === null || isDeviceSecurityUuid(value.device_id))
+    && (value.profile_id === null || (Number.isSafeInteger(value.profile_id) && (value.profile_id as number) > 0))
+    && isNullableBoundedText(value.account_name, 255)
+    && isNullableBoundedText(value.account_email, 320)
+    && typeof value.event_type === "string" && value.event_type.length > 0 && value.event_type.length <= 80
+    && ["info", "warning", "high", "critical"].includes(String(value.severity))
+    && isDeviceSecurityTimestamp(value.occurred_at)
+    && isNullableBoundedText(value.reason, 500)
+    && typeof value.source === "string" && value.source.length > 0 && value.source.length <= 80
+    && typeof value.auth_sessions_terminated === "boolean"
+    && (value.trace_id === null || (typeof value.trace_id === "string" && /^[0-9a-f]{32}$/.test(value.trace_id)))
+    && (value.auth_session_id === null || (typeof value.auth_session_id === "string"
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.auth_session_id)));
+}
+
+export async function getAdminDeviceSecurityPage(
+  limit = 25,
+  offset = 0,
+  query = "",
+  status: "all" | "active" | "restricted" | "revoked" | "pending" = "all",
+): Promise<AdminDeviceSecurityPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50
+      || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000
+      || typeof query !== "string" || query.length > 120
+      || !["all", "active", "restricted", "revoked", "pending"].includes(status)) {
+    throw new Error("The device inventory filters are outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_device_security", {
+    p_limit: limit, p_offset: offset, p_query: query.trim(), p_status: status,
+  });
+  throwAdminError(error);
+  if (!isRecord(data)) throw new Error("The device inventory returned an invalid response.");
+  const value = data;
+  if (!Array.isArray(value.devices) || !Number.isSafeInteger(value.total_count)
+      || (value.total_count as number) < 0 || value.devices.length > limit
+      || (value.total_count as number) < offset + value.devices.length
+      || !isDeviceSecurityTimestamp(value.observed_at) || value.source !== "device_registry"
+      || typeof value.session_semantics !== "string" || value.session_semantics.length > 1000
+      || !value.devices.every(isAdminDeviceSecurityRecord)) {
+    throw new Error("The device inventory response did not match its contract.");
+  }
+  const deviceIds = new Set<string>();
+  const observedAt = Date.parse(value.observed_at as string);
+  let previousDevice: AdminDeviceSecurityRecord | null = null;
+  for (const device of value.devices as AdminDeviceSecurityRecord[]) {
+    if (deviceIds.has(device.device_id)) {
+      throw new Error("The device inventory returned duplicate device identifiers.");
+    }
+    if (Date.parse(device.registered_at) > observedAt) {
+      throw new Error("The device inventory contains a registration later than its observation time.");
+    }
+    if (previousDevice) {
+      const previousTime = Date.parse(previousDevice.registered_at);
+      const currentTime = Date.parse(device.registered_at);
+      const previousId = previousDevice.device_id.toLowerCase();
+      const currentId = device.device_id.toLowerCase();
+      // The SQL inventory orders registration timestamps descending,
+      // then device UUIDs ascending (ORDER BY registered_at DESC, id).
+      if (currentTime > previousTime || (currentTime === previousTime && currentId <= previousId)) {
+        throw new Error("The device inventory page is not in its declared chronological order.");
+      }
+    }
+    deviceIds.add(device.device_id);
+    previousDevice = device;
+  }
+  return value as unknown as AdminDeviceSecurityPage;
+}
+export interface AdminDeviceRevocationResult {
+  already_revoked: boolean;
+  revoked_session_bindings: number;
+}
+
+export async function revokeAdminDeviceBinding(
+  deviceId: string,
+  reason: string,
+): Promise<AdminDeviceRevocationResult> {
+  if (!isDeviceSecurityUuid(deviceId) || typeof reason !== "string"
+      || reason.trim().length < 10 || reason.trim().length > 500) {
+    throw new Error("A valid device and a reason between 10 and 500 characters are required.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_revoke_device_binding", {
+    p_device_id: deviceId, p_reason: reason.trim(),
+  });
+  throwAdminError(error);
+  if (!isRecord(data) || data.device_id !== deviceId || data.trust_status !== "revoked"
+      || data.auth_sessions_terminated !== false
+      || typeof data.already_revoked !== "boolean"
+      || !Number.isSafeInteger(data.revoked_session_bindings)
+      || (data.revoked_session_bindings as number) < 0
+      || (data.already_revoked === true
+        && (data.revoked_session_bindings !== 0 || data.revoked_at !== undefined))
+      || (data.already_revoked === false
+        && !isDeviceSecurityTimestamp(data.revoked_at))) {
+    throw new Error("The device revocation response could not be verified.");
+  }
+  return {
+    already_revoked: data.already_revoked,
+    revoked_session_bindings: data.revoked_session_bindings as number,
+  };
+}
+
+
+export interface AdminDeviceSecurityEvent {
+  event_id: number;
+  device_id: string | null;
+  profile_id: number | null;
+  account_name: string | null;
+  account_email: string | null;
+  event_type: string;
+  severity: "info" | "warning" | "high" | "critical";
+  occurred_at: string;
+  reason: string | null;
+  source: string;
+  auth_sessions_terminated: boolean;
+  trace_id: string | null;
+  auth_session_id: string | null;
+}
+export interface AdminDeviceSecurityEventPage {
+  events: AdminDeviceSecurityEvent[];
+  total_count: number;
+  observed_at: string;
+}
+export async function getAdminDeviceSecurityEvents(
+  deviceId: string | null = null,
+  limit = 50,
+  offset = 0,
+): Promise<AdminDeviceSecurityEventPage> {
+  if ((deviceId !== null && !isDeviceSecurityUuid(deviceId))
+      || !Number.isSafeInteger(limit) || limit < 1 || limit > 100
+      || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000) {
+    throw new Error("The device event-history filters are outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("device_security_admin_list_events", {
+    p_device_id: deviceId, p_limit: limit, p_offset: offset,
+  });
+  throwAdminError(error);
+  if (!isRecord(data)) throw new Error("Device event history returned an invalid response.");
+  const value = data;
+  if (!Array.isArray(value.events) || !Number.isSafeInteger(value.total_count)
+      || (value.total_count as number) < 0 || value.events.length > limit
+      || (value.total_count as number) < offset + value.events.length
+      || !isDeviceSecurityTimestamp(value.observed_at)
+      || !value.events.every(isAdminDeviceSecurityEvent)) {
+    throw new Error("Device event history did not match its response contract.");
+  }
+  const eventIds = new Set<number>();
+  const observedAt = Date.parse(value.observed_at as string);
+  let previousEvent: AdminDeviceSecurityEvent | null = null;
+  for (const event of value.events as AdminDeviceSecurityEvent[]) {
+    if (eventIds.has(event.event_id)) {
+      throw new Error("Device event history returned duplicate event identifiers.");
+    }
+    if (deviceId !== null && event.device_id !== deviceId) {
+      throw new Error("Device event history returned an event outside the requested device.");
+    }
+    const occurredAt = Date.parse(event.occurred_at);
+    if (occurredAt > observedAt) {
+      throw new Error("Device event history contains an event later than its observation time.");
+    }
+    if (previousEvent) {
+      const previousTime = Date.parse(previousEvent.occurred_at);
+      if (occurredAt > previousTime
+          || (occurredAt === previousTime && event.event_id >= previousEvent.event_id)) {
+        throw new Error("Device event history is not in its declared newest-first order.");
+      }
+    }
+    eventIds.add(event.event_id);
+    previousEvent = event;
+  }
+  return value as unknown as AdminDeviceSecurityEventPage;
 }

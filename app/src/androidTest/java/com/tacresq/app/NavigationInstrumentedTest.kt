@@ -23,6 +23,12 @@ import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
 import com.tacresq.app.data.model.IncidentType
 import com.tacresq.app.data.model.UserNotification
+import com.tacresq.app.data.local.SessionStore
+import com.tacresq.app.data.remote.FakeTacApi
+import com.tacresq.app.data.repo.TacRepository
+import com.tacresq.app.data.repo.TokenHolder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import com.tacresq.app.data.repo.NotificationRepository
 import com.tacresq.app.ui.RoleSectionScreen
 import com.tacresq.app.ui.notifications.NotificationsViewModel
@@ -140,6 +146,12 @@ class NavigationInstrumentedTest {
             status = IncidentStatus.PENDING,
         )
         var openedIncidentId: Long? = null
+        val repository = TacRepository(
+            api = FakeTacApi(tokenProvider = { null }),
+            store = SessionStore(InstrumentationRegistry.getInstrumentation().targetContext, persistSessions = false),
+            tokenHolder = TokenHolder(),
+            appScope = CoroutineScope(SupervisorJob()),
+        )
         val notifications = NotificationsViewModel(object : NotificationRepository {
             override suspend fun myNotifications(limit: Int): Result<List<UserNotification>> =
                 Result.success(emptyList())
@@ -159,6 +171,7 @@ class NavigationInstrumentedTest {
                     logout = {},
                     incidents = listOf(incident),
                     notificationsVm = notifications,
+                    repository = repository,
                     onOpenChat = { openedIncidentId = it },
                 )
             }

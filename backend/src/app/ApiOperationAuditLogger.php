@@ -9,6 +9,8 @@ use Throwable;
 
 final class ApiOperationAuditLogger
 {
+    private static bool $missingConfigurationWarningLogged = false;
+
     // Bound best-effort telemetry on emergency request paths. One audit write
     // can wait at most 250 ms; Auth plus RPC may incur two such attempts.
     /**
@@ -25,10 +27,22 @@ final class ApiOperationAuditLogger
         ?string $providerRequestId = null,
         ?string $errorCode = null,
         ?string $correlationId = null,
+        ?int $actorLocalUserIdOverride = null,
     ): void {
         $baseUrl = rtrim((string) config('tacru.supabase_url'), '/');
         $secret = trim((string) config('tacru.supabase_secret_key'));
         if ($baseUrl === '' || $secret === '') {
+            // The sink is intentionally fail-open, but a silent skip makes a
+            // missing Render secret indistinguishable from an idle service.
+            // Emit one sanitized warning per PHP worker/process, never the key.
+            if (!self::$missingConfigurationWarningLogged) {
+                self::$missingConfigurationWarningLogged = true;
+                Log::warning('TACResQ API operation audit sink is not configured', [
+                    'supabase_url_configured' => $baseUrl !== '',
+                    'server_key_configured' => $secret !== '',
+                ]);
+            }
+
             return;
         }
 
@@ -42,9 +56,25 @@ final class ApiOperationAuditLogger
             $actorAuthUserId = null;
         }
 
+        $authSessionId = request()->attributes->get('auth_session_id');
+        if (!is_string($authSessionId) || !Str::isUuid($authSessionId)) {
+            $authSessionId = null;
+        }
+
+        // The Laravel API uses local users/Sanctum, not Supabase Auth. Preserve
+        // its verified numeric actor identity in its own column; never cast it
+        // into a Supabase UUID or infer a Supabase session from a token row.
+        $authenticatedUserId = $actorLocalUserIdOverride ?? request()->user()?->getAuthIdentifier();
+        $actorLocalUserId = filter_var($authenticatedUserId, FILTER_VALIDATE_INT);
+        if ($actorLocalUserId === false || $actorLocalUserId < 1) {
+            $actorLocalUserId = null;
+        }
+
         $payload = [
             'correlation_id' => $correlationId,
             'actor_auth_user_id' => $actorAuthUserId,
+            'auth_session_id' => $authSessionId,
+            'actor_local_user_id' => $actorLocalUserId,
             'provider' => $provider,
             'operation' => $operation,
             'source' => 'render_api',
@@ -56,9 +86,12 @@ final class ApiOperationAuditLogger
         ];
 
         try {
-            $headers = SupabaseServerHeaders::forSecretKey($secret, [
-                'Prefer' => 'return=minimal',
-            ]);
+            $additionalHeaders = ['Prefer' => 'return=minimal'];
+            $traceparent = TraceContext::currentTraceparent();
+            if ($traceparent !== null) {
+                $additionalHeaders['traceparent'] = $traceparent;
+            }
+            $headers = SupabaseServerHeaders::forSecretKey($secret, $additionalHeaders);
 
             $response = Http::acceptJson()
                 ->asJson()

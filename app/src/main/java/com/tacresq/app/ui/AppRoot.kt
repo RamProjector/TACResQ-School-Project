@@ -80,6 +80,8 @@ import com.tacresq.app.ui.notifications.NotificationsViewModel
 import com.tacresq.app.ui.notifications.NotificationsAndSafetyScreen
 import com.tacresq.app.ui.chat.IncidentChatViewModel
 import com.tacresq.app.ui.chat.IncidentChatScreen
+import com.tacresq.app.ui.MyDevicesPanel
+import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.launch
 
 private const val NOTIFICATION_PERMISSION_PREFERENCES = "tacresq_notification_settings"
@@ -294,6 +296,7 @@ fun AppRoot(
                                 else RoleSectionScreen(
                                     destination, user, logout, vmState.incidents,
                                     notificationsVm = notificationsVm,
+                                    repository = container.repository,
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
@@ -333,6 +336,7 @@ fun AppRoot(
                                 else RoleSectionScreen(
                                     destination, user, responderLogout, vmState.incidents,
                                     notificationsVm = notificationsVm,
+                                    repository = container.repository,
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
@@ -368,6 +372,7 @@ fun AppRoot(
                                     DispatcherScreen(vm, user, logout, focusedIncidentId = selectedIncidentId, onOpenChat = openChat, onOpenNotifications = openNotifications)
                                 } else RoleSectionScreen(
                                     destination, user, logout, vmState.incidents, vmState.units, notificationsVm,
+                                    repository = container.repository,
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
@@ -470,6 +475,7 @@ internal fun RoleSectionScreen(
     incidents: List<Incident>,
     units: List<User> = emptyList(),
     notificationsVm: NotificationsViewModel,
+    repository: TacRepository,
     onOpenIncident: (Long) -> Unit = {},
     onRefreshIncidents: () -> Unit = {},
     onOpenChat: (Long) -> Unit = {},
@@ -692,6 +698,10 @@ internal fun RoleSectionScreen(
 
                         // The identity header already contains name, email, and role.
                         user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        MyDevicesPanel(repository = repository, userId = user.id)
 
                         androidx.compose.material3.HorizontalDivider()
 

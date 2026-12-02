@@ -162,3 +162,29 @@
   .admin-recovery-evidence__list time { flex-basis: auto; }
   .admin-recovery-evidence__form-actions { align-items: flex-start; flex-direction: column; }
 }
+
+.admin-recovery-evidence__export {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 2.25rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--admin-border, #cbd2cc);
+  border-radius: .3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.admin-recovery-evidence__export:disabled { opacity: .45; cursor: not-allowed; }
+.admin-recovery-evidence__export:focus-visible,
+.admin-recovery-evidence__pagination button:focus-visible {
+  outline: 2px solid var(--admin-accent, #547565);
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .admin-recovery-evidence__list-heading { align-items: stretch; }
+  .admin-recovery-evidence__export { width: 100%; }
+}

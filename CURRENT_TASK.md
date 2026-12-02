@@ -1,3 +1,382 @@
+## 2026-12-01 — Clarify Admin session inventory privacy guidance
+
+- Corrected the session inventory footnote punctuation so the protected Audit History correlation guidance is a separate sentence and does not imply the visible session identifier is exposed.
+- Reviewed the PR's session-metadata observation against the implementation: the MFA-gated SQL RPC uses an explicit six-column Auth-session projection and returns only session ID, created/updated/refreshed timestamps, AAL, and not-after metadata plus pagination/status semantics. It excludes IP, user-agent, factor/OAuth metadata, token counters/HMAC material, scopes, and raw Auth fields; the UI exposes only the final eight session-ID characters and links to the protected full-ID activity filter.
+- Reviewed the request-ID spoofing observation: provider request IDs are taken from upstream response headers only (never the inbound caller header), syntax-validated, and malformed values rejected. Existing regression tests cover valid `sb-request-id`, valid fallback `x-request-id`, malformed upstream header rejection, and caller-supplied `X-Request-Id` not being persisted as provider correlation. No additional code change was needed for that observation.
+- UI copy commit: `e1e0b51bb11eadaf67572f93fb8e71724c13f5af`.
+- Exact-head workflow results are being refreshed after this commit. No production data, Supabase configuration, or Render deployment was changed.
+
+---
+
+## 2026-12-01 — Normalize audit detail keys before redaction
+
+- Extended Audit History defense-in-depth redaction to normalize camelCase/PascalCase and punctuation before matching sensitive field names. This closes serializer naming variants such as `accessToken`, `refreshToken`, `privateKey`, `deviceToken`, `messageBody`, and `preciseLocation` that a snake_case-only matcher could miss.
+- The renderer still omits values and reports only the count of omitted sensitive fields. It does not log or display the original key names or values.
+- Updated the audit source-contract test to require normalization and the normalized filter call.
+- Commits: UI `ecb9cd87ca9b535442210178175a30583477107d`; contract correction `879620aaeb16ca1917de45c8732a650e25491530` (includes earlier test update `9bd0c029fc0c0afbbf53d5e809dfdceef6ca6025`).
+- Validation on the final head is pending; earlier in-flight workflow runs predate this final update and are not evidence for it.
+- No production records, Supabase configuration, Edge Functions, or Render deployments were changed.
+
+---
+
+## 2026-12-01 — Redact sensitive fields in Admin investigation details
+
+- Added defense-in-depth filtering to the Audit History detail renderer. Even if an upstream event source accidentally includes credential, OTP, cookie, device-token, message-body, attachment-byte, raw-payload, or precise-location keys in its JSON details, the Admin UI omits those values before rendering.
+- The renderer reports only the number of omitted sensitive fields; it does not echo their names or values. Existing depth, item-count, and text-length bounds remain in place.
+- Added source-contract assertions for the sensitive-key denylist and safe-entry filtering.
+- Commits: UI `14d4af25a54c0db0cebc3ec9d7cd343bf2c886c7`; regression contract `8719115742ccc8402ae7b122b1016d981fcfe196`.
+- Exact-head workflows have been triggered; their results are pending. No test pass is claimed for this latest change.
+- No production data, audit records, Supabase configuration, or deployments were changed.
+
+---
+
+## 2026-12-01 — Serialize recovery evidence writes with full-history export
+
+- The recovery evidence CSV export reads up to 2,000 rows across multiple protected pages and intentionally aborts if the reported total changes. The Add Evidence form could previously be submitted while that export was in flight, creating an avoidable concurrent append that would invalidate the export.
+- The submit handler now rejects submissions while an export lock is held, and the Record Evidence button is disabled during export. The export handler also refuses to start while a submission is already in flight; the Refresh button is disabled during export so the visible register cannot be refreshed concurrently with the export.
+- Added source-contract assertions for both synchronous handler guards and both disabled controls. Existing fail-closed export behavior remains in place; no partial CSV is produced.
+- Commits: UI `1f462ed7d74e2e4d190c474bdd1906adcd0b8aa2`; regression contract `dd71515a46c9106382561ef87f2d2b3991725bd6`.
+- Exact-head CI, Frontend Review, Security, RPC grant, QA, Render smoke, and profile verification were triggered on the latest head. Their results are pending; no passing result is claimed yet.
+- No production Supabase/Render state, evidence records, backup objects, or deployments were changed.
+
+---
+
+## 2026-12-01 — Validate PostgreSQL backup runner behavioral coverage
+
+- Exact code head `a43a1e729985e2ffead8ce10e8a063773773f8b3` passed all seven PR workflow groups: TACResQ CI, TACResQ Security (Android and Web/Actions CodeQL plus repository guardrails), QA, RPC grant contract, Frontend Review, read-only profile verification, and Render live smoke.
+- Required Source checks passed, including the PostgreSQL runner's isolated fake-provider integration suite, both backup archive verifiers, manifest tests, static contracts, shell syntax checks, Admin portal build, and full Playwright Admin browser exercise.
+- Android JVM tests, Android Lint, instrumentation-test compilation, demo-mode and Supabase-mode debug APKs, and release APK build passed. Instrumentation tests were compiled but not run on a device/emulator; release-signature verification was skipped because signing credentials were not configured.
+- Clean PostgreSQL migration replay, local Supabase migration replay, Laravel/dashboard integration, Android and Web/Actions CodeQL, RPC grant contract, QA stress/prototype capture, Frontend Review, profile verification, and Render live smoke all passed.
+- Android artifact `15488226676` (114,311,634 bytes; SHA-256 `2e34001f6d0263b534b0b122b0f979c24822f89273a0bcd056e95ead5d987f81`); lint report artifact `15488206379` (44,827 bytes; SHA-256 `9ee83e68a3fae010b7edaf7191000ebcf41ac3ee0db3d71b411be9f595a40199`).
+- The fake age utility copies bytes and is not cryptography; no real backup, database dump, encryption, off-site upload, decryption, or restore drill occurred. No production Supabase/Render state changed.
+- PR #370 remains open and unmerged. The only recorded human review remains COMMENTED (not APPROVED), with no inline review threads. Independent human security/maintainer review and hosted/device/recovery gates remain.
+
+---
+## 2026-12-01 — Fix generated provider executable shebangs in PostgreSQL runner harness
+
+- The first behavioral CI execution exposed a fixture-construction defect: the three generated fake provider scripts had two backslashes before the first newline in their triple-quoted source, leaving a blank first line before `#!/usr/bin/env python3`. Direct execution therefore failed with `Exec format error`; the runner's intentionally suppressed version-command stderr surfaced only as an unexpected CLI version.
+- Added a direct fake-Supabase CLI version smoke test and corrected all three generated fake executable prefixes so their shebang is byte zero. The Supabase stub's embedded newline/SQL literals remain escaped for the generated script.
+- The previous run's other 14 failures were cascading from that one fixture defect; the offline manifest and archive verifier tests and static backup contract passed. The corrected exact-head workflow is required before considering the integration harness validated.
+- Commits: direct CLI smoke test `c133f367f5b6575e4162c95a67e1a76f842f024b`; contract marker `6288180d45e08ed371dc812fa1667d0a56b7dc82`; shebang fix `11101e28e5155f1faa2ff33b88005a84f7dc3ec9`.
+- No live database, encryption, S3 destination, or production data was accessed.
+
+---
+## 2026-12-01 — Expand PostgreSQL backup negative-path and archive tests
+
+- Added database-backup harness cases for Docker daemon failure before any dump, invalid source commit before dump, and remote object metadata corruption. Standardized the role-dump failure message so every dump stage uses the same explicit diagnostic-redaction wording.
+- Expanded offline PostgreSQL archive-verifier coverage for hard links, FIFOs, device members, and zero-byte dump components; each malformed archive must leave the recovery directory empty.
+- The first run's static-contract failure was fixed before the expanded harness was executed. A later exact-head CI run is now queued for the expanded changes; no passing result is claimed yet.
+- Commits: runner redaction `ba52a912bd4567fd7c4471e9dca84e7b4ab07ff3`; expanded archive tests `6caf2f1a4ed10460bcf54fb5f42e2bdc1c7f5769`; harness additions and static assertions are recorded in the preceding entries.
+- No live database connection, dump, encryption, remote upload, or production restore occurred.
+
+---
+
+## 2026-12-01 — Extend PostgreSQL backup runner failure-path coverage
+
+- Expanded the isolated database-backup harness with remote metadata corruption detection and Docker-daemon-unavailable preflight coverage. Added malformed source-commit metadata to the pre-dump rejection cases.
+- The first CI run executed the existing database archive tests successfully, then caught a brittle static contract that expected a long docstring sentence without accounting for its line wrap. Corrected the contract to assert stable phrases rather than a wrapped full sentence.
+- The new behavioral harness had not yet run in that failed workflow because Source checks stopped at the earlier static-contract failure. A fresh exact-head CI run is required to validate it.
+- Commits: extended harness `347e0fed451877ee51d90c0c3913fabc7416cc70`; Docker fake newline correction `7680d8560312fd1cf63434225589041b40003668`; contract expansion `c290b5d31660b03b4fe1414a86ed7e83162a3e85`; static assertion correction `302bd83d23c75015c26ed4a7585fa1178e67288b`.
+- No production database connection, SQL export, encryption, S3 upload, or configuration change occurred.
+
+---
+
+## 2026-12-01 — Add behavioral integration coverage for encrypted PostgreSQL backups
+
+- Added `tools/test_backup_supabase_postgres_runner.py`, a subprocess harness that invokes the real database backup runner with isolated synthetic Supabase CLI, Docker, age, and S3-compatible executables.
+- The harness covers all three explicit Session-pooler dump calls (roles, schema, and row data), expected COPY and managed-table exclusion flags, real manifest generation/verification, archive membership and SQL component presence, encrypted-object metadata/size/hash read-back, each dump-stage failure with connection-string redaction, invalid pooler/TLS/recipient/endpoint/prefix settings failing before database export, unexpected CLI version, failed upload, remote ciphertext tampering, and private workspace cleanup.
+- The fake age utility copies bytes and is not cryptography; this validates runner orchestration and failure behavior, not real encryption or provider connectivity.
+- Added the harness to required CI Source checks and extended the static backup contract to require the test, disabled-by-default workflow inputs, and source-commit validation before the first dump.
+- Moved `GITHUB_SHA` format validation ahead of all database exports so invalid run metadata cannot trigger expensive plaintext dumps.
+- Updated `docs/security/postgres-logical-backup-procedure.md` to explain the behavioral coverage and its limits.
+- Commits: harness `8ec54e3ef2c39a8a65d14e55d560b87e3e02d10f`; CI `e02d95f0334785ecc076882add60a58f0fbc0e3f`; runner preflight `258db49691956677b28d053b2441bbd183fcb142`; static contract `7db047171b77b87a067179b360a8a6ac4ab69937`; procedure `ff1faec85e61bf9e37b4ba443638a32e5782e03e`.
+- Exact-head CI must validate the new harness before calling it passing. No database connection, SQL dump, encryption, S3 upload, or production data access occurred.
+
+---
+
+## 2026-12-01 — Correct database backup prefix guard placement and contract matchers
+
+- The first exact-head CI run caught that the PostgreSQL backup runner's new prefix/run metadata assignments had been removed from the early validation block while the guards remained, and that the static test searched for a substring not matching the quoted Bash variable syntax.
+- Repositioned the initialization and validation together before the first `supabase db dump`, removed the later duplicate initialization, and corrected both Storage/PostgreSQL contract matchers to assert the actual quoted segment comparisons.
+- The failed run was not treated as passing; the exact assertion log was inspected and the source was re-fetched before correction.
+- Commits: PostgreSQL runner placement `45e1caa024818a7e3057dbe03b5db01c2fc124b9`, follow-up placement cleanup `8d680527c728bfe2ac97937d8e9b21c10fc510f5`, duplicate guard cleanup `7c82e5b6b0e630058f2afa0e02f9cda22db289f2`, run metadata cleanup `3c98c82d6e8ae3194a3c8bf537a110b8f666fca7`, Storage contract matcher `4c0ac2eb5cf49b5d1e0580e0122b54ce78f1bf8b`, PostgreSQL contract matcher `a0a60e1ec0b481aca91e002486874ef435a53fcc`.
+- A fresh exact-head CI run is required. No database dump, production data, Storage copy, or remote upload occurred.
+
+---
+
+## 2026-12-01 — Reject empty S3 object-key segments in both backup runners
+
+- Tightened both encrypted Storage and PostgreSQL backup runners to reject repeated separators and trailing empty path segments in configured S3 prefixes, in addition to traversal segments and unsupported characters.
+- Expanded the Storage runner behavioral harness to exercise dot-dot traversal, repeated separators, and repeated trailing separators; each case must fail before Supabase Storage access or remote upload and clean up its private workspace.
+- Extended both backup runner static contracts to require the empty-segment guard.
+- Commits: Storage runner `25eaed25c002c19e40a1541296c51a5461c1012f`; PostgreSQL runner `75f3eeb9d117dcefb2608f948207a08c1d6f6895`; Storage behavioral tests `f7987b9c85de1cfb74d0475945957f38f719de39`; Storage contract `5d7572a22c370ccb09cf6596fdcdb91e74225b6c`; PostgreSQL contract `5e2fcc5b3d7ed481989b1d2f9c97239b6eb4d8bc`.
+- Exact-head CI is required. No production backups or uploads were performed.
+
+---
+
+## 2026-12-01 — Apply destination namespace validation to PostgreSQL backups
+
+- Applied the same bounded S3 object-key prefix and workflow run metadata validation to `tools/backup_supabase_postgres.sh`, before any database dump begins.
+- Rejected empty, dot, dot-dot, empty, oversized, or unsupported path segments and malformed workflow run/attempt identifiers.
+- Extended `tools/test_backup_runner_contract.py` so the database backup's namespace validation must precede the first `supabase db dump` call.
+- Commits: database runner `4d80808009e3e64c8ed67a814e1a64e120a2a8f5`; contract `6608cde45e6981d3cd514289c0d3c623d1fb4974`.
+- Exact-head CI is required. No database export, off-site upload, production DB operation, or credential use was performed.
+
+---
+
+## 2026-12-01 — Validate Storage backup destination namespace before export
+
+- Hardened `tools/backup_supabase_storage.sh` so the configurable S3 object-key prefix is normalized and checked before any private Storage download. It is bounded to 128 characters, uses a conservative allowlist, and rejects empty, dot, dot-dot, and empty path segments.
+- Validated the GitHub run ID and attempt before including them in the remote object key, preventing malformed workflow metadata from altering the key namespace.
+- Added behavioral regression coverage for traversal-like prefixes and a static contract requiring validation to precede the Storage download.
+- The behavioral test confirms unsafe prefixes fail before Storage access, remote upload, or retention of temporary workspace data.
+- Commits: runner `d4231fc5e62a9627b6cd02acd58470317d4a81ce`; behavioral test `0c1af13f93177cbf909f1a8eb639bc5303c7bef2`; static contract `3469daa3ded5b7e33b47e9556454a24d121f69d5`; procedure `838121558b72b6050e88ebbc5e938388152e9652`.
+- Exact-head CI is required before reporting validation. No production Storage, S3 destination, Supabase, Render, or secret configuration was accessed or changed.
+
+---
+
+## 2026-12-01 — Exercise the encrypted Storage backup runner with isolated provider fakes
+
+- Added `tools/test_backup_supabase_storage_runner.py`, a subprocess integration harness that runs the real backup shell runner against isolated fake Supabase CLI, age, and AWS-compatible executables plus a temporary local object-store directory.
+- The harness covers successful Storage copy/manifest/encryption-command/upload/metadata/size/hash orchestration, secret-bearing Supabase CLI failure redaction and no partial upload, tampered remote download detection, unexpected CLI version rejection, and private temporary workspace cleanup.
+- Wired the behavioral harness into the required Source checks job and strengthened the existing static runner contract to require the integration test in CI.
+- Documented the boundary: the fake age executable copies bytes and is not cryptography; the harness validates orchestration and failure handling only. It does not prove real provider credentials, cryptographic encryption, S3 compatibility, retention, alerting, or restore.
+- Commits: harness `9171cb9476a1ba2c4f72e4a26008fa8a77aeba59`; CI `6c2772fcb39c291f3e43f01dad509147c90761ae`; static CI requirement `392b5c6ffc0125d04ce3b495bc25603cdb4f9f26`; fake provider fixture corrections `b3f7693409c599c36ac9bc73d8578cc3cb12f19a`; procedure `ff3467cea71473113455ea423af1fd351ad24389`.
+- Exact-head CI is required before calling the harness validated. No production Supabase, Storage, Render, encryption, or off-site destination was accessed or changed.
+
+---
+
+## 2026-12-01 — Add safe offline Supabase Storage archive verification
+
+- Added `tools/verify_storage_backup_archive.py` to complement the encrypted Storage backup runner. It accepts only the TACResQ attachment bucket, a decrypted archive, a new/empty private destination, one manifest, and regular object files under `objects/`. It rejects traversal/noncanonical paths, duplicate members, links, special files, unexpected members, insufficient disk space, and manifest/object hash mismatches; it cleans partial extraction on failure.
+- Added `tools/test_verify_storage_backup_archive.py` covering valid extraction (including zero-byte objects), wrong bucket, traversal, duplicate members, symlink members, tampered object bytes, symlink archive, and non-empty destination.
+- Wired the test into TACResQ CI and updated the restore procedure to require offline decryption followed by the safe verifier before copying objects into an isolated recovery bucket.
+- Follow-up hardening counts the manifest in required free space, rejects noncanonical trailing-slash paths, requires empty directory entries, and rejects sparse manifest files.
+- Commits: verifier `b9e180e5f9112442f71b9a4578fb7e55fbc90919`; tests `ea72d8d2be0acc6e8f4b8e44d0dfc174fb0d7b32`; CI `89044a1f0db5b2a39c50ca828fcec92dfd0674e2`; restore docs `3ba7e2a66294323bf9125b6a3593c6d8970c7b08`; archive hardening `b1277c091a1290f710025903fea17087d7e878ed`.
+- Exact-head CI has not yet completed. No production data or Storage objects were downloaded, changed, or restored.
+
+---
+
+## 2026-12-01 — Add disabled-by-default encrypted Supabase Storage backup
+
+- Added `.github/workflows/supabase-storage-backup.yml`, scheduled daily at 02:30 Philippines time with manual dispatch. The job is gated on `STORAGE_BACKUP_ENABLED == 'true'` and therefore remains inactive until repository secrets, destination variables, encryption-key recovery, retention, and alert ownership are configured and reviewed.
+- Added `tools/backup_supabase_storage.sh`: pins Supabase CLI 3.3.0, explicitly targets project `kttguamhznoflzagfutr` and private bucket `incident-chat-attachments`, downloads recursively, creates and verifies the existing Storage object manifest, encrypts with age before off-site transfer, validates S3 metadata/size, and downloads the remote ciphertext for byte-for-byte SHA-256 verification. CLI diagnostics are redirected to a private temporary log and are not printed.
+- Added `tools/test_storage_backup_runner_contract.py`; wired it into TACResQ CI along with Bash syntax validation and ShellCheck. Updated the Storage backup procedure with setup requirements, activation gates, and the Supabase CLI PAT privilege warning.
+- Important limitation: the workflow uses `SUPABASE_ACCESS_TOKEN`, which is not bucket-scoped and may grant broad account access. It must remain disabled unless a dedicated, tightly controlled service identity and approved credential boundary are established. The workflow does not configure retention, verify private-key recovery, back up Auth/configuration/policies, or perform a restore drill.
+- Commits: runner `5f718c1119364caccfd61317433f5bcc35a24225`; workflow `508e7eb026a7aa3077d8dbf699648d2612865dda`; runner contract `dee4ebbf49baa4c7a1064fc75d095377050debb0`; subsequent shell/workflow interpolation and metadata query fixes `e2b86d5d908c0398cc9e79ab50dfe494cd8d78bf`, `e269274cc3719bd12be1373582e70693d6237dbf`, `8661dda4269499c7ac63d0d7845bd5520a106dda`; CI integration `7ea59cedbc1b93b5b19c001142ee3063f3df2974`, `934755b31e0c776096a0484c5a1064d7ce15715e`; documentation and regression updates `14506ad0cb41f47e07a421149730eb0762937ea3`, `13b17357024cabe400303d0335b9cc2bb193002a`, `bd8862c2ba772e1ea084196059c7e8fc6cef8911`, `82baed8c1e736d363c9264993ef8555d37d845dd`.
+- Exact-head CI validation is pending. No production Supabase, Storage, Render, or off-site destination was accessed or changed; no backup was run.
+
+---
+
+## 2026-12-01 — Close attachment telemetry and provider-ID review gaps
+
+- Tightened the upload telemetry parser to reject blank, padded, or overlong actor names, matching the deletion and download readers. The three attachment telemetry readers also require the exact expected page length for the requested limit/offset and reported total; a short non-final page fails closed rather than risking skipped history rows.
+- Added a Laravel bridge feature test proving a caller-supplied incoming `X-Request-Id` is not used as the provider request ID. Provider IDs are read only from upstream response headers and validated against the bounded identifier format. Existing Auth-session RPC projection and SQL regression checks confirm the response is restricted to the explicit session metadata allowlist.
+- Implementation commits: attachment page validation `c01b0489275ad49ca863d30e8af51e9a7a82ce40`; attachment actor validation `7aa653175bf7883c499fbbddbd0872000f59a3c7`; provider-ID regression `82c0d92e96275b8a013355fd3596aa72552889d1`. Attachment source-contract additions are in `9574f681a4a3a154380d013d0ffcbd03b9a19017` and `9ef5452355ff4251c572b099e6ec15b2d4ee5545`.
+- **Exact implementation/test head `82c0d92e96275b8a013355fd3596aa72552889d1`: all 9 workflow groups completed successfully.** TACResQ CI, Security, QA, RPC grant contract, Frontend Review, read-only profile verification, Render live smoke, automated code review, and Gradle dependency submission passed. The source checks, Admin browser exercise, Laravel feature tests, clean PostgreSQL migration replay, local Supabase migration replay, RPC privilege tests, Android JVM tests, Android Lint, debug APK builds, and release APK build passed.
+- Validation limits: Android instrumentation tests were compiled but not executed on a physical device/emulator; release-signature verification was skipped because signing configuration was not supplied. Aggregate CodeQL was neutral while both Android and Web/GitHub Actions CodeQL analyses passed. CodeRabbit was skipped by repository policy and is not a human approval.
+- No production Supabase migration, Auth setting, Edge Function, Storage operation, Render configuration, or deployment was changed. PR #370 remains open and unmerged pending independent maintainer/security review and the previously documented hosted/device rollout gates.
+
+---
+
+## 2026-12-01 — Reject incomplete attachment telemetry pages
+
+- The Admin attachment workspace's three paginated telemetry readers (upload, deletion, and verified-download receipts) previously accepted a short non-final page as valid. Because the UI advances by a fixed offset, silently accepting such a page could skip rows in the next page while still displaying the reported total.
+- The typed Supabase client now requires each page to contain exactly `min(limit, max(0, total_count - offset))` rows. A count/page mismatch fails closed through the existing bounded retry/error UI rather than rendering an incomplete timeline.
+- Extended the existing attachment workspace source-contract test to require the exact-page-length guard and assert that all three telemetry readers (upload, deletion, download) contain it.
+- Commits: client `c01b0489275ad49ca863d30e8af51e9a7a82ce40`; regression contract `9574f681a4a3a154380d013d0ffcbd03b9a19017`.
+- Exact-head CI has not yet completed for these commits. No hosted Supabase migration, data, Storage object, Render setting, or production deployment was changed.
+
+---
+
+## 2026-12-01 — Correct and guard exact attachment byte formatting
+
+- Follow-up inspection caught an escaped-regex typo in the new decimal-string guard: the first implementation matched a literal backslash plus `d`, not decimal digits. That caused valid byte totals to fall back to the raw `bytes` label instead of being formatted.
+- Corrected the matcher to accept decimal integer strings, while retaining `BigInt` parsing and integer-only unit rounding.
+- Extended the existing Admin attachment storage workspace source-contract check (already part of the repository Source checks workflow) to require the digit matcher, `BigInt`, integer rounding, and absence of floating-point `Number(value)` conversion.
+- Commits: `15108e1c0c5512b5b56db75536c898ad1aa983c2` (matcher fix), `9c8a9a29be0c42eb7875239e697eb5422324caae` (contract addition), `6dceef990ef0b384fd8138515954d4eac60db166` (contract assertion correction).
+- The source-contract workflow has been triggered by these commits; no test result is claimed until the exact current head completes CI. No production data, migrations, Edge Functions, or deployment settings were changed.
+
+---
+
+## 2026-12-01 — Preserve exact precision in Admin attachment byte totals
+
+- Corrected the Admin incident-chat Storage workspace formatter to retain PostgreSQL bigint byte totals as decimal strings and parse them with JavaScript `BigInt`, rather than converting them to floating-point `Number`.
+- Unit selection and one-decimal rounding now use integer arithmetic, including promotion at rounded unit boundaries. Values outside the supported decimal-integer format remain visibly unformatted instead of being silently coerced.
+- This preserves exact source values for very large storage inventories. It does not change database serialization, Storage objects, or production configuration.
+- Implementation commit: `ba676c5eb4dbe7f9183d03f353cd5083d7bb406a`. No tests/builds/lint/CI were run, per the current implementation-only direction.
+
+---
+
+## 2026-12-01 — Clear passkey-removal TOTP input after failed attempts
+
+- The WebAuthn factor-removal flow now clears the one-time TOTP code after any failed removal attempt and disables the code input while that factor's removal request is in flight.
+- A retry therefore requires the operator to enter a fresh code instead of leaving a potentially expired or already-used value in component state.
+- The pending confirmation remains available when appropriate, and the existing bounded provider error messages are unchanged. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Validate WebAuthn proof response tokens
+
+- Tightened passkey registration and step-up success handling: the Supabase Auth response must contain a non-empty string access token before the UI reports the WebAuthn ceremony as successful.
+- This avoids treating a truthy but malformed provider response as verified enrollment or step-up proof. The token remains internal and is never displayed or written to audit metadata.
+- No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Validate passkey inventory responses before enabling actions
+
+- Added runtime validation for WebAuthn factor inventory returned by Supabase Auth before it is displayed or made actionable.
+- The reader now requires an array response, valid UUID factor IDs, unique IDs, supported verified/unverified states, parseable creation/update/challenge timestamps, and valid optional friendly names.
+- Malformed or ambiguous passkey inventory fails closed into the existing bounded load-error state rather than presenting potentially stale or malformed factor controls.
+- This complements the before/after inventory re-reads in the removal flow. No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Revalidate WebAuthn factor identity around removal challenge
+
+- Hardened passkey removal to re-read Supabase Auth factor inventory before the fresh TOTP challenge and again after it succeeds.
+- The selected factor must still exist as a WebAuthn factor in both reads. If it disappeared or the list changed during verification, the action stops and asks the operator to refresh instead of blindly unenrolling a stale factor ID.
+- The fresh TOTP challenge remains mandatory, and this flow never targets or removes a TOTP factor.
+- No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Clean up backup-factor enrollments that finish after navigation
+
+- Added a mounted-state guard to the Admin MFA status component. If the Supabase TOTP enrollment request resolves after the operator has navigated away, the newly created pending factor is immediately passed to best-effort `unenroll` rather than being stored in an already-unmounted component with no teardown opportunity.
+- The normal pending-factor cleanup remains in place for enrollments that completed while the view was mounted. Failed cleanup is not represented as success; the next factor inventory remains authoritative.
+- This closes the race where unmount cleanup could run before the enrollment RPC returned its new factor ID. No hosted Auth settings or factor records were changed.
+- No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Require fresh TOTP challenge before removing an Admin authenticator
+
+- Corrected the Admin MFA factor-removal flow: it now requires a six-digit Google Authenticator code and calls Supabase `challengeAndVerify` against a currently verified TOTP factor before unenrolling the selected factor.
+- The handler re-reads the TOTP factor inventory both before and after the challenge. It confirms that the target still exists, the challenge factor remains verified, and removing the target will not leave the account without a verified TOTP factor.
+- When removing a verified factor while another verified factor exists, the challenge is performed against the other factor where possible. The UI clears the entered code on cancel, failure, or completion.
+- The existing AAL2/TOTP session gate and last-verified-factor protection remain in place. No hosted Auth settings or factor records were changed.
+- No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Serialize Admin TOTP factor mutations
+
+- Added a synchronous in-flight ref guard to Admin MFA backup-factor enrollment, verification, removal, cancellation, and global sign-out. Each operation claims the guard before its first await and releases it in `finally`.
+- This closes the double-submit window where React's asynchronous `busy` state update could allow two rapid clicks to start overlapping Supabase Auth mutations before the disabled UI re-rendered.
+- Existing fresh AAL2/TOTP checks, factor re-reads, verified-primary protection, and provider error sanitization remain unchanged. Successful global sign-out continues to leave the current view busy while the Auth session is cleared.
+- No hosted Auth settings or factor records were changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Preserve a verified backup authenticator after assurance-read failure
+
+- Fixed the Admin MFA backup-enrollment flow so a successful `challengeAndVerify` immediately clears the pending-enrollment cleanup marker and removes the enrollment secret from component state before the follow-up assurance-level read.
+- Previously, if that later read failed (or the component unmounted during it), teardown cleanup could treat an already-verified factor as pending and attempt to unenroll it. The verified factor now survives that failure path; the next explicit status refresh remains authoritative.
+- The flow still requires TOTP verification and AAL2. No factor is removed by this correction, and no Supabase Auth setting or hosted project state changed.
+- No tests/builds/lint/CI were run, as requested.
+
+---
+
+## 2026-11-27 — Advisory full local Supabase migration replay added
+
+- Added job local-supabase-migration-compatibility to the existing .github/workflows/ci.yml rather than a new workflow file, so the PR can execute it immediately without waiting for the workflow definition to reach main.
+- The job is advisory (continue-on-error), path-scoped to Supabase migrations/functions/config-plan/CI changes, and manually dispatchable. It installs Supabase CLI 3.4.0 through the SHA-pinned supabase/setup-cli action, creates/validates the local config on a fresh runner, starts the local Supabase stack, runs supabase db reset --local, and always stops the stack with --no-backup.
+- It receives no Supabase secrets, never links a project, uses no remote commands, disables CLI telemetry, and redacts generated local JWT/key output from startup logs. Existing PostgreSQL 16/17 replay and required CI gates remain intact.
+- Removed the standalone workflow prototype and folded its job into existing CI; the PR's existing CI definition now owns execution.
+- Documentation: extended docs/QA_LOCAL_SUPABASE_CLI_COMPATIBILITY_SPIKE.md with the implementation and trigger rationale.
+- **Validation status:** PR #370 head was 5bb0116ea22454d45076dd125cef43309d3237d1 at the last check; all six existing workflow groups were queued/in progress. The new advisory job result is not yet known. No successful local-stack replay is claimed.
+- **Next:** inspect the exact-head workflow jobs and local Supabase startup/migration logs; fix configuration or migration incompatibilities without weakening existing checks. Then add the isolated two-user JWT auth.uid()/session_id probe only after Stage A passes.
+- **Safety:** no hosted Supabase command, production migration, Edge Function deployment, Auth setting, secret, Render configuration, production data, deployment, session revocation, account suspension, or merge occurred.
+
+---
+
+## 2026-11-27 — Local Supabase CLI compatibility spike and exact-head CI recheck
+
+- **Exact-head CI:** At 4ebe120bfa7bb02a7655f7f686bfe3c5aeabaa3e, all six PR workflow groups completed successfully: TACResQ CI (source, Android debug/release, clean PostgreSQL migration replay, Laravel/dashboard integration), RPC grant contract, Security (repository guardrails and CodeQL Android/Web/Actions), QA, Frontend Review, and read-only profile verification. The combined-status endpoint had no legacy status entries; workflow-run/job records are the evidence. This does not prove hosted migration state, manual Admin UI acceptance, or device-verifier JWT propagation.
+- **CLI research:** Official Supabase release notes show CLI 3.4.0 (released 2026-11-24) as a GA release supporting JSONC config and supabase config validate; current visible v3.5 and v4 releases are prereleases. Proposed reproducible initial pin is exactly 3.4.0 with supabase/setup-cli@v3 and explicit version: 3.4.0; do not float to latest/beta/next.
+- **Config:** Repository has no supabase/config.toml or supabase/config.jsonc. Use a single canonical CLI-generated/validated config.jsonc; no guessed ports, remote mappings, project link, hosted URL, or production secrets. CLI v3 local-by-default behavior does not replace loopback/project-ref guards.
+- **Documentation:** Added docs/QA_LOCAL_SUPABASE_CLI_COMPATIBILITY_SPIKE.md with release evidence, pin decision, safety rules, Stage A sequence, and official references.
+- **No runtime proof yet:** No local Supabase CLI/Docker runtime is exposed through the repository connector, and the full migration set has not been tested against the actual local Supabase stack. No config/workflow or temporary probe was added in this documentation-only step.
+- **Next:** Implement isolated Stage A config/CI spike on PR #370 using CLI 3.4.0; run full local stack/migration reset; capture sanitized failures; only then add the two-user JWT auth.uid()/session_id propagation proof. Keep the lane advisory initially and do not implement trusted device challenge writes until the proof passes.
+- **Safety:** No hosted Supabase command, SQL, migration, Edge Function deployment, Auth setting, secret, Render configuration, production data, deployment, session revocation, account suspension, or merge occurred.
+
+---
+
+## Admin protected session inventory — 2026-11-27
+
+- **Research/spec:** `docs/security/admin-session-inventory-and-event-correlation-implementation-spec.md` (commit `0dadf6b`). It records live schema/ACL evidence, Supabase session timeout semantics, the active Admin MFA guard, identifier boundaries, and the supported session-revocation limits.
+- **Implementation:** added `supabase/migrations/20261127020000_admin_session_inventory_read_rpc.sql` (commit `da8cc5a`) with a read-only SECURITY DEFINER, keyset-paginated session reader. It calls `private.tacresq_require_admin_mfa()`, resolves the target Auth UUID from `profiles.auth_user_id`, and returns only session ID, created/updated/refreshed timestamps, AAL, and not-after metadata. It does not return IP, user-agent, factor ID, OAuth metadata, token counters, refresh-token HMAC, scopes, or raw Auth records. Rows are labeled `record_present` / `not_evaluated`, not active.
+- **Web client:** added typed RPC contract and response validation in `backend/web/src/lib/supabase.ts` (commit `a6ac32e`, UUID validation refinement `c52cf6c`).
+- **UI:** added `AdminAccountSessions.tsx` and responsive CSS; exposed the read-only inventory in expanded Admin account details (commits `a058964`, `600d28f`, `960eaab`). Added stale-request cancellation on unmount (`f940e0d`).
+- **Tests:** added `tools/test_admin_session_inventory_contract.py` and `tools/test_admin_session_inventory_ui_contract.py` (commits `3cd9e05`, `5ec27d7`, `bc51ea5`, `1715547`).
+- **Design limits:** no selective session revocation is exposed. Supabase Admin sign-out requires a valid target-user JWT; an Auth session row ID is not that JWT. Do not delete `auth.sessions` rows or substitute account-wide global sign-out for a selected session. The UI explicitly remains read-only.
+- **Deployment:** no live migration, Auth setting, RLS/grant, data, Render config, or deployment changed. The SQL migration is staged in the PR branch only.
+- **Validation:** exact-head workflow runs were queued at earlier intermediate commits. Recheck the latest branch head after this task update; clean PostgreSQL replay, web build, and static contract results are not yet confirmed.
+
+---
+
+## Admin session and security-event correlation investigation — 2026-11-27
+
+- **User-reported issue:** Admin Sessions and Security Alerts do not correlate and appear nonfunctional; requested error-log inspection.
+- **Source trace:** `backend/web/src/pages/AdminConsole.tsx` loads a five-event authentication preview through `getAdminInvestigationEventsPage`; `public.api_admin_list_investigation_events` reads `auth.audit_log_entries` but does not query `auth.sessions`, `public.device_sessions`, `public.device_security_events`, or `public.api_operation_logs`. The source allowlist also excludes the latter two relations.
+- **Correlation defect:** `app_action_audit_logs.correlation_id` is a row-local `gen_random_uuid()` default. The trigger does not propagate a trusted request identifier, so it cannot correlate a committed action with Auth, API, device, or session events.
+- **Read-only live Supabase snapshot (2026-11-27):** `auth.sessions` 15 rows; `auth.audit_log_entries` 0; `user_devices` 0; `device_sessions` 0; `device_security_events` 0; `device_integrity_checks` 0; `api_operation_logs` 0; `app_action_audit_logs` 0. Counts are point-in-time only.
+- **Provider log evidence:** The 24-hour unified Auth log stream contained 12 audit entries (six `token_refreshed`, six `token_revoked`) grouped into six provider request IDs. The current Admin RPC reads the empty database relation rather than the external/unified log stream. This is consistent with Auth Audit Log Postgres persistence being disabled, but the Dashboard setting has not been inspected and must not be changed without approval.
+- **Error-log inspection:** No Postgres error/fatal/warning, Auth error/fatal/warning, or matching Edge Function error entries were returned in the inspected 24-hour Supabase window. Render returned no TACResQ app logs, HTTP 5xx request logs, or matching service failure/deploy events in the inspected eight-hour window. This is bounded evidence, not a system-wide no-error claim.
+- **Documentation:** Added canonical master-plan Section 74, covering evidence, identifier semantics, root causes, privacy boundaries, implementation gates, and validation. Commit: `327c33aa3461f1ddecbc8b9ad2dc9bde5a6ff9ee`.
+- **Safety boundary:** No application runtime, schema, migration, RLS/grant, Auth setting, provider secret, Render configuration, production data, or deployment was changed.
+- **Next:** Verify the Supabase Auth Audit Logs database-persistence setting in the Dashboard; separately trace whether a trusted device-registration/proof writer is implemented and deployed. Then implement a protected session inventory and source-specific correlation contract before changing the Admin investigation RPC or alert UI. Do not treat row-local UUIDs as end-to-end correlation IDs.
+
+---
+
+## Authenticated profile INSERT grant — 2026-11-27
+
+- **Exact-head CI:** At `db0958bc357b172cc0612c4fce16bcf7483430be`, main CI, QA, Security, Frontend Review, and read-only profile verification passed. The RPC grant contract failed at `Verify core table destructive privilege boundaries`.
+- **Failure evidence:** The clean PostgreSQL replay reported `authenticated must not directly INSERT into public.profiles`. The test already expects no direct INSERT on either core table. The profile Auth trigger is SECURITY DEFINER and remains the supported profile-creation path; Admin role/account operations update existing rows through guarded RPCs.
+- **Root cause from source trace:** The core migration grants SELECT and limited duty-status UPDATE on profiles, but the later hardening migration `20261122050843_restrict_core_table_destructive_privileges.sql` revoked only DELETE/TRUNCATE, not INSERT. No explicit source grant was found; the effective clean-replay privilege is therefore being neutralized with an explicit forward revoke rather than assuming the source's historical ACL baseline.
+- **Fix committed:** Added `supabase/migrations/20261126190000_restrict_profile_insert_privilege.sql` in commit `3baaab6c8ac8bf3429a639ef67cbf0d0b616fe0f`. It revokes table-level INSERT from PUBLIC/anon/authenticated and dynamically revokes any column-level INSERT ACLs. It does not change SELECT, duty-status UPDATE, Auth trigger behavior, or hosted Supabase.
+- **Validation boundary:** The migration is committed to the PR branch. A new exact-head CI/replay is required; no hosted migration was applied and no account or production data was changed.
+- **Next:** Confirm the profile INSERT assertion passes, then inspect the remaining RPC grant contract stages for backend-only device-registry and GPS RPC boundaries.
+
+---
+
+## PostgreSQL 17 privilege replay harness correction — 2026-11-27
+
+- **Exact-head finding:** The PR #370 exact-head runs at `7437a07f96c5d1d7f36c863a5cedde228fe64c73` passed Source checks, Android debug/release builds, Laravel/dashboard integration, advisory prototype checks, QA, Frontend Review, Security, and read-only profile verification. The main migration replay and dedicated RPC grant contract both failed at the same SQL test-harness parse error.
+- **Root cause:** The new `FOREACH privilege_name IN ARRAY ARRAY['USAGE', 'SELECT']` loop in `tools/test_supabase_migration_replay.sh` used `privilege_name` without declaring it in the enclosing PL/pgSQL `DO` block. PostgreSQL reported: `loop variable of FOREACH must be a known variable or list of variables`. The failure occurred in the replay assertion, not in application migrations or a hosted database.
+- **Correction:** Added `privilege_name text;` to the block's DECLARE section.
+- **Commit:** `4b3dcd59b65dbe19e17cbbdb9308c09e374ae44e` on `docs/admin-ips-ui-master-plan`.
+- **Validation boundary:** The failing run logs were inspected and the exact source declaration was re-fetched before the correction. The corrected replay and RPC grant contract still require a new exact-head run. No hosted Supabase migration, grant change, production data change, Render change, or deployment occurred.
+- **Next:** Verify the new exact-head CI; if replay proceeds, inspect the next substantive PostgreSQL 17 privilege result. Keep the PG16 main replay and PG17 dedicated grant contract distinct.
+
+---
+
+## Admin IPS account governance and lifecycle UX research — 2026-11-26
+
+- Added Section 41 to `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`: the Admin portal should retain its single `admin` privilege role; requester/responder/driver/dispatcher remain operational application roles, not Admin sub-roles.
+- Audited the current Admin source in `backend/web/src/pages/AdminConsole.tsx` and confirmed the directory's server-side search/role filters, separate role/account/duty states, operator-managed Admin accounts, reasoned role and lifecycle changes, expected-state revalidation, stale-result clearing, and bounded account-activity preview.
+- Added explicit UX and security acceptance requirements for safe account transitions, concurrent changes, provisioning/bootstrap boundaries, privacy-safe directory details, and truthful activity-history coverage.
+- Research references: NIST SP 800-53 Rev. 5 AC-2/AC-6 (including NIST's Release 5.2.0 notice) and OWASP Authorization / Authorization Patterns Cheat Sheets.
+- Updated `.agents/skills/tacresq-admin-ips/SKILL.md` so the reusable skill applies Sections 39–41 and prohibits unjustified Admin sub-roles or conflating account/duty states.
+- **Commits:** `6cb3927f8143b7843e99c9ce88b44e58c36a71a1` (blueprint); `03e3c2daae1aef2c2c4b5a054140fce24f44956a` (skill).
+- **Validation boundary:** Source was re-fetched and reviewed; the documentation and skill were updated on the existing PR branch. No application code, role grants, database, production configuration, or deployment changed. Exact-head CI for the new documentation/skill commits must be checked before any merge decision. No formal NIST compliance claim is made.
+- **Next:** Continue the next evidence-backed Admin IPS research gap on the same PR #370; do not create another PR.
+
+---
+
+## TACResQ Admin IPS reusable skill — 2026-11-26
+
+- Created repository skill `.agents/skills/tacresq-admin-ips/SKILL.md` to operationalize the canonical Admin IPS redesign blueprint.
+- The skill links to `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md` rather than duplicating its detailed evidence. It defines activation triggers, repository-first workflow, Admin IPS product boundaries, theme preservation, existing collapsible sidebar correction, page-specific layouts, adaptive design, SVG icon conventions, accessibility, IDS/IPS/security invariants, validation, and completion checklist.
+- Repository convention check: no existing `SKILL.md` or skill directory was present; `AGENTS.md` and `docs/AGENT_WORKFLOW.md` remain governing instructions. Skill is placed under `.agents/skills/tacresq-admin-ips/`.
+- **Commit:** `aadee9d7e1f18a28552c1921cd06ece0a64a733f`.
+- **Validation:** Skill file created on existing branch; fetch it back and verify content/links. No application code, backend, database, or deployment changed. No skill runtime/tool invocation test was run.
+- **Next:** Verify skill file and PR head/CI, then continue the next requested Admin IPS task under this skill.
+
+---
+
 ## Laravel root-route test syntax follow-up — 2026-11-18
 
 - The first rerun reached PHPUnit and exposed a PHP parse error in the newly added `ExampleTest.php`: the namespace separators had been written as doubled literal backslashes.
@@ -1841,3 +2220,1822 @@ Supabase Security Advisor still reports `auth_leaked_password_protection`: leake
 - Commits: `1760a8db6d0c29bf53a755b4650319560163ee40` and `2f05899021438c3e3933bef583222c57e910b574`.
 - Re-synchronizing PR #344 against the latest `main` while preserving PR #342's newer CI and task-handoff changes. The website visual-foundation contract is retained in CI.
 - Automated validation and browser/device acceptance must pass before merge; no production deployment or database changes are included.
+
+
+## 2026-11-26 — Admin IPS security investigation lifecycle research (Section 44)
+
+- **Scope:** Continued the Admin IPS blueprint on the existing docs/admin-ips-ui-master-plan branch and PR #370. Reviewed the current security-event coverage, trusted-denied-action evidence, authentication collection boundaries, Admin Security status component, Activity Log page, Laravel operation audit writer, and existing correlation/detection research (Sections 42–43).
+- **Finding:** The repository supports protected browsing of a bounded set of event sources, but it does not establish a persistent security-investigation case registry, evidence vault, case assignment workflow, formal forensic chain of custody, or staffed escalation process. A source event or rule match must not be described as a confirmed security incident.
+- **Change:** Added Section 44 to docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md, specifying the distinction between source events, detections, security investigation records, and TACResQ emergency incidents; proposed human triage dispositions and lifecycle; source-qualified evidence provenance; append-only decision history; explicit human authority/containment boundaries; investigation workspace composition; and closure/lessons learned.
+- **Design invariants:** Keep one Admin portal role; preserve existing theme, eight-section information architecture, collapsible sidebar, current backend authorization and emergency workflows. No automated account/session/device/network enforcement, no new top-level navigation, and no case-management controls until persistence and authorization contracts exist.
+- **Research basis:** NIST SP 800-61 Rev. 3 (2025), NIST Incident Response project, ACSC incident response planning guidance, and OWASP Logging Cheat Sheet.
+- **Commits:** To be recorded after the sequential documentation updates complete.
+- **Validation boundary:** Repository source and documentation review plus external standards research. No application code, database schema, RPC, grants, provider settings, notifications, production deployment, or merge changed. Exact-head CI must be rechecked after the documentation commits; existing workflow results are not transferable to a new head.
+- **Next:** Verify the three updated documentation files and exact PR head/checks. Keep PR #370 open and unmerged until all required checks pass on one exact head and outstanding review/acceptance requirements are satisfied.
+
+
+## 2026-11-26 — Admin IPS monitoring assurance and telemetry freshness research (Section 45)
+
+- **Scope:** Continued on the existing docs/admin-ips-ui-master-plan branch and PR #370. Inspected the Admin Overview dependency-probe implementation and display, the data-free Supabase health RPC, Laravel dependency-health CLI tests, and existing security-event coverage and dependency-monitoring research.
+- **Verified current implementation:** Admin Overview runs three bounded on-demand probes: Laravel /up, Supabase Auth /auth/v1/health, and the fixed data-free api_dependency_health() RPC using the current Admin session. The browser probes have a five-second bound and distinguish healthy, slow, and unavailable. The UI scopes its summary to those three checks and lists FCM, routing, Storage, end-to-end workflow, and persistent monitoring as outside coverage. The Laravel CLI separately supports configuration-only and explicit live read-only diagnostics.
+- **Remaining evidence gap:** No reviewed repository evidence establishes durable probe history, scheduled monitoring, telemetry source heartbeats, ingestion/evaluation pipeline health, independent audit-sink failure monitoring, alert delivery monitoring, or complete emergency readiness. A quiet event stream cannot prove source health or absence of suspicious activity.
+- **Change:** Added Section 45 to docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md. It defines four separate dimensions (dependency reachability, telemetry-source health, detection-pipeline health, and coverage/confidence), explicit freshness states and timestamps, source inventory requirements, independent monitor-of-monitor paths, liveness/readiness separation, sustained alert thresholds, operator UI semantics, and acceptance tests.
+- **Design invariants:** Keep the current three-probe scope honest; do not introduce a global all-clear score, claim continuous monitoring, add a paid provider/credential/scheduler, or block SOS/dispatch on optional dependencies. Preserve the existing theme, eight-section IA, and collapsible sidebar.
+- **Research basis:** NIST SP 800-137, NIST RMF Monitor step, ASD ACSC/CISA/FBI/NSA Best Practices for Event Logging and Threat Detection, and CISA LOTL joint guidance.
+- **Validation boundary:** Repository source inspection, tests/source-contract inspection, and external standards research. No application code, database schema, RPC, grants, provider configuration, recurring job, notification destination, production deployment, or merge changed. CI must be checked on the final PR head; no prior-head result is transferable.
+- **Next:** Verify all three documentation updates, comment on PR #370, and inspect exact-head CI. Keep the PR open and unmerged until required checks and review conditions are satisfied.
+
+
+## 2026-11-26 — Admin IPS backup/recovery assurance and Data & Continuity UX research (Section 46)
+
+- **Scope:** Continued on docs/admin-ips-ui-master-plan and PR #370. Inspected AdminConsole Data & Continuity and Security status UI, backup/restore research plan, PostgreSQL and Storage operator procedures, isolated restore checklist, local manifest tools, and Storage bucket inventory SQL.
+- **Verified repository UI:** Data & Continuity already has Backup & recovery and Attachment safeguards views. The recovery view correctly states no live backup schedule, off-site copy, freshness record, or completed restore drill is connected. The attachment view correctly says live object inventory, byte-integrity scan, retention, upload/download telemetry, and current provider policy checks are not connected. Preserve this honest boundary; do not add duplicate navigation or a raw media browser.
+- **Read-only connected infrastructure check (2026-11-26):** Supabase TACResQ-School-Project ref kttguamhznoflzagfutr is ACTIVE_HEALTHY on PostgreSQL 17.11 in ap-southeast-1. Project detail does not expose billing plan or backup/PITR entitlement. Render TACResQ service srv-db8s5kfavr4c73c5dft0 is a Free Docker web service in Singapore, one instance, branch main, auto-deploy on commit; returned service configuration has no persistent disk. No TACResQ Render Postgres service appeared in the workspace service inventory. No settings or data were changed.
+- **Important new provider research:** Supabase docs updated 2026-11-23 describe beta Restore to a new project. For eligible paid-plan projects with physical backups enabled, it can transfer DB schema/data/roles and Auth user data/encryption root key. It does not transfer Storage object bytes/settings, Edge Functions, Auth settings/API keys, Realtime/database settings, integrations, or project add-ons. TACResQ eligibility remains unverified. This qualifies (but does not contradict) the CLI dump exclusion of managed auth/storage schemas: beta provider clone is a separate recovery path.
+- **Change:** Added Section 46 to the canonical blueprint. It defines progressive recovery evidence levels, independent component tracking, measured RPO/RTO, isolated restore safety, existing two-view Admin UX contract, append-only trusted evidence feed, and Render recovery boundary. It records that manifests prove local integrity, not recoverability.
+- **Design invariants:** Keep existing Data & Continuity two-view IA, current theme, one Admin portal role, and safe evidence-only UI. No backup job, off-site destination, new provider, paid plan, project clone, restore, persistent disk, credential, database/schema, or production setting is added or changed.
+- **Research basis:** NIST SP 800-34 Rev. 1 contingency planning; current Supabase Database Backups and Restore to a new project beta docs; current Render Persistent Disks docs.
+- **Validation boundary:** Source inspection, read-only Supabase/Render configuration inspection, and external provider documentation review. No actual backup/export, download, manifest creation, restore drill, Auth recovery, Storage copy, or production action was performed. PR remains open/unmerged pending exact-head CI and reviews.
+- **Next:** Verify the documentation updates, add a PR #370 evidence note, and inspect checks on the final head.
+
+
+## 2026-11-26 — Emergency-service continuity and graceful degradation research (Section 47)
+
+- **Scope:** Continued on the existing Admin IPS research branch and PR #370. Inspected Android offline SOS resilience and read-sync research, end-to-end workflow review, encrypted SessionStore/TacRepository behavior, OfflineSyncPolicy and WorkManager scheduler, LocationProvider, FCM Android receiver, Laravel FCM dispatcher, FCM attempt-ledger migrations, and relevant tests.
+- **Current safeguards verified in source:** pending SOS is encrypted, owner-bound, retains original request ID/payload through ambiguous failures, and clears only after confirmed success; requester status cache is owner-scoped/read-only with 24-hour expiry; automatic worker is constrained to authenticated read reconciliation and rejects emergency/other mutations; one-time GPS fix does not fall back to lastLocation and exposes permission/service/timeout/invalid/unavailable states; FCM worker has lease/backoff/attempt ledger and Android checks recipient identity before display; Realtime is documented as a refresh hint with inbox reads as source of truth.
+- **Critical operational gap:** Existing end-to-end review says the canonical Render FCM dispatch command is not continuously run by service startup and the free-compatible Supabase Cron + pg_net trigger is not enabled in the connected project. Push scheduling is therefore not verified/active. FCM provider acceptance is not proof of device receipt/display; notification read is not responder acknowledgement or dispatch action.
+- **Change:** Added Section 47 to the canonical blueprint. It defines dependency-specific failure domains, role-specific requester/responder/dispatcher/Admin degraded behavior, SOS submission state machine and truthful copy, FCM evidence distinctions, retry/idempotency classification, Admin monitoring scope, UI status semantics, and a detailed regression matrix.
+- **Design/safety invariants:** No global online/all-clear score; no false empty states; no silent background SOS submission or replay of stale GPS; no blind retries for status/assignment/chat/location writes; no inference of help-on-the-way from a notification; no hotline invention; no production synthetic writes; preserve existing theme, IA, Admin-only portal role, Supabase/Render boundaries, and educational-prototype limitation.
+- **External research:** Android offline-first architecture and location lifecycle guidance; Supabase session refresh/token behavior; Firebase Cloud Messaging delivery semantics and message lifespan; OWASP REST error handling. FCM acceptance is explicitly distinguished from delivery.
+- **Validation boundary:** Repository source/docs/tests inspection and official documentation review only. No application code, database, RPC, scheduler/trigger, FCM destination, provider setting, live data, or deployment changed. Physical-device outage tests and actual provider delivery remain unverified.
+- **PR/CI:** PR #370 remains open and unmerged. At initial check, branch head advanced independently to 51d0c18955f6b1bd21ea7b7ab972df55e03788b4; QA, RPC contract, CI, and security workflows were still in progress, while frontend review, read-only profile verification, automated code review, and Gradle dependency submission had completed successfully. Recheck exact head after documentation updates.
+- **Next:** Verify Section 47, skill, and handoff updates; add a PR #370 comment; inspect final-head CI and continue with the next verified safety/reliability gap.
+
+
+## 2026-11-26 — End-to-end workflow assurance and interaction correlation research (Section 49)
+
+- **Branch/PR:** Continued on `docs/admin-ips-ui-master-plan`, PR #370. At start of this task the exact PR head was `76d1232a4b817aa87f708fd2031264966bed8845`; base/main was `b877cb3819484755145834f528252d13c04fb01b`. The branch already contained Section 48 (security verification strategy), so this work was numbered Section 49.
+- **Repository evidence inspected:** Laravel `RequestCorrelationId` middleware, `SupabaseBridge`, `ApiOperationAuditLogger`, `api_operation_logs` migration, incident status trigger, assignment event history, app action audit migration and Admin investigation RPC, security event coverage review, and end-to-end emergency workflow review.
+- **Verified correlation behavior:** Laravel generates a fresh server UUID per request, ignores caller-supplied `X-Request-ID`, returns its own header, and uses it in selected `api_operation_logs` rows. SupabaseBridge currently passes null provider request IDs for Auth/RPC and does not forward W3C `traceparent`. Domain incident-status and assignment events do not store this common request correlation ID. `app_action_audit_logs` defaults to its own random UUID, not proven to be propagated from the originating interaction. Direct Android/Admin-web Supabase calls bypass the Laravel logger. Admin investigation RPC does not currently include `api_operation_logs`.
+- **External discovery:** Supabase Query Logs docs (updated 2026-11-18) document `sb-request-id` on API Gateway responses and W3C `traceparent` extraction into `trace_id`/`span_id` in project logs. Supabase Correlated Logs entered beta on 2026-11-10 and can connect log items by requestId, traceId, and userId. W3C Trace Context is a Recommendation; OWASP recommends interaction identifiers in event context. Beta availability and project-specific behavior remain to be verified.
+- **Change:** Added Section 49 to canonical blueprint and Section 49 reference to the Admin IPS skill. It defines five distinct identifiers, a staged correlation contract, workflow proof chain, correlation confidence, Admin investigation UX, phased implementation, and tests. It explicitly avoids assuming full traces or a production-grade emergency workflow.
+- **No code/config change:** No instrumentation SDK, logger, schema, RPC, migration, provider setting, paid service, production write, or UI integration changed. This is documentation/research only.
+- **Evidence boundary:** No live trace/log query, synthetic SOS lifecycle, or cross-provider trace was executed. No direct-client trace header behavior or Supabase correlated log availability was confirmed for every API surface. Current exact-head CI must be checked after docs updates; PR remains unmerged.
+- **Next:** Verify the four documentation files, post a PR #370 research note, and inspect CI for the final exact head.
+
+
+## 2026-11-26 — Synthetic SOS lifecycle verification specification (Section 50)
+
+- **Branch/PR:** Continued on `docs/admin-ips-ui-master-plan`, existing PR #370. PR head before this documentation update: `a2ac05ae3cd7a27f8b7448a540584e034066c999`.
+- **Source audit:** Reviewed `docs/architecture/END_TO_END_EMERGENCY_WORKFLOW_REVIEW.md`, offline SOS resilience, FCM operations/runbook, incident/chat/notification docs, SOS idempotency migration, dispatcher team assignment and per-responder status migrations, field-unit claim migration, assignment event history, FCM delivery queue, chat, location writer, and related existing Python/PHP/SQL/Android tests.
+- **Important correction:** There is no universal responder-acceptance event in the dispatcher-managed team path. Dispatcher team assignment and dispatcher-enabled field-unit claiming are distinct paths and must be tested on separate fixtures. Shared incident progress is dispatcher-managed; GPS sharing is a separate explicit action.
+- **Added:** `docs/QA_SYNTHETIC_SOS_LIFECYCLE_VERIFICATION.md`, with synthetic identities, primary team-assignment workflow, separate claimable workflow, source-backed expected evidence, negative side-effect assertions, failure-injection matrix, existing test coverage/limitations, layered execution strategy, acceptance gate, and official references.
+- **Blueprint and skill:** Added Section 50 to canonical master plan and corresponding skill summary.
+- **Existing suite limitation:** `tools/test_workflow.py` defaults to a local deterministic prototype model; optional HTTP mode does not represent Android direct-Supabase E2E. Existing Python source-contract scripts and Laravel fake FCM tests are component evidence, not a full distributed execution.
+- **Deployment blocker:** FCM dispatcher automatic execution is not configured in current Render Free web-service startup; reviewed Supabase project lacks the required cron/net trigger. Push stage remains Blocked/Not configured; no activation or production changes authorized.
+- **No runtime changes:** No code, migration, RPC, schema, credentials, FCM send, worker, cron, Render plan, production data or service setting changed. No test workflow was executed; this is a test specification only.
+- **Next:** Re-fetch and verify all four documentation files, post the PR #370 note, inspect checks on the exact final head. Do not merge until required checks and reviews are complete.
+
+
+## 2026-11-26 — CI coverage audit against synthetic SOS lifecycle (Section 52)
+
+- **Branch/PR:** Continued on `docs/admin-ips-ui-master-plan`, existing PR #370. The PR was open and mergeable at audit start; base `main` was `b877cb3819484755145834f528252d13c04fb01b`. The audited pre-repair head was `4db98b3a457ac5488033947913cc5ab377f48f05`.
+- **Repository instructions re-read:** `AGENTS.md`, `docs/AGENT_WORKFLOW.md`, current workflow inventory, the synthetic SOS test specification, and existing CI/test files.
+- **CI coverage finding:** CI is not build-only. It runs extensive deterministic Python source/migration contracts; an isolated PostgreSQL migration replay/SQL authorization suite; Android JVM unit tests, instrumentation APK compilation, lint and APK builds; Laravel/PostgreSQL feature tests; a bounded local Laravel GET stress smoke; browser prototype capture; CodeQL/security and read-only profile contracts.
+- **Important distinction:** The PostgreSQL service runs migration replay and SQL contracts, but the workflows do not invoke the full Supabase local stack with `supabase start` / `supabase test db`; no pgTAP suite was identified. Android PR CI runs `testDebugUnitTest` and `assembleDebugAndroidTest`, but not `connectedDebugAndroidTest`; a separate manual emulator workflow exists. Laravel feature tests are configured but are downstream of Source checks and were skipped on the audited failing head. Render live/authenticated bridge checks are manual or path-filtered. FCM is tested through fakes/SQL queue contracts, not a real provider-to-device test.
+- **Exact-head evidence at SHA `4db98b3a457ac5488033947913cc5ab377f48f05`:** RPC grant/migration replay passed (run 45841649093); read-only profile passed (45841649063); QA local-stack stress and prototype capture passed (45841649111); Android debug/release build job passed, including JVM tests, instrumentation compilation and lint (run 45841649046); frontend review and automated code review passed (45841649185 / 45841648743). Security run 45841649065 had web/Actions CodeQL and security guardrails passed, Android CodeQL still running at initial inspection, and dependency review skipped because `DEPENDENCY_GRAPH_ENABLED` was not enabled.
+- **CI failure diagnosis:** TACResQ CI run 45841649046 failed in `tools/test_admin_overview_analytics_separation_contract.py` because one expected Overview sentence was stale. Current UI copy says “Today's activity is the exact count returned by the protected investigation feed since Manila midnight”; the contract expected the older “an exact count from…” phrase. Subsequent source checks and downstream migration-replay/Laravel integration jobs were skipped.
+- **Repair:** Updated only the stale expected string in `tools/test_admin_overview_analytics_separation_contract.py`, commit `23d6815a0d2c55b30469e526ac1fbe23a8801fa5`. No application behavior changed. The corrected test and all downstream jobs require a fresh exact-head run; no pass is claimed yet.
+- **Documentation:** Added `docs/QA_CI_COVERAGE_MATRIX.md`; added Section 52 to `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`; updated the Admin IPS skill reference map. The matrix classifies lifecycle coverage and lists exact workflow/run IDs, known skipped/conditional layers, and safe improvement priorities.
+- **External standards checked:** Supabase current testing guidance for pgTAP and CI, and Android guidance distinguishing JVM tests from instrumented device/emulator tests. These standards support future test design; they do not imply that TACResQ already implements those paths.
+- **No operational side effects:** No live Supabase schema/data, Render configuration, worker schedule, FCM provider, credentials, paid service, production account, or real incident changed or exercised. No complete synthetic SOS was run.
+- **Next:** Re-fetch the three updated documents and matrix; inspect the new exact PR head and all workflow results after the source-contract correction. Fix any subsequent genuine/stale contract failure, then verify that downstream Laravel integration and any CI database job actually execute. Do not merge until all required exact-head checks pass.
+
+
+## 2026-11-26 — Follow-up CI contract correction: Admin recovery navigation
+
+- **Latest audited head before repair:** `cca2ab1a32bd2184d3cbd0e10ce04d055b792665`; PR #370 remained open.
+- **Run:** TACResQ CI `45842444081`.
+- **Finding:** The corrected Admin Overview assertion passed. Source checks advanced to `tools/test_admin_recovery_workspace_contract.py` and failed because one assertion expected `Data &amp; continuity</strong>`, but the actual navigation markup is `<span>Data &amp; continuity</span>`. The route, section and navigation item are present; only the expected wrapper was stale.
+- **Repair:** Updated that single test-only assertion to match the current semantic span markup. Commit: `b2c28dc80dc85ccaeacbaa3f8279e88d09a2028c`. No application UI or behavior changed.
+- **Documentation:** Added this second failure/repair to `docs/QA_CI_COVERAGE_MATRIX.md` and Section 52 of the master plan.
+- **Run state at diagnosis:** Source checks failed at the recovery contract; later steps and downstream Laravel/migration jobs were skipped. Android and RPC workflow results were still in progress at the last check. The latest source repair and documentation commits need another full exact-head CI run.
+- **Next:** Inspect checks for the latest branch SHA; verify the two corrected contracts pass, then address any further stale assertions one at a time. Confirm Laravel integration and migration replay actually execute. Do not merge until all required exact-head checks are green.
+
+
+## 2026-11-26 — Disposable local Supabase integration test design (Section 53)
+
+- **Repository / PR:** Continued on `docs/admin-ips-ui-master-plan`, existing PR #370. Pre-documentation audit head was `0b36cf19fcee21368e522897541b3e9295150137`; latest docs commit is recorded by subsequent branch history.
+- **Exact-head CI at pre-documentation head:** Source checks passed; Android debug/release build job passed including JVM unit tests, instrumentation APK compilation and lint; QA local stack stress and prototype capture passed; independent RPC grant contract passed; repository security guardrails and web/Actions CodeQL passed. Laravel/PostgreSQL integration and main CI migration replay had started but had not completed.
+- **Important cancellation qualification:** The local Supabase design documentation then created new commits and changed the branch head. The previous run's Laravel feature-test step was cancelled as the old run was superseded; dashboard checks were skipped and the main migration replay had not completed. Do not carry those in-progress results forward as passes. Recheck fresh runs on the latest exact head.
+- **CI graph finding:** Both Laravel/PostgreSQL integration and the main clean-PostgreSQL migration replay depend on `source-checks`. GitHub Actions skips dependent jobs if a prerequisite fails/skips unless explicitly overridden. This fail-fast gate is appropriate; do not add `always()` to force them to run after failed source contracts.
+- **Local Supabase feasibility:** No `supabase/config.toml` or `supabase/config.jsonc` exists in the repo. Existing migration replay builds minimal stand-in Auth/Storage schemas; it is not the full Supabase stack. Android `AppConfig.kt` hard-codes the hosted Supabase URL/key, so a dedicated local integration build needs a release-safe endpoint override.
+- **Documentation:** Added `docs/QA_LOCAL_SUPABASE_INTEGRATION_PLAN.md`; added Section 53 to `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`; extended `docs/QA_CI_COVERAGE_MATRIX.md`; updated the Admin IPS skill reference.
+- **Recommended implementation order:** First pin the Supabase CLI and add one canonical local config; verify `supabase db reset --local` on clean actual Supabase services; preserve existing PostgreSQL replay; add focused pgTAP tests; then synthetic local Auth/JWT/RPC/Storage/Realtime harness; only then a separate debug/test-only Android endpoint override and optional emulator lane.
+- **Safety:** No CLI config/dependency, migration, pgTAP suite, workflow, Android endpoint override, credential, hosted Supabase project, Render production service, FCM provider, real user or production incident changed or exercised. This turn was research/documentation only.
+- **Next:** Inspect new exact-head runs after documentation commits. Verify CI Source, Android, Security, QA and RPC jobs; then ensure Laravel integration and migration replay both finish successfully. Do not merge until required checks pass on the latest SHA. After that, begin Stage A as a separately scoped implementation only if all migration/config assumptions are confirmed.
+
+
+## 2026-11-26 — RPC authorization regression follow-up (Sections 54–55)
+
+- **Concurrent branch update observed:** PR branch advanced to `2f6b940fe2b60a02e333c8683eaa4958918e59c3` with commit `docs(security): reconcile live public RPC authorization` (Section 54). Preserved this commit and built the next test-design work on top of it.
+- **Section 54 findings reviewed:** 24 public SECURITY DEFINER API entry points, 14 public SECURITY INVOKER API entry points, 13 authenticated-callable private SECURITY DEFINER helpers; all eight Admin wrappers call the shared active Admin + AAL2/TOTP helper; one narrow active-account inconsistency remains in live `api_mark_notification_read(bigint)`; `api_unregister_fcm_token(text)` intentionally allows suspended users to remove only their own exact token; `api_admin_list_audit_logs(integer)` remains a compatibility surface requiring caller trace; trigger-only location function must not be directly callable while its trigger remains operational.
+- **Source/migration cross-check:** `20261105235009_persistent_in_app_notifications.sql` contains the caller profile lookup and caller-owned recipient predicate for mark-read without an active-status check. `20261125020846_account_lifecycle_fcm_token_guards.sql` explicitly implements the suspended self-unregister exception and active-only token SELECT/INSERT/UPDATE policies.
+- **New documentation:** Added `docs/QA_RPC_AUTHORIZATION_RUNTIME_MATRIX.md`; added Section 55 to the master plan; extended `docs/QA_LOCAL_SUPABASE_INTEGRATION_PLAN.md` with same-valid-JWT suspension, notification ownership, FCM cleanup, trigger-only grant and Admin MFA cases; updated the Admin IPS skill reference.
+- **Important test semantics:** Suspend a synthetic local profile while retaining the same valid JWT, then replay that token against PostgREST. Sign-out or a fresh JWT does not prove suspended-session enforcement. Test FCM unregister as a deliberate narrow exception, not a failure of the active-profile guard.
+- **Cross-reference correction:** Section 54.7's trigger-only location reference now points to the Section 30 finding rather than Section 53, because Section 53 is the new local Supabase plan.
+- **Safety:** No mark-read migration, grant change, policy, hosted RPC, live Auth user, token, notification, production database, Render service or FCM provider was changed or exercised. This is test design only.
+- **Next:** Recheck the latest PR head after the Section 54/55 docs commits. Confirm current CI/CodeQL/QA/RPC runs, then add the proposed mark-read migration and runtime tests only as a separate, explicitly reviewed implementation after the local Supabase Stage A is proven. Do not deploy live changes without explicit approval.
+
+## 2026-11-27 — Legacy requester-create RPC grant review (PR #370)
+
+- **Live catalog finding (read-only):** `authenticated` and `service_role` had EXECUTE on `api_create_incident`, `api_create_incident_v2`, and `api_create_incident_v3`; authenticated had no direct INSERT on `public.incidents`. These SECURITY INVOKER grants therefore did not form a working authenticated create path.
+- **Current caller trace:** Android `SupabaseTacApi.kt` and Laravel `backend/src/config/tacru.php` call `api_create_incident_v4` only. The v4 SECURITY DEFINER implementation calls v3 internally; v3 must remain present and owner-callable.
+- **Change:** Added `supabase/migrations/20261127010000_revoke_legacy_incident_create_rpc_execute.sql`, revoking PUBLIC/anon/authenticated/service_role EXECUTE on v1/v2/v3 without dropping or rewriting them. v4 is unchanged. Added `tools/test_legacy_incident_create_rpc_privileges.sql` to verify retained signatures, denied API-role execution, owner EXECUTE on v3, and the v4 -> v3 definer call.
+- **Contracts/docs:** Removed v1/v2/v3 from the active client RPC inventory; added source checks for Android/Laravel v4-only use; added the migration to the pending/unapplied-forward inventory and PostgreSQL replay; updated backend API docs, legacy compatibility note, callable crosswalk target counts, and Section 72 in the master plan.
+- **Compatibility boundary:** The source review does not reveal every historical APK distributed or the exact minimum supported APK version. The old invoker functions already lacked authenticated table INSERT; this change removes misleading callable grants and preserves all signatures. No hosted ACL/migration, production data, Render config, or deployment changed.
+- **Commits:** migration `e2649a860f8552076390a5db4aa4d06d6734f771`; runtime test `2afd49be82af1b4b44bbe249db7094128bdbe130`; source/migration/docs follow-ups are on the same PR branch.
+- **Next:** Validate the exact new head with source contracts, PostgreSQL 16 replay, PostgreSQL 17 RPC grant replay, Android builds, Security, QA and Laravel integration. Do not merge or apply hosted migrations without approval.
+
+## 2026-11-27 — Service-role default ACL inventory (research only)
+
+- Read-only live catalog query found broad schema-scoped default ACLs for both `postgres/public` and `supabase_admin/public`: anon, authenticated and service_role inherit table DML/MAINTAIN, sequence USAGE/SELECT/UPDATE, and function EXECUTE on future objects. No schema-unspecified/global defaults were returned for the inspected object classes.
+- Effective service_role DML was present on 20 public tables in the pre-migration snapshot. This is a server-only privilege layer separate from RLS; service_role bypasses RLS.
+- Source/catalog traces identified the Laravel operation logger (`api_operation_logs`), legacy service-role `api_record_location` writer (`location_logs`), legacy incident v1/v2/v3 writers (now revoked in Section 72), and current SECURITY DEFINER v4/private location paths.
+- Added Section 73 to the Admin IPS master plan. No blanket service_role revoke or hosted ACL/default-privilege change was made. Next safe step is a table-by-table inventory of Laravel, Edge Functions, FCM, Storage, backup, and external consumers before any further DML reduction.
+
+## 2026-11-27 — Service-role table writer matrix
+
+- Traced current Laravel and Edge Function paths. `SupabaseBridge` forwards the caller JWT; `ApiOperationAuditLogger` directly inserts metadata into `api_operation_logs`; `FcmNotificationDispatcher` uses service-role FCM claim/unregister SECURITY DEFINER RPCs and directly PATCHes `fcm_delivery_attempts`; `tacresq-notify` uses service-role to read profiles/incidents/fcm_tokens and delete invalid FCM tokens.
+- Live catalog confirms `api_claim_fcm_delivery_batch` and `api_unregister_fcm_token_for_delivery` are SECURITY DEFINER, service_role-only RPCs. Legacy `api_record_location` is service_role-callable SECURITY INVOKER and inserts into `location_logs`.
+- Added Section 73.6 with candidate least-privilege table/column grants. No service_role DML grants were changed. Column-level PostgREST PATCH/DELETE behavior requires a real local PostgREST integration test before implementation.
+
+
+## 2026-11-27 — Admin session inventory and API-operation correlation validated (PR #370)
+
+- **Exact implementation head:** `13f0d7636d9dad59b35c9d2864e5b6a16f2fae4b`; PR #370 remains open and unmerged.
+- **Session inventory:** Added the MFA-protected, read-only, keyset-paginated Auth session RPC and account-detail UI. Session rows explicitly mean record present / validity not evaluated; no revocation or sensitive token/IP/user-agent projection.
+- **Correlation:** Laravel bridge now captures trusted Supabase `sb-request-id`, falling back to `x-request-id` when the primary header is absent or blank. The protected Admin investigation feed includes minimized `api_operation_logs` metadata under the API operations category and supports shared Laravel correlation-ID search.
+- **CI failure analysis and repair:** The first exact-head run exposed (1) a synthetic Auth test fixture missing required requester phone metadata, causing both PostgreSQL replay and RPC grant-contract failure, and (2) a Laravel fallback-header test where the primary header was blank. Added only a synthetic phone number to the disposable fixture and corrected fallback handling to use `x-request-id` when `sb-request-id` is blank. No production data was involved.
+- **Exact-head validation:** All six workflow runs passed: TACResQ CI (source checks, Android debug/release builds, PostgreSQL 16 clean replay, Laravel/dashboard integration); PostgreSQL 17 RPC grant contract; Security (repository guardrails and CodeQL Android/Web/Actions); QA (local-stack stress and prototype capture); Frontend Review; and read-only profile verification.
+- **Limitations:** API-operation feed covers Laravel-mediated bridge/worker traffic only. Direct Android/browser Supabase calls bypass this bridge. External Supabase Auth audit persistence remains owner-configurable and unverified. Device security events remain untrusted/empty until challenge-verification writers exist. Prototype capture is not manual Admin UI acceptance.
+- **Documentation:** Updated `docs/security/admin-session-inventory-and-event-correlation-implementation-spec.md` with the implemented state and coverage boundaries.
+- **Safety:** Both SQL migrations remain unapplied to hosted Supabase. No Auth setting, live schema/data, RLS/grant, secret, Render configuration, or production deployment changed. No session revocation, account suspension, or merge occurred.
+- **Next:** Map direct Android/browser privileged event paths and identify trusted event-writer boundaries. Keep provider request IDs, Auth session IDs, Laravel correlation IDs, device IDs, and row event IDs distinct. Perform manual Admin UI acceptance before considering the UI slice complete.
+
+
+## 2026-11-27 — Admin operations category validation and direct-client trace research
+
+- **Exact implementation head validated:** `7ef7201e40880a099c42dbed8aa15200b14a02f1`; PR #370 remains open and unmerged.
+- **Additional defect found during direct client review:** the Admin investigation client type and filter UI included the new `operations` category, but its response validator's category allowlist did not. The RPC could return API-operation events that the client then rejected as invalid.
+- **Fix:** Added `operations` to the response validator's accepted category set and added a source-contract assertion that locks the complete category set. Source checks passed on the exact head.
+- **Exact-head CI:** all six workflow groups passed again: TACResQ CI (source, Android debug/release, PostgreSQL 16 replay, Laravel/dashboard integration); PostgreSQL 17 RPC grant contract; Security (guardrails and CodeQL Android/Web/Actions); QA (stress and prototype capture); Frontend Review; and read-only profile verification.
+- **Direct client map:** current Android release uses direct Retrofit/OkHttp Supabase requests; the Render bridge is opt-in for debug only and has a 13-RPC allowlist. The Admin browser uses direct Supabase Auth/MFA/RPC calls. Neither path is comprehensively captured by Laravel's `api_operation_logs` writer.
+- **Research finding:** Supabase's current docs confirm W3C `traceparent` can flow through the API Gateway into `trace_id` log fields, while PostgREST exposes incoming request headers through `current_setting('request.headers', true)::jsonb`. The gateway's `sb-request-id` maps to its log `request_id`; it is not a Postgres request header. The web dependency `@supabase/supabase-js ^2.119.2` is compatible with the documented SDK feature, but tracing is not configured; Android's custom OkHttp path has no trace propagation.
+- **Design boundary:** Treat `trace_id` as a tracing hint only, separate from server-generated Laravel `correlation_id`, provider `sb-request-id`, event-row ID, and verified Auth session ID. Never use a client trace ID for actor identity or authorization.
+- **Documentation:** Added `docs/security/direct-supabase-request-correlation-plan.md` and updated the session/correlation implementation spec with the direct-client coverage gap and test gates.
+- **Safety:** No hosted migration, trace propagation, credentials, Supabase setting, Render configuration, or production data was changed. No session revocation, account suspension, or merge occurred.
+- **Next:** Implement and test the private Postgres traceparent parser plus event-source trace_id columns only after disposable PostgREST proves header delivery; then add client propagation and Admin feed search. Manual Admin UI acceptance remains outstanding.
+
+
+## 2026-11-27 — Direct-client request correlation research (PR #370)
+
+- **Exact-head implementation validation:** `7ef7201e40880a099c42dbed8aa15200b14a02f1`; all six workflow groups passed after adding `operations` to the Admin investigation response validator and locking the full category set in the source contract.
+- **Coverage map:** Android release uses direct Retrofit/OkHttp Supabase requests; Render bridge is debug opt-in only and limited to 13 RPCs. Admin web directly calls Supabase Auth/MFA and Admin RPCs. Laravel's `api_operation_logs` does not capture these direct calls.
+- **New provider research:** Supabase docs now document W3C `traceparent` propagation into API Gateway/Edge Function `trace_id` logs, and PostgREST exposes request headers through `current_setting('request.headers', true)::jsonb`. The gateway's `sb-request-id` maps to provider `request_id`, not a Postgres request header.
+- **SDK readiness:** web `@supabase/supabase-js ^2.119.2` is compatible with current trace propagation but does not configure it; the repository has no tracing runtime or direct `@opentelemetry/api` dependency. Android custom OkHttp transport has no trace header injection.
+- **Architecture:** Keep W3C `trace_id` separate from server Laravel `correlation_id`, provider `sb-request-id`, Auth `session_id`, and event row ID. Trace context is client-influenced and must never establish identity, authorization, device trust, or compromise evidence.
+- **Documentation:** Added `docs/security/direct-supabase-request-correlation-plan.md`; updated the implementation spec with direct-client coverage and exact PostgREST integration gates.
+- **Safety:** No trace propagation, schema migration, hosted settings, secrets, Render configuration, or production data changed.
+- **Next:** Prove actual PostgREST traceparent header delivery in a disposable integration environment; only then add the private parser, nullable trace columns, trusted event-writer propagation, and Admin trace search. Manual Admin UI acceptance remains outstanding.
+
+
+## 2026-11-27 — Follow-up live log correlation and Render investigation
+
+- **Workspace/service identity:** Confirmed Render workspace `My Workspace` and service `TACResQ-School-Project` (`srv-db8s5kfavr4c73c5dft0`), connected to `RamProjector/TACResQ-School-Project`, branch `main`, Singapore region. The PR branch is not the Render service's deployed branch.
+- **Render read-only window:** Queried 2026-11-26 03:00 UTC through 2026-11-27 03:00 UTC. No Render app logs at error/fatal level and no HTTP 5xx request logs were returned. The unfiltered app-log page contained routine PHP worker socket/preconnection messages at info level and was paginated; this is not evidence that all application behavior is error-free. No deploy, service, environment, or configuration action was taken.
+- **Supabase unified log sources:** In the same 24-hour window, the stream exposed 144 `edge_logs`, 72 `pgbouncer_logs`, 35 `postgres_logs`, 26 `auth_logs`, and 10 `auth_audit_logs` rows. Auth and Auth-audit rows were info-level. No `function_edge_logs` rows were present in this window.
+- **Auth audit correlation:** The 10 unified `auth_audit_logs` rows were five pairs of `token_refreshed` and `token_revoked`, each pair sharing one Auth provider `request_id`. This confirms the provider audit events are present in the unified log stream and can be correlated there by provider request ID. It does not make them available to the Admin RPC, which reads Postgres `auth.audit_log_entries`.
+- **Fresh read-only database counts:** `auth.sessions` 15; `auth.audit_log_entries` 0; `public.api_operation_logs` 0; `public.device_security_events` 0; `public.device_sessions` 0; `public.app_action_audit_logs` 0. These are point-in-time counts.
+- **Postgres error scan:** No rows matched error/fatal/warning text in `postgres_logs` during the inspected window. This scan is bounded by log retention, source coverage, and query filters; it is not a universal no-error assertion.
+- **Corrected interpretation:** Do not state that Auth audit logging itself is disabled. The unified provider audit stream is demonstrably populated; only the database relation queried by the current Admin feed is empty. The Supabase Dashboard Auth Audit Logs Postgres-persistence setting remains unverified because the available connector exposes no read-only setting-inspection action. Do not change it without explicit approval.
+- **PR status:** PR #370 remains open and unmerged. Exact head checked: `938705a88ea0f5124c68bc931c15bc749816558b`; all six associated workflow runs completed successfully (CI, RPC grant contract, Security, QA, Frontend Review, and read-only profile verification). Render production remains on `main`; no deployment of this PR was attempted.
+- **Next:** Design a trusted ingestion/read adapter for Supabase Auth audit events that preserves provider request IDs and source provenance, distinguishes unified-log availability from Postgres persistence, and avoids copying IP/user-agent into the Admin UI by default. Separately implement trusted device challenge/proof writers before surfacing device security events. Keep direct Android/browser Supabase operations explicitly marked as uncovered until a verified server-side trace/event path exists.
+- **Safety:** All work in this follow-up was read-only until this task note; no hosted migration, Auth setting, database write, secret, Render configuration, deployment, or merge was changed.
+
+
+## 2026-11-27 — PR #370 exact-head CI and device-verifier boundary recheck
+
+- **Latest PR state before this documentation update:** PR #370 was open, unmerged, and mergeable. The previous head `dca18d6c9e943df1cfb2219a1c538556bdeb5ea4` had six associated workflow runs, all completed successfully: TACResQ CI, RPC grant contract, TACResQ Security, TACResQ QA, Frontend Review, and read-only profile verification.
+- **Job-level verification:** Android debug/release builds, Android JVM tests, Android lint, PostgreSQL migration replay/RPC grant contracts, Laravel/dashboard integration, repository security guardrails, CodeQL Android and Web/Actions, local-stack stress smoke test, prototype screen capture, frontend review, and profile-read-only contract all completed successfully. Optional release signing and dependency-review steps were skipped by their configured conditions. Prototype capture is not manual Admin UI acceptance.
+- **Device-registry source review:** The registry tables remain backend-only with direct client privileges revoked. The repository has no trusted challenge issuance/verification endpoint, no P-256 signing-key client implementation, no atomic challenge-consumption writer, no verified device-to-Supabase-session binding, and no sensitive-operation enforcement. The zero-row live device event/session tables therefore remain expected until a trusted writer exists; the Admin UI must not manufacture alerts from client-submitted identifiers.
+- **Identity boundary reconfirmed:** `backend/src/routes/api.php` uses Laravel `auth:sanctum` and Laravel `User` records. Those personal-access tokens are not Supabase Auth sessions and must never be stored as `device_sessions.auth_session_id`. The optional bridge validates Supabase users but does not currently expose verified JWT `session_id` claims or provide the PostgreSQL transaction needed for atomic challenge consumption. Normal Android and Admin web clients also call Supabase directly, bypassing Laravel route middleware.
+- **Recovered Edge Function documentation correction:** The repository now contains the recovered `supabase/functions/tacresq-notify/index.ts` source mirror. Older Sections 14–15 in the device-security plan incorrectly said no Edge Function source tree or `Deno.serve` implementation existed. Updated those statements and the plan status. The recovered notification function is not a device verifier, no `supabase/config.toml` is present, and its service-role database calls do not preserve caller `auth.uid()`/`auth.jwt()` context.
+- **Safe implementation decision:** Do not add a Laravel Sanctum device-verifier route, do not trust caller-supplied profile/session/device IDs, and do not copy the notification function's service-role pattern. The first verifier must preserve the original verified Supabase user context and atomically consume a purpose-bound one-time challenge, verify a single selected public-key algorithm, bind the actual Supabase `session_id`, and append a trusted event in one transaction. Keep device proof supplementary for Admin (TOTP AAL2 remains authoritative) and never block requester SOS creation.
+- **Documentation commit:** Updated `docs/security/device-security-research-and-implementation-plan.md` to reconcile the recovered notification-function source and remove stale implementation-status claims. Commit: `59cb5b2266f0563d7330b82bd26fa4f0f6df1296`.
+- **Safety:** This continuation performed repository reads and a documentation-only branch update. No hosted Supabase migration, Auth setting, database write, secret, Render configuration, production deployment, session revocation, account suspension, or merge was performed. New checks for the documentation commit must be evaluated separately; the six successful runs above apply to the prior exact head only.
+- **Next:** Inspect the new documentation commit's checks. Then, before device-verifier implementation, establish a disposable authenticated Supabase/PostgREST integration path that proves the original JWT's `auth.uid()` and `session_id` claims reach the database; confirm the approved local function/config workflow and crypto verifier support. Keep the registry unused until the replay, concurrency, ownership, wrong-session, revocation, and event-rollback tests pass.
+
+
+## 2026-11-27 — Live Supabase verifier prerequisites rechecked (read-only)
+
+- **Project health/runtime:** Connected TACResQ project `kttguamhznoflzagfutr` is `ACTIVE_HEALTHY`, region `ap-southeast-1`, PostgreSQL 17.11.
+- **Function inventory:** The live project exposes exactly one active Edge Function, `tacresq-notify`, version 2, with `verify_jwt = true`. Its source digest matches the recovered repository mirror. No device challenge verifier exists in the live function inventory.
+- **Crypto extension inventory:** `pgcrypto` 1.3 is installed in schema `extensions`; `pgsodium` appears in the available extension catalog but has no installed version. This confirms database hashing/random-byte support through pgcrypto, not a verified P-256/ES256 signature-verification implementation. Do not build custom ECDSA verification in SQL.
+- **Live migration history:** The connected project has the device registry foundation and bound-metadata migrations recorded, as well as the Admin TOTP and investigation foundations. Its latest recorded migration is `20261125030354`; the PR #370 session-inventory and API-operation-correlation migrations dated 2026-11-27 are not in the live migration history and remain unapplied. The documentation-only commits in this continuation did not apply them.
+- **Implementation consequence:** The deployed notification function is not a safe device-verifier template because its service-role database client runs outside the caller's `auth.uid()`/`auth.jwt()` context. A new verifier still requires a verified original-user JWT-to-PostgREST integration proof and atomic database transaction design. Keep the device registry unused by clients until that is demonstrated.
+- **Safety:** These project/function/extension/migration inspections were read-only. No SQL, extension, Edge Function, Auth configuration, secret, or production service was changed.
+
+
+
+## 2026-11-27 — Supabase JWT propagation path researched against current docs
+
+- **Official caller-context pattern verified:** Supabase's current Edge Function documentation explicitly supports creating a publishable-key Supabase client with the incoming request's Authorization header forwarded. PostgREST then receives the original user JWT and evaluates SQL under that user's auth context/RLS. The newer `@supabase/server` `withSupabase({ auth: 'user' })` pattern also provides a caller-scoped `ctx.supabase` and verified `ctx.jwtClaims`; no dependency/runtime migration is assumed for TACResQ.
+- **Session claim verified in docs:** Supabase's JWT Claims Reference lists `sub` and `session_id` as required signed claims. The database must still derive the authoritative values using `auth.uid()` and `auth.jwt()->>'session_id'`, and check session validity before binding.
+- **Test convention verified:** Supabase recommends Deno's built-in test runner for Edge Functions and the local CLI stack for local function serving. The current repository's PostgreSQL-only workflow does not start Auth, PostgREST, or Edge Runtime, so it cannot establish JWT propagation.
+- **Documentation updates:** Appended Section 18 to `docs/security/device-security-research-and-implementation-plan.md` describing an isolated local JWT-context proof, positive/negative cases, test-only SQL probe requirements, and subsequent device challenge acceptance criteria. Added official documentation links and clarified that the proof has not yet been executed. Commits: `1ed96bb62894257b48a3a6abffcd1111fb90fcac` and `9f55a142a0333707347f33d41dc4f23b9343f0e1`.
+- **No implementation/deployment:** No device-verifier function, migration, local Supabase config, or CI workflow was added in this continuation. This is intentional: the repository has no established local Supabase CLI/config workflow, and the first test must prove the local Auth → Edge Runtime → caller-scoped PostgREST chain before any trust-writing code is introduced.
+- **Safety:** No hosted Supabase SQL, function deployment, Auth setting, secret, Render configuration, production data, or merge was changed.
+- **Next:** Build a separately isolated advisory CI lane for the local Supabase stack, synthetic Auth users, temporary claim-probe SQL, and temporary Edge Function. Fail closed on non-local URLs; prove `auth.uid()` and `session_id` under two users plus invalid/forged-token cases; always tear down the local stack. Only after that passes should the trusted device challenge verifier be implemented.
+
+
+## 2026-11-27 — Local PostgREST traceparent delivery proven
+
+- **Disposable integration proof:** Extended `tools/test_supabase_jwt_context.py` so its temporary SECURITY INVOKER RPC reads the actual `traceparent` request header from PostgREST's transaction-scoped `request.headers` setting. A valid version-00 traceparent sent through the local Supabase API gateway was returned exactly by PostgreSQL.
+- **Isolation proof:** Extended the existing 24-request concurrent two-user test so each request carries a distinct traceparent. All 24 requests retained the correct caller `auth.uid()`, JWT `session_id`, and matching traceparent value; no cross-request header leakage was observed.
+- **Exact-head evidence:** On commit `e37393440637ed65b25b197cb2cbb8b763568842`, the local Supabase integration job (run `45960382942`, job `140376727302`) emitted PASS for JWT context, traceparent delivery, 24-request isolation, forged identity rejection, cross-user session rejection, anonymous/anon/malformed/expired JWT denial, sign-out row deletion, stale access-token database denial, and revoked refresh-token rejection. The job was completing disposable container cleanup at the time of inspection.
+- **Official behavior:** PostgREST documents that request headers are exposed as transaction-scoped JSON in `request.headers` and header names are lowercased. The test now proves this on the repository's pinned local Supabase stack rather than relying only on documentation.
+- **Trust boundary:** This proves header delivery only. `traceparent` remains client-influenced context; it must never determine actor identity, session ownership, authorization, device trust, compromise status, or automatic account enforcement. Hosted-project behavior and current Android/web client emission remain unproven.
+- **Documentation:** Updated `docs/security/direct-supabase-request-correlation-plan.md` and `docs/security/admin-session-inventory-and-event-correlation-implementation-spec.md` with the evidence and limits.
+- **Other exact-head results at the time:** Source checks, advisory prototype checks, QA screenshot capture/stress, RPC grant contract, Frontend Review, read-only profile verification, repository security guardrails, and CodeQL web/Actions passed. Android debug/release builds, Android CodeQL, clean PostgreSQL 16/17 migration replay, and Laravel/dashboard integration were still running.
+- **Safety:** Only the disposable local CI stack was started and then stopped with its volumes deleted. No hosted Supabase migration, Auth setting, production data, Render configuration, deployment, session revocation, or merge occurred. PR #370 remains open and unmerged.
+- **Next:** Inspect all checks on the new exact head after these documentation commits. Then continue with the private version-00 traceparent parser and nullable event trace IDs only if the full clean replay and current branch checks remain green; keep telemetry fail-open and preserve all existing event/session/correlation identifiers.
+
+
+## 2026-11-27 — Session-to-event correlation coverage gap identified
+
+- **Finding:** The Admin session inventory's `Find activity` action searches the unified investigation RPC by `auth_session_id`, but the current union projects that key only for `app_action_audit_logs`, `device_security_events`, and `api_operation_logs`. The actual populated paths today are selected app-action triggers and Laravel bridge requests after successful Auth `/user` validation.
+- **Missing source joins:** `incident_status_logs`, `incident_claimability_logs`, `incident_request_edit_logs`, `incident_assignment_events`, `admin_audit_logs`, and `account_lifecycle_audit_logs` do not currently store the verified Supabase Auth `session_id`. The account-lifecycle ledger also uses a separate protected reader and is not in the unified investigation feed. Consequently, searching one session does not yet return all incident, assignment, requester-edit, role-change, or suspension/reactivation events performed by that session.
+- **Identity boundary:** The Laravel `local_account_lifecycle_events` ledger belongs to Laravel Sanctum and must not be joined to Supabase Auth session IDs. Supabase Auth audit payloads must not be assumed to contain a session ID without source-specific evidence. Device security has an `auth_session_id` column but no trusted writer.
+- **Documentation:** Updated `docs/security/direct-supabase-request-correlation-plan.md` with the exact writer inventory and source-by-source session-join status. This is a genuine coverage gap, not a defect in the search input or navigation callback.
+- **Next implementation slice:** After the latest exact-head CI is green, add nullable `auth_session_id` to the trusted PostgREST event tables, populate only from `auth.jwt()->>'session_id'` inside their existing RPC/trigger transaction, include the key in minimized investigation details, and add account lifecycle audit rows to a session-searchable protected feed. Test direct SQL spoofing, missing claims, system/service actions, same-session multi-source search, and revoked-session historical retention. Keep all audit rows historical after `auth.sessions` deletion; do not FK the session identifier to the live session table.
+- **Safety:** No hosted migration, Auth setting, data write, deployment, or merge was performed.
+
+
+## 2026-11-27 — Session event correlation implemented and validated
+
+- **Migration `20261127060000_admin_event_session_context.sql`:** Adds nullable `auth_session_id` to incident status, claimability, requester-edit, assignment, Admin role-audit, and account-lifecycle audit events, and attaches a private BEFORE INSERT capture trigger. The trigger uses the signed PostgREST JWT session claim. Historical event values are not FK-linked to live `auth.sessions` rows, so they survive sign-out/deletion. Existing app-action, device-security, and API-operation sources retain their session fields/capture behavior.
+- **Migration `20261127070000_admin_session_activity_feed.sql`:** Extends the TOTP/AAL2-protected investigation feed to include session IDs in minimized details for the newly covered sources and adds `account_lifecycle_audit_logs` as a searchable source. The dedicated lifecycle reader remains available.
+- **Admin web:** Adds the account-lifecycle source to `AdminInvestigationSource` and the Audit Logs source filter.
+- **Runtime test:** Expanded `tools/test_admin_api_operation_investigation.sql` with two independent synthetic Auth sessions. The Admin session search must find role, lifecycle, claimability, and assignment events; the requester session search must find incident-status and requester-edit events. The RPC grant contract passed with these assertions.
+- **Static contracts:** Updated `tools/test_admin_investigation_events_contract.py`, `tools/test_admin_session_inventory_contract.py`, and `tools/test_migration_history_alignment.py` for the new migrations, feed projection, source label, and unapplied-forward migration inventory.
+- **CI Mailpit fix:** The local Supabase JWT test does not send email. CI now starts Supabase with `--exclude mailpit` to avoid the fixed host-port 54324 collision on the runner. The local migration replay and JWT/traceparent integration then passed.
+- **Exact code-head verification:** Commit `94abb9f5251eabfd2f7f722557c6007b6c14671d` passed source checks, Android builds/lint/JVM/instrumentation compilation, PostgreSQL 17 RPC contract, clean PostgreSQL migration replay, local Supabase migration/JWT/traceparent test, Laravel/dashboard integration, QA, Frontend Review, read-only profile verification, security guardrails, CodeQL, and automated review.
+- **Limitations retained:** The session value is a signed JWT claim used as a historical attribution key, not proof that the Auth session row is currently present. `device_security_events` still has no trusted event writer; Supabase Auth audit payloads are not assumed to expose session IDs; direct Android/browser calls bypassing Laravel are not present in `api_operation_logs`. W3C trace parsing and trace-ID persistence are still separate follow-up work.
+- **Safety:** No hosted Supabase migration, production data change, Auth setting change, Render change, deployment, or merge was performed. PR #370 remains open and unmerged. Documentation-only follow-ups are now being checked on the updated head.
+
+
+## 2026-11-27 — Supabase Auth audit source research and read-adapter validation
+
+- **Objective:** Continue the Admin session/security correlation plan by researching how Supabase Auth audit events can be safely represented in the protected Admin investigation feed, then implement the repository-side adapter validation without changing hosted Auth settings.
+- **Research result:** Supabase captures Auth audit events in external log storage and offers an optional Postgres mirror in `auth.audit_log_entries`. The mirror is controlled in Authentication → Audit Logs → Configuration → “Write audit logs to the database”; enabling it affects future events and does not backfill prior external logs. Auth Hooks customize selected Auth-flow stages and are not a general all-event audit webhook, so no custom Auth Hook was introduced.
+- **Live read-only evidence:** The connected TACResQ project is ACTIVE_HEALTHY on PostgreSQL 17.11. The Postgres mirror exists and currently contains 0 rows. A read-only query of the latest 24-hour `auth_audit_logs` stream returned 12 INFO events: 6 `token_refreshed` and 6 `token_revoked`; all 12 had structured provider actor and request-ID fields. This proves external provider events exist independently of the empty database mirror. The project’s Auth Postgres-persistence setting is not exposed by the available read-only project metadata and remains unverified.
+- **Architecture decision:** Keep the native `auth.audit_log_entries` adapter read-only behind the existing Admin AAL2/TOTP investigation RPC. Do not create a duplicate application ledger, Auth-table trigger, custom hook, Management API poller, or external log-drain dependency. Do not infer session IDs or W3C trace IDs from provider request IDs or actor/time proximity. Do not expose raw payload, IP, or user-agent in the Admin feed.
+- **Implementation:** Added a synthetic provider-owned Auth audit row to `tools/test_admin_api_operation_investigation.sql` and assertions that the protected RPC preserves source/category/action/actor mapping while omitting session ID, trace ID, IP, user-agent, and raw payload. Updated `tools/test_admin_investigation_events_contract.py` to require those runtime assertions. Updated `backend/web/src/pages/AuditLogsPage.tsx` to distinguish the external provider stream from the optional Postgres mirror and clarify the unverified setting. Added `docs/security/supabase-auth-audit-source-adapter.md` and updated the session-correlation implementation specification.
+- **Commits on this PR branch:** `36a9451706736e9783f2b6e8b9449d3b44870f37` (SQL runtime fixture); `860efa28f9061bf9ca9ed5aa9c98f8060513af33` (Admin coverage wording); `afdac2ac9b29e222ddcd652d1537df01ecb8e842` (static contract); `4325257d45f647ca33de81ff203a7719f043edf0` (research decision); `b7a9cbd1009a50ff418205dbfa78c7d987d7c444` (implementation specification).
+- **Validation status:** Source edits and commit creation succeeded. Exact-head CI and the PostgreSQL runtime contract have not yet been rechecked on the final documentation commit; do not treat the test as passed until those workflows complete. The synthetic fixture is inside the disposable test transaction and is rolled back.
+- **Safety:** No hosted migration, database write, Auth persistence toggle, log drain, hook, secret, Render setting, deployment, session revocation, or merge was performed. PR #370 remains the existing open PR; no duplicate PR was created.
+- **Next:** Inspect CI on the final exact PR head and fix any failures in the new Auth audit fixture/contract. If checks pass, leave PR #370 open pending manual Admin UI acceptance and project-owner confirmation of the optional Auth Postgres persistence setting. Do not deploy or merge without the existing release gates.
+
+
+- **Additional hardening:** Extended the disposable SQL privilege contract to assert that neither `authenticated` nor `anon` can SELECT directly from `auth.audit_log_entries`. The static Python contract now requires these privilege assertions. This keeps provider-owned audit rows behind the protected Admin RPC.
+- **Final test-source adjustment:** Corrected the static UI-copy assertion to match the page's typographic apostrophe. CI is being evaluated against the latest branch head, not the earlier in-progress head.
+
+
+- **CI defect found and corrected:** The first final-head source-check run exposed a stale assertion in `tools/test_admin_totp_contract.py` that still required the previous Auth audit copy. Updated it to assert the new optional-Postgres-mirror/external-stream wording. A separate RPC-grant run then exposed a provider-schema mismatch in the new SQL fixture: the connected hosted Auth audit table uses a UUID `id`, while the pinned clean migration-replay Auth schema uses BIGINT. The protected reader already treats the source row ID as text; the disposable fixture now inspects the local column type and inserts a matching UUID or BIGINT value. Added a static contract for both branches and documented the observed schema difference. These are test/contract fixes; no hosted Auth table was changed.
+- **New commits:** `233596337136b4699e2c19f025129fc81ef15a27` and `9c0507df77c3f495276b251a8a5367cbac76effb` (TOTP assertion alignment); `7d9bc977e539a2cce4c414080cbae7eb0b7f23a2` (type-adaptive disposable fixture); `62dbd4c36b8e2460b9f7b36b443dd117580c23d7` (static type-adaptive fixture contract); `8817fb7da4da9dd71c49a73ffb7b46f19604e0a9` (provider ID compatibility documentation).
+
+
+- **Fixture refinement:** The repository's clean migration-replay schema defines its BIGINT Auth audit primary key as `GENERATED ALWAYS AS IDENTITY`. The BIGINT branch now omits the ID and lets PostgreSQL generate it; the hosted UUID branch still supplies a UUID. The fixture remains isolated and adapts to both observed shapes without changing the provider table.
+
+
+- **Second static-copy assertion correction:** The Admin TOTP contract was still failing because its new assertion used a curly apostrophe while the footnote uses a straight apostrophe. Corrected the assertion to match the exact rendered copy. The separate investigation-source contract already passed on the previous run; the final exact-head source checks must still complete successfully.
+
+
+## 2026-11-27 — Supabase Auth audit adapter validation completed
+
+- **Implementation head validated:** `ea7b0b7a264d51da136c6814a3fd55f1cbff476d` (PR #370, still open and unmerged).
+- **Auth audit runtime proof:** The PostgreSQL 17.12 RPC grant contract passed. It ran the disposable Auth audit fixture through `api_admin_list_investigation_events`, checked provider source/category/action and actor mapping, verified no fabricated Auth session or W3C trace reference, excluded IP/user-agent/raw payload, and asserted neither `anon` nor `authenticated` can directly SELECT `auth.audit_log_entries`. The SQL transaction rolled back.
+- **Static contracts:** `tools/test_admin_investigation_events_contract.py` passed, including the new Auth source/runtime assertions. `tools/test_admin_totp_contract.py` passed with the corrected source-coverage wording.
+- **Exact-head workflows all passed:** TACResQ CI (source checks, Android debug/release build job, full local Supabase migration replay, Laravel/dashboard integration, clean PostgreSQL migration replay, advisory prototype checks); RPC grant contract; TACResQ Security (repository guardrails and CodeQL Web/Actions and Android); TACResQ quality assurance (browser capture and local stack stress); TACResQ Frontend Review; and read-only profile verification.
+- **Android artifacts:** CI uploaded `tacresq-android-apks` and `tacresq-android-lint-report` to [run 45997992988](https://github.com/RamProjector/TACResQ-School-Project/actions/runs/45997992988). Demo debug, Supabase debug, and release APK collection succeeded. Release signing was not configured, so the signed-release verification step was skipped; do not describe the release APK as signed.
+- **Remaining external prerequisite:** The hosted project's optional Auth Audit Logs Postgres-persistence setting is still unverified. External `auth_audit_logs` events were observed, but the hosted `auth.audit_log_entries` mirror had zero rows. No Auth setting was enabled or changed. Owner confirmation/approval is required before enabling it; enabling is expected to apply only to future events, not historical backfill.
+- **PR status:** #370 remains open, mergeable, and unmerged. No human review or review threads were present at the last check. No production migration, hosted data write, deployment, Render change, session revocation, or merge was performed.
+- **Next:** Treat the repository-side Auth audit source adapter slice as complete. Keep the mirror's live status explicitly unverified until an operator checks the dashboard setting and, if approved, validates a controlled future event. Continue the separate trusted device-security event-writer work only as its own reviewed task; do not infer device security from empty event rows.
+
+---
+
+## TACResQ trace-correlation validation follow-up — 2026-11-28
+
+- **Objective:** strengthen direct Android Supabase request trace propagation without changing authentication, authorization, SOS, dispatch, or emergency behavior.
+- **Source review:** PR #370 already contains the shared Android OkHttp TraceparentInterceptor, browser Supabase fetch wrapper, Laravel trace validation/forwarding, PostgreSQL trace parser/stamping triggers, and protected Admin trace search. The direct Supabase correlation plan's source inventory had stale rows that still described those implemented trace writers as absent.
+- **Implementation commit:** 0900b6f12d2bcfca2cff8b5335eec1ef3504ceeb adds a MockWebServer HTTP integration test for the Android interceptor. It checks valid non-zero version-00 traceparent values, overwriting caller-provided trace context, and unique values across separate HTTP requests.
+- **Research/documentation commit:** f81349c6a791bf99f35b16a2f346b3d2daedbf76 updates the direct Supabase request-correlation inventory to match the existing trace-stamping implementation and records the new Android HTTP integration test.
+- **PR:** #370, branch docs/admin-ips-ui-master-plan, base main. PR remains open and mergeable; no review approval exists.
+- **Validation:** GitHub Actions were triggered on the latest head f81349c6a791bf99f35b16a2f346b3d2daedbf76. At the time of this entry, TACResQ CI was pending; TACResQ Security, QA, and RPC grant contract were in progress; Frontend Review and read-only profile verification had passed. Do not claim the new test passed until the exact-head CI result completes.
+- **Remaining external gates:** execute Android Keystore instrumentation tests on a supported physical device/emulator; validate hosted Supabase transaction-pooler session_user identity/TLS; implement and independently review Android-to-verifier integration, sensitive-operation enforcement, and device revocation/recovery; perform manual Admin UI acceptance; obtain independent security/maintainer review; deploy only after approval. No production database, Auth, Edge Function, Render, or user data was changed.
+- **Next action:** inspect exact-head CI logs after all six workflow groups finish; repair any failure without weakening contracts. Keep the device registry dormant and preserve requester SOS/emergency availability.
+
+
+## 2026-11-28 — PR #370 latest-head validation and next gates
+
+- Inspected exact head `6ae1b2aea0481276a13951ae7ae9f29a455aac8d` on `docs/admin-ips-ui-master-plan`.
+- Latest workflows all completed successfully: TACResQ CI `46103650222`, TACResQ Security `46103650209`, RPC grant contract `46103650173`, QA `46103650193`, Frontend Review `46103650181`, and read-only profile verification `46103650220`.
+- Android JVM tests, lint, demo/Supabase debug builds, release build, and APK artifact upload passed. Release signature verification skipped because signing credentials are not configured. Android Keystore instrumentation tests compiled but were not executed on a physical device/emulator.
+- Local Supabase verifier integration, migration replay, Laravel/dashboard integration, browser suite, CodeQL, repository security guardrails, RPC grants, and QA stress smoke test passed on this exact head.
+- Re-reviewed the device verifier Edge Function, private SQL verifier routines, P-256 crypto helper, Android Keystore manager, and instrumentation tests. The verifier foundation is implemented and locally tested; operational client integration and enforcement remain intentionally dormant pending hosted transaction-pooler identity/TLS validation, real device/emulator testing, independent security review, and recovery/revocation design.
+- No production Supabase/Auth/Render/Edge Function changes, deployment, user-data changes, or merge occurred. PR #370 remains open; no human review/review threads were recorded.
+- Next: complete device/emulator and hosted-pooler validation with authorized environment access, obtain independent maintainer/security review, then implement the separately reviewed client integration/revocation UX without blocking requester SOS. Manual Admin UI acceptance and owner confirmation of hosted Auth audit persistence remain open.
+
+
+## 2026-11-28 — Manual Android instrumentation diagnostics
+
+- Latest validated PR head before this follow-up: `bde453193e2351f3462a3f2105a091b9ac46c665`; all six PR workflow groups passed.
+- Preserved the existing manual-only emulator policy. Updated `.github/workflows/android-emulator-manual.yml` to capture adb logcat and device properties on failure and always upload connected Android instrumentation XML/HTML reports under `tacresq-android-instrumentation-results` with seven-day retention.
+- Updated `tools/test_android_emulator_kvm.py` to enforce KVM setup ordering, failure diagnostics, always-run artifact upload, and expected result paths.
+- Commits: `cd29120c7fac0a3a8bc7a90527f686863a5388ff`, `f31aa21b1619800466157933763c1bbfa26318ca`.
+- This is instrumentation observability, not proof of test execution. The available GitHub integration does not expose workflow dispatch. Device-level Keystore tests remain pending until the manual workflow is actually run. Hosted pooler identity/TLS, independent security review, operational client integration/revocation/recovery, manual Admin acceptance, and owner-approved deployment remain open. No production changes or merge.
+
+## 2026-11-28 — Hosted Supabase read-only baseline assessment
+
+- Inspected TACResQ-School-Project (kttguamhznoflzagfutr) read-only: ACTIVE_HEALTHY, PostgreSQL 17.11.0.003, ap-southeast-1.
+- Hosted migration history ends at 20261125030354; PR #370 migrations from 20261126/27 are not deployed.
+- Hosted registry tables exist, but dedicated tacresq_device_verifier role and private verifier routines are absent. Only tacresq-notify v2 appears in deployed Edge Function inventory.
+- Hosted service_role still has INSERT/SELECT/UPDATE grants on device registry tables; no anon or authenticated grants were returned. This is the legacy boundary before the PR migration that revokes service_role access.
+- Supabase SQL MCP connection reports session_user=postgres; it is not the transaction pooler and cannot validate dedicated role identity/TLS.
+- Security Advisor snapshot: 16 informational RLS-enabled/no-policy findings, 24 authenticated SECURITY DEFINER warnings, one leaked-password-protection-disabled warning. These require contextual review; no automatic grant/policy changes were made.
+- No production SQL writes, migrations, Auth setting changes, Edge Function deploys, or user-data changes. Device verifier rollout remains blocked pending a coordinated approved deployment and pooler validation.
+- Research plan entry committed as dbe27eabd5466e659aa48ed3585aea82e5e98bde.
+
+
+## 2026-11-28 — Exact-head validation, emulator diagnostics, and hosted advisor gates
+
+- **Task:** Continue the TACResQ Admin IPS/security research and implementation on the existing PR #370 branch; preserve one-PR consolidation, current authorization boundaries, and requester emergency availability.
+- **Current branch/PR:** `docs/admin-ips-ui-master-plan`, PR [#370](https://github.com/RamProjector/TACResQ-School-Project/pull/370). Before this task update, exact head was `a9d6c67d3f145ebe45920a9450704e34b6ee7d57`; branch was 0 commits behind `main` and 750 commits ahead. PR remained open, mergeable, and unmerged. No human reviews or review threads were recorded.
+- **Exact-head CI:** all six workflow groups passed on `a9d6c67d3f145ebe45920a9450704e34b6ee7d57`: TACResQ CI, TACResQ Security, QA, RPC grant contract, Frontend Review, and read-only profile verification. TACResQ CI includes Android debug/release builds, Android JVM tests, instrumentation-test compilation, Android Lint, local Supabase verifier integration, clean PostgreSQL migration replay, and Laravel/dashboard integration. Security includes repository guardrails and CodeQL. The manual emulator workflow itself was not dispatched.
+- **Manual emulator workflow hardening:** commit `cd29120c7fac0a3a8bc7a90527f686863a5388ff` adds failure-only emulator logcat/device-property capture and instrumentation XML/HTML artifact upload; commits `f31aa21b1619800466157933763c1bbfa26318ca` and `a9d6c67d3f145ebe45920a9450704e34b6ee7d57` add static assertions for manual-only execution, KVM setup, connected instrumentation, and full-SHA-pinned emulator/artifact actions. This is diagnostic readiness, not proof of an emulator test run.
+- **Hosted Supabase baseline:** project remains ACTIVE_HEALTHY on PostgreSQL 17.11.0.003, but migration history ends at `20261125030354`; PR verifier migrations are not deployed. The dedicated `tacresq_device_verifier` role, private verifier routines, and `tacresq-device-verifier` Edge Function are absent. Legacy `service_role` device-registry grants remain in hosted state until an approved coordinated rollout.
+- **Advisor findings:** Security Advisor: 16 informational RLS-enabled/no-policy findings, 24 SECURITY DEFINER executable warnings, and leaked-password protection disabled. Performance Advisor: 10 unindexed foreign keys, one RLS initialization-plan warning on `incident_assignment_events_dispatch_read`, and 34 unused-index notices. Do not blindly add policies, revoke functions, or drop unused indexes; review effective grants, function-level AAL2 checks, query plans, and workload before proposing changes. Leaked-password protection is a hosted Auth setting and requires owner approval and login-flow testing.
+- **Research-plan update committed:** `a65f504c8e59f859c1d5fb3ad9c2023700f444d9` updates `docs/security/device-security-research-and-implementation-plan.md` with the exact-head validation, manual emulator evidence boundary, advisor findings, and remaining release gates.
+- **Safety:** no production migration, database role/password, Auth setting, Edge Function, Render configuration, deployment, or user data was changed. No tests were weakened. No merge was performed.
+- **Remaining blockers:** actual manual emulator/device execution; hosted transaction-pooler `session_user` and TLS validation; Android verifier integration and separately reviewed sensitive-operation enforcement; device revocation/recovery UX; manual Admin UI acceptance; independent security/maintainer review; explicit owner approval for a coordinated deployment.
+- **Next:** validate the documentation commit's exact-head CI, refresh the PR description to reflect the latest validation head if needed, and keep PR #370 open until all required human and hosted-environment gates are satisfied.
+
+
+## 2026-11-28 — Exact-head check-run closeout
+
+- **Validated commit:** `a2e2b7ec4f0abe059398de39e3c77d2b529b1225`.
+- **Check-run inventory:** all 18 check runs completed; 16 success, one neutral aggregate CodeQL check, and CodeRabbit skipped. The Android (Java/Kotlin) and Web/GitHub Actions CodeQL jobs both succeeded; repository security guardrails also succeeded. CodeRabbit is not available as a review approval because repository eligibility requirements are not met.
+- **Successful exact-head checks:** Android debug/release builds; source checks; clean PostgreSQL migration replay; full local Supabase migration replay; Laravel/dashboard integration; RPC grant contract; QA local-stack stress smoke test; QA prototype screen/activity capture; Frontend Review; read-only profile verification; static security/correctness review; Gradle dependency submission; and the remaining listed CI contracts.
+- **Branch state at closeout:** PR #370 remains open, unmerged, mergeable, and 0 commits behind `main`. No human review submissions or inline review threads were present.
+- **Research-plan update:** commit `106bf6b6f331a1dc3d6b29aecebb883fa1dd6089` records the exact-head check-run inventory and evidence limits in `docs/security/device-security-research-and-implementation-plan.md`.
+- **Validation limits:** no actual manual emulator/device execution, manual Admin UI acceptance, hosted transaction-pooler identity/TLS test, hosted verifier deployment, or independent human security review has occurred. CI and prototype capture do not replace those gates.
+- **Safety:** no production Supabase migration, DB role/password, Auth setting, Edge Function, Render configuration, deployment, or user data was changed. No security check was weakened and PR was not merged.
+- **Next release decision:** keep the device registry dormant and PR #370 open until hosted pooler verification, manual Android device testing, device API/enforcement and recovery design, manual Admin UI acceptance, independent review, and explicit owner approval are complete.
+
+
+## 2026-11-28 — Android device-proof signature DER validation
+
+- **Objective:** harden the isolated Android verifier transport so malformed signatures are rejected before HTTP transmission and the client wire contract matches the trusted Edge Function parser.
+- **Research finding:** the shared Edge Function crypto module already decodes canonical Base64URL and strictly parses P-256 DER signatures, rejecting malformed sequence lengths, trailing data, non-minimal/negative/zero scalars, and out-of-range P-256 values. The Android transport previously checked only the encoded character set and length, allowing malformed DER/P1363 data to reach the verifier request boundary.
+- **Implementation:** added canonical unpadded Base64URL decoding and strict DER SEQUENCE/INTEGER parsing to DeviceProofVerifierApi; enforces 8–72 DER bytes, exact sequence boundaries, two positive minimally encoded P-256 scalars and the P-256 group order. Server-side verification remains authoritative.
+- **Regression tests:** valid minimal DER fixture plus malformed 64-byte P1363, zero scalar, negative scalar and padded Base64URL rejection before any MockWebServer request.
+- **Preserved boundary:** verifier transport and key manager remain dormant; no login/SOS/dispatch/chat/notification/Admin integration, role change, production Supabase/Render change, or deployment.
+- **Branch/PR:** docs/admin-ips-ui-master-plan, PR [#370](https://github.com/RamProjector/TACResQ-School-Project/pull/370). Parent head before this implementation: 2d85ab466034ae1c962fba8f7bd8ed975bef6cc1.
+- **Validation:** exact-head CI pending; no tests or workflow results are claimed as passed for this implementation yet. Device emulator execution and hosted pooler/deployment validation remain separate and not run.
+- **Next:** inspect the new exact-head workflow jobs; fix any genuine Kotlin/test failures without weakening contracts, then record exact check-run outcomes and refresh the PR description.
+
+
+## 2026-11-28 — Android DER transport implementation exact-head CI closeout
+
+- **Implementation commit:** c0822ef66e6df0a04df82cd3348aef7ec545f20f on the existing docs/admin-ips-ui-master-plan branch / PR #370.
+- **Exact-head result:** all six major workflow groups completed successfully on c0822ef66e6df0a04df82cd3348aef7ec545f20f: TACResQ CI (46115636286), TACResQ Security (46115636318), TACResQ QA (46115636343), RPC grant contract (46115636258), TACResQ Frontend Review (46115636271), and read-only profile verification (46115636341). Additional static security/correctness review (46115634900) and Gradle dependency submission (46115632267) also succeeded.
+- **Check-run inventory:** 18 completed checks: 16 success, aggregate CodeQL neutral, CodeRabbit skipped. The Android Java/Kotlin and Web/GitHub Actions CodeQL analysis jobs both succeeded; repository security guardrails succeeded. CodeRabbit skipped because the repository does not meet its review eligibility policy and is not a human review.
+- **Android evidence:** demo-mode debug APK, Supabase-mode debug APK, release APK, Android JVM unit tests (including DeviceProofVerifierApiTest and DeviceProofMessageTest), Android Lint, and instrumentation-test compilation all passed. Actual Android instrumentation execution on an emulator/physical device was not performed. Release-signature verification was skipped because signing credentials were not configured; the release APK is not claimed to be signed.
+- **Database/backend evidence:** full disposable local Supabase migration replay, clean PostgreSQL migration replay, Laravel/dashboard integration, and RPC grant contract all passed. Local verifier integration used disposable services/credentials and cleaned them up; this does not prove hosted pooler identity/TLS or production deployment.
+- **QA evidence:** local-stack stress smoke test, prototype capture, advisory prototype checks, and static UI/workflow review passed. Prototype capture is not manual Admin UI acceptance.
+- **Artifacts from TACResQ CI run 46115636286:** Android APK archive artifact 15251956274 (113,994,119 bytes; SHA-256 184857378301d011cbcfa7c53ea2a2e998ee4325000b8704d14b8ac599444938); Android Lint report artifact 15252315088 (44,438 bytes; SHA-256 9c6305cdb9944722fa474f5d1c277928b2ad528aefca33267e1b5068f355f9a8). Artifacts expire 2026-12-12 and 2026-12-05 respectively.
+- **PR state at closeout:** PR #370 open, unmerged, mergeable; no human reviews or inline review threads. The PR still has 106 changed files and 772 commits. No merge or production deployment occurred.
+- **Remaining gates:** manual Android device execution; hosted transaction-pooler identity/TLS validation; hosted verifier role/routines/Edge Function deployment under explicit approval; separately reviewed client integration, sensitive-operation enforcement and revocation/recovery; manual Admin UI acceptance; independent human security/maintainer review. Keep device registry and verifier dormant; requester SOS and emergency workflows must remain available from new/unverified devices.
+- **Safety:** no production Supabase migration, DB role/password, Auth setting, Edge Function, Render configuration, deployment, or user data was changed.
+- **Next:** continue with the next independently testable repository-side security or Admin IPS improvement. Do not activate hosted/device functionality or merge solely on automated CI.
+
+
+## 2026-11-28 — Canonical device UUID input hardening
+
+- **Finding:** Java UUID.fromString accepts abbreviated UUID group forms and silently normalizes them. The Android verifier transport previously normalized a caller-provided device ID before sending it, which could turn malformed input into a different valid identifier.
+- **Implementation:** require the same canonical UUID pattern used by the verifier before UUID.fromString normalization in session-proof challenge issuance.
+- **Regression:** added a MockWebServer test proving abbreviated input 1-1-1-1-1 is rejected before any network request.
+- **Safety:** server ownership/session checks remain authoritative; verifier transport stays dormant; no operational Android, SOS, dispatch, chat, notification, Admin, production Supabase, or Render behavior changed.
+- **Branch/PR:** docs/admin-ips-ui-master-plan, PR #370; parent head c83b9f0ec8c03032159aecf6211444844a2686d6.
+- **Validation:** exact-head workflows pending; no result claimed.
+
+
+## 2026-11-28 — Canonical device UUID hardening exact-head closeout
+
+- **Source commit:** 708779f1a076d28e7303fe010fa2c3810aadb108 on PR #370.
+- **Validation:** all six major workflow groups passed. 18 check runs completed: 16 success, aggregate CodeQL neutral, CodeRabbit skipped. Both Android and Web/Actions CodeQL analyses passed; repository security guardrails passed.
+- **Android:** JVM tests including abbreviated UUID rejection-before-network, Android Lint, instrumentation-test compilation, demo/Supabase debug APKs, and release APK build passed. Release-signature verification skipped because signing credentials were not configured. No emulator/physical-device test was run.
+- **Backend and QA:** full local Supabase migration replay, clean PostgreSQL migration replay, Laravel/dashboard integration, RPC grant contract, local stack stress smoke, prototype capture, Frontend Review, and read-only profile verification passed.
+- **Artifacts:** APK archive 15251693882 (SHA-256 0fff96d8a74143980c94742ff1f788a023d6edb1e8945dcd57741cf21551948b); Lint report 15251866888 (SHA-256 b8d29787f1ce3b4f3664cfef38db53ff4321994130a2dfca2d6b3040b691f31f).
+- **Remaining:** physical device execution, hosted transaction-pooler identity/TLS, hosted verifier deployment, operational registration/enforcement/revocation/recovery, manual Admin UI acceptance, and independent human security review remain outstanding. No production state changed.
+
+
+## 2026-11-28 — Exact-head validation and continuation checkpoint
+
+- **Objective:** Continue TACResQ Admin IPS/security implementation on the existing PR #370 branch; preserve one-PR scope and avoid unapproved production changes.
+- **Branch/PR:** `docs/admin-ips-ui-master-plan`, [PR #370](https://github.com/RamProjector/TACResQ-School-Project/pull/370). Before this checkpoint commit, exact source head was `af9a819bdffb451b3803e6cec629b54d149dd76b`; PR was open, unmerged, and GitHub reported mergeable.
+- **Current exact-head CI:** all six primary workflow groups completed successfully for that head: TACResQ CI (including source checks, Android debug/release build job, clean PostgreSQL replay, local Supabase replay, and Laravel/dashboard integration), TACResQ Security (repository guardrails and Android/Web+Actions CodeQL jobs), TACResQ QA, RPC grant contract, Frontend Review, and read-only profile verification.
+- **Android job evidence:** demo-mode debug APK, Supabase-mode debug APK, release APK build, JVM tests, Android Lint, and instrumentation-test compilation passed. Signed APK verification was skipped because signing configuration was absent. Instrumentation tests were compiled but not executed on an emulator or physical device.
+- **PR review state:** no submitted human reviews or inline review threads were present at inspection. Automated Frontend Review is not a human security review.
+- **Repository scope:** PR diff currently reports 106 changed files. GitHub compare reports 775 commits ahead of main and zero behind; this unusually large history difference requires explicit maintainer review of the commit range before merge. Do not infer that the large commit count means 775 new feature changes.
+- **Research/design source:** the Admin IPS operating skill remains in `.agents/skills/tacresq-admin-ips/SKILL.md`; the canonical UI functionality plan is `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`. Preserve existing theme, Admin-only web boundary, role separation, truthful telemetry coverage, and current responsive navigation behavior.
+- **Outstanding release gates:** manual Admin UI acceptance; Android Keystore instrumentation execution on a device/emulator; independent human security/maintainer review; hosted Supabase verifier role/routines/Edge Function deployment and transaction-pooler identity/TLS validation; separately approved rollout and rollback plan. The device verifier remains dormant and must not gate requester SOS or emergency workflows.
+- **Production safety:** no live Supabase migration, Auth setting, role/credential, Edge Function, Render configuration, deployment, or production data was changed.
+- **Next action:** inspect and address the next source-backed defect in the Admin IPS/security slice on this same branch; keep PR #370 open until human review and all applicable rollout gates are satisfied. Revalidate every subsequent source commit on its exact head SHA.
+
+
+## 2026-11-28 — Admin audit source inventory correction and exact-head validation
+
+- **Objective:** Continue the TACResQ Admin IPS implementation on the existing PR #370 branch; fix source-backed coverage defects and add regression protection without changing production state.
+- **Implementation:** Corrected `backend/web/src/pages/AuditLogsPage.tsx`. The Included sources list previously repeated Device security events, omitted Account lifecycle, and the coverage summary said nine readers. It now lists all ten source labels exactly once, adds the dedicated Account lifecycle reader/source description, and states ten source readers. Device-security writer limitations remain explicit; no event writer or alert capability is claimed.
+- **Regression coverage:** Updated `tools/test_admin_investigation_events_contract.py` to assert the exact ten expected source labels, uniqueness, row count, and coverage-summary count. Updated two legacy string assertions to match the canonical device-source wording after removing the duplicate row.
+- **Commits:** `e935f0cca18326ac062dbb042fcf85144d45c9b0` introduced the UI/source-inventory correction and initial regression test; `903f7bb96948f78f2c8884a2ef341bccc900a798` aligned the first stale device-source assertion; `bc5fa33fd4bf1cd00cac583cdf4739c1f523bc5d` aligned the remaining stale assertion and is the validated source head before this task-log update.
+- **Exact-head CI for `bc5fa33fd4bf1cd00cac583cdf4739c1f523bc5d`:** 16 checks succeeded; aggregate CodeQL was neutral; CodeRabbit was skipped by repository policy; zero failures and zero checks remained in progress. Successful checks include source contracts, Admin browser build and Playwright browser exercise, frontend review, repository guardrails, Web/Actions CodeQL, Android CodeQL, RPC grant contract, clean PostgreSQL migration replay, local Supabase migration replay, Laravel/dashboard integration, local-stack stress, prototype capture, and read-only profile verification.
+- **Android validation:** Demo debug APK, Supabase debug APK, release APK build, JVM unit tests, Android Lint, and instrumentation-test compilation passed. Signed-release verification was skipped because release signing configuration was absent. Instrumentation tests were not executed on an emulator or physical device.
+- **PR state:** PR #370 remains open and unmerged; GitHub reported mergeable. No human reviews or inline review threads were present at the latest inspection. Do not treat automated Frontend Review as a human security review.
+- **Production safety:** No hosted Supabase migration, Auth audit persistence setting, credentials, role grants, Edge Function, Render configuration, deployment, or production data was changed.
+- **Remaining gates:** Verify the Supabase Auth Audit Logs Postgres-persistence setting with the project owner before any change; trusted device-security event writer and operational verifier rollout remain unimplemented/deferred; hosted transaction-pooler identity/TLS and verifier deployment remain unverified; manual device execution and independent human review remain outstanding. Keep the device verifier out of SOS/emergency critical paths until approved and validated.
+- **Next action:** Continue the next highest-priority source-backed Admin IPS/security gap on this same branch. Revalidate the exact head after the following task-log commit; do not merge while human review and rollout gates remain outstanding.
+
+## 2026-11-28 — Admin session inventory loading cancellation
+
+- **Finding:** The account-detail session inventory already implements safe collapse semantics: `toggleInventory()` increments the request generation, clears the pending view, and resets loading state. However, the View/Hide sessions button was disabled while loading, making the collapse path unreachable until the Supabase RPC returned. A slow or stalled read therefore trapped the expanded panel in its loading state.
+- **Implementation:** Removed the loading-based disabled state from the inventory toggle. Administrators can now close the panel immediately while the read is pending; the existing request-generation guard ignores any late response and prevents stale content from being applied after collapse.
+- **Regression coverage:** Extended `tools/test_admin_session_inventory_ui_contract.py` to assert that the toggle remains actionable while loading and that the collapse path invalidates the pending request and resets the local loading state. Pagination and retry controls remain disabled/guarded as appropriate while their own reads are pending.
+- **Commit:** `ac66ea8f8d5c3f1f1b788bc59f24e9d4c8d15475` on `docs/admin-ips-ui-master-plan`, PR #370.
+- **Validation:** Exact-head CI was triggered for this implementation. At the documentation checkpoint, Android, source checks, local Supabase replay, RPC grant contract, CodeQL, QA, and UI review jobs were still running; repository security guardrails and read-only profile verification had passed. Final exact-head outcomes must be recorded after all runs complete.
+- **Safety:** Read-only session inventory, AAL2/TOTP authorization, server-side session checks, role boundaries, SOS/emergency flows, and production Supabase/Render state are unchanged. No production migration, deployment, or merge occurred.
+- **Next:** Finish exact-head CI inspection, then retain the PR open pending manual Admin UI acceptance, physical-device testing, hosted verifier/pooler validation, and independent human security/maintainer review.
+
+## 2026-11-28 — Admin session inventory loading cancellation exact-head closeout
+
+- **Implementation:** Commit `ac66ea8f8d5c3f1f1b788bc59f24e9d4c8d15475` removes the `disabled={loading}` restriction from the Authentication sessions disclosure button. The existing request-generation guard now lets the Admin close the inventory while a Supabase read is pending and ignores late results after collapse.
+- **Regression contract:** `tools/test_admin_session_inventory_ui_contract.py` checks that the disclosure remains actionable during loading and that collapse invalidates the pending request and resets the local loading state.
+- **Research documentation:** Commit `51643d7742c8db000186551c5d0241e25af447df` restored the evidence-backed Section 73 service-role default ACL/trusted-writer inventory and recorded the applied migration source gap for `20261125030354_make_actor_role_lookup_read_only_safe`; Section 75 records the session-inventory loading/cancellation decision. Commit `92f76f12b353592408f54a7ee15e72ef37329b79` added the missing explicit volatility/source-gap statement required by migration-history alignment.
+- **Validation correction:** An intermediate documentation head failed Source checks because the Section 73 evidence and applied migration source gap were not present in the previously empty master-plan file. The research record was restored from the checked-in test contracts and PR evidence; no tests were removed or weakened. The corrected exact head below passed Source checks.
+- **Exact-head CI:** `92f76f12b353592408f54a7ee15e72ef37329b79` completed all 18 check runs: 16 success, aggregate CodeQL neutral, and CodeRabbit skipped by repository policy; zero failures and zero checks in progress. Individual CodeQL Android and Web/GitHub Actions analyses both passed.
+- **Successful validation:** TACResQ CI (Source checks, Admin portal build/Playwright exercise, Android demo/Supabase debug and release APK builds, JVM tests, Android Lint, instrumentation-test compilation, clean PostgreSQL migration replay, Laravel/dashboard integration); RPC grant contract; full disposable local Supabase migration replay; TACResQ Security; QA; Frontend Review; read-only profile verification; static security/correctness review; Gradle dependency submission.
+- **Validation limits:** Android instrumentation tests were compiled but not executed on a physical device/emulator. Release-signature verification was skipped because signing credentials were not configured. QA prototype capture is not manual Admin UI acceptance. CodeRabbit skipped is not a human review.
+- **PR / safety:** PR #370 remains open and unmerged. No hosted Supabase migration, role/password, Auth setting, Edge Function, Render configuration, production deployment, or user data changed. The session inventory remains read-only; Admin AAL2/TOTP and server-side session checks are unchanged; no SOS/emergency flow was changed.
+- **Remaining gates:** manual Admin UI acceptance; physical/emulator instrumentation execution; hosted Supabase transaction-pooler identity/TLS and verifier rollout under explicit owner approval; independent human security/maintainer review; controlled deployment/rollback approval. Keep the device verifier dormant and never make it a requester SOS prerequisite.
+- **Next:** Continue with the next source-backed Admin IPS/security gap on this same PR branch. Do not merge until the broad PR history, human review, and applicable hosted/manual release gates are accepted.
+
+ 
+## 2026-11-29 — PR #370 deferred device-security implementation checkpoint
+
+- Implemented and committed the owner-facing My Devices inventory/details/event history, self-service revocation, and lost-device recovery; protected Admin device inventory/search/filter/event history/reason-required revocation and audit events; bound-session checks at the shared Admin AAL2/TOTP authorization checkpoint; and dormant Android registration/proof/recovery primitives.
+- Device registry revocation does not terminate Supabase Auth sessions. Device-bound Admin sessions are denied at reviewed Admin checkpoints after revocation/expiry. Requester SOS and dispatch remain independent of device attestation.
+- The Android registration coordinator remains disabled by default and is not wired into login, SOS, dispatch, chat, or notification flows.
+- Exact implementation source commit `8a1cbb05a9f823834e06867cd961c393254eef0e` passed TACResQ CI, full local Supabase verifier integration, clean PostgreSQL replay, Laravel/dashboard integration, RPC grant contract, TACResQ Security/CodeQL, QA, Frontend Review, and read-only profile verification. Android JVM tests, Lint, instrumentation-test compilation, demo/Supabase debug builds, and release APK build passed.
+- Release-signature verification was skipped because signing credentials are not configured. Physical-device/emulator execution, hosted transaction-pooler identity/TLS, manual Admin UI acceptance, and independent human security/maintainer review remain pending.
+- No production migration, Auth setting, verifier Edge Function, database credential, Render configuration, deployment, or production data was changed. PR #370 remains open and unmerged pending external acceptance and owner approval.
+
+
+## 2026-11-29 — Admin device-security request-race correction
+
+- **Branch:** `docs/admin-ips-ui-master-plan`, existing PR #370 only.
+- **Finding:** Admin device inventory and event-history RPCs could complete out of order after search/filter/page changes, device switching, or closing the history view. Older results could replace the current view and stale requests could clear a newer request's loading state.
+- **Implementation:** Added inventory and event-history generation guards, invalidated inventory reads on effect cleanup/unmount, invalidated event-history reads on device change/close, and constrained history pagination to the current request generation and expected offset.
+- **Regression test:** Extended `tools/test_admin_device_security_contract.py` with source-contract assertions for the stale-response guards and invalidation paths.
+- **Commits:** `1d4008c065789956ada42d00519deb9e006ade9d` (Admin UI); `41d691ebdf3402a6e01e0e213b97b8a21021f614` (regression contract).
+- **Validation:** File writes were confirmed by GitHub. The exact-head CI and browser tests have not yet been checked for the new head; do not claim them passed until verified. No local test/build was executed in this chat.
+- **Safety:** No database/RPC changes, production Supabase/Render changes, deployment, or merge. Device registration remains disabled by default; requester SOS and emergency dispatch remain independent of device attestation.
+
+- **Follow-up edge case:** switching to a different device while an older history-page request was pending could leave the shared "load older" busy flag set after the stale request was correctly ignored. The device-switch path now resets that flag; the source contract asserts the reset.
+- **Follow-up commits:** `3a84241e312c62b65479163298aacf7556724f07` (reset pagination state on device switch); `109609437a544585943ae37c63082f151925d8c6` (regression assertion).
+
+
+## 2026-11-29 — Admin device-security RPC payload validation
+
+- **Finding:** The Admin device inventory and event-history client helpers checked only top-level JSON shapes. They cast nested RPC values directly to TypeScript interfaces, allowing malformed UUIDs, invalid timestamps, unsafe/fractional counts, duplicate identifiers, and malformed event fields to reach UI rendering. The revocation helper also did not verify that the RPC response referred to the requested device or included a valid binding count/idempotency flag.
+- **Implementation:** Added runtime guards for device/event records, canonical UUID shape, timestamps, bounded nullable text, enum values, safe integer counts, page-size/offset consistency, duplicate identifiers, and revocation response identity/semantics. Invalid responses now fail closed with a controlled contract error instead of being treated as typed data.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to require the validators and response invariants.
+- **Commits:** f7a85e8692079d0b6ad6c2f1624eefbae986e327 (runtime validation); 1dd55a56d69e40cd274fb1a38f961b91887712d9 (regression contract).
+- **Validation:** GitHub source writes were confirmed. No local TypeScript build or Python contract test was executed in this chat. Exact-head CI has not yet returned a run for the latest commit; do not claim the changes passed CI until checked.
+- **Safety:** No SQL/RPC semantics, production Supabase/Render settings, user data, deployments, or merge state changed. Device revocation continues to report auth_sessions_terminated=false; no false session-termination guarantee was introduced.
+
+- **Strict timestamp follow-up:** device/event timestamps now require an ISO-8601 date-time with an explicit UTC marker or numeric offset before Date.parse is accepted; the regression contract checks for the strict timestamp pattern. Commits: c08cb0994748de2445c4ccf0d37d45af05a78771 and 055379bb4f17a24c503b236b85d057e3a4fedf1b.
+
+- **Input-boundary follow-up:** Admin device inventory, event-history, and revocation helpers now reject invalid page sizes/offsets, oversized queries, malformed device UUIDs, and invalid reason lengths before issuing RPCs; the inventory query is trimmed before transmission. Regression contract assertions cover these bounds. Commits: 9a48384191c557babae5b57d5cfc032ed24f7cb9 and 696aab8b277cc5fe043b65f79c0e07a92b6a18fc.
+
+
+## 2026-11-29 — Deterministic device event-history pagination
+
+- **Finding:** Owner and Admin device-event queries selected pages with a stable timestamp-plus-event-ID order, but their JSON aggregation reordered rows by timestamp only. Events sharing the same timestamp could therefore be returned in an unstable order across refreshes, undermining reliable history pagination.
+- **Implementation:** Both owner and Admin event-history JSON aggregates now preserve the deterministic descending timestamp and event-ID order. The Admin subquery carries the event ID solely as an ordering key; it is not added to the exposed event payload.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to assert both the stable SQL ordering and aggregate order.
+- **Commits:** 994c3945fa122118fa77504b256104e39e832bef (migration); 296ef97f41e27ec2a15e169abd8735b0a6238f3e (regression contract).
+- **Validation:** Source writes confirmed; no local SQL replay or contract execution in this chat. No hosted migration was applied.
+- **Safety:** No event fields or authorization semantics changed. No production Supabase/Render state was changed; requester SOS and dispatch remain unaffected.
+
+
+## 2026-11-29 — Android My Devices stale-response protection
+
+- **Finding:** The Compose My Devices panel allowed overlapping inventory refresh/page requests and event-history requests. A late response from a previously selected device could replace the current history, repopulate a closed history panel, append older events to the wrong device, or leave pagination state stale.
+- **Implementation:** Added per-account inventory and history request generations. Refresh invalidates older inventory/page reads; pagination appends only when the generation and expected offset still match; opening another device and closing history invalidate older history requests; loading flags reset on the current view transition.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to require generation guards, device identity checks, offset checks, and close/reset behavior.
+- **Commits:** 7ddbec1c25f686cafa177668d607d7691985aeab (Android UI); a7930fe1233284d67a19cdb920eac028201734b2 (regression contract).
+- **Validation:** GitHub source writes confirmed. No local Android build, JVM test, or instrumentation execution was run in this chat. Exact-head TACResQ CI will validate source contracts and Android builds; physical-device/emulator testing remains a separate gate.
+- **Safety:** No Android admin role was added, no device verifier was activated, and SOS/dispatch workflows were not changed.
+
+
+## 2026-11-29 — Exact-head validation and My Devices ordering follow-up
+
+- **Timestamp validator correction:** The first source-check run exposed an over-escaped digit class in the ISO-8601 timestamp regex. Corrected the TypeScript regex so it matches numeric date/time components; the existing Python source contract now passes on the corrected source.
+- **Stable owner inventory pagination:** Found that My Devices selected a page in timestamp-plus-device-ID order but JSON aggregation sorted only by timestamp. The owner inventory now carries the device ID as an internal ordering key and aggregates by registered timestamp descending plus device ID descending. The ID is already part of the public device record and no additional sensitive field was exposed.
+- **Regression contract:** Extended tools/test_admin_device_security_contract.py to assert the stable owner inventory order.
+- **Commits:** b1aa2af386c600034a835b22f1fd5faa9f58a86d (timestamp regex correction); 092d7f03fa55a3ddb5438047f118304a185ac6c8 (inventory ordering); 74a0f65c9e8b193d3c52d7d181124d88ca98092a (ordering regression assertion).
+- **Exact-head validation before the ordering follow-up:** On head b1aa2af386c600034a835b22f1fd5faa9f58a86d, all six primary workflow groups completed successfully: TACResQ CI, TACResQ Security (both CodeQL analyses and repository guardrails), TACResQ QA, RPC grant contract, Frontend Review, and read-only profile verification. Source checks and the Admin browser exercise passed; Android JVM tests, instrumentation-test compilation, Lint, demo/Supabase debug APKs, release APK build, clean PostgreSQL replay, local Supabase replay, and Laravel/dashboard integration passed. Release signature verification was skipped because signing credentials were not configured; instrumentation tests were compiled, not executed on a physical device/emulator.
+- **Validation boundary:** The new owner inventory ordering change and its regression assertion are committed after that successful head and require a fresh exact-head CI run. No local tests were executed in this chat.
+- **Safety:** No hosted Supabase migration, Render configuration, deployment, user data, or merge state changed. PR #370 remains open and unmerged.
+
+
+## 2026-11-29 — Admin device snapshot failure-state correctness
+
+- **Finding:** When a protected Admin device-inventory RPC failed after a previous successful read, the component cleared the visible device rows and count but retained the previous `observed_at` timestamp and session-semantics text. This could make a failed refresh look as though the stale snapshot metadata described the current empty result.
+- **Implementation:** The latest-request error branch now clears both snapshot metadata fields alongside the failed inventory rows/count. Stale-response generation guards remain in place, so an obsolete request cannot clear metadata belonging to a newer successful request.
+- **Regression contract:** Extended `tools/test_admin_device_security_contract.py` to assert that the failure branch clears `observed_at` and session semantics.
+- **Commits:** `37aa25d3ae0afeeeb43a6686826bbc15873b54e6` (Admin UI fix); `40fdad0f3c48fdd18dc2bcf4a4c1efdccccb540f` (regression contract).
+- **Validation boundary:** All six workflow groups passed on the immediately preceding exact head `6440d744ef87bbb9c0a98afb4f91a069e0840543`. This UI fix and its source-contract assertion are newer and require their own exact-head workflow run. No local tests were executed in this chat.
+- **Safety:** No database/RPC semantics, production Supabase/Render configuration, user data, deployments, or PR merge state changed. PR #370 remains open and unmerged.
+
+- **Browser regression coverage:** Extended `tools/test_admin_portal_browser.py` with a deterministic two-request fixture: the first Admin device inventory read succeeds and the next refresh returns a synthetic HTTP 500. The real Chromium Admin portal test now asserts the alert is visible and stale retrieval/session-semantics metadata is cleared. Commit: `060b09e1c586690359b318c6238914a25be80370`.
+
+- **Browser fixture follow-up:** Kept the Python `nonlocal` counter declaration at the top of the route-handler function so the stateful failure fixture remains syntactically valid and explicit. Commit: `f1c07261397ed9dd3f3c3b5908a182349927a6f6`.
+
+
+## 2026-11-29 — Serialize owner device actions against account suspension
+
+- **Finding:** The My Devices inventory, event-history, and single-device self-revocation RPCs checked `profiles.account_status='active'` but did not lock the owner profile row. A concurrent account suspension could therefore commit between the active-account check and later statements in the same RPC, allowing a read or registry mutation to continue after the account had become suspended.
+- **Implementation:** Added `FOR SHARE` to the owner-profile lookup in all three RPCs. The lost-device recovery RPC already used this lock. This makes the active-account authorization check stable for the duration of each device operation and serializes it with profile status updates.
+- **Regression coverage:** The disposable SQL runtime contract now requires `FOR SHARE` in the inventory, history, and single-device revoke function definitions. The Python source contract asserts all four owner device RPCs use the lock.
+- **Commits:** `195be39fb5fbfdbb55b6ab9b7b3eb67af22ab721` (SQL authorization fix); `a3d21eff3528678a438dd7879b278fa169d5f708` (runtime SQL contract); `98d0998192d5b0cde5946cc1b32726c4b1bf7bc6` (source contract).
+- **Validation boundary:** The migration and runtime SQL test must pass fresh clean PostgreSQL/Supabase replay on the new head. No hosted migration or production profile change was performed.
+- **Safety:** This only serializes device self-service authorization against account-status changes. It does not alter SOS/dispatch RPCs, Auth-session termination semantics, device-verifier activation, production data, Render configuration, or PR merge state.
+
+
+## 2026-11-29 — Isolate Android My Devices state when accounts change
+
+- **Finding:** `MyDevicesPanel` keyed its inventory lists and request-generation counters by `userId`, but several sensitive UI states were remembered without that key. If an account changed while the composable remained mounted, the previous account's selected-device revocation dialog, device-history selection/events, recovery reason/dialog, notices, errors, or busy/loading state could remain visible in the new account's panel.
+- **Implementation:** Keyed every account-scoped My Devices state holder by `userId`, including selected device, history device/events/count/loading flags, recovery dialog/reason, revocation reason/selection, notices/errors, and pagination/busy state. Existing request generations remain account-keyed, so stale requests from the previous account cannot populate the new account's UI state.
+- **Regression contract:** Extended `tools/test_admin_device_security_contract.py` to assert the account key on all sensitive state holders.
+- **Commits:** `2e5ee6d87a9d44d1983d9b4adc7963ef59439b61` (Android state isolation); `f5f789ad72417df6a35eb9354b5554f719df68e6` (source contract).
+- **Validation boundary:** Android JVM/Compose compilation and source contracts must run on the latest exact head; no local Android build or physical-device test was executed in this chat.
+- **Safety:** This is client-state isolation only. It does not change authentication, roles, database permissions, device registration activation, SOS/dispatch behavior, production configuration, or PR merge state.
+
+- **StrictMode test determinism:** The Admin portal mounts under React `StrictMode`, which intentionally replays mount effects in development. The synthetic inventory outage fixture now allows both initial effect requests and fails the explicit subsequent refresh, ensuring the browser regression tests the intended failure path rather than StrictMode's development replay. Commit: `6f7559edd0f915bc748faad2b96f0b6dcfc3af2c`.
+
+- **Browser test correction from CI evidence:** The first failure-state browser run correctly exercised the outage but the Admin RPC error sanitizer intentionally replaced the raw provider message with a safe generic `PGRST000` message. Updated the browser assertion to require the sanitized message and explicitly reject leakage of the synthetic provider detail. Commit: `ffd956123c65d832e7ecce34930629212b209dd3`.
+
+
+## 2026-11-29 — Exact-head validation after device-security correctness fixes
+
+**Validated code head:** `1da477ee57ece5b254e1af3d81c6746a68055ff5` on the existing `docs/admin-ips-ui-master-plan` branch / PR #370. All six workflow groups completed successfully:
+
+- **TACResQ CI** (`46232930006`) — success. All 161 Source checks passed, including the real Chromium Admin portal browser test for failed device-inventory refresh and sanitized error handling; advisory prototype checks passed; Android demo-debug and Supabase-debug APK builds passed; Android JVM unit tests passed; Android instrumentation tests compiled; Android Lint passed; release APK build passed; clean PostgreSQL migration replay passed; local Supabase migration/verifier integration passed; Laravel/dashboard integration passed.
+- **RPC grant contract** (`46232930035`) — success, including Admin device inventory/revocation, device self-service, owner-profile row-lock assertions, and database privilege/runtime contracts.
+- **TACResQ Security** (`46232930033`) — success. Repository security guardrails and CodeQL Android + Web/GitHub Actions passed.
+- **TACResQ QA** (`46232930060`) — success. Prototype screen capture and local-stack stress smoke test passed; neither is manual Admin acceptance.
+- **TACResQ Frontend Review** (`46232930068`) — success.
+- **Read-only profile verification** (`46232930056`) — success.
+
+**Release/test limitations:** Android instrumentation tests were compiled, not executed on a physical device/emulator. Release signing verification was skipped because signing credentials were not configured; the release APK build is not claimed to be signed. Hosted Supabase transaction-pooler `session_user` identity/TLS, hosted verifier provisioning/deployment, manual Admin UI acceptance, independent human security/maintainer review, and approved rollout/rollback remain external release gates.
+
+**Disposition:** The repository-side device-security implementation and automated validation pass on the exact code head above. Keep the verifier disabled and device enrollment paused until hosted trust-boundary and human approvals are completed. PR #370 remains open and unmerged. No production Supabase schema/data/Auth setting, Render configuration, Edge Function, secret, or deployment was changed.
+
+## 2026-11-29 — My Devices failure and empty-state separation
+
+- **Finding:** The Android My Devices screen showed the empty-inventory message after a failed inventory request because the error branch and empty branch rendered independently. Device-history request failures also left an empty event list that was rendered as “No device security events are recorded.” These states could mislead an account owner into treating an unavailable source as a verified empty result.
+- **Implementation:** Inventory failures now render a dedicated retry action before the empty state. Device-history loading now uses a separate account-keyed error state, clears it when switching/closing devices, and offers a retry for the selected device. A failed history request no longer renders the successful empty-history message.
+- **Regression contract:** Extended `tools/test_admin_device_security_contract.py` to assert error-state precedence, separate account-keyed history error state, and both retry affordances.
+- **Commits:** `bfda65e9f744dc104ae07c823565c100f2f1cf2d` (Android UI); `874be26ce51de9947941f023b6a598965f66c018` (regression contract).
+- **Validation:** GitHub source writes and a subsequent source fetch confirmed the new UI and contract content. Exact-head CI has not yet been observed for this change; no local Android build or test execution is claimed.
+- **Safety:** No device registration policy, Auth session behavior, server authorization, Supabase migration, Render configuration, production data, SOS/dispatch flow, or deployment was changed.
+## 2026-11-29 — Preserve lost-device recovery during inventory outage
+
+- **Finding:** The owner recovery action was only rendered when the device inventory contained at least one row. If the inventory read failed and the UI correctly cleared stale rows, the user lost access to the all-device recovery operation precisely when the inventory was unavailable.
+- **Implementation:** The lost-device recovery action now remains available when inventory loading has failed, while remaining hidden for a successfully loaded empty inventory. The server-side recovery RPC remains the authority and still records its result; no client-side device count is trusted.
+- **Regression contract:** Added a source assertion requiring the recovery action to remain visible when inventory state is an error.
+- **Commits:** `e79a90a6a86666db156ac327330630c1ead8b7a8` (Android UI); `8a1475d68ff945680e32e1b069454c3993c2705f` (regression contract).
+- **Validation:** Source updates were accepted by GitHub. Exact-head CI is pending; no local build/test execution is claimed.
+- **Safety:** No recovery RPC semantics, Auth-session termination behavior, emergency access, verifier activation, production database, or deployment was changed.
+## 2026-11-29 — Prevent remote device revocation from deleting the local Keystore key
+
+- **Finding:** The staged coordinator's key-recovery helper could delete this installation's Keystore key after revoking any supplied device ID. The app does not yet persist an authoritative mapping between the local key and its server device UUID; comparing two caller-supplied IDs would not establish that mapping.
+- **Implementation:** Replaced the ambiguous key-recovery helper with `revokeDeviceBinding`, which validates the canonical device ID, requires a reason, and verifies the server returns the same revoked device with `auth_sessions_terminated=false`. It never deletes local Keystore material. The internal Keystore deletion hook remains unused until a trusted local device-ID mapping is persisted.
+- **Regression coverage:** JVM tests assert that revoking another device and receiving a mismatched server result do not delete the local key. Updated the Python source contract to enforce the no-delete boundary.
+- **Commits:** `4685590de85a9590aa704a0e83e77c4d04128153`, `7ab5b81e9c9e8ba6c2ec62193a9a2eca29d07980`, `10dcf2b8ebe9f9fee65bee977a351e1c99c04f63`, `db6c89d07318a2d5e1dd7559ba6e92a4e3cfe2c8`, `c4dec14ac42e60027d528a3afa7c5cec87ecbb23`, `54c214faa33e8590a4f6e151849cde79330397cf`, and `31c318a38b18c7bf6d13993b18c725b3a063a878`.
+- **Validation:** GitHub source fetch confirmed the coordinator, JVM test, and source-contract changes. Exact-head CI has not yet completed; no local Android build/test execution is claimed.
+- **Safety:** The default-false registration policy remains unchanged. No hosted verifier, production database, Auth session, Render configuration, SOS/dispatch flow, or deployment was changed.
+## 2026-11-29 — Sanitize Android My Devices operation errors
+
+- **Finding:** My Devices rendered exception messages from repository failures directly. Even though the repository has general error normalization, device-management UI should not rely on provider/PostgREST error text remaining free of internal details.
+- **Implementation:** Replaced raw exception-message rendering for inventory, history, pagination, revocation, and lost-device recovery with bounded user-safe messages. Revocation/recovery errors explicitly say the outcome could not be confirmed and instruct the user to refresh before retrying, avoiding a false claim that the server-side mutation definitely failed.
+- **Regression coverage:** The device-security source contract now rejects `.message` access in MyDevicesPanel and requires the sanitized failure messages.
+- **Commits:** `31f44c43d04073cb8f8cefe31e69da746b648058`, `6940b871570048f8c5600841c4c7b55a6cf432e1`, `897ef50cfdadfb76068b3ec08b3066cb81cb0a8d`, and `201ac3b5728696f161bef4961d07eae320554ade`.
+- **Validation:** Source fetch confirmed the UI and contract updates. Exact-head CI remains pending; no local Android build/test execution is claimed.
+- **Safety:** No RPC semantics, authentication, device trust policy, production database, Auth session, SOS/dispatch flow, or deployment was changed.
+## 2026-11-29 — Keep revocation and recovery failures visible in their dialogs
+
+- **Finding:** Device revocation and lost-device recovery failures were stored in the page-level error state behind an open modal. The user could miss the outcome message while the confirmation dialog remained in front.
+- **Implementation:** Added account-keyed action error state rendered inside both confirmation dialogs. Failures now explain that the result could not be confirmed and direct the user to close the dialog and refresh before retrying; errors clear when a new action begins, succeeds, or is dismissed.
+- **Regression coverage:** Extended the device-security source contract to require the account-keyed action-error state, both in-dialog render locations, and the unconfirmed-outcome copy.
+- **Commits:** `a2de52883e9f22ae33b305555965f8427204154c` (Android UI); `8cd65be5cea1ed40b81d6167a213d8d8234954d8` (regression contract).
+- **Validation:** GitHub source updates accepted; exact-head CI pending. No local Android build/test execution is claimed.
+- **Safety:** No RPC, auth/session, device trust, emergency workflow, production database, or deployment behavior changed.
+## 2026-11-29 — Separate My Devices pagination errors from inventory and history state
+
+- **Finding:** Failed “Load more devices” and “Load older events” requests reused the page-level error state. A successful retry could leave the stale error visible, and one list's retry could clear or obscure the other list's failure.
+- **Implementation:** Added independent account-keyed pagination error states for device inventory and event history. Each state clears on its own retry/success and on the corresponding refresh/close/device-switch transition; errors render beside the relevant pagination action.
+- **Regression coverage:** Extended the source contract to require both account-keyed states, their local render locations, and safe error messages.
+- **Commits:** `620c762afedf401b2e2de297cd8cf4d002dad57a` (Android UI); `b34fe763cc2e379864135733d9554e90fa7fef4f` (regression contract).
+- **Validation:** Source fetch confirmed the state and contract additions. Exact-head CI remains pending; no local Android build/test execution is claimed.
+- **Safety:** No backend pagination, ownership, authorization, device trust, production database, Auth session, or emergency flow changed.
+## 2026-11-29 — Repair pagination-contract Python quoting
+
+- **Validation finding:** Exact-head TACResQ CI source checks reached the Admin device-security contract and failed with a Python `SyntaxError` in the two new pagination-message assertions. The Android build had not failed; the source contract could not parse.
+- **Correction:** Rewrote the assertions with single-quoted Python literals around the embedded double-quoted Kotlin strings. Also normalized the history-error assertion to the same quoting form.
+- **Commit:** `fc695587ddcb2ed0a73ef96ea665682cf3e60053`.
+- **Validation:** The failing log was inspected and the source file re-fetched after correction. A new exact-head CI run is required; no pass is claimed yet.
+## 2026-11-29 — Bound failed device-proof attempts per challenge
+
+- **Finding:** The verifier enforced issuance limits, challenge expiry, and single-use success, but a caller with a valid session could repeatedly submit malformed or incorrect signatures against one unconsumed challenge. Failed cryptographic proofs were not counted, so the same challenge could be used as an unlimited verification oracle until expiry.
+- **Implementation:** Added `device_challenges.failed_attempts` with a database CHECK bound of 0–3 and a private `device_verifier_record_failure` SECURITY DEFINER routine executable only by `tacresq_device_verifier`. It locks the challenge/profile, validates the active Auth session, increments the counter atomically, appends a metadata-only `proof_rejected` event, and consumes only that challenge on the third failure. It never locks the user account or device.
+- **Verifier behavior:** Malformed signatures, incorrect signatures, and cryptographically valid signatures over a caller-substituted challenge that fails the stored challenge-hash check are counted. The verifier returns HTTP 429 when the third attempt consumes the challenge. Concurrent success/failure is serialized by the challenge row lock; transactional failures remain fail-closed.
+- **Regression coverage:** Extended the disposable local verifier integration test for wrong-key and altered-challenge retries, three-attempt challenge lockout, and narrow private-function grants. Extended the SQL privilege contract for the new function and the failed-attempt CHECK expression.
+- **Files:** `supabase/migrations/20261129100000_device_verifier_failed_proof_attempt_limits.sql`, `supabase/functions/tacresq-device-verifier/index.ts`, `tools/test_device_verifier_local.mjs`, and `tools/test_device_security_privileges.sql`.
+- **Commits:** `853f3636c3f87aea47dc84eb1d405eafcc757cb5`, `ad85cad4048280efd7832bb1835e21918b3285b9`, `0f8c8d43f5675c12088bca38207b48e5b7e26c13`, `4a162a9ecb7244b2ddb0d433d63bd39b8f90bba0`, `78802860b62c79241fbece393efc3cb8aa4613bf`, and `da6450c285505867285e4177c5a782f47ac8b3c7`.
+- **Validation:** Source and test files re-fetched after writes. Exact-head CI and disposable local Supabase verifier integration are pending; no test pass is claimed yet.
+- **Safety:** Migration is committed to PR #370 only. No hosted Supabase migration, role password, Edge Function deployment, secrets, Render configuration, production data, or enrollment activation was changed.
+
+## 2026-11-29 — Device-security and authentication-audit implementation closeout
+
+**Validated code head:** `2bb1d0c780208aa8e044479e9a0faeb889402e86` on the existing `docs/admin-ips-ui-master-plan` branch / PR #370.
+
+### Additional implementation in this continuation
+
+- Laravel's suspended-account middleware now emits a metadata-only `laravel_auth / auth.suspended_account_access` rejection event through the existing bounded, server-only, fail-open audit writer.
+- Added Laravel feature coverage for the suspended-access event payload and for preserving the actual 403 suspension denial when audit delivery returns HTTP 503.
+- Added source-contract coverage for the new middleware event and regression tests.
+- Android's staged device session-proof coordinator now rejects a verifier response whose returned device ID or installation UUID does not match the device requested and the UUID in the server-issued challenge.
+- Added JVM regression tests for mismatched device IDs and mismatched installation UUIDs. Device registration remains disabled by default and is not wired into login, SOS, dispatch, chat, notifications, or Admin workflows.
+
+### Exact-head validation
+
+All seven major workflow groups completed successfully on the exact code head above:
+
+- TACResQ CI — success. Source checks and real Chromium Admin portal exercise passed; Android JVM tests passed; Android instrumentation tests compiled; Android Lint passed; demo-mode and Supabase-mode debug APKs and the release APK built successfully; clean PostgreSQL migration replay and Laravel/dashboard integration passed.
+- RPC grant contract — success.
+- TACResQ Security — success. Repository security guardrails and CodeQL Android + Web/GitHub Actions passed.
+- TACResQ QA — success. Prototype capture and local-stack stress smoke passed; neither is manual Admin UI acceptance.
+- TACResQ Frontend Review — success.
+- Read-only profile verification — success.
+- TACResQ Render live smoke — success.
+
+Release-signature verification was skipped because signing credentials were not configured. Android instrumentation tests were compiled, not executed on a physical device/emulator.
+
+### Remaining release gates
+
+- Verify the dedicated verifier database login's `session_user` identity and TLS through the hosted Supabase transaction pooler.
+- Provision the hosted verifier login/routines and deploy the Edge Function only after explicit owner approval and a verified rollback plan.
+- Perform physical-device/emulator Keystore and server-verifier execution; do not infer this from JVM tests or instrumentation compilation.
+- Keep device registration paused until hosted trust-boundary verification and independent security review are complete.
+- Complete manual Admin UI acceptance and independent human security/maintainer review.
+- Preserve the emergency invariant: requester SOS and dispatch must remain usable without device enrollment or attestation.
+
+**Disposition:** PR #370 remains open, unmerged, and mergeable. No human review submissions or inline review threads were recorded at this checkpoint. No hosted Supabase migration, Auth setting, verifier secret/deployment, Render configuration, production data, or production service was changed.
+
+
+## 2026-11-29 — Device-security implementation closeout and exact-head validation
+
+- Completed the remaining repository-side device-security scope in the existing PR #370 branch: owner My Devices inventory/details/history, reason-required self-revocation, lost-device recovery, Admin inventory/history/revocation, bound-session checks at the shared Admin MFA checkpoint, failed-proof attempt throttling, and recent-authentication protection for destructive owner recovery.
+- Failed proof accounting is challenge-scoped and atomic. Three invalid proofs consume only that challenge and return a bounded rejection; they do not suspend or lock the user/device.
+- Device self-revocation and lost-device recovery require the provider-owned Auth session to have been created within five minutes (30 seconds of clock-skew tolerance). JWT refresh does not extend this window.
+- Owner RPCs derive the profile from `auth.uid()`, enforce active-account ownership, and append server-generated events. Lost-device recovery preserves the underlying Supabase Auth session and emergency access. Admin device actions remain behind active Admin + AAL2 + TOTP checks.
+- Android My Devices now has account-scoped state, stale-response protection, independent inventory/history/pagination failure states, privacy-safe error copy, and confirmation-dialog failure feedback. Admin device inventory/history has request-generation protection, runtime RPC payload validation, deterministic pagination, and stale snapshot clearing.
+- **Exact-head validation:** PR head `88566654d524556dfa9e1ec9c4b53d316fe2b528` passed TACResQ CI, RPC grant contract, TACResQ Security (repository guardrails and both CodeQL analyses), TACResQ QA, Frontend Review, read-only profile verification, and Render live smoke. CI passed all source checks, Admin Chromium browser tests, Android JVM tests, instrumentation-test compilation, Android Lint, demo/Supabase debug APKs, release APK build/artifact collection, full local Supabase migration/verifier integration, clean PostgreSQL replay, and Laravel/dashboard integration.
+- **Limitations:** Android instrumentation was compiled but not executed on a physical device/emulator. Release-signature verification was skipped without signing credentials. Hosted Supabase transaction-pooler identity/TLS, hosted verifier deployment, manual Admin UI acceptance, and independent human security/maintainer review remain outstanding.
+- **Safety:** Device registration/proof remains disabled by default. No production Supabase migration, Auth setting, verifier credential/Edge Function, Render configuration, deployment, or production data was changed. Requester SOS and emergency dispatch remain independent of device enrollment/attestation. PR #370 remains open and unmerged pending external gates.
+
+
+## 2026-11-29 — Admin device investigation completeness
+
+- Closed a concrete Admin Device Security acceptance gap: account roles were present in the validated RPC record but were not visible in the device inventory card. The Admin card now shows the account role beside the account name/email.
+- Added a source-contract assertion and a Chromium Admin portal browser assertion for the visible role label. No new privileged fields or RPC permissions were introduced.
+
+
+## 2026-11-29 — Admin WebAuthn MFA step-up
+
+- **Correction:** The earlier passwordless-passkey-only conclusion was incomplete. The installed @supabase/supabase-js 2.119.2 client source exposes auth.mfa.webauthn as a separate experimental MFA API, with the signed AMR method mfa/webauthn. The general JavaScript MFA guide still lists TOTP and phone as stable factors; do not treat WebAuthn MFA as a stable hosted capability until the owner confirms support and completes a real ceremony. The implementation uses the MFA API, not auth.passkey.
+- **Admin UI:** Added WebAuthn factor registration, inventory, step-up verification, and safe removal to the Admin Security workspace. It checks browser secure-context support, verified TOTP and AAL2 prerequisites, 120-character factor names, and requires a fresh Google Authenticator TOTP challenge before removing a WebAuthn factor so a lost passkey can be recovered without removing the TOTP factor.
+- **Server enforcement:** Added supabase/migrations/20261129140000_admin_webauthn_step_up.sql. The private guard calls the existing active-Admin/current-Auth-session/AAL2/TOTP helper, then requires a mfa/webauthn AMR timestamp within five minutes (30 seconds future skew). Applied to role changes, account suspension/reactivation, and Admin device revocation. Original lifecycle/revocation implementations are preserved behind private functions; the step-up helper has no client grants.
+- **Tests:** Migration replay now asserts TOTP-only and stale WebAuthn proofs are denied, while a fresh WebAuthn proof authorizes role changes, account lifecycle transitions, and device revocation. Added helper-grant, migration-history, Admin UI, and browser panel contracts.
+- **Hosted prerequisite:** Supabase Auth defaults WebAuthn MFA enrollment/verification to disabled. The owner must enable GOTRUE_MFA_WEBAUTHN_ENROLL_ENABLED and GOTRUE_MFA_WEBAUTHN_VERIFY_ENABLED and set GOTRUE_WEBAUTHN_RP_ID, GOTRUE_WEBAUTHN_RP_DISPLAY_NAME, and GOTRUE_WEBAUTHN_RP_ORIGINS for the stable production origin. Set the non-secret frontend VITE_TACRESQ_WEBAUTHN_RP_ID to the same stable RP ID when it differs from the portal hostname. No hosted Auth configuration, production secrets, or migration deployment was changed.
+- **Status:** Code is staged on PR #370. Exact-head CI/migration replay/browser smoke are pending; real platform-authenticator/hardware-key ceremonies and independent human security review remain outstanding. Do not claim the entire device-security plan complete or enable registration until those gates pass.
+
+
+## 2026-11-29 — Admin WebAuthn integration fixture correction
+
+- **Current branch/PR:** `docs/admin-ips-ui-master-plan`, PR #370. Fix commit: `f3e47b49c3d4fea417e26fd1698a854f1e6a656d`.
+- **Failure investigated:** the exact-head local Supabase advisory integration job at prior head `de13a245ae3719a4c2165e2d6656158c323852e5` successfully started the disposable Supabase stack, replayed all migrations, and passed the local Auth JWT/session-context probe. Its verifier integration failed in `assertAdminRevokeReasonRejected`: the synthetic Admin JWT contained AAL2/TOTP only, but the newly introduced Admin device-revocation wrapper correctly requires a recent signed `mfa/webauthn` AMR assertion as well.
+- **Correction:** the local integration fixture now builds a recent WebAuthn AMR timestamp for positive Admin device-revocation calls. A new negative contract explicitly attempts the same protected mutation with TOTP-only AAL2 claims and asserts denial plus unchanged device trust status. The invalid-reason test now reaches the intended reason validator using a valid synthetic step-up context.
+- **Validation status:** the fix commit triggered new exact-head CI workflows (TACResQ CI, Security, QA, RPC grant contract, Frontend Review, read-only profile verification, and Render live smoke). At the latest inspection they were queued/in progress; no result is claimed yet. The earlier advisory local Supabase job failed as described above; its root cause is now addressed in the test fixture, pending rerun.
+- **Safety:** test-only fixture update; no production Supabase/Render configuration, secrets, migrations, Auth settings, user data, or deployments changed. Admin role/lifecycle/device-revocation mutations continue to require the database-enforced WebAuthn step-up. SOS/dispatch remain outside device-attestation enforcement.
+- **Next:** inspect the exact-head rerun, fix any remaining integration regressions, then continue the device-security plan's next independently implementable gap. Keep PR #370 open/unmerged until the documented hosted trust-boundary and review gates are met.
+
+
+## 2026-11-29 — Admin WebAuthn fixture, telemetry inventory, and exact-head validation closeout
+
+- **Validated source head:** `c3879e9b7da0c1059c430616d48ae5252cbdb496`, existing branch `docs/admin-ips-ui-master-plan`, PR #370. PR remains open, unmerged, and GitHub reports it mergeable.
+- **WebAuthn integration failure correction:** the prior local verifier integration used a TOTP-only synthetic Admin JWT for a mutation now guarded by the five-minute WebAuthn AMR requirement. The test fixture now supplies a recent `mfa/webauthn` AMR entry for positive Admin device revocation, and explicitly asserts that TOTP-only AAL2 is denied without changing device trust state. The invalid-reason case then verifies the original reason guard using a valid step-up context. Commit: `f3e47b49c3d4fea417e26fd1698a854f1e6a656d`.
+- **WebAuthn UI hardening:** Admin passkey enrollment/step-up now checks the current session's authentication-method list for an actual TOTP AMR entry as well as AAL2 and a verified TOTP factor. A merely enrolled TOTP factor or AAL2 obtained through another method is not presented as a TOTP-verified session. Contract assertions cover this. Commit: `95a0d1b250e433598d3b8c48525b673e458844b0`.
+- **Telemetry inventory correction:** the Admin Security status panel no longer claims that no trusted device-event writer exists. It now describes the branch's minimized verifier/Play Integrity and owner/Admin revocation event writers while explicitly retaining hosted deployment, physical-device, and full client-path coverage as unverified. The Admin authentication preview help text truthfully distinguishes branch implementation from deployment. Static source contracts were aligned with the current wording. Commits: `75b606130b9864f7523ae62776b2ac289481855f`, `60a3a94735096b2750f36baed9a0ec2871b74ced`, and `c3879e9b7da0c1059c430616d48ae5252cbdb496`.
+- **Exact-head automation on `c3879e9`: all 9 workflow groups completed successfully.**
+  - TACResQ CI (`46265068686`) — success: source checks, Admin Vite build, Chromium Admin portal browser suite, Android debug and Supabase-mode debug builds, Android JVM unit tests, Android instrumentation-test compilation, Android Lint, release APK build/artifact collection, local Supabase CLI migration replay and JWT/session-context probe, full disposable local verifier integration, Laravel/dashboard integration, and clean PostgreSQL migration replay.
+  - Full local Supabase verifier integration explicitly passed: dedicated verifier login privilege isolation; cross-user/session challenge rejection; P-256 registration/replay/attempt throttling; Play Integrity challenge binding, atomic consumption, replay rejection, and minimal verdict audit; rollback behavior; owner isolation; recent-auth recovery; Admin AAL2/TOTP and reason validation; and the requester SOS/dispatch independence invariant.
+  - RPC grant contract (`46265068725`) — success.
+  - TACResQ Security (`46265068680`) — success: repository security guardrails and CodeQL Android + Web/GitHub Actions.
+  - TACResQ QA (`46265068708`) — success: prototype capture and local-stack stress smoke.
+  - Frontend Review (`46265068691`), read-only profile verification (`46265068681`), Render live smoke (`46265068682`), automated static security/correctness review (`46265066298`), and Gradle dependency submission (`46265063380`) — all success.
+- **Skipped/not run:** release-signature verification was skipped because signing credentials are absent; no signed-release claim is made. Android instrumentation tests compiled but were not run on a physical device/emulator. A real hosted WebAuthn ceremony remains unverified because hosted Auth feature flags/RP/origins are not configured or approved.
+- **Remaining external/security gates:** hosted Supabase transaction-pooler verifier identity/TLS validation; owner-approved verifier login/secret and migration/Edge Function deployment; hosted WebAuthn MFA enablement and stable RP/origin configuration; real platform-authenticator/security-key ceremony; separately reviewed sensitive-operation device-binding policy and recovery; independent human security/maintainer review; and explicit rollout approval. Keep device registration disabled and preserve requester SOS/dispatch availability.
+- **Safety:** no hosted Supabase migration, Auth setting, secret, verifier deployment, Render configuration, production data, or deployment was changed. PR #370 remains open and unmerged.
+- **Next:** continue only with independently implementable, non-production work from the device-security plan. Do not enable registration or deploy hosted changes until the documented external trust-boundary and approval gates are met.
+
+## 2026-11-29 — Admin IPS global device-security event view
+
+- **Objective:** Complete a missing Security Center capability using the existing backend: global browsing of device-security events, not only per-device history.
+- **Finding:** `device_security_admin_list_events` already supports `p_device_id IS NULL` and returns a bounded, newest-first projection with account label, severity, reason, source, timestamp, and Auth-session-termination semantics. The UI previously called it only with a selected device ID.
+- **Implementation:** Added a global Security events & alerts stream to `backend/web/src/components/AdminDeviceSecurity.tsx`. It uses the existing protected RPC with null device ID, independent 25-row pagination, observed-at metadata, loading/empty/error/retry states, and its own request-generation guard. It remains separate from device inventory and selected-device history.
+- **Regression coverage:** Updated `tools/test_admin_portal_browser.py` with a synthetic global suspicious-activity event and assertions for event type, severity, reason, and count. Extended `tools/test_admin_device_security_contract.py` for the null-device call, pagination, and independent state contract. Existing per-device history failure/retry fixture remains intact.
+- **Documentation:** Updated `docs/admin-portal-operator-guide.md` and Section 76 of `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`.
+- **Commits:** `21ee0a093e4bce0852bc18bf833a2fb8cb112c4c` (UI); `191b4b552d21a44f9c4dfddfd9fd7dcc370f78bd` (styles); `24ea15f7919b2af7a44ec57efa0e1524a5f8a627` and `58dae5a1550a57bd6028e17e496378ca6c7cae83` (browser coverage); `19b2370628693a774792b78ebf7c26f6e12fe78c` (source contract). Documentation commits follow.
+- **Interpretation:** This is a global view of the existing device-security event source, not a new detection engine or complete system-wide IDS/IPS alert stream. Severity is a writer classification, not a confirmed compromise verdict. Empty results are not proof of no threats. No automated account/device restrictions were added.
+- **Validation:** Source files were re-fetched and inspected. Exact-head CI was triggered for `19b2370628693a774792b78ebf7c26f6e12fe78c`; TACResQ CI, Security, QA, and RPC grant contract were still running at the last poll, while Render smoke, Frontend Review, and read-only profile verification had completed successfully. Documentation commits require a fresh exact-head validation. No local execution of Playwright or TypeScript build is claimed.
+- **Safety:** No backend RPC/schema/grant/RLS changes, production database writes, Supabase/Render settings, deployments, or user-data changes.
+- **Next:** Inspect exact-head CI and repair any regression before proceeding to the next IPS UI slice. Keep PR #370 open and unmerged pending manual acceptance and independent review.
+
+## 2026-11-29 — Admin IPS API error investigation quick views
+
+- **Objective:** Add an Errors investigation entry point without creating a parallel telemetry system.
+- **Finding:** The existing protected `api_admin_list_investigation_events` feed supports `category=operations`, `source=api_operation_logs`, and text matching against the minimized JSON details. The API-operation projection includes `outcome`, HTTP status, duration, provider, operation, error code, and correlation references. The source is Laravel bridge/worker telemetry only.
+- **Implementation:** Added Activity Log quick views for API failures (`outcome=failure`) and API rejections (`outcome=rejected`). Both reuse the existing RPC and existing pagination/date/identity filters. The operator can return to All activity. No backend schema, RPC, grant, or writer changed.
+- **Regression coverage:** Updated `tools/test_admin_portal_browser.py` with intercepted failure/rejection fixtures and assertions for event summaries, error codes, active quick-view state, and return to All activity. Extended `tools/test_admin_audit_filter_contract.py` for the exact source/category/query filters and coverage warning.
+- **Documentation:** Updated the Admin operator guide and Section 77 of `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md`.
+- **Commits:** `16730b4270501ef506316b9dcc3c69e685b5d299` (view); `f0e997b002da01985556ee52a056f198217c241d` (styles); `0d7e27984608911dd091ce634c8e8615b19ef870` (browser coverage); `f1e324df2bbaa725594e029ff76a6f8fa7b99de6` (source contract). Documentation commits follow.
+- **Interpretation:** These quick views are not a complete Errors console or real-time alerting service. They cover Laravel operation telemetry only. Direct Android/browser Supabase and Storage calls, external Auth logs, and generic application exceptions remain outside this source. An empty result does not prove that no errors occurred.
+- **Validation:** Source files were re-fetched and inspected. The new exact-head workflows must be checked after documentation commits; no local TypeScript/Playwright execution is claimed.
+- **Safety:** No backend schema/RPC/grant/RLS changes, production database writes, provider settings, secrets, or deployments.
+- **Next:** Validate the combined global security-event and API error views on the final exact PR head, then continue with remaining Admin IPS UI coverage gaps. Keep PR #370 open and unmerged until checks and human acceptance/review gates pass.
+
+
+## 2026-11-30 — Hosted denied-action telemetry feasibility checkpoint
+
+- **Repository baseline:** PR #370 (docs/admin-ips-ui-master-plan) was open, unmerged, and mergeable at source head 4daaf996463a62876cf4e6090c29680f95a1d2b3. All seven PR-triggered workflow groups associated with that exact head completed successfully: TACResQ CI, Security, QA, RPC grant contract, Frontend Review, read-only profile verification, and Render live smoke.
+- **Read-only hosted log inspection:** the connected TACResQ Supabase project exposed 57 edge-log, 72 PgBouncer-log, and 12 Postgres-log records in the inspected window. Postgres records included two client-backend ERROR entries with SQLSTATE 42501 and one 42883; the remaining records were checkpointer LOG entries and one connection LOG.
+- **Attribution boundary:** structured Postgres logs expose a server backend session_id, SQLSTATE, severity, backend type, query ID, and timestamp. This does not establish the Supabase Auth session claim, TACResQ profile actor, or that either permission-denied event was an Admin RPC. No raw query text or bound values were retrieved. Do not ingest or label these events as Admin denials.
+- **Audit sink state:** read-only SQL confirmed public.api_operation_logs contains zero rows total and zero rows in the preceding seven days; latest event timestamp is null. The integrated API-operation feed therefore has no persisted live rows to display at this snapshot. This is a telemetry delivery/configuration gap, not proof that the table or UI is broken.
+- **Migration boundary:** hosted migration ledger latest version is 20261125030354. PR #370 contains later migrations through 20261129140000; those migrations remain branch-only and are not hosted. No migration was applied.
+- **Documentation:** docs/security/trusted-denied-action-evidence-review.md now records the live log-source feasibility findings and explicitly rejects classifying unattributed SQLSTATE records as privileged Admin denials. Commit: c709add7b3a9441ec5c8350c04a62bec9f2278b9.
+- **Safety:** all Supabase queries were read-only. No database writes, migration applications, Auth setting changes, secrets, Render configuration, or deployments were performed.
+- **Next action:** inspect Render application logs for audit-writer configuration/transport warnings without reading or exposing environment-variable values. Determine whether the server-only audit sink is configured and whether writes are being skipped or failing. Only then plan the safe operational correction; keep SOS/dispatch fail-open and do not add client-reported denial logging.
+- **Validation:** the seven successful workflow groups above validate source head 4daaf996, not the new documentation commit. Recheck CI on the latest branch head before reporting the documentation checkpoint as validated.
+
+
+## 2026-11-30 — Render audit-writer log check
+
+- Queried TACResQ Render application logs read-only for 2026-11-29 01:45 UTC through 2026-11-30 01:53 UTC. No log entries matched the text `audit`; no application records were labelled warning or error. The visible stream was mainly PHP development-server connection lifecycle messages.
+- This does not establish whether the server-only Supabase secret is configured: Render service metadata does not expose environment-variable presence/value, and the absence of warnings may also mean the logger was not invoked. No environment-variable values or secrets were read.
+- Updated docs/security/trusted-denied-action-evidence-review.md with this evidence. Commit: ac0e0fa6c30dbb573339d86242d21a62d52ef5cf.
+- No production configuration or deployment was changed. Next safe step is a boolean-only configuration check or controlled synthetic server-side audit write, subject to an explicitly approved operational path; do not expose secret values or alter the service configuration implicitly.
+- CI validation is pending for the documentation commits after source head 4daaf996.
+
+
+## 2026-11-30 — Audit-writer configuration visibility implementation
+
+- Updated `ApiOperationAuditLogger` so a missing Supabase URL or server-only key emits one sanitized warning per PHP process/worker. The warning includes only boolean configuration-presence flags; it never logs the key, URL, request body, or provider response. The logger remains fail-open and still returns without blocking the business operation.
+- Extended `tacru:dependency-health`: configuration-only mode now reports whether the audit sink URL/server-key configuration is present. Explicit `--live` mode performs one bounded read-only GET against `api_operation_logs?select=id&limit=0` using `SupabaseServerHeaders`. This checks endpoint reachability and SELECT permission only; it does not write a synthetic event or claim INSERT delivery is verified.
+- Added a regression test for the read-only probe, server-key header handling, and sanitized output. Existing no-secret live probe test now verifies the audit sink is reported as not configured.
+- This is a diagnostic/observability improvement, not proof that production Render has the key configured or that audit INSERTs succeed. A controlled INSERT verification remains intentionally unperformed because it would mutate the live audit table.
+- Files changed: `backend/src/app/ApiOperationAuditLogger.php`, `backend/src/routes/console.php`, and `backend/src/tests/Feature/DependencyHealthCommandTest.php`.
+- Validation status: source changes committed to PR #370; exact-head CI has not yet been returned. Do not treat the change as validated until the relevant workflow runs complete.
+- No production environment variables, database rows, schema, migrations, or deployments were changed.
+
+
+## 2026-11-30 — WebAuthn factor inventory stale-response protection
+
+- The Admin passkey factor reader now uses a monotonically increasing request generation. Only the newest listFactors response may update factor rows, errors, or loading state; cleanup invalidates pending reads when the component unmounts.
+- This prevents an older refresh from overwriting a newer factor inventory and prevents a late Supabase Auth response from updating an abandoned Admin Security view. No factor enrollment, verification, removal, or authorization semantics changed.
+- Added source-contract assertions for request-generation checks and unmount invalidation.
+- Validation is pending on the new exact PR head; no local TypeScript or browser test is claimed.
+- No hosted Supabase Auth settings, factors, secrets, migrations, Render settings, or production data were changed.
+
+
+## 2026-11-30 — Admin Security provider-error sanitization
+
+- The Admin Security status, authenticator enrollment/verification, factor removal, pending-enrollment cancellation, and global sign-out handlers now route caught Supabase Auth failures through a safe message mapper.
+- Only a small allowlist of application-authored guard messages and explicitly mapped provider error codes are rendered. Unknown provider messages fall back to action-specific guidance rather than exposing raw Auth response details in the Admin UI.
+- Added source-contract assertions covering every affected error surface and preventing direct `cause.message` rendering from those handlers.
+- No authentication behavior, MFA factor state, authorization policy, hosted Auth setting, migration, production data, or deployment changed. Exact-head automated validation is pending.
+
+
+## 2026-11-30 — Device inventory search request control
+
+- Admin Device Security now separates the typed search text from the applied server query and waits 300 ms after the last keystroke before issuing the protected inventory read. Search changes reset pagination to the first page and the search input has an explicit accessible name.
+- Added source-contract coverage for the debounce timer, cleanup, applied query, page reset, and accessible input.
+- This is request-volume control only; authorization, RPC filters, device state, and event coverage are unchanged. No production service or data was changed. Exact-head CI is pending.
+
+
+## 2026-11-30 — Global device-security event feed refresh semantics
+
+- The Security events & alerts panel now returns to the newest page when an operator refreshes from an older page. When already on page one, refresh performs a fresh protected read directly; retry uses the same behavior.
+- Added source-contract coverage for both refresh paths. This prevents a successful refresh from leaving the operator looking at an older offset while newer events remain on page one.
+- No event data, RPC, database, authorization, or production configuration changed. Exact-head CI is pending.
+
+
+## 2026-11-30 — Admin device-history pagination serialization
+
+- Added a synchronous in-flight guard around the Security Center's per-device "load older" history request. This closes the short interval before React commits its loading-state update, preventing rapid repeated activation from launching duplicate requests for the same page.
+- Closing the history view releases the guard and invalidates the prior request generation, so a late response cannot affect a subsequently opened device history.
+- Added source-contract assertions for the guard, request-generation check, and close behavior. Exact-head CI is pending; no local test run is claimed.
+- No event records, RPC definitions, authorization rules, migrations, hosted Supabase settings, or production data were changed.
+
+
+## 2026-11-30 — Device-history switch while pagination is pending
+
+- Follow-up review found that opening a different device's history while the previous device's older-page request was still pending could leave the synchronous pagination lock held: the old request correctly became stale, so its finally block would not release the lock, but the new history view had not reset it.
+- Device selection now releases the prior pagination lock while incrementing the history request generation. The old response remains invalidated and the newly selected device can load older events normally.
+- Added a regression source-contract assertion for lock reset ordering on device switch. Automated validation is pending on the current branch head.
+- No database/event state, RPC, authorization rule, or hosted environment changed.
+
+
+## 2026-11-30 — Admin Auth session inventory error privacy
+
+- The read-only Auth session inventory previously rendered arbitrary exception messages from Supabase Auth/PostgREST directly in the Admin account details view. Provider errors can expose internal schema, policy, or service details and are not suitable user-facing diagnostics.
+- Replaced raw exception rendering with a stable, actionable access/connection/retry message. Request-generation handling remains unchanged, and the UI still distinguishes an error from a verified empty result.
+- Added a source-contract assertion that the safe message is present and raw exception-message rendering is absent.
+- This is UI error-surface hardening only; no RPC, migration, session validity semantics, or production configuration changed. Exact-head CI is pending.
+
+
+## 2026-11-30 — Admin Auth session pagination serialization
+
+- Added a synchronous in-flight guard to the read-only Auth session inventory. Rapid Next/Previous clicks can no longer enqueue duplicate cursor requests during the render interval before React updates `loading`.
+- The guard is released only by the current request generation; collapsing the inventory invalidates the outstanding request and releases the guard so reopening can start cleanly.
+- Added source-contract assertions for the lock, navigation guards, and collapse reset. No session records are modified and no revocation action is introduced.
+- Together with the safe error-message change above, this is frontend hardening only. Exact-head CI remains pending; no hosted configuration or database changes were made.
+
+## 2026-11-30 — Distinct local Laravel actor attribution for API audit events
+
+- Authenticated Laravel/Sanctum API operations now capture the verified request user's numeric local `users.id` into the dedicated `actor_local_user_id` field on `api_operation_logs`.
+- Added a Supabase migration and index for this distinct identity. The value is deliberately not written into `actor_auth_user_id` (a Supabase Auth UUID) or `auth_session_id` (a verified Supabase Auth session UUID). Local Sanctum token IDs are not misrepresented as Auth session IDs.
+- Extended the Laravel feature contract and SQL migration contract to verify actor attribution for logout, logout-all, and password-change events while public login/registration events remain unattributed.
+- This improves actor correlation for the Laravel/Sanctum provider only. It does not solve identity correlation for browser Supabase operations, direct PostgREST denials, or Supabase Auth session IDs. Migration is branch-only and has not been applied to hosted Supabase. Exact-head CI and clean replay are pending.
+- No production data, secrets, deployment, or account state changed.
+
+### Admin investigation feed projection
+
+- The MFA-protected investigation RPC now projects the local Laravel account as a distinct actor label (for example, `Laravel local account #701`) and includes `actor_local_user_id` in the event's bounded technical details. It does not place that number in the Supabase profile actor filter or Auth UUID fields.
+- Added a source-contract assertion for the new protected projection. The migration is branch-only; the existing feed reader's MFA/AAL2 gate and grants are retained.
+
+
+## 2026-11-30 — WebAuthn inventory refresh fail-closed behavior
+
+- Review found that the Admin passkey factor loader retained its previous successful factor array while a new read was in flight and after the new read failed. The UI displayed an error, but the stale factor rows could still be rendered as if they were current and leave factor actions available.
+- The loader now clears the prior factor snapshot and any pending factor-removal confirmation/code before each provider refresh. If the current read fails, the factor list and removal confirmation remain empty; the operator must obtain a fresh successful inventory before acting on a factor.
+- The existing request-generation guard still ensures only the latest response can update the view and that post-unmount responses are ignored.
+- Added source-contract assertions for clearing the inventory and pending removal state before the request and on failure.
+- This is fail-closed UI behavior only. It does not change Supabase Auth factor state, TOTP/WebAuthn policy, hosted settings, database schema, secrets, or deployments. Exact-head CI and the Admin browser suite must validate the change.
+
+## 2026-11-30 — WebAuthn action serialization
+
+- Follow-up review found that the WebAuthn registration, step-up, and factor-removal handlers relied on React state (registering / busyId) to prevent duplicate actions. Those updates are asynchronous, leaving a short interval where rapid repeated activation could enter the same security operation twice.
+- Added a shared synchronous in-flight ref. Registration, step-up authentication, and factor removal acquire it before awaiting provider operations and release it in finally; the removal prompt also refuses to open while another factor action is active.
+- Added source-contract assertions for acquisition/release and all three action paths.
+- This prevents duplicate client-side ceremonies but does not replace server-side MFA/WebAuthn checks or make experimental hosted WebAuthn available. Exact-head CI and browser tests remain required. No Auth factor, hosted setting, database, secret, or deployment was changed.
+
+## 2026-11-30 — Preserve authenticated local actor during Auth audit writes
+
+- The exact-head Laravel/dashboard integration run exposed two failures in `LaravelAuthOperationAuditTest`: logout and password-change audit payloads did not carry the expected local actor ID after the route's credential/token mutation sequence.
+- The audit logger now accepts an explicit, validated local actor ID override. Authenticated logout, logout-all, and password-change routes capture the local account ID from the authenticated request and pass it into the writer; the numeric ID remains in `actor_local_user_id`, never in Supabase Auth UUID/session fields.
+- The fix is covered by the existing feature assertions for logout, logout-all, successful and rejected password changes, and malformed authenticated password-change requests. The first failing run had 219 passing tests and 2 failures; the new commit's full CI is running and must confirm the correction.
+- No schema, hosted migration, account, token, secret, production data, or deployment was changed.
+
+## 2026-11-30 — Attribute suspended-account denial events to local actor
+
+- The Laravel `account.active` middleware already emitted a metadata-only denial event when a valid Sanctum token belonged to a suspended local account, but it omitted the actor identifier even though the middleware had the authenticated local user.
+- The middleware now passes that verified numeric `users.id` to the audit writer's dedicated `actor_local_user_id` field. The feature test asserts the expected local actor while continuing to require null Supabase Auth UUID/session fields and omission of email, password, token, and raw user-id payload fields.
+- The denial remains enforced independently of telemetry delivery; no emergency path is made dependent on the audit sink.
+- No schema, hosted migration, production data, secret, token state, or deployment changed.
+
+## 2026-11-30 — Assert local actor attribution for Admin step-up events
+
+- Expanded the Laravel Admin reauthentication feature contract to assert that successful, malformed, invalid-TOTP, and rate-limited step-up events carry the authenticated local Admin ID in `actor_local_user_id` while keeping Supabase Auth UUID and session fields null.
+- This verifies the logger's existing request-authenticated local actor extraction for the step-up middleware; no client-supplied identity is accepted and no new identity mapping is introduced.
+- No runtime behavior, schema, hosted configuration, production data, or deployment changed.
+
+## 2026-11-30 — Admin device revocation request serialization
+
+- Review found that the device-revocation confirmation handler relied on React's `busyId` state to prevent repeated activation. Because state updates are asynchronous, rapid clicks could enter the same privileged RPC more than once before the disabled state rendered.
+- Added a synchronous `useRef` lock acquired before the revocation RPC and released in `finally` for both success and failure paths. Existing reason validation, server-side authorization, audit reason, and explicit session-termination limitation are unchanged.
+- Added a source-contract assertion that the lock is acquired before the RPC and always released after the attempt.
+- This prevents duplicate client requests; it does not replace database-side authorization or make the RPC idempotent. Exact-head CI remains the validation gate. No production database, hosted settings, secrets, or deployment changed.
+
+
+## 2026-11-30 — Render audit-writer follow-up (read-only)
+
+- Queried the TACResQ Render web service application logs for 2026-11-29 00:00 UTC through 2026-11-30 11:30 UTC. The `audit` text filter returned zero records; the warning/error severity filter also returned zero records.
+- Confirmed service metadata still points to `main` with automatic deployment on commit. PR #370 is not deployed to this service.
+- Render service metadata does not expose environment-variable presence or values. The empty filtered logs do not prove the audit secret is missing, present, or that writes are delivered.
+- Recorded the bounded evidence and safe next step in `docs/security/trusted-denied-action-evidence-review.md`: use an approved boolean-only configuration check or a separately approved controlled synthetic write; do not alter production settings or deploy as a diagnostic shortcut.
+- No production configuration, secret, database, data, or deployment was changed.
+
+
+## 2026-11-30 — API operation audit sink diagnostic regression test
+
+- Added a focused Laravel feature test proving that missing Supabase server-key configuration emits exactly one sanitized process-local warning (boolean presence flags only) and performs no HTTP write.
+- The test resets the logger's process-local warning guard before/after execution to avoid order-dependent test behavior.
+- This verifies the fail-open missing-configuration diagnostic in code; it does not establish Render secret presence or live audit delivery.
+- No production configuration, secret, database, or deployment changed.
+
+
+## 2026-11-30 — audit sink configuration edge-case coverage
+
+- Added a second Laravel feature test for the complementary missing-URL case (server key present), asserting one warning with boolean-only fields and zero HTTP requests.
+- Corrected and rechecked the fully qualified ReflectionProperty reference in both tests.
+- CI for the preceding head was still running when this extension was made; the new test is awaiting exact-head CI validation.
+
+
+## 2026-11-30 — Audit-sink read-denial regression coverage
+
+- Added `DependencyHealthCommandTest::test_live_mode_reports_audit_sink_read_denial_without_leaking_provider_details_or_writing`.
+- Synthetic Auth and fixed-result database health probes return healthy while the audit-table GET returns HTTP 403. The test asserts the audit sink is `unavailable`, the scope remains explicit that INSERT delivery is unverified, and provider response details plus both publishable/server keys are absent from output.
+- The test verifies the only audit-table operation is the bounded read-only GET and rejects POST/PATCH/PUT/DELETE requests.
+- Commit: `66eb9dd548cb253590010cc8762148c55924c7af`.
+- **Validation:** source and test added; execution is pending exact-head CI. No local Laravel test runner was available through the GitHub connector. No hosted Supabase, Render, secret, grant, migration, or deployment was changed.
+
+
+## 2026-11-30 — Admin device-revocation dialog keyboard accessibility
+
+- The privileged device-revocation confirmation previously exposed an ARIA modal role but did not manage keyboard focus. Keyboard users could tab into controls behind the modal, and Escape did not close a pending confirmation.
+- The dialog now moves focus into its first available control, traps Tab/Shift+Tab within its focusable controls, closes on Escape only while no revocation RPC is in flight, and restores focus to the device action that opened it.
+- Added an accessible description association and regression assertions in the Admin device-security source contract.
+- Extended the real Chromium Admin browser exercise to verify initial focus, Escape dismissal and focus restoration, and both ends of the modal's keyboard focus loop before confirming the mocked protected revocation.
+- Implementation commit: `b04ce6d349811c115a1caeb6ca4bed8ba0cacb32`; source-contract commit: `08796e36a7f8ee2919254e652aeadcd67f5ca23b`; browser regression commit: `dc387c97531ed8d4b52af4a3a411db1aad559651`.
+- **Validation:** source and browser tests are committed but have not yet run on the exact current head. Do not claim keyboard acceptance until the Playwright Chromium check passes.
+- No RPC, migration, authorization rule, database, Auth factor, device/session state, production secret, hosted setting, Render deployment, or Android operational flow changed. Requester SOS and emergency dispatch remain unaffected.
+
+
+## 2026-11-30 — Exact-head CI fixes for Admin dialog and Supabase CLI 3.4
+
+- The first validation of the keyboard-accessibility change found a TypeScript narrowing error inside the dialog's document-level key handler. The effect now captures an explicitly non-null `activeDialog` element and uses it consistently; the source contract was updated to assert the narrowed reference.
+- The same run exposed a CI compatibility issue: pinned Supabase CLI 3.4.0 creates `supabase/config.jsonc`, while the disposable local-stack setup assumed `config.toml`. CI now converts only the generated disposable config to TOML using the documented CLI conversion command before applying its isolated database-port override.
+- The migration replay failure was therefore a config-format assumption, not evidence of a production migration defect. The failed run stopped before local stack startup or migration replay.
+- The stress-smoke failure was a consequence of the Admin portal TypeScript build error; its Docker build did not reach application startup.
+- Commits: `30e333788dc57ac2ae65b70034df5ad4b5fd1c82` (TypeScript narrowing), `f107fe9f3a2b4a920dca9d37feee64792971baa0` (CLI JSONC compatibility), and `9e6299529be1f4099699150cd0612663b5690487` (source-contract alignment).
+- **Validation:** the fixes are committed; new exact-head CI is required before these checks can be called passed.
+- No hosted Supabase config, database, migration ledger, secret, Render setting, production deployment, or data was changed.
+
+
+## 2026-11-30 — Admin device-event trace correlation
+
+- Added a follow-up migration that extends the existing AAL2/TOTP- and bound-session-protected device-event reader with a nullable, format-validated W3C trace ID.
+- The Admin Security Center now displays the request trace beside each global device-security event so operators can search the same trace in the protected investigation feed. Missing trace context is shown as unavailable rather than fabricated.
+- The web response validator rejects malformed trace identifiers. Browser fixtures and source contracts cover the valid trace rendering and the migration's authorization boundary.
+- Trace IDs remain request-correlation metadata only; they are not identity, session proof, authorization, or evidence of compromise.
+- The browser test's keyboard focus-loop assertion was also corrected to send keys through the page keyboard rather than re-focusing the dialog locator before each keypress.
+- This migration is staged in PR #370 only. No hosted Supabase schema/data, Render configuration, or production deployment was changed. Exact-head CI must pass before this change is considered validated.
+
+
+## 2026-11-30 — Migration inventory regression repaired
+
+- Exact-head CI caught that the new Admin device trace-correlation migration had not yet been classified in the repository's explicit pending/unapplied migration inventory.
+- Added `20261130120000_admin_device_security_trace_correlation.sql` to both the reviewed pending set and the forward-migration set in `tools/test_migration_history_alignment.py`.
+- This is a repository classification only. It does not assert that the migration is applied to hosted Supabase and does not authorize deployment.
+- Fix committed as `c9f0aaff4b88122690df903deb2840e5a5e0ee0f`. The failed source-check run belongs to the previous PR head; a fresh exact-head run is required.
+
+
+- Follow-up exact-head source checks found a test assertion targeting the Admin React component text instead of the Supabase client file where the response type and runtime validator are declared. Corrected the assertion target to `supabase`; this is a test-only fix, not a production-code change. Commit: `8163d9a6bbe0e56cf529349ded1c7a76a6f30ebf`. Fresh CI is required.
+
+
+## 2026-11-30 — Admin FCM delivery investigation implementation
+
+- Added repository-only migration `20261130150000_admin_fcm_delivery_investigation.sql`, extending the existing TOTP/AAL2-protected, bounded Admin investigation reader with a minimized `fcm_delivery_attempts` projection.
+- Added the FCM delivery source to the web investigation type contract and source selector; added a **Push delivery** quick view.
+- Exposed recipient profile and notification reference, attempt count, status, last-attempt/update timestamp, next retry time, and sanitized error code. Added separate **Push delivery** and **Push failures** quick views; failed, permanently failed, and invalid-token ledger rows normalize to a searchable failure event while preserving the exact status in details. Device tokens and provider payloads remain server-only.
+- Updated the Admin Security coverage inventory, Admin page implementation plan, and operator guide. Explicitly distinguishes provider acceptance from handset receipt/display/acknowledgement and does not claim Render worker scheduling or physical-device delivery is verified.
+- Classified the new migration in both the pending and unapplied-forward migration inventories.
+- Commits: `b5a16932804c55f8fc07c0648913ede2396eaca6` (migration), `3a88f6d37bf55e0d8c89e8b527c5ddcc94dbaafa` (migration inventory), `aa9bdb3493b5913b6d3be13026ac7674680533f6` (web types), `91b7eb760286a40fc62752c27d83be3fcf8be2c5` (Activity Log UI), `083e197e82367d9c098ea91fa3a4888a9f5caead` (category label), `3d8da4bed6139ddef3238e56cd1dbae489747a30` (Security status), `a3c3329e7c0aef342756fc2d24f63d7fd3cbe764` (feature plan), and `fcf228ff5bdca379d0ed842552bdd4412ab57cda` (operator guide).
+- **Testing intentionally not run**, per user request. Migration replay, frontend type/build, and runtime behavior remain unverified. The migration is staged in PR #370 only; no production Supabase or Render change was made.
+
+- Follow-up quick-view commits: `db334f4c2e0f2fc39c4dd6299085626ad78bdf42` (normalized delivery failure event projection) and `630d4b67a02bf3ebbc8af9e485c87a564eeae341` (Push failures UI filter).
+
+
+## 2026-11-30 — Trusted Laravel role-denial capture
+
+- Updated the shared Laravel API role-gate helper to write `authorization.role_denied` through the existing server-side `ApiOperationAuditLogger` before returning 403. The event carries the authenticated local Laravel account ID through the distinct `actor_local_user_id` field; it does not accept browser-supplied denial reports or log request bodies/secrets.
+- Added Activity Log → **Role denials** quick view scoped to the Laravel API-operation source.
+- Updated the Security coverage inventory and denied-action evidence review to distinguish this implemented Laravel slice from incomplete direct Supabase/PostgREST and privileged-RPC denial coverage.
+- Existing Laravel re-authentication and suspended-account rejection events remain part of the same best-effort feed. Audit-sink live delivery is still not verified.
+- Commits: `f31983ba4d646da811b8fc30de09afd32d7cef5e` (role-gate capture), `e18778917dadcd80fafe026345c87e85d16911d8` (logger class reference correction), `bd82b7c524f6c32c52af6e8289f25cdc6af0a05d` (Activity Log filter), `6540dbd53df7eb24e743b2e14e801963fb5bdb87` (Security coverage), and the documentation commits recorded in Git history.
+- **Testing intentionally not run**, per user request. PHP syntax, API behavior, audit delivery, and exact-head CI remain unverified. No production Supabase/Render change was made.
+
+
+## 2026-11-30 — Corrected Activity Log coverage disclosures
+
+- Corrected `backend/web/src/pages/AuditLogsPage.tsx`: the page had eleven source labels but its coverage panel still claimed ten readers and incorrectly said FCM attempts were excluded. It now reports eleven readers, describes the server-side FCM delivery ledger, and distinguishes Laravel role-gate denials from still-incomplete direct Supabase/PostgREST permission-denial coverage.
+- Updated the Activity Log's “Not yet covered” section so it no longer implies Laravel role denials are missing; it explicitly scopes the remaining gap to direct Supabase/PostgREST RPC/table/Storage denials and incomplete direct-client activity coverage.
+- Updated `docs/admin-portal-operator-guide.md` to match the current implementation: eleven readers, best-effort Laravel role/re-auth/suspension rejection events, FCM attempt visibility, and the remaining hosted/direct-client coverage limits.
+- Commits: `350d225bb60acf46cc1bedbf54a53ffa5012826e` (Activity Log coverage correction) and `6a092641c8b025e06de97c90f5f01fe8492801eb` (operator guide).
+- **Testing intentionally not run**, per user request. These are source/documentation corrections only; runtime behavior and audit sink delivery remain unverified. No production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Activity Log filtered-page CSV export
+
+- Added **Export this page** to the Admin Activity Log. It exports the currently loaded, filter-scoped page (maximum 25 events) with event reference, UTC timestamp, source, category, event type, actor, target, incident reference, and summary.
+- Export deliberately omits expanded technical-detail payloads and the separately paginated account-lifecycle list. The UI states the page-only boundary; operators can use filters and pagination to export additional pages. This is not represented as a complete audit archive or legal data-subject export.
+- CSV cells are quoted and spreadsheet formula-prefixed text is neutralized. The export is generated locally from the already-authorized visible page; it adds no backend endpoint, privilege, or database access.
+- Commits: `646672838f535f387dce409ddcb7816f4725c86b` (export action), `2232cfcdca8425f20c5fe80df18ad22dac7bfc06` and `f43fb85c6ce11db2fdfe723de1c161fff7a5d10b` (escaping/markup corrections), and `cccf8a23a8888eaebaf7c0e86aceae9c312a9a8a` (operator guidance).
+- **Testing intentionally not run**, per user request. Browser download behavior and frontend compilation remain unverified. No production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Full filtered Activity Log CSV export
+
+- Extended the Activity Log with **Export all matches**, using the existing TOTP/AAL2-protected investigation RPC and the exact current search/category/source/date/actor/target/incident filters.
+- Export retrieves all matching pages up to 2,000 events. It refuses larger result sets rather than silently truncating; checks the reported total on every page; and cancels if the total changes or the collected row count is incomplete. The existing page-only export remains available.
+- CSV output remains limited to the allowlisted event columns and excludes expanded technical details and the separate account-lifecycle list. The export is explicitly documented as best-effort pagination, not an immutable audit archive or personal-data export; concurrent record changes can still affect offset pagination even if the count remains unchanged.
+- Updated `docs/admin-portal-operator-guide.md` with the export boundaries and operator guidance.
+- Commits: `307494418d2b381591c236ef7b6323940a73713f` (filtered all-matches export) and `9ba459eb9384183d10bbf9d97316cd7637fdd51e` (operator guide).
+- **Testing intentionally not run**, per user request. Frontend compilation, RPC page behavior, and browser download remain unverified. No production Supabase or Render state was changed.
+
+
+- Follow-up refinement: renamed the shared CSV output to a neutral `tacresq-activity-log-YYYY-MM-DD.csv` filename so both page-only and all-matches exports are accurately named. Commit: `071bfb544ad9fdff993d510c99459247b6f42f29`.
+
+
+## 2026-11-30 — Protected operator recovery evidence register
+
+- Implemented repository-only migration `supabase/migrations/20261130170000_admin_recovery_evidence_register.sql`: append-only `admin_recovery_evidence` table, strict event/provider allowlists, optional SHA-256 validation (required for checksum-verified events), actor identity derived from `auth.uid()`, TOTP/AAL2 guard, bounded read RPC, and no direct table grants or update/delete API.
+- Added typed Admin RPC client and validation in `backend/web/src/lib/supabase.ts`; added `AdminRecoveryEvidence.tsx` and responsive CSS; mounted it in Data & continuity → Backup & recovery.
+- Admin can record backup-created, checksum-verified, restore-drill-passed/failed, and recovery-configuration-reviewed events, then browse a provider-filtered paginated history. Evidence references and notes warn against credentials, signed URLs, personal data, and incident details.
+- Updated AdminConsole status copy, operator guide, Admin feature implementation plan, and master functionality plan. The UI and docs explicitly distinguish operator attestations from provider-verified backup existence, artifact integrity, backup freshness, off-site copies, and restore success.
+- Commits: `406bc0c85d371ca5ce7a72d0af82260b4d88a07c` (migration), `7d3ba0cb3360efd4c810650870bf33c4c2aacf0a` (migration inventory), `24f4ab2de5a4ceead6139cbac0243bbe6ec9f97a` (typed RPC client), `1f65484a48128d1225ef1136af340bb92437424c` (UI), `089d8774684e949a7d6d23ffc2dc319ad3c45fa9` (styles), `8a4999bf2111ddea4ccb3dd7594f658f94d67325` (integration), `caa2e8272b42ad01ffd721374f663f410b7e19ad` (operator guide), `d3fa4fb3d81b4a33efcfc493047153f56af68448` (feature plan), `8f14cb9889b65cb0bc6f9af4f2f368118f5abfeb` (UI wording), `a0fa1f7d75f7f569552b51974b12baf258965690` (form state), and `77cf1d276afb0f9e19fe156fb0bb426bf60d7db3` (master plan).
+- **Testing intentionally not run**, per user request. Migration application, RLS/role behavior, RPC schema-cache visibility, UI compilation, and browser workflow remain unverified. No production Supabase or Render state was changed.
+
+- Follow-up hardening: the typed RPC client now validates the server-returned inserted evidence ID, event type, provider, reference, digest, actor profile, and creation timestamp before reporting a successful save. Commit: `e2edb605e6d24f815478033b5b4edd9619a43526`.
+
+
+## 2026-11-30 — Recovery evidence immutability hardening
+
+- Updated the staged recovery-evidence migration so actor-profile deletion is RESTRICTed instead of silently nulling the actor reference in historical evidence.
+- Added a table-level BEFORE UPDATE OR DELETE trigger that rejects mutations with SQLSTATE 55000. Direct table grants remain revoked; the existing Admin MFA/TOTP-protected insert/read RPC contract is unchanged.
+- Added the implementation rationale and limitations to master-plan Section 85. This is database-enforced append-only behavior while the trigger is enabled, not cryptographic tamper evidence against a database owner capable of altering schema/trigger state.
+- Migration is staged in PR #370 only. No tests/CI were run per user request; no production Supabase or Render state was changed.
+- Commits: `8ad415314f552ac3fa18141c99a647b5dea859d3` (migration), `c1d4cf5978e3121fb551fcc304e3c28ff3007fd2` (master plan).
+
+
+## 2026-11-30 — Recovery evidence secret-bearing URL guard
+
+- Added database CHECK constraints and RPC validation to reject HTTP(S) URLs in recovery evidence references and notes.
+- Added matching browser-form validation. Operators must enter approved non-secret references rather than signed links or URLs that may contain credentials.
+- Existing evidence rows are not modified. Migration is staged in PR #370 only; no tests/CI or production changes.
+- Commits: `f6f1add993cbd5f4986da8a9c9875b9bbdbb2e73` (database), `29965c0deb7ffe8a1b12e129b695d6382c64e401` (form).
+
+
+## 2026-11-30 — Recovery evidence response validation
+
+- Hardened `getAdminRecoveryEvidencePage` to reject duplicate evidence IDs, malformed/oversized references, control characters, HTTP(S) links in references or notes, invalid event/provider values, malformed SHA-256 values, checksum-verified records without a digest, oversized operator notes/actor labels, and timestamps outside the server-observation window.
+- This is defense-in-depth at the Admin client boundary; the protected RPC and staged database constraints remain authoritative. It does not prove provider backup existence, artifact-byte integrity, or successful restore.
+- Commit: `db53567d60612f4ce36781e3f4d401d30884650e` (client validation), `9b703e40ad88202ce31c52e32c500334cb1c663c` (master plan).
+- **Testing intentionally not run**, per user request. TypeScript compilation, browser behavior, and live RPC compatibility remain unverified. No hosted Supabase or Render state was changed.
+
+- Follow-up: the insert client now verifies the returned note and observation timestamp against the submitted values and requires a positive actor profile ID before treating the RPC response as a confirmed save. Commit: `76e0be7a5279b875647f78b62da3bcccb56d68c8`. This remains untested; no production state was changed.
+
+- Follow-up recovery-history hardening: the Admin client now rejects pages that violate the RPC's descending creation-time/ID ordering contract, as well as non-normalized notes/actor labels and pre-2000 timestamps. Commit: `90d9f474c6afd0547f737a2839e11e3ee5db41e5`. No tests/builds were run and no production state changed.
+
+
+## 2026-11-30 — Device-security timeline consistency
+
+- Hardened the Admin device inventory RPC response validator to enforce newest-first registration ordering, deterministic UUID tie-breaks, and the server observation-time boundary.
+- Hardened device-security event history validation to enforce newest-first event ordering with descending event-ID tie-breaks, reject future-dated rows, and enforce the selected device filter.
+- Hardened older-history pagination to reject cross-page overlap/reversal and inconsistent counts rather than silently merging a discontinuous timeline.
+- Commits: `be943ca80efefb25c860c17ef2a810885c344d6f` (typed response validation), `3bc8136460a8acebf59d0f2eaba1b1746a5bcafd` (pagination boundary).
+- **Testing intentionally not run**, per request. TypeScript compilation, RPC compatibility, and browser behavior remain unverified. No production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Recovery evidence input hygiene
+
+- Corrected the evidence-reference control-character guard to reject ASCII control bytes and DEL.
+- Added the same control-character rejection to operator notes, in addition to the existing length and HTTP(S)-URL restrictions.
+- Commit: `89803235e6da07b7c6b10b0dbf01f7da998017d9`.
+- **Testing intentionally not run**, per request. Browser validation and database compatibility remain unverified; no production state changed.
+
+
+## 2026-11-30 — Role-change stale lifecycle guard
+
+- User Management now revalidates both the target account role and account status immediately before a role change.
+- If the target account's lifecycle status changed while the confirmation dialog was open, the pending role mutation is abandoned, its reason is cleared, and the directory is refreshed for explicit review.
+- Commit: `ff9a30bab41db39df2d64dc7158fd472abf9dbe1`.
+- **Testing intentionally not run**, per request. UI and RPC behavior remain unverified; no production state changed.
+
+
+## 2026-11-30 — Attachment inventory and recovery evidence safeguards
+
+- Updated the read-only incident-chat attachment inventory to emit a row when the bucket is missing, with an explicit `bucket_exists` indicator; an absent bucket is no longer confused with an empty bucket.
+- Added staged migration `20261130220000_admin_recovery_evidence_note_controls.sql`: a `NOT VALID` CHECK constraint rejects control characters in new/updated evidence notes without rewriting historical attestations.
+- Commits: `225f94bdd816b60e7849fe0bfbee88b221d0cea5` (inventory output) and `048841143f5163cbe3abde5283296d3b2347ca97` (database constraint).
+- **Testing intentionally not run**, per request. SQL execution and hosted Storage state remain unverified. No production migration or Storage operation was performed.
+
+
+## 2026-11-30 — Recovery evidence response validator correction
+
+- Corrected the response-side printable-character guard to reject ASCII controls and DEL without treating ordinary letters/digits as control escapes.
+- Corrected HTTP(S) URL regex escaping in the recovery evidence response validator.
+- Applied the same control-character guard to returned administrator labels, in addition to references and notes.
+- Commits: `57866b8fe83560a1918997a55d89d08c4f264e2e`, `18398030012316fd97da49bd3b4d3e01a3c5ba76`, and `352164edb55f8ab761c860ee21b2921ce42cc8cc`.
+- **Testing intentionally not run**, per request. No runtime verification is claimed.
+
+
+## 2026-11-30 — Activity Log export overlap protection
+
+- Full matching-event CSV export now rejects duplicate event IDs across page boundaries before downloading, in addition to its existing stable-count and completeness checks.
+- This detects common offset-page shifts but does not claim snapshot isolation under concurrent writes.
+- Commit: `aa344b8993ac776fb10320d8db5573ff37bdc3f3`.
+- **Testing intentionally not run**, per request.
+
+
+## 2026-11-30 — Recovery evidence actor validation
+
+- The recovery evidence reader now validates `actor_profile_id` as null or a positive safe integer and requires a nonempty, trimmed, bounded, control-free actor label.
+- Commit: `de85046365cd975847691989d02e1cced64cf224`.
+- **Testing intentionally not run**, per request.
+
+
+## 2026-11-30 — Protected live attachment inventory
+
+- Added the AAL2/TOTP-protected, read-only aggregate Storage inventory RPC. It returns only bucket settings and aggregate counts; object paths, IDs, signed URLs, message contents, coordinates, and bytes remain private.
+- Added strict web response validation and a responsive Admin Attachment safeguards inventory panel with refresh, observation time, bucket visibility, object/reference/reservation metrics, and explicit metadata-only limitations.
+- The panel distinguishes a missing bucket from an empty bucket. Upload/download telemetry, byte hashing, backup freshness, and restore verification remain separate unfinished work.
+- Staged migration: `20261130230000_admin_attachment_inventory_rpc.sql`.
+- **Testing intentionally not run**, per request. Migration compatibility and browser rendering are unverified; no production migration or Storage action was performed.
+
+
+## 2026-11-30 — Live attachment inventory refinements
+
+- Serialized aggregate byte totals as decimal strings to preserve exact values across the PostgreSQL/JSON/JavaScript boundary.
+- Added visible warning-signal breakdowns for path ownership, message/reservation metadata, path shape, size/MIME metadata, and reservation/object inconsistencies.
+- Updated Admin help and operator copy to distinguish live aggregate metadata from unqueried RLS policy definitions, upload/download outcomes, byte integrity, backup freshness, and restore verification.
+- Commits: `92db9f6d91ed1c1ec3a60b1a6a18d9f2dff4e7d8`, `5152d52ab194b21ce1b522cd87138aa1e4157695`, `c61054d7658371b61d7f614f32e018bc6ecc1262`, `e7eee7700020d5588f21423f8c5c95386b1e4125`.
+- **Testing intentionally not run**, per request. No hosted migration was applied.
+
+
+## 2026-11-30 — Live Storage policy contract visibility
+
+- Extended the protected live attachment inventory to check the reviewed authenticated INSERT/SELECT policy definitions, required active-profile and incident-membership predicates, unexpected permissive client policies, additional buckets, and expected bucket privacy/size/MIME configuration.
+- The Admin panel displays the policy-contract result and warning counts without exposing raw policy expressions or object paths.
+- This is a catalog-level contract check, not per-object runtime authorization proof.
+- Commits: `6e3f123befa2c6fc5e1e9984e3106f0eb953e57d`, `ea9552fac836938497dbe2623890c7b9b1c0df08`, `4f8f01c4ad35eaad134829b72b0c694c8824e3e9`, `20fd3ef90f746ceba97f4b6d81ea772a88d3455b`.
+- **Testing intentionally not run**, per request. The migration remains staged and unapplied to production.
+
+
+## 2026-11-30 — Admin workspace and device-event consistency
+
+- Admin display preferences now synchronize between open Admin tabs. A receiving tab applies another tab's saved density, accessibility, and account-page-size settings only when it has no unsaved edits; otherwise it preserves the local edits and explains the conflict.
+- Device-security global and per-device event readers now reject malformed timestamps, duplicate IDs, invalid totals, non-descending event order, and cross-page overlap/reversal. Global pagination retains the prior page boundary so adjacent pages are checked as one continuous newest-first timeline.
+- Commits: `5f18dfb2b7ef83bab94f60e820869ddd0d261cb7`, `e7c11097b68285a215ac65bb6d325e1d90710b18`, `4bc701e6b1b60dda9cbba0e5bd3b9d20f1c8ad45`.
+- **Testing intentionally not run**, per request. TypeScript compilation, SQL compatibility, and browser behavior remain unverified; no production Supabase or Render state was changed.
+
+
+## 2026-11-30 — Device timeline and Auth session pagination corrections
+
+- Corrected the device-security event timeline guard to match the database contract: event IDs are positive integers, not strings. The guard now checks numeric IDs and descending numeric tie-breaks.
+- Corrected the global device-event pagination continuity check to use the security-event offset rather than the unrelated device-inventory offset.
+- Strengthened the Supabase Auth session inventory reader to enforce newest-first ordering across nullable creation timestamps, deterministic descending UUID tie-breaks, and exact agreement between the final row and the server's keyset cursor.
+- Commits: `907737354dcf7cc76db19afac8a8de7905e07688`, `15756053aea17fde748fb5b8f149eaefa69b6ba4`, `eec4648c1dbe4402bafa26a5c2a6e2b7e8026639`.
+- **Testing intentionally not run**, per request. Runtime compatibility, TypeScript compilation, and hosted RPC behavior remain unverified. No production Supabase or Render state was changed.
+
+
+---
+
+## 2026-11-30 — Admin device-security event export
+
+- Added full CSV export for the global device-security event stream and per-device verification history.
+- Export uses the protected paginated event RPC, a 2,000-row cap, stable count and complete-page checks, cross-page newest-first chronology validation, duplicate-ID rejection, and all-or-nothing file creation.
+- CSV cells are quoted and spreadsheet formula prefixes are neutralized. Account email addresses are intentionally excluded.
+- The UI states that offset pagination is not a transactionally frozen snapshot; same-count concurrent replacements can still evade client-side detection.
+- Changes committed to the existing PR #370. No tests, builds, lint, or CI were run. No production Supabase/Render changes were made.
+
+
+The export control wiring was subsequently corrected, and a synchronous in-flight guard now prevents rapid double activation from starting duplicate privileged export reads. Follow-up implementation commits: `059d7f9542f74ee22843d9825d08a37a4861448c`, `be6894b9f35a4a60a56ecdcf690cbf418d4dc95d`, `bfd114a5986fc08298638d92310af0b541d9aaef`, and `47ced718d0ea0ff638755f3bbe1ef94a441ed199`. No tests/builds were run.
+
+---
+
+## 2026-11-30 — Trusted Laravel bridge denial-code telemetry
+
+- Extended Supabase bridge audit records for failed Auth `/user` and allowlisted PostgREST RPC responses with a strictly validated machine error code.
+- Only provider machine codes are persisted; response messages/details/hints, SQL text, and payloads are not recorded.
+- Added a database constraint requiring any local Laravel actor ID stored in `api_operation_logs` to be positive. The Auth session and local actor columns already exist in earlier migrations and were not duplicated.
+- Coverage remains Laravel-bridge-only. Direct browser/Android PostgREST authorization denials remain outside this writer.
+- No tests, builds, lint, or CI were run; no production migration was applied.
+
+
+---
+
+## 2026-11-30 — Trusted incident-chat upload telemetry
+
+- Added immutable metadata-only upload event ledger populated by an AFTER INSERT trigger on `storage.objects`, restricted to `incident-chat-attachments`.
+- Added protected bounded Admin/TOTP/AAL2 reader and latest-ten event timeline in Attachment safeguards.
+- Captures server-side object-row creation, actor UUID when available, metadata size/MIME, bucket, and timestamp. Does not store paths, filenames, message content, coordinates, URLs, or bytes.
+- Telemetry begins only after migration deployment; no historical backfill. It does not prove downloads, recipient opens, byte integrity, or backup/restore.
+- Migration is staged in PR #370 only; not applied to production. No tests/builds/lint/CI were run.
+
+
+The Storage trigger is deliberately fail-open: if telemetry persistence fails, the attachment insert continues and a sanitized SQLSTATE warning is emitted. Consequently the event stream is best-effort and cannot be treated as complete without monitoring database warnings. This preserves the emergency chat upload path over telemetry completeness. Commit: `6a20b5d823085fb7a88264ef86738096c2ed6f4a`.
+
+---
+
+## 2026-11-30 — Activity Log Storage upload source
+
+- Added `incident_chat_upload_events` to the protected Admin investigation feed and Activity Log source filter.
+- Source details remain minimized: profile label when linked, bucket, declared size/MIME, timestamp; no object paths or bytes.
+- Upload telemetry is prospective and fail-open. Download/open telemetry and cryptographic byte integrity remain unfinished.
+- Migration staged in PR #370 only; no production changes or tests/builds.
+
+
+Upload events now also retain the verified JWT `session_id` claim when present, with a dedicated partial index and Admin Activity Log technical-reference correlation. The claim is captured from the Storage request JWT context, never supplied as object metadata. The upload inventory reader validates the session UUID before exposing it. Commits: `9ce0de32192dfc10bacfca26230ef4c8966f3c56`, `9ac9faeb4a7b2e7c8fb3b50c111a2c1db41e3d0b`, `87da0e0b568cd06e7cd0f861f7388a414c8f0cd5`, `05dced0fd3a4cdba49203fcdb9eb7cdf796b0072`, and `4c08bd7f957eb017f16788bfd74d88850234be63`.
+
+## 2026-11-30 — Device registry enforcement disclosure correction
+
+- Corrected the Admin Device Security page to state that registry entries and revocation are administrative records only until Android Keystore enrollment and separately reviewed server-side enforcement are approved and connected to operational client flows.
+- Removed wording that could imply bound-session rejection is already active across selected checkpoints. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee rejection of an existing token.
+- Explicitly preserves the boundary that device proof must not gate requester SOS or emergency dispatch without a separately reviewed fail-safe recovery design.
+- No device enforcement, Auth revocation, production configuration, or emergency workflow was changed. No tests or builds were run, as requested.
+
+## 2026-11-30 — Refreshable Admin Auth-session inventory
+
+- Added a Refresh control to expanded account authentication-session details. It reloads the currently selected keyset page and disables duplicate refresh requests while loading.
+- Kept the inventory read-only: no session validity inference, session termination, or device identity claim was added.
+- Added responsive action-group styling and documented the point-in-time snapshot semantics in master-plan Section 103.
+- Tests/builds/lint/CI were not run, per instruction.
+
+## 2026-11-30 — Align device-security audit coverage disclosures
+
+- Updated all Activity Log coverage descriptions to distinguish repository code paths from deployed and end-to-end device enforcement.
+- Explicitly documents that Android Keystore enrollment, hosted deployment, physical-device execution, and complete client-path enforcement remain unverified.
+- Clarifies that device registry revocation does not terminate Supabase Auth sessions or guarantee rejection of already-issued tokens. A recorded device-security event is not proof that access was blocked.
+- Updated master-plan Section 104. No production controls or emergency workflows were changed. No tests/builds/lint/CI were run.
+
+
+## 2026-11-30 — Admin account governance history pagination
+
+- Added bounded “Load older events” pagination to the User Management suspension/reactivation history, using the protected lifecycle RPC's existing limit/offset and exact total count.
+- Appends only unseen event IDs and invalidates stale history requests when a fresh directory load begins. Offset pagination is still not a transactionally frozen snapshot when new lifecycle events arrive concurrently.
+- Expanded the per-account recent-activity merge to fetch ten actor-side and ten target-side candidates before deduplication and selecting the ten newest unique events; this avoids returning fewer than ten when the two result sets overlap.
+- No production changes. No tests, builds, lint, or CI were run, as requested.
+
+
+## 2026-11-30 — Per-account activity timeline pagination
+
+- Added a protected “Load older events” path to expanded account details. Actor-side and target-side investigation queries maintain independent offsets, merge by event ID, and sort the combined timeline newest-first.
+- The timeline now reports the number of retrieved events and can continue beyond the initial ten-event preview while the underlying source has more records.
+- The UI continues to disclose that the investigation feed is not a complete account history. Its source coverage and offset pagination are not a transactionally frozen snapshot; records can change while pages are being read.
+- No production changes. No tests, builds, lint, or CI were run, as requested.
+
+
+The account timeline also exposes a manual Refresh action while expanded. The initial page retains all unique candidates from both ten-row query pages (rather than discarding candidates after the first ten), so subsequent offset reads do not skip events that were fetched but hidden. Older pages append and deduplicate by event ID.
+
+## 2026-12-01 — Account activity pagination no-progress guard
+
+- Added a no-progress guard to per-account activity pagination. If both independent actor/target pages return zero rows while stale source totals still suggest more history, the UI now stops offering the older-events action and explains that the operator should refresh the timeline.
+- Non-empty pages continue advancing their own independent offsets, even when the other source has no rows. This avoids prematurely stopping one source while the other still has results.
+- This handles concurrent source changes without pretending offset pagination is a frozen snapshot. No tests, builds, lint, or CI were run, as requested.
+
+## 2026-12-01 — Account lifecycle history pagination correctness
+
+- Separated the lifecycle history source offset from the number of unique event rows displayed. The next offset now advances by the number of rows actually returned, so deduplicating overlapping pages cannot cause the same offset to be requested repeatedly.
+- Added a no-progress stop when the source returns an empty page while its total still reports older records, including the initial page. The UI now asks the operator to refresh instead of exposing a non-working pagination control.
+- The displayed unique-event count remains distinct from the source offset and total. Concurrent writes can still shift offset pages; no frozen snapshot is claimed.
+- No tests, builds, lint, or CI were run, as requested.
+
+## 2026-12-01 — Device-security history pagination safety
+
+- Device-specific verification history now tracks the source offset independently from the number of unique events rendered.
+- A source page that returns no rows or overlaps already displayed event IDs stops older-page navigation and tells the operator to reopen the history for a fresh paging position.
+- Failed or inconsistent subsequent pages no longer leave a permanently retryable control targeting the same unsafe offset. Reopening the history obtains a new first page.
+- Offset pagination remains sensitive to concurrent writes and is not represented as a frozen snapshot. No tests, builds, lint, or CI were run.
+
+## 2026-12-01 — Trusted incident attachment deletion telemetry
+
+- Added staged migration `20261201010000_admin_incident_chat_deletion_telemetry.sql` with an immutable metadata-only ledger for DELETEs from the private `incident-chat-attachments` Storage bucket.
+- The Storage trigger records actor Auth UUID and verified session UUID when available, bucket, metadata-declared size/MIME, and server timestamp. It deliberately stores no object path, filename, message content, signed URL, or bytes.
+- The trigger is fail-open so telemetry failure does not block emergency attachment cleanup; missing events remain possible and must be monitored from database warnings.
+- Added a bounded Admin + AAL2/TOTP RPC and strict frontend response validation. The attachment safeguards panel now displays recent deletion events independently of inventory and upload telemetry.
+- This is object-row deletion evidence only. It does not capture downloads, prove byte erasure, establish cryptographic integrity, or provide backup/restore proof. Migration is staged in this PR and has not been applied to production. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Global device-security event paging guard
+
+- The global device-security event stream now offers a next page only when the current 25-row source page is full and the reported total indicates more rows.
+- A short or empty page with a larger total pauses further offset paging and explains that the operator should refresh the stream. This avoids skipping unknown rows or repeatedly requesting a stale offset after concurrent source changes.
+- The source remains offset-based and does not provide a transactionally frozen snapshot. No tests, builds, lint, or CI were run.
+
+## 2026-12-01 — Restore-drill evidence quality gate
+
+- Recovery evidence entries for passed or failed restore drills now require a substantive operator note (at least 40 characters) identifying an isolated restore target and the review performed. The submit control reflects the same rule before submission.
+- This improves the quality of operator-attested evidence; it does not independently verify the target, artifact, reviewer identity, or restore result.
+- Live Supabase organization metadata reports the TACResQ project is currently on the Free plan. Supabase's current backup documentation states that automatic daily database backups are provided on Pro, Team, and Enterprise, while Free projects should regularly export with the CLI and maintain off-site backups. The repo does not yet have an approved encrypted off-site destination or configured Management API access token, so no automated backup workflow is claimed.
+- No production changes. No tests, builds, lint, or CI were run.
+- Added staged migration `20261201020000_admin_recovery_restore_drill_note_guard.sql` with a database CHECK constraint requiring at least 40 characters plus isolated-target and review context for new passed/failed restore-drill evidence. The constraint is `NOT VALID` to avoid retroactively rejecting historical evidence while still enforcing new writes.
+
+## 2026-12-01 — Activity Log export disclosure and recovery evidence paging
+
+- Corrected the Activity Log export footnote to distinguish the current-page CSV action from the all-matching-events export (capped at 2,000), and removed literal escaped newline characters that were leaking into the rendered page. The cap now renders as a live value.
+- Recovery evidence pagination now pauses when a short source page conflicts with its reported total, disables the Next action, and tells the operator to refresh rather than continuing through potentially missing records.
+- These are client-side correctness safeguards for offset-based reads; they do not create a frozen snapshot. No tests, builds, lint, or CI were run.
+
+## 2026-12-01 — PostgreSQL-only encrypted backup automation
+
+- Added `.github/workflows/postgres-database-backup.yml`: daily at 02:00 Philippines time plus manual dispatch; no pull-request trigger; GitHub-hosted Ubuntu 24.04 runner; Supabase CLI 3.3.0 pinned; read-only repository permission.
+- Added `tools/backup_supabase_postgres.sh`: validates the TACResQ Session pooler URL/project identity, exports schema, row data, and custom roles, creates the existing SHA-256 manifest, archives and age-encrypts the result, uploads it to a private S3-compatible destination, then downloads the ciphertext and verifies its byte count and SHA-256.
+- Added a database-only runbook and updated the Admin Recovery & Continuity database card to show the actual staged/setup-required state.
+- The workflow requires GitHub Actions secrets `SUPABASE_DB_URL`, `BACKUP_AGE_RECIPIENT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and variables `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_REGION` (optional `S3_PREFIX`). These are not configured by this repository edit. The first successful workflow run has not occurred; do not claim active backups yet.
+- Supabase CLI excludes managed `auth`, `storage`, and extension schemas. This job covers user-managed PostgreSQL schema, rows, and custom roles only; it does not export Auth identities/MFA, Storage metadata/object bytes, Render files, or attachments.
+- The job never deletes old objects. Destination retention/lifecycle remains an owner-controlled bucket setting. No backup was run and no secrets were read or configured. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — PostgreSQL backup runner hardening
+
+- Tightened `tools/backup_supabase_postgres.sh`: the runner now preflights Docker (required by the Supabase CLI's containerized `db dump`), requires the TACResQ Session pooler URL to explicitly use TLS (`sslmode=require`, `verify-ca`, or `verify-full`), and rejects an empty encrypted archive before upload.
+- Updated the database-only runbook with the Docker and TLS prerequisites.
+- Supabase's current CLI documentation confirms `db dump --remote=<connection URL>`, schema/data/role exports, and Docker-backed pg_dump behavior. See [CLI reference](https://supabase.com/docs/reference/cli/global-flags) and [backup/restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
+- Still staged/setup-required: GitHub Actions secrets and S3-compatible destination variables are not configured, no workflow execution or restore drill has occurred. No production database was touched. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Admin directory email minimization
+
+- Added staged migration `supabase/migrations/20261201030000_admin_directory_email_masking.sql`. The protected private directory reader still supports exact/substring matching against stored email addresses, but its JSON response now returns only a masked hint (`a***@***`) rather than the raw address.
+- Existing Admin directory rows and role-change/account-status confirmations display the returned hint, so the UI does not receive or render the full contact address. Phone was already removed from this Admin directory reader and search by migration `20261123045605_20261122200000_admin_directory_contact_minimization.sql`.
+- Kept the public `api_admin_list_users_page` AAL2/TOTP wrapper intact and preserved private implementation EXECUTE revocation from client roles.
+- Added source-contract assertions in `tools/test_web_admin_only_contract.py`; they were not executed per the current no-tests instruction.
+- Updated the privacy review with the staged implementation boundary. This does not remove email from profiles or non-Admin workflows, and no reveal action was added.
+- Migration remains un-deployed; no production Supabase changes were made. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Activity Log export tooltip correction
+
+- Fixed the all-matching export button tooltip in `backend/web/src/pages/AuditLogsPage.tsx`: the configured 2,000-event cap now renders as a JavaScript template interpolation rather than literal brace text.
+- Added a source-contract assertion in `tools/test_admin_investigation_events_contract.py` for the rendered cap and rejection of the stale literal placeholder. Not executed under the current no-tests instruction.
+- No data/query/export semantics changed. No tests/builds/lint/CI were run.
+
+## 2026-12-01 — Activity Log source inventory contract alignment
+
+- Updated `tools/test_admin_investigation_events_contract.py` to expect all twelve currently integrated readers, including FCM delivery attempts and incident-chat upload events. The visible source list already contained these entries and correctly stated twelve readers; the source-contract expectation had remained at ten.
+- Kept incident-chat deletion events out of the Activity Log inventory: deletion telemetry is shown separately in Attachment safeguards and is not currently a reader in the investigation feed.
+- Updated source contract only; not executed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Safe PostgreSQL backup archive restore verification
+
+- Added `tools/verify_database_backup_archive.py` for the database-only recovery path. It accepts only the four expected archive members (`schema.sql`, `data.sql`, `roles.sql`, and `manifest.json`), each exactly once and as a regular file.
+- Rejects nested/absolute paths, path separators, duplicate names, symbolic/hard links, devices, FIFOs, unsupported member types, and empty components. It writes files only into a new or empty recovery directory with restrictive permissions and verifies every SQL component against the embedded SHA-256 manifest before reporting success.
+- Updated `docs/security/postgres-logical-backup-procedure.md` to use the safe verifier instead of direct `tar -x` extraction.
+- This protects the local archive-unpack stage; it does not validate SQL restore semantics or prove a successful isolated database restore. No backup was run. No tests, builds, lint, or CI were run.
+
+
+## 2026-12-01 — Prevent unconfigured scheduled backup failures
+
+- Added an explicit GitHub Actions variable gate: the database backup job runs only when `POSTGRES_BACKUP_ENABLED=true`. Until the off-site destination, credentials, and offline age-key custody are configured, scheduled and manual invocations skip the backup job rather than producing repeated expected failures.
+- Updated the database-only runbook with the activation variable and exact enablement sequence. Setting the variable is an owner-controlled activation step; it does not itself prove a successful backup.
+- No credentials were read or configured, no backup was run, and no production database was touched. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Attachment safeguards refresh race and error privacy
+
+- Added a monotonically increasing request generation to the Attachment safeguards refresh. If operators trigger overlapping refreshes, only the newest completed request may update the inventory, upload telemetry, deletion telemetry, and loading states; unmount invalidates in-flight results.
+- Replaced raw PostgREST/provider exception text in upload/deletion/inventory error surfaces with actionable generic messages, preventing schema/provider internals from being reflected into the privileged UI.
+- The three readers remain independently loaded through `Promise.allSettled`; one source failure does not hide successful results from the others. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Recovery evidence RPC error disclosure hardening
+
+- Sanitized the recovery evidence reader and writer failure messages. Supabase/PostgREST exception text is no longer reflected into the Admin UI, avoiding disclosure of internal schema/provider details through the evidence register.
+- Kept operator-correctable validation messages specific and actionable; only unexpected backend failures use the generic Admin access/connection message.
+- No database behavior, evidence semantics, or production configuration changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Admin Console error disclosure hardening
+
+- Replaced raw provider/PostgREST exception text across Admin authentication activity, overview activity, account timelines, lifecycle history, analytics, directory loading, and role/account-status action feedback with bounded operator guidance.
+- Preserved the specific concurrent account-status update case: when another administrator wins the compare-and-set race, the UI refreshes and explains that the account was changed elsewhere without reflecting arbitrary backend exception text.
+- No RPC semantics, authorization, database state, or production configuration changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Activity Log backend error disclosure hardening
+
+- The investigation feed, account lifecycle history, and all-matching CSV export now show bounded retry guidance instead of raw Supabase/PostgREST exception messages.
+- Export failure feedback remains actionable without reflecting backend exception details or schema/provider text into the Admin page.
+- No query, export cap, pagination, authorization, or audit-source semantics changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Authentication session cursor progression guard
+
+- Hardened `getAdminAuthSessionsPage` to validate caller-supplied cursors before making the protected RPC call: session ID must be a UUID and the optional creation timestamp must parse as a finite date.
+- For subsequent pages, the returned continuation cursor must advance strictly beyond the incoming cursor in the declared newest-first order (timestamp descending, then session UUID descending, with null timestamps last). Repeated or backwards cursors are rejected with refresh guidance instead of allowing a Next-page loop to repeat the same records indefinitely.
+- Existing checks still require the returned cursor to match the final row exactly and reject duplicate session IDs within each page. No session validity or revocation is inferred. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Device verification history offset-pagination consistency
+
+- Per-device verification history now advertises another page only when the first page is full (50 rows) and the source reports more rows. A short first page with a larger total pauses navigation and asks the operator to refresh rather than advancing an unsafe offset.
+- Every older page must report the same total count captured by the first page and contain exactly the expected number of rows for that offset. Count drift, short pages, empty pages, overlapping IDs, and chronology reversals stop further paging and require reopening the history.
+- This reduces skipped/duplicated event risk under concurrent source changes; offset pagination still is not a transactionally frozen snapshot. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Device revocation outcome contract
+
+- The device-revocation reader now validates the two distinct RPC outcomes: an already-revoked device must report zero newly revoked registry bindings and omit a new revocation timestamp; a newly revoked device must include a valid server timestamp. Both outcomes must explicitly report that Supabase Auth sessions were not terminated.
+- The reader returns the verified outcome to the UI. The confirmation notice now distinguishes an already-revoked registration from a new revocation and reports the exact number of associated device-registry session bindings changed, without implying Auth session termination.
+- Review correction: the SQL device inventory's timestamp-descending/UUID-ascending order already matched the frontend comparator; no ordering defect was present. The source now documents that existing ordering contract. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Admin MFA gate error disclosure
+
+- The administrator login MFA gate no longer displays arbitrary Supabase Auth exception messages after TOTP verification failures. It maps known invalid-code and insufficient-assurance codes to bounded operator guidance and uses a generic fallback for all other provider failures.
+- The gate's own local assurance-verification failure remains actionable. Factor enrollment/cancellation and sign-out behavior were not changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Reject malformed MFA inventory entries
+
+- The Admin passkey inventory parser now rejects malformed entries anywhere in Supabase Auth's combined MFA factor list before filtering it down to WebAuthn factors. Previously, null/non-object entries or records without a usable `factor_type` could be silently skipped, making an incomplete provider response look like a valid passkey inventory.
+- Valid non-WebAuthn factor types remain outside the passkey list; WebAuthn-specific UUID, uniqueness, status, timestamp, and optional-name checks remain in force. Invalid inventory fails closed through the existing bounded load-error state.
+- No Auth factors, hosted settings, migrations, or production data changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Android self-service device pagination consistency
+
+- The Android My Devices panel now validates the first device/history page and every continuation page before displaying/appending it. It checks the expected bounded page length, stable reported total, source identifier, valid device UUIDs/timestamps, duplicate device IDs, and newest-first ordering where the returned fields permit verification.
+- Device-page count drift, duplicate IDs, malformed timestamps, ordering reversals, short pages, and inconsistent history totals pause pagination and require a fresh inventory/history read instead of silently appending potentially skipped or duplicated rows. The history API does not expose event IDs, so equal-timestamp event identity cannot be independently deduplicated at this client layer.
+- No device enrollment policy, server authorization, production data, or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Stable event identity for Android device history
+
+- Added forward migration `20261201040000_device_history_event_ids.sql` to include the immutable `device_security_events.id` in the owner-only device-history RPC projection. The existing active-session check, ownership check, bounded pagination, ordering, SECURITY DEFINER/search-path boundary, and authenticated-only grant are preserved.
+- Android's `MyDeviceEvent` model now requires the event ID. The self-service history pager validates positive unique IDs and the full `created_at DESC, event_id DESC` order across page boundaries, so same-timestamp events can be distinguished and overlapping offset pages are rejected.
+- Migration is staged only; apply it before distributing a client that requires the new field. No hosted schema/data or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Serialize Android self-service device mutations
+
+- The My Devices panel now acquires a synchronous in-flight guard before starting either single-device revocation or lost-device recovery. This closes the rapid-double-tap window before Compose recomposes and disables the buttons.
+- Both mutation paths release the guard and clear busy state in `finally`, including cancellation/error exits. Existing server-side ownership, five-minute recent-authentication checks, reason validation, and explicit non-termination of Supabase Auth sessions remain unchanged.
+- No hosted state or emergency workflow changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Preserve the required TOTP factor during passkey removal
+
+- Admin passkey removal now validates the full MFA factor-list envelope before the fresh TOTP challenge and again afterward. It confirms the selected WebAuthn factor remains present and that the exact verified TOTP factor used for the challenge is still enrolled before unenrolling the passkey.
+- A concurrent factor-list change now stops removal and requires refresh rather than proceeding on a stale snapshot. The existing fresh six-digit TOTP challenge, WebAuthn-only removal, and one-time-code clearing remain in place.
+- This narrows a race across separate browser sessions; it cannot make Supabase's separate factor-list read and unenroll calls one atomic provider transaction. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Sanitize Admin MFA preparation errors
+
+- The Admin login MFA gate no longer renders arbitrary Supabase Auth exception messages when factor inventory, assurance-level reads, or TOTP enrollment preparation fails. Known factor-limit/name-conflict/enrollment-disabled codes receive bounded operator guidance; all other provider failures use a generic retry/owner-contact message.
+- The existing verification-specific safe error mapping and explicit locally generated AAL2/TOTP failure message remain unchanged. No MFA enrollment, sign-in, or cancellation semantics changed. No hosted Auth configuration/factors changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate Admin TOTP factor inventories
+
+- Admin Security Status now validates the complete Supabase MFA factor-list envelope before presenting or using TOTP factors. It rejects malformed entries, empty/invalid factor types, malformed or duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names.
+- The same parser is used for initial status refresh and the fresh factor inventories used before/after backup enrollment and factor removal, so malformed provider data cannot be silently filtered into an incomplete-looking security snapshot.
+- Provider calls, TOTP/AAL2 requirements, factor removal challenge, and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Canonicalize MFA factor IDs during duplicate detection
+
+- WebAuthn and TOTP inventory parsers now normalize UUIDs to lowercase for duplicate detection. UUID strings that differ only by letter casing can no longer be accepted as separate factor records.
+- Displayed/provider IDs remain unchanged for subsequent Supabase calls; only the local duplicate-detection key is canonicalized. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate MFA gate TOTP inventory
+
+- Admin login MFA preparation now validates the complete factor-list envelope before selecting verified TOTP factors. It rejects malformed entries, invalid/empty factor types, malformed or case-duplicate TOTP UUIDs, unsupported TOTP statuses, and invalid optional friendly names rather than silently filtering malformed provider records.
+- Only verified TOTP factors are offered for the login challenge. Existing sign-in, enrollment, AAL2 confirmation, and sign-out behavior is unchanged. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate exact TOTP identity across passkey operations
+
+- Admin passkey management now validates the complete MFA inventory when resolving the verified TOTP factor used for step-up and removal. It rejects malformed factor records, invalid UUIDs, duplicate IDs across factor types, and unsupported statuses instead of trusting the provider's filtered `totp` convenience list.
+- Before and after passkey removal's fresh TOTP challenge, the exact TOTP factor ID must still be present and verified; the selected WebAuthn factor is matched using canonical UUID identity. A changed or malformed inventory stops removal.
+- This supplements the existing WebAuthn-factor parser and cross-session revalidation. Supabase inventory reads and unenrollment remain separate calls, not an atomic transaction. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate MFA inventory before accepting an existing AAL2 session
+
+- Admin login MFA preparation now parses the complete factor inventory before any early return for an already-AAL2 session. The gate enters the portal only when the session reports TOTP authentication and the validated inventory still contains at least one verified TOTP factor.
+- If the session claims AAL2/TOTP but the factor inventory is malformed or contains no verified TOTP factor, the gate fails closed or follows the existing verified-factor/enrollment path rather than accepting the session solely from its assurance claim.
+- No sign-in, challenge, enrollment, or cancellation provider behavior changed. No hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Enforce the MFA factor cap across factor types
+
+- Admin backup-authenticator enrollment now checks the size of the freshly validated complete Supabase factor inventory, not just the TOTP subset. Existing WebAuthn and other factor types therefore count toward the account-wide factor limit before a new TOTP factor is created.
+- The current page snapshot remains only an early UI guard; the authoritative cap decision is made from the fresh provider inventory immediately before enrollment. No existing factors are removed and no hosted Auth state changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Validate identity and status across the complete MFA factor inventory
+
+- Admin login MFA, Security Status, and passkey management now validate every factor record returned by Supabase, not only the factor type currently displayed. Every record must have a non-empty factor type, valid UUID, supported verified/unverified status, and correctly typed optional friendly name; UUID uniqueness is enforced across factor types after lowercase normalization.
+- TOTP and WebAuthn-specific validation still applies after the shared envelope checks. Malformed non-target factors can no longer be silently skipped while the portal treats the remaining inventory as complete.
+- No Auth provider settings/factors changed. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Synchronize PR #370 with main and restore mergeability
+
+- PR #370 was one commit behind `main`. The missing main commit only added `backend/web/src/components/AdminRecoveryEvidence.css`; that exact tracked file was incorporated into the feature branch through a two-parent merge commit, preserving both histories without force-pushing or rewriting existing work.
+- The branch now has zero commits behind `main`. GitHub's PR API reports `mergeable: true`; `mergeable_state: unstable` is retained as a separate status/check/review gate and is not treated as approval to merge.
+- PR remains open and unmerged. No checks were run, no production changes were made, and no merge was attempted.
+
+
+## 2026-12-01 — Validate TOTP enrollment responses before exposing setup material
+
+- Admin login MFA enrollment and backup-authenticator enrollment now validate the Supabase response before storing or displaying it. The factor ID must be a UUID, the QR code must be a bounded image data URL, and the shared secret must be a non-empty bounded string.
+- The backup-authenticator teardown marker is set only from the validated factor ID; late-navigation cleanup and normal verification use that same validated identity. Malformed responses fail closed rather than rendering unusable setup material or passing an unvalidated factor ID to unenrollment.
+- Existing factor enrollment/challenge semantics and hosted Auth state are unchanged. No tests/builds/lint/CI were run.
+
+
+## 2026-12-01 — Prevent Admin login MFA enrollment beyond the account factor cap
+
+- When no verified TOTP factor is available, the Admin login gate now checks the complete validated Supabase factor inventory before attempting enrollment. At the ten-factor account limit it stops with bounded owner-contact guidance rather than issuing a doomed enrollment request.
+- Existing verified-factor challenge, pending-factor preservation, and provider-side enforcement remain unchanged. No Auth provider state changed. No tests/builds/lint/CI were run.
+
+---
+
+## 2026-12-01 — Repair exact-head CI failures in attachment telemetry
+
+- Inspected failed exact-head workflow logs on PR #370. The PostgreSQL 17 migration replay and RPC grant contract failed because `20261130235000_admin_incident_chat_upload_telemetry.sql` contained a stray duplicated PL/pgSQL fragment after its first `COMMIT`, causing a top-level `THEN` syntax error.
+- Removed the duplicate tail while preserving the complete migration transaction and immutable metadata-only upload event reader.
+- The QA local-stack stress job exposed Admin web TypeScript build failures: the attachment inventory RPC was missing from the typed Supabase function map, and nested response objects remained `unknown` after envelope validation. Added the missing typed RPC contract and explicit post-validation object records.
+- Addressed the PR security review's provider-request-ID hardening recommendation: upstream `sb-request-id` / `x-request-id` values are now strictly validated against a bounded visible-ASCII identifier grammar and rejected (not rewritten) if malformed. Added a feature test proving a CR/LF-injected fallback value is persisted as null.
+- Commits: migration/type corrections `b33cef4` / `7461519`; provider-ID validation and regression test `b9e87b5` / `8c60a82`.
+- Validation boundary: fixes were committed to the existing PR branch. New exact-head workflows must complete before these fixes are considered validated. No production Supabase/Render state, data, secrets, or deployments were changed. No PR merge attempted.
+- Next: inspect all exact-head CI, RPC grant, QA, Security, frontend, profile-verification, and Render smoke results; fix any remaining source-backed failures before considering the PR ready for independent review.
+
+
+## 2026-12-01 — Repair investigation label contract and expand protected RPC inventory
+
+- The next exact-head Source checks exposed a stale source-contract assertion: the investigation category badge correctly uses the broader label `Operations` (covering API, device, and FCM operation events), while the category filter option remains `API operations`. Updated the assertion to match the rendered category badge without changing the user-facing filter label.
+- PostgreSQL 17 replay then exposed three new authenticated-callable SECURITY DEFINER readers absent from the account-suspension review inventory: the protected attachment metadata inventory, upload-event reader, and deletion-event reader.
+- Added all three exact signatures to the explicit callable inventory, raised the reviewed definer/API callable counts by three, and added a direct guard/search-path assertion requiring the shared active-Admin/AAL2/TOTP helper.
+- Validation boundary: the source assertion and SQL contract changes are committed on PR #370; rerun exact-head source checks, PostgreSQL 17 RPC grants, and clean PostgreSQL migration replay. No production Supabase/Render state changed.
+
+
+## 2026-12-01 — Extend the callable inventory to recovery evidence RPCs
+
+- The next PostgreSQL 17 account-suspension contract run advanced past the attachment telemetry functions and identified the protected recovery-evidence reader as another authenticated-callable SECURITY DEFINER entry point that had not been explicitly classified.
+- Added both append-only recovery-evidence RPC signatures (record and list) to the reviewed inventory, expanded the exact callable totals, and included both in the direct pinned-search-path/Admin-MFA guard assertion.
+- The record RPC is an intentional append-only operator attestation, not proof of provider backup/restore state; its actor remains derived from `auth.uid()` and its writes remain subject to AAL2/TOTP.
+- Validation boundary: correction committed to PR #370; exact-head PostgreSQL 17 RPC grant replay must be rerun. No production database or provider state was changed.
+
+
+## 2026-12-01 — Reconcile suspended-account write guards for late-created tables
+
+- Exact-head PostgreSQL replay found that the account-lifecycle foundation contract failed because the upload/deletion telemetry tables were created after the original one-time public-table trigger installer. The installer correctly covered tables existing at its migration timestamp, but these later tables lacked the suspended-account write guard.
+- Added idempotent migration `20261201050000_reconcile_suspended_account_write_guards.sql` to reapply the existing private trigger function across the complete current `public` table inventory. It does not change the guard's security semantics or function privileges; it closes the migration-order gap for all tables created before this reconciliation migration.
+- Commit: `bc98121e32325992d811517f5e32e2d1e3cf5b55`.
+- Validation boundary: exact-head PostgreSQL 17 replay and account-lifecycle/RPC contracts must rerun. No production database changes.
+
+
+## 2026-12-01 — Synchronize privacy and callable-inventory regression contracts
+
+- The next exact-head replay advanced past the new late-table write-guard reconciliation and exposed a stale Admin directory assertion: the paginated user-list RPC intentionally masks email addresses after the directory privacy migration, but the SQL regression still expected the full address. Updated the assertion to require the observed masked representation (`a***@***`) while retaining the literal case-insensitive search/count check.
+- The source-only callable inventory contract still expected the pre-attachment/recovery RPC baseline of 38 public API functions (27 definers + 11 invokers). Updated it and the current security crosswalk to the reviewed 43-function baseline (32 definers + 11 invokers), including the 5 new protected attachment/recovery readers/writer.
+- Commits: `1987b72e` (masked directory assertion), `43b1d951` (callable source contract), `6f773192` (crosswalk counts).
+- Validation boundary: exact-head RPC grant contract, QA source checks, clean PostgreSQL replay, and security checks must complete again. No production Supabase/Render state changed.
+
+
+## 2026-12-01 — Align investigation UI rollout contract with truthful device-verifier disclosure
+
+- The next QA source pass reached the Admin investigation contract and found a stale copy assertion that expected a previous summary claiming the trusted verifier, Play Integrity, and revocation writers were already included in the feed. The current UI correctly discloses the narrower deployment boundary: the trusted device-verifier writer exists in this branch but is not deployed in the connected project, and device events appear only after coordinated deployment.
+- Updated the source contract to assert the actual user-visible deployment disclosure rather than reintroducing an overclaim.
+- Commit: `b0db49327d8141a9af078b54f93c7c2e1b5457f6`.
+- Validation boundary: exact-head QA source checks and the complete Admin browser review must rerun.
+
+
+## 2026-12-01 — Correct investigation contract source ownership
+
+- A subsequent source-contract run showed that the rollout statement belongs to `AuditLogsPage.tsx`, not `AdminConsole.tsx`. The prior replacement used wording from the separate Admin security preview, so the assertion still failed against the actual investigation page.
+- Replaced it with the investigation page's exact and more complete disclosure: repository device-verifier, Play Integrity, and owner/Admin revocation paths exist, while hosted deployment, Android Keystore enrollment, physical-device execution, and end-to-end client enforcement remain unverified.
+- Commit: `f09464d30373aba5629a439860898961f3a454c7`.
+- Validation boundary: rerun the complete source checks and browser review on the new exact head.
+
+
+## 2026-12-01 — Complete device-alert to Auth-session correlation path
+
+- Found the concrete gap behind the Admin Security Center's incomplete correlations: `device_security_events` already stores the signed Auth `session_id`, and the unified investigation feed already searches it in event details, but `device_security_admin_list_events` omitted that field from its protected response.
+- Added migration `20261201060000_admin_device_security_session_correlation.sql` to expose the existing UUID through the same AAL2/TOTP and bound-device protected reader. It remains a historical attribution key, not a live-session validity claim or authorization input.
+- Admin device-event response validation now requires a valid UUID or NULL; global security alerts expose a **Find session activity** action that opens Activity Log with that exact session ID. CSV export now includes the session correlation key. Existing trace and device correlations remain intact.
+- Updated the browser fixture and source contracts to verify the session ID is returned, validated, visible, and actionable.
+- Commits: migration `895d878e`; typed response validation `ea3fd595`; Admin correlation UI `ce1b4a5d`; source contract `ed817aa2`; browser acceptance fixture `67fd4fa2`.
+- Validation boundary: clean PostgreSQL replay, RPC grant checks, Admin browser acceptance, TypeScript build, and security CI must pass on the exact resulting head. No production migration or deployment was performed.
+
+- Additional PostgreSQL runtime-source contract: `tools/test_admin_device_security.sql` now fails if the protected Admin device-event reader stops projecting the stored Auth session attribution key. Commit: `93f75e18`.
+
+
+## 2026-12-01 — Refuse PostgreSQL backup packages without remote-target proof
+
+- Hardened the database-only backup runner: after each role, schema, and row-data dump, it now parses the private Supabase CLI diagnostic log and requires a `Target:` line containing the exact hostname from `SUPABASE_DB_URL`. If the CLI resolves the local stack or fails to identify the expected remote host, packaging/encryption/upload stop.
+- This directly addresses Supabase CLI v3's local-by-default database command behavior; `--remote=<database-url>` is explicit and the CLI reports its resolved target. The backup workflow remains opt-in and was not enabled because destination credentials/configuration are not confirmed.
+- Commit: `6578bd47`. No database connection or backup was attempted; no production state changed.
+
+
+## 2026-12-01 — Repair stale FCM delivery disclosure assertion
+
+- Exact-head Source checks for the device-session correlation work exposed an unrelated stale Admin investigation assertion. The UI correctly distinguishes provider acceptance, device delivery, and user receipt, while the source contract still required the previous sentence about device receipt and acknowledgement.
+- Updated the assertion to match the current visible disclosure; no product behavior or event semantics changed.
+- Commit: `ecc0ff9f`. Re-run all exact-head workflows; no production state changed.
+
+- Follow-up source-test inspection clarified the FCM disclosure assertion belongs to `AuditLogsPage.tsx` (the unified Activity Log), not the Admin Console preview. The contract now matches the exact Activity Log wording about provider acceptance versus handset receipt/acknowledgement. Commit: `91242719`.
+
+
+## 2026-12-01 — Repair migration-history inventory after security migrations
+
+- Exact-head CI found that the repository migration-history contract had not classified ten recently added forward migrations. The files are already represented as pending/repository-only in the branch's migration evidence; the static inventory omitted their names from both `PENDING` and `UNAPPLIED_FORWARD_MIGRATIONS`.
+- Added the ten migration filenames to both reviewed sets so the contract continues to distinguish applied-source baseline, version aliases, unapplied draft, and unapplied forward migrations. No migration was applied to hosted Supabase and no live ledger was modified.
+- Commit: `56911379`. CI has been restarted by the source update and must be checked at the new exact head.
+
+
+## 2026-12-01 — Close the remaining per-device session-correlation UI gap
+
+- Follow-up inspection found that the global Security Center event stream exposed **Find session activity**, but the selected-device verification-history timeline still showed only trace and device links. This left a partial correlation experience even though the protected reader now returned the session ID.
+- Added the Auth-session link to per-device history rows, expanded the browser fixture with a synthetic session-revocation event, and asserted the session action appears in both global and selected-device views.
+- Commits: `73f849ef` (UI), `39edbde0` (browser acceptance), `356a6f56` (source contract). No production changes.
+
+
+## 2026-12-01 — Align TOTP source contract with validated provider inventory
+
+- Exact-head CI found a stale assertion expecting the old inline expression `factor.status === "verified"`. The current Admin MFA gate uses a dedicated `parseVerifiedTotpFactors` validator that rejects malformed/duplicate factors, filters to TOTP, and includes only `candidate.status === "verified"`.
+- Updated the contract to assert the actual validator and its TOTP-only filter. This is a test correction; MFA behavior is unchanged.
+- Commit: `5b522d7e`. Re-run Source checks and all other exact-head workflows.
+
+
+## 2026-12-01 — Add executable regression coverage for database backup target guard
+
+- Extracted the Supabase CLI `Target:` diagnostic check from the backup runner into `tools/verify_supabase_dump_target.py`. The backup process now uses the same tested helper after role, schema, and row-data exports.
+- Added six regression cases: exact remote pooler host accepted; local stack rejected; wrong remote host rejected; missing target diagnostic rejected; missing log rejected; invalid URL rejected.
+- Wired the regression suite into TACResQ CI immediately after the PostgreSQL backup manifest test. This validates the guard's behavior without connecting to production or requiring backup credentials.
+- Commits: helper `18adf5e1`; tests `7a7cdabb`; runner refactor `0bbdcc77`; CI wiring `6aa42328`. The workflow remains disabled pending owner-supplied destination configuration.
+
+- Hardened the backup target verifier to parse the CLI's resolved endpoint and compare the hostname exactly (not substring-match). Added a regression case for a hostile hostname that merely contains the expected host as a suffix. The test fixture uses no password-shaped value. Follow-up commits: `25250836`, `636a3bfd`, `5285fcf3`, `760e6069`.
+
+- The database backup runner now re-verifies the freshly generated manifest against all three dump components and the expected project reference before creating the archive. A mismatch fails closed before encryption/upload. Commit: `eaba5d0b`.
+
+- Further reduced secret exposure in the backup guard: the helper now reads the database URL from the already-exported environment variable instead of receiving the credential-bearing URL again as a process argument. Its test harness supplies the fixture through an isolated subprocess environment. Commits: `77bd3b88`, `3c5d3608`, `64703979`.
+
+- Added a CI `bash -n` syntax check for `tools/backup_supabase_postgres.sh` alongside the new remote-target guard regression suite. Commit: `fb1c8d9c`.
+
+- Follow-up read-only log query for SQLSTATE `42501` and messages containing `permission denied`, `row-level security`, or `not authorized` also returned zero records in the available 24-hour window. This does not establish that no denials occurred because the unified stream exposed only PostgreSQL and PgBouncer sources. Recorded in `docs/security/trusted-denied-action-evidence-review.md`.
+
+- Expanded the real-browser acceptance test beyond checking that correlation buttons render: it now downloads selected-device history and verifies the CSV contains the Auth-session column/value, then activates the global alert's session action and verifies Activity Log opens with the exact session UUID as its search query. Commit: `c9df16e1`.
+
+
+## 2026-12-01 — Tighten device verifier JWT project binding
+
+- Reviewed Supabase's current `auth.getClaims(jwt)` guidance: it verifies the JWT signature against the project's JWKS (or Auth server for symmetric keys), but the server must still validate the claims it relies on. The device verifier previously checked subject, session ID, role, and expiry but did not explicitly bind issuer and audience to this Supabase project.
+- The Edge Function now requires exact `iss === new URL("/auth/v1", SUPABASE_URL)` and an `aud` value containing exactly the authenticated audience (string or supported array form), in addition to its existing subject/session/role/expiry checks.
+- Added a source contract and wired it into CI. Commits: function `ded154c7`; test `c4fb6a8c`; CI `1bd48e0e`.
+- The function remains source-only until the hosted verifier database role/connection secret and Play Integrity service account are configured and deployment is explicitly approved.
+
+- Extracted the project/issuer/audience/role/expiry/subject/session checks into `supabase/functions/_shared/device_verifier_jwt.mjs`, used directly by the Edge Function, and added Node unit cases for valid string/array audiences, cross-project issuer, anonymous/wrong audience, expiry, malformed UUIDs, role mismatch, and invalid project URL. CI now runs both the source-wiring contract and runtime unit tests. Commits: helper `d055ac52`; tests `d8fdc8c4`; function wiring `f917aa3b`; source contract `a5ce41a1`; CI `b34a8f9a`.
+
+- Exact-head CI ran the new backup guard tests and found a test-only mismatch: the assertion expected `tar -czf`, while the runner correctly uses `tar -C "$WORK_DIR" -czf`. Updated the assertion to match the actual command while retaining the ordering check that manifest verification precedes archiving. Commit: `b0fac979`.
+
+- Backup upload verification now checks S3-compatible object metadata (encrypted SHA-256, expected project ref, and backup-format version) in addition to ContentLength and a full remote download/hash comparison. The offline backup-runner contract asserts these metadata checks exist. Commits: runner `5a122e04`; test `8de8841d`.
+
+- Corrected the S3 JMESPath selectors for hyphenated metadata keys to use quoted identifiers (`Metadata."project-ref"` and `Metadata."backup-format"`), and aligned the backup regression assertion. Commits: runner `cdfae508`; test `74d0408e`.
+
+- Updated `docs/security/postgres-logical-backup-procedure.md` to distinguish implemented runner safeguards and offline CI tests from still-unperformed provider export, encryption, upload, decryption, and isolated restore operations. It explicitly records the DB-only scope and Auth/Storage exclusions. Commit: `85cb3e0e`.
+
+- Exact-head CI caught a Python syntax error in the backup metadata test: embedded quotes for hyphenated JMESPath selectors were escaped incorrectly in the test source. Changed those assertions to single-quoted Python literals; backup runner code was unaffected. Commit: `bd78bd9d`.
+
+
+## 2026-12-01 — Replace undocumented backup target output parsing
+
+- Revisited the backup runner against Supabase CLI v3's documented behavior: database dump defaults to the local stack, while `--remote=<postgres-url>` explicitly selects the supplied remote database URL. A `Target:` diagnostic is not a documented contract, so relying on that output could make a correct backup fail or silently depend on CLI version formatting.
+- Removed the output parser and its tests. The runner instead validates the TACResQ project-specific Session-pooler URL (username/project ref, pooler host, port 5432, database name, TLS mode) and passes that exact URL with `--remote` to all three dumps. CI now asserts all three commands use the explicit validated URL and checks the non-destructive DB-only workflow, manifest-before-archive ordering, and remote object metadata/byte verification.
+- Commits: runner `85338cb0`; replacement test `9a3a05a8`; CI `f064078c`; removed parser/tests `ae4c0258`, `aa29ef80`; test cleanup `8507c060`.
+- No production export or remote database connection was attempted.
+
+- Updated the PostgreSQL backup procedure to describe the explicit validated `--remote=<postgres-url>` target instead of the removed undocumented diagnostic parser. Commit: `3413712a`.
+
+
+## 2026-12-01 — Review live Supabase Security Advisor
+
+- Read-only Security Advisor returned 16 RLS-enabled/no-policy table notices (intentionally private fail-closed telemetry tables), 24 authenticated SECURITY DEFINER RPC notices (intended callable API surfaces requiring exact grant/runtime authorization gates), and one real Auth hardening gap: leaked-password protection disabled.
+- Supabase documents leaked-password protection as Pro+; this connected organization is Free, so the setting cannot be enabled without an owner-approved plan change. No plan, Auth setting, or database state was changed. Keep AAL2/TOTP and current server-side checks; do not misclassify the 24 intended RPCs as vulnerabilities or blanket-revoke them.
+- Recorded the dated provider snapshot and required disposition in `docs/security/hosted-security-advisor-snapshot-2026-12-01.md`. Commit: `fd599bef`.
+
+- Browser-test review caught that the new Activity Log correlation assertion navigated away from Security before later revocation checks. The acceptance test now returns to the Security section after confirming the session filter, preserving subsequent device-revocation and stale-inventory checks. Commit: `845d30b1`.
+
+- Exact-head CI's second TOTP contract failure revealed two additional stale assertions in `tools/test_admin_totp_contract.py`: AdminSecurityStatus now calls `parseTotpFactorInventory`, and both security components filter using `candidate.factor_type !== "totp"` rather than the removed inline `.filter(...)` expression. Updated the contracts to assert the actual strict parser and both call sites. Commit: `b1a5c265`.
+
+
+## 2026-12-01 — Repair stale session-inventory cursor contract
+
+- Exact-head Source checks exposed a stale assertion in `tools/test_admin_session_inventory_ui_contract.py`: it expected the session cursor to validate only `session_id`, while the client now correctly validates both `session_id` and `created_at` against the final row.
+- Updated the contract to assert both cursor fields, matching the implemented anti-loop and keyset-pagination validation rather than weakening the client check.
+- Implementation code and the protected read-only RPC were not changed. No production Supabase/Render state was changed.
+- Commit: `66f1c62b8894fd8a26e4e40b66fcd7d81379d8bc`. Re-run exact-head CI; the prior Source checks failure is not considered cleared until the new head passes.
+
+
+## 2026-12-01 — Align attachment workspace acceptance with live inventory
+
+- Latest-head CI exposed a stale contract that still required the retired static `Live inventory not connected` copy and old SQL-report-only view.
+- Replaced it with assertions against the actual `AdminAttachmentInventory` component, typed Supabase RPC clients, protected aggregate inventory migration, append-only upload/deletion metadata telemetry, bounded AAL2/TOTP reader RPCs, privacy boundaries, and responsive layout.
+- Kept the release caveats explicit: metadata telemetry is not byte integrity or download confirmation; trigger failures may omit events; no cleanup/retention automation or binary verification is implied.
+- No production Storage, Supabase, or Render state was changed. The fix is on PR #370 and awaits exact-head CI/security/QA results.
+- Commit: `89813ca2e99ccd75f77bd7b715ad81891f52e1b3`.
+
+
+## 2026-12-01 — Align Activity Log quick-view regression contract
+
+- Exact-head Source checks passed the new live attachment-storage contract, then exposed an outdated Activity Log test that expected an older, narrower API-failure/rejection disclaimer.
+- Updated `tools/test_admin_audit_filter_contract.py` to assert the current source-bounded coverage statement and the existing role-denial, FCM delivery, and FCM failure quick-view filters. The test now reflects the implemented controls without implying direct Supabase/PostgREST denial coverage or handset receipt.
+- This is a test-contract correction only; no Activity Log UI, event source, RPC, telemetry writer, database grant, or production setting changed.
+- Commit: `abc10ffbc75cc649f2eaff94a95c9c460a9b0af3`. Exact-head CI must rerun after this correction.
+
+
+## 2026-12-01 — Add safe offline PostgreSQL archive verification
+
+- Added `tools/verify_database_backup_archive.py` to unpack a previously decrypted DB-only archive into a new/empty private recovery directory. It accepts only the four expected regular files, rejects duplicate/extra/nested/link/device/sparse members, checks available disk space, writes files with owner-only permissions, pins the manifest to the TACResQ project reference, verifies all three component hashes, and removes extracted files on verification failure.
+- Added eight offline regression scenarios covering valid archives, wrong-project manifests, path traversal, duplicate members, symlinks, unsafe destinations, tampered component hashes, and CLI rejection of a non-TACResQ project reference. CI now runs this suite without needing age identities, S3 credentials, or a database.
+- This is an offline archive-integrity preflight only; it does not decrypt, connect to a database, execute SQL, restore Auth/Storage, or constitute an isolated restore drill. No provider backup was run.
+- Commits: tests `0af8056f`; CI `104e0bd6`. The verifier source is included on this PR branch.
+
+- Documented the offline archive verification command and its boundary in `docs/security/postgres-logical-backup-procedure.md`: it is a preflight after operator decryption, not a database restore or proof of Auth/Storage recovery. Commit: `df7fbf0a`.
+
+- Exact-head Source checks passed backup archive, TOTP, session inventory, attachment workspace, directory pagination, and recovery workspace contracts, then found the Admin device-security contract still expected shorter history error strings. Updated it to the current privacy-safe retry messages, including the explicit stale-page recovery guidance. UI behavior is unchanged. Commit: `d3f9241f`.
+
+## 2026-12-01 — Close public client sequence ACL replay gap
+
+- PostgreSQL 17 RPC-grant replay exposed remaining effective USAGE/SELECT/UPDATE sequence access for anon or authenticated on at least one public sequence. The existing replay assertion correctly failed closed; it was not weakened.
+- Added 20261201090000_restrict_public_client_sequence_privileges.sql to revoke all privileges on existing public sequences from PUBLIC, anon, and authenticated, while leaving trusted service_role and owner grants unchanged. The migration also removes those client grants from the postgres/public default sequence ACL so future application sequences do not reintroduce the exposure.
+- Extended tools/test_supabase_migration_replay.sh to assert the postgres/public sequence default-ACL boundary in addition to checking effective access on every existing public sequence.
+- The next replay exposed a migration-order gap: the Admin incident-chat download telemetry table was created after the previous suspended-account trigger reconciliation. Extended the same forward migration to idempotently reinstall the existing active-account write guard across all public tables, so the new service-role telemetry table is covered without changing the guard's trusted no-user-JWT behavior.
+- Commits: migration 51f60d8d44e0b86f967eb169e2310a8b318fabf6; replay contract f59e56dd68881aa689f46907fe5c0e076f52ead2.
+- Validation is running in the PostgreSQL 17 RPC-grant workflow. No hosted Supabase migration, live ACL change, Render deployment, or production data change was performed.
+
+## 2026-12-01 — Trusted incident-chat attachment download integrity
+
+- Added `supabase/functions/tacresq-incident-chat-download/index.ts`. It verifies the JWT using Supabase Auth claims, binds issuer/audience/role/subject/session/expiry to the project, validates the deterministic attachment path, and fetches the object using the caller's Authorization token and publishable key. It does not use service role to read Storage, so existing Storage RLS remains the access boundary.
+- The Edge Function enforces the 5 MiB and JPEG/PNG/WebP response bounds, computes SHA-256, and returns `X-TACResQ-Content-SHA256`. A service-role-only append writes a metadata receipt with JWT-derived user/session IDs, size, MIME type, and digest; no object path or bytes are retained. Telemetry failure is disclosed in a response header but does not block emergency image delivery.
+- Added migration `20261201070000_admin_incident_chat_download_telemetry.sql` with RLS, service-role INSERT-only grant, immutable rows, and bounded TOTP/AAL2 Admin reader.
+- Android now routes downloads through the Edge Function and rejects missing, malformed, mismatched, or oversized SHA-256 payloads. JVM tests cover matching digest, tampering, malformed/missing digest, and size limit.
+- Admin Data & continuity attachment workspace now shows bounded verified download receipts, digest prefix, and Auth-session reference, with explicit semantics that a server response receipt does not prove client receipt/opening.
+- Added `tools/test_incident_chat_download_integrity_contract.py` and wired it into CI. The attachment lifecycle review documents the design and deployment boundary.
+- Commits: migration `451225e2`; Edge Function `d0b48981`, `19034bd6`; Android helper/test `a305967c`, `4aaa0c33`, `30cfcd75`, `d700556b`; Android transport `a5860a61`; Admin client `1df93845`; Admin UI `6c382ae3`; source contract `95a9a0d5`; CI `57afd2de`; lifecycle docs `740012eb`.
+- **Not deployed:** migration and Edge Function remain in PR #370. No production data, Storage policy, hosted secret, or Render setting was changed. Real Supabase RLS acceptance, Android device execution, and hosted Edge Function behavior remain required before release.
+
+- Added a clean-replay SQL privilege fixture for the new download receipt table. It proves service_role has INSERT and sequence USAGE only (no SELECT/UPDATE/DELETE), client roles have no table/sequence access, and only authenticated can execute the MFA-gated Admin reader. Wired into `tools/test_supabase_migration_replay.sh`. Commits: `c7b7210e`, `5de65877`.
+
+- Extended the database-only backup runner's remote-object verification after upload: it now checks remote content length, SHA-256 metadata, expected project-ref metadata, and backup-format metadata before downloading the encrypted object and comparing the downloaded bytes' SHA-256. The existing `tools/test_backup_runner_contract.py` covers the metadata checks and CI shell syntax validation. No backup was run and no production backup destination was contacted.
+
+- Follow-up hardening: extracted attachment-download JWT claim and deterministic-path validation into `supabase/functions/_shared/attachment_download_security.mjs`; the Edge Function now calls this shared validator. Added Node tests for valid string/array audience, wrong-project issuer, anonymous/wrong role, expiry, malformed user/session UUIDs, and allowed/rejected object paths. CI runs the unit suite. Commits: helper `535f7775`, tests `c69cc111`, function wiring `63fbaf85`, CI `29914df3`, source contract `1d87444e`.
+- Updated the public callable inventory to include the new protected download reader: 44 authenticated-callable public API functions (33 SECURITY DEFINER + 11 SECURITY INVOKER), plus five separately inventoried device-security private SECURITY DEFINER entry points. The clean-replay privilege fixture independently checks service_role INSERT-only receipt access and the MFA reader's grants.
+
+- Security-order correction: because the new download receipt table is created after the repository's global suspended-account trigger reconciliation, its migration now attaches the same `private.tacresq_reject_suspended_account_write()` trigger explicitly. Both the Python source contract and clean-replay SQL privilege fixture assert the guard is present. Commits: `63b9a6f7`, `e3ca76cb`, `d3719125`.
+
+- Tightened the attachment download path validator to require a canonical RFC-4122-style UUID (including version and variant bits) instead of accepting any 36-character hex/hyphen string. Android applies the same path constraint before invoking the Edge Function. Added a malformed-UUID rejection case to the Node security test. Commits: `608e6abb`, `7b9780d6`, `702fa45f`.
+
+- CI exposed a migration-inventory bookkeeping omission: the new download telemetry migration had to be added to both the overall pending set and the explicit unapplied-forward set in `tools/test_migration_history_alignment.py`. Corrected both inventories; the prior exact-head source-check failure was only this classification assertion, not a SQL replay failure. Commits: `c18cc9c5`, `4d684bdb`.
+
+
+- CI closeout on 2026-12-01: the exact head `51c79784ad8dc0deda23c81bc7783f6884d0ff31` exposed one source-contract failure in `tools/test_admin_session_inventory_ui_contract.py`. The component's privacy footnote had already been corrected to “Use Find activity to open Audit history filtered to this session.”, but the source contract still expected the previous wording (“the Audit history”). Updated the assertion to match the intentional UI copy; no runtime behavior or authorization was changed. Follow-up commit: `9e1e1a4d75485fef531b25b3ea1960bd028f6dd2`. Exact-head CI rerun is required; the previous CI run's other successful workflow groups do not validate this new head.
+
+
+- Attachment-download CORS hardening: confirmed the Edge Function is called by the native Android Retrofit POST client only; removed wildcard CORS and made browser OPTIONS preflight return 405. Added a source-contract regression. Commits: `222aee6b`, `9c348961`.
+- Admin Device Security global event paging: added exact page-length, previous-offset continuity, cross-page ordering, and stable-total checks so changing offset pages fail closed instead of silently omitting or duplicating alerts. Added a source-contract regression. Commits: `35a6348b`, `f68aa8a2`.
+- PR #370 was synchronized with main by a non-force two-parent merge commit `74b6b051`; comparison now reports zero commits behind. The main tree matched the merge base, so the branch tree and all feature work were preserved.
+- These source changes and the merge are repository-only. No Supabase migration, Edge Function deployment, Render configuration, production data, backup, or restore operation was performed. Fresh exact-head CI is still required.
+
+
+- Device-verifier trace correlation and Play Integrity wiring: implemented the missing Edge Function database adapters for issuing/retrieving/completing integrity challenges. Validated W3C `traceparent` is now set as transaction-local PostgreSQL request context for registration completion, failed-proof events, and integrity completion; the existing trigger stamps `trace_id`. Local integration asserts trace IDs on successful registration and failed-proof events and exercises the actual integrity-challenge endpoint.
+- Admin device-event session attribution: the session-correlation migration now derives an actor session only from verified PostgREST JWT claims matched to a live `auth.sessions` row, and stamps it only when the trusted event writer omitted `auth_session_id`. The local integration test verifies Admin revocation session attribution.
+- Exact-head `6f66ddf3` validation completed successfully: source/contract checks, Admin browser tests, local Supabase migration replay and Edge Function integration, PostgreSQL 16/17 migration replay, RPC grant contract, Laravel/dashboard integration, Render smoke, CodeQL, automated code review, Android JVM tests, instrumentation compilation, lint, and debug/release APK builds. APK artifacts uploaded; release signing verification skipped because no signing configuration was present.
+- PR #370 remains open and unmerged, synchronized with main (zero commits behind). No production migrations, Edge Function deployments, Render settings, or live data changes were made. Hosted rollout and physical-device acceptance remain release gates.

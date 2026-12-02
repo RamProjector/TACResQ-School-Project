@@ -24,10 +24,7 @@ final class SupabaseBridge
         $startedAt = hrtime(true);
         try {
             $response = Http::acceptJson()
-                ->withHeaders([
-                    'apikey' => $publishableKey,
-                    'Authorization' => 'Bearer '.$accessToken,
-                ])
+                ->withHeaders($this->callerHeaders($publishableKey, $accessToken))
                 ->connectTimeout(2)
                 ->timeout(5)
                 ->get($baseUrl.'/auth/v1/user');
@@ -36,6 +33,13 @@ final class SupabaseBridge
             $user = $response->successful() ? $response->json() : null;
             if (is_array($user) && is_string($user['id'] ?? null) && Str::isUuid($user['id'])) {
                 request()->attributes->set('auth_user_id', $user['id']);
+                // Auth /user has validated this exact bearer token. Only now
+                // decode its signed session_id claim, and require its sub to
+                // match the verified Auth response before recording it.
+                request()->attributes->set(
+                    'auth_session_id',
+                    $this->sessionIdFromVerifiedToken($accessToken, $user['id']),
+                );
             }
 
             app(ApiOperationAuditLogger::class)->record(
@@ -44,8 +48,8 @@ final class SupabaseBridge
                 $status >= 500 || $status === 429 ? 'failure' : ($response->successful() ? 'success' : 'rejected'),
                 $status,
                 (int) ((hrtime(true) - $startedAt) / 1_000_000),
-                null,
-                null,
+                $this->providerRequestId($response),
+                $this->providerErrorCode($response),
                 $this->correlationId(),
             );
 
@@ -112,10 +116,7 @@ final class SupabaseBridge
         try {
             $response = Http::acceptJson()
                 ->asJson()
-                ->withHeaders([
-                    'apikey' => $publishableKey,
-                    'Authorization' => 'Bearer '.$accessToken,
-                ])
+                ->withHeaders($this->callerHeaders($publishableKey, $accessToken))
                 ->connectTimeout(2)
                 ->timeout(8)
                 // PostgREST RPC parameters must be a JSON object; PHP's empty
@@ -129,8 +130,8 @@ final class SupabaseBridge
                 $status >= 500 || $status === 429 ? 'failure' : ($status >= 400 ? 'rejected' : 'success'),
                 $status,
                 (int) ((hrtime(true) - $startedAt) / 1_000_000),
-                null,
-                null,
+                $this->providerRequestId($response),
+                $this->providerErrorCode($response),
                 $this->correlationId(),
             );
 
@@ -148,6 +149,117 @@ final class SupabaseBridge
             );
             return ['status' => 502, 'body' => ['message' => 'Supabase is temporarily unavailable.']];
         }
+    }
+
+    /**
+     * Extract only a provider-supplied machine error code. Never persist the
+     * provider message, details, hint, request body, or response body: those
+     * may contain user data or SQL fragments.
+     */
+    private function providerErrorCode(\Illuminate\Http\Client\Response $response): ?string
+    {
+        if ($response->successful()) {
+            return null;
+        }
+
+        $body = $response->json();
+        if (!is_array($body)) {
+            return null;
+        }
+
+        $value = $body['code'] ?? $body['error_code'] ?? null;
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+        return preg_match('/\\A[A-Za-z0-9_.:-]{1,80}\\z/D', $value) === 1
+            ? $value
+            : null;
+    }
+
+    /**
+     * Supabase API Gateway returns sb-request-id on responses; it maps to the
+     * provider log request_id and is the stable cross-service join key. The
+     * x-request-id fallback supports self-hosted/reverse-proxy deployments.
+     * Never accept a caller-supplied value for this provider identifier.
+     */
+    private function providerRequestId(\Illuminate\Http\Client\Response $response): ?string
+    {
+        $value = $response->header('sb-request-id');
+        if (!is_string($value) || trim($value) === '') {
+            $value = $response->header('x-request-id');
+        }
+        if (!is_string($value)) {
+            return null;
+        }
+
+        // Provider response headers are still untrusted input. Reject malformed
+        // values rather than stripping bytes (which could transform an injected
+        // value into a different, apparently valid audit identifier).
+        $value = trim($value);
+        return preg_match('/\\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\z/D', $value) === 1
+            ? $value
+            : null;
+    }
+
+    /**
+     * Extract the signed Auth session claim only after /auth/v1/user has
+     * successfully validated the bearer token. This does not verify the JWT
+     * locally and never trusts role/profile claims from its payload.
+     */
+    private function sessionIdFromVerifiedToken(string $accessToken, string $verifiedUserId): ?string
+    {
+        $parts = explode('.', $accessToken);
+        if (count($parts) !== 3) {
+            return null;
+        }
+
+        $payload = strtr($parts[1], '-_', '+/');
+        $padding = strlen($payload) % 4;
+        if ($padding !== 0) {
+            $payload .= str_repeat('=', 4 - $padding);
+        }
+
+        $decoded = base64_decode($payload, true);
+        if (!is_string($decoded)) {
+            return null;
+        }
+
+        try {
+            $claims = json_decode($decoded, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+
+        if (!is_array($claims)
+            || !is_string($claims['sub'] ?? null)
+            || !hash_equals($verifiedUserId, $claims['sub'])) {
+            return null;
+        }
+
+        $sessionId = $claims['session_id'] ?? null;
+        return is_string($sessionId) && Str::isUuid($sessionId) ? $sessionId : null;
+    }
+
+    /**
+     * Forward only syntactically valid W3C trace context. The value remains
+     * caller-influenced observability metadata and is never used for identity.
+     *
+     * @return array<string, string>
+     */
+    private function callerHeaders(string $publishableKey, string $accessToken): array
+    {
+        $headers = [
+            'apikey' => $publishableKey,
+            'Authorization' => 'Bearer '.$accessToken,
+        ];
+        $traceparent = TraceContext::currentTraceparent();
+        if ($traceparent !== null) {
+            $headers['traceparent'] = $traceparent;
+        }
+
+        return $headers;
     }
 
     private function correlationId(): string

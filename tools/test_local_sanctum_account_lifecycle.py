@@ -15,6 +15,8 @@ middleware = (ROOT / "backend/src/app/Http/Middleware/EnsureLocalAccountIsActive
 routes = (ROOT / "backend/src/routes/api.php").read_text()
 bootstrap = (ROOT / "backend/src/bootstrap/app.php").read_text()
 feature = (ROOT / "backend/src/tests/Feature/LocalSanctumAccountLifecycleTest.php").read_text()
+auth_audit_feature = (ROOT / "backend/src/tests/Feature/LaravelAuthOperationAuditTest.php").read_text()
+auth_audit_migration = (ROOT / "supabase/migrations/20261129120000_add_laravel_auth_audit_provider.sql").read_text()
 workflow = (ROOT / ".github/workflows/ci.yml").read_text()
 recorder = (ROOT / "backend/src/app/Services/LocalAccountLifecycleRecorder.php").read_text()
 admin_reauth = (ROOT / "backend/src/app/Http/Middleware/EnsureLocalAdminReauthenticated.php").read_text()
@@ -88,6 +90,15 @@ assert "Hash::check($credentials['current_password'], $lockedUser->password)" in
 assert "RateLimiter::tooManyAttempts($key, 5)" in admin_reauth
 assert "RateLimiter::hit($key, 900)" in admin_reauth
 assert "test_local_admin_sensitive_action_requires_admin_password_and_totp" in feature
+assert "auth.admin_reauthentication" in admin_reauth
+assert "ApiOperationAuditLogger::class" in admin_reauth
+assert "assertAdminReauthenticationAudit('success', 200, (int) $admin->getKey())" in feature
+assert "assertAdminReauthenticationAudit('rejected', 403, (int) $admin->getKey())" in feature
+assert "assertAdminReauthenticationAudit('rejected', 429, (int) $admin->getKey())" in feature
+assert "test_local_admin_malformed_reauthentication_emits_metadata_only_rejection" in feature
+assert "assertAdminReauthenticationAudit('rejected', 422, (int) $admin->getKey())" in feature
+assert "!array_key_exists('password', $payload)" in feature
+assert "!array_key_exists('totp_code', $payload)" in feature
 assert "test_local_admin_sensitive_action_rejects_non_admin_even_with_correct_password" in feature
 assert "test_local_admin_sensitive_action_rejects_incorrect_password" in feature
 assert "test_local_admin_reauthentication_is_rate_limited_after_repeated_failures" in feature
@@ -115,6 +126,31 @@ assert "test_previously_used_totp_value_is_rejected_even_if_a_later_step_collide
 assert "test_ci_can_require_the_lifecycle_suite_to_use_postgresql" in feature
 assert "TACRESQ_REQUIRE_POSTGRES_LIFECYCLE=1" in workflow
 assert "php artisan test --filter=LocalSanctumAccountLifecycleTest" in workflow
+
+# Laravel/Sanctum lifecycle events are source-scoped metadata telemetry only.
+for operation in ("auth.login", "auth.register", "auth.logout", "auth.logout_all", "auth.change_password"):
+    assert operation in routes, f"Missing Laravel auth operation instrumentation: {operation}"
+assert "laravel_auth" in routes
+assert "DROP CONSTRAINT IF EXISTS api_operation_logs_provider_check" in auth_audit_migration
+assert "laravel_auth" in auth_audit_migration
+assert "test_login_success_and_credential_rejection_emit_metadata_only_events" in auth_audit_feature
+assert "test_registration_success_and_duplicate_rejection_emit_events_without_identity_data" in auth_audit_feature
+assert "test_logout_and_logout_all_emit_separate_success_events" in auth_audit_feature
+assert "test_password_change_success_and_rejected_current_password_emit_events" in auth_audit_feature
+assert "test_login_rate_limit_rejection_is_recorded_without_account_identifier" in auth_audit_feature
+assert "test_malformed_authentication_requests_emit_metadata_only_rejection_events" in auth_audit_feature
+assert "use Illuminate\\Validation\\ValidationException;" in routes
+assert routes.count("$auditAuthOperation('auth.login', 'rejected', 422, $startedAt)") >= 2
+assert routes.count("$auditAuthOperation('auth.register', 'rejected', 422, $startedAt)") >= 2
+assert routes.count("$auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, (int) $request->user()->getAuthIdentifier())") == 1
+assert routes.count("$auditAuthOperation('auth.change_password', 'rejected', 422, $startedAt, $actorLocalUserId)") >= 2
+assert "actorLocalUserIdOverride: $actorLocalUserId" in routes
+assert "actorLocalUserIdOverride" in (ROOT / "backend/src/app/ApiOperationAuditLogger.php").read_text()
+assert "RateLimiter::clear($ipKey)" in auth_audit_feature, "Deliberate rate-limit fixture must not leak its exhausted bucket into other feature tests"
+assert "!array_key_exists('email', $payload)" in auth_audit_feature
+assert "!array_key_exists('password', $payload)" in auth_audit_feature
+assert "!array_key_exists('access_token', $payload)" in auth_audit_feature
+assert "test_laravel_auth_operation_audit.sql" in (ROOT / "tools/test_supabase_migration_replay.sh").read_text()
 
 print("Local Sanctum lifecycle guard and append-only audit contracts passed.")
 
@@ -351,6 +387,11 @@ middleware_source = middleware
 assert middleware_source.index("if ($user !== null && (bool) $user->is_suspended)") < middleware_source.index("return $next($request)")
 assert "], 403)->header('Cache-Control', 'no-store, private')" in middleware_source
 assert "contact an administrator" in middleware_source.lower()
+assert "ApiOperationAuditLogger" in middleware_source
+assert "'auth.suspended_account_access'" in middleware_source
+assert "'laravel_auth'" in middleware_source and "'rejected'" in middleware_source
+assert "test_suspended_local_account_access_denial_emits_metadata_only_auth_event" in feature
+assert "test_suspended_account_denial_remains_enforced_when_audit_delivery_fails" in feature
 assert "withoutMiddleware('account.active')" in routes
 
 
@@ -372,3 +413,14 @@ assert "->assertTooManyRequests()" in feature
 
 assert "test_missing_local_admin_step_up_fields_are_counted_as_failures" in feature
 assert "per-account-and-client-IP five-attempt/900-second throttle" in (ROOT / "docs/security/legacy-sanctum-account-lifecycle-boundary.md").read_text()
+
+# Capture the verified local actor before any operation that revokes the
+# current Sanctum credential; audit attribution must not re-resolve a dead token.
+logout_routes = routes[routes.index("Route::post('/logout'"):routes.index("Route::get('/me'")]
+logout = logout_routes[logout_routes.index("Route::post('/logout'"):logout_routes.index("Route::post('/logout-all'")]
+logout_all = logout_routes[logout_routes.index("Route::post('/logout-all'"):logout_routes.index("Route::post('/change-password'")]
+password_change = logout_routes[logout_routes.index("Route::post('/change-password'"):]
+assert logout.index("$actorLocalUserId =") < logout.index("currentAccessToken()?->delete()") < logout.index("'auth.logout', 'success'")
+assert logout_all.index("$actorLocalUserId =") < logout_all.index("tokens()->delete()") < logout_all.index("'auth.logout_all', 'success'")
+assert password_change.index("$actorLocalUserId =") < password_change.index("$user->tokens()->delete()") < password_change.index("'auth.change_password', 'success'")
+assert "auth.change_password', 'success', 200, $startedAt, $actorLocalUserId" in password_change

@@ -3,6 +3,40 @@ import type { FormEvent, ReactNode } from "react";
 import { AlertCircle, Eye, EyeOff, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { getSupabase } from "@/lib/supabase";
+
+function safeMfaVerificationError(error: unknown): string {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  if (["mfa_verification_failed", "invalid_otp", "mfa_verification_rejected"].includes(code)) {
+    return "The authenticator code could not be verified. Check the current six-digit code and try again.";
+  }
+  if (code === "insufficient_aal") {
+    return "Verify your authenticator again before continuing.";
+  }
+  if (error instanceof Error
+      && error.message === "TOTP verification was not confirmed. Please check your authenticator code and try again.") {
+    return error.message;
+  }
+  return "The code could not be verified. Check Google Authenticator and try again.";
+}
+
+function safeMfaPreparationError(error: unknown): string {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  if (code === "too_many_enrolled_mfa_factors" ||
+      (error instanceof Error && error.message === "The account has reached the MFA factor limit.")) {
+    return "This account has reached the authenticator limit. Contact the project owner to review enrolled factors.";
+  }
+  if (code === "mfa_factor_name_conflict") {
+    return "An authenticator with this name already exists. Contact the project owner for assistance.";
+  }
+  if (code === "mfa_enroll_not_enabled" || code === "mfa_totp_enroll_not_enabled") {
+    return "Authenticator enrollment is not enabled in the connected Supabase Auth project. Contact the project owner.";
+  }
+  return "The administrator authenticator could not be prepared. Check your connection or contact the project owner; no security check was skipped.";
+}
 import "./AdminMfaGate.css";
 
 type GateState = "checking" | "enroll" | "verify" | "ready" | "error";
@@ -10,6 +44,43 @@ type PreparedMfa =
   | { state: "ready" }
   | { state: "verify"; factors: Array<{ id: string; name: string }> }
   | { state: "enroll"; factorId: string; qrCode: string; secret: string };
+
+function parseTotpEnrollment(value: unknown): { factorId: string; qrCode: string; secret: string } {
+  if (typeof value !== "object" || value === null || !("id" in value) ||
+    typeof value.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id) ||
+    !("totp" in value) || typeof value.totp !== "object" || value.totp === null ||
+    !("qr_code" in value.totp) || typeof value.totp.qr_code !== "string" ||
+    !/^data:image\/(?:svg\+xml|png);/i.test(value.totp.qr_code) || value.totp.qr_code.length > 16384 ||
+    !("secret" in value.totp) || typeof value.totp.secret !== "string" ||
+    value.totp.secret.length < 8 || value.totp.secret.length > 512) {
+    throw new Error("The authenticator enrollment response was invalid. No factor can be verified from this response.");
+  }
+  return { factorId: value.id, qrCode: value.totp.qr_code, secret: value.totp.secret };
+}
+
+function parseVerifiedTotpFactors(value: unknown): Array<{ id: string; name: string }> {
+  if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
+  const seenIds = new Set<string>();
+  const verified: Array<{ id: string; name: string }> = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0 ||
+      !("id" in candidate) || typeof candidate.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
+      seenIds.has(candidate.id.toLowerCase()) ||
+      !("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified") ||
+      ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string")) {
+      throw new Error("The authenticator inventory contains an invalid or duplicate factor record.");
+    }
+    seenIds.add(candidate.id.toLowerCase());
+    if (candidate.factor_type !== "totp") continue;
+    if (candidate.status === "verified") {
+      verified.push({ id: candidate.id, name: typeof candidate.friendly_name === "string" && candidate.friendly_name ? candidate.friendly_name : "Authenticator app" });
+    }
+  }
+  return verified;
+}
 
 async function prepareAdminMfa(): Promise<PreparedMfa> {
   const auth = getSupabase().auth;
@@ -20,30 +91,32 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
   if (aalResult.error) throw aalResult.error;
   if (factorsResult.error) throw factorsResult.error;
 
+  const verified = parseVerifiedTotpFactors(factorsResult.data?.all);
   const usedTotp = aalResult.data.currentAuthenticationMethods?.some((method) => typeof method === "string" ? method === "totp" : typeof method === "object" && method !== null && method.method === "totp") ?? false;
-  if (aalResult.data.currentLevel === "aal2" && usedTotp) return { state: "ready" };
+  // AAL2 claims alone are not enough to bypass inventory validation: the
+  // current session must have used TOTP and a verified TOTP factor must still
+  // exist in the complete, validated provider inventory.
+  if (aalResult.data.currentLevel === "aal2" && usedTotp && verified.length > 0) return { state: "ready" };
 
-  const totpFactors = factorsResult.data.all.filter((factor) => factor.factor_type === "totp");
-  const verified = totpFactors.filter((factor) => factor.status === "verified");
   if (verified.length > 0) return {
     state: "verify",
-    factors: verified.map((factor) => ({ id: factor.id, name: factor.friendly_name || "Authenticator app" })),
+    factors: verified,
   };
 
   // Never delete pending factors during sign-in. A pending enrollment may belong
   // to another active browser/device; only the factor's explicit owner action
-  // should cancel it. Start this session's own enrollment instead.
+  // should cancel it. Start this session's own enrollment instead, unless the
+  // complete account-wide provider factor cap has already been reached.
+  const allFactors = factorsResult.data?.all;
+  if (!Array.isArray(allFactors)) throw new Error("The authenticator inventory response was invalid.");
+  if (allFactors.length >= 10) throw new Error("The account has reached the MFA factor limit.");
   const { data, error } = await auth.mfa.enroll({
     factorType: "totp",
     friendlyName: "TACResQ Administrator",
   });
   if (error) throw error;
-  return {
-    state: "enroll",
-    factorId: data.id,
-    qrCode: data.totp.qr_code,
-    secret: data.totp.secret,
-  };
+  const enrollment = parseTotpEnrollment(data);
+  return { state: "enroll", ...enrollment };
 }
 
 export default function AdminMfaGate({ children, onSignOut }: {
@@ -83,7 +156,7 @@ export default function AdminMfaGate({ children, onSignOut }: {
       }
     }).catch((cause: unknown) => {
       if (!active) return;
-      setError(cause instanceof Error ? cause.message : "The authenticator could not be prepared.");
+      setError(safeMfaPreparationError(cause));
       setState("error");
     });
     return () => { active = false; };
@@ -166,7 +239,9 @@ export default function AdminMfaGate({ children, onSignOut }: {
       setShowSecret(false);
       setState("ready");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The code could not be verified. Check Google Authenticator and try again.");
+      // Supabase Auth error messages may include provider internals. Expose
+      // only known MFA outcomes and a bounded fallback to the login surface.
+      setError(safeMfaVerificationError(cause));
     } finally {
       setBusy(false);
     }

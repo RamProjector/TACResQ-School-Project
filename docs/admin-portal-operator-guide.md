@@ -117,6 +117,10 @@ Overview dependency reachability, User Management, Reports, and Security include
 - Use **Change role** separately when a role correction is necessary. The existing confirmation, fresh account read, database authorization, and audit-reason requirements remain in force.
 
 
+## Activity Log CSV exports
+
+The Activity Log provides two exports. **Export this page** downloads the currently loaded page (up to 25 events). **Export all matches** re-reads every page using the same search, category, source, date, actor, target, and incident filters, with a 2,000-event ceiling. Larger result sets are refused rather than silently truncated; narrow the filters and retry. If the total count changes while the export is being collected, the export is cancelled to avoid presenting a visibly inconsistent result as complete. The CSV includes event reference, UTC timestamp, source, category, event type, actor, target, incident reference, and summary; expanded technical details and the separate account-lifecycle history are excluded. This is an operator investigation convenience, not a complete immutable audit archive or personal-data export. Because events can change while pages are fetched, treat it as a point-in-time best-effort export and preserve provider-side records for formal retention.
+
 ## Activity Log date-range shortcuts
 
 The Activity Log includes **7 days**, **30 days**, and **90 days** quick ranges. Each preset includes the current Manila calendar date and the preceding calendar days, and updates the existing server-side date filters. The selected range is exposed with an accessible pressed state. Manual From/To dates remain available, and Clear filters removes the date range along with the other active filters. These shortcuts do not change the event sources or expand audit coverage.
@@ -281,9 +285,13 @@ When an administrator changes workspace through the Admin navigation or browser 
 
 The main investigation history and the separate account lifecycle history expose their current result range/page through polite live status text. Screen-reader users should hear the updated page/range when they move between result pages; the page controls remain independently labeled for each history list. These announcements report the currently rendered pagination state and do not imply that either feed is a complete audit record.
 
+## Activity Log CSV export
+
+The Activity Log's **Export this page** action downloads only the currently loaded investigation page (up to 25 events) and respects the active search, category, source, date, actor, target, and incident filters. It exports event reference, UTC timestamp, source, category, event type, actor, target, incident reference, and summary; expanded technical-detail payloads are intentionally omitted. Account lifecycle history is a separate paginated reader and is not included. To export a larger result set, narrow the filters and export each page separately. Text cells are quoted and formula-prefixed values are neutralized for spreadsheet safety. This is an operator convenience, not a complete legal/audit archive export.
+
 ## Investigation source coverage states
 
-The Activity Log's seven source readers are integrated into the protected feed, but this does not prove that every source writer or provider setting is active. The source disclosure distinguishes an integrated reader from event-capture configuration: Supabase Auth Postgres capture remains conditional on the optional project setting, which the page does not verify. App-action records are written for the selected server-confirmed message-send, notification-read, and field-unit duty-status events only; they are not comprehensive activity monitoring. For the other integrated sources, an empty query result means only that no matching records were returned for the selected filters and period. It is not a writer-health check and must not be interpreted as proof that no activity occurred. Denied privileged RPC attempts, device-security events, and direct-client API/Storage activity remain outside this feed. If a source is unavailable, use the explicit error state; do not substitute sample events or infer source health from a zero count.
+The Activity Log queries eleven source readers through the protected feed, but this does not prove that every source writer or provider setting is active. The source disclosure distinguishes an integrated reader from event-capture configuration: Supabase Auth Postgres capture remains conditional on the optional project setting, which the page does not verify. App-action records are written for the selected server-confirmed message-send, notification-read, and field-unit duty-status events only; they are not comprehensive activity monitoring. Laravel route-role denials, re-authentication failures, and suspended-account rejections are recorded as best-effort API-operation events with verified local-account attribution; direct Supabase/PostgREST RPC/table/Storage denials are not comprehensively captured. FCM delivery attempts are included from the server-side ledger, but provider acceptance is not proof of handset receipt, display, or acknowledgement. Device-security events are read from the trusted event writer, while hosted deployment and full operational client-path coverage remain unverified. For every source, an empty query result means only that no matching records were returned for the selected filters and period. It is not a writer-health check and must not be interpreted as proof that no activity occurred. Direct-client API/Storage activity remains outside Laravel API telemetry. If a source is unavailable, use the explicit error state; do not substitute sample events or infer source health from a zero count.
 
 ## Privacy & Data workspace boundary
 
@@ -303,9 +311,9 @@ Do not trigger synthetic SOS, assignment, notification, or upload actions from a
 
 ## Recovery & continuity workspace
 
-The Admin sidebar includes a read-only **Recovery & continuity** workspace. It links to the repository's operator procedures for PostgreSQL logical exports, Storage object copies, FCM operations, and isolated restore drills. It distinguishes documented procedures from live operational evidence.
+The Admin sidebar includes a **Recovery & continuity** workspace. It links to the repository's operator procedures for PostgreSQL logical exports, Storage object copies, FCM operations, and isolated restore drills. It also includes an append-only, TOTP/AAL2-protected **operator recovery evidence register**. Administrators can record a backup reference, checksum-verification event, isolated restore-drill outcome, or recovery-configuration review. The server derives the submitting administrator from the authenticated session; callers cannot attribute an entry to another account.
 
-The workspace deliberately reports backup freshness, off-site copy, restore success, and achieved RPO/RTO as unmeasured or unverified. It has no connection to a backup scheduler, provider snapshot inventory, off-site destination, Auth identity recovery, Render deployment evidence, or restore-drill register. A Git commit, export procedure, or SHA-256 manifest is not proof that data can be restored.
+The register records operator attestations only. It does not connect to a backup scheduler, provider snapshot inventory, off-site destination, Auth identity recovery, Render deployment evidence, or provider-side restore verifier. A reference string is not proof that an artifact exists; a submitted SHA-256 digest is not proof that downloaded bytes match it; and a recorded restore-drill result is not independent reviewer acceptance. Backup freshness, off-site copy, restore success, and achieved RPO/RTO therefore remain unmeasured or unverified until evidence is independently checked. Never paste credentials, signed URLs, access tokens, personal data, or precise incident details into references or notes.
 
 Important recovery boundaries shown in the workspace:
 
@@ -386,3 +394,29 @@ Expanded account details can load a compact, read-only activity preview for the 
 The preview is on demand; opening account details does not automatically query the investigation feed. It shows the event summary, source, and Asia/Manila timestamp only. It does not display raw event details, request payloads, coordinates, contact data, messages, attachment contents, or secrets. A zero-result message means no matching rows were returned by the currently integrated sources; it is not proof that the profile has no activity. Coverage, source retention, and optional Auth Audit Log availability remain limitations. For a full filtered investigation, use the Activity Log workspace.
 
 If the Admin session no longer satisfies the RPC's TOTP/AAL2 requirement, the preview reports the protected read failure rather than falling back to an unprotected query. Closing the expanded account row cancels the active preview state. This preview does not alter account status, role, duty status, or audit records.
+
+## Global device-security events and alerts
+
+The Security workspace now includes a global, newest-first event stream alongside the device inventory. It calls the existing protected `device_security_admin_list_events` RPC with a null device ID and uses bounded 25-row pagination. Each row shows the server-recorded event type, account label when available, a shortened device reference, source, reason when the event type permits it, event severity, timestamp in Asia/Manila, and whether the recorded operation terminated Auth sessions.
+
+The global stream is separate from the per-device Verification history panel. A zero-row response means the integrated `device_security_events` source returned no matching rows; it does not prove that no suspicious activity occurred. A failed read is shown as an error with an explicit retry, not as an empty result. Severity is the event writer's classification and is not a confirmed compromise verdict. The view does not create detections, change device trust, suspend accounts, or revoke Auth sessions.
+
+The database RPC remains the authorization boundary. The browser does not query the device-security table directly or receive public keys, proof material, tokens, or raw verifier payloads. The global view does not imply that all authentication, API, network, or application errors are covered by this device-event source.
+
+## Activity Log API failure and rejection views
+
+The Activity Log offers quick views for **API failures** and **API rejections**. Both reuse the existing TOTP/AAL2-protected investigation reader and restrict results to the `api_operation_logs` source. The failure view searches the recorded `failure` outcome; the rejection view searches the recorded `rejected` outcome. The event details retain the allowlisted provider, operation, outcome, HTTP status, duration, error code, and correlation/session references where present.
+
+These views cover Laravel bridge/worker telemetry only. They do not include direct Android or browser Supabase calls, direct Storage operations, provider Auth external logs, or every application exception. The API-operation audit writer is best-effort and may be absent if its server-side configuration is unavailable. An empty result is not proof that no errors occurred. Use the source and date filters to narrow the records; do not interpret this as a complete error-monitoring or alerting service.
+
+
+## Activity Log push-delivery investigation
+
+The Activity Log includes **Push delivery** and **Push failures** quick views backed by the protected Admin investigation RPC and the server-only `fcm_delivery_attempts` ledger. It shows the notification reference, recipient profile, attempt count, status, last-attempt/update time, next retry time, and sanitized error code. Device registration tokens and provider payloads are never exposed. The ledger distinguishes `claimed`, `sent`, `failed`, `permanent_failure`, and `invalid_token` outcomes. A `sent` record means the provider accepted the message; it does not prove that a handset received or displayed it or that a user acknowledged it. The view does not start the worker, retry a message, change notification eligibility, or suppress emergency notifications. Worker scheduling and physical-device delivery remain independent operational checks.
+
+
+**Recovery evidence safety:** Enter an approved non-secret provider or drill reference only. The form and database reject HTTP(S) URLs in references and notes to reduce accidental retention of signed links or credential-bearing URLs. Do not paste access tokens, signed URLs, private attachment paths, or credentials into the register.
+
+## Attachment safeguards — live metadata snapshot
+
+The Attachment safeguards view now includes a protected live aggregate inventory. Refresh it to retrieve the bucket's current visibility/configuration and counts for stored objects, message references, pending uploads, orphan candidates, metadata mismatches, missing objects, and reservation state. The snapshot is read-only and does not expose individual object paths or media. A clean metadata snapshot is not proof of byte integrity or successful upload/download. It also does not replace an encrypted off-site object backup or an independent restore drill. The migration remains staged in PR #370 and must be reviewed and applied through the approved deployment process before the panel can load in a hosted environment.

@@ -106,9 +106,82 @@ assert "}, [activeSection, settingsPage, continuityPage, preferencesDirty, confi
 assert 'aria-label={`Confirm removal of ${factor.name}`} aria-live="polite" aria-atomic="true"' in SECURITY
 assert 'aria-label="Confirm global sign-out" aria-live="polite" aria-atomic="true"' in SECURITY
 
-# Staged account suspension must remain explicitly unavailable until the
-# transition RPC grant, same-token coverage, deployment, and session behavior
-# have been independently verified.
-assert "The database transition function is staged but EXECUTE remains revoked from client roles." in SECURITY
-assert "Remaining same-JWT authorization coverage, migration/deployment verification, session-revocation behavior, and the Admin workflow are not complete." in SECURITY
-assert "No suspend/reactivate action is exposed here." in SECURITY
+# The current branch exposes a narrow Admin lifecycle workflow, while
+# explicitly separating branch implementation from hosted deployment and
+# incomplete same-JWT enforcement across every application surface.
+assert "User management page implements reason-required suspend/reactivate actions for ordinary non-Admin accounts." in SECURITY
+assert "connected Supabase migration ledger includes 20261125020926" in SECURITY
+assert "grants EXECUTE to authenticated while denying anon and PUBLIC" in SECURITY
+assert "SECURITY DEFINER with search_path pinned to pg_catalog" in SECURITY
+assert "active Admin + AAL2/TOTP" in SECURITY
+assert "expected-status compare-and-set" in SECURITY
+assert "atomic lifecycle audit" in SECURITY
+assert "not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path" in SECURITY
+assert "Already-issued access JWTs are not globally revoked by this action" in SECURITY
+assert "device-verifier and Play Integrity outcomes" in SECURITY
+assert "Hosted deployment, physical-device execution, and complete event coverage across every client path remain unverified." in SECURITY
+assert "no trusted server-side writer currently creates these events" not in SECURITY
+assert "EXECUTE remains revoked from client roles" not in SECURITY
+assert "No suspend/reactivate action is exposed here." not in SECURITY
+
+
+# WebAuthn factor inventory reads are not abortable; a generation guard keeps
+# stale refreshes and post-unmount responses from replacing current security state.
+PASSKEYS = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text(encoding="utf-8")
+assert 'useRef' in PASSKEYS.splitlines()[0]
+assert 'const loadRequestRef = useRef(0);' in PASSKEYS
+passkey_load = PASSKEYS.split("const load = useCallback(async () => {", 1)[1].split("}, []);", 1)[0]
+assert 'const requestId = ++loadRequestRef.current;' in passkey_load
+assert 'if (requestId !== loadRequestRef.current) return;' in passkey_load
+assert 'if (requestId === loadRequestRef.current) setLoading(false);' in passkey_load
+passkey_effect = PASSKEYS.split("void load();", 1)[1].split("}, [load]);", 1)[0]
+assert 'loadRequestRef.current += 1;' in passkey_effect
+
+
+# Supabase Auth provider exceptions can contain raw internal details. Only
+# explicitly authored guard messages and a small code allowlist may reach the
+# Admin Security UI; all other provider errors use action-specific safe copy.
+assert "function safeAuthErrorMessage(error: unknown, fallback: string)" in SECURITY
+assert "const knownMessages = new Set([" in SECURITY
+assert 'if (error instanceof Error && knownMessages.has(error.message)) return error.message;' in SECURITY
+assert 'if (code === "insufficient_aal") return "Verify your authenticator again before continuing."' in SECURITY
+assert "return fallback;" in SECURITY
+for token in (
+    'setError(safeAuthErrorMessage(cause, "Could not retrieve the current MFA status.',
+    'setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started.',
+    'setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified.',
+    'setActionError(safeAuthErrorMessage(cause, "All-device sign-out could not be completed.',
+    'setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed.',
+    'setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled.',
+):
+    assert token in SECURITY, f"missing safe Admin Auth error mapping: {token}"
+assert "setError(cause instanceof Error ? cause.message" not in SECURITY
+assert "setActionError(cause instanceof Error ? cause.message" not in SECURITY
+
+
+# A failed WebAuthn factor refresh must not leave a stale credential list or
+# stale removal confirmation actionable. Clear the prior snapshot before the
+# provider read and keep it empty on the current request's failure.
+passkey_load = PASSKEYS.split("const load = useCallback(async () => {", 1)[1].split("}, []);", 1)[0]
+assert passkey_load.index("setItems([]);") < passkey_load.index("await getSupabase().auth.mfa.listFactors()")
+assert passkey_load.index("setPendingRemovalId(null);") < passkey_load.index("await getSupabase().auth.mfa.listFactors()")
+passkey_load_catch = passkey_load.split("} catch {", 1)[1]
+assert "setItems([]);" in passkey_load_catch
+assert "setPendingRemovalId(null);" in passkey_load_catch
+assert 'setTotpCode("");' in passkey_load_catch
+
+
+# WebAuthn registration, step-up and factor removal are security mutations.
+# A synchronous ref serializes these actions before React can commit busy state,
+# preventing rapid double activation from starting concurrent ceremonies.
+assert "const actionInFlightRef = useRef(false);" in PASSKEYS
+for action, next_action in (
+    ("async function register()", "async function verifyForStepUp"),
+    ("async function verifyForStepUp", "function requestRemove"),
+    ("async function confirmRemove", "return ("),
+):
+    block = PASSKEYS.split(action, 1)[1].split(next_action, 1)[0]
+    assert "actionInFlightRef.current" in block
+    assert "actionInFlightRef.current = true;" in block
+    assert "actionInFlightRef.current = false;" in block
+assert "if (registering || busyId || actionInFlightRef.current) return;" in PASSKEYS

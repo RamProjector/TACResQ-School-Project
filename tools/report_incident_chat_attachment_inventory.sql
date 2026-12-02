@@ -157,6 +157,7 @@ reservation_summary AS (
 )
 SELECT
   b.id AS bucket_id,
+  (b.id IS NOT NULL) AS bucket_exists,
   b.public AS bucket_is_public,
   b.file_size_limit AS configured_max_bytes,
   b.allowed_mime_types,
@@ -185,7 +186,8 @@ SELECT
   r.expired_reservation_without_object_count,
   r.consumed_reservation_without_message_count,
   r.active_reserved_declared_bytes
-FROM bucket b
+FROM (SELECT 1 AS singleton) AS anchor
+LEFT JOIN bucket b ON true
 CROSS JOIN object_summary o
 CROSS JOIN message_summary m
 CROSS JOIN reservation_summary r;

@@ -1,0 +1,48 @@
+name: TACResQ Supabase Storage backup
+
+on:
+  schedule:
+    # Daily at 02:30 Philippines time, after the database backup schedule.
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tacresq-supabase-storage-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: vars.STORAGE_BACKUP_ENABLED == 'true'
+    name: Encrypted Supabase Storage backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out backup tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.3.0
+
+      - name: Install age encryption utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends age awscli
+          aws --version
+          age --version
+
+      - name: Download, encrypt, upload, and verify Storage backup
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_ENDPOINT_URL: ${{ vars.S3_ENDPOINT_URL }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+          S3_REGION: ${{ vars.S3_REGION }}
+          S3_PREFIX: ${{ vars.S3_STORAGE_PREFIX }}
+        run: bash tools/backup_supabase_storage.sh

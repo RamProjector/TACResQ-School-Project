@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -17,12 +18,45 @@ class LocalSanctumAccountLifecycleTest extends TestCase
 
     private string $adminTotpCode;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'tacru.supabase_url' => 'https://tacresq-audit.example.test',
+            'tacru.supabase_secret_key' => 'synthetic-server-secret',
+        ]);
+        Http::fake(['*' => Http::response(null, 201)]);
+    }
+
+    private function assertAdminReauthenticationAudit(string $outcome, int $status, int $actorLocalUserId): void
+    {
+        Http::assertSent(function ($request) use ($outcome, $status, $actorLocalUserId): bool {
+            $payload = $request->data();
+            return $request->method() === 'POST'
+                && $request->url() === 'https://tacresq-audit.example.test/rest/v1/api_operation_logs'
+                && ($payload['provider'] ?? null) === 'laravel_auth'
+                && ($payload['operation'] ?? null) === 'auth.admin_reauthentication'
+                && ($payload['source'] ?? null) === 'render_api'
+                && ($payload['outcome'] ?? null) === $outcome
+                && ($payload['http_status'] ?? null) === $status
+                && ($payload['actor_local_user_id'] ?? null) === $actorLocalUserId
+                && ($payload['actor_auth_user_id'] ?? null) === null
+                && ($payload['auth_session_id'] ?? null) === null
+                && !array_key_exists('password', $payload)
+                && !array_key_exists('totp_code', $payload)
+                && !array_key_exists('email', $payload);
+        });
+    }
+
     public function test_ci_can_require_the_lifecycle_suite_to_use_postgresql(): void
     {
+        $driver = DB::connection()->getDriverName();
+        $this->assertContains($driver, ['sqlite', 'pgsql'], 'The lifecycle suite must run on a supported relational test database.');
+
         if (getenv('TACRESQ_REQUIRE_POSTGRES_LIFECYCLE') === '1') {
             $this->assertSame(
                 'pgsql',
-                DB::connection()->getDriverName(),
+                $driver,
                 'The required lifecycle audit CI run must execute against PostgreSQL, not silently skip PostgreSQL-only guards.',
             );
         }
@@ -61,6 +95,53 @@ class LocalSanctumAccountLifecycleTest extends TestCase
                 'account.active',
                 'local.admin.reauthenticated',
             ]);
+    }
+
+    public function test_suspended_local_account_access_denial_emits_metadata_only_auth_event(): void
+    {
+        $user = $this->createLocalUser();
+        $token = $user->createToken('suspended-access-audit')->plainTextToken;
+        DB::table('users')->where('id', $user->id)->update([
+            'is_suspended' => true,
+            'suspended_at' => now(),
+            'suspension_reason' => 'Synthetic audit test suspension',
+        ]);
+
+        $this->withToken($token)->getJson('/api/me')->assertForbidden();
+
+        Http::assertSent(function ($request) use ($user): bool {
+            $payload = $request->data();
+
+            return $request->method() === 'POST'
+                && $request->url() === 'https://tacresq-audit.example.test/rest/v1/api_operation_logs'
+                && ($payload['provider'] ?? null) === 'laravel_auth'
+                && ($payload['operation'] ?? null) === 'auth.suspended_account_access'
+                && ($payload['source'] ?? null) === 'render_api'
+                && ($payload['outcome'] ?? null) === 'rejected'
+                && ($payload['http_status'] ?? null) === 403
+                && ($payload['actor_auth_user_id'] ?? null) === null
+                && ($payload['auth_session_id'] ?? null) === null
+                && ($payload['actor_local_user_id'] ?? null) === (int) $user->getKey()
+                && !array_key_exists('email', $payload)
+                && !array_key_exists('password', $payload)
+                && !array_key_exists('access_token', $payload)
+                && !array_key_exists('user_id', $payload);
+        });
+        Http::assertSentCount(1);
+    }
+
+    public function test_suspended_account_denial_remains_enforced_when_audit_delivery_fails(): void
+    {
+        Http::fake(['*' => Http::response(null, 503)]);
+        $user = $this->createLocalUser();
+        $token = $user->createToken('suspended-access-audit-outage')->plainTextToken;
+        DB::table('users')->where('id', $user->id)->update(['is_suspended' => true]);
+
+        $this->withToken($token)->getJson('/api/me')->assertForbidden()
+            ->assertExactJson([
+                'message' => 'This local TACResQ account is suspended. Contact an administrator for assistance.',
+            ]);
+        Http::assertSentCount(1);
     }
 
     public function test_existing_local_accounts_remain_active_by_default(): void
@@ -769,6 +850,9 @@ class LocalSanctumAccountLifecycleTest extends TestCase
             'current_password' => 'synthetic-test-password',
             'totp_code' => $this->adminTotpCode,
         ])->assertOk()->assertExactJson(['ok' => true]);
+
+        $this->assertAdminReauthenticationAudit('success', 200, (int) $admin->getKey());
+        Http::assertSentCount(1);
     }
 
     public function test_local_admin_sensitive_action_rejects_non_admin_even_with_correct_password(): void
@@ -878,9 +962,32 @@ class LocalSanctumAccountLifecycleTest extends TestCase
             'totp_code' => $this->adminTotpCode,
         ])->assertTooManyRequests()
             ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertAdminReauthenticationAudit('rejected', 429, (int) $admin->getKey());
+        Http::assertSentCount(6);
     }
 
 
+
+    public function test_local_admin_malformed_reauthentication_emits_metadata_only_rejection(): void
+    {
+        $admin = User::create([
+            'name' => 'Malformed Step-up Admin',
+            'email' => 'malformed-step-up@example.test',
+            'password' => 'synthetic-test-password',
+            'role' => 'admin',
+        ]);
+        Sanctum::actingAs($admin);
+        $this->registerLocalAdminReauthenticationTestRoute();
+
+        $this->postJson('/_test/local-admin-sensitive-action', [
+            'current_password' => 'synthetic-test-password',
+            'totp_code' => 'not-a-code',
+        ])->assertUnprocessable();
+
+        $this->assertAdminReauthenticationAudit('rejected', 422, (int) $admin->getKey());
+        Http::assertSentCount(1);
+    }
 
     public function test_local_admin_sensitive_action_rejects_incorrect_totp_code(): void
     {
@@ -899,6 +1006,9 @@ class LocalSanctumAccountLifecycleTest extends TestCase
         ])->assertForbidden()->assertExactJson([
             'message' => 'Administrator re-authentication failed.',
         ]);
+
+        $this->assertAdminReauthenticationAudit('rejected', 403, (int) $admin->getKey());
+        Http::assertSentCount(1);
     }
 
     public function test_local_admin_totp_code_cannot_be_replayed(): void

@@ -21,6 +21,9 @@ assert "if (dateRangeError || idFilterError)" in AUDIT_PAGE
 assert 'setError(dateRangeError || idFilterError || "Invalid audit filter.")' in AUDIT_PAGE
 assert "Boolean(dateRangeError || idFilterError)" in AUDIT_PAGE
 assert "getAdminInvestigationEventsPage(" in AUDIT_PAGE
+assert 'new URLSearchParams(window.location.search).get("auditQuery")' in AUDIT_PAGE
+assert 'url.searchParams.delete("auditQuery")' in AUDIT_PAGE
+assert 'window.history.replaceState(window.history.state, "", url.toString())' in AUDIT_PAGE
 
 # Keyboard focus and reduced-motion preferences must be explicitly respected.
 assert ":focus-visible" in ADMIN_CSS
@@ -40,7 +43,10 @@ assert ".audit-page__date-presets button[aria-pressed=\"true\"]" in ADMIN_CSS
 assert ".audit-page__date-presets button:focus-visible" in ADMIN_CSS
 
 # Results and metadata are invalidated immediately, before the debounced request.
-query_effect = AUDIT_PAGE.split("useEffect(() => {", 2)[1].split("}, [page, query, category, source, from, to, actorId, targetId, incidentId, actorFilterId, targetFilterId, incidentFilterId, idFilterError, refreshVersion, dateRangeError]);", 1)[0]
+query_effect_marker = AUDIT_PAGE.index("// Invalidate the prior result as soon as filters/page change")
+query_effect_start = AUDIT_PAGE.rfind("useEffect(() => {", 0, query_effect_marker)
+query_effect_end = AUDIT_PAGE.index("}, [page, query, category, source, from, to, actorId, targetId, incidentId, actorFilterId, targetFilterId, incidentFilterId, idFilterError, refreshVersion, dateRangeError]);", query_effect_start)
+query_effect = AUDIT_PAGE[query_effect_start:query_effect_end]
 assert query_effect.index("setEvents([]);") < query_effect.index("window.setTimeout")
 assert query_effect.index("setTotal(0);") < query_effect.index("window.setTimeout")
 assert query_effect.index("setLoading(true);") < query_effect.index("window.setTimeout")
@@ -81,7 +87,10 @@ assert "text-align:left;" in ADMIN_CSS
 
 
 # Clipboard success/error feedback is scoped to the active audit query.
-query_effect = AUDIT_PAGE.split("useEffect(() => {", 2)[1].split("}, [page, query, category, source, from, to, actorId, targetId, incidentId, actorFilterId, targetFilterId, incidentFilterId, idFilterError, refreshVersion, dateRangeError]);", 1)[0]
+query_effect_marker = AUDIT_PAGE.index("// Invalidate the prior result as soon as filters/page change")
+query_effect_start = AUDIT_PAGE.rfind("useEffect(() => {", 0, query_effect_marker)
+query_effect_end = AUDIT_PAGE.index("}, [page, query, category, source, from, to, actorId, targetId, incidentId, actorFilterId, targetFilterId, incidentFilterId, idFilterError, refreshVersion, dateRangeError]);", query_effect_start)
+query_effect = AUDIT_PAGE[query_effect_start:query_effect_end]
 assert query_effect.index("setCopiedEventId(null);") < query_effect.index("if (dateRangeError || idFilterError)")
 assert query_effect.index("setCopyError(null);") < query_effect.index("if (dateRangeError || idFilterError)")
 
@@ -94,6 +103,23 @@ copy_handler = AUDIT_PAGE.split("async function copyEventId(eventId: string)", 1
 assert "if (visibleEventIds.current.has(eventId)) setCopiedEventId(eventId);" in copy_handler
 assert "if (!visibleEventIds.current.has(eventId)) return;" in copy_handler
 
+
+# Correlation and provider request references are searchable from the expanded
+# event details. The server-side query searches the JSON details payload, so
+# this action finds records sharing the exact reference without inventing links.
+for marker in (
+    'function getTechnicalReference(event: AdminInvestigationEvent, key: string): string | null',
+    'getTechnicalReference(event, "correlation_id")',
+    'getTechnicalReference(event, "auth_session_id")',
+    'aria-label="Find events from this Auth session"',
+    'findRelatedEvents(getTechnicalReference(event, "auth_session_id") || "")',
+    'getTechnicalReference(event, "provider_request_id")',
+    'aria-label="Find events with this correlation ID"',
+    'aria-label="Find events with this provider request ID"',
+    'findRelatedEvents(getTechnicalReference(event, "correlation_id") || "")',
+    'findRelatedEvents(getTechnicalReference(event, "provider_request_id") || "")',
+):
+    assert marker in AUDIT_PAGE, f"Missing searchable investigation reference behavior: {marker}"
 
 # The seventh, metadata-only app-action source must be described accurately in
 # the UI and operator guide without implying comprehensive activity tracking.
@@ -138,3 +164,46 @@ for marker in (
     "idFilterError",
 ):
     assert marker in AUDIT_PAGE, f"Missing server-backed audit identifier filter contract: {marker}"
+
+# Quick investigation views reuse the existing protected feed and constrain
+# the query to the Laravel API-operation source. They do not create an error
+# table or imply coverage of direct Android/browser Supabase calls.
+for marker in (
+    'className="audit-page__presets"',
+    'aria-label="Investigation views"',
+    'aria-pressed={category === "operations" && source === "api_operation_logs" && query === "failure"}',
+    'setCategory("operations"); setSource("api_operation_logs"); setQuery("failure")',
+    'setCategory("operations"); setSource("api_operation_logs"); setQuery("rejected")',
+    'API failure, rejection, and role-denial views cover Laravel-mediated operations only; role denials are recorded at the server-side route-role gate.',
+    'This is not complete Supabase/PostgREST denial coverage.',
+    'Direct Android/browser Supabase and Storage calls remain outside Laravel API telemetry.',
+    'setCategory("operations"); setSource("api_operation_logs"); setQuery("authorization.role_denied")',
+    'setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("")',
+    'setCategory("operations"); setSource("fcm_delivery_attempts"); setQuery("delivery_failed")',
+):
+    assert marker in AUDIT_PAGE, f"Missing bounded API issue quick-view behavior: {marker}"
+for marker in (
+    ".audit-page__presets",
+    'button[aria-pressed="true"]',
+    ".audit-page__preset-note",
+):
+    assert marker in ADMIN_CSS, f"Missing accessible API issue quick-view styling: {marker}"
+
+
+
+# Defense-in-depth rendering must suppress credential, message, attachment,
+# and precise-location keys even if an upstream event detail is misconfigured.
+assert "SENSITIVE_AUDIT_DETAIL_KEY" in AUDIT_PAGE
+for sensitive_key in ("access_token", "refresh_token", "authorization", "cookie", "otp", "device_token", "message_body", "attachment_bytes", "raw_payload", "latitude", "longitude"):
+    assert sensitive_key in AUDIT_PAGE, f"Audit detail renderer must redact {sensitive_key}"
+assert "safeEntries = entries.filter(([key]) => !isSensitiveAuditDetailKey(key))" in AUDIT_PAGE
+assert "sensitive field" in AUDIT_PAGE
+
+
+# Key normalization must also catch camelCase/PascalCase and punctuation
+# variants emitted by JSON serializers.
+assert "function isSensitiveAuditDetailKey(key: string)" in AUDIT_PAGE
+assert '.replace(/([a-z0-9])([A-Z])/g, "$1_$2")' in AUDIT_PAGE
+assert "entries.filter(([key]) => !isSensitiveAuditDetailKey(key))" in AUDIT_PAGE
+assert '.replace(/[^a-zA-Z0-9]+/g, "_")' in AUDIT_PAGE
+assert ".toLowerCase()" in AUDIT_PAGE

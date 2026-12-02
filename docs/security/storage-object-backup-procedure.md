@@ -1,6 +1,26 @@
 # Storage object backup manifest procedure
 
-This procedure applies to the private `incident-chat-attachments` bucket. It does not change Supabase or copy data to a remote destination.
+This procedure applies to the private `incident-chat-attachments` bucket. It documents offline object-manifest verification and a disabled-by-default scheduled off-site backup runner; no backup is considered active until its required credentials, destination, encryption-key recovery, and schedule are independently configured and verified.
+
+## 0. Scheduled off-site backup implementation
+
+The repository now includes `.github/workflows/supabase-storage-backup.yml` and `tools/backup_supabase_storage.sh`. The workflow runs daily at 02:30 Philippines time and can also be dispatched manually, but it is deliberately disabled unless the repository variable `STORAGE_BACKUP_ENABLED` is exactly `true`.
+
+Before enabling it, configure all of the following in the repository's protected Actions settings:
+
+- Secrets: `SUPABASE_ACCESS_TOKEN` (the Supabase CLI personal access token), `BACKUP_AGE_RECIPIENT` (the offline recovery public recipient), `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`.
+- **Important credential boundary:** a Supabase CLI personal access token is not a bucket-scoped credential and may grant broad access to the account's projects. Do not describe it as least-privilege. Use a dedicated, tightly controlled service identity/account with access only to the TACResQ project where the provider supports that boundary; otherwise do not enable this workflow until a project-scoped read-only Storage export mechanism replaces the PAT. Protect the token as a high-impact secret and rotate it through the provider's supported process.
+- Variables: `S3_ENDPOINT_URL` (HTTPS endpoint), `S3_BUCKET` (off-site destination bucket), `S3_REGION`, and optionally `S3_STORAGE_PREFIX` (defaults to `tacresq/storage`).
+- Set `STORAGE_BACKUP_ENABLED=true` only after verifying destination ownership, encryption-key recovery, least-privilege bucket permissions, retention, and alert ownership.
+
+The runner pins Supabase CLI 3.3.0 and explicitly targets project `kttguamhznoflzagfutr` and bucket `incident-chat-attachments`. It downloads the private bucket with the CLI's experimental recursive copy command, creates and re-verifies the object manifest, encrypts the archive with age before transfer, uploads to the off-site S3-compatible destination, verifies remote size and metadata, then downloads the encrypted object and compares SHA-256. CLI output is kept in a private temporary log and is not printed on failure.
+The configured object-key prefix is normalized and validated before any Storage download: it is bounded, restricted to a conservative character set, and rejects empty, `.` or `..` path segments. The workflow run ID and attempt are also validated before they are incorporated into the remote key.
+
+The workflow does not create credentials or destination buckets, configure lifecycle retention, test private-key recovery, or prove a restore. Its successful run is evidence of a verified encrypted off-site copy of the bucket bytes only. Keep the workflow disabled until all required repository secrets and variables have been independently provisioned and reviewed.
+
+### Runner regression coverage
+
+The required TACResQ CI source-check job also runs `tools/test_backup_supabase_storage_runner.py`. It launches the real shell runner with isolated fake `supabase`, `age`, and `aws` executables and a temporary local object-store directory. The harness exercises a successful upload/metadata/size/hash round trip, a Supabase download failure with secret-bearing diagnostic output, remote-download tampering, and an unexpected CLI version. It verifies temporary workspace cleanup and that secret-bearing diagnostics are not echoed. The fake `age` executable copies bytes and is **not cryptography**; this harness proves orchestration and failure handling only. It does not prove provider credentials, real age encryption, S3 compatibility, remote permissions, retention, alerting, or a production restore.
 
 ## 1. Download a point-in-time object copy
 
@@ -38,7 +58,26 @@ Before off-site transfer, encrypt both the object archive and manifest with an a
 
 ## 4. Restore drill
 
-Restore into an isolated test bucket/project, never over production. Verify the manifest after download, restore the objects with the documented recursive `supabase storage cp` operation, and compare object counts, sizes, and checksums. Confirm bucket privacy, MIME restrictions, object access policies, and representative attachment retrieval through the application before marking the drill successful.
+Restore into an isolated test bucket/project, never over production. First decrypt the downloaded archive using the offline age identity file; never place the private key in GitHub, shell history, or workflow logs:
+
+```sh
+age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$DECRYPTED_ARCHIVE" "$ENCRYPTED_ARCHIVE"
+python3 tools/verify_storage_backup_archive.py \
+  --archive "$DECRYPTED_ARCHIVE" \
+  --destination "$RECOVERY_DIRECTORY" \
+  --bucket incident-chat-attachments
+```
+
+The verifier rejects path traversal, duplicate entries, symlinks, hardlinks, special files, unexpected archive members, and manifest/object hash mismatches. It unpacks only regular object files under a private recovery directory and verifies the embedded manifest before reporting success.
+
+After confirming the isolated recovery bucket exists with the intended private visibility and restrictions, restore the verified local objects with the pinned CLI and the explicit recovery project reference:
+
+```sh
+supabase storage cp "$RECOVERY_DIRECTORY/objects" ss:///incident-chat-attachments \
+  --recursive --experimental --remote="$RECOVERY_PROJECT_REF"
+```
+
+Then independently enumerate or re-download the restored objects and verify their manifest. Confirm bucket privacy, MIME restrictions, object access policies, and representative attachment retrieval through the application before marking the drill successful. Do not use the production project reference as the recovery target.
 
 ## Current TACResQ baseline
 
@@ -46,7 +85,7 @@ The read-only inventory recorded one private bucket, `incident-chat-attachments`
 
 ## Limitations
 
-- This procedure is operator-run; it is not a scheduled backup service.
+- The repository contains a scheduled backup workflow, but it remains disabled by default until its protected repository configuration and credential boundary are approved. The restore procedure remains operator-run.
 - It does not back up database rows, Auth users, project configuration, or Storage policies.
 - A successful copy/manifest check is not a restore drill.
 - Do not store object bytes, signed URLs, access tokens, service-role keys, or database passwords in Git.

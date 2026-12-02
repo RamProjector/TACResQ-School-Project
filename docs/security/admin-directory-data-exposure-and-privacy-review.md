@@ -2,7 +2,7 @@
 
 **Review date:** 2026-11-22  
 **Scope:** Admin user directory and analytics response in the current Admin Console branch  
-**Status:** Documentation-only review; no schema or production changes
+**Status:** Source-level mitigation staged in PR #370; migration is not deployed
 
 ## Executive finding
 
@@ -22,7 +22,7 @@ The current directory RPC returns, per profile:
 - Field-unit duty status, where applicable
 - Profile creation timestamp
 
-The UI displays the full name, email, optional phone number, profile ID, role, duty status, and creation date. Search accepts name, email, phone, and profile ID. The role-change dialog repeats the target's email address.
+The UI displays full name, a masked email hint, profile ID, role, duty status, account status, and creation date. Search accepts name, email, and profile ID; email matching occurs inside the protected database function and does not return the raw address. Phone is no longer returned or searchable through this Admin directory RPC.
 
 The directory is global across profiles; the role filter narrows it by role but does not scope it to a region, incident, or organization. Page size in the current UI is 25, while the RPC permits a maximum of 100.
 
@@ -32,13 +32,13 @@ The directory is global across profiles; the role filter narrows it by role but 
 |---|---|---|
 | Profile ID | Stable target identifier; role-change action | Keep available to administrators; useful for unambiguous selection and investigation |
 | Name | Human-readable directory identity and confirmation | Keep |
-| Email | Search and role-change confirmation | Retain only if account-support policy requires it; otherwise mask in the list and avoid repeating it in confirmation |
+| Email | Account identification/search | Mask in every Admin directory response and confirmation; retain matching only inside the protected database function unless a separate support workflow is approved |
 | Phone | Search and visible directory contact detail | Remove from the default directory response/UI unless a documented support or emergency workflow requires administrator access |
 | Role | Filter, display, role-change decision | Keep |
 | Duty status | Distinguishes responder/driver operational availability | Keep only for field-unit roles; never treat it as account-enabled/suspended status |
 | Created timestamp | Account-age/context display | Keep only if administrators use it for a defined governance task; otherwise move to an optional detail view |
 
-The role-change operation itself uses the target profile ID, requested role, and required reason. The current confirmation copy uses name and email, but that UI choice does not prove that the backend operation requires email or phone.
+The role-change and lifecycle operations use the target profile ID and required reason. Email is not required by either database operation; the UI receives only a masked hint.
 
 ## Analytics data boundary
 
@@ -55,7 +55,7 @@ When broader event coverage is added, record the actor, action, target reference
 ## Recommended sequence
 
 1. **Define an Admin data-access purpose matrix.** For each field and action, document the administrator task that requires it, the minimum role that needs it, and whether access should be default, masked, or explicit.
-2. **Reduce default contact exposure.** Unless a documented support workflow requires otherwise, remove phone from the directory RPC and UI. Prefer masked email or a controlled reveal only if account identification genuinely requires it.
+2. **Reduce default contact exposure.** Implemented in staged source: phone is removed from the directory RPC and search; email is masked in the SQL response while server-side search remains available. No raw contact-detail reveal is provided.
 3. **Keep search aligned with visible/authorized data.** If phone is removed from the response, remove phone search too; do not retain a hidden contact-discovery capability without a defined purpose.
 4. **Separate directory from sensitive account support.** If future support needs require contact details, use a narrowly scoped detail action with an explicit reason and an access event rather than exposing all contact fields in every list row.
 5. **Preserve aggregate analytics.** Continue excluding identity, narrative, chat, and precise location fields.
@@ -79,4 +79,4 @@ Do not remove all email or phone fields from the database, profile model, or non
 - `supabase/migrations/20261122050856_admin_analytics_summary.sql`: aggregate-only analytics response.
 - `supabase/migrations/20261112215653_admin_role_audit_foundation.sql`: role-change audit schema and event scope.
 
-This review is based on repository source at the time of writing. It does not establish the state of a live Supabase project, production data, deployed migrations, or operational policy.
+Implementation note: the migration and source-contract assertion are in PR #370 only. The deployed Supabase project still requires an approved migration deployment before this mitigation is live. This review does not establish the state of production data or operational support policy.

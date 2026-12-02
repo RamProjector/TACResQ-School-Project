@@ -4,11 +4,52 @@ import { AlertCircle, CheckCircle2, Clock3, Eye, EyeOff, LogOut, RefreshCw, Shie
 import { getSupabase } from "@/lib/supabase";
 
 type SecurityFactor = { id: string; name: string; status: string };
+type TotpFactorRecord = { id: string; friendly_name?: string; status: "verified" | "unverified" };
+
+function parseTotpFactorInventory(value: unknown): TotpFactorRecord[] {
+  if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
+  const seenIds = new Set<string>();
+  const factors: TotpFactorRecord[] = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "object" || candidate === null || !("factor_type" in candidate) ||
+      typeof candidate.factor_type !== "string" || candidate.factor_type.length === 0 ||
+      !("id" in candidate) || typeof candidate.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.id) ||
+      seenIds.has(candidate.id.toLowerCase()) ||
+      !("status" in candidate) || (candidate.status !== "verified" && candidate.status !== "unverified") ||
+      ("friendly_name" in candidate && candidate.friendly_name !== null && typeof candidate.friendly_name !== "string")) {
+      throw new Error("The authenticator inventory contains an invalid or duplicate factor record.");
+    }
+    seenIds.add(candidate.id.toLowerCase());
+    if (candidate.factor_type !== "totp") continue;
+    factors.push({
+      id: candidate.id,
+      friendly_name: typeof candidate.friendly_name === "string" ? candidate.friendly_name : undefined,
+      status: candidate.status,
+    });
+  }
+  return factors;
+}
+
 type SecuritySnapshot = {
   currentLevel: string | null;
   usedTotp: boolean;
   factors: SecurityFactor[];
 };
+function parseTotpEnrollment(value: unknown): Enrollment {
+  if (typeof value !== "object" || value === null || !("id" in value) ||
+    typeof value.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id) ||
+    !("totp" in value) || typeof value.totp !== "object" || value.totp === null ||
+    !("qr_code" in value.totp) || typeof value.totp.qr_code !== "string" ||
+    !/^data:image\/(?:svg\+xml|png);/i.test(value.totp.qr_code) || value.totp.qr_code.length > 16384 ||
+    !("secret" in value.totp) || typeof value.totp.secret !== "string" ||
+    value.totp.secret.length < 8 || value.totp.secret.length > 512) {
+    throw new Error("The backup authenticator enrollment response was invalid.");
+  }
+  return { factorId: value.id, qrCode: value.totp.qr_code, secret: value.totp.secret };
+}
+
 type Enrollment = { factorId: string; qrCode: string; secret: string };
 
 function hasTotpMethod(data: { currentLevel: string | null; currentAuthenticationMethods?: unknown[] | null }) {
@@ -26,6 +67,29 @@ function formatLevel(level: string | null) {
   return "Unavailable";
 }
 
+function safeAuthErrorMessage(error: unknown, fallback: string) {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  const knownMessages = new Set([
+    "Verify your authenticator again before adding a backup device.",
+    "The maximum number of authenticator factors is already registered.",
+    "The backup authenticator was not confirmed for this session. Please try again.",
+    "Verify your authenticator again before revoking all sessions.",
+    "Verify your authenticator again before removing a factor.",
+    "This authenticator is no longer registered. Refresh the security status.",
+    "Keep at least one verified authenticator registered for administrator access.",
+  ]);
+  if (error instanceof Error && knownMessages.has(error.message)) return error.message;
+  if (["mfa_verification_failed", "invalid_otp", "mfa_verification_rejected"].includes(code)) {
+    return "The authenticator code could not be verified. Check the current six-digit code and try again.";
+  }
+  if (code === "insufficient_aal") return "Verify your authenticator again before continuing.";
+  if (code === "too_many_enrolled_mfa_factors") return "The maximum number of authenticator factors is already registered.";
+  if (code === "mfa_factor_name_conflict") return "An authenticator with this name already exists. Refresh the factor list and try again.";
+  return fallback;
+}
+
 export default function AdminSecurityStatus() {
   const [snapshot, setSnapshot] = useState<SecuritySnapshot | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
@@ -39,8 +103,13 @@ export default function AdminSecurityStatus() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmGlobalSignOut, setConfirmGlobalSignOut] = useState(false);
   const [confirmRemoveFactorId, setConfirmRemoveFactorId] = useState<string | null>(null);
+  const [removalCode, setRemovalCode] = useState("");
   const refreshVersion = useRef(0);
   const pendingEnrollmentId = useRef<string | null>(null);
+  const mountedRef = useRef(false);
+  // React state updates are asynchronous; lock privileged Auth mutations before
+  // a second click can start a duplicate enrollment, verification, or revocation.
+  const actionInFlightRef = useRef(false);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshVersion.current;
@@ -49,6 +118,7 @@ export default function AdminSecurityStatus() {
     setActionError(null);
     setNotice(null);
     setConfirmRemoveFactorId(null);
+    setRemovalCode("");
     setConfirmGlobalSignOut(false);
     // Do not present the previous session/factor inventory as current while
     // a new Supabase Auth read is in flight.
@@ -64,10 +134,11 @@ export default function AdminSecurityStatus() {
       if (factorsResult.error) throw factorsResult.error;
       const usedTotp = hasTotpMethod(aalResult.data);
       if (requestId !== refreshVersion.current) return;
+      const totpFactors = parseTotpFactorInventory(factorsResult.data?.all);
       setSnapshot({
         currentLevel: aalResult.data.currentLevel ?? null,
         usedTotp,
-        factors: factorsResult.data.all.filter((factor) => factor.factor_type === "totp").map((factor) => ({
+        factors: totpFactors.map((factor) => ({
           id: factor.id,
           name: factor.friendly_name || "Authenticator app",
           status: factor.status,
@@ -76,7 +147,7 @@ export default function AdminSecurityStatus() {
       setLastCheckedAt(new Date().toISOString());
     } catch (cause) {
       if (requestId !== refreshVersion.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not retrieve the current MFA status.");
+      setError(safeAuthErrorMessage(cause, "Could not retrieve the current MFA status. Check your access and connection, then retry."));
       setSnapshot(null);
       setLastCheckedAt(null);
     } finally {
@@ -85,8 +156,10 @@ export default function AdminSecurityStatus() {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     void refresh();
     return () => {
+      mountedRef.current = false;
       // Ignore a response from an earlier request after unmount or effect cleanup.
       refreshVersion.current += 1;
     };
@@ -114,7 +187,8 @@ export default function AdminSecurityStatus() {
   const canManageFactors = snapshot?.currentLevel === "aal2" && snapshot.usedTotp === true;
 
   async function addBackupAuthenticator() {
-    if (busy || enrollment || !snapshot || snapshot.factors.length >= 10) return;
+    if (busy || actionInFlightRef.current || enrollment || !snapshot || snapshot.factors.length >= 10) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     setNotice(null);
@@ -132,8 +206,10 @@ export default function AdminSecurityStatus() {
       // enrolled a device since this page was loaded.
       const { data: latestFactors, error: factorsError } = await auth.mfa.listFactors();
       if (factorsError) throw factorsError;
-      const currentTotpFactors = latestFactors.all.filter((factor) => factor.factor_type === "totp");
-      if (currentTotpFactors.length >= 10) {
+      const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);
+      // Supabase's account factor cap applies to the complete inventory, not
+      // only TOTP factors. Count WebAuthn and other factor types as well.
+      if (!Array.isArray(latestFactors?.all) || latestFactors.all.length >= 10) {
         await refresh();
         throw new Error("The maximum number of authenticator factors is already registered.");
       }
@@ -145,20 +221,35 @@ export default function AdminSecurityStatus() {
         friendlyName: `TACResQ Backup ${suffix}`,
       });
       if (enrollError) throw enrollError;
-      pendingEnrollmentId.current = data.id;
-      setEnrollment({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+      const validatedEnrollment = parseTotpEnrollment(data);
+      pendingEnrollmentId.current = validatedEnrollment.factorId;
+      // The enrollment request may resolve after navigation has already run
+      // teardown. In that case, immediately cancel the newly-created pending
+      // factor instead of leaving an abandoned enrollment in the account.
+      if (!mountedRef.current) {
+        try {
+          const { error: cleanupError } = await auth.mfa.unenroll({ factorId: validatedEnrollment.factorId });
+          if (!cleanupError) pendingEnrollmentId.current = null;
+        } catch {
+          // Best-effort cleanup; a later factor inventory remains authoritative.
+        }
+        return;
+      }
+      setEnrollment(validatedEnrollment);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "A backup authenticator could not be started.");
+      setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function verifyBackupAuthenticator(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!enrollment || !/^\d{6}$/.test(verificationCode) || busy) return;
+    if (!enrollment || !/^\d{6}$/.test(verificationCode) || busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     try {
@@ -168,27 +259,32 @@ export default function AdminSecurityStatus() {
         code: verificationCode,
       });
       if (verifyError) throw verifyError;
+      // challengeAndVerify has now verified this factor. Clear the pending
+      // enrollment marker immediately so unmount cleanup cannot unenroll a
+      // verified backup factor if the follow-up assurance read fails.
+      pendingEnrollmentId.current = null;
+      setEnrollment(null);
+      setVerificationCode("");
+      setShowEnrollmentSecret(false);
       const { data, error: aalError } = await auth.mfa.getAuthenticatorAssuranceLevel();
       if (aalError) throw aalError;
       const usedTotp = data.currentLevel === "aal2" && hasTotpMethod(data);
       if (data.currentLevel !== "aal2" || !usedTotp) {
         throw new Error("The backup authenticator was not confirmed for this session. Please try again.");
       }
-      pendingEnrollmentId.current = null;
-      setEnrollment(null);
-      setVerificationCode("");
-      setShowEnrollmentSecret(false);
       await refresh();
       setNotice("Backup authenticator verified and added.");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "The authenticator code could not be verified.");
+      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function signOutAllDevices() {
-    if (busy) return;
+    if (busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     setNotice(null);
@@ -209,18 +305,25 @@ export default function AdminSecurityStatus() {
       if (signOutError) throw signOutError;
       // A successful global sign-out clears this browser session as well.
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "All-device sign-out could not be completed.");
+      setActionError(safeAuthErrorMessage(cause, "All-device sign-out could not be completed. Refresh the session status and retry."));
       setBusy(false);
+    } finally {
+      actionInFlightRef.current = false;
     }
   }
 
   async function removeAuthenticatorFactor(factor: SecurityFactor) {
-    if (busy) return;
+    if (busy || actionInFlightRef.current) return;
+    if (!/^\d{6}$/.test(removalCode.trim())) {
+      setActionError("Enter the current six-digit Google Authenticator code to remove this factor.");
+      return;
+    }
     if (factor.status === "verified" && verifiedFactors.length <= 1) {
       setActionError("Keep at least one verified authenticator registered for administrator access.");
       setConfirmRemoveFactorId(null);
       return;
     }
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     setNotice(null);
@@ -240,18 +343,41 @@ export default function AdminSecurityStatus() {
       // snapshot may be stale if another browser removed a backup factor.
       const { data: latestFactors, error: factorsError } = await auth.mfa.listFactors();
       if (factorsError) throw factorsError;
-      const currentTotpFactors = latestFactors.all.filter((item) => item.factor_type === "totp");
+      const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);
       const currentTarget = currentTotpFactors.find((item) => item.id === factor.id);
       if (!currentTarget) {
         setConfirmRemoveFactorId(null);
         throw new Error("This authenticator is no longer registered. Refresh the security status.");
       }
-      const currentVerifiedCount = currentTotpFactors.filter((item) => item.status === "verified").length;
-      if (currentTarget.status === "verified" && currentVerifiedCount <= 1) {
+      const currentVerifiedFactors = currentTotpFactors.filter((item) => item.status === "verified");
+      if (currentTarget.status === "verified" && currentVerifiedFactors.length <= 1) {
         setConfirmRemoveFactorId(null);
         throw new Error("Keep at least one verified authenticator registered for administrator access.");
       }
-      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: currentTarget.id });
+      const challengeFactor = currentVerifiedFactors.find((item) => item.id !== currentTarget.id) ?? currentVerifiedFactors[0];
+      if (!challengeFactor) throw new Error("A verified Google Authenticator factor is required to authorize factor removal.");
+      const { error: challengeError } = await auth.mfa.challengeAndVerify({
+        factorId: challengeFactor.id,
+        code: removalCode.trim(),
+      });
+      if (challengeError) throw challengeError;
+      // Re-read after the fresh challenge: another browser may have changed
+      // either factor while the user was completing the code challenge.
+      const { data: confirmedFactors, error: confirmedFactorsError } = await auth.mfa.listFactors();
+      if (confirmedFactorsError) throw confirmedFactorsError;
+      const confirmedTotpFactors = parseTotpFactorInventory(confirmedFactors?.all);
+      const confirmedTarget = confirmedTotpFactors.find((item) => item.id === currentTarget.id);
+      const confirmedChallengeFactor = confirmedTotpFactors.find((item) => item.id === challengeFactor.id && item.status === "verified");
+      if (!confirmedTarget || !confirmedChallengeFactor) {
+        setConfirmRemoveFactorId(null);
+        throw new Error("The authenticator list changed during verification. Refresh the security status before retrying.");
+      }
+      const confirmedVerifiedCount = confirmedTotpFactors.filter((item) => item.status === "verified").length;
+      if (confirmedTarget.status === "verified" && confirmedVerifiedCount <= 1) {
+        setConfirmRemoveFactorId(null);
+        throw new Error("Keep at least one verified authenticator registered for administrator access.");
+      }
+      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
       if (pendingEnrollmentId.current === factor.id) pendingEnrollmentId.current = null;
       if (enrollment?.factorId === factor.id) {
@@ -259,17 +385,21 @@ export default function AdminSecurityStatus() {
         setVerificationCode("");
       }
       setConfirmRemoveFactorId(null);
+      setRemovalCode("");
       await refresh();
       setNotice(factor.name + " was removed.");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "The authenticator factor could not be removed.");
+      setRemovalCode("");
+      setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed. Refresh the factor list and retry."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function cancelBackupEnrollment() {
-    if (!enrollment || busy) return;
+    if (!enrollment || busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
     try {
@@ -282,8 +412,9 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice("Unverified backup enrollment cancelled.");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "The pending enrollment could not be cancelled.");
+      setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled. Refresh the factor list and retry."));
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
@@ -339,11 +470,15 @@ export default function AdminSecurityStatus() {
                     <span><strong>{factor.name}</strong><small>{factor.status === "verified" ? "Verified" : "Pending verification"}</small></span>
                     {confirmRemoveFactorId === factor.id ? (
                       <span className="admin-security-status__actions" role="group" aria-label={`Confirm removal of ${factor.name}`} aria-live="polite" aria-atomic="true">
-                        <button className="admin-refresh" type="button" onClick={() => setConfirmRemoveFactorId(null)} disabled={busy}>Keep</button>
-                        <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void removeAuthenticatorFactor(factor); }} disabled={busy || !canManageFactors || (factor.status === "verified" && verifiedFactors.length <= 1)}>{busy ? "Removing…" : "Confirm remove"}</button>
+                        <label className="admin-security-status__remove-code" htmlFor={`admin-remove-totp-${factor.id}`}>
+                          <span>Current Google Authenticator code</span>
+                          <input id={`admin-remove-totp-${factor.id}`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removalCode} onChange={(event) => setRemovalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
+                        </label>
+                        <button className="admin-refresh" type="button" onClick={() => { setConfirmRemoveFactorId(null); setRemovalCode(""); }} disabled={busy}>Keep</button>
+                        <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void removeAuthenticatorFactor(factor); }} disabled={busy || !canManageFactors || removalCode.length !== 6 || (factor.status === "verified" && verifiedFactors.length <= 1)}>{busy ? "Removing…" : "Confirm remove"}</button>
                       </span>
                     ) : (
-                      <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { setActionError(null); setConfirmRemoveFactorId(factor.id); }} disabled={busy || !canManageFactors || (factor.status === "verified" && verifiedFactors.length <= 1)} title={!canManageFactors ? "Verify an authenticator in this session before managing factors" : factor.status === "verified" && verifiedFactors.length <= 1 ? "Add and verify a backup authenticator before removing this factor" : "Remove this authenticator"}>{factor.status === "verified" && verifiedFactors.length <= 1 ? "Primary factor locked" : "Remove"}</button>
+                      <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { setActionError(null); setRemovalCode(""); setConfirmRemoveFactorId(factor.id); }} disabled={busy || !canManageFactors || (factor.status === "verified" && verifiedFactors.length <= 1)} title={!canManageFactors ? "Verify an authenticator in this session before managing factors" : factor.status === "verified" && verifiedFactors.length <= 1 ? "Add and verify a backup authenticator before removing this factor" : "Remove this authenticator"}>{factor.status === "verified" && verifiedFactors.length <= 1 ? "Primary factor locked" : "Remove"}</button>
                     )}
                   </li>
                 ))}
@@ -418,7 +553,7 @@ export default function AdminSecurityStatus() {
               <div className="admin-security-status__coverage-group">
                 <h4><ShieldCheck size={15} /> Implemented in branch · deployment unverified</h4>
                 <ul>
-                  <li><strong>TOTP + AAL2 gate</strong><span>Admin RPCs require an authenticated user, a TOTP method in the session claims, AAL2, and an Admin profile role.</span></li>
+                  <li><strong>TOTP + AAL2 gate</strong><span>Admin RPCs require an active Admin profile, a TOTP method in the session claims, AAL2, and a current matching Auth session record.</span></li>
                   <li><strong>Protected Admin operations</strong><span>User listing, role changes, audit retrieval, and analytics summary are wrapped by the MFA gate.</span></li>
                   <li><strong>Audit-table read protection</strong><span>Direct reads of Admin audit records also require TOTP-verified AAL2 claims.</span></li>
                   <li><strong>Role-change accountability</strong><span>Role changes require a reason and are recorded through the protected Admin operation.</span></li>
@@ -428,16 +563,16 @@ export default function AdminSecurityStatus() {
               <div className="admin-security-status__coverage-group admin-security-status__coverage-group--gaps">
                 <h4><ShieldX size={15} /> Not verified by this Admin console</h4>
                 <ul>
-                  <li><strong>Account suspension</strong><span>The database transition function is staged but EXECUTE remains revoked from client roles. Remaining same-JWT authorization coverage, migration/deployment verification, session-revocation behavior, and the Admin workflow are not complete. No suspend/reactivate action is exposed here.</span></li>
-                  <li><strong>Denied-action audit trail</strong><span>Rejected privileged requests are not yet recorded in a trusted, durable Admin event stream.</span></li>
-                  <li><strong>Device-security telemetry</strong><span>No trusted server-side writer currently feeds device-security events into this control center.</span></li>
+                  <li><strong>Account suspension</strong><span>The User management page implements reason-required suspend/reactivate actions for ordinary non-Admin accounts. The connected Supabase migration ledger includes 20261125020926, and read-only catalog inspection confirms the deployed transition RPC grants EXECUTE to authenticated while denying anon and PUBLIC; it is SECURITY DEFINER with search_path pinned to pg_catalog. The function independently enforces active Admin + AAL2/TOTP, expected-status compare-and-set, self/Admin-target exclusion, active-assignment protection, and atomic lifecycle audit. This verifies the transition-RPC boundary only—not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path. Already-issued access JWTs are not globally revoked by this action.</span></li>
+                  <li><strong>Denied-action audit trail</strong><span>Trusted Laravel-mediated role-gate denials are now written as rejected API-operation events with the authenticated local account ID and can be reviewed through Activity Log → Role denials. Admin re-authentication failures and suspended-account requests also have Laravel-side rejection events. This remains best-effort and covers only the Laravel API path; direct Supabase/PostgREST permission denials, unauthenticated requests, and all privileged RPC denials are not yet captured in this feed. Audit-sink delivery is not live-verified.</span></li>
+                  <li><strong>Device-security telemetry</strong><span>The branch includes a trusted database writer for device-verifier and Play Integrity outcomes, plus owner/Admin revocation events, using minimized event records. Hosted deployment, physical-device execution, and complete event coverage across every client path remain unverified. Empty results are not evidence that devices are safe.</span></li>
                   <li><strong>Backup and restore status</strong><span>Live backup-job and restore-drill evidence is not connected to this page.</span></li>
-                  <li><strong>Push-delivery monitoring</strong><span>FCM delivery attempts and outcomes are not verified by this console.</span></li>
+                  <li><strong>Push-delivery monitoring</strong><span>The protected Activity Log now includes the server-side FCM delivery-attempt ledger with recipient, attempt count, status, retry time, and sanitized error code. Render worker scheduling and physical-device receipt/display remain unverified; provider acceptance is not proof of delivery to a handset.</span></li>
                 </ul>
               </div>
             </div>
           </section>
-          <p className="admin-security-status__footnote">Authenticator setup keys and QR codes are shown only while registering a factor. A verified factor can be removed only when another verified factor remains, and removal requires fresh TOTP verification. Cancel only removes the unverified factor created by the active setup flow. Global sign-out revokes refreshable sessions; existing access tokens remain valid until expiry.</p>
+          <p className="admin-security-status__footnote">Authenticator setup keys and QR codes are shown only while registering a factor. A verified factor can be removed only when another verified factor remains, and removal requires fresh TOTP verification. Cancel only removes the unverified factor created by the active setup flow. Global sign-out revokes refreshable sessions; ordinary JWT-verified endpoints may continue accepting already-issued access tokens until expiry. Protected Admin RPCs and selected sensitive RLS reads additionally require the matching Auth session record to remain present.</p>
         </>
       ) : null}
     </section>

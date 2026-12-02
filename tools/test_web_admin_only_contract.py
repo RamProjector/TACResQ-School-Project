@@ -2,6 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 home = (ROOT / "backend/web/src/pages/Home.tsx").read_text()
+app = (ROOT / "backend/web/src/App.tsx").read_text()
 dockerfile = (ROOT / "backend/Dockerfile").read_text()
 web_routes = (ROOT / "backend/src/routes/web.php").read_text()
 ci = (ROOT / ".github/workflows/ci.yml").read_text()
@@ -87,6 +88,13 @@ assert "api_admin_list_users_page_internal" in privacy_migration
 assert "'phone'" not in privacy_migration and "p.phone" not in privacy_migration
 assert "api_admin_list_users_page(" not in privacy_migration, "Keep the public TOTP/AAL2 wrapper intact."
 assert "revoke all on function public.api_admin_list_users_page_internal" in privacy_migration
+email_masking_migration = (ROOT / "supabase/migrations/20261201030000_admin_directory_email_masking.sql").read_text().lower()
+assert "left(page.email, 1) || '***@***'" in email_masking_migration
+assert "'email', case" in email_masking_migration
+assert "strpos(lower(coalesce(p.email, '')), normalized_query)" in email_masking_migration, "Keep email search server-side without returning the raw address."
+assert "'email', page.email" not in email_masking_migration
+assert "api_admin_list_users_page(" not in email_masking_migration, "Preserve the public MFA/TOTP wrapper."
+assert "revoke all on function public.api_admin_list_users_page_internal" in email_masking_migration
 
 # Mobile Admin navigation must remain reachable instead of disappearing with the desktop sidebar.
 admin_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
@@ -173,6 +181,24 @@ assert "setTodayActivityCount(result.total_count)" in admin_console
 assert 'role="status" aria-live="polite"><LoaderCircle' in admin_console
 assert ".admin-metrics strong { min-width:0; font-size:clamp(20px,2vw,29px); overflow-wrap:anywhere; }" in admin_css
 assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in admin_css
+
+# Overview workspace uses the available content width, keeps activity primary, and preserves honest scope disclosures.
+assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
+assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
+assert admin_console.index('className="admin-panel admin-overview-activity"') < admin_console.index('className="admin-panel admin-health-panel"')
+assert '<nav className="admin-overview-shortcuts" aria-label="Additional Admin workspaces"' in admin_console
+assert '<details className="admin-overview-disclosure">' in admin_console
+assert 'id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations"' in admin_console
+assert "exact count returned by the protected investigation feed since Manila midnight" in admin_console
+assert "not a complete record of every action or denied attempt" in admin_console
+assert "This preview includes only recorded events available through the protected investigation feed." in admin_console
+assert "Provider acceptance, device delivery, and user receipt are different outcomes." in admin_console
+assert ".admin-overview-grid" in admin_resolution_css
+assert "container-name: admin-workspace;" in admin_resolution_css
+assert "@container admin-workspace (min-width: 1080px)" in admin_resolution_css
+assert "grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);" in admin_resolution_css
+assert ".admin-overview-shortcuts button:focus-visible" in admin_resolution_css
+assert ".admin-overview-disclosure summary:focus-visible" in admin_resolution_css
 
 # Dependency diagnostics count the same three probes, expose loading limits, and avoid noisy live announcements.
 assert 'aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading}' in admin_console
@@ -338,7 +364,7 @@ assert 'roleChangeInFlight.current = true;' in admin_console
 assert 'roleChangeInFlight.current = false;' in admin_console
 assert 'setRoleToast({ type: "error", message: "Enter an audit reason between 10 and 500 characters." })' in admin_console
 assert 'setRoleToast({ type: "success", message: changed.name +' in admin_console
-assert 'setRoleToast({ type: "error", message: cause instanceof Error ? cause.message' in admin_console
+assert 'setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." })' in admin_console
 assert 'className="admin-modal__error"' not in admin_console
 assert 'aria-describedby="admin-role-dialog-description admin-role-dialog-guidance"' in admin_console
 assert 'id="admin-role-dialog-description"' in admin_console
@@ -368,12 +394,12 @@ assert '.admin-security-status__factor-list li > .admin-security-status__actions
 
 # Authenticator mutations re-read current factor inventory instead of trusting stale UI state.
 assert 'function hasTotpMethod(data:' in admin_security
-assert 'const currentTotpFactors = latestFactors.all.filter((item) => item.factor_type === "totp");' in admin_security
+assert 'const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);' in admin_security
 assert 'const currentTarget = currentTotpFactors.find((item) => item.id === factor.id);' in admin_security
-assert 'const currentVerifiedCount = currentTotpFactors.filter((item) => item.status === "verified").length;' in admin_security
-assert 'if (currentTarget.status === "verified" && currentVerifiedCount <= 1)' in admin_security
-assert 'const currentTotpFactors = latestFactors.all.filter((factor) => factor.factor_type === "totp");' in admin_security
-assert 'if (currentTotpFactors.length >= 10)' in admin_security
+assert 'const currentVerifiedFactors = currentTotpFactors.filter((item) => item.status === "verified");' in admin_security
+assert 'if (currentTarget.status === "verified" && currentVerifiedFactors.length <= 1)' in admin_security
+assert 'const currentTotpFactors = parseTotpFactorInventory(latestFactors?.all);' in admin_security
+assert 'if (!Array.isArray(latestFactors?.all) || latestFactors.all.length >= 10)' in admin_security
 assert 'const existingNames = new Set(currentTotpFactors.map((factor) => factor.friendly_name || "Authenticator app"));' in admin_security
 
 
@@ -425,3 +451,10 @@ for required_text in (
 ):
     assert required_text in admin_console, f"Privacy request readiness is missing: {required_text}"
 assert "No personal-data export, correction, deletion, blocking, or retention operation is performed from this page." in admin_console
+
+
+# A delayed initial session snapshot must never overwrite a newer auth event.
+assert "let authEventVersion = 0;" in app
+assert "const initialAuthEventVersion = authEventVersion;" in app
+assert "authEventVersion += 1;" in app
+assert "if (!mounted || authEventVersion !== initialAuthEventVersion) return;" in app

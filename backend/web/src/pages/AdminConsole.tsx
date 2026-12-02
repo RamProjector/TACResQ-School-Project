@@ -31,6 +31,11 @@ import {
 import { Brand } from "@/components/Brand";
 import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSecurityStatus from "@/components/AdminSecurityStatus";
+import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
+import AdminPasskeys from "@/components/AdminPasskeys";
+import AdminAccountSessions from "@/components/AdminAccountSessions";
+import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
+import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
 import {
   getAdminAnalyticsSummary,
   getAdminAccountLifecycleEvents,
@@ -263,6 +268,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [roleToast, setRoleToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [lifecycleEvents, setLifecycleEvents] = useState<AdminAccountLifecycleEvent[]>([]);
   const [lifecycleHistoryError, setLifecycleHistoryError] = useState<string | null>(null);
+  const [lifecycleHistoryTotal, setLifecycleHistoryTotal] = useState(0);
+  const [lifecycleHistoryLoading, setLifecycleHistoryLoading] = useState(false);
+  const [lifecycleHistoryHasMore, setLifecycleHistoryHasMore] = useState(false);
+  const lifecycleHistoryOffset = useRef(0);
+  const lifecycleHistoryRequest = useRef(0);
   const [recentAuthenticationEvents, setRecentAuthenticationEvents] = useState<AdminInvestigationEvent[]>([]);
   const [authenticationEventsLoading, setAuthenticationEventsLoading] = useState(false);
   const [authenticationEventsError, setAuthenticationEventsError] = useState<string | null>(null);
@@ -324,9 +334,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       if (requestId !== authenticationEventsRequest.current) return;
       setRecentAuthenticationEvents(result.events);
       setAuthenticationEventsLoadedAt(new Date().toISOString());
-    } catch (cause) {
+    } catch {
       if (requestId !== authenticationEventsRequest.current) return;
-      setAuthenticationEventsError(cause instanceof Error ? cause.message : "Authentication activity could not be loaded.");
+      setAuthenticationEventsError("Authentication activity could not be loaded. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === authenticationEventsRequest.current) setAuthenticationEventsLoading(false);
     }
@@ -355,11 +365,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setTodayActivityEvents(result.events);
       setTodayActivityCount(result.total_count);
       setTodayActivityLoadedAt(new Date().toISOString());
-    } catch (cause) {
+    } catch {
       if (requestId !== todayActivityRequest.current) return;
       setTodayActivityEvents([]);
       setTodayActivityCount(null);
-      setTodayActivityError(cause instanceof Error ? cause.message : "Today's recorded activity is unavailable.");
+      setTodayActivityError("Today's recorded activity is unavailable. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === todayActivityRequest.current) setTodayActivityLoading(false);
     }
@@ -467,6 +477,44 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const normalizedHelpQuery = helpQuery.trim().toLocaleLowerCase();
   const preferencesDirty = JSON.stringify(preferences) !== JSON.stringify(savedPreferences);
 
+  // Keep browser-local workspace preferences coherent across multiple Admin
+  // tabs. Never overwrite an unsaved edit in this tab with another tab's save.
+  useEffect(() => {
+    const syncPreferences = (event: StorageEvent) => {
+      if (event.key !== ADMIN_PREFERENCES_KEY && event.key !== null) return;
+      let next = DEFAULT_ADMIN_PREFERENCES;
+      if (event.newValue !== null) {
+        try {
+          const parsed = JSON.parse(event.newValue) as Partial<AdminPreferences>;
+          next = {
+            density: parsed.density === "compact" ? "compact" : "comfortable",
+            reducedMotion: parsed.reducedMotion === true,
+            highContrast: parsed.highContrast === true,
+            contextualHelp: parsed.contextualHelp !== false,
+            directoryPageSize: parsed.directoryPageSize === 10 || parsed.directoryPageSize === 25 || parsed.directoryPageSize === 50 || parsed.directoryPageSize === 100
+              ? parsed.directoryPageSize
+              : DEFAULT_ADMIN_PREFERENCES.directoryPageSize,
+          };
+        } catch {
+          setPreferencesError("Another Admin tab stored invalid display preferences. Your current settings were kept.");
+          return;
+        }
+      }
+      if (preferencesDirty) {
+        setPreferencesError("Display preferences changed in another Admin tab. Save your edits to overwrite them, or discard your edits to use the other tab's settings.");
+        return;
+      }
+      setPreferences(next);
+      setSavedPreferences(next);
+      setPageSize(next.directoryPageSize);
+      setPage(0);
+      setPreferencesError(null);
+      setNotice("Display preferences were synchronized from another Admin tab.");
+    };
+    window.addEventListener("storage", syncPreferences);
+    return () => window.removeEventListener("storage", syncPreferences);
+  }, [preferencesDirty]);
+
   function confirmDiscardPreferenceChanges() {
     if (!preferencesDirty) return true;
     const discard = window.confirm("You have unsaved Admin display preferences. Leave this page and discard those changes?");
@@ -534,11 +582,12 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setActiveSection("settings");
     setSettingsPage(page);
     const url = new URL(window.location.href);
-    if (url.searchParams.get("adminPage") !== "settings" || url.searchParams.get("adminSettings") !== page || url.searchParams.has("auditFrom") || url.searchParams.has("auditTo")) {
+    if (url.searchParams.get("adminPage") !== "settings" || url.searchParams.get("adminSettings") !== page || url.searchParams.has("auditFrom") || url.searchParams.has("auditTo") || url.searchParams.has("auditQuery")) {
       url.searchParams.set("adminPage", "settings");
       url.searchParams.set("adminSettings", page);
       url.searchParams.delete("auditFrom");
       url.searchParams.delete("auditTo");
+      url.searchParams.delete("auditQuery");
       window.history.pushState({}, "", url.toString());
     }
   }
@@ -553,10 +602,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     url.searchParams.delete("adminSettings");
     url.searchParams.delete("auditFrom");
     url.searchParams.delete("auditTo");
+    url.searchParams.delete("auditQuery");
     window.history.pushState({}, "", url.toString());
   }
 
-  function navigateToSection(section: AdminSection) {
+  function navigateToSection(section: AdminSection, auditQuery?: string) {
     if (section !== activeSection && !confirmDiscardPreferenceChanges()) return;
     closeMobileSidebar(true);
     setActiveSection(section);
@@ -572,6 +622,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     if (section !== "audit") {
       url.searchParams.delete("auditFrom");
       url.searchParams.delete("auditTo");
+      url.searchParams.delete("auditQuery");
+    } else if (auditQuery !== undefined) {
+      url.searchParams.set("auditQuery", auditQuery);
     }
     if (url.toString() !== window.location.href) {
       window.history.pushState({}, "", url.toString());
@@ -587,6 +640,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     url.searchParams.set("adminPage", "audit-logs");
     url.searchParams.set("auditFrom", range.date);
     url.searchParams.set("auditTo", range.date);
+    url.searchParams.delete("auditQuery");
     url.searchParams.delete("adminSettings");
     window.history.pushState({}, "", url.toString());
   }
@@ -633,6 +687,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [accountActivityEvents, setAccountActivityEvents] = useState<AdminInvestigationEvent[]>([]);
   const [accountActivityLoading, setAccountActivityLoading] = useState(false);
   const [accountActivityError, setAccountActivityError] = useState<string | null>(null);
+  const [accountActivityLoadingMore, setAccountActivityLoadingMore] = useState(false);
+  const [accountActivityHasMore, setAccountActivityHasMore] = useState(false);
+  const accountActivityOffsets = useRef({ actor: 0, target: 0 });
   const accountActivityRequestVersion = useRef(0);
   const [nextRole, setNextRole] = useState<AdminManagedRole>("requester");
   const [reason, setReason] = useState("");
@@ -726,30 +783,75 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setAccountActivityEvents([]);
     setAccountActivityError(null);
     setAccountActivityLoading(true);
+    setAccountActivityLoadingMore(false);
+    setAccountActivityHasMore(false);
+    accountActivityOffsets.current = { actor: 0, target: 0 };
     try {
       // The existing investigation RPC requires Admin TOTP/AAL2. Query both
       // actor and target dimensions so the timeline includes events performed
       // by this profile as well as events affecting it.
       const [asActor, asTarget] = await Promise.all([
-        getAdminInvestigationEventsPage(5, 0, "", "all", "all", null, null, user.id, null, null),
-        getAdminInvestigationEventsPage(5, 0, "", "all", "all", null, null, null, user.id, null),
+        // Fetch ten from each dimension before merging. Five per side could
+        // return fewer than the ten newest unique events when the two result
+        // sets overlap heavily.
+        getAdminInvestigationEventsPage(10, 0, "", "all", "all", null, null, user.id, null, null),
+        getAdminInvestigationEventsPage(10, 0, "", "all", "all", null, null, null, user.id, null),
       ]);
       if (requestId !== accountActivityRequestVersion.current) return;
+      accountActivityOffsets.current = { actor: asActor.events.length, target: asTarget.events.length };
+      setAccountActivityHasMore(asActor.total_count > asActor.events.length || asTarget.total_count > asTarget.events.length);
       const uniqueEvents = new Map<string, AdminInvestigationEvent>();
       for (const event of [...asActor.events, ...asTarget.events]) {
         uniqueEvents.set(event.event_id, event);
       }
       setAccountActivityEvents(
         [...uniqueEvents.values()]
-          .sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at))
-          .slice(0, 10),
+          .sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at)),
       );
-    } catch (cause) {
+    } catch {
       if (requestId !== accountActivityRequestVersion.current) return;
       setAccountActivityEvents([]);
-      setAccountActivityError(cause instanceof Error ? cause.message : "Recent account activity is unavailable.");
+      setAccountActivityError("Recent account activity is unavailable. Check Admin access and connection, then retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoading(false);
+    }
+  }
+
+  async function loadMoreAccountActivity(userId: number) {
+    if (accountActivityLoadingMore || !accountActivityHasMore || accountActivityAccountId !== userId) return;
+    const requestId = ++accountActivityRequestVersion.current;
+    const { actor, target } = accountActivityOffsets.current;
+    setAccountActivityLoadingMore(true);
+    setAccountActivityError(null);
+    try {
+      const [asActor, asTarget] = await Promise.all([
+        getAdminInvestigationEventsPage(10, actor, "", "all", "all", null, null, userId, null, null),
+        getAdminInvestigationEventsPage(10, target, "", "all", "all", null, null, null, userId, null),
+      ]);
+      if (requestId !== accountActivityRequestVersion.current) return;
+      const actorNextOffset = actor + asActor.events.length;
+      const targetNextOffset = target + asTarget.events.length;
+      accountActivityOffsets.current = { actor: actorNextOffset, target: targetNextOffset };
+      const hasMoreActor = asActor.total_count > actorNextOffset;
+      const hasMoreTarget = asTarget.total_count > targetNextOffset;
+      const madeProgress = asActor.events.length > 0 || asTarget.events.length > 0;
+      // Offset pages are not a frozen snapshot. If both source reads return
+      // empty pages while their totals still advertise more rows (for example,
+      // after concurrent deletions), stop paging instead of offering an
+      // endless button that repeatedly requests the same offsets.
+      setAccountActivityHasMore(madeProgress && (hasMoreActor || hasMoreTarget));
+      if (!madeProgress && (hasMoreActor || hasMoreTarget)) {
+        setAccountActivityError("No additional rows were returned. The source totals may have changed; refresh the activity timeline before continuing.");
+      }
+      setAccountActivityEvents((current) => {
+        const merged = new Map(current.map((event) => [event.event_id, event]));
+        for (const event of [...asActor.events, ...asTarget.events]) merged.set(event.event_id, event);
+        return [...merged.values()].sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at));
+      });
+    } catch {
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older account activity could not be loaded. Refresh the account history and retry.");
+    } finally {
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityLoadingMore(false);
     }
   }
 
@@ -760,6 +862,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setAccountActivityEvents([]);
       setAccountActivityError(null);
       setAccountActivityLoading(false);
+      setAccountActivityLoadingMore(false);
+      setAccountActivityHasMore(false);
+      accountActivityOffsets.current = { actor: 0, target: 0 };
       return;
     }
     void loadAccountActivity(user);
@@ -772,7 +877,43 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setAccountActivityEvents([]);
     setAccountActivityError(null);
     setAccountActivityLoading(false);
+    setAccountActivityLoadingMore(false);
+    setAccountActivityHasMore(false);
+    accountActivityOffsets.current = { actor: 0, target: 0 };
   }, [expandedAccountId, accountActivityAccountId]);
+
+  async function loadMoreLifecycleHistory() {
+    if (lifecycleHistoryLoading || !lifecycleHistoryHasMore) return;
+    const requestId = ++lifecycleHistoryRequest.current;
+    const offset = lifecycleHistoryOffset.current;
+    setLifecycleHistoryLoading(true);
+    setLifecycleHistoryError(null);
+    try {
+      const history = await getAdminAccountLifecycleEvents(10, offset);
+      if (requestId !== lifecycleHistoryRequest.current) return;
+      // Advance by source rows returned, not unique rows displayed. Concurrent
+      // offset pages can overlap; deduplication must not cause the next request
+      // to repeat an already-read offset.
+      const nextOffset = offset + history.events.length;
+      lifecycleHistoryOffset.current = nextOffset;
+      setLifecycleEvents((current) => {
+        const seen = new Set(current.map((event) => event.id));
+        return [...current, ...history.events.filter((event) => !seen.has(event.id))];
+      });
+      setLifecycleHistoryTotal(history.total_count);
+      const hasMore = history.events.length > 0 && nextOffset < history.total_count;
+      setLifecycleHistoryHasMore(hasMore);
+      if (history.events.length === 0 && nextOffset < history.total_count) {
+        setLifecycleHistoryError("No additional rows were returned. The source total may have changed; refresh the user directory before continuing.");
+      }
+    } catch {
+      if (requestId === lifecycleHistoryRequest.current) {
+        setLifecycleHistoryError("Older account lifecycle events could not be loaded. Refresh the account history and retry.");
+      }
+    } finally {
+      if (requestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
+    }
+  }
 
   async function retryDependencyHealth() {
     const requestId = ++dependencyHealthRequestVersion.current;
@@ -821,12 +962,29 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     // Run dependency probes independently from the account-directory RPC.
     // A user-list failure must not suppress system-health diagnostics.
     if (activeSection === "users") {
+      const historyRequestId = ++lifecycleHistoryRequest.current;
       setLifecycleEvents([]);
+      setLifecycleHistoryTotal(0);
+      lifecycleHistoryOffset.current = 0;
+      setLifecycleHistoryHasMore(false);
       setLifecycleHistoryError(null);
+      setLifecycleHistoryLoading(true);
       void getAdminAccountLifecycleEvents(10, 0)
-        .then((history) => { if (requestId === requestVersion.current) setLifecycleEvents(history.events); })
+        .then((history) => {
+          if (requestId !== requestVersion.current || historyRequestId !== lifecycleHistoryRequest.current) return;
+          setLifecycleEvents(history.events);
+          lifecycleHistoryOffset.current = history.events.length;
+          setLifecycleHistoryTotal(history.total_count);
+          setLifecycleHistoryHasMore(history.events.length > 0 && history.events.length < history.total_count);
+          if (history.events.length === 0 && history.total_count > 0) {
+            setLifecycleHistoryError("No history rows were returned although the source reported a non-zero total. Refresh the user directory before continuing.");
+          }
+        })
         .catch((cause: unknown) => {
-          if (requestId === requestVersion.current) setLifecycleHistoryError(cause instanceof Error ? cause.message : "Account lifecycle history is unavailable.");
+          if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError("Account lifecycle history is unavailable. Check Admin access and connection, then retry.");
+        })
+        .finally(() => {
+          if (historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
         });
     }
     if (activeSection === "overview") {
@@ -867,7 +1025,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setDirectoryResultsKey(JSON.stringify([page, pageSize, debouncedQuery, roleFilter]));
       setUsers(userPage.users);
       setTotalUsers(userPage.total_count);
-    } catch (cause) {
+    } catch {
       if (requestId !== requestVersion.current) return;
       // Never keep privileged data visible after an authorization or connection failure.
       setUsers([]);
@@ -876,7 +1034,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setDirectoryResultsKey(null);
       // Dependency health is fetched independently and may still be valid
       // even when the account-directory RPC fails.
-      const message = cause instanceof Error ? cause.message : "The Admin service could not load its data.";
+      const message = "The Admin directory could not be loaded. Check Admin access and connection, then retry.";
       setDirectoryError(message);
       setError(message);
     } finally {
@@ -903,7 +1061,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       .catch((cause: unknown) => {
         if (!active) return;
         setAnalytics(null);
-        setAnalyticsError(cause instanceof Error ? cause.message : "Analytics could not be loaded.");
+        setAnalyticsError("Analytics could not be loaded. Check Admin access and connection, then retry.");
       })
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
@@ -995,12 +1153,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setRoleToast({ type: "success", message: lifecycleTarget.name + " was " + (nextStatus === "suspended" ? "suspended" : "reactivated") + ". The action was recorded in lifecycle history." });
       await refresh();
     } catch (cause) {
-      if (cause instanceof Error && cause.message.includes("changed by another administrator")) {
+      const concurrentChange = cause instanceof Error && cause.message.includes("changed by another administrator");
+      if (concurrentChange) {
         setLifecycleTarget(null);
         setReason("");
         await refresh();
       }
-      setRoleToast({ type: "error", message: cause instanceof Error ? cause.message : "The account status change could not be confirmed." });
+      setRoleToast({ type: "error", message: concurrentChange ? "Another administrator changed this account first. The directory has been refreshed." : "The account status change could not be confirmed. Refresh the directory and retry if the status is unchanged." });
     } finally {
       roleChangeInFlight.current = false;
       setSaving(false);
@@ -1027,12 +1186,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       // have remained open while another administrator changed the account.
       const latestPage = await getAdminUsersPage(100, 0, String(target.id), "all");
       const latestTarget = latestPage.users.find((user) => user.id === target.id);
-      if (!latestTarget || latestTarget.role !== target.role) {
+      if (!latestTarget || latestTarget.role !== target.role
+          || latestTarget.account_status !== target.account_status) {
         setTarget(null);
+        setReason("");
         await refresh();
         setRoleToast({ type: "error", message: !latestTarget
           ? "This account is no longer available in the directory. Refresh the results and review the account before trying again."
-          : "This account's role changed while the confirmation dialog was open. The requested change was not submitted. Review the refreshed account before trying again." });
+          : "This account's role or status changed while the confirmation dialog was open. The requested change was not submitted. Review the refreshed account before trying again." });
         return;
       }
       const changed = await setAdminUserRole(target.id, nextRole, reason.trim());
@@ -1040,8 +1201,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setTarget(null);
       setReason("");
       await refresh();
-    } catch (cause) {
-      setRoleToast({ type: "error", message: cause instanceof Error ? cause.message : "The role change was not saved." });
+    } catch {
+      setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." });
     } finally {
       roleChangeInFlight.current = false;
       setSaving(false);
@@ -1145,7 +1306,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <div>
                 <p className="admin-eyebrow">ADMINISTRATION</p>
                 <h1 ref={adminHeadingRef} tabIndex={-1}>{adminSections.find((section) => section.id === activeSection)?.label ?? "Overview"}</h1>
-                <p>{activeSection === "overview" ? "A live overview of account governance and the dependencies currently checked by the portal." : activeSection === "users" ? "Review account status and manage operational roles with auditable reasons." : activeSection === "security" ? "Review your current administrator session, authenticator protection, and the security controls verified by this branch." : activeSection === "analytics" ? "Review request volume, current status distribution, and assignment timing for a selected reporting period." : activeSection === "audit" ? "Search recorded administrative, authentication, incident, and responder activity in one read-only feed."  : activeSection === "recovery" ? (continuityPage === "recovery" ? "Review backup, restore, and continuity evidence." : "Review private incident attachment safeguards and storage evidence.") : activeSection === "settings" ? "Personal display and accessibility preferences for this browser. These settings do not change TACResQ-wide policy." : activeSection === "help" ? "Guidance for using the Admin portal, understanding its limits, and finding the right workspace." : "Administrative workspace. Capabilities are shown only when their supporting backend controls are available."}</p>
+                <p>{activeSection === "overview" ? "Monitor recorded activity and configured service reachability." : activeSection === "users" ? "Review account status and manage operational roles with auditable reasons." : activeSection === "security" ? "Review your current administrator session, authenticator protection, and the security controls verified by this branch." : activeSection === "analytics" ? "Review request volume, current status distribution, and assignment timing for a selected reporting period." : activeSection === "audit" ? "Search recorded administrative, authentication, incident, and responder activity in one read-only feed."  : activeSection === "recovery" ? (continuityPage === "recovery" ? "Review backup, restore, and continuity evidence." : "Review private incident attachment safeguards and storage evidence.") : activeSection === "settings" ? "Personal display and accessibility preferences for this browser. These settings do not change TACResQ-wide policy." : activeSection === "help" ? "Guidance for using the Admin portal, understanding its limits, and finding the right workspace." : "Administrative workspace. Capabilities are shown only when their supporting backend controls are available."}</p>
               </div>
             </div>
             {(activeSection === "overview" || activeSection === "users") && <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>
@@ -1168,11 +1329,18 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </div>
           )}
 
-          <section className="admin-metrics" aria-label="Operational snapshot" aria-describedby="admin-overview-metrics-context" hidden={activeSection !== "overview"}>
-            <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Exact directory total for the current search and role filters</small></article>
-            <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Protected investigation-feed records since Manila midnight</small></article>
-          </section>
-          <p id="admin-overview-metrics-context" className="admin-panel__footnote" hidden={activeSection !== "overview"}>Matching accounts follows the active directory search and role filters. Today's activity is an exact count from the protected investigation feed, not a count of the five preview rows; it covers only the event sources currently integrated into that feed and is not a complete record of every action or denied attempt.</p>
+          <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
+            <section className="admin-metrics" aria-label="Operational snapshot" aria-describedby="admin-overview-metrics-context">
+              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Current directory filters</small></article>
+              <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Integrated investigation sources · Manila day</small></article>
+            </section>
+            <p id="admin-overview-metrics-context" className="admin-overview-metrics__scope">Counts are scoped: directory totals follow active filters, and activity covers only integrated investigation sources.</p>
+            <details className="admin-overview-disclosure">
+              <summary>About these counts</summary>
+              <p>Matching accounts follows the active directory search and role filters. Today's activity is the exact count returned by the protected investigation feed since Manila midnight, not a count of the five preview rows. It covers only the event sources currently integrated into that feed and is not a complete record of every action or denied attempt.</p>
+            </details>
+          </div>
+          <div className="admin-overview-grid" aria-label="Overview workspace">
           <section className="admin-panel admin-overview-activity" aria-labelledby="admin-overview-activity-title" aria-busy={todayActivityLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading">
               <div><p className="admin-eyebrow">TODAY · ASIA/MANILA</p><h2 id="admin-overview-activity-title"><Activity size={18} /> Recent recorded activity</h2></div>
@@ -1198,21 +1366,18 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 ))}
               </ol>
             )}
-            <p className="admin-panel__footnote">This preview includes only recorded events available through the protected investigation feed. It does not represent complete authentication, API failure, device-security, or notification-delivery monitoring.</p>
+            <details className="admin-overview-disclosure admin-overview-activity__coverage">
+              <summary>Activity coverage</summary>
+              <p>This preview includes only recorded events available through the protected investigation feed. It does not represent complete authentication, API failure, device-security, or notification-delivery monitoring.</p>
+            </details>
           </section>
 
-          <section className="admin-panel admin-overview-shortcuts" aria-labelledby="admin-overview-shortcuts-title" hidden={activeSection !== "overview"}>
-            <div className="admin-panel__heading">
-              <div><p className="admin-eyebrow">WORKSPACE SHORTCUTS</p><h2 id="admin-overview-shortcuts-title">Go to a workspace</h2></div>
-              <span className="admin-count">Quick access</span>
-            </div>
-            <div className="admin-overview-shortcuts__grid">
-              <button type="button" onClick={() => navigateToSection("users")}><Users size={18} /><span><strong>User management</strong><small>Search accounts and review operational roles</small></span><span aria-hidden="true">→</span></button>
-              <button type="button" onClick={() => navigateToSection("analytics")}><BarChart3 size={18} /><span><strong>Analytics &amp; reports</strong><small>Review request trends and dispatch performance</small></span><span aria-hidden="true">→</span></button>
-              <button type="button" onClick={() => navigateToSection("audit")}><History size={18} /><span><strong>Activity log</strong><small>Inspect recorded administrative and operational events</small></span><span aria-hidden="true">→</span></button>
-              <button type="button" onClick={() => navigateToContinuityPage("recovery")}><HardDrive size={18} /><span><strong>Data &amp; continuity</strong><small>Review backup, restore, and attachment safeguards</small></span><span aria-hidden="true">→</span></button>
-            </div>
-          </section>
+          <nav className="admin-overview-shortcuts" aria-label="Additional Admin workspaces" hidden={activeSection !== "overview"}>
+            <button type="button" onClick={() => navigateToSection("users")}><Users size={15} /><span>User management</span></button>
+            <button type="button" onClick={() => navigateToSection("analytics")}><BarChart3 size={15} /><span>Analytics &amp; reports</span></button>
+            <button type="button" onClick={() => navigateToSection("audit")}><History size={15} /><span>Activity log</span></button>
+            <button type="button" onClick={() => navigateToContinuityPage("recovery")}><HardDrive size={15} /><span>Data &amp; continuity</span></button>
+          </nav>
 
           <section className="admin-panel admin-health-panel" aria-labelledby="admin-health-title" aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading">
@@ -1248,7 +1413,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 </div>
               </>
             )}
-            <p id="admin-health-limitations" className="admin-panel__footnote">Reachability only — not service readiness or emergency-operational status. Laravel /up confirms application liveness; Supabase Auth checks its health endpoint; the database probe executes a fixed, data-free RPC using the current Admin session. These checks do not verify incident creation, responder assignment, location accuracy, routing, push delivery, or end-to-end sign-in. “Timed out” means the probe exceeded five seconds; startup delay or network latency may contribute and does not by itself prove an outage. Refresh to retry.</p>
+            <details id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations">
+              <summary>Probe coverage and limitations</summary>
+              <p>Reachability only — not service readiness or emergency-operational status. Laravel /up confirms application liveness; Supabase Auth checks its health endpoint; the database probe executes a fixed, data-free RPC using the current Admin session. These checks do not verify incident creation, responder assignment, location accuracy, routing, push delivery, or end-to-end sign-in. “Timed out” means the probe exceeded five seconds; startup delay or network latency may contribute and does not by itself prove an outage. Refresh to retry.</p>
             <section className="admin-health-coverage" aria-labelledby="admin-health-coverage-title">
               <div className="admin-health-coverage__heading"><div><p className="admin-eyebrow">MONITORING BOUNDARIES</p><h3 id="admin-health-coverage-title">Not covered by these probes</h3></div><span>Not monitored here</span></div>
               <ul>
@@ -1260,7 +1427,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </ul>
               <p>“Not monitored here” means this page has no verified probe for that capability. It does not mean the provider or workflow is down, healthy, or configured.</p>
             </section>
+            </details>
           </section>
+          </div>
 
           <section className="admin-panel" id="admin-user-management" aria-labelledby="admin-user-management-title" hidden={activeSection !== "users"}>
             <div className="admin-panel__heading">
@@ -1365,6 +1534,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                 </button>
                                 {accountActivityAccountId === user.id && (
                                   <div className="admin-account-activity__results" aria-live="polite">
+                                    <button className="admin-account-details" type="button" onClick={() => { void loadAccountActivity(user); }} disabled={accountActivityLoading || accountActivityLoadingMore}>
+                                      {accountActivityLoading ? "Refreshing activity…" : "Refresh activity"}
+                                    </button>
                                     {accountActivityLoading ? (
                                       <p role="status"><LoaderCircle size={15} className="admin-spin" /> Loading protected account activity…</p>
                                     ) : accountActivityError ? (
@@ -1373,7 +1545,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                       <p>No matching events were returned for this profile.</p>
                                     ) : (
                                       <>
-                                        <p>Up to 10 recent events where this profile was the actor or target.</p>
+                                        <p>{accountActivityEvents.length.toLocaleString()} events loaded from the connected investigation sources. This is not a complete account history.</p>
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
@@ -1382,11 +1554,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                             </li>
                                           ))}
                                         </ul>
+                                        {accountActivityHasMore && (
+                                          <button className="admin-account-details" type="button" onClick={() => { void loadMoreAccountActivity(user.id); }} disabled={accountActivityLoadingMore}>
+                                            {accountActivityLoadingMore ? "Loading older events…" : "Load older events"}
+                                          </button>
+                                        )}
                                       </>
                                     )}
                                   </div>
                                 )}
                               </div>
+                              <AdminAccountSessions key={user.id} profileId={user.id} accountName={user.name} onFindSessionActivity={(sessionId) => navigateToSection("audit", sessionId)} />
                             </section>
                           </td>
                         </tr>
@@ -1401,12 +1579,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <section className="admin-panel admin-lifecycle-history" aria-labelledby="admin-lifecycle-history-title">
               <div className="admin-panel__heading">
                 <div><p className="admin-eyebrow">ACCOUNT GOVERNANCE</p><h2 id="admin-lifecycle-history-title">Recent suspension activity</h2></div>
-                <span className="admin-count">Latest 10 events</span>
+                <span className="admin-count">{lifecycleEvents.length.toLocaleString()} of {lifecycleHistoryTotal.toLocaleString()} events</span>
               </div>
-              {lifecycleHistoryError ? (
-                <p className="admin-panel__footnote" role="status">{lifecycleHistoryError}</p>
-              ) : lifecycleEvents.length === 0 ? (
-                <p className="admin-panel__footnote">No suspension or reactivation events have been recorded yet.</p>
+              {lifecycleHistoryError && <p className="admin-panel__footnote" role="alert">{lifecycleHistoryError}</p>}
+              {lifecycleEvents.length === 0 ? (
+                <p className="admin-panel__footnote" role="status">{lifecycleHistoryLoading ? "Loading account lifecycle history…" : "No suspension or reactivation events have been recorded yet."}</p>
               ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table" aria-label="Recent account suspension and reactivation history">
@@ -1423,6 +1600,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {lifecycleHistoryHasMore && (
+                <div className="admin-pagination" aria-label="Account lifecycle history pagination">
+                  <span>{Math.max(0, lifecycleHistoryTotal - lifecycleHistoryOffset.current).toLocaleString()} older events remaining</span>
+                  <button type="button" onClick={() => { void loadMoreLifecycleHistory(); }} disabled={lifecycleHistoryLoading}>
+                    {lifecycleHistoryLoading ? "Loading…" : "Load older events"}
+                  </button>
                 </div>
               )}
             </section>
@@ -1618,8 +1803,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["overview", "service reachability", "dependencies", "health", "incident workflow", "laravel", "supabase"])}><h3>Overview & service reachability</h3><p>The Overview probes Laravel, Supabase Auth, and the database. A reachable dependency does not prove that incident creation, assignment, mapping, push delivery, or the full emergency workflow works.</p><button type="button" onClick={() => navigateToSection("overview")}>Open Overview <span aria-hidden="true">→</span></button></article>
                 <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["user management", "accounts", "roles", "duty status", "role changes", "permissions"])}><h3>User management</h3><p>Search and filter accounts, then change eligible operational roles with a required reason. Admin accounts are operator-managed. Duty status is not an account suspension or sign-in state.</p><button type="button" onClick={() => navigateToSection("users")}>Open User management <span aria-hidden="true">→</span></button></article>
                 <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["security", "authenticator", "totp", "aal2", "mfa", "factor", "sessions"])}><h3>Security & authenticator</h3><p>Use a verified authenticator for the required AAL2 session. Keep the only verified factor available. The current Security page is not a complete security-event monitoring centre.</p><button type="button" onClick={() => navigateToSection("security")}>Open Security <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["attachments", "storage", "media", "upload", "image", "orphan", "retention", "chat attachment"])}><h3>Attachment safeguards</h3><p>Review private incident-chat storage safeguards, upload-reservation rollout state, object lifecycle gaps, and storage evidence limitations inside Data &amp; continuity. This is not a live media browser or bucket monitor.</p><button type="button" onClick={() => navigateToContinuityPage("attachments")}>Open attachment safeguards <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["recovery", "backup", "restore", "disaster recovery", "continuity", "storage backup", "rpo", "rto"])}><h3>Recovery &amp; continuity</h3><p>Review documented database and Storage backup procedures, Auth/configuration gaps, and isolated restore-drill requirements. This workspace does not show live backup or restore evidence.</p><button type="button" onClick={() => navigateToContinuityPage("recovery")}>Open Backup &amp; recovery <span aria-hidden="true">→</span></button></article>
+                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["attachments", "storage", "media", "upload", "image", "orphan", "retention", "chat attachment"])}><h3>Attachment safeguards</h3><p>Review live aggregate bucket and object metadata, upload-reservation state, object lifecycle gaps, and storage evidence limitations inside Data &amp; continuity. This is not a media browser or byte-integrity monitor.</p><button type="button" onClick={() => navigateToContinuityPage("attachments")}>Open attachment safeguards <span aria-hidden="true">→</span></button></article>
+                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["recovery", "backup", "restore", "disaster recovery", "continuity", "storage backup", "rpo", "rto"])}><h3>Recovery &amp; continuity</h3><p>Review backup and restore procedures and record operator-attested evidence. The register does not show provider-verified backup or restore status.</p><button type="button" onClick={() => navigateToContinuityPage("recovery")}>Open Backup &amp; recovery <span aria-hidden="true">→</span></button></article>
                 <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["reports", "activity log", "audit", "aggregate", "events", "metrics", "privacy"])}><h3>Reports & Activity Log</h3><p>Reports contain aggregate request metrics. Activity Log contains only events collected by its connected sources; missing sources must not be interpreted as zero activity.</p><div><button type="button" onClick={() => navigateToSection("analytics")}>Open Reports <span aria-hidden="true">→</span></button><button type="button" onClick={() => navigateToSection("audit")}>Open Activity Log <span aria-hidden="true">→</span></button></div></article>
                 <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["notifications", "push", "fcm", "delivery", "alert", "inbox"])}><h3>Notifications & delivery</h3><p>The in-app inbox is authoritative. Push delivery is supplemental; automatic queue execution and physical-device receipt are not verified in the current release. No quiet-hours or suppression controls are exposed.</p><button type="button" onClick={() => navigateToSettingsPage("notifications")}>Open notification guidance <span aria-hidden="true">→</span></button></article>
               </div>
@@ -1657,9 +1842,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
             </section>
             <AdminSecurityStatus />
+            <AdminPasskeys />
+            <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
             <section className="admin-panel admin-security-events" aria-labelledby="admin-security-events-title" aria-busy={authenticationEventsLoading}>
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">AUTHENTICATION ACTIVITY</p><h2 id="admin-security-events-title"><History size={19} /> Recent authentication events</h2></div><AdminHelpTip label="About authentication events" message="This is a five-event preview from the existing protected investigation feed. It includes only events currently collected by the connected authentication source; it is not a complete sign-in or session history." /></div>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">AUTHENTICATION ACTIVITY</p><h2 id="admin-security-events-title"><History size={19} /> Recent authentication and device-security events</h2></div><AdminHelpTip label="About authentication events" message="This is a five-event preview from the protected investigation feed. Supabase Auth events appear only when Auth audit-log database persistence is enabled; external provider logs are not read here. The trusted device-verifier writer exists in this branch but is not deployed in the connected project. Device events appear only after the coordinated verifier deployment. This is not a complete sign-in or session history." /></div>
                 <div className="admin-analytics-controls">
                   <span className="admin-data-freshness" data-state={authenticationEventsError ? "error" : authenticationEventsLoading ? "loading" : authenticationEventsLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{authenticationEventsError ? "Unavailable" : authenticationEventsLoading ? "Refreshing…" : authenticationEventsLoadedAt ? "Updated " + formatManilaDateTime(authenticationEventsLoadedAt) + " · Asia/Manila" : "Not yet retrieved"}</span>
                   <button className="admin-refresh" type="button" onClick={() => { void refreshAuthenticationEvents(); }} disabled={authenticationEventsLoading}><RefreshCw size={15} className={authenticationEventsLoading ? "admin-spin" : ""} /> {authenticationEventsError ? "Retry" : "Refresh"}</button>
@@ -1674,21 +1861,32 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table">
-                    <caption className="admin-table-caption">Latest five authentication events returned by the protected investigation feed</caption>
-                    <thead><tr><th scope="col">Event</th><th scope="col">Account / actor</th><th scope="col">Recorded (Manila)</th><th scope="col">Source</th></tr></thead>
-                    <tbody>{recentAuthenticationEvents.map((event) => (
-                      <tr key={event.event_id}>
-                        <td>{event.summary}</td>
-                        <td>{event.actor_label}</td>
-                        <td className="admin-date">{formatDate(event.occurred_at)}</td>
-                        <td><code>{event.source}</code></td>
-                      </tr>
-                    ))}</tbody>
+                    <caption className="admin-table-caption">Latest five authentication and device-security events returned by the protected investigation feed</caption>
+                    <thead><tr><th scope="col">Event</th><th scope="col">Severity</th><th scope="col">Account / actor</th><th scope="col">Auth session</th><th scope="col">Trace / correlation</th><th scope="col">Recorded (Manila)</th><th scope="col">Source</th></tr></thead>
+                    <tbody>{recentAuthenticationEvents.map((event) => {
+                      const authSessionId = typeof event.details.auth_session_id === "string" ? event.details.auth_session_id : null;
+                      const traceId = typeof event.details.trace_id === "string" ? event.details.trace_id : null;
+                      const correlationId = typeof event.details.correlation_id === "string" ? event.details.correlation_id : null;
+                      const relatedReference = traceId ?? correlationId;
+                      const relatedReferenceType = traceId ? "Trace" : correlationId ? "Correlation" : null;
+                      const severity = typeof event.details.severity === "string" ? event.details.severity : null;
+                      return (
+                        <tr key={event.event_id}>
+                          <td>{event.summary}</td>
+                          <td>{severity ? severity.toUpperCase() : "—"}</td>
+                          <td>{event.actor_label}</td>
+                          <td>{authSessionId ? <div className="admin-security-event-reference"><code title={authSessionId}>Session · {authSessionId.slice(-8)}</code><button className="admin-account-details" type="button" onClick={() => navigateToSection("audit", authSessionId)} aria-label={`Find activity from Auth session ${authSessionId}`}>Find activity</button></div> : "Not recorded"}</td>
+                          <td>{relatedReference && relatedReferenceType ? <div className="admin-security-event-reference"><code title={relatedReference}>{relatedReferenceType} · {relatedReference.slice(-8)}</code><button className="admin-account-details" type="button" onClick={() => navigateToSection("audit", relatedReference)} aria-label={`Find events with ${relatedReferenceType.toLowerCase()} ID ${relatedReference}`}>Find related</button></div> : "Not recorded"}</td>
+                          <td className="admin-date">{formatDate(event.occurred_at)}</td>
+                          <td><code>{event.source}</code></td>
+                        </tr>
+                      );
+                    })}</tbody>
                   </table>
                 </div>
               )}
               <div className="admin-settings-actions">
-                <span className="admin-panel__footnote">Preview only · five most recent returned records · source coverage may be incomplete.</span>
+                <span className="admin-panel__footnote">Preview only · five most recent returned records. Session IDs are shown only when the source records one; use Activity log to search linked events.</span>
                 <button className="admin-filter-reset" type="button" onClick={() => navigateToSection("audit")}>Open activity log</button>
               </div>
             </section>
@@ -1704,7 +1902,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   <thead><tr><th scope="col">Capability</th><th scope="col">Current authorization</th><th scope="col">Boundary / limitation</th></tr></thead>
                   <tbody>
                     <tr><th scope="row">Overview and dependency reachability</th><td>Admin portal</td><td>Fixed reachability probes only; not emergency-service readiness.</td></tr>
-                    <tr><th scope="row">Data &amp; continuity</th><td>Admin portal · read-only guidance</td><td>Links operator procedures and states evidence gaps; no backup, restore, or provider configuration actions are connected.</td></tr>
+                    <tr><th scope="row">Data &amp; continuity</th><td>Admin portal · read-only guidance</td><td>Links operator procedures and stores protected operator attestations; no provider backup, restore, or configuration controls are connected.</td></tr>
                     <tr><th scope="row">Attachment storage</th><td>Admin portal · read-only guidance</td><td>Summarizes source and dated inspection evidence only; no live bucket query, object listing, media access, or cleanup action is available.</td></tr>
                     <tr><th scope="row">Account directory</th><td>Admin + AAL2 + TOTP</td><td>Bounded account directory with current Active/Suspended state; it is not a complete authentication history.</td></tr>
                     <tr><th scope="row">Change an ordinary account role</th><td>Admin + AAL2 + TOTP; reason required</td><td>Only requester, responder, driver, and dispatcher roles. Admin promotion/demotion is trusted-operator-only; active incident assignments block changes.</td></tr>
@@ -1730,19 +1928,19 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <section className="admin-panel admin-recovery-panel" aria-labelledby="admin-recovery-title">
               <div className="admin-panel__heading">
                 <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">BUSINESS CONTINUITY</p><h2 id="admin-recovery-title"><HardDrive size={19} /> Backup &amp; recovery readiness</h2></div><AdminHelpTip label="About recovery readiness" message="This workspace summarizes documented procedures and known gaps. It is not connected to backup jobs, provider snapshots, off-site storage, or restore evidence." /></div>
-                <span className="admin-count">No live recovery evidence connected</span>
+                <span className="admin-count">Operator evidence register</span>
               </div>
-              <p className="admin-recovery-intro">TACResQ has operator-run database and Storage backup procedures plus an isolated restore-drill checklist. This page does not verify that a backup exists, that it is current, or that any restore has succeeded. Do not treat repository documentation or a checksum manifest as proof of recoverability.</p>
+              <p className="admin-recovery-intro">TACResQ has operator-run database and Storage backup procedures plus an isolated restore-drill checklist. The evidence register records administrator attestations but does not verify provider artifacts, backup freshness, checksum bytes, or restore outcomes. Do not treat repository documentation or a submitted reference as proof of recoverability.</p>
               <div className="admin-recovery-status" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
                 <div><strong>Recovery capability is not currently verified.</strong><span>No backup schedule, off-site copy, backup freshness record, or completed restore drill is connected to this Admin portal.</span></div>
               </div>
               <div className="admin-recovery-grid">
                 <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">DATABASE</p><span className="admin-recovery-state">Procedure documented</span></div>
+                  <div><p className="admin-eyebrow">DATABASE</p><span className="admin-recovery-state">Automation staged · setup required</span></div>
                   <h3>PostgreSQL data &amp; schema</h3>
-                  <p>The documented export separates schema, data, and custom roles. The Supabase CLI dump excludes managed Auth and Storage schemas. No export or destination is verified here.</p>
-                  <details className="admin-info-disclosure"><summary>Database backup procedure</summary><p>Steps for creating and verifying a logical database backup. Use this as an operator reference; the portal does not start a backup.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/postgres-logical-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
+                  <p>A daily GitHub Actions workflow now exports user-managed schema, row data, and custom roles, encrypts the archive, and verifies its off-site upload. It is not operational until the required repository secrets and private S3-compatible destination are configured and a run succeeds. Supabase-managed Auth and Storage schemas are excluded.</p>
+                  <details className="admin-info-disclosure"><summary>Database backup procedure</summary><p>Setup instructions, required credentials, encryption-key custody, workflow schedule, verification, and isolated restore steps.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/postgres-logical-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
                 </article>
                 <article className="admin-recovery-card">
                   <div><p className="admin-eyebrow">ATTACHMENTS</p><span className="admin-recovery-state">Separate procedure</span></div>
@@ -1791,31 +1989,33 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div><span>Restore success</span><strong>Not tested</strong></div>
                 <div><span>Achieved RPO / RTO</span><strong>Not measured</strong></div>
               </div>
-              <p className="admin-panel__footnote">The research plan contains provisional RPO/RTO planning targets, not measured service objectives or guarantees. This workspace is read-only guidance; it does not start exports, schedule jobs, alter provider settings, create recovery projects, or restore production. See the <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/backup-disaster-recovery-research-and-implementation-plan.md" target="_blank" rel="noreferrer">backup and disaster-recovery research plan</a> for the complete architecture and approval gates.</p>
+              <p className="admin-panel__footnote">The research plan contains provisional RPO/RTO planning targets, not measured service objectives or guarantees. The guidance and evidence register do not start exports, schedule jobs, alter provider settings, create recovery projects, or restore production. Submitted entries are operator attestations, not provider-verified status. See the <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/backup-disaster-recovery-research-and-implementation-plan.md" target="_blank" rel="noreferrer">backup and disaster-recovery research plan</a> for the complete architecture and approval gates.</p>
+              <AdminRecoveryEvidence />
             </section>
           )}
 
           {activeSection === "recovery" && continuityPage === "attachments" && (
             <section className="admin-panel admin-attachment-panel" aria-labelledby="admin-attachment-title">
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view summarizes source and dated inspection evidence. It does not query the live bucket, list files, download media, or change Storage policy." /></div>
-                <span className="admin-count">Live inventory not connected</span>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view queries protected aggregate Storage metadata. It does not expose files, download media, verify object bytes, or change Storage policy." /></div>
+                <span className="admin-count">Live metadata inventory</span>
               </div>
-              <p className="admin-attachment-intro">Incident-chat images are stored in a private Supabase Storage bucket and are intended to remain accessible only to authorized incident-chat participants. This Admin workspace is not a media browser. The latest repository-recorded live bucket inspection is dated 22 November 2026; current provider settings and object integrity are not checked here.</p>
+              <p className="admin-attachment-intro">Incident-chat images are stored in a private Supabase Storage bucket and are intended to remain accessible only to authorized incident-chat participants. This Admin workspace is not a media browser. The protected live snapshot reports bucket configuration and aggregate object, message-reference, and reservation metadata without exposing object paths or media.</p>
+              <AdminAttachmentInventory />
               <div className="admin-attachment-callout" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Storage health is not currently monitored in this portal.</strong><span>No live object inventory, upload/download success telemetry, byte-integrity scan, retention status, or provider-policy check is connected to this page.</span></div>
+                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
               </div>
               <div className="admin-attachment-grid">
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">BUCKET PRIVACY</p><h3>Private, incident-scoped access</h3>
-                  <span className="admin-attachment-state">Last inspected 22 Nov 2026</span>
-                  <p>The recorded inspection found the <code>incident-chat-attachments</code> bucket private. Reads are checked against current incident-chat access. Admin role alone does not grant access to participant media.</p>
+                  <span className="admin-attachment-state">Live bucket visibility; policy review dated 22 Nov 2026</span>
+                  <p>The live snapshot above reports the bucket public/private flag and checks the two reviewed incident-scoped Storage policies, including their authenticated role and required access predicates. It also counts unexpected permissive client policies and additional buckets. This aggregate does not prove an individual object's authorization decision. Admin role alone does not grant access to participant media.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">UPLOAD POLICY</p><h3>Type and size restrictions</h3>
-                  <span className="admin-attachment-state">Source + dated live inspection</span>
-                  <p>JPEG, PNG, and WebP are supported, with a 5 MiB per-object maximum. The bucket policy and Android client enforce the documented limits; current live bucket settings are not queried by this page.</p>
+                  <span className="admin-attachment-state">Live bucket settings + client contract</span>
+                  <p>The snapshot above reports configured maximum size and allowed MIME types. The application contract supports JPEG, PNG, and WebP with a 5 MiB per-object maximum; isolated HTTP acceptance and Android device verification remain separate release gates.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">ACCESS POLICIES</p><h3>Insert and read only</h3>
@@ -1835,7 +2035,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">LIFECYCLE</p><h3>Orphans and retention</h3>
                   <span className="admin-attachment-state">No cleanup schedule</span>
-                  <p>Uploads can exist before their message is finalized. A read-only SQL inventory can classify referenced objects, pending uploads, and orphan candidates, but no approved retention period or automated cleanup worker is in place.</p>
+                  <p>Uploads can exist before their message is finalized. The live aggregate classifies referenced objects, pending uploads, and orphan candidates, but no approved retention period or automated cleanup worker is in place.</p>
                 </article>
                 <article className="admin-attachment-card">
                   <p className="admin-eyebrow">INTEGRITY</p><h3>Object bytes not verified</h3>
@@ -1846,17 +2046,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <section className="admin-attachment-operations" aria-labelledby="admin-attachment-operations-title">
                 <h3 id="admin-attachment-operations-title">Operator evidence and release gates</h3>
                 <ul>
-                  <li><strong>Aggregate inventory:</strong> use the read-only attachment inventory SQL under a restricted operator role. It omits object paths, reservation IDs, signed URLs, message content, and coordinates; it performs no writes or cleanup.</li>
+                  <li><strong>Aggregate inventory:</strong> use the protected Admin snapshot above or the read-only SQL report under a restricted operator role. Both omit object paths, reservation IDs, signed URLs, message content, and coordinates; neither performs writes or cleanup.</li>
                   <li><strong>Real Storage acceptance:</strong> test upload, duplicate-path rejection, authorized download, unrelated-account denial, removed-member denial, and the 5 MiB/MIME limits in an isolated non-production project.</li>
                   <li><strong>Retention decision:</strong> the owner must approve a grace period, data-retention basis, and storage budget before any orphan cleanup. Keep cleanup disabled until then.</li>
                   <li><strong>Backup coverage:</strong> object bytes require a separate encrypted off-site copy and restore drill; a database backup or object metadata count is not sufficient.</li>
                 </ul>
               </section>
-              <div className="admin-attachment-metrics" aria-label="Attachment evidence status">
-                <div><span>Current bucket configuration</span><strong>Not checked live</strong></div>
-                <div><span>Object inventory</span><strong>Not queried</strong></div>
-                <div><span>Byte integrity</span><strong>Not tested</strong></div>
+              <div className="admin-attachment-metrics" aria-label="Attachment monitoring gaps">
+                <div><span>Upload / download health</span><strong>Not instrumented</strong></div>
+                <div><span>Object-byte integrity</span><strong>Not verified</strong></div>
                 <div><span>Retention / cleanup</span><strong>Not configured</strong></div>
+                <div><span>Backup / restore verification</span><strong>Not connected</strong></div>
               </div>
               <p className="admin-panel__footnote">Source procedures: <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/incident-chat-attachment-lifecycle-review.md" target="_blank" rel="noreferrer">attachment lifecycle review</a>, <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/incident-chat-upload-reservation-design.md" target="_blank" rel="noreferrer">upload reservation design</a>, <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/tools/report_incident_chat_attachment_inventory.sql" target="_blank" rel="noreferrer">read-only inventory query</a>, and <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/storage-object-backup-procedure.md" target="_blank" rel="noreferrer">Storage backup procedure</a>. This page does not list, expose, or modify user attachments.</p>
             </section>

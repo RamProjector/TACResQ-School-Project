@@ -34,7 +34,7 @@ import java.util.UUID
 class FakeTacApi(
     private val tokenProvider: () -> String?,
     private val autoDispatchEnabled: Boolean = false,
-) : TacApi, TacNotificationApi, TacChatApi {
+) : TacApi, TacNotificationApi, TacChatApi, TacDeviceSecurityApi {
 
     private data class Account(val user: User, val password: String)
 
@@ -151,6 +151,24 @@ class FakeTacApi(
             if (current().role != Role.DISPATCHER) throw httpError(403, "Only dispatchers can view field units.")
             accounts.map { it.user }.filter { it.role == Role.RESPONDER || it.role == Role.DRIVER }
         }
+    }
+
+    override suspend fun myDevices(limit: Int, offset: Int): MyDevicePage {
+        require(limit in 1..50 && offset in 0..10000)
+        return MyDevicePage(emptyList(), 0, Instant.now().toString(), "demo")
+    }
+
+    override suspend fun myDeviceEvents(deviceId: String, limit: Int, offset: Int): MyDeviceEventPage {
+        require(deviceId.isNotBlank() && limit in 1..50 && offset in 0..10000)
+        return MyDeviceEventPage(emptyList(), 0, "demo")
+    }
+
+    override suspend fun revokeMyDevice(deviceId: String, reason: String): DeviceRevocationResult {
+        throw IllegalStateException("Device management is unavailable in demo mode.")
+    }
+
+    override suspend fun recoverLostDevices(reason: String): DeviceRecoveryResult {
+        throw IllegalStateException("Device recovery is unavailable in demo mode.")
     }
 
     override suspend fun myNotifications(limit: Int): List<UserNotification> {
