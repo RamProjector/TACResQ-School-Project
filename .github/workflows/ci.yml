@@ -58,18 +58,30 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Validate shell scripts before integration tests
+      - name: Install ShellCheck
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y shellcheck
-          bash -n tools/test_supabase_migration_replay.sh
-          bash -n tools/test_field_claim_concurrency.sh
-          bash -n tools/test_assignment_cross_path_concurrency.sh
-          bash -n tools/test_claimability_cancellation_concurrency.sh
-          shellcheck --severity=error tools/test_supabase_migration_replay.sh tools/test_field_claim_concurrency.sh tools/test_assignment_cross_path_concurrency.sh tools/test_claimability_cancellation_concurrency.sh
-          # Keep the exact leading-dash command failure from recurring (SC2215).
-          shellcheck --include=SC2215 tools/test_supabase_migration_replay.sh tools/test_field_claim_concurrency.sh tools/test_assignment_cross_path_concurrency.sh tools/test_claimability_cancellation_concurrency.sh
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y shellcheck
+      - name: Validate shell script syntax — migration replay
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: bash -n tools/test_supabase_migration_replay.sh
+
+      - name: Validate shell script syntax — field claim concurrency
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: bash -n tools/test_field_claim_concurrency.sh
+
+      - name: Validate shell script syntax — assignment concurrency
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: bash -n tools/test_assignment_cross_path_concurrency.sh
+
+      - name: Validate shell script syntax — claimability cancellation concurrency
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: bash -n tools/test_claimability_cancellation_concurrency.sh
+      - name: Run ShellCheck error-severity validation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: shellcheck --severity=error tools/test_supabase_migration_replay.sh tools/test_field_claim_concurrency.sh tools/test_assignment_cross_path_concurrency.sh tools/test_claimability_cancellation_concurrency.sh
+      - name: Check leading-dash shell command regression
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: shellcheck --include=SC2215 tools/test_supabase_migration_replay.sh tools/test_field_claim_concurrency.sh tools/test_assignment_cross_path_concurrency.sh tools/test_claimability_cancellation_concurrency.sh
 
       - name: Test TACResQ automated code reviewer
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
@@ -82,14 +94,25 @@ jobs:
       - name: Check Admin HCI layout and form contracts
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_hci_layout_contract.py
-      - name: Check Admin workspace alignment contracts
+      - name: Check Admin contracts — workspace alignment
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: |
-          python3 tools/test_admin_workspace_alignment_contract.py
-          python3 tools/test_admin_directory_pagination_contract.py
-          python3 tools/test_admin_activity_log_contract.py
-          python3 tools/test_admin_settings_navigation_contract.py
-          python3 tools/test_admin_portal_auth_recovery_contract.py
+        run: python3 tools/test_admin_workspace_alignment_contract.py
+
+      - name: Check Admin contracts — directory pagination
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_admin_directory_pagination_contract.py
+
+      - name: Check Admin contracts — Activity Log
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_admin_activity_log_contract.py
+
+      - name: Check Admin contracts — Settings navigation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_admin_settings_navigation_contract.py
+
+      - name: Check Admin contracts — portal authentication recovery
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_admin_portal_auth_recovery_contract.py
 
       - name: Check GitHub Actions workflow security
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
@@ -207,9 +230,10 @@ jobs:
         run: python3 tools/test_backup_supabase_postgres_runner.py
       - name: Syntax-check scheduled encrypted Supabase Storage backup runner
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: |
-          bash -n tools/backup_supabase_storage.sh
-          shellcheck --severity=error tools/backup_supabase_storage.sh
+        run: bash -n tools/backup_supabase_storage.sh
+      - name: ShellCheck scheduled encrypted Supabase Storage backup runner
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: shellcheck --severity=error tools/backup_supabase_storage.sh
 
       - name: Check API response privacy and security headers
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
@@ -608,14 +632,25 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: node --test tools/test_attachment_download_security.mjs
 
-      - name: Validate device verifier test tooling
+      - name: Validate device verifier tooling — Python helper syntax
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: |
-          python3 -m py_compile tools/prepare_device_verifier_local_env.py
-          node --check tools/test_device_verifier_local.mjs
-          python3 tools/test_device_verifier_jwt_claims_contract.py
-          node --test tools/test_device_verifier_jwt_claims.mjs
-          node --test tools/test_bounded_json_body.mjs
+        run: python3 -m py_compile tools/prepare_device_verifier_local_env.py
+
+      - name: Validate device verifier tooling — Node verifier syntax
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: node --check tools/test_device_verifier_local.mjs
+
+      - name: Validate device verifier tooling — JWT claims contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_device_verifier_jwt_claims_contract.py
+
+      - name: Validate device verifier tooling — JWT claims unit tests
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: node --test tools/test_device_verifier_jwt_claims.mjs
+
+      - name: Validate device verifier tooling — bounded JSON body unit tests
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: node --test tools/test_bounded_json_body.mjs
 
       - name: Test P-256 device proof cryptography contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
@@ -649,11 +684,12 @@ jobs:
           VITE_BASE_PATH: /admin/
         run: pnpm build
 
-      - name: Install Playwright Chromium for Admin browser tests
+      - name: Install Playwright for Admin browser tests
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: |
-          python -m pip install --disable-pip-version-check playwright
-          python -m playwright install --with-deps chromium
+        run: python -m pip install --disable-pip-version-check playwright
+      - name: Install Chromium for Admin browser tests
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python -m playwright install --with-deps chromium
 
       - name: Exercise the Admin portal in a real browser
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
