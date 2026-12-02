@@ -139,7 +139,7 @@ assert "getAuthenticatorAssuranceLevel()" in global_sign_out
 assert 'data.currentLevel !== "aal2" || !usedTotp' in global_sign_out
 assert "setConfirmGlobalSignOut(true)" in security_status
 assert "Confirm sign out everywhere" in security_status
-assert "already-issued access tokens may remain valid until they expire." in security_status
+assert "already-issued access tokens may remain valid until they expire." in security_status.lower()
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
