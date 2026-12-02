@@ -8,7 +8,7 @@ styles = (ROOT / "backend/web/src/pages/PortalVisualFoundation.css").read_text()
 # The sign-in surface has authored visual structure and clear administrator scope.
 assert "login-story__visual" in home
 assert "A clear view of the accounts and activity behind TACResQ." in home
-assert "This portal is for administrator accounts." in home
+assert "ADMINISTRATOR ACCESS" in home and "For approved administrators only" in home
 assert 'profile.role === "admin"' in home
 assert "AdminMfaGate" in home
 assert 'profile.role === "dispatcher"' in home
