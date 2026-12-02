@@ -16,8 +16,7 @@ import {
   PanelLeftOpen,
   CheckCircle2,
   Settings,
-  BookOpen,
-  Save,
+    Save,
   RotateCcw,
   LoaderCircle,
   LogOut,
@@ -68,7 +67,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "help";
+type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings";
 
 type AdminSettingsPage = "general" | "accessibility" | "notifications" | "privacy";
 type AdminContinuityPage = "recovery" | "attachments";
@@ -129,7 +128,6 @@ const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashb
   { id: "audit", label: "Activity log", icon: History },
   { id: "recovery", label: "Data & continuity", icon: HardDrive },
   { id: "settings", label: "Settings", icon: Settings },
-  { id: "help", label: "Help & about", icon: BookOpen },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
@@ -144,7 +142,7 @@ function resolveAdminSection(search: string): AdminSection {
   if (route === "settings" && params.get("adminSettings") === "security") return "security";
   if (route === "audit-logs") return "audit";
   if (route === "attachments") return "recovery";
-  return ["overview", "users", "security", "analytics", "recovery", "settings", "help"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "security", "analytics", "recovery", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -203,11 +201,6 @@ function formatDate(value: string | null | undefined) {
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "A";
-}
-
-function matchesAdminHelp(query: string, terms: string[]) {
-  const tokens = query.trim().toLocaleLowerCase().split(/\s+/).filter((token) => token.length > 1);
-  return tokens.length === 0 || tokens.some((token) => terms.some((term) => term.includes(token)));
 }
 
 function escapeSpreadsheetText(value: string) {
@@ -516,8 +509,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [preferences, setPreferences] = useState<AdminPreferences>(() => readAdminPreferences());
   const [savedPreferences, setSavedPreferences] = useState<AdminPreferences>(() => readAdminPreferences());
   const [preferencesError, setPreferencesError] = useState<string | null>(null);
-  const [helpQuery, setHelpQuery] = useState("");
-  const normalizedHelpQuery = helpQuery.trim().toLocaleLowerCase();
   const preferencesDirty = JSON.stringify(preferences) !== JSON.stringify(savedPreferences);
 
   // Keep browser-local workspace preferences coherent across multiple Admin
@@ -1895,45 +1886,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div className="admin-settings-status"><span>Recipient preference controls</span><strong>Not connected — no server-enforced preference service</strong></div>
               </div>}
 
-            </section>
-          )}
-          {activeSection === "help" && (
-            <section className="admin-panel admin-help-panel" aria-labelledby="admin-help-title">
-              <div className="admin-panel__heading">
-                <div><p className="admin-eyebrow">SUPPORT & GUIDANCE</p><h2 id="admin-help-title"><BookOpen size={19} /> Admin help centre</h2></div>
-                <span className="admin-count">Operator guidance</span>
-              </div>
-              <div className="admin-help-search">
-                <label htmlFor="admin-help-search">Search Admin guidance</label>
-                <input id="admin-help-search" type="search" value={helpQuery} onChange={(event) => setHelpQuery(event.target.value)} placeholder="Search workspaces, roles, security, reports, recovery, storage…" autoComplete="off" />
-                <p id="admin-help-search-status" role="status" aria-live="polite">{normalizedHelpQuery ? "Showing guidance matching “" + helpQuery.trim() + "”." : "Browse the available Admin workspace guidance."}</p>
-              </div>
-              <div className="admin-help-grid">
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["overview", "service reachability", "dependencies", "health", "incident workflow", "laravel", "supabase"])}><h3>Overview & service reachability</h3><p>The Overview probes Laravel, Supabase Auth, and the database. A reachable dependency does not prove that incident creation, assignment, mapping, push delivery, or the full emergency workflow works.</p><button type="button" onClick={() => navigateToSection("overview")}>Open Overview <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["user management", "accounts", "roles", "duty status", "role changes", "permissions"])}><h3>User management</h3><p>Search and filter accounts, then change eligible operational roles with a required reason. Admin accounts are operator-managed. Duty status is not an account suspension or sign-in state.</p><button type="button" onClick={() => navigateToSection("users")}>Open User management <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["security", "authenticator", "totp", "aal2", "mfa", "factor", "sessions"])}><h3>Security & authenticator</h3><p>Use a verified authenticator for the required AAL2 session. Keep the only verified factor available. The current Security page is not a complete security-event monitoring centre.</p><button type="button" onClick={() => navigateToSection("security")}>Open Security <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["attachments", "storage", "media", "upload", "image", "orphan", "retention", "chat attachment"])}><h3>Attachment safeguards</h3><p>Review live aggregate bucket and object metadata, upload-reservation state, object lifecycle gaps, and storage evidence limitations inside Data &amp; continuity. This is not a media browser or byte-integrity monitor.</p><button type="button" onClick={() => navigateToContinuityPage("attachments")}>Open attachment safeguards <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["recovery", "backup", "restore", "disaster recovery", "continuity", "storage backup", "rpo", "rto"])}><h3>Recovery &amp; continuity</h3><p>Review backup and restore procedures and record operator-attested evidence. The register does not show provider-verified backup or restore status.</p><button type="button" onClick={() => navigateToContinuityPage("recovery")}>Open Backup &amp; recovery <span aria-hidden="true">→</span></button></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["reports", "activity log", "audit", "aggregate", "events", "metrics", "privacy"])}><h3>Reports & Activity Log</h3><p>Reports contain aggregate request metrics. Activity Log contains only events collected by its connected sources; missing sources must not be interpreted as zero activity.</p><div><button type="button" onClick={() => navigateToSection("analytics")}>Open Reports <span aria-hidden="true">→</span></button><button type="button" onClick={() => navigateToSection("audit")}>Open Activity Log <span aria-hidden="true">→</span></button></div></article>
-                <article className="admin-help-card" hidden={!matchesAdminHelp(normalizedHelpQuery, ["notifications", "push", "fcm", "delivery", "alert", "inbox"])}><h3>Notifications & delivery</h3><p>The in-app inbox is authoritative. Push delivery is supplemental; automatic queue execution and physical-device receipt are not verified in the current release. No quiet-hours or suppression controls are exposed.</p><button type="button" onClick={() => navigateToSettingsPage("notifications")}>Open notification guidance <span aria-hidden="true">→</span></button></article>
-              </div>
-              {normalizedHelpQuery && ![
-                ["overview", "service reachability", "dependencies", "health", "incident workflow", "laravel", "supabase"],
-                ["user management", "accounts", "roles", "duty status", "role changes", "permissions"],
-                ["security", "authenticator", "totp", "aal2", "mfa", "factor", "sessions"],
-                ["reports", "activity log", "audit", "aggregate", "events", "metrics", "privacy"],
-                ["recovery", "backup", "restore", "disaster recovery", "continuity", "storage backup", "rpo", "rto"],
-                ["attachments", "storage", "media", "upload", "image", "orphan", "retention", "chat attachment"],
-                ["notifications", "push", "fcm", "delivery", "alert", "inbox"],
-              ].some((terms) => matchesAdminHelp(normalizedHelpQuery, terms)) && <p className="admin-help-empty" role="status">No guidance matched that search. Try a workspace name or a term such as roles, authenticator, reports, audit, recovery, or storage.</p>}
-              <div className="admin-settings-subsection">
-                <p className="admin-eyebrow">ABOUT TACRESQ ADMIN</p>
-                <h3>Privileged workspace</h3>
-                <p>This portal is intended for authorized administration of TACResQ accounts, security status, aggregate reporting, and recorded activity. It is not a dispatch console and does not grant responder or driver permissions.</p>
-                <div className="admin-settings-status"><span>Current workspace</span><strong>Admin web portal</strong></div>
-                <div className="admin-settings-status"><span>Privacy-safe reporting</span><strong>Aggregate data only</strong></div>
-                <div className="admin-settings-status"><span>Support contact</span><strong>Not configured in this build</strong></div>
-              </div>
             </section>
           )}
           {activeSection === "security" && (
