@@ -427,8 +427,13 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, total);
   return (
-    <section className="audit-page" aria-label="System logs" aria-busy={loading}>
-      <div className="audit-page__toolbar" aria-label="System log actions">
+    <section className="admin-panel audit-page" aria-labelledby="admin-system-logs-title" aria-busy={loading}>
+      <div className="admin-panel__heading audit-page__heading">
+        <div>
+          <p className="admin-eyebrow">AUDIT &amp; INVESTIGATION</p>
+          <h2 id="admin-system-logs-title">Activity log</h2>
+        </div>
+        <div className="audit-page__toolbar" aria-label="System log actions">
         <button className="admin-refresh" type="button" onClick={() => {
           setLoading(true);
           setRefreshVersion((current) => current + 1);
@@ -438,6 +443,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Export all matching events, up to ${MAX_EXPORT_EVENTS.toLocaleString()}.`}>
           {exporting ? <LoaderCircle size={15} className="admin-spin" /> : <Download size={15} />} {exporting ? "Preparing…" : "Export CSV"}
         </button>
+        </div>
       </div>
 
       <div className="audit-page__filters">
@@ -531,6 +537,10 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                     <tr className="audit-page__detail-row">
                       <td colSpan={7}>
               <div className="audit-event-card__details" id={"audit-event-details-" + event.event_id}>
+                <dl className="audit-page__record-context" aria-label="Record context">
+                  <div><dt>Device</dt><dd>{deviceDisplay(event)}</dd></div>
+                  <div><dt>Related record</dt><dd>{event.target_label || (event.incident_id !== null ? "Incident #" + event.incident_id : "—")}</dd></div>
+                </dl>
                 <section className="audit-page__evidence" aria-label="Event evidence">
                   <h3>Event evidence</h3>
                   <dl>
