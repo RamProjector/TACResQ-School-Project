@@ -47,7 +47,7 @@ assert "api_admin_set_account_status" in crosswalk
 assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
-assert "14 authenticated-callable private security definer helpers" in crosswalk
+assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
 assert "targets 46 authenticated-callable public api functions: 35 definers and 11 invokers" in crosswalk
 assert "46 authenticated-callable public api functions" in crosswalk
@@ -538,6 +538,8 @@ for required in (
     "private.tacresq_can_access_incident_chat(bigint,bigint)",
     "private.tacresq_record_location_v2_internal",
     "private.tacresq_current_auth_session_valid()",
+    "private.tacresq_is_incident_assignee_read(bigint)",
+    "private.tacresq_incident_requester_contact_read(bigint)",
     "private.tacresq_require_bound_device_session()",
     "private.tacresq_release_incident_assignment_internal",
     "internal private implementation must remain non-client-executable",
