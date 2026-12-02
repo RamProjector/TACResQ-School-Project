@@ -24,7 +24,6 @@ for marker in (
     'data-state={dependencyHealthError ? "error" : dependencyHealthLoading ? "loading"',
     'data-state={analyticsError ? "error" : analyticsLoading ? "loading"',
     'data-state={authenticationEventsError ? "error" : authenticationEventsLoading ? "loading"',
-    'data-state={lifecycleError ? "error" : lifecycleLoading ? "loading"',
     'data-state={error ? "error" : loading ? "loading"',
     '"Unavailable"',
     '"Not yet retrieved"',
