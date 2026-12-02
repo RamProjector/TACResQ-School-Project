@@ -503,7 +503,24 @@ BEGIN
   END IF;
 
   INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
-  VALUES (responder_two_id, '00000000-0000-4000-8000-000000000126', statement_timestamp());
+  VALUES (
+    responder_two_id,
+    '00000000-0000-4000-8000-000000000126',
+    statement_timestamp() - interval '120 seconds'
+  );
+  rejected := false;
+  BEGIN
+    PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Dispatcher must not assign a responder whose presence heartbeat has expired';
+  END IF;
+
+  UPDATE private.responder_presence
+     SET last_seen_at = statement_timestamp()
+   WHERE profile_id = responder_two_id;
   PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
 
   IF has_function_privilege('authenticated', 'public.api_update_my_assignment_status(bigint,text)', 'EXECUTE')
