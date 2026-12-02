@@ -58,7 +58,7 @@ export default function AdminSettingsWorkspace({
           <h2 id="admin-settings-title"><Settings size={19} /> {settingsTitles[settingsPage]}</h2>
         </div>
         <span className="admin-count">
-          {editablePage ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Read-only guidance"}
+          {editablePage ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : settingsPage === "security" ? "Account security controls" : "Read-only guidance"}
         </span>
       </div>
 

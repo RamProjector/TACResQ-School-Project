@@ -151,7 +151,8 @@ export default function AdminTotpSettings() {
       await refresh();
       setNotice("Unfinished authenticator setup was cancelled.");
     } catch {
-      setError("The unfinished setup could not be cancelled. Try again.");
+      await refresh();
+      setError("The unfinished setup could not be cancelled. Review the refreshed factor status and try again.");
     } finally {
       setBusy(false);
     }
