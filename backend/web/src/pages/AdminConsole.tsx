@@ -440,11 +440,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const mobileSidebarCloseRef = useRef<HTMLButtonElement>(null);
   const mobileSidebarRef = useRef<HTMLElement>(null);
   const sidebarCollapseRef = useRef<HTMLButtonElement>(null);
+  const desktopSidebarToggleRef = useRef<HTMLButtonElement>(null);
   const previousSidebarCollapsedRef = useRef(sidebarCollapsed);
 
   useEffect(() => {
     if (previousSidebarCollapsedRef.current !== sidebarCollapsed && window.matchMedia("(min-width: 901px)").matches) {
-      sidebarCollapseRef.current?.focus();
+      if (sidebarCollapsed) desktopSidebarToggleRef.current?.focus();
+      else sidebarCollapseRef.current?.focus();
     }
     previousSidebarCollapsedRef.current = sidebarCollapsed;
   }, [sidebarCollapsed]);
@@ -1331,6 +1333,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <Menu size={19} aria-hidden="true" />
             </button>
             <button
+              ref={desktopSidebarToggleRef}
               className="admin-desktop-sidebar-toggle"
               type="button"
               aria-label={sidebarCollapsed ? "Open navigation" : "Close navigation"}
