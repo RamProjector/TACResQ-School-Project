@@ -1932,28 +1932,6 @@
     pointer-events: none;
     transition: transform .26s cubic-bezier(.2,.75,.25,1), visibility .26s;
   }
-  .admin-shell--sidebar-collapsed .admin-sidebar-backdrop--desktop {
-    display: block;
-    position: fixed;
-    z-index: 110;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    background: rgba(9, 22, 19, .38);
-    cursor: pointer;
-  }
-  .admin-shell--sidebar-collapsed:has(.admin-desktop-sidebar-toggle[aria-expanded="true"]) > .admin-sidebar {
-    transform: translateX(0);
-    visibility: visible;
-    pointer-events: auto;
-  }
-  .admin-shell--sidebar-collapsed:has(.admin-desktop-sidebar-toggle[aria-expanded="true"]) .admin-sidebar-backdrop--desktop {
-    display: none;
-  }
-  .admin-shell:not(.admin-shell--sidebar-collapsed) .admin-sidebar-backdrop--desktop {
-    display: none;
-  }
   .admin-shell--sidebar-collapsed > .admin-main {
     min-width: 0;
     grid-column: 1 / -1;
