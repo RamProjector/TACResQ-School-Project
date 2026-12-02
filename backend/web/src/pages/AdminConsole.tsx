@@ -1315,7 +1315,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         </div>
       </aside>
       {mobileSidebarOpen && <button className="admin-sidebar-backdrop" type="button" aria-label="Close navigation" tabIndex={-1} onClick={() => closeMobileSidebar(true)} />}
-      {sidebarCollapsed && !mobileSidebarOpen && <button className="admin-sidebar-backdrop admin-sidebar-backdrop--desktop" type="button" aria-label="Close navigation" tabIndex={-1} onClick={() => setSidebarCollapsed(false)} />}
 
       <main className="admin-main" id="admin-workspace-main" tabIndex={-1}>
         <header className="admin-topbar" aria-label="Admin header">
