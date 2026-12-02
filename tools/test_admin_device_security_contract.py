@@ -510,7 +510,7 @@ for token in (
     "securityEventsOffset === previousPage.offset - 25",
     "orderingBoundary = previousPage.last ?? undefined",
     "orderingBoundary = previousPage.first ?? undefined",
-    "securityEventsOffset !== previousPage.offset - 25",
+    "The security event page skipped an expected offset.",
     "first: page.events[0] ?? null",
     "last: page.events[page.events.length - 1] ?? null",
     "total_count: page.total_count",
