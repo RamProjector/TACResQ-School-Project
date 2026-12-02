@@ -2044,3 +2044,61 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-workspace :where(button, a, input, select, textarea, summary) { transition: none !important; }
 }
+
+/* Complete the shared frame for nested page content, not only its outer panels. */
+.admin-workspace > .admin-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--admin-page-gap);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.admin-workspace > .admin-overview-grid > .admin-panel {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.admin-workspace .admin-settings-subsection {
+  min-width: 0;
+  margin: 0 18px;
+  padding: 18px 0;
+}
+.admin-workspace .admin-settings-subsection .admin-settings-card {
+  padding: 16px 0;
+}
+.admin-workspace .admin-settings-subsection > h3 {
+  margin-top: 0;
+}
+.admin-workspace .admin-settings-status {
+  min-width: 0;
+  gap: 14px;
+}
+.admin-workspace .admin-settings-status > strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .admin-workspace > .admin-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-workspace .admin-settings-subsection {
+    margin-inline: 14px;
+  }
+}
+@media (max-width: 520px) {
+  .admin-workspace .admin-settings-subsection {
+    margin-inline: 13px;
+    padding-block: 14px;
+  }
+  .admin-workspace .admin-settings-status {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .admin-workspace .admin-settings-status > strong {
+    text-align: left;
+  }
+}
