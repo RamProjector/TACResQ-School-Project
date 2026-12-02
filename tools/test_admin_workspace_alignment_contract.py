@@ -49,6 +49,7 @@ def test_current_overview_directory_flowchart_and_logs_have_distinct_composition
     assert 'className="admin-panel audit-page"' in audit_source
     assert 'id="admin-system-logs-title"' in audit_source
     assert "min-height: 42px;" in AUDIT_CSS
+    assert ".admin-workspace .admin-panel.audit-page { overflow: visible; }" in AUDIT_CSS
     assert "@media (min-width: 761px) and (max-width: 1450px)" in AUDIT_CSS
     assert "nth-child(4)" in AUDIT_CSS and "nth-child(5)" in AUDIT_CSS
 

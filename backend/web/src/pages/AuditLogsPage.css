@@ -1,5 +1,6 @@
 /* System logs share the Users & roles panel, control, and table language. */
-.audit-page { min-width: 0; overflow: hidden; }
+.audit-page { min-width: 0; overflow: visible; }
+.admin-workspace .admin-panel.audit-page { overflow: visible; }
 .audit-page__heading { align-items: center; }
 .audit-page__heading h2 {
   margin: 0;
