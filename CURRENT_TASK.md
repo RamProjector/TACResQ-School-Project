@@ -4170,3 +4170,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated System logs accessible names and search wording; kept application operation sources and session references.
 - Replaced the old account-status UI contract with assertions that the website no longer exposes those controls while leaving protected backend functions untouched.
 - Exact PR head and CI status are being refreshed; no test execution or build success is claimed until a workflow result is observed.
+
+## 2026-12-03 — Remove remaining out-of-scope directory labels
+
+- Removed the account-lifecycle source from the System logs filter and display it only as a generic administrative record if returned in the combined feed.
+- Simplified Overview and empty-directory wording to avoid references to unrelated source integrations or demo-data behavior.
+- System logs remain focused on application operations, users, and session references.
