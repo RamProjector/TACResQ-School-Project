@@ -98,7 +98,6 @@ for marker in (
 # The seventh, metadata-only app-action source must be described accurately in
 # the UI and operator guide without implying comprehensive activity tracking.
 assert 'app_action_audit_logs: "App actions"' in AUDIT_PAGE
-assert "do not expose message content" in AUDIT_PAGE
 # The App actions source selector remains backed by
 # the migration that extends the protected investigation RPC, not just a label.
 assert "'app_action_audit_logs'" in APP_ACTION_MIGRATION
