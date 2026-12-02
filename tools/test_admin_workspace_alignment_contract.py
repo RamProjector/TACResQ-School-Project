@@ -54,3 +54,23 @@ def test_nested_workspace_sections_share_spacing_and_reflow_without_overflow():
     assert "@media (max-width: 900px)" in CSS
     assert ".admin-workspace > .admin-overview-grid {" in CSS
     assert "grid-template-columns: minmax(0, 1fr);" in CSS
+
+
+def test_page_specific_compositions_are_distinct_and_responsive():
+    for selector in (
+        ".admin-workspace .admin-overview-grid {",
+        ".admin-workspace .admin-metrics {",
+        ".admin-workspace #admin-user-management > .admin-toolbar {",
+        ".admin-workspace .admin-analytics-metrics {",
+        ".admin-workspace .admin-analytics-detail-grid {",
+        ".admin-workspace > .admin-security-intro {",
+        ".admin-workspace .admin-settings-nav,",
+        ".admin-workspace .admin-continuity-nav {",
+    ):
+        assert selector in CSS
+    assert "grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);" in CSS
+    assert "grid-template-columns: repeat(4, minmax(0, 1fr));" in CSS
+    assert "grid-template-columns: minmax(240px, 1fr) minmax(150px, 190px) minmax(100px, 120px) auto;" in CSS
+    assert "@media (max-width: 1100px)" in CSS
+    assert "@media (max-width: 760px)" in CSS
+    assert "@media (max-width: 520px)" in CSS
