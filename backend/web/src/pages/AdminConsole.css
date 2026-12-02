@@ -1955,7 +1955,6 @@
 /* Compact audit controls and readable count chips. */
 .audit-page__intro { align-items:center; padding:14px 18px; }
 .audit-page__intro h2 { font-size:19px; }
-.audit-page__intro > div > p:last-child { display:none; }
 .audit-page__summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
 .audit-page__summary > span { display:inline-flex; align-items:center; min-height:28px; padding:5px 9px; border:1px solid #e1e8df; border-radius:7px; background:#fffefa; }
 .audit-page__coverage-details { overflow:hidden; }
