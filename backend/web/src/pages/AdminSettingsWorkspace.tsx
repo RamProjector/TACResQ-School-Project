@@ -1,4 +1,5 @@
 import { Bell, Eye, LockKeyhole, Mail, RotateCcw, Save, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import AdminTotpSettings from "@/components/AdminTotpSettings";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "./adminSettingsTypes";
 
 type AdminSettingsWorkspaceProps = {
@@ -188,13 +189,9 @@ export default function AdminSettingsWorkspace({
         <div className="admin-settings-subsection admin-settings-security">
           <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
           <h3>Sign-in protection and account recovery</h3>
-          <p>These controls are handled by Supabase Auth and the portal's existing administrator MFA gate. This page reports the implementation boundary; it does not expose switches that could weaken authentication.</p>
+          <p>Manage your authenticator directly on this account. Turning TOTP off removes its enrolled factors; operations that require AAL2 remain protected by Supabase and will not become available at AAL1.</p>
           <div className="admin-settings-security-grid">
-            <article className="admin-settings-security-card">
-              <span className="admin-settings-security-card__icon"><ShieldCheck size={18} /></span>
-              <div><strong>Administrator MFA</strong><p>The portal continues to require its administrator MFA gate after password sign-in.</p></div>
-              <span className="admin-settings-security-card__state">ENFORCED IN PORTAL</span>
-            </article>
+            <AdminTotpSettings />
             <article className="admin-settings-security-card">
               <span className="admin-settings-security-card__icon"><LockKeyhole size={18} /></span>
               <div><strong>Login throttling</strong><p>Supabase Auth applies endpoint rate limits. Password sign-in uses the Auth token endpoint; project-specific limits must be checked in Authentication → Rate Limits.</p></div>

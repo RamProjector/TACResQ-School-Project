@@ -103,20 +103,10 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
     factors: verified,
   };
 
-  // Never delete pending factors during sign-in. A pending enrollment may belong
-  // to another active browser/device; only the factor's explicit owner action
-  // should cancel it. Start this session's own enrollment instead, unless the
-  // complete account-wide provider factor cap has already been reached.
-  const allFactors = factorsResult.data?.all;
-  if (!Array.isArray(allFactors)) throw new Error("The authenticator inventory response was invalid.");
-  if (allFactors.length >= 10) throw new Error("The account has reached the MFA factor limit.");
-  const { data, error } = await auth.mfa.enroll({
-    factorType: "totp",
-    friendlyName: "TACResQ Administrator",
-  });
-  if (error) throw error;
-  const enrollment = parseTotpEnrollment(data);
-  return { state: "enroll", ...enrollment };
+  // TOTP is an account setting. Do not silently enroll or delete factors during
+  // sign-in: administrators with MFA disabled must be able to reach Settings
+  // and explicitly enable it. Privileged RPCs continue to enforce AAL2 server-side.
+  return { state: "ready" };
 }
 
 export default function AdminMfaGate({ children, onSignOut }: {

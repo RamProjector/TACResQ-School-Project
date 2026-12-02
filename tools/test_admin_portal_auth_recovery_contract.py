@@ -35,3 +35,17 @@ print("PASS: Recovery callback mode survives the PKCE SIGNED_IN event and clears
 print("PASS: PASSWORD_RECOVERY sessions can set a confirmed 12–72 character password.")
 print("PASS: Supabase 429 responses receive explicit retry guidance without fake client throttling.")
 print("PASS: Reset responses avoid revealing whether an email has an account.")
+
+MFA_GATE = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text(encoding="utf-8")
+TOTP_SETTINGS = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text(encoding="utf-8")
+assert "Do not silently enroll or delete factors during" in MFA_GATE
+assert "return { state: \"ready\" };" in MFA_GATE
+assert "AdminTotpSettings" in SETTINGS
+assert 'role="switch"' in TOTP_SETTINGS
+assert 'auth.mfa.enroll({' in TOTP_SETTINGS
+assert 'factorType: "totp"' in TOTP_SETTINGS
+assert "auth.mfa.challengeAndVerify" in TOTP_SETTINGS
+assert "auth.mfa.unenroll" in TOTP_SETTINGS
+assert 'currentLevel !== "aal2"' in TOTP_SETTINGS
+assert 'await auth.signOut({ scope: "local" })' in TOTP_SETTINGS
+print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")

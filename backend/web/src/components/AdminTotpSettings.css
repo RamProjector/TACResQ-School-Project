@@ -1,0 +1,14 @@
+.admin-totp-card { align-items: flex-start; }
+.admin-totp-card__body { display: grid; gap: 10px; width: 100%; min-width: 0; }
+.admin-totp-card__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.admin-totp-state { border: 1px solid var(--admin-border, #d5dbe2); border-radius: 999px; padding: 3px 9px; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.admin-totp-state--on { border-color: #27845b; color: #27845b; }
+.admin-totp-form { display: grid; gap: 9px; max-width: 420px; margin-top: 8px; }
+.admin-totp-form input, .admin-totp-form select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--admin-border, #d5dbe2); border-radius: 8px; background: var(--admin-surface, #fff); color: inherit; }
+.admin-totp-form label, .admin-totp-enrollment label { font-size: 12px; font-weight: 700; }
+.admin-totp-enrollment { display: grid; gap: 10px; max-width: 480px; padding: 14px; border: 1px solid var(--admin-border, #d5dbe2); border-radius: 10px; }
+.admin-totp-enrollment .mfa-qr { width: min(220px, 100%); height: auto; padding: 8px; background: white; border-radius: 8px; }
+.admin-totp-enrollment .mfa-secret-field { display: flex; gap: 8px; min-width: 0; }
+.admin-totp-enrollment .mfa-secret-field input { min-width: 0; flex: 1; }
+.admin-totp-pending { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--admin-border, #d5dbe2); border-radius: 8px; }
+.admin-totp-security-note { color: var(--admin-muted, #687382); line-height: 1.5; }
