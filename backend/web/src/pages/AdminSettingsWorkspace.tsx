@@ -189,7 +189,7 @@ export default function AdminSettingsWorkspace({
         <div className="admin-settings-subsection admin-settings-security">
           <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
           <h3>Sign-in protection and account recovery</h3>
-          <p>Manage your authenticator directly on this account. Turning TOTP off removes its enrolled factors; operations that require AAL2 remain protected by Supabase and will not become available at AAL1.</p>
+          <p>Manage your authenticator directly on this account. Turning TOTP off removes its enrolled factors and revokes refresh sessions. Previously issued access tokens may remain valid until expiration; new AAL1 sessions cannot perform AAL2-protected actions.</p>
           <div className="admin-settings-security-grid">
             <AdminTotpSettings />
             <article className="admin-settings-security-card">

@@ -192,7 +192,7 @@ export default function AdminTotpSettings() {
       setCode("");
       setDisableRequested(false);
       setFactors([]);
-      setNotice("TOTP is off. All sessions have been signed out; sign in again with your password. AAL2-protected actions remain unavailable.");
+      setNotice("TOTP is off. Refresh sessions were revoked. Previously issued access tokens may remain valid until expiration; sign in again with your password.");
     } catch {
       await refresh();
       setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
@@ -239,7 +239,7 @@ export default function AdminTotpSettings() {
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}
         {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={16} />{notice}</div>}
         {loading && <LoaderCircle size={18} className="spin" aria-label="Checking authenticator status" />}
-        <small className="admin-totp-security-note">TOTP Off does not bypass server-side AAL2 checks. Privileged actions that require a verified second factor remain blocked until TOTP is enabled and verified.</small>
+        <small className="admin-totp-security-note">New sessions without TOTP are AAL1 and cannot perform AAL2-protected actions. Global sign-out revokes refresh sessions, but previously issued access tokens may remain valid until expiration.</small>
       </div>
     </article>
   );
