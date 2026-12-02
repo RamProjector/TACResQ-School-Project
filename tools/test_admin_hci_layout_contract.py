@@ -173,3 +173,22 @@ for required in (
     "margin-inline: var(--admin-panel-inset)",
 ):
     assert required in CSS, f"Panel content inset is missing {required}"
+
+
+# The Analytics report establishes the shared visual rhythm for every Admin page.
+assert "Report-led consistency across every Admin workspace." in CSS
+for required in (
+    ".admin-overview-activity",
+    ".admin-security-events",
+    ".admin-settings-grid",
+    ".admin-help-grid",
+    ".admin-recovery-grid",
+    ".admin-attachment-grid",
+    ".admin-analytics-detail-grid",
+    ".admin-health-actions",
+    "border-color: var(--line)",
+    "min-height: 40px",
+    "flex-wrap: wrap",
+    "@media (max-width: 760px)",
+):
+    assert required in CSS, f"Report-led page consistency is missing {required}"
