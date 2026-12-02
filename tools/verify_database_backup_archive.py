@@ -37,7 +37,14 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
     extracted: list[Path] = []
     try:
         with tarfile.open(archive_path, mode="r:gz") as bundle:
-            members = bundle.getmembers()
+            # Iterate with a hard member-count ceiling. getmembers() eagerly
+            # materializes every header and lets a hostile archive exhaust
+            # memory before the expected-file check can reject it.
+            members = []
+            for member in bundle:
+                members.append(member)
+                if len(members) > len(EXPECTED_FILES):
+                    raise ValueError("archive contains too many members")
             names = [member.name for member in members]
             if len(names) != len(set(names)) or set(names) != EXPECTED_FILES:
                 raise ValueError("archive must contain each expected backup file exactly once")
