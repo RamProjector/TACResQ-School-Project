@@ -21,6 +21,7 @@ DECLARE
     'private.tacresq_current_auth_session_present_read()',
     'private.tacresq_dispatch_update_incident_status(bigint,text)',
     'private.tacresq_is_incident_assignee(bigint)',
+    'private.tacresq_is_incident_assignee_read(bigint)',
     'private.tacresq_record_location_v2(bigint,double precision,double precision,real,timestamp with time zone)',
     'private.tacresq_release_incident_assignment(bigint,bigint)',
     'private.tacresq_upload_reservation_allows_insert(text,text,bigint)',
@@ -82,8 +83,8 @@ BEGIN
       unexpected_signature;
   END IF;
 
-  IF cardinality(expected_signatures) <> 15 THEN
-    RAISE EXCEPTION 'Private callable-definer inventory must contain exactly 15 signatures; found %',
+  IF cardinality(expected_signatures) <> 16 THEN
+    RAISE EXCEPTION 'Private callable-definer inventory must contain exactly 16 signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -137,4 +138,4 @@ BEGIN
 END;
 $account_suspension_private_definer_inventory$;
 
-\echo 'PASS: all 15 authenticated-callable private SECURITY DEFINER helpers remain inventoried; private schema grants and internal implementation EXECUTE boundaries remain constrained.'
+\echo 'PASS: all 16 authenticated-callable private SECURITY DEFINER helpers remain inventoried; private schema grants and internal implementation EXECUTE boundaries remain constrained.'
