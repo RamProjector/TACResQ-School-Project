@@ -163,4 +163,5 @@ assert "Export CSV" in AUDIT_PAGE
 assert "Export this page" not in AUDIT_PAGE
 assert "<summary><ChevronDown size={14} /> More filters" in AUDIT_PAGE
 assert "Activity log pagination" in AUDIT_PAGE
-assert "function exportVisibleInvestigationEvents" in AUDIT_PAGE
+assert "exportAllMatchingEvents" in AUDIT_PAGE
+assert "MAX_EXPORT_EVENTS = 2000" in AUDIT_PAGE
