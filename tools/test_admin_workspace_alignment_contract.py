@@ -87,6 +87,31 @@ def test_page_composition_styles_are_loaded_after_shared_resolution_styles():
     assert "/* Page-specific composition pass:" in COMPOSITION
     assert ".admin-workspace #admin-user-management > .admin-toolbar {" in COMPOSITION
 
+
+def test_settings_workspace_is_a_separate_controlled_presentation_component():
+    component_path = ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx"
+    component = component_path.read_text(encoding="utf-8")
+    assert 'import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";' in SOURCE
+    assert "settingsPage={settingsPage}" in SOURCE
+    assert "onDirectoryPageSizeChange={(next) => {" in SOURCE
+    assert "onReset={resetPreferences}" in SOURCE
+    assert "onSave={savePreferences}" in SOURCE
+    assert 'type AdminSettingsPage = "general" | "accessibility" | "notifications" | "privacy";' not in SOURCE
+    assert "export type AdminSettingsPage =" in component
+    assert "export type AdminPreferences =" in (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
+    assert 'aria-label="Settings pages"' in component
+    assert 'aria-current={settingsPage === id ? "page" : undefined}' in component
+    assert "onDensityChange" in component
+    assert "onReducedMotionChange" in component
+    assert "onHighContrastChange" in component
+    assert "onDirectoryPageSizeChange" in component
+    assert "Data subject rights and request handling" in component
+    assert "Emergency alert delivery" in component
+    assert "localStorage" not in component
+    assert "@/lib/supabase" not in component
+    assert "Data subject rights and request handling" not in SOURCE
+    assert "Emergency alert delivery" not in SOURCE
+
 if __name__ == "__main__":
     contract_tests = sorted(
         (name, test)
