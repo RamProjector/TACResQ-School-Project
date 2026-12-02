@@ -86,3 +86,16 @@ def test_page_composition_styles_are_loaded_after_shared_resolution_styles():
     assert "/* Page-specific composition pass:" not in CSS
     assert "/* Page-specific composition pass:" in COMPOSITION
     assert ".admin-workspace #admin-user-management > .admin-toolbar {" in COMPOSITION
+
+if __name__ == "__main__":
+    contract_tests = sorted(
+        (name, test)
+        for name, test in globals().items()
+        if name.startswith("test_") and callable(test)
+    )
+    if not contract_tests:
+        raise SystemExit("No Admin contract tests were discovered.")
+    for name, test in contract_tests:
+        test()
+        print(f"PASS {name}")
+    print(f"Passed {len(contract_tests)} Admin contract tests.")
