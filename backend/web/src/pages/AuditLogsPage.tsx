@@ -391,6 +391,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
   const hasFilters = Boolean(query || category !== "all" || source !== "all" || from || to || actorId || targetId || incidentId);
+  const advancedFilterCount = [actorId, targetId, incidentId].filter((value) => value.trim().length > 0).length;
   const firstVisiblePage = Math.max(0, Math.min(page - 2, pageCount - 5));
   const visiblePages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => firstVisiblePage + index);
   const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
@@ -428,7 +429,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
           </div>
         </div>
         <details className="audit-page__technical-filters">
-          <summary><ChevronDown size={14} /> More filters{actorId || targetId || incidentId ? <span className="audit-page__filter-count">3</span> : null}</summary>
+          <summary><ChevronDown size={14} /> More filters{advancedFilterCount > 0 ? <span className="audit-page__filter-count">{advancedFilterCount}</span> : null}</summary>
           <div className="audit-page__advanced-grid">
             <label><span>Actor profile ID</span><input type="number" inputMode="numeric" min="1" step="1" value={actorId} aria-invalid={Boolean(actorId.trim() && actorFilterId === null)} onChange={(event) => { setPage(0); setActorId(event.target.value); }} placeholder="Any actor" /></label>
             <label><span>Target profile ID</span><input type="number" inputMode="numeric" min="1" step="1" value={targetId} aria-invalid={Boolean(targetId.trim() && targetFilterId === null)} onChange={(event) => { setPage(0); setTargetId(event.target.value); }} placeholder="Any target" /></label>
