@@ -2102,3 +2102,21 @@
     text-align: left;
   }
 }
+
+/* Help content follows the same divider-led treatment as other Admin subpages. */
+.admin-workspace .admin-help-card {
+  border: 0;
+  border-top: 1px solid #e5ebe3;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-workspace .admin-help-grid {
+  gap: 0 clamp(20px, 2vw, 30px);
+}
+.admin-workspace .admin-help-card {
+  padding: 16px 0;
+}
+@media (max-width: 760px) {
+  .admin-workspace .admin-help-card { padding: 14px 0; }
+}
