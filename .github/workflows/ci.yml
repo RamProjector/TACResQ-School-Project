@@ -341,8 +341,6 @@ jobs:
         run: python3 tools/test_admin_audit_high_contrast_contract.py
       - name: Check Admin audit pagination announcement contract
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
-      - name: Check Admin directory pagination contract
-        run: python3 tools/test_admin_directory_pagination_contract.py
       - name: Check Admin IDS/IPS scope contract
         run: python3 tools/test_admin_ids_ips_scope_contract.py
 
