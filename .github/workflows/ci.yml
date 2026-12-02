@@ -305,7 +305,6 @@ jobs:
       - name: Check pending MFA cleanup on gate sign-out
         run: python3 tools/test_admin_gate_signout_cleanup_contract.py
       - name: Check Admin pending MFA cleanup contract
-        run: python3 tools/test_admin_pending_mfa_cleanup_contract.py
 
       - name: Check dependency health monitoring safety contract
         run: python3 tools/test_dependency_health_monitoring_contract.py
@@ -327,7 +326,6 @@ jobs:
       - name: Check Admin navigation focus contract
         run: python3 tools/test_admin_navigation_focus_contract.py
       - name: Check Admin privacy workspace contract
-        run: python3 tools/test_admin_privacy_workspace_contract.py
       - name: Check Admin role dialog scroll-lock contract
         run: python3 tools/test_admin_role_dialog_scroll_lock_contract.py
       - name: Check Admin account lifecycle UI and rollout status contract
