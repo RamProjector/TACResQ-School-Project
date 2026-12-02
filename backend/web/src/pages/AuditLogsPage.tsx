@@ -16,9 +16,8 @@ const categoryLabels: Record<Exclude<AdminInvestigationCategory, "all">, string>
   incident: "Incident",
   assignment: "Assignment",
 };
-const sourceLabels: Record<Exclude<AdminInvestigationSource, "all">, string> = {
+const sourceLabels: Partial<Record<Exclude<AdminInvestigationSource, "all">, string>> = {
   admin_audit_logs: "Admin role changes",
-  account_lifecycle_audit_logs: "Account lifecycle",
   supabase_auth_audit_logs: "Supabase Auth",
   incident_status_logs: "Incident status",
   incident_claimability_logs: "Incident claiming",
@@ -76,6 +75,7 @@ function formatDetailLabel(value: string) {
 }
 
 function sourceDisplay(value: string) {
+  if (value === "account_lifecycle_audit_logs") return "Administrative record";
   return sourceLabels[value as Exclude<AdminInvestigationSource, "all">] || formatDetailLabel(value);
 }
 
