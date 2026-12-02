@@ -700,3 +700,12 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The session-correlation migration now validates the PostgREST JWT `sub` and `session_id` claims against a live `auth.sessions` row and stamps that session on device-security inserts only when the trusted writer did not supply one. Explicit session IDs from the native device verifier remain unchanged.
 - The local integration test asserts that an Admin device-revocation event carries the actual administrator session ID. A source-contract assertion also rejects duplicated SQL after the migration's single terminal `COMMIT`.
 - The trigger provides attribution for investigation only; it does not grant access or alter authorization decisions.
+
+## Section 164 — Bound offline backup archive header processing
+
+- The offline PostgreSQL backup archive verifier now streams archive headers instead of eagerly materializing the archive's complete member list. It retains only the four explicitly expected backup components and rejects an unsupported member as soon as it is encountered.
+- Duplicate expected members are rejected immediately; missing expected components are rejected after the header stream ends. Traversal/unknown names, links, special files, malformed entries, and unexpected members remain fail-closed.
+- Added a hostile-archive regression containing 10,000 unsupported member headers. The verifier rejects the first unsupported entry without retaining the attacker-controlled header list. The test also preserves the duplicate-entry and traversal rejection contracts.
+- Exact PR head `978b22768f52d8835ee5e67234e72adfbe1ddcb8` passed all seven workflow groups: Source checks, Android debug/release builds, local Supabase migration replay, clean PostgreSQL migration replay, Laravel/dashboard integration, Android/Web/GitHub Actions CodeQL, repository security guardrails, RPC grant contract, QA stress/prototype capture, frontend review, read-only profile contract, and Render endpoint smoke.
+- The archive regression is synthetic/offline coverage. It does not establish a production backup, real encryption, remote upload, restore, or disaster-recovery drill. No production database, Supabase, Render, or user data was changed.
+- PR #370 remains open and unmerged pending independent human review and the previously documented hosted/device/recovery acceptance gates.
