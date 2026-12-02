@@ -367,10 +367,15 @@ class TacRepository(
 
     suspend fun claimIncident(incidentId: Long): Result<com.tacresq.app.data.model.ClaimIncidentResult> = call {
         require(incidentId > 0) { "Incident ID must be positive." }
+        (api as? TacPresenceApi)?.heartbeatResponderPresence()
         api.claimIncident(incidentId)
     }
 
     suspend fun getClaimableIncidents(): Result<List<Incident>> = call {
+        // Ensure the initial queue read follows a successful session heartbeat.
+        // This avoids a first-render race between AppRoot's periodic heartbeat and
+        // the responder screen's first claimable-incident request.
+        (api as? TacPresenceApi)?.heartbeatResponderPresence()
         api.claimableIncidents()
     }
 
