@@ -1858,7 +1858,7 @@
 }
 
 
-/* Desktop operators can reclaim workspace width without losing navigation context. */
+/* Desktop navigation toggle and persistent collapsed icon rail. */
 .admin-topbar__leading {
   display: flex;
   min-width: 0;
@@ -1913,47 +1913,16 @@
     outline: 3px solid rgba(243,106,67,.5);
     outline-offset: 2px;
   }
-  .admin-shell--sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .admin-shell--sidebar-collapsed > .admin-sidebar {
-    position: fixed;
-    z-index: 120;
-    inset: 0 auto 0 0;
-    width: min(304px, calc(100vw - 52px));
-    height: 100dvh;
-    max-height: 100dvh;
-    padding: 22px 20px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    box-shadow: 18px 0 48px rgba(8, 23, 20, .28);
-    transform: translateX(-105%);
-    visibility: hidden;
-    pointer-events: none;
-    transition: transform .26s cubic-bezier(.2,.75,.25,1), visibility .26s;
-  }
-  .admin-shell--sidebar-collapsed > .admin-main {
-    min-width: 0;
-    grid-column: 1 / -1;
-  }
 }
 @media (max-width: 900px) {
   .admin-shell { transition: none; }
-  .admin-desktop-sidebar-toggle { display: none; }
-  .admin-sidebar-toggle {
-    display: none;
-  }
-  .admin-shell--sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .admin-desktop-sidebar-toggle,
+  .admin-sidebar-toggle { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-shell { transition: none; }
-  .admin-sidebar-toggle {
-    transition: none;
-  }
+  .admin-sidebar-toggle { transition: none; }
 }
-
 
 /* Keep dense account tables easy to scan without changing row meaning or status colors. */
 .admin-table tbody tr:not(.admin-account-details-row) > td { transition: background-color .12s ease; }
@@ -2847,75 +2816,126 @@
 }
 
 
-/* Desktop collapsed navigation is a modal overlay drawer; the workspace remains full-width. */
-@media (min-width: 901px) {
-  .admin-shell--sidebar-collapsed > .admin-sidebar.admin-sidebar--desktop-open {
-    transform: translateX(0);
-    visibility: visible;
-    pointer-events: auto;
-  }
-  .admin-shell > .admin-sidebar.admin-sidebar--desktop-open {
-    z-index: 120;
-  }
-  .admin-shell > .admin-sidebar-backdrop {
-    position: fixed;
-    z-index: 110;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    background: rgba(12, 25, 23, .42);
-    cursor: default;
-    animation: admin-sidebar-backdrop-enter .18s ease-out both;
-  }
-}
-@keyframes admin-sidebar-backdrop-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .admin-shell--sidebar-collapsed > .admin-sidebar,
-  .admin-sidebar-backdrop {
-    transition: none !important;
-    animation: none !important;
-  }
-}
 
-
-/* A collapsed desktop sidebar is removed from the grid, not left as a reserved rail.
-   The drawer is fixed over the workspace and its scrollbar stays visually hidden
-   without disabling keyboard, wheel, or touch scrolling. */
+/* Desktop collapse is a true icon rail; the workspace keeps the remaining width. */
 @media (min-width: 901px) {
   .admin-shell.admin-shell--sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: 76px minmax(0, 1fr) !important;
   }
   .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: min(304px, calc(100vw - 52px));
-    min-width: 0;
-    max-width: min(304px, calc(100vw - 52px));
-    height: 100dvh;
+    position: sticky;
+    top: 0;
+    display: flex;
+    width: 76px;
+    min-width: 76px;
+    max-width: 76px;
+    height: 100vh;
+    max-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 17px 10px 14px;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: none;
     -ms-overflow-style: none;
+    box-shadow: none;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
   }
   .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar::-webkit-scrollbar {
     display: none;
     width: 0;
     height: 0;
   }
-  .admin-shell.admin-shell--sidebar-collapsed > .admin-main {
-    grid-column: 1 / -1;
-    justify-self: stretch;
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-sidebar__header {
+    display: flex;
     width: 100%;
-    min-width: 0;
-    max-width: none;
-    margin-inline: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
   }
-  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar.admin-sidebar--desktop-open {
-    width: min(304px, calc(100vw - 52px));
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .brand {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    padding: 0;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .brand__wordmark,
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-sidebar__context,
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-navigation__group-label,
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-sidebar__bottom,
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-item span {
+    display: none !important;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-sidebar-toggle {
+    width: 38px;
+    height: 34px;
+    border-color: rgba(184,200,191,.18);
+    color: #c6d5ca;
+    background: rgba(255,255,255,.045);
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-navigation {
+    display: flex;
+    width: 100%;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    overflow: visible;
+    padding: 0;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-entry {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-item {
+    display: inline-flex;
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    color: #b8c8bf;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-item svg {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 auto;
+    color: currentColor;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-item:hover {
+    color: #f2f6f0;
+    background: rgba(255,255,255,.08);
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-item--active {
+    border-color: rgba(145,183,162,.24);
+    color: #fff8ee;
+    background: rgba(145,183,162,.17);
+    box-shadow: inset 0 -3px 0 var(--ember);
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-main {
+    grid-column: 2;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell,
+  .admin-shell .admin-sidebar,
+  .admin-shell .admin-nav-item {
+    transition: none !important;
   }
 }
