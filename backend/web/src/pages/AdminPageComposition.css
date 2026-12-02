@@ -404,3 +404,66 @@
     gap: 5px;
   }
 }
+
+
+/* IDS/IPS process flow */
+.admin-workspace .admin-ips-flowchart__steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 20px 24px 24px;
+  list-style: none;
+  counter-reset: ips-step;
+}
+.admin-workspace .admin-ips-flowchart__steps li {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 15px 18px 15px 54px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-surface);
+  counter-increment: ips-step;
+}
+.admin-workspace .admin-ips-flowchart__steps li + li { margin-top: 24px; }
+.admin-workspace .admin-ips-flowchart__steps li + li::before {
+  position: absolute;
+  top: -25px;
+  left: 25px;
+  color: var(--admin-muted);
+  content: "↓";
+  font-size: 18px;
+  line-height: 24px;
+}
+.admin-workspace .admin-ips-flowchart__steps li::after {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--admin-soft);
+  color: var(--admin-ink);
+  content: counter(ips-step);
+  font-size: 12px;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+.admin-workspace .admin-ips-flowchart__steps strong { color: var(--admin-ink); }
+.admin-workspace .admin-ips-flowchart__steps span { color: var(--admin-muted); font-size: 13px; line-height: 1.5; }
+.admin-workspace .admin-ips-flowchart__steps .admin-ips-flowchart__decision {
+  border-style: dashed;
+  border-color: #a18b55;
+  background: #fbf8ed;
+}
+.admin-workspace .admin-ips-flowchart__steps .admin-ips-flowchart__alert {
+  border-color: #d8a2a2;
+  background: #fff8f7;
+}
+@media (max-width: 600px) {
+  .admin-workspace .admin-ips-flowchart__steps { padding: 16px; }
+}
