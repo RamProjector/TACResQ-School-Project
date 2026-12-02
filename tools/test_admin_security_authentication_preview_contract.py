@@ -1,49 +1,35 @@
 #!/usr/bin/env python3
-"""Static contract for the Admin Security authentication activity preview."""
+"""Contract for the focused Admin Security workspace and event navigation."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 console = (root / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
+status = (root / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
+devices = (root / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text(encoding="utf-8")
 client = (root / "backend/web/src/lib/supabase.ts").read_text(encoding="utf-8")
 
-# The preview must use the existing protected investigation API, narrowly
-# scoped to authentication events, and must not imply complete session history.
-assert 'getAdminInvestigationEventsPage(5, 0, "", "authentication", "all"' in console
+# Routine security work stays focused on live controls; the Activity Log is the
+# single full-history surface rather than a second, capped event preview.
+assert 'className="admin-security-intro"' in console
+assert '<AdminSecurityStatus />' in console
+assert '<AdminPasskeys />' in console
+assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in console
+assert "Recent authentication and device-security events" not in console
+assert "Admin access review" not in console
+assert "Security coverage &amp; deployment notes" in status
+assert "<details className=\"admin-security-status__coverage\">" in status
 assert "getAdminInvestigationEventsPage(" in client
-assert 'api_admin_list_investigation_events' in client
-assert 'Recent authentication and device-security events' in console
-assert 'Latest five authentication and device-security events returned by the protected investigation feed' in console
-assert 'the preview is not a complete sign-in or session history' in console
-assert 'This does not prove that no sign-ins occurred.' in console
-assert '<th scope="col">Auth session</th>' in console
-assert '<th scope="col">Severity</th>' in console
-assert 'event.details.severity' in console
-assert 'severity.toUpperCase()' in console
-assert 'event.details.auth_session_id' in console
-assert 'Session · {authSessionId.slice(-8)}' in console
-assert 'The trusted device-verifier writer exists in this branch but is not deployed in the connected project.' in console
-assert 'device-verifier and Play Integrity outcomes' in (root / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
-assert 'use Activity log to search linked events' in console
+assert "api_admin_list_investigation_events" in client
 
-# Prevent stale responses from replacing a newer refresh or a different page.
-assert "authenticationEventsRequest.current" in console
-assert "requestId !== authenticationEventsRequest.current" in console
-assert 'if (activeSection !== "security") return;' in console
-
-# Loading, failure, retry, empty, refresh timestamp, and full-log navigation
-# must remain represented in the UI.
+# Device event correlation remains actionable and routes to Activity Log.
 for marker in (
-    'aria-busy={authenticationEventsLoading}',
-    'authenticationEventsError ?',
-    'Loading authentication activity…',
-    'No authentication events were returned',
-    'void refreshAuthenticationEvents();',
-    'formatManilaDateTime(authenticationEventsLoadedAt)',
-    'aria-live="polite"',
-    'authenticationEventsError ? "Unavailable" : authenticationEventsLoading ? "Refreshing…"',
-
-    'navigateToSection("audit")',
+    "onFindRelated(event.trace_id!)",
+    "onFindRelated(event.device_id!)",
+    "onFindRelated(event.auth_session_id!)",
+    "Find session activity",
+    "Find traced activity",
+    "Find device activity",
 ):
-    assert marker in console, f"Missing authentication preview behavior: {marker}"
+    assert marker in devices, f"Missing device-event correlation action: {marker}"
 
-print("PASS: Admin Security authentication preview is scoped, stale-safe, and explicit about source coverage.")
+print("PASS: Security stays focused on live controls, while device-event correlation remains linked to the unified Activity Log.")
