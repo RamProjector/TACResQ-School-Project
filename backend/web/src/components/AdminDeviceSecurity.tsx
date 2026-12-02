@@ -505,7 +505,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <div className="admin-device-security__events-pagination">
           <span>{securityEventsTotal} recorded event{securityEventsTotal === 1 ? "" : "s"} · page {Math.floor(securityEventsOffset / 25) + 1}</span>
           <div>
-            <button type="button" disabled={securityEventsOffset === 0 || securityEventsLoading} onClick={() => setSecurityEventsOffset(Math.max(0, securityEventsOffset - 25))}>Previous</button>
+            <button type="button" disabled={securityEventsOffset === 0 || securityEventsLoading || Boolean(securityEventsError)} onClick={() => setSecurityEventsOffset(Math.max(0, securityEventsOffset - 25))}>Previous</button>
             <button type="button" disabled={!securityEventsHasMore || securityEventsLoading} onClick={() => setSecurityEventsOffset(securityEventsOffset + 25)}>Next</button>
           </div>
         </div>
