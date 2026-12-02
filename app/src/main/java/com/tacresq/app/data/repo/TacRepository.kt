@@ -142,8 +142,8 @@ class TacRepository(
 
     /** Refresh session presence; assignment authorization remains enforced by Supabase. */
     suspend fun heartbeatResponderPresence(): Result<Unit> = call {
-        val presenceApi = api as? TacPresenceApi
-            ?: throw ApiException("Responder presence is not available with the configured backend.")
+        // The local/demo FakeTacApi has no live server session to publish.
+        val presenceApi = api as? TacPresenceApi ?: return@call Unit
         presenceApi.heartbeatResponderPresence()
     }
 
