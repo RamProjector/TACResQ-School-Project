@@ -81,6 +81,7 @@ checks = {
         "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false" in dispatcher_screen
         and 'true -> "Online"' in dispatcher_screen
         and 'false -> "Offline"' in dispatcher_screen
+        and 'Last seen ${formatTime(timestamp)}' in dispatcher_screen
     ),
 }
 
