@@ -37,9 +37,9 @@ def safe_unpack(archive_path: Path, destination: Path, project_ref: str) -> None
     extracted: list[Path] = []
     try:
         with tarfile.open(archive_path, mode="r:gz") as bundle:
-            # Iterate with a hard member-count ceiling. getmembers() eagerly
-            # materializes every header and lets a hostile archive exhaust
-            # memory before the expected-file check can reject it.
+            # Stream headers and retain only the four unique allowlisted
+            # names. getmembers() eagerly materializes every header and lets
+            # a hostile archive exhaust memory before validation can reject it.
             members = []
             seen_names = set()
             for member in bundle:
