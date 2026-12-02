@@ -111,6 +111,7 @@ EXPECTED = {
     "20261202194516_harden_responder_presence_helper_access.sql",
     "20261202195750_use_statement_time_for_responder_presence_expiry.sql",
     "20261202200246_revoke_client_execute_on_internal_team_assignment.sql",
+    "20261202200630_align_claimable_presence_lifecycle_contract_format.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -463,6 +464,12 @@ internal_assignment_acl = (MIGRATIONS / "20261202200246_revoke_client_execute_on
 assert "REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[])" in internal_assignment_acl
 assert "FROM PUBLIC, anon, authenticated" in internal_assignment_acl
 assert "GRANT EXECUTE" not in internal_assignment_acl.upper()
+
+claimable_contract = (MIGRATIONS / "20261202200630_align_claimable_presence_lifecycle_contract_format.sql").read_text()
+assert "account_status = 'active'" in claimable_contract
+assert "FOR SHARE" in claimable_contract
+assert "private.tacresq_responder_is_online(v_actor_id)" in claimable_contract
+
 
 
 search_path_fix = (MIGRATIONS / "20261023082939_pin_dispatch_team_search_path.sql").read_text()
