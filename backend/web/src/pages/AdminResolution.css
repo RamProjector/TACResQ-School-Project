@@ -1480,7 +1480,6 @@
   .admin-shell .admin-panel > :is(
     .admin-overview-activity,
     .admin-overview-shortcuts__grid,
-    .admin-security-events,
     .admin-security-note,
     .admin-lifecycle-history,
     .admin-account-activity,
