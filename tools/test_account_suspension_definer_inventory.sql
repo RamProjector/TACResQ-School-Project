@@ -263,6 +263,38 @@ BEGIN
     RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
   END IF;
 
+  -- Presence heartbeat must bind to the signed Auth session and reject suspended
+  -- or non-field-unit profiles. Session-end deliberately remains available to the
+  -- same authenticated JWT so a suspended account can clear only its own presence row.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_responder_presence_heartbeat()')
+      AND p.prosecdef
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%auth.uid()%'
+      AND p.prosrc LIKE '%auth.jwt()%'
+      AND p.prosrc LIKE '%session_id%'
+      AND p.prosrc LIKE '%p.account_status = ''active''%'
+      AND p.prosrc LIKE '%p.role IN (''responder'',''driver'')%'
+      AND p.prosrc LIKE '%INSERT INTO private.responder_presence%'
+  ) THEN
+    RAISE EXCEPTION 'Responder heartbeat must use signed session identity and require an active responder/driver profile';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_responder_presence_end()')
+      AND p.prosecdef
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%auth.uid()%'
+      AND p.prosrc LIKE '%auth.jwt()%'
+      AND p.prosrc LIKE '%session_id%'
+      AND p.prosrc LIKE '%DELETE FROM private.responder_presence%'
+      AND p.prosrc NOT LIKE '%p_profile_id%'
+  ) THEN
+    RAISE EXCEPTION 'Responder presence end must delete only the caller session derived from its JWT';
+  END IF;
+
   IF cardinality(expected_signatures) <> 40 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain 35 public API and five private device SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
