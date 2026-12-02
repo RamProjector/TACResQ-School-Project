@@ -271,12 +271,11 @@ export default function AdminMfaGate({ children, onSignOut }: {
             {qrCode && <img className="mfa-qr" src={qrCode} alt="Scan this QR code with Google Authenticator" />}
             <label htmlFor="mfa-secret">Manual setup key</label>
             <div className="mfa-secret-field">
-              <input id="mfa-secret" type={showSecret ? "text" : "password"} readOnly value={secret} autoComplete="off" spellCheck={false} aria-describedby="mfa-secret-help" />
+              <input id="mfa-secret" type={showSecret ? "text" : "password"} readOnly value={secret} autoComplete="off" spellCheck={false} />
               <button className="button button--quiet" type="button" onClick={() => setShowSecret((visible) => !visible)} aria-label={showSecret ? "Hide manual setup key" : "Show manual setup key"} aria-pressed={showSecret}>
                 {showSecret ? <EyeOff size={15} /> : <Eye size={15} />}{showSecret ? "Hide key" : "Show key"}
               </button>
             </div>
-            <p className="mfa-help" id="mfa-secret-help">The setup key is hidden until you choose to reveal it. Keep it private; anyone who has it can generate your administrator codes.</p>
           </div>
         )}
         {(state === "enroll" || state === "verify") && (
@@ -308,7 +307,6 @@ export default function AdminMfaGate({ children, onSignOut }: {
             <button className="button button--primary button--wide" type="button" onClick={() => window.location.reload()}>Retry security check</button>
           </>
         )}
-        <div className="gate-footnote">Supabase Auth generates and verifies the TOTP factor. TACResQ does not send OTP codes by SMS or email. The setup key is shown only during enrollment and is not written to TACResQ application tables.</div>
       </section>
     </main>
   );
