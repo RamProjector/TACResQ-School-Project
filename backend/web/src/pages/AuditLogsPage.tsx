@@ -427,8 +427,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, total);
   return (
-    <section className="audit-page" aria-label="Activity log" aria-busy={loading}>
-      <div className="audit-page__toolbar" aria-label="Activity log actions">
+    <section className="audit-page" aria-label="System logs" aria-busy={loading}>
+      <div className="audit-page__toolbar" aria-label="System log actions">
         <button className="admin-refresh" type="button" onClick={() => {
           setLoading(true);
           setRefreshVersion((current) => current + 1);
@@ -444,7 +444,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <div className="audit-page__filter-primary">
           <label className="admin-search audit-page__search">
             <Search size={16} />
-            <input type="search" value={query} onChange={(event) => { setPage(0); setQuery(event.target.value); }} maxLength={120} placeholder="Search activity, people, incidents or references" aria-label="Search activity log" />
+            <input type="search" value={query} onChange={(event) => { setPage(0); setQuery(event.target.value); }} maxLength={120} placeholder="Search users, operations, sessions, or log references" aria-label="Search system logs" />
           </label>
           <label><span>Category</span><select value={category} onChange={(event) => { setPage(0); setCategory(event.target.value as AdminInvestigationCategory); }}><option value="all">All categories</option><option value="administrative">Administrative</option><option value="authentication">Authentication</option><option value="operations">API operations</option><option value="incident">Incident</option><option value="assignment">Assignment</option></select></label>
           <label><span>Source</span><select value={source} onChange={(event) => { setPage(0); setSource(event.target.value as AdminInvestigationSource); }}><option value="all">All sources</option>{Object.entries(sourceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -491,7 +491,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       {exportFeedback && <p className={"audit-page__feedback" + (exportFeedback.startsWith("The matching") ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{exportFeedback}</p>}
 
       <div className="audit-page__list audit-page__results" id="audit-event-list" aria-busy={loading}>
-        <div className="admin-table-wrap audit-page__table-wrap" role="region" aria-label="Recorded activity; horizontally scrollable" tabIndex={0}>
+        <div className="admin-table-wrap audit-page__table-wrap" role="region" aria-label="System log entries; horizontally scrollable" tabIndex={0}>
           <table className="admin-table audit-page__table" aria-label="Recorded administrative and operational activity">
             <thead>
               <tr>
