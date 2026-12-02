@@ -78,7 +78,7 @@ assert "api_admin_list_audit_logs_page" in supabase_client
 assert '<h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>' in audit_page, "Internal identifiers must remain in the separate technical-context disclosure."
 assert 'className="audit-page__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
 assert "Actor profile ID" in audit_page and "Target profile ID" in audit_page
-assert 'account_lifecycle_audit_logs: "Account lifecycle"' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed."
+assert 'if (value === "account_lifecycle_audit_logs") return "Administrative record";' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed without exposing an unnecessary source label."
 assert "api_admin_list_account_lifecycle_events" in supabase_client
 assert "Account lifecycle history will appear after the reviewed database migration is applied." in supabase_client
 assert "SENSITIVE_AUDIT_DETAIL_KEY" in audit_page, "Activity details must redact credentials and sensitive fields."
