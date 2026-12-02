@@ -407,7 +407,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         }} disabled={loading || Boolean(dateRangeError || idFilterError)} aria-label="Refresh investigation activity">
           <RefreshCw size={15} className={loading ? "admin-spin" : undefined} /> {loading ? "Refreshing…" : error ? "Retry" : "Refresh"}
         </button>
-        <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Exports all matching investigation events, up to ${MAX_EXPORT_EVENTS.toLocaleString()}; account lifecycle history is separate.`}>
+        <button className="admin-refresh" type="button" onClick={() => { void exportAllMatchingEvents(); }} disabled={loading || exporting || total === 0 || Boolean(dateRangeError || idFilterError)} title={`Export all matching events, up to ${MAX_EXPORT_EVENTS.toLocaleString()}.`}>
           {exporting ? <LoaderCircle size={15} className="admin-spin" /> : <Download size={15} />} {exporting ? "Preparing export…" : "Export all matches"}
         </button>
       </div>
@@ -443,7 +443,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         <span className="admin-data-freshness" data-state={error ? "error" : loading ? "loading" : lastSuccessfulRefresh ? "success" : "empty"}>{error ? "Unavailable" : loading ? "Refreshing…" : lastSuccessfulRefresh ? "Updated " + formatDate(lastSuccessfulRefresh) + " · Asia/Manila" : "Not yet refreshed"}</span>
       </div>
 
-      {exportFeedback && <p className="audit-page__copy-error" role="status" aria-live="polite">{exportFeedback}</p>}
+      {(copyError || copiedEventId) && <p className="audit-page__feedback" role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
+      {exportFeedback && <p className="audit-page__feedback" role="status" aria-live="polite">{exportFeedback}</p>}
 
       <div className="audit-page__list" id="audit-event-list" aria-busy={loading}>
         {loading ? (
@@ -451,8 +452,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         ) : events.length === 0 ? (
           <div className="admin-empty">
             <Clock3 size={20} />
-            <strong>{error ? "Investigation records unavailable" : "No matching activity"}</strong>
-            <span>{error ? "No sample records are shown. Refresh after checking the Admin database connection." : "Try another search, date range, category, or source."}</span>
+            <strong>{error ? "Activity unavailable" : "No matching activity"}</strong>
+            <span>{error ? "Check the connection and retry." : "Try another search, date range, category, or source."}</span>
           </div>
         ) : events.map((event) => (
           <article className="audit-event-card" key={event.event_id}>
