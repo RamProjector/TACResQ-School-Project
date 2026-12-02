@@ -14,8 +14,8 @@ def test_activity_log_keeps_primary_search_and_source_category_filters():
 def test_activity_log_keeps_date_presets_and_advanced_actor_target_incident_filters():
     assert 'aria-label="Activity date range"' in PAGE
     assert 'aria-label="Quick date range"' in PAGE
-    for days in ("7", "30", "90"):
-        assert "{days}d" in PAGE
+    assert "[7, 30, 90].map((days)" in PAGE
+    assert ">{days}d</button>" in PAGE
     assert 'Actor profile ID' in PAGE
     assert 'Target profile ID' in PAGE
     assert 'Incident ID' in PAGE
