@@ -456,7 +456,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <div>
           <p className="admin-eyebrow">DEVICE REGISTRY</p>
           <h2 id="admin-device-security-title"><ShieldAlert size={19} /> Device security</h2>
-          <p>Review registered device metadata and revoke a device registration with an auditable reason.</p>
+          <p>Review registrations and revoke devices with an audit reason.</p>
         </div>
         <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={loading}>
           <RefreshCw size={15} className={loading ? "admin-spin" : ""} /> Refresh
@@ -467,8 +467,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <div className="admin-device-security__events-heading">
           <div>
             <p className="admin-eyebrow">GLOBAL EVENT STREAM</p>
-            <h3 id="admin-device-security-events-title">Security events &amp; alerts</h3>
-            <p>Server-recorded device-security events across registered devices. Severity is the event writer's classification, not a confirmed compromise verdict.</p>
+            <h3 id="admin-device-security-events-title">Security events</h3>
+            <p>Recorded device-security events. Severity reflects the event classification, not a confirmed compromise.</p>
           </div>
           <div className="admin-device-security__events-actions">
             <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
@@ -507,7 +507,6 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
               </li>
             ))}
           </ol>}
-        <p className="admin-device-security__events-export-note">Export retrieves every matching event up to 2,000 rows and rejects count changes, duplicate IDs, or broken chronology. Offset pagination is not a frozen database snapshot.</p>
         <div className="admin-device-security__events-pagination">
           <span>{securityEventsTotal} recorded event{securityEventsTotal === 1 ? "" : "s"} · page {Math.floor(securityEventsOffset / 25) + 1}</span>
           <div>
