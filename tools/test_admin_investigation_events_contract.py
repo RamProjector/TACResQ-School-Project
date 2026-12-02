@@ -202,7 +202,7 @@ for marker in (
     "Correlation ID",
     "Auth session ID",
     "Provider request ID",
-    'placeholder="Search activity, people, incidents or references"',
+    'placeholder="Search users, operations, sessions, or log references"',
     'getTechnicalReference(event, "trace_id")',
     "W3C trace ID",
     "function findRelatedEvents(reference: string)",
