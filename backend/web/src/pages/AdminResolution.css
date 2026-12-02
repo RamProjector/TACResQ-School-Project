@@ -1190,12 +1190,6 @@
 .admin-shell .admin-overview-summary .admin-metrics strong {
   margin-block: 10px 5px;
 }
-.admin-shell .admin-overview-metrics__scope {
-  margin: 0;
-  color: #718081;
-  font-size: var(--admin-ui-label);
-  line-height: 1.5;
-}
 .admin-shell .admin-overview-disclosure {
   min-width: 0;
   color: var(--muted);
