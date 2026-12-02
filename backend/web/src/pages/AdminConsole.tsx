@@ -37,17 +37,14 @@ import {
   getAdminAnalyticsSummary,
   getMyAdminNotifications,
   markMyAdminNotificationRead,
-  getAdminAccountLifecycleEvents,
   getAdminInvestigationEventsPage,
   getAdminUsersPage,
   getMyProfile,
   setAdminUserRole,
-  setAdminAccountStatus,
 } from "@/lib/supabase";
 import type {
   AdminAnalyticsSummary,
   AdminInboxNotification,
-  AdminAccountLifecycleEvent,
   AdminInvestigationEvent,
   AdminManagedRole,
   AdminUser,
@@ -284,13 +281,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     return () => window.clearInterval(interval);
   }, [refreshNotifications]);
 
-  const [lifecycleEvents, setLifecycleEvents] = useState<AdminAccountLifecycleEvent[]>([]);
-  const [lifecycleHistoryError, setLifecycleHistoryError] = useState<string | null>(null);
-  const [lifecycleHistoryTotal, setLifecycleHistoryTotal] = useState(0);
-  const [lifecycleHistoryLoading, setLifecycleHistoryLoading] = useState(false);
-  const [lifecycleHistoryHasMore, setLifecycleHistoryHasMore] = useState(false);
-  const lifecycleHistoryOffset = useRef(0);
-  const lifecycleHistoryRequest = useRef(0);
   const [todayActivityEvents, setTodayActivityEvents] = useState<AdminInvestigationEvent[]>([]);
   const [todayActivityCount, setTodayActivityCount] = useState<number | null>(null);
   const [todayActivityLoading, setTodayActivityLoading] = useState(false);
@@ -672,7 +662,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [directoryLoadedAt, setDirectoryLoadedAt] = useState<string | null>(null);
   const [directoryResultsKey, setDirectoryResultsKey] = useState<string | null>(null);
   const [target, setTarget] = useState<AdminUser | null>(null);
-  const [lifecycleTarget, setLifecycleTarget] = useState<AdminUser | null>(null);
   const [expandedAccountId, setExpandedAccountId] = useState<number | null>(null);
   const [accountActivityAccountId, setAccountActivityAccountId] = useState<number | null>(null);
   const [accountActivityEvents, setAccountActivityEvents] = useState<AdminInvestigationEvent[]>([]);
@@ -695,7 +684,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   // keystrokes while the operator is editing another control.
   useEffect(() => {
     const focusDirectorySearch = (event: KeyboardEvent) => {
-      if (activeSection !== "users" || target || lifecycleTarget ||
+      if (activeSection !== "users" || target ||
           event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey) return;
       const element = event.target;
       if (element instanceof HTMLElement &&
@@ -706,7 +695,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     };
     document.addEventListener("keydown", focusDirectorySearch);
     return () => document.removeEventListener("keydown", focusDirectorySearch);
-  }, [activeSection, target, lifecycleTarget]);
+  }, [activeSection, target]);
 
   // Long Admin pages retain a quick, keyboard-accessible route back to the
   // workspace header. Respect the operator's reduced-motion preference.
@@ -719,14 +708,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
   // Return keyboard focus to the control that opened the role-change dialog.
   useEffect(() => {
-    if (target || lifecycleTarget) return;
+    if (target) return;
     const trigger = previousFocus.current;
     if (trigger?.isConnected) trigger.focus();
     previousFocus.current = null;
-  }, [target, lifecycleTarget]);
+  }, [target]);
 
   useEffect(() => {
-    if (!target && !lifecycleTarget) return;
+    if (!target) return;
     const root = modalRoot.current;
     // Keep the page behind the privileged dialog from scrolling on touch or
     // wheel input; restore the exact prior body style when the dialog closes.
@@ -737,7 +726,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !saving) {
         setTarget(null);
-        setLifecycleTarget(null);
+        
         return;
       }
       if (event.key !== "Tab") return;
@@ -765,7 +754,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousBodyOverflow;
     };
-  }, [target, lifecycleTarget, saving]);
+  }, [target, saving]);
 
   async function loadAccountActivity(user: AdminUser) {
     const requestId = ++accountActivityRequestVersion.current;
@@ -872,38 +861,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     accountActivityOffsets.current = { actor: 0, target: 0 };
   }, [expandedAccountId, accountActivityAccountId]);
 
-  async function loadMoreLifecycleHistory() {
-    if (lifecycleHistoryLoading || !lifecycleHistoryHasMore) return;
-    const requestId = ++lifecycleHistoryRequest.current;
-    const offset = lifecycleHistoryOffset.current;
-    setLifecycleHistoryLoading(true);
-    setLifecycleHistoryError(null);
-    try {
-      const history = await getAdminAccountLifecycleEvents(10, offset);
-      if (requestId !== lifecycleHistoryRequest.current) return;
-      // Advance by source rows returned, not unique rows displayed. Concurrent
-      // offset pages can overlap; deduplication must not cause the next request
-      // to repeat an already-read offset.
-      const nextOffset = offset + history.events.length;
-      lifecycleHistoryOffset.current = nextOffset;
-      setLifecycleEvents((current) => {
-        const seen = new Set(current.map((event) => event.id));
-        return [...current, ...history.events.filter((event) => !seen.has(event.id))];
-      });
-      setLifecycleHistoryTotal(history.total_count);
-      const hasMore = history.events.length > 0 && nextOffset < history.total_count;
-      setLifecycleHistoryHasMore(hasMore);
-      if (history.events.length === 0 && nextOffset < history.total_count) {
-        setLifecycleHistoryError("No additional rows were returned. The source total may have changed; refresh the user directory before continuing.");
-      }
-    } catch {
-      if (requestId === lifecycleHistoryRequest.current) {
-        setLifecycleHistoryError("Older account lifecycle events could not be loaded. Refresh the account history and retry.");
-      }
-    } finally {
-      if (requestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
-    }
-  }
 
 
   const refresh = useCallback(async () => {
@@ -951,8 +908,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setTotalUsers(0);
       setDirectoryLoadedAt(null);
       setDirectoryResultsKey(null);
-      // Dependency health is fetched independently and may still be valid
-      // even when the account-directory RPC fails.
       const message = "The Admin directory could not be loaded. Check Admin access and connection, then retry.";
       setDirectoryError(message);
       setError(message);
@@ -1035,54 +990,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setError(null);
     setNotice(null);
     setRoleToast(null);
-  }
-
-  async function changeAccountStatus(user: AdminUser) {
-    if (user.role === "admin" || saving || roleChangeInFlight.current) return;
-    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setLifecycleTarget(user);
-    setReason("");
-    setRoleToast(null);
-  }
-
-  async function confirmAccountStatusChange() {
-    if (!lifecycleTarget || saving || roleChangeInFlight.current) return;
-    const expectedStatus = lifecycleTarget.account_status;
-    const nextStatus = expectedStatus === "active" ? "suspended" : "active";
-    const normalizedReason = reason.trim();
-    if (normalizedReason.length < 10 || normalizedReason.length > 500) {
-      setRoleToast({ type: "error", message: "Enter an audit reason between 10 and 500 characters." });
-      return;
-    }
-    roleChangeInFlight.current = true;
-    setSaving(true);
-    try {
-      const latestPage = await getAdminUsersPage(100, 0, String(lifecycleTarget.id), "all");
-      const latest = latestPage.users.find((item) => item.id === lifecycleTarget.id);
-      if (!latest || latest.account_status !== expectedStatus || latest.role !== lifecycleTarget.role) {
-        setLifecycleTarget(null);
-        setReason("");
-        await refresh();
-        setRoleToast({ type: "error", message: "This account changed while confirmation was open. Review its refreshed status before trying again." });
-        return;
-      }
-      await setAdminAccountStatus(lifecycleTarget.id, expectedStatus, nextStatus, normalizedReason);
-      setLifecycleTarget(null);
-      setReason("");
-      setRoleToast({ type: "success", message: lifecycleTarget.name + " was " + (nextStatus === "suspended" ? "suspended" : "reactivated") + ". The action was recorded in lifecycle history." });
-      await refresh();
-    } catch (cause) {
-      const concurrentChange = cause instanceof Error && cause.message.includes("changed by another administrator");
-      if (concurrentChange) {
-        setLifecycleTarget(null);
-        setReason("");
-        await refresh();
-      }
-      setRoleToast({ type: "error", message: concurrentChange ? "Another administrator changed this account first. The directory has been refreshed." : "The account status change could not be confirmed. Refresh the directory and retry if the status is unchanged." });
-    } finally {
-      roleChangeInFlight.current = false;
-      setSaving(false);
-    }
   }
 
   async function confirmRoleChange() {
@@ -1252,7 +1159,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
             <section className="admin-metrics" aria-label="Operational snapshot">
               <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Active filters</small></article>
-              <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Integrated sources · Manila time</small></article>
+              <article><span>LOG ENTRIES TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Manila time</small></article>
             </section>
           </div>
           <div className="admin-overview-grid" aria-label="Overview workspace">
@@ -1262,7 +1169,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <div className="admin-overview-activity__actions">
                 <span className="admin-data-freshness" data-state={todayActivityError ? "error" : todayActivityLoading ? "loading" : todayActivityLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading…" : todayActivityLoadedAt ? "Updated " + formatManilaDateTime(todayActivityLoadedAt) : "Not yet retrieved"}</span>
                 <button type="button" className="admin-refresh" onClick={() => void refreshTodayActivity()} disabled={todayActivityLoading}><RefreshCw size={14} className={todayActivityLoading ? "admin-spin" : ""} /> {todayActivityError ? "Retry" : "Refresh"}</button>
-                <button type="button" className="admin-refresh" onClick={navigateToTodayActivityLog}>Open Today in Activity Log</button>
+                <button type="button" className="admin-refresh" onClick={navigateToTodayActivityLog}>Open today’s logs</button>
               </div>
             </div>
             {todayActivityError ? (
@@ -1300,22 +1207,21 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <p className="admin-directory-status" id="admin-directory-status" role="status" aria-live="polite">{directoryFilterPending ? "Updating account results…" : refreshing ? "Updating account results…" : directoryError ? "Account results could not be retrieved. Use Refresh data to try again." : hasDirectoryFilters ? "Showing " + totalUsers.toLocaleString() + " matching accounts. Search and role filters are applied on the server." : "Showing all accounts. Search and role filters are applied on the server."}{directoryLoadedAt && !directoryError ? " Last successful retrieval: " + formatManilaDateTime(directoryLoadedAt) + " (Asia/Manila)." : ""}</p>
             <div className="admin-table-wrap" role="region" aria-label="Account results; horizontally scrollable" tabIndex={0} aria-busy={loading || refreshing || directoryFilterPending}>
               <table className="admin-table" id="admin-account-directory-table" aria-label="Administrator account directory" aria-describedby="admin-directory-status">
-                <caption className="admin-table-caption">Account details, lifecycle status, and available administrative actions for the current directory page.</caption>
-                <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Account status</th><th scope="col">Duty status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
+                <caption className="admin-table-caption">Application users, assigned roles, account status, and role actions.</caption>
+                <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Account status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
                 <tbody>
                   {directoryFilterPending ? (
-                    <tr><td colSpan={6}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Applying search…</div></td></tr>
+                    <tr><td colSpan={5}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Applying search…</div></td></tr>
                   ) : loading && users.length === 0 ? (
-                    <tr><td colSpan={6}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
+                    <tr><td colSpan={5}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
                   ) : filteredUsers.length === 0 ? (
-                    <tr><td colSpan={6}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
+                    <tr><td colSpan={5}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
                   ) : filteredUsers.map((user) => (
                     <Fragment key={user.id}>
                       <tr className={expandedAccountId === user.id ? "admin-account-row--expanded" : undefined}>
                         <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small></span></div></td>
                         <td><span className={"admin-role admin-role--" + user.role}>{displayRole(user.role)}</span></td>
                         <td><span className={"admin-account-status admin-account-status--" + user.account_status}>{user.account_status === "active" ? "Active" : "Suspended"}</span></td>
-                        <td><span className="admin-duty">{user.duty_status ? user.duty_status.replaceAll("_", " ") : "Not applicable"}</span></td>
                         <td className="admin-date">{formatDate(user.created_at)}</td>
                         <td>
                           <div className="admin-account-actions">
@@ -1332,16 +1238,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                             {user.role === "admin" ? (
                               <span className="admin-provisioned">Operator managed</span>
                             ) : (
-                              <>
-                              <button
-                                className="admin-account-details"
-                                type="button"
-                                aria-label={(user.account_status === "active" ? "Suspend account for " : "Reactivate account for ") + user.name}
-                                onClick={() => { void changeAccountStatus(user); }}
-                                disabled={loading || refreshing || saving || directoryFilterPending || Boolean(directoryError)}
-                              >
-                                {user.account_status === "active" ? "Suspend" : "Reactivate"}
-                              </button>
                               <button
                                 className="admin-change-role"
                                 type="button"
@@ -1351,14 +1247,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               >
                                 <ArrowDownUp size={14} /> Change role
                               </button>
-                              </>
                             )}
                           </div>
                         </td>
                       </tr>
                       {expandedAccountId === user.id && (
                         <tr className="admin-account-details-row">
-                          <td colSpan={6}>
+                          <td colSpan={5}>
                             <section
                               className="admin-account-details-panel"
                               id={"admin-account-details-" + user.id}
@@ -1367,16 +1262,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               <div><span>Profile identifier</span><strong>#{user.id}</strong></div>
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
                               <div><span>Account status</span><strong>{user.account_status === "active" ? "Active" : "Suspended"}</strong></div>
-                              <div>
-                                <span>Operational duty status</span>
-                                <strong>{user.duty_status ? user.duty_status.replaceAll("_", " ") : "Not applicable"}</strong>
-                              </div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
-                              <p>
-                                These are the account fields currently returned by the protected Admin directory.
-                                Duty status is operational availability, not sign-in or suspension status.
-                                The preview below uses only event sources currently integrated into the protected investigation feed; it is not a complete account activity timeline.
-                              </p>
                               <div className="admin-account-activity">
                                 <button
                                   className="admin-account-details"
@@ -1400,7 +1286,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                       <p>No matching events were returned for this profile.</p>
                                     ) : (
                                       <>
-                                        <p>{accountActivityEvents.length.toLocaleString()} events loaded from the connected investigation sources. This is not a complete account history.</p>
+                                        <p>{accountActivityEvents.length.toLocaleString()} matching log entries.</p>
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
@@ -1430,43 +1316,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </table>
             </div>
             <nav className="admin-pagination" aria-label="User directory pagination" aria-controls="admin-account-directory-table"><span role="status" aria-live="polite">{totalUsers === 0 ? "Showing 0 accounts" : `Showing ${page * pageSize + 1}–${Math.min((page + 1) * pageSize, totalUsers)} of ${totalUsers.toLocaleString()} accounts`} <span aria-hidden="true">·</span> Page {totalUsers === 0 ? 0 : page + 1} of {Math.max(1, Math.ceil(totalUsers / pageSize))}</span><div><button type="button" aria-label="Previous page of accounts" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || refreshing || directoryFilterPending || Boolean(directoryError)}>Previous</button><button type="button" aria-label="Next page of accounts" onClick={() => setPage((current) => current + 1)} disabled={refreshing || directoryFilterPending || Boolean(directoryError) || (page + 1) * pageSize >= totalUsers}>Next</button></div></nav>
-            <section className="admin-panel admin-lifecycle-history" aria-labelledby="admin-lifecycle-history-title">
-              <div className="admin-panel__heading">
-                <div><p className="admin-eyebrow">ACCOUNT GOVERNANCE</p><h2 id="admin-lifecycle-history-title">Recent suspension activity</h2></div>
-                <span className="admin-count">{lifecycleEvents.length.toLocaleString()} of {lifecycleHistoryTotal.toLocaleString()} events</span>
-              </div>
-              {lifecycleHistoryError && <p className="admin-panel__footnote" role="alert">{lifecycleHistoryError}</p>}
-              {lifecycleEvents.length === 0 ? (
-                <div className="admin-empty" role="status">
-                  {lifecycleHistoryLoading ? "Loading suspension activity…" : lifecycleHistoryError ? "Suspension activity is unavailable." : "No suspension or reactivation events recorded."}
-                </div>
-              ) : (
-                <div className="admin-table-wrap">
-                  <table className="admin-table" aria-label="Recent account suspension and reactivation history">
-                    <thead><tr><th scope="col">Action</th><th scope="col">Account</th><th scope="col">Administrator</th><th scope="col">Reason</th><th scope="col">Recorded</th></tr></thead>
-                    <tbody>
-                      {lifecycleEvents.map((event) => (
-                        <tr key={event.id}>
-                          <td><span className={"admin-account-status admin-account-status--" + (event.action === "account_suspended" ? "suspended" : "active")}>{event.action === "account_suspended" ? "Suspended" : "Reactivated"}</span></td>
-                          <td>{event.target_name} <small>#{event.target_profile_id}</small></td>
-                          <td>{event.actor_identity}</td>
-                          <td className="admin-audit-reason">{event.reason}</td>
-                          <td className="admin-date">{formatDate(event.created_at)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {lifecycleHistoryHasMore && (
-                <div className="admin-pagination" aria-label="Account lifecycle history pagination">
-                  <span>{Math.max(0, lifecycleHistoryTotal - lifecycleHistoryOffset.current).toLocaleString()} older events remaining</span>
-                  <button type="button" onClick={() => { void loadMoreLifecycleHistory(); }} disabled={lifecycleHistoryLoading}>
-                    {lifecycleHistoryLoading ? "Loading…" : "Load older events"}
-                  </button>
-                </div>
-              )}
-            </section>
+
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
@@ -1751,8 +1601,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         </button>
       )}
 
-      {(target || lifecycleTarget) && (
-        <div className="admin-modal-scrim" ref={modalRoot} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) { setTarget(null); setLifecycleTarget(null); setReason(""); } }}>
+      {target && (
+        <div className="admin-modal-scrim" ref={modalRoot} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) { setTarget(null); setReason(""); } }}>
           {target ? (
             <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-role-dialog-title" aria-describedby="admin-role-dialog-description">
               <button className="admin-modal__close" type="button" aria-label="Close role change" onClick={() => setTarget(null)} disabled={saving}><X size={18} /></button>
@@ -1763,18 +1613,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <label className="admin-form-label" htmlFor="admin-change-reason">Reason <span>Required</span></label><textarea id="admin-change-reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={500} rows={4} disabled={saving} aria-describedby="admin-reason-count" />
               <div className="admin-reason-count" id="admin-reason-count">{reason.trim().length}/500 · minimum 10</div>
               <div className="admin-modal__actions"><button className="admin-modal-cancel" type="button" onClick={() => setTarget(null)} disabled={saving}>Cancel</button><button className="admin-modal-confirm" type="button" onClick={() => { void confirmRoleChange(); }} disabled={saving || nextRole === target.role || reason.trim().length < 10 || reason.trim().length > 500}>Confirm role change</button></div>
-            </section>
-          ) : lifecycleTarget ? (
-            <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-lifecycle-dialog-title" aria-describedby="admin-lifecycle-dialog-description">
-              <button className="admin-modal__close" type="button" aria-label="Close confirmation" onClick={() => { setLifecycleTarget(null); setReason(""); }} disabled={saving}><X size={18} /></button>
-              <div className="admin-modal__icon"><ShieldAlert size={22} /></div><p className="admin-eyebrow">ACCOUNT GOVERNANCE</p>
-              <h2 id="admin-lifecycle-dialog-title">{lifecycleTarget.account_status === "active" ? "Suspend account" : "Reactivate account"}</h2>
-              <p className="admin-modal__description" id="admin-lifecycle-dialog-description">Confirm the account status change for <strong>{lifecycleTarget.name}</strong> ({lifecycleTarget.email}). The database rechecks the expected current status under a row lock and records the decision in immutable history.</p>
-              <div className="admin-role-transition"><div><span>Current status</span><strong>{lifecycleTarget.account_status === "active" ? "Active" : "Suspended"}</strong></div><span>→</span><div><span>New status</span><strong>{lifecycleTarget.account_status === "active" ? "Suspended" : "Active"}</strong></div></div>
-              <p className="admin-role-warning">Suspension blocks protected account operations. Already-issued authentication tokens are not immediately revoked.</p>
-              <label className="admin-form-label" htmlFor="admin-lifecycle-reason">Reason <span>Required</span></label><textarea id="admin-lifecycle-reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={500} rows={4} placeholder="Record the administrative reason." disabled={saving} />
-              <div className="admin-reason-count">{reason.trim().length}/500 · minimum 10</div>
-              <div className="admin-modal__actions"><button className="admin-modal-cancel" type="button" onClick={() => { setLifecycleTarget(null); setReason(""); }} disabled={saving}>Cancel</button><button className="admin-modal-confirm" type="button" onClick={() => { void confirmAccountStatusChange(); }} disabled={saving || reason.trim().length < 10 || reason.trim().length > 500}>{saving ? "Saving…" : "Confirm status change"}</button></div>
             </section>
           ) : null}
         </div>
