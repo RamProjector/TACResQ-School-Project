@@ -1,4 +1,4 @@
-import { Bell, Eye, LockKeyhole, RotateCcw, Save, Settings, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { Bell, Eye, LockKeyhole, Mail, RotateCcw, Save, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "./adminSettingsTypes";
 
 type AdminSettingsWorkspaceProps = {
@@ -201,12 +201,12 @@ export default function AdminSettingsWorkspace({
               <span className="admin-settings-security-card__state">SUPABASE-MANAGED</span>
             </article>
             <article className="admin-settings-security-card">
-              <span className="admin-settings-security-card__icon"><Bell size={18} /></span>
+              <span className="admin-settings-security-card__icon"><ShieldAlert size={18} /></span>
               <div><strong>Failed sign-in lockout</strong><p>No additional per-account failed-password lockout is implemented by this browser portal. A local UI cooldown is not treated as a security control.</p></div>
               <span className="admin-settings-security-card__state">NOT SEPARATELY CONFIGURED</span>
             </article>
             <article className="admin-settings-security-card">
-              <span className="admin-settings-security-card__icon"><ShieldCheck size={18} /></span>
+              <span className="admin-settings-security-card__icon"><Mail size={18} /></span>
               <div><strong>Forgot password</strong><p>The portal can request a Supabase recovery email and accept a new password from a valid recovery session. Delivery depends on the project's SMTP and redirect allowlist.</p></div>
               <span className="admin-settings-security-card__state">PORTAL FLOW AVAILABLE</span>
             </article>
