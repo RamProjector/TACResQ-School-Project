@@ -1916,8 +1916,7 @@
 }
 @media (max-width: 900px) {
   .admin-shell { transition: none; }
-  .admin-desktop-sidebar-toggle,
-  .admin-sidebar-toggle { display: none; }
+    .admin-sidebar-toggle { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-shell { transition: none; }
