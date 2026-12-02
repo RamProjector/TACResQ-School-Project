@@ -1886,3 +1886,155 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-shell .audit-event-card { transition: none !important; animation: none !important; }
 }
+
+
+/* Shared Admin page frame — Activity Log alignment baseline. */
+.admin-shell {
+  --admin-page-gutter: clamp(16px, 2vw, 30px);
+  --admin-page-gap: 18px;
+  --admin-page-control-height: 42px;
+}
+.admin-workspace {
+  display: flex;
+  width: min(100%, 1680px);
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--admin-page-gap);
+  margin-inline: auto;
+  padding: clamp(20px, 2.4vw, 34px) var(--admin-page-gutter) 32px;
+}
+.admin-workspace > [hidden] { display: none !important; }
+.admin-workspace > .admin-heading {
+  align-items: center;
+  margin: 0;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line, #e1e7de);
+}
+.admin-workspace > .admin-banner { margin: 0; }
+.admin-workspace > .admin-overview-summary,
+.admin-workspace > .admin-overview-grid,
+.admin-workspace > .audit-page,
+.admin-workspace > .admin-security-intro,
+.admin-workspace > .admin-continuity-nav,
+.admin-workspace > .admin-panel {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.admin-workspace > .admin-overview-grid { align-self: stretch; }
+.admin-workspace > .audit-page {
+  gap: var(--admin-page-gap);
+  padding-inline: 0;
+}
+.admin-workspace > .admin-panel {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.admin-workspace > .admin-panel > .admin-panel__heading {
+  min-height: 0;
+  padding: 16px 18px;
+  border-bottom: 1px solid #e7ece4;
+}
+.admin-workspace > .admin-panel > .admin-toolbar {
+  padding: 14px 18px;
+}
+.admin-workspace > .admin-panel > .admin-table-wrap { min-width: 0; }
+.admin-workspace .admin-count {
+  max-width: min(100%, 360px);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.admin-workspace :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-width: 0;
+  min-height: var(--admin-page-control-height);
+  border-radius: 6px;
+  font: inherit;
+}
+.admin-workspace :where(button, input, select, textarea, summary):focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #789b80;
+}
+.admin-workspace :where(.admin-refresh, .admin-settings-save, .admin-filter-reset, .admin-change-role) {
+  min-height: 40px;
+  border-radius: 6px;
+}
+.admin-workspace .admin-table thead th {
+  padding-block: 12px;
+  border-bottom-color: #dfe7dd;
+  background: #f4f7f1;
+}
+.admin-workspace .admin-table tbody td { padding-block: 13px; }
+.admin-workspace .admin-settings-card,
+.admin-workspace .admin-analytics-card,
+.admin-workspace .admin-recovery-card,
+.admin-workspace .admin-attachment-card,
+.admin-workspace .admin-health-item {
+  border: 0;
+  border-top: 1px solid #e5ebe3;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-workspace .admin-settings-grid,
+.admin-workspace .admin-analytics-detail-grid,
+.admin-workspace .admin-recovery-grid,
+.admin-workspace .admin-attachment-grid {
+  gap: 0 clamp(20px, 2vw, 30px);
+}
+.admin-workspace .admin-settings-card,
+.admin-workspace .admin-analytics-card,
+.admin-workspace .admin-recovery-card,
+.admin-workspace .admin-attachment-card {
+  padding: 16px 0;
+}
+.admin-workspace .admin-health-grid { gap: 0 18px; }
+.admin-workspace .admin-health-item { padding: 14px 0; }
+.admin-workspace .admin-security-intro {
+  margin: 0;
+  padding: 0 0 4px;
+}
+.admin-workspace .admin-continuity-nav,
+.admin-workspace .admin-settings-nav {
+  margin-inline: 0;
+}
+.admin-workspace .admin-settings-nav { padding-inline: 0; }
+.admin-workspace .admin-panel__heading h2 {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.admin-workspace .admin-panel__heading .admin-eyebrow { margin-bottom: 4px; }
+
+@media (max-width: 900px) {
+  .admin-workspace { gap: 16px; }
+}
+@media (max-width: 760px) {
+  .admin-shell { --admin-page-gutter: 16px; --admin-page-gap: 16px; }
+  .admin-workspace { padding: 22px var(--admin-page-gutter) 28px; }
+  .admin-workspace > .admin-heading { align-items: flex-start; gap: 12px; }
+  .admin-workspace > .admin-panel > .admin-panel__heading { padding: 14px; }
+  .admin-workspace > .admin-panel > .admin-toolbar { padding: 12px 14px; }
+  .admin-workspace .admin-settings-grid,
+  .admin-workspace .admin-analytics-detail-grid,
+  .admin-workspace .admin-recovery-grid,
+  .admin-workspace .admin-attachment-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-workspace .admin-settings-card,
+  .admin-workspace .admin-analytics-card,
+  .admin-workspace .admin-recovery-card,
+  .admin-workspace .admin-attachment-card { padding: 14px 0; }
+}
+@media (max-width: 520px) {
+  .admin-shell { --admin-page-gutter: 14px; --admin-page-gap: 14px; }
+  .admin-workspace { padding: 18px var(--admin-page-gutter) 24px; }
+  .admin-workspace > .admin-heading { flex-wrap: wrap; }
+  .admin-workspace > .admin-heading > .admin-refresh { margin-left: auto; }
+  .admin-workspace > .admin-panel > .admin-panel__heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 13px;
+  }
+  .admin-workspace > .admin-panel > .admin-toolbar { padding: 11px 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-workspace :where(button, a, input, select, textarea, summary) { transition: none !important; }
+}
