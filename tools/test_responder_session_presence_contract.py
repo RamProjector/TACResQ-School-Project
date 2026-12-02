@@ -93,6 +93,8 @@ checks = {
     "clean-replay fixture rejects assignment to a responder without a heartbeat": (
         "INSERT INTO private.responder_presence" in replay
         and "Dispatcher must not assign a field unit without a fresh responder session heartbeat" in replay
+        and "statement_timestamp() - interval '120 seconds'" in replay
+        and "Dispatcher must not assign a responder whose presence heartbeat has expired" in replay
     ),
     "offline units are excluded from new assignment choices and status is visible": (
         "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false" in dispatcher_screen
