@@ -480,6 +480,13 @@ BEGIN
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_one_id;
   UPDATE public.profiles SET role = 'driver', duty_status = 'available' WHERE id = responder_two_id;
 
+  -- The synthetic field units have active authenticated sessions in this
+  -- replay fixture; assignment now rejects duty-status-only availability.
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES
+    (responder_one_id, '00000000-0000-4000-8000-000000000125', statement_timestamp()),
+    (responder_two_id, '00000000-0000-4000-8000-000000000126', statement_timestamp());
+
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude, location_recorded_at, location_source
   )
@@ -657,6 +664,9 @@ BEGIN
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = legacy_responder_id;
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = legacy_requester_id;
 
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (responder_id, '00000000-0000-4000-8000-000000000133', statement_timestamp());
+
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
     location_recorded_at, location_source
@@ -813,6 +823,9 @@ BEGIN
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = requester_id;
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = outsider_id;
+
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (responder_id, '00000000-0000-4000-8000-000000000138', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
