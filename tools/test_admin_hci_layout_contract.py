@@ -142,7 +142,7 @@ assert ".admin-analytics-data__table-wrap" in forced_colors
 
 # The desktop navigation rail can collapse without removing accessible section names.
 assert 'const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readAdminSidebarCollapsed());' in SOURCE
-assert 'aria-expanded={!sidebarCollapsed}' in SOURCE
+assert 'aria-expanded={!sidebarCollapsed || desktopDrawerOpen}' in SOURCE
 assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
 assert 'PanelLeftClose' in SOURCE and 'PanelLeftOpen' in SOURCE
 assert ".admin-shell--sidebar-collapsed {" in ADMIN_CSS
@@ -154,7 +154,7 @@ assert ".admin-sidebar-toggle:focus-visible" in ADMIN_CSS
 for required in (".admin-sidebar--mobile-open", ".admin-sidebar-backdrop", ".admin-mobile-sidebar-toggle", ".admin-mobile-sidebar-close", "position: fixed", "transform: translateX(-105%)", "overflow-y: auto", "@media (prefers-reduced-motion: reduce)"):
     assert required in CSS, f"Mobile navigation drawer is missing {required}"
 assert ".admin-desktop-sidebar-toggle" in SOURCE
-assert "aria-expanded={!sidebarCollapsed}" in SOURCE
+assert "aria-expanded={!sidebarCollapsed || desktopDrawerOpen}" in SOURCE
 assert "aria-expanded={mobileSidebarOpen}" in SOURCE
 assert "aria-current={activeSection === id ? \"page\" : undefined}" in SOURCE
 
