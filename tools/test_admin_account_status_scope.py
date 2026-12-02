@@ -8,16 +8,19 @@ security = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_te
 client = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 transition = (ROOT / "supabase/migrations/20261125020926_admin_account_lifecycle_compare_and_set.sql").read_text().lower()
 
-# User management exposes lifecycle state separately from operational duty.
+# The IDS/IPS directory exposes role review and per-user sessions without
+# unrelated account suspension controls.
 for marker in (
-    'user.account_status === "active" ? "Active" : "Suspended"',
-    'user.account_status === "active" ? "Suspend" : "Reactivate"',
-    'aria-label={(user.account_status === "active" ? "Suspend account for " : "Reactivate account for ") + user.name}',
-    'async function confirmAccountStatusChange()',
-    'await setAdminAccountStatus(lifecycleTarget.id, expectedStatus, nextStatus, normalizedReason)',
-    'Account status is separate from responder or driver duty status.',
+    "Suspend account for",
+    "Reactivate account for",
+    "async function confirmAccountStatusChange()",
+    "await setAdminAccountStatus(",
+    "Recent suspension activity",
+    "Operational duty status",
 ):
-    assert marker in console, f"Missing Admin lifecycle UI contract: {marker}"
+    assert marker not in console, f"Out-of-scope directory control remains: {marker}"
+assert 'label: "Users & roles"' in console
+assert '<AdminAccountSessions key={user.id}' in console
 
 # The browser client invokes only the narrow RPC with a compare-and-set state.
 assert 'getSupabase().rpc("api_admin_set_account_status"' in client
@@ -31,10 +34,10 @@ assert "account_lifecycle_audit_logs" in transition
 assert "release or complete active incident assignments" in transition
 
 # Security-page inventory must distinguish branch implementation from hosted rollout.
-assert "User management page implements reason-required suspend/reactivate actions" in security
+assert "User management page implements reason-required suspend/reactivate actions" not in security
 assert "connected Supabase migration ledger includes 20261125020926" in security
 assert "grants EXECUTE to authenticated while denying anon and PUBLIC" in security
-assert "not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path" in security
+assert "not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path" not in security
 assert "not complete suspension enforcement across every direct RPC, Storage bucket, Edge Function, or legacy Laravel/Sanctum path" in security
 assert "SECURITY DEFINER with search_path pinned to pg_catalog" in security
 assert "Already-issued access JWTs are not globally revoked by this action" in security
