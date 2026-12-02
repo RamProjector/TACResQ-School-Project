@@ -189,6 +189,10 @@ LIVE_VERSION_ALIASES = {
         "20261125030010",
         "remove_legacy_fcm_active_account_policy",
     ),
+    "20261202170000_responder_incident_requester_contact_read.sql": (
+        "20261202091710",
+        "responder_incident_requester_contact_read",
+    ),
 }
 UNAPPLIED_DRAFTS = {
     "20261126100000_revoke_incident_trigger_function_client_execute.sql",
