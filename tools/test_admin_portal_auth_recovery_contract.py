@@ -9,7 +9,9 @@ LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
 assert 'event === "PASSWORD_RECOVERY"' in APP
 assert 'passwordRecovery={passwordRecovery}' in APP
 assert 'resetPasswordForEmail(email.trim(), { redirectTo })' in HOME
-assert 'new URL("/?auth=recovery", window.location.origin)' in HOME
+assert 'const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onrender.com/?auth=recovery"' in HOME
+assert 'const redirectTo = ADMIN_PORTAL_RECOVERY_REDIRECT_URL' in HOME
+assert 'window.location.origin' not in HOME
 assert 'updateUser({ password })' in HOME
 assert "The recovery link may have expired or is no longer valid" in HOME
 assert 'password.length < 12 || password.length > 72' in HOME
@@ -24,7 +26,7 @@ assert 'Authentication → Rate Limits' in SETTINGS
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
 assert 'setTimeout(' not in HOME, "A client-side timer must not be presented as a security throttle."
-print("PASS: Forgot-password requests use Supabase Auth and a same-origin recovery redirect.")
+print("PASS: Forgot-password requests use Supabase Auth and the canonical HTTPS admin recovery URL.")
 print("PASS: PASSWORD_RECOVERY sessions can set a confirmed 12–72 character password.")
 print("PASS: Supabase 429 responses receive explicit retry guidance without fake client throttling.")
 print("PASS: Reset responses avoid revealing whether an email has an account.")

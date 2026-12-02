@@ -9,6 +9,8 @@ import type { TacruProfile } from "@/lib/supabase";
 
 const AdminConsole = lazy(() => import("@/pages/AdminConsole"));
 
+const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onrender.com/?auth=recovery";
+
 interface HomeProps {
   session: Session | null;
   passwordRecovery: boolean;
@@ -64,7 +66,7 @@ function LoginScreen() {
     setError(null);
     setNotice(null);
     try {
-      const redirectTo = new URL("/?auth=recovery", window.location.origin).toString();
+      const redirectTo = ADMIN_PORTAL_RECOVERY_REDIRECT_URL;
       const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (resetError) {
         if (authErrorStatus(resetError) === 429 || /rate limit|too many requests/i.test(resetError.message)) {
