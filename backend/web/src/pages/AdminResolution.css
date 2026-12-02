@@ -1884,5 +1884,5 @@
   .admin-shell .audit-event-card__heading { flex-direction: row; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .admin-shell .audit-event-card { transition: none; }
+  .admin-shell .audit-event-card { transition: none !important; animation: none !important; }
 }
