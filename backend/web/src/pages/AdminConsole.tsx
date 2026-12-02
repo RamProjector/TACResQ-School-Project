@@ -3,11 +3,11 @@ import {
   AlertCircle,
   Activity,
   BarChart3,
-  Bell,
   Download,
   History,
   HardDrive,
   Images,
+  Workflow,
   LayoutDashboard,
   ShieldAlert,
   ArrowDownUp,
@@ -15,9 +15,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   CheckCircle2,
-  Settings,
-    Save,
-  RotateCcw,
   LoaderCircle,
   LogOut,
   Menu,
@@ -29,6 +26,9 @@ import {
 } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import AuditLogsPage from "@/pages/AuditLogsPage";
+import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
+import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
+import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
 import AdminSecurityStatus from "@/components/AdminSecurityStatus";
 import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
 import AdminPasskeys from "@/components/AdminPasskeys";
@@ -39,19 +39,14 @@ import {
   getAdminAnalyticsSummary,
   getMyAdminNotifications,
   markMyAdminNotificationRead,
-  getAdminAccountLifecycleEvents,
-  getAdminDependencyHealth,
   getAdminInvestigationEventsPage,
   getAdminUsersPage,
   getMyProfile,
   setAdminUserRole,
-  setAdminAccountStatus,
 } from "@/lib/supabase";
 import type {
   AdminAnalyticsSummary,
   AdminInboxNotification,
-  AdminAccountLifecycleEvent,
-  AdminDependencyHealth,
   AdminInvestigationEvent,
   AdminManagedRole,
   AdminUser,
@@ -60,6 +55,7 @@ import type {
 import "./AdminConsole.css";
 import "./PortalVisualFoundation.css";
 import "./AdminResolution.css";
+import "./AdminPageComposition.css";
 
 type AdminConsoleProps = {
   profile: TacruProfile;
@@ -67,20 +63,10 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "flowchart";
 
-type AdminSettingsPage = "general" | "accessibility" | "notifications" | "privacy";
 type AdminContinuityPage = "recovery" | "attachments";
 
-type AdminPageSize = 10 | 25 | 50 | 100;
-
-type AdminPreferences = {
-  density: "comfortable" | "compact";
-  reducedMotion: boolean;
-  highContrast: boolean;
-  contextualHelp: boolean;
-  directoryPageSize: AdminPageSize;
-};
 
 const DEFAULT_ADMIN_PREFERENCES: AdminPreferences = {
   density: "comfortable",
@@ -122,12 +108,9 @@ function readAdminPreferences(): AdminPreferences {
 
 const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "users", label: "User management", icon: Users },
-  { id: "security", label: "Security", icon: ShieldAlert },
-  { id: "analytics", label: "Analytics & reports", icon: BarChart3 },
-  { id: "audit", label: "Activity log", icon: History },
-  { id: "recovery", label: "Data & continuity", icon: HardDrive },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "users", label: "Users & roles", icon: Users },
+  { id: "audit", label: "System logs", icon: History },
+  { id: "flowchart", label: "IDS/IPS flowchart", icon: Workflow },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
@@ -139,10 +122,8 @@ function resolveSettingsPage(search: string): AdminSettingsPage {
 function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
-  if (route === "settings" && params.get("adminSettings") === "security") return "security";
   if (route === "audit-logs") return "audit";
-  if (route === "attachments") return "recovery";
-  return ["overview", "users", "security", "analytics", "recovery", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "audit", "flowchart"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -249,9 +230,6 @@ function exportAnalyticsCsv(summary: AdminAnalyticsSummary) {
 
 export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) {
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [dependencyHealth, setDependencyHealth] = useState<AdminDependencyHealth | null>(null);
-  const [dependencyHealthError, setDependencyHealthError] = useState<string | null>(null);
-  const [dependencyHealthLoading, setDependencyHealthLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,8 +241,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState<string | null>(null);
   const [notificationActionId, setNotificationActionId] = useState<number | null>(null);
-  const notificationPanelRef = useRef<HTMLDivElement>(null);
-  const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const unreadNotificationCount = notifications.reduce((count, item) => count + (item.read_at === null ? 1 : 0), 0);
   const refreshNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -296,40 +272,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }, [refreshNotifications]);
 
+  const handleNotificationOpenChange = useCallback((nextOpen: boolean) => {
+    setNotificationsOpen(nextOpen);
+    if (nextOpen) void refreshNotifications();
+  }, [refreshNotifications]);
+
   useEffect(() => {
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 60000);
     return () => window.clearInterval(interval);
   }, [refreshNotifications]);
 
-  useEffect(() => {
-    if (!notificationsOpen) return;
-    const closePanel = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent && event.key === "Escape") {
-        setNotificationsOpen(false);
-        notificationButtonRef.current?.focus();
-        return;
-      }
-      if (event instanceof MouseEvent && event.target instanceof Node
-        && !notificationPanelRef.current?.contains(event.target)
-        && !notificationButtonRef.current?.contains(event.target)) {
-        setNotificationsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", closePanel);
-    document.addEventListener("keydown", closePanel);
-    return () => {
-      document.removeEventListener("mousedown", closePanel);
-      document.removeEventListener("keydown", closePanel);
-    };
-  }, [notificationsOpen]);
-  const [lifecycleEvents, setLifecycleEvents] = useState<AdminAccountLifecycleEvent[]>([]);
-  const [lifecycleHistoryError, setLifecycleHistoryError] = useState<string | null>(null);
-  const [lifecycleHistoryTotal, setLifecycleHistoryTotal] = useState(0);
-  const [lifecycleHistoryLoading, setLifecycleHistoryLoading] = useState(false);
-  const [lifecycleHistoryHasMore, setLifecycleHistoryHasMore] = useState(false);
-  const lifecycleHistoryOffset = useRef(0);
-  const lifecycleHistoryRequest = useRef(0);
   const [todayActivityEvents, setTodayActivityEvents] = useState<AdminInvestigationEvent[]>([]);
   const [todayActivityCount, setTodayActivityCount] = useState<number | null>(null);
   const [todayActivityLoading, setTodayActivityLoading] = useState(false);
@@ -711,7 +664,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [directoryLoadedAt, setDirectoryLoadedAt] = useState<string | null>(null);
   const [directoryResultsKey, setDirectoryResultsKey] = useState<string | null>(null);
   const [target, setTarget] = useState<AdminUser | null>(null);
-  const [lifecycleTarget, setLifecycleTarget] = useState<AdminUser | null>(null);
   const [expandedAccountId, setExpandedAccountId] = useState<number | null>(null);
   const [accountActivityAccountId, setAccountActivityAccountId] = useState<number | null>(null);
   const [accountActivityEvents, setAccountActivityEvents] = useState<AdminInvestigationEvent[]>([]);
@@ -728,14 +680,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const modalRoot = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const requestVersion = useRef(0);
-  const dependencyHealthRequestVersion = useRef(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   // Provide a predictable shortcut to the account search without intercepting
   // keystrokes while the operator is editing another control.
   useEffect(() => {
     const focusDirectorySearch = (event: KeyboardEvent) => {
-      if (activeSection !== "users" || target || lifecycleTarget ||
+      if (activeSection !== "users" || target ||
           event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey) return;
       const element = event.target;
       if (element instanceof HTMLElement &&
@@ -746,7 +697,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     };
     document.addEventListener("keydown", focusDirectorySearch);
     return () => document.removeEventListener("keydown", focusDirectorySearch);
-  }, [activeSection, target, lifecycleTarget]);
+  }, [activeSection, target]);
 
   // Long Admin pages retain a quick, keyboard-accessible route back to the
   // workspace header. Respect the operator's reduced-motion preference.
@@ -759,14 +710,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
   // Return keyboard focus to the control that opened the role-change dialog.
   useEffect(() => {
-    if (target || lifecycleTarget) return;
+    if (target) return;
     const trigger = previousFocus.current;
     if (trigger?.isConnected) trigger.focus();
     previousFocus.current = null;
-  }, [target, lifecycleTarget]);
+  }, [target]);
 
   useEffect(() => {
-    if (!target && !lifecycleTarget) return;
+    if (!target) return;
     const root = modalRoot.current;
     // Keep the page behind the privileged dialog from scrolling on touch or
     // wheel input; restore the exact prior body style when the dialog closes.
@@ -777,7 +728,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !saving) {
         setTarget(null);
-        setLifecycleTarget(null);
+        
         return;
       }
       if (event.key !== "Tab") return;
@@ -805,7 +756,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousBodyOverflow;
     };
-  }, [target, lifecycleTarget, saving]);
+  }, [target, saving]);
 
   async function loadAccountActivity(user: AdminUser) {
     const requestId = ++accountActivityRequestVersion.current;
@@ -912,55 +863,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     accountActivityOffsets.current = { actor: 0, target: 0 };
   }, [expandedAccountId, accountActivityAccountId]);
 
-  async function loadMoreLifecycleHistory() {
-    if (lifecycleHistoryLoading || !lifecycleHistoryHasMore) return;
-    const requestId = ++lifecycleHistoryRequest.current;
-    const offset = lifecycleHistoryOffset.current;
-    setLifecycleHistoryLoading(true);
-    setLifecycleHistoryError(null);
-    try {
-      const history = await getAdminAccountLifecycleEvents(10, offset);
-      if (requestId !== lifecycleHistoryRequest.current) return;
-      // Advance by source rows returned, not unique rows displayed. Concurrent
-      // offset pages can overlap; deduplication must not cause the next request
-      // to repeat an already-read offset.
-      const nextOffset = offset + history.events.length;
-      lifecycleHistoryOffset.current = nextOffset;
-      setLifecycleEvents((current) => {
-        const seen = new Set(current.map((event) => event.id));
-        return [...current, ...history.events.filter((event) => !seen.has(event.id))];
-      });
-      setLifecycleHistoryTotal(history.total_count);
-      const hasMore = history.events.length > 0 && nextOffset < history.total_count;
-      setLifecycleHistoryHasMore(hasMore);
-      if (history.events.length === 0 && nextOffset < history.total_count) {
-        setLifecycleHistoryError("No additional rows were returned. The source total may have changed; refresh the user directory before continuing.");
-      }
-    } catch {
-      if (requestId === lifecycleHistoryRequest.current) {
-        setLifecycleHistoryError("Older account lifecycle events could not be loaded. Refresh the account history and retry.");
-      }
-    } finally {
-      if (requestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
-    }
-  }
 
-  async function retryDependencyHealth() {
-    const requestId = ++dependencyHealthRequestVersion.current;
-    setDependencyHealthLoading(true);
-    setDependencyHealthError(null);
-    try {
-      const nextHealth = await getAdminDependencyHealth();
-      if (requestId !== dependencyHealthRequestVersion.current) return;
-      setDependencyHealth(nextHealth);
-    } catch {
-      if (requestId !== dependencyHealthRequestVersion.current) return;
-      setDependencyHealth(null);
-      setDependencyHealthError("Dependency diagnostics are unavailable. User management and audit data remain independently available.");
-    } finally {
-      if (requestId === dependencyHealthRequestVersion.current) setDependencyHealthLoading(false);
-    }
-  }
 
   const refresh = useCallback(async () => {
     const requestId = ++requestVersion.current;
@@ -977,65 +880,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setUsers([]);
     setTotalUsers(0);
     setExpandedAccountId(null);
-    // A section change invalidates an in-flight Overview probe. Clear its
-    // loading state here because the superseded request will no longer finish
-    // with the current request ID and therefore cannot clear it itself.
-    if (activeSection !== "overview") {
-      dependencyHealthRequestVersion.current += 1;
-      setDependencyHealthLoading(false);
-    }
     if (activeSection !== "overview" && activeSection !== "users") {
       setLoading(false);
       setRefreshing(false);
       return;
-    }
-    // Run dependency probes independently from the account-directory RPC.
-    // A user-list failure must not suppress system-health diagnostics.
-    if (activeSection === "users") {
-      const historyRequestId = ++lifecycleHistoryRequest.current;
-      setLifecycleEvents([]);
-      setLifecycleHistoryTotal(0);
-      lifecycleHistoryOffset.current = 0;
-      setLifecycleHistoryHasMore(false);
-      setLifecycleHistoryError(null);
-      setLifecycleHistoryLoading(true);
-      void getAdminAccountLifecycleEvents(10, 0)
-        .then((history) => {
-          if (requestId !== requestVersion.current || historyRequestId !== lifecycleHistoryRequest.current) return;
-          setLifecycleEvents(history.events);
-          lifecycleHistoryOffset.current = history.events.length;
-          setLifecycleHistoryTotal(history.total_count);
-          setLifecycleHistoryHasMore(history.events.length > 0 && history.events.length < history.total_count);
-          if (history.events.length === 0 && history.total_count > 0) {
-            setLifecycleHistoryError("No history rows were returned although the source reported a non-zero total. Refresh the user directory before continuing.");
-          }
-        })
-        .catch((cause: unknown) => {
-          if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError("Account lifecycle history is unavailable. Check Admin access and connection, then retry.");
-        })
-        .finally(() => {
-          if (historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
-        });
-    }
-    if (activeSection === "overview") {
-      const dependencyRequestId = ++dependencyHealthRequestVersion.current;
-      setDependencyHealth(null);
-      setDependencyHealthError(null);
-      setDependencyHealthLoading(true);
-      void getAdminDependencyHealth()
-        .then((nextHealth) => {
-          if (dependencyRequestId !== dependencyHealthRequestVersion.current) return;
-          setDependencyHealth(nextHealth);
-          setDependencyHealthError(null);
-        })
-        .catch(() => {
-          if (dependencyRequestId !== dependencyHealthRequestVersion.current) return;
-          setDependencyHealth(null);
-          setDependencyHealthError("Dependency diagnostics are unavailable. User management and audit data remain independently available.");
-        })
-        .finally(() => {
-          if (dependencyRequestId === dependencyHealthRequestVersion.current) setDependencyHealthLoading(false);
-        });
     }
     try {
       const userPage = await getAdminUsersPage(pageSize, page * pageSize, debouncedQuery, roleFilter);
@@ -1062,8 +910,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       setTotalUsers(0);
       setDirectoryLoadedAt(null);
       setDirectoryResultsKey(null);
-      // Dependency health is fetched independently and may still be valid
-      // even when the account-directory RPC fails.
       const message = "The Admin directory could not be loaded. Check Admin access and connection, then retry.";
       setDirectoryError(message);
       setError(message);
@@ -1148,54 +994,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setRoleToast(null);
   }
 
-  async function changeAccountStatus(user: AdminUser) {
-    if (user.role === "admin" || saving || roleChangeInFlight.current) return;
-    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setLifecycleTarget(user);
-    setReason("");
-    setRoleToast(null);
-  }
-
-  async function confirmAccountStatusChange() {
-    if (!lifecycleTarget || saving || roleChangeInFlight.current) return;
-    const expectedStatus = lifecycleTarget.account_status;
-    const nextStatus = expectedStatus === "active" ? "suspended" : "active";
-    const normalizedReason = reason.trim();
-    if (normalizedReason.length < 10 || normalizedReason.length > 500) {
-      setRoleToast({ type: "error", message: "Enter an audit reason between 10 and 500 characters." });
-      return;
-    }
-    roleChangeInFlight.current = true;
-    setSaving(true);
-    try {
-      const latestPage = await getAdminUsersPage(100, 0, String(lifecycleTarget.id), "all");
-      const latest = latestPage.users.find((item) => item.id === lifecycleTarget.id);
-      if (!latest || latest.account_status !== expectedStatus || latest.role !== lifecycleTarget.role) {
-        setLifecycleTarget(null);
-        setReason("");
-        await refresh();
-        setRoleToast({ type: "error", message: "This account changed while confirmation was open. Review its refreshed status before trying again." });
-        return;
-      }
-      await setAdminAccountStatus(lifecycleTarget.id, expectedStatus, nextStatus, normalizedReason);
-      setLifecycleTarget(null);
-      setReason("");
-      setRoleToast({ type: "success", message: lifecycleTarget.name + " was " + (nextStatus === "suspended" ? "suspended" : "reactivated") + ". The action was recorded in lifecycle history." });
-      await refresh();
-    } catch (cause) {
-      const concurrentChange = cause instanceof Error && cause.message.includes("changed by another administrator");
-      if (concurrentChange) {
-        setLifecycleTarget(null);
-        setReason("");
-        await refresh();
-      }
-      setRoleToast({ type: "error", message: concurrentChange ? "Another administrator changed this account first. The directory has been refreshed." : "The account status change could not be confirmed. Refresh the directory and retry if the status is unchanged." });
-    } finally {
-      roleChangeInFlight.current = false;
-      setSaving(false);
-    }
-  }
-
   async function confirmRoleChange() {
     if (!target || saving || roleChangeInFlight.current || target.role === "admin") return;
     if (reason.trim().length < 10 || reason.trim().length > 500) {
@@ -1239,14 +1037,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }
 
-  const dependencyProbes = dependencyHealth
-    ? [
-        ["Laravel backend", dependencyHealth.laravel_backend],
-        ["Supabase Auth", dependencyHealth.supabase_auth],
-        ["Supabase database", dependencyHealth.supabase_database],
-      ] as const
-    : [];
-  const reachableDependencyCount = dependencyProbes.filter(([, probe]) => probe.status === "healthy").length;
   const ActiveSectionIcon = adminSections.find((section) => section.id === activeSection)?.icon ?? LayoutDashboard;
 
   return (
@@ -1320,64 +1110,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </nav>
           </div>
           <div className="admin-topbar__right">
-            <div className="admin-notification-anchor" ref={notificationPanelRef}>
-              <button
-                ref={notificationButtonRef}
-                className="admin-notification-trigger"
-                type="button"
-                aria-label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} unread` : "Notifications"}
-                aria-haspopup="dialog"
-                aria-expanded={notificationsOpen}
-                aria-controls="admin-notification-panel"
-                onClick={() => {
-                  const nextOpen = !notificationsOpen;
-                  setNotificationsOpen(nextOpen);
-                  if (nextOpen) void refreshNotifications();
-                }}
-              >
-                <Bell size={19} aria-hidden="true" />
-                {unreadNotificationCount > 0 && <span className="admin-notification-count" aria-hidden="true">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}
-              </button>
-              {notificationsOpen && (
-                <section className="admin-notification-panel" id="admin-notification-panel" role="dialog" aria-label="Notifications">
-                  <div className="admin-notification-panel__header">
-                    <div><h2>Notifications</h2><span>{unreadNotificationCount ? `${unreadNotificationCount} unread` : "All caught up"}</span></div>
-                    <button type="button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X size={17} /></button>
-                  </div>
-                  {notificationsLoading && notifications.length === 0 ? (
-                    <div className="admin-notification-state" role="status">Loading notifications…</div>
-                  ) : notificationsError ? (
-                    <div className="admin-notification-state admin-notification-state--error" role="alert">
-                      <span>{notificationsError}</span>
-                      <button type="button" onClick={() => void refreshNotifications()}>Try again</button>
-                    </div>
-                  ) : notifications.length === 0 ? (
-                    <div className="admin-notification-state">No notifications yet.</div>
-                  ) : (
-                    <ul className="admin-notification-list">
-                      {notifications.map((item) => (
-                        <li key={item.id} className={item.read_at === null ? "is-unread" : undefined}>
-                          <div className="admin-notification-item__copy">
-                            <strong>{item.title}</strong>
-                            <p>{item.body}</p>
-                            <time dateTime={item.created_at}>{formatManilaDateTime(item.created_at)}</time>
-                          </div>
-                          {item.read_at === null && (
-                            <button
-                              type="button"
-                              className="admin-notification-mark-read"
-                              aria-label={`Mark ${item.title} as read`}
-                              disabled={notificationActionId === item.id}
-                              onClick={() => void markNotificationRead(item.id)}
-                            >{notificationActionId === item.id ? "…" : "Mark read"}</button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )}
-            </div>
+            <AdminNotificationCenter
+              notifications={notifications}
+              unreadCount={unreadNotificationCount}
+              open={notificationsOpen}
+              loading={notificationsLoading}
+              error={notificationsError}
+              actionId={notificationActionId}
+              onOpenChange={handleNotificationOpenChange}
+              onRefresh={() => void refreshNotifications()}
+              onMarkRead={(id) => void markNotificationRead(id)}
+            />
             <div className="admin-user">
               <span className="admin-avatar">{initials(profile.name)}</span>
               <span><strong aria-label={profile.name} title={profile.name}>{profile.name}</strong><small>Administrator</small></span>
@@ -1417,13 +1160,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
             <section className="admin-metrics" aria-label="Operational snapshot">
-              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Active filters</small></article>
-              <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Integrated sources · Manila time</small></article>
+              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Directory results</small></article>
+              <article><span>LOG RECORDS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Manila time</small></article>
             </section>
-            <details className="admin-overview-disclosure">
-              <summary>Count details</summary>
-              <p>Matching accounts follows the active directory search and role filters. Today's activity is the exact count returned by the protected investigation feed since Manila midnight, not the five preview rows. It includes only sources currently integrated into that feed and is not a complete record of every action or denied attempt.</p>
-            </details>
           </div>
           <div className="admin-overview-grid" aria-label="Overview workspace">
           <section className="admin-panel admin-overview-activity" aria-labelledby="admin-overview-activity-title" aria-busy={todayActivityLoading} hidden={activeSection !== "overview"}>
@@ -1432,7 +1171,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <div className="admin-overview-activity__actions">
                 <span className="admin-data-freshness" data-state={todayActivityError ? "error" : todayActivityLoading ? "loading" : todayActivityLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading…" : todayActivityLoadedAt ? "Updated " + formatManilaDateTime(todayActivityLoadedAt) : "Not yet retrieved"}</span>
                 <button type="button" className="admin-refresh" onClick={() => void refreshTodayActivity()} disabled={todayActivityLoading}><RefreshCw size={14} className={todayActivityLoading ? "admin-spin" : ""} /> {todayActivityError ? "Retry" : "Refresh"}</button>
-                <button type="button" className="admin-refresh" onClick={navigateToTodayActivityLog}>Open Today in Activity Log</button>
+                <button type="button" className="admin-refresh" onClick={navigateToTodayActivityLog}>Open today’s logs</button>
               </div>
             </div>
             {todayActivityError ? (
@@ -1440,7 +1179,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             ) : todayActivityLoading ? (
               <div className="admin-empty" role="status"><LoaderCircle size={17} className="admin-spin" /> Loading today's recorded activity…</div>
             ) : todayActivityEvents.length === 0 ? (
-              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No events are recorded in the integrated investigation sources today." : "No activity preview is available."}</div>
+              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No matching log entries were returned today." : "No recent log entries to display."}</div>
             ) : (
               <ol className="admin-overview-activity__list">
                 {todayActivityEvents.map((event) => (
@@ -1451,73 +1190,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 ))}
               </ol>
             )}
-            <details className="admin-overview-disclosure admin-overview-activity__coverage">
-              <summary>Activity coverage</summary>
-              <p>This preview includes only recorded events available through the protected investigation feed. It does not represent complete authentication, API failure, device-security, or notification-delivery monitoring.</p>
-            </details>
           </section>
 
-          <nav className="admin-overview-shortcuts" aria-label="Additional Admin workspaces" hidden={activeSection !== "overview"}>
-            <button type="button" onClick={() => navigateToSection("users")}><Users size={15} /><span>User management</span></button>
-            <button type="button" onClick={() => navigateToSection("analytics")}><BarChart3 size={15} /><span>Analytics &amp; reports</span></button>
-            <button type="button" onClick={() => navigateToSection("audit")}><History size={15} /><span>Activity log</span></button>
-            <button type="button" onClick={() => navigateToContinuityPage("recovery")}><HardDrive size={15} /><span>Data &amp; continuity</span></button>
-          </nav>
 
-          <section className="admin-panel admin-health-panel" aria-labelledby="admin-health-title" aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading} hidden={activeSection !== "overview"}>
-            <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">SERVICE REACHABILITY</p><h2 id="admin-health-title"><ShieldCheck size={19} /> Dependency reachability</h2></div></div>
-              <div className="admin-health-actions">
-                <span className="admin-data-freshness" data-state={dependencyHealthError ? "error" : dependencyHealthLoading ? "loading" : dependencyHealth ? "success" : "empty"} role="status" aria-live="polite">{dependencyHealthError ? "Unavailable" : dependencyHealthLoading ? "Checking…" : dependencyHealth ? "Checked " + formatManilaDateTime(dependencyHealth.checked_at) + " · Asia/Manila" : "Not yet checked"}</span>
-                <button type="button" className="admin-refresh" onClick={() => void retryDependencyHealth()} disabled={dependencyHealthLoading} aria-label="Refresh dependency diagnostics">
-                  <RefreshCw size={14} className={dependencyHealthLoading ? "admin-spin" : undefined} aria-hidden="true" /> {dependencyHealthLoading ? "Checking…" : "Refresh"}
-                </button>
-              </div>
-            </div>
-            {dependencyHealthError ? (
-              <div className="admin-health-unavailable" role="status">{dependencyHealthError}</div>
-            ) : !dependencyHealth ? (
-              <div className="admin-health-unavailable" role="status">{dependencyHealthLoading ? "Checking the three configured dependencies…" : "Waiting for the first diagnostic check…"}</div>
-            ) : (
-              <>
-                <div className="admin-health-summary" role="status" aria-live="polite">
-                  <strong>
-                    {reachableDependencyCount === dependencyProbes.length
-                      ? "All three dependencies responded within the probe threshold"
-                      : reachableDependencyCount + " of " + dependencyProbes.length + " dependencies responded within the probe threshold"}
-                  </strong>
-                </div>
-                <div className="admin-health-grid">
-                {dependencyProbes.map(([label, result]) => (
-                  <article className="admin-health-item" key={label}>
-                    <div><strong>{label}</strong><span className={"admin-health-status admin-health-status--" + result.status}>{result.status === "healthy" ? "reachable" : result.status === "slow" ? "timed out" : "unavailable"}</span></div>
-                    <small>{result.duration_ms === null ? "Response time unavailable" : result.duration_ms + " ms response time"}</small>
-                  </article>
-                ))}
-                </div>
-              </>
-            )}
-            <details id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations">
-              <summary>Probe coverage and limitations</summary>
-              <p>Reachability only — not service readiness or emergency-operational status. Laravel /up confirms application liveness; Supabase Auth checks its health endpoint; the database probe executes a fixed, data-free RPC using the current Admin session. These checks do not verify incident creation, responder assignment, location accuracy, routing, push delivery, or end-to-end sign-in. “Timed out” means the probe exceeded five seconds; startup delay or network latency may contribute and does not by itself prove an outage. Refresh to retry.</p>
-            </details>
-            <section className="admin-health-coverage" aria-labelledby="admin-health-coverage-title">
-              <div className="admin-health-coverage__heading"><div><p className="admin-eyebrow">MONITORING BOUNDARIES</p><h3 id="admin-health-coverage-title">Not covered by these probes</h3></div><span>Not monitored here</span></div>
-              <ul>
-                <li><strong>Push notification delivery</strong><span>No FCM send/receipt probe is run. Provider acceptance, device delivery, and user receipt are different outcomes.</span></li>
-                <li><strong>Maps and route calculation</strong><span>No mapping-provider or routing request is tested; location accuracy and route feasibility remain unverified.</span></li>
-                <li><strong>Incident attachments and Storage</strong><span>No object upload, download, integrity, access-policy, or retention check is performed.</span></li>
-                <li><strong>End-to-end emergency workflow</strong><span>No synthetic SOS, dispatch, responder assignment, status transition, or notification is created by this dashboard.</span></li>
-                <li><strong>Persistent monitoring and alerting</strong><span>These are on-demand browser checks only. There is no scheduled probe history, outage alert, or independent monitoring record shown here.</span></li>
-              </ul>
-              <p>“Not monitored here” means this page has no verified probe for that capability. It does not mean the provider or workflow is down, healthy, or configured.</p>
-            </section>
-          </section>
           </div>
 
           <section className="admin-panel" id="admin-user-management" aria-labelledby="admin-user-management-title" hidden={activeSection !== "users"}>
             <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> User management</h2></div></div>
+              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> Account directory</h2></div></div>
               <span className="admin-count">{directoryError ? "Account results unavailable" : totalUsers === 0 ? "0 matching accounts" : (page * pageSize + 1) + "–" + Math.min((page + 1) * pageSize, totalUsers) + " of " + totalUsers + " matching"}</span>
             </div>
             <div className="admin-toolbar">
@@ -1529,22 +1209,20 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <p className="admin-directory-status" id="admin-directory-status" role="status" aria-live="polite">{directoryFilterPending ? "Updating account results…" : refreshing ? "Updating account results…" : directoryError ? "Account results could not be retrieved. Use Refresh data to try again." : hasDirectoryFilters ? "Showing " + totalUsers.toLocaleString() + " matching accounts. Search and role filters are applied on the server." : "Showing all accounts. Search and role filters are applied on the server."}{directoryLoadedAt && !directoryError ? " Last successful retrieval: " + formatManilaDateTime(directoryLoadedAt) + " (Asia/Manila)." : ""}</p>
             <div className="admin-table-wrap" role="region" aria-label="Account results; horizontally scrollable" tabIndex={0} aria-busy={loading || refreshing || directoryFilterPending}>
               <table className="admin-table" id="admin-account-directory-table" aria-label="Administrator account directory" aria-describedby="admin-directory-status">
-                <caption className="admin-table-caption">Account details, lifecycle status, and available administrative actions for the current directory page.</caption>
-                <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Account status</th><th scope="col">Duty status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
+                <caption className="admin-table-caption">Application users, assigned roles, and role actions.</caption>
+                <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
                 <tbody>
                   {directoryFilterPending ? (
-                    <tr><td colSpan={6}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Applying search…</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Applying search…</div></td></tr>
                   ) : loading && users.length === 0 ? (
-                    <tr><td colSpan={6}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
                   ) : filteredUsers.length === 0 ? (
-                    <tr><td colSpan={6}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "Account records could not be loaded." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
                   ) : filteredUsers.map((user) => (
                     <Fragment key={user.id}>
                       <tr className={expandedAccountId === user.id ? "admin-account-row--expanded" : undefined}>
                         <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small></span></div></td>
                         <td><span className={"admin-role admin-role--" + user.role}>{displayRole(user.role)}</span></td>
-                        <td><span className={"admin-account-status admin-account-status--" + user.account_status}>{user.account_status === "active" ? "Active" : "Suspended"}</span></td>
-                        <td><span className="admin-duty">{user.duty_status ? user.duty_status.replaceAll("_", " ") : "Not applicable"}</span></td>
                         <td className="admin-date">{formatDate(user.created_at)}</td>
                         <td>
                           <div className="admin-account-actions">
@@ -1561,16 +1239,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                             {user.role === "admin" ? (
                               <span className="admin-provisioned">Operator managed</span>
                             ) : (
-                              <>
-                              <button
-                                className="admin-account-details"
-                                type="button"
-                                aria-label={(user.account_status === "active" ? "Suspend account for " : "Reactivate account for ") + user.name}
-                                onClick={() => { void changeAccountStatus(user); }}
-                                disabled={loading || refreshing || saving || directoryFilterPending || Boolean(directoryError)}
-                              >
-                                {user.account_status === "active" ? "Suspend" : "Reactivate"}
-                              </button>
                               <button
                                 className="admin-change-role"
                                 type="button"
@@ -1580,14 +1248,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               >
                                 <ArrowDownUp size={14} /> Change role
                               </button>
-                              </>
                             )}
                           </div>
                         </td>
                       </tr>
                       {expandedAccountId === user.id && (
                         <tr className="admin-account-details-row">
-                          <td colSpan={6}>
+                          <td colSpan={4}>
                             <section
                               className="admin-account-details-panel"
                               id={"admin-account-details-" + user.id}
@@ -1595,17 +1262,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                             >
                               <div><span>Profile identifier</span><strong>#{user.id}</strong></div>
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
-                              <div><span>Account status</span><strong>{user.account_status === "active" ? "Active" : "Suspended"}</strong></div>
-                              <div>
-                                <span>Operational duty status</span>
-                                <strong>{user.duty_status ? user.duty_status.replaceAll("_", " ") : "Not applicable"}</strong>
-                              </div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
-                              <p>
-                                These are the account fields currently returned by the protected Admin directory.
-                                Duty status is operational availability, not sign-in or suspension status.
-                                The preview below uses only event sources currently integrated into the protected investigation feed; it is not a complete account activity timeline.
-                              </p>
                               <div className="admin-account-activity">
                                 <button
                                   className="admin-account-details"
@@ -1629,7 +1286,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                       <p>No matching events were returned for this profile.</p>
                                     ) : (
                                       <>
-                                        <p>{accountActivityEvents.length.toLocaleString()} events loaded from the connected investigation sources. This is not a complete account history.</p>
+                                        <p>{accountActivityEvents.length.toLocaleString()} matching log entries.</p>
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
@@ -1659,46 +1316,43 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </table>
             </div>
             <nav className="admin-pagination" aria-label="User directory pagination" aria-controls="admin-account-directory-table"><span role="status" aria-live="polite">{totalUsers === 0 ? "Showing 0 accounts" : `Showing ${page * pageSize + 1}–${Math.min((page + 1) * pageSize, totalUsers)} of ${totalUsers.toLocaleString()} accounts`} <span aria-hidden="true">·</span> Page {totalUsers === 0 ? 0 : page + 1} of {Math.max(1, Math.ceil(totalUsers / pageSize))}</span><div><button type="button" aria-label="Previous page of accounts" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || refreshing || directoryFilterPending || Boolean(directoryError)}>Previous</button><button type="button" aria-label="Next page of accounts" onClick={() => setPage((current) => current + 1)} disabled={refreshing || directoryFilterPending || Boolean(directoryError) || (page + 1) * pageSize >= totalUsers}>Next</button></div></nav>
-            <section className="admin-panel admin-lifecycle-history" aria-labelledby="admin-lifecycle-history-title">
-              <div className="admin-panel__heading">
-                <div><p className="admin-eyebrow">ACCOUNT GOVERNANCE</p><h2 id="admin-lifecycle-history-title">Recent suspension activity</h2></div>
-                <span className="admin-count">{lifecycleEvents.length.toLocaleString()} of {lifecycleHistoryTotal.toLocaleString()} events</span>
-              </div>
-              {lifecycleHistoryError && <p className="admin-panel__footnote" role="alert">{lifecycleHistoryError}</p>}
-              {lifecycleEvents.length === 0 ? (
-                <div className="admin-empty" role="status">
-                  {lifecycleHistoryLoading ? "Loading suspension activity…" : lifecycleHistoryError ? "Suspension activity is unavailable." : "No suspension or reactivation events recorded."}
-                </div>
-              ) : (
-                <div className="admin-table-wrap">
-                  <table className="admin-table" aria-label="Recent account suspension and reactivation history">
-                    <thead><tr><th scope="col">Action</th><th scope="col">Account</th><th scope="col">Administrator</th><th scope="col">Reason</th><th scope="col">Recorded</th></tr></thead>
-                    <tbody>
-                      {lifecycleEvents.map((event) => (
-                        <tr key={event.id}>
-                          <td><span className={"admin-account-status admin-account-status--" + (event.action === "account_suspended" ? "suspended" : "active")}>{event.action === "account_suspended" ? "Suspended" : "Reactivated"}</span></td>
-                          <td>{event.target_name} <small>#{event.target_profile_id}</small></td>
-                          <td>{event.actor_identity}</td>
-                          <td className="admin-audit-reason">{event.reason}</td>
-                          <td className="admin-date">{formatDate(event.created_at)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {lifecycleHistoryHasMore && (
-                <div className="admin-pagination" aria-label="Account lifecycle history pagination">
-                  <span>{Math.max(0, lifecycleHistoryTotal - lifecycleHistoryOffset.current).toLocaleString()} older events remaining</span>
-                  <button type="button" onClick={() => { void loadMoreLifecycleHistory(); }} disabled={lifecycleHistoryLoading}>
-                    {lifecycleHistoryLoading ? "Loading…" : "Load older events"}
-                  </button>
-                </div>
-              )}
-            </section>
+
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
+          {activeSection === "flowchart" && (
+            <section className="admin-panel admin-ips-flowchart" aria-labelledby="admin-ips-flowchart-title">
+              <div className="admin-panel__heading">
+                <div>
+                  <p className="admin-eyebrow">INTRUSION DETECTION / PREVENTION</p>
+                  <h2 id="admin-ips-flowchart-title">IDS/IPS process</h2>
+                </div>
+              </div>
+              <ol className="admin-ips-flowchart__steps">
+                <li><strong>Identify the user</strong><span>Resolve the application account and its assigned role or roles.</span></li>
+                <li><strong>Record the session</strong><span>Associate the user's activity with the authenticated session.</span></li>
+                <li><strong>Check role and permission</strong><span>Compare the requested operation with the permissions assigned to the user's role.</span></li>
+                <li className="admin-ips-flowchart__decision"><strong>Is the assignment valid?</strong><span>Follow the authorized or discrepancy path.</span></li>
+              </ol>
+              <div className="admin-ips-flowchart__branches">
+                <section className="admin-ips-flowchart__branch admin-ips-flowchart__branch--allow" aria-label="Authorized operation path">
+                  <strong>YES · Authorized</strong>
+                  <ol>
+                    <li>Allow the ADD, EDIT, or DELETE operation.</li>
+                    <li>Write the user's system log with session_id, log_id, actions, description, ip_address, timestamp, and device_used.</li>
+                  </ol>
+                </section>
+                <section className="admin-ips-flowchart__branch admin-ips-flowchart__branch--deny" aria-label="Role or permission discrepancy path">
+                  <strong>NO · Discrepancy detected</strong>
+                  <ol>
+                    <li>Prevent the operation.</li>
+                    <li>Record the role or permission discrepancy.</li>
+                    <li>Warn and notify the administrator.</li>
+                  </ol>
+                </section>
+              </div>
+            </section>
+          )}
           {activeSection === "analytics" && (
             <section className="admin-panel admin-analytics-panel" aria-labelledby="admin-analytics-title" aria-busy={analyticsLoading}>
               <div className="admin-panel__heading">
@@ -1712,7 +1366,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
               {analyticsExportNotice && <p className="admin-analytics-export-notice" role="status" aria-live="polite">{analyticsExportNotice}</p>}
               {analyticsLoading ? (
-                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading verified incident aggregates…</div>
+                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading protected incident aggregates…</div>
               ) : analyticsError ? (
                 <div className="admin-health-unavailable" role="alert"><strong>Analytics unavailable.</strong> {analyticsError} Check your connection and access, then use Retry report above. If the problem continues, ask the system maintainer to verify that the analytics service is deployed and reachable.</div>
               ) : analytics ? (
@@ -1772,105 +1426,32 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </section>
           )}
           {activeSection === "settings" && (
-            <section className="admin-panel admin-settings-panel" aria-labelledby="admin-settings-title">
-              <div className="admin-panel__heading">
-                <div><p className="admin-eyebrow">YOUR WORKSPACE</p><h2 id="admin-settings-title"><Settings size={19} /> {settingsPage === "general" ? "General & appearance" : settingsPage === "accessibility" ? "Accessibility" : settingsPage === "notifications" ? "Notifications" : "Privacy & data"}</h2></div>
-                <span className="admin-count">{settingsPage === "general" || settingsPage === "accessibility" ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Read-only guidance"}</span>
-              </div>
-              <nav className="admin-settings-nav" aria-label="Settings pages">
-                {([["general", "General"], ["accessibility", "Accessibility"], ["notifications", "Notifications"], ["privacy", "Privacy & data"]] as const).map(([id, label]) => <button key={id} type="button" className={settingsPage === id ? "admin-settings-nav__item admin-settings-nav__item--active" : "admin-settings-nav__item"} aria-current={settingsPage === id ? "page" : undefined} onClick={() => navigateToSettingsPage(id)}>{label}</button>)}
-              </nav>
-              {settingsPage === "general" && <div className="admin-settings-grid">
-                <article className="admin-settings-card">
-                  <div className="admin-settings-card__heading"><div><h3>Interface density</h3><p>Choose how much information appears in tables and workspace panels.</p></div></div>
-                  <label className="admin-settings-field"><span>Layout density</span><select value={preferences.density} onChange={(event) => setPreferences((current) => ({ ...current, density: event.target.value === "compact" ? "compact" : "comfortable" }))}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-                  <label className="admin-settings-field"><span>Default account rows per page</span><select value={preferences.directoryPageSize} onChange={(event) => { const next = Number(event.target.value) as AdminPageSize; setPreferences((current) => ({ ...current, directoryPageSize: next })); setPageSize(next); setPage(0); }}><option value={10}>10 accounts</option><option value={25}>25 accounts</option><option value={50}>50 accounts</option><option value={100}>100 accounts</option></select></label>
-                </article>
-              </div>}
-              {settingsPage === "accessibility" && <div className="admin-settings-grid">
-                <article className="admin-settings-card">
-                  <div className="admin-settings-card__heading"><div><h3>Accessibility</h3><p>Adjust motion and contrast to make the interface easier to use.</p></div></div>
-                  <label className="admin-settings-toggle"><span><strong>Reduce motion</strong><small>Limit decorative transitions and animations.</small></span><input type="checkbox" checked={preferences.reducedMotion} onChange={(event) => setPreferences((current) => ({ ...current, reducedMotion: event.target.checked }))} /></label>
-                  <label className="admin-settings-toggle"><span><strong>High contrast</strong><small>Improve text, table, form-control, navigation, and keyboard-focus contrast.</small></span><input type="checkbox" checked={preferences.highContrast} onChange={(event) => setPreferences((current) => ({ ...current, highContrast: event.target.checked }))} /></label>
-                </article>
-              </div>}
-              {(settingsPage === "general" || settingsPage === "accessibility") && preferencesError && <p className="admin-settings-error" role="alert">{preferencesError}</p>}
-              {(settingsPage === "general" || settingsPage === "accessibility" || preferencesDirty) && <div className="admin-settings-actions">
-                <button className="admin-refresh" type="button" onClick={resetPreferences} disabled={!preferencesDirty}><RotateCcw size={15} /> Reset defaults</button>
-                <button className="admin-settings-save" type="button" onClick={savePreferences} disabled={!preferencesDirty}><Save size={15} /> Save preferences</button>
-              </div>}
-              {settingsPage === "privacy" && <div className="admin-settings-subsection admin-privacy-workspace">
-                <p className="admin-eyebrow">PRIVACY & DATA GOVERNANCE</p>
-                <h3>Data subject rights and request handling</h3>
-                <p>TACResQ processes account and emergency-response information. The project owner must approve and publish the privacy notice, identify the responsible personal information controller and privacy contact, and approve a retention schedule before this workspace can accept or decide formal requests.</p>
-                <div className="admin-settings-status"><span>Approved privacy notice and contact</span><strong>Not verified in this release</strong></div>
-                <div className="admin-settings-status"><span>Formal request intake and case register</span><strong>Not connected — no online submission or case tracking</strong></div>
-                <div className="admin-settings-status"><span>Identity verification and representative authority</span><strong>Not implemented as a controlled workflow</strong></div>
-                <div className="admin-settings-status"><span>Per-case authorization and append-only decision audit</span><strong>Not implemented — no case actions available</strong></div>
-                <div className="admin-settings-status"><span>Retention schedule and disposal evidence</span><strong>Not verified — no retention controls exposed</strong></div>
-                <div className="admin-settings-status"><span>Personal-data export, correction, and erasure</span><strong>Not available as Admin actions</strong></div>
-                <div className="admin-settings-card">
-                  <h4>Rights to recognize</h4>
-                  <ul>
-                    <li><strong>Be informed and access:</strong> explain whether personal data is processed and provide the information the law makes accessible to the data subject.</li>
-                    <li><strong>Rectification:</strong> assess requests to correct inaccurate or incomplete personal data.</li>
-                    <li><strong>Erasure or blocking:</strong> assess the legal grounds and any applicable retention, legal-claim, or emergency-record obligations before action.</li>
-                    <li><strong>Object and data portability:</strong> assess the processing basis and statutory conditions; portability is not an unrestricted dump of every system record.</li>
-                    <li><strong>Complaint and damages:</strong> explain the available complaint route and applicable rights without discouraging escalation.</li>
-                  </ul>
-                </div>
-                <div className="admin-settings-card">
-                  <h4>Interim handling procedure — manual, not an online workflow</h4>
-                  <ol>
-                    <li>Direct the requester to the project owner’s currently approved privacy contact or channel. Do not invent or publish an unverified email address.</li>
-                    <li>Record only the minimum details needed in an owner-approved, access-restricted register. Do not paste identity documents, precise incident locations, narratives, or attachments into general Admin notes or chat.</li>
-                    <li>Have the designated privacy lead verify the requester’s identity and, where relevant, authority to act for another person using proportionate evidence.</li>
-                    <li>Classify the right requested, identify the systems and processors involved, and check whether emergency, legal, security, or records-preservation obligations affect the request.</li>
-                    <li>Refer the case to the authorized privacy decision-maker. Record the decision, rationale, actions, recipients notified where applicable, and response date in the approved register.</li>
-                    <li>Provide the requester with the outcome and any applicable explanation or complaint route. Follow the organization’s approved legal deadlines; this page does not calculate or promise a response period.</li>
-                  </ol>
-                </div>
-                <div className="admin-settings-card">
-                  <h4>Release gates for an online request centre</h4>
-                  <ul>
-                    <li>Approve the controller identity, privacy notice, contact channel, request categories, identity-verification procedure, and response-time policy.</li>
-                    <li>Define a restricted case model with actor attribution, status history, reasoned decisions, access controls, and retention/disposal rules.</li>
-                    <li>Map each data category to its source and processor, including Supabase records, Storage objects, Laravel services, notifications, and backups.</li>
-                    <li>Implement and test per-request authorization, secure evidence handling, export redaction, deletion/retention exceptions, and append-only case audit.</li>
-                    <li>Obtain privacy and security review before enabling requester submission or administrative fulfillment controls.</li>
-                  </ul>
-                </div>
-              </div>}
-              {settingsPage === "notifications" && <div className="admin-settings-subsection admin-notifications-workspace">
-                <p className="admin-eyebrow">NOTIFICATIONS & DELIVERY ASSURANCE</p>
-                <h3>Emergency alert delivery</h3>
-                <p>Use this section to understand the current delivery boundary. It does not change recipient eligibility, mute alerts, or control emergency dispatch.</p>
-                <div className="admin-settings-status"><span>Persistent in-app notification inbox</span><strong>Primary notification record</strong></div>
-                <div className="admin-settings-status"><span>Firebase Cloud Messaging sender and retry ledger</span><strong>Implemented — delivery remains best-effort</strong></div>
-                <div className="admin-settings-status"><span>Automatic queue execution</span><strong>Not enabled in the current deployment</strong></div>
-                <div className="admin-settings-status"><span>Physical-device delivery verification</span><strong>Not verified for this release</strong></div>
-                <div className="admin-settings-card">
-                  <h4>Operational safeguards</h4>
-                  <ul>
-                    <li>The in-app notification inbox is authoritative. A push attempt is not proof that a person received, opened, or acted on an alert.</li>
-                    <li>Push messages are supplemental and should remain generic; incident details must be fetched again through the authenticated app.</li>
-                    <li>The current Render web-service startup does not run the dispatcher. Free-tier spin-down can delay a wake-up, so do not treat push as a guaranteed emergency channel.</li>
-                    <li>Do not enable quiet hours, suppression, or per-role delivery switches until server-side enforcement, emergency exceptions, audit history, and device tests are approved.</li>
-                  </ul>
-                </div>
-                <div className="admin-settings-status"><span>Recipient preference controls</span><strong>Not connected — no server-enforced preference service</strong></div>
-              </div>}
-
-            </section>
+            <AdminSettingsWorkspace
+              settingsPage={settingsPage}
+              preferences={preferences}
+              preferencesDirty={preferencesDirty}
+              preferencesError={preferencesError}
+              onNavigate={navigateToSettingsPage}
+              onDensityChange={(density) => setPreferences((current) => ({ ...current, density }))}
+              onDirectoryPageSizeChange={(next) => {
+                setPreferences((current) => ({ ...current, directoryPageSize: next }));
+                setPageSize(next);
+                setPage(0);
+              }}
+              onReducedMotionChange={(enabled) => setPreferences((current) => ({ ...current, reducedMotion: enabled }))}
+              onHighContrastChange={(enabled) => setPreferences((current) => ({ ...current, highContrast: enabled }))}
+              onReset={resetPreferences}
+              onSave={savePreferences}
+            />
           )}
           {activeSection === "security" && (
             <>
               <section className="admin-security-intro" aria-labelledby="admin-security-page-title">
                 <div>
                   <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Security</h2>
+                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>
                 </div>
-                <p>Manage your authenticator, passkeys, registered devices, and security alerts.</p>
+                <p>Manage your authenticator and passkeys, and inspect source-specific device-security records. Cross-source alerts are not currently generated.</p>
               </section>
               <AdminSecurityStatus />
               <AdminPasskeys />
@@ -2034,8 +1615,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         </button>
       )}
 
-      {(target || lifecycleTarget) && (
-        <div className="admin-modal-scrim" ref={modalRoot} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) { setTarget(null); setLifecycleTarget(null); setReason(""); } }}>
+      {target && (
+        <div className="admin-modal-scrim" ref={modalRoot} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) { setTarget(null); setReason(""); } }}>
           {target ? (
             <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-role-dialog-title" aria-describedby="admin-role-dialog-description">
               <button className="admin-modal__close" type="button" aria-label="Close role change" onClick={() => setTarget(null)} disabled={saving}><X size={18} /></button>
@@ -2046,18 +1627,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <label className="admin-form-label" htmlFor="admin-change-reason">Reason <span>Required</span></label><textarea id="admin-change-reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={500} rows={4} disabled={saving} aria-describedby="admin-reason-count" />
               <div className="admin-reason-count" id="admin-reason-count">{reason.trim().length}/500 · minimum 10</div>
               <div className="admin-modal__actions"><button className="admin-modal-cancel" type="button" onClick={() => setTarget(null)} disabled={saving}>Cancel</button><button className="admin-modal-confirm" type="button" onClick={() => { void confirmRoleChange(); }} disabled={saving || nextRole === target.role || reason.trim().length < 10 || reason.trim().length > 500}>Confirm role change</button></div>
-            </section>
-          ) : lifecycleTarget ? (
-            <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-lifecycle-dialog-title" aria-describedby="admin-lifecycle-dialog-description">
-              <button className="admin-modal__close" type="button" aria-label="Close confirmation" onClick={() => { setLifecycleTarget(null); setReason(""); }} disabled={saving}><X size={18} /></button>
-              <div className="admin-modal__icon"><ShieldAlert size={22} /></div><p className="admin-eyebrow">ACCOUNT GOVERNANCE</p>
-              <h2 id="admin-lifecycle-dialog-title">{lifecycleTarget.account_status === "active" ? "Suspend account" : "Reactivate account"}</h2>
-              <p className="admin-modal__description" id="admin-lifecycle-dialog-description">Confirm the account status change for <strong>{lifecycleTarget.name}</strong> ({lifecycleTarget.email}). The database rechecks the expected current status under a row lock and records the decision in immutable history.</p>
-              <div className="admin-role-transition"><div><span>Current status</span><strong>{lifecycleTarget.account_status === "active" ? "Active" : "Suspended"}</strong></div><span>→</span><div><span>New status</span><strong>{lifecycleTarget.account_status === "active" ? "Suspended" : "Active"}</strong></div></div>
-              <p className="admin-role-warning">Suspension blocks protected account operations. Already-issued authentication tokens are not immediately revoked.</p>
-              <label className="admin-form-label" htmlFor="admin-lifecycle-reason">Reason <span>Required</span></label><textarea id="admin-lifecycle-reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={500} rows={4} placeholder="Record the administrative reason." disabled={saving} />
-              <div className="admin-reason-count">{reason.trim().length}/500 · minimum 10</div>
-              <div className="admin-modal__actions"><button className="admin-modal-cancel" type="button" onClick={() => { setLifecycleTarget(null); setReason(""); }} disabled={saving}>Cancel</button><button className="admin-modal-confirm" type="button" onClick={() => { void confirmAccountStatusChange(); }} disabled={saving || reason.trim().length < 10 || reason.trim().length > 500}>{saving ? "Saving…" : "Confirm status change"}</button></div>
             </section>
           ) : null}
         </div>

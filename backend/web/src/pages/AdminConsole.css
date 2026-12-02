@@ -1650,8 +1650,11 @@
 /* Extend the browser-local high-contrast preference to the dedicated
    investigation feed, including its disclosures, filters, and pagination. */
 .admin-shell--high-contrast .audit-page,
-.admin-shell--high-contrast .audit-page__coverage,
 .admin-shell--high-contrast .audit-page__filters,
+.admin-shell--high-contrast .audit-page__filter-primary,
+.admin-shell--high-contrast .audit-page__filter-secondary,
+.admin-shell--high-contrast .audit-page__technical-filters,
+.admin-shell--high-contrast .audit-page__active-filters,
 .admin-shell--high-contrast .audit-event-card,
 .admin-shell--high-contrast .audit-event-card__details,
 .admin-shell--high-contrast .audit-event-card__references,
@@ -1659,12 +1662,12 @@
   border-color:#65796e;
 }
 .admin-shell--high-contrast .audit-page__intro p:last-child,
-.admin-shell--high-contrast .audit-page__coverage,
-.admin-shell--high-contrast .audit-page__coverage strong,
-.admin-shell--high-contrast .audit-page__filters > label,
+.admin-shell--high-contrast .audit-page__filters label,
+.admin-shell--high-contrast .audit-page__technical-filters > summary,
+.admin-shell--high-contrast .audit-page__active-filters,
+.admin-shell--high-contrast .audit-page__active-label,
 .admin-shell--high-contrast .audit-page__date-presets > span,
 .admin-shell--high-contrast .audit-page__summary,
-.admin-shell--high-contrast .audit-page__lifecycle-actions > span,
 .admin-shell--high-contrast .audit-event-card__meta,
 .admin-shell--high-contrast .audit-event-card__meta small,
 .admin-shell--high-contrast .audit-event-card__details dt,
@@ -1673,7 +1676,10 @@
   color:#344b43;
 }
 .admin-shell--high-contrast .audit-page__filters,
-.admin-shell--high-contrast .audit-page__coverage,
+.admin-shell--high-contrast .audit-page__filter-primary,
+.admin-shell--high-contrast .audit-page__filter-secondary,
+.admin-shell--high-contrast .audit-page__technical-filters,
+.admin-shell--high-contrast .audit-page__active-filters,
 .admin-shell--high-contrast .audit-event-card,
 .admin-shell--high-contrast .audit-event-card__details,
 .admin-shell--high-contrast .audit-event-card__references {
@@ -1683,7 +1689,6 @@
 .admin-shell--high-contrast .audit-page__reset,
 .admin-shell--high-contrast .audit-page__date-presets button,
 .admin-shell--high-contrast .audit-page__pagination button,
-.admin-shell--high-contrast .audit-page__lifecycle-pagination button,
 .admin-shell--high-contrast .audit-event-card__references button {
   border-color:#65796e;
   color:#172d27;
@@ -1704,7 +1709,6 @@
 .admin-shell--high-contrast .audit-page__reset:focus-visible,
 .admin-shell--high-contrast .audit-page__date-presets button:focus-visible,
 .admin-shell--high-contrast .audit-page__pagination button:focus-visible,
-.admin-shell--high-contrast .audit-page__lifecycle-pagination button:focus-visible,
 .admin-shell--high-contrast .audit-event-card__references button:focus-visible {
   outline:3px solid #8a321c;
   outline-offset:2px;
@@ -2937,4 +2941,59 @@
   .admin-shell .admin-nav-item {
     transition: none !important;
   }
+}
+
+/* Notification center controls: filtering and refresh stay inside the inbox. */
+.admin-notification-panel__actions { display:flex; align-items:center; gap:4px; }
+.admin-notification-panel__actions > button {
+  display:grid;
+  width:34px;
+  height:34px;
+  place-items:center;
+  border:0;
+  border-radius:8px;
+  color:#75847d;
+  background:transparent;
+  cursor:pointer;
+}
+.admin-notification-panel__actions > button:hover:not(:disabled) { color:#304c45; background:#f1f5ef; }
+.admin-notification-panel__actions > button:disabled { cursor:wait; opacity:.55; }
+.admin-notification-refresh--loading { animation:admin-notification-spin .9s linear infinite; }
+@keyframes admin-notification-spin { to { transform:rotate(360deg); } }
+.admin-notification-filters {
+  display:flex;
+  gap:6px;
+  padding:10px 16px;
+  border-bottom:1px solid #edf0ea;
+}
+.admin-notification-filters button {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:30px;
+  padding:0 10px;
+  border:1px solid transparent;
+  border-radius:7px;
+  color:#718178;
+  background:transparent;
+  font-size:10px;
+  font-weight:650;
+  cursor:pointer;
+}
+.admin-notification-filters button.is-active {
+  border-color:#dce7dc;
+  color:#355d49;
+  background:#f0f6ee;
+}
+.admin-notification-filters button span {
+  min-width:17px;
+  padding:2px 5px;
+  border-radius:999px;
+  color:#6d7f73;
+  background:#e9efe7;
+  font-size:9px;
+  text-align:center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-notification-refresh--loading { animation:none; }
 }

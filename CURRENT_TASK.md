@@ -1,3 +1,66 @@
+## 2026-12-03 — Protect the Activity Log workflow and repair Admin stylesheet artifact
+
+- Added an Activity Log regression contract covering search, category/source filters, Manila date presets, actor/target/incident filters, active-filter clearing, refresh, pagination, bounded complete CSV export, event detail expansion, sensitive-field redaction, and technical correlation searches.
+- Added the contract to the existing Admin CI source-check job so it will run with the other Admin contracts.
+- Removed a literal escaped-newline artifact from the end of `AdminConsole.css` that had been introduced alongside notification-center styles.
+- This update does not alter Activity Log query semantics, audit data, export limits, authorization, Supabase behavior, or production services.
+- Validation performed: inspected the current Activity Log implementation and confirmed the protected behaviors are present in source; verified the malformed CSS artifact existed and was removed. The Python contract has not yet been executed, and the frontend build/browser QA remain unverified until CI/runtime results are available.
+
+---
+
+## 2026-12-03 — Expand Admin workspace refactor and frontend CI
+
+- Extracted the Settings workspace from `AdminConsole.tsx` into `AdminSettingsWorkspace.tsx` and moved its shared settings/page-size types into `adminSettingsTypes.ts`.
+- Kept route changes, unsaved-change confirmation, browser-local persistence, page-size synchronization, reset, and save behavior in the parent console. The extracted component is presentation-only and receives controlled values and callbacks; it does not call Supabase or access browser storage.
+- The extraction removes roughly 73 net lines of Settings markup from the 2,062-line console and gives the Settings page a separate component boundary without changing its existing privacy, notification, accessibility, or general-settings content.
+- Added a regression contract for the component boundary, controlled callbacks, navigation semantics, and preservation of the Settings subpages.
+- Added a dedicated CI job that installs the exact locked frontend dependencies with pnpm 10.18.0 and runs `pnpm build`, which includes TypeScript checking and the Vite production build.
+- Source inspection confirms the new component is imported and rendered once, parent callbacks remain connected, presentation code has no Supabase/localStorage dependency, and the frontend build job is present.
+- No TypeScript build or Python test execution has yet been observed for the latest head. Browser visual QA and interactive accessibility checks remain outstanding. No production deployment or database changes were made.
+
+---
+
+## 2026-12-03 — Make Admin regression contracts execute in CI
+
+- Corrected both Admin workspace alignment and directory pagination contract scripts: direct Python execution now discovers and runs every `test_*` function, prints each passing check, and fails on assertion errors or an empty test set.
+- The CI workflow already invokes these scripts directly, so no additional dependency or workflow change is required.
+- This fixes a false-green risk where the scripts previously defined assertions but did not execute them when called with `python3`.
+- Current PR #381 head at the start of this update: `191f8d2403723b71ff4b6f09f80601db9adb4159`. GitHub reported the PR open and mergeable, but no workflow runs or commit statuses were available for that head. This update has not yet been validated by a new CI run; frontend build/type-check and browser visual/accessibility QA remain unverified.
+
+---
+
+## 2026-12-03 — Help workspace alignment follow-up
+
+- Extended the divider-led treatment to Help cards and normalized the Help grid spacing so it follows the same page-content rhythm.
+- Added Help-card coverage to the Admin workspace alignment regression contract.
+- Static source review confirms all targeted selectors are present and the updated CSS braces remain balanced. This does not replace execution of the Python tests, TypeScript build, or browser QA.
+- PR #381 remains open and unmerged; current head is `b6bfa7444e9e1f08bcacdd7630ac7eab54ef600e`, 15 commits ahead and 0 behind main. GitHub currently reports `mergeable=false`; no workflow runs or status checks are available for this head.
+
+---
+
+## 2026-12-03 — Follow-up Admin alignment review
+
+- Extended the shared frame to the nested Overview grid and settings subpages; Overview now has a two-column desktop layout and a single-column layout below 900px.
+- Added narrow-screen wrapping for settings status values to prevent long state labels from forcing horizontal overflow.
+- Added regression assertions for nested workspace layout and responsive reflow.
+- Added the new workspace contract and existing directory pagination contract to the GitHub Actions CI workflow.
+- Validation performed: inspected the updated source and workflow, verified the CSS brace balance, and checked the new source-contract conditions against the branch contents. GitHub still reports no workflow runs or commit statuses for the PR head; frontend build, Python execution, and browser visual QA remain unverified.
+- PR #381 remains open and unmerged. Branch is 12 commits ahead of main and 0 behind at the latest comparison. No production data or deployment changes were made.
+
+---
+
+## 2026-12-03 — Align Admin workspaces to the Activity Log layout
+
+- Added one responsive workspace frame shared by Overview, User Management, Security, Analytics, Activity Log, Settings, and Data & Continuity. It standardizes outer gutters, vertical rhythm, page controls, table spacing, panel edges, and keyboard-focus treatment.
+- Flattened nested Settings, Analytics, Recovery, Attachment, and dependency-health content cards into simple divider-led groups while preserving their existing data and actions.
+- Removed the Overview's duplicate destination shortcuts because the primary sidebar already provides the same navigation.
+- Renamed repeated inner page titles to distinct section labels: Account directory and Account protection.
+- Added a dedicated alignment regression contract and updated the existing navigation/security source contracts.
+- Branch: `agent/admin-workspace-alignment`; PR #381.
+- Validation: source changes and PR diff reviewed; GitHub reports the PR mergeable. No workflow runs or commit statuses were returned for the PR head, so automated tests, frontend build, live browser visual QA, and deployment remain unverified. No production database or service configuration was changed.
+
+---
+
 ## 2026-12-02 — Normalize Admin panel edge spacing
 
 - Added a shared panel inset for headings, labels, filter/search rows, settings navigation, action buttons, footnotes, and content grids.
@@ -4064,3 +4127,52 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 
 - Activity Log redesign: replaced the crowded audit-history screen with a focused report layout, cleaner heading/actions, compact search and filter controls, advanced actor/target/incident filters, responsive event cards, and simpler result/pagination status. Removed duplicated source-coverage essays, repeated operational disclaimers, the separate duplicate account-lifecycle panel (lifecycle events remain selectable in the unified protected investigation feed), redundant per-page export, and the page-only notification-read count. Kept server-side search/filter/pagination, CSV export of all matching results with the 2,000-event ceiling and consistency checks, event detail expansion, technical-reference correlation searches, and sensitive-field redaction. Updated Activity Log contract tests and operator export guidance. Commits include a39a1921, 2c08f331, 35c3485c, aae99f6a, f91e29df, a576775f, 39e90ef8, 7a6980db, 0458a3ab, 25c0e631, f545e8b6, and bb7fcfdd. Repository-only UI, tests, and documentation changes; no database, API, authorization, or deployment changes. Automated tests and browser visual QA have not yet been run.
+
+
+## 2026-12-03 — Extract and improve the Admin notification center
+
+- Extracted the notification inbox into a dedicated controlled presentation component. AdminConsole retains the Supabase reads, mark-read mutation, refresh lifecycle, unread count, and error/loading state ownership.
+- Added All/Unread filtering, visible result counts, an explicit refresh action, empty-unread state, Escape/outside-click dismissal, and focus return to the notification trigger. No new notification RPC, delivery claim, or database behavior was introduced.
+- Added notification-center regression assertions and scoped responsive controls styling.
+- Validation at edit time: source-level contract added; exact-head CI/build and browser keyboard/visual checks remain pending. No production data or deployment changes.
+
+## 2026-12-03 — Correct Security event and correlation semantics
+
+- Updated the Security workspace copy to distinguish the source-specific device-security event feed from a unified alert engine; the page no longer implies that cross-source security alerts are generated.
+- Renamed correlation actions to identify the exact reference being searched. A stored `trace_id` is presented as a recorded trace reference, not automatically as a verified distributed trace.
+- Clarified that missing correlation fields cannot be reconstructed by matching timestamps or account names. Existing Activity Log search remains the destination; no fabricated joins, new alert rules, device trust enforcement, session revocation, or production changes were added.
+- Added source-level regression assertions to the existing Security/Analytics UI contract. Execution and browser acceptance remain pending until CI runs on the updated head.
+- Analytics terminology now says protected aggregates are loading rather than calling values verified before they are returned; source-level contract protects the distinction.
+
+## 2026-12-03 — Scope Admin IPS navigation to the IDS/IPS criteria
+
+- Reduced the visible Admin navigation to Overview, Users & roles, System logs, and IDS/IPS flowchart. Old direct links for removed workspaces resolve to Overview.
+- Removed the Overview's dependency-reachability panel, dependency probe calls, and explanatory coverage/count notes.
+- Added the required IDS/IPS process flow with user identification, session recording, role/permission validation, ADD/EDIT/DELETE logging using the seven required field names, and administrator warning/notification.
+- Replaced the operator guide with criteria-scoped sections and removed unrelated workspace guidance.
+- Added a dedicated source contract and CI invocation for the scoped navigation, removed Overview diagnostics, and flowchart requirements. Removed obsolete contracts for the removed Overview dependency-health and Analytics workspace presentation.
+- No database schema, authorization policy, Supabase RPC, production data, Render configuration, or deployment was changed. The flowchart documents the required process; it does not by itself prove that role/permission discrepancy detection or notifications are implemented in the backend.
+
+## 2026-12-03 — Remove unrelated directory and session UI details
+
+- Reduced the User Directory to account identity, assigned role, creation date, role-change action, per-user log history, and per-user session records. Removed operational duty status, account-status display, suspend/reactivate controls, and the separate suspension-history panel.
+- Simplified session records to the session reference and recorded timestamps; removed assurance/expiry/validity commentary and cross-stack session notes. The session-to-System-logs action remains.
+- Updated System logs labels and search wording to match the IDS/IPS workflow.
+- Reworked the flowchart into distinct authorized and discrepancy branches: the authorized branch logs ADD/EDIT/DELETE with the seven required fields; the discrepancy branch prevents the operation and notifies the administrator.
+- Updated directory, session, account-lifecycle, and IDS/IPS source contracts to protect the reduced scope. Existing protected backend lifecycle code is unchanged; the related website controls are no longer exposed.
+- No production data or deployment changed. CI/build execution remains pending on the final PR head.
+
+## 2026-12-03 — Finalize IDS/IPS-only Admin surface
+
+- Updated the User Directory table to show only account identity, assigned role, creation date, and role actions. Removed account-status and operational-duty columns, suspension/reactivation actions, and suspension-history UI.
+- Removed stale session notes and non-required validity/assurance fields from the per-user session display. Kept session identity, timestamps, pagination, and the System logs link.
+- Changed the flowchart from a single linear list to an explicit decision followed by separate authorized and discrepancy branches.
+- Updated System logs accessible names and search wording; kept application operation sources and session references.
+- Replaced the old account-status UI contract with assertions that the website no longer exposes those controls while leaving protected backend functions untouched.
+- Exact PR head and CI status are being refreshed; no test execution or build success is claimed until a workflow result is observed.
+
+## 2026-12-03 — Remove remaining out-of-scope directory labels
+
+- Removed the account-lifecycle source from the System logs filter and display it only as a generic administrative record if returned in the combined feed.
+- Simplified Overview and empty-directory wording to avoid references to unrelated source integrations or demo-data behavior.
+- System logs remain focused on application operations, users, and session references.

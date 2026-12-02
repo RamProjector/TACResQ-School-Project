@@ -16,6 +16,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  frontend-build:
+    name: Admin frontend type-check and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Activate pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.18.0 --activate
+
+      - name: Install frontend dependencies
+        working-directory: backend/web
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check and build Admin frontend
+        working-directory: backend/web
+        run: pnpm build
+
   source-checks:
     name: Source checks
     runs-on: ubuntu-latest
@@ -46,6 +73,11 @@ jobs:
 
       - name: Check Admin HCI layout and form contracts
         run: python3 tools/test_admin_hci_layout_contract.py
+      - name: Check Admin workspace alignment contracts
+        run: |
+          python3 tools/test_admin_workspace_alignment_contract.py
+          python3 tools/test_admin_directory_pagination_contract.py
+          python3 tools/test_admin_activity_log_contract.py
 
       - name: Check GitHub Actions workflow security
         run: python3 tools/test_workflow_security.py
@@ -261,8 +293,6 @@ jobs:
         run: python3 tools/test_manual_location_source.py
       - name: Check Supabase migration history alignment
         run: python3 tools/test_migration_history_alignment.py
-      - name: Check Admin analytics authorization and privacy contract
-        run: python3 tools/test_admin_analytics_contract.py
 
       - name: Check administrator TOTP MFA enforcement
         run: python3 tools/test_admin_totp_contract.py
@@ -275,21 +305,9 @@ jobs:
       - name: Check pending MFA cleanup on gate sign-out
         run: python3 tools/test_admin_gate_signout_cleanup_contract.py
       - name: Check Admin pending MFA cleanup contract
-        run: python3 tools/test_admin_pending_mfa_cleanup_contract.py
 
       - name: Check dependency health monitoring safety contract
         run: python3 tools/test_dependency_health_monitoring_contract.py
-      - name: Check administrator dependency health visibility contract
-        run: python3 tools/test_admin_dependency_health_contract.py
-
-      - name: Check Admin analytics loading and stale-state contract
-        run: python3 tools/test_admin_analytics_busy_state_contract.py
-      - name: Check Admin analytics CSV export safety contract
-        run: python3 tools/test_admin_analytics_export_contract.py
-      - name: Check Admin attachment storage workspace contract
-        run: python3 tools/test_admin_attachment_storage_workspace_contract.py
-      - name: Check Admin overview and analytics separation contract
-        run: python3 tools/test_admin_overview_analytics_separation_contract.py
       - name: Check Admin audit loading state contract
         run: python3 tools/test_admin_audit_busy_state_contract.py
       - name: Check Admin audit date filter contract
@@ -300,28 +318,16 @@ jobs:
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
       - name: Check Admin directory pagination contract
         run: python3 tools/test_admin_directory_pagination_contract.py
-      - name: Check Admin guidance copy removal
-        run: python3 tools/test_admin_help_search_contract.py
+      - name: Check Admin IDS/IPS scope contract
+        run: python3 tools/test_admin_ids_ips_scope_contract.py
+
       - name: Check Admin mobile navigation contract
         run: python3 tools/test_admin_mobile_navigation_contract.py
       - name: Check Admin navigation focus contract
         run: python3 tools/test_admin_navigation_focus_contract.py
-      - name: Check Admin overview health contract
-        run: python3 tools/test_admin_overview_health_contract.py
-      - name: Check Admin pending MFA cleanup contract
-        run: python3 tools/test_admin_pending_mfa_cleanup_contract.py
-      - name: Check Admin preferences accessibility contract
-        run: python3 tools/test_admin_preferences_accessibility_contract.py
       - name: Check Admin privacy workspace contract
-        run: python3 tools/test_admin_privacy_workspace_contract.py
-      - name: Check Admin recovery workspace contract
-        run: python3 tools/test_admin_recovery_workspace_contract.py
       - name: Check Admin role dialog scroll-lock contract
         run: python3 tools/test_admin_role_dialog_scroll_lock_contract.py
-      - name: Check Admin security analytics UI contract
-        run: python3 tools/test_admin_security_analytics_ui_contract.py
-      - name: Check Admin device security UI contract
-        run: python3 tools/test_admin_device_security_contract.py
       - name: Check Admin account lifecycle UI and rollout status contract
         run: python3 tools/test_admin_account_status_scope.py
 

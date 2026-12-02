@@ -144,7 +144,7 @@ assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in ad
 assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
 assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
 assert admin_console.index('className="admin-panel admin-overview-activity"') < admin_console.index('className="admin-panel admin-health-panel"')
-assert '<nav className="admin-overview-shortcuts" aria-label="Additional Admin workspaces"' in admin_console
+assert 'className="admin-overview-shortcuts"' not in admin_console
 assert '<details className="admin-overview-disclosure">' in admin_console
 assert '<summary>Count details</summary>' in admin_console
 assert "Counts are scoped:" not in admin_console
@@ -186,7 +186,7 @@ assert '.admin-security-status__enrollment { display:none !important; }' in admi
 # Security is a focused workspace: live controls stay visible and long
 # implementation/deployment caveats remain in the collapsed coverage disclosure.
 assert 'className="admin-security-intro"' in admin_console
-assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Security</h2>' in admin_console
+assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>' in admin_console
 assert '<AdminSecurityStatus />' in admin_console and '<AdminPasskeys />' in admin_console
 assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
 assert 'Security coverage &amp; deployment notes' in admin_security

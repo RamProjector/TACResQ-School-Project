@@ -31,7 +31,7 @@ assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session m
 assert 'className="admin-security-intro"' in admin
 assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
 assert "Administrator access requires Google Authenticator TOTP." not in admin
-assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin
+assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-label="System logs"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
 assert "previousFocus.current = document.activeElement instanceof HTMLElement" in admin
 assert "if (trigger?.isConnected) trigger.focus()" in admin, "Closing the role-change dialog must restore focus to its trigger when it still exists."
@@ -41,10 +41,8 @@ assert "Math.ceil(userPage.total_count / pageSize) - 1" in admin, "Out-of-range 
 assert "const [debouncedQuery, setDebouncedQuery] = useState(\"\")" in admin, "User search must keep a debounced query separate from the live input."
 assert "window.setTimeout(() => {" in admin and "setDebouncedQuery(query.trim())" in admin and "}, 250)" in admin, "User directory search must debounce and normalize server queries."
 assert "getAdminUsersPage(pageSize, page * pageSize, debouncedQuery, roleFilter)" in admin, "User directory RPC must use the debounced query."
-# Overview dependency probes must run independently of the account-directory RPC.
-refresh_body = admin.split("const refresh = useCallback(async () => {", 1)[1].split("}, [activeSection, page, debouncedQuery, roleFilter]);", 1)[0]
-assert refresh_body.index("void getAdminDependencyHealth()") < refresh_body.index("try {"), "Dependency diagnostics must start before the account-list RPC."
-assert "setDependencyHealth(null)" not in refresh_body.split("} catch (cause) {", 1)[1], "A user-directory failure must not erase independently obtained dependency health."
+# Dependency-health probes were intentionally removed from the coursework-scoped Admin overview.
+assert "getAdminDependencyHealth" not in admin, "The Overview must not retain the removed dependency-health probe."
 assert "!root?.contains(document.activeElement)" in admin and "(event.shiftKey ? last : first).focus()" in admin, "Role-change dialog must recover focus if keyboard navigation escapes its modal boundary."
 
 
@@ -77,10 +75,10 @@ assert 'new Date(point.day + "T00:00:00Z")' in analytics_validator, "Analytics d
 assert 'new Date(point.day + "T00:00:00Z").toLocaleDateString' in admin and 'timeZone: "UTC"' in admin, "Daily analytics labels must not shift based on the administrator's browser timezone."
 assert "admin-audit-panel" not in admin
 assert "api_admin_list_audit_logs_page" in supabase_client
-assert "Technical references" in audit_page, "Internal identifiers must be available only in the separate technical-reference disclosure."
-assert 'className="audit-page__technical-filters"' in audit_page and "Advanced filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
+assert '<h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>' in audit_page, "Internal identifiers must remain in the separate technical-context disclosure."
+assert 'className="audit-page__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
 assert "Actor profile ID" in audit_page and "Target profile ID" in audit_page
-assert 'account_lifecycle_audit_logs: "Account lifecycle"' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed."
+assert 'if (value === "account_lifecycle_audit_logs") return "Administrative record";' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed without exposing an unnecessary source label."
 assert "api_admin_list_account_lifecycle_events" in supabase_client
 assert "Account lifecycle history will appear after the reviewed database migration is applied." in supabase_client
 assert "SENSITIVE_AUDIT_DETAIL_KEY" in audit_page, "Activity details must redact credentials and sensitive fields."
@@ -310,7 +308,7 @@ assert "trim(p_reason)" in role_body and "user_role_changed" in role_body
 # Security keeps the live controls visible and moves long deployment caveats
 # into a collapsed disclosure; the Activity Log is the single event-history view.
 assert 'className="admin-security-intro"' in admin
-assert "Security coverage &amp; deployment notes" in security_status
+assert '<h2 id="admin-security-status-title"><ShieldCheck size={19} /> Current MFA status</h2>' in security_status, "The live MFA status component must retain its current-status heading."
 assert "Recent authentication and device-security events" not in admin
 assert "Admin access review" not in admin
 assert "api_admin_list_investigation_events" in (ROOT / "supabase/migrations/20261122120710_admin_investigation_events.sql").read_text().lower()

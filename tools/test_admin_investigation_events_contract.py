@@ -202,7 +202,7 @@ for marker in (
     "Correlation ID",
     "Auth session ID",
     "Provider request ID",
-    'placeholder="Search activity, people, incidents or references"',
+    'placeholder="Search users, operations, sessions, or log references"',
     'getTechnicalReference(event, "trace_id")',
     "W3C trace ID",
     "function findRelatedEvents(reference: string)",
@@ -270,7 +270,8 @@ for forbidden in ("request_body", "response_body", "access_token", "refresh_toke
 assert "api_operation_logs" in client
 assert 'new Set(["administrative", "authentication", "operations", "incident", "assignment"])' in client
 assert 'api_operation_logs: "Laravel API operations"' in page
-assert 'account_lifecycle_audit_logs: "Account lifecycle"' in page
+assert 'account_lifecycle_audit_logs: "Account lifecycle"' not in page
+assert 'if (value === "account_lifecycle_audit_logs") return "Administrative record";' in page
 assert 'device_security_events: "Device security events"' in page
 assert 'operations: "Operations"' in page
 assert '<option value="operations">API operations</option>' in page
@@ -403,11 +404,10 @@ for marker in (
 ):
     assert marker in page, f"Missing concise Admin investigation UI contract: {marker}"
 
-# All twelve approved sources remain selectable without repeating the full
-# coverage essay in the Activity Log itself.
+# The eleven user-operation, authentication, and security sources remain
+# selectable. Account lifecycle is not a separate IDS/IPS filter.
 for source in (
     'admin_audit_logs: "Admin role changes"',
-    'account_lifecycle_audit_logs: "Account lifecycle"',
     'supabase_auth_audit_logs: "Supabase Auth"',
     'incident_status_logs: "Incident status"',
     'incident_claimability_logs: "Incident claiming"',
