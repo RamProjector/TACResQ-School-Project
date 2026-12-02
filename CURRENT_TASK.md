@@ -1,3 +1,14 @@
+## 2026-12-03 — Follow-up Admin alignment review
+
+- Extended the shared frame to the nested Overview grid and settings subpages; Overview now has a two-column desktop layout and a single-column layout below 900px.
+- Added narrow-screen wrapping for settings status values to prevent long state labels from forcing horizontal overflow.
+- Added regression assertions for nested workspace layout and responsive reflow.
+- Added the new workspace contract and existing directory pagination contract to the GitHub Actions CI workflow.
+- Validation performed: inspected the updated source and workflow, verified the CSS brace balance, and checked the new source-contract conditions against the branch contents. GitHub still reports no workflow runs or commit statuses for the PR head; frontend build, Python execution, and browser visual QA remain unverified.
+- PR #381 remains open and unmerged. Branch is 12 commits ahead of main and 0 behind at the latest comparison. No production data or deployment changes were made.
+
+---
+
 ## 2026-12-03 — Align Admin workspaces to the Activity Log layout
 
 - Added one responsive workspace frame shared by Overview, User Management, Security, Analytics, Activity Log, Settings, and Data & Continuity. It standardizes outer gutters, vertical rhythm, page controls, table spacing, panel edges, and keyboard-focus treatment.
