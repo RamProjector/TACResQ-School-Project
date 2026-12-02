@@ -142,7 +142,7 @@ assert "desktopDrawerOpen" not in SOURCE
 # Mobile drawer overlays rather than shrinking the main workspace and keeps its own vertical scroll.
 for required in (".admin-sidebar--mobile-open", ".admin-sidebar-backdrop", ".admin-mobile-sidebar-toggle", ".admin-mobile-sidebar-close", "position: fixed", "transform: translateX(-105%)", "overflow-y: auto", "@media (prefers-reduced-motion: reduce)"):
     assert required in CSS, f"Mobile navigation drawer is missing {required}"
-assert 'className="admin-desktop-sidebar-toggle"' in SOURCE
+assert 'className="admin-desktop-sidebar-toggle admin-sidebar-toggle"' in SOURCE
 assert "aria-expanded={mobileSidebarOpen}" in SOURCE
 assert "aria-current={activeSection === id ? \"page\" : undefined}" in SOURCE
 
