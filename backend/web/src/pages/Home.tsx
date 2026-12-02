@@ -175,7 +175,7 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
       if (updateError) throw updateError;
       setCompleted(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The password could not be updated. Request a new recovery link and try again.");
+      setError("The password could not be updated. The recovery link may have expired or is no longer valid. Request a new link and try again.");
     } finally {
       setSubmitting(false);
     }

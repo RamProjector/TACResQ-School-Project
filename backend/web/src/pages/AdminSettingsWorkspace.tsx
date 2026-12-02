@@ -25,7 +25,7 @@ const settingsPages = [
 ] satisfies { id: AdminSettingsPage; label: string; icon: typeof Settings }[];
 
 const settingsTitles: Record<AdminSettingsPage, string> = {
-  general: "General & appearance",
+  general: "Workspace preferences",
   accessibility: "Accessibility",
   notifications: "Notifications",
   privacy: "Privacy & data",

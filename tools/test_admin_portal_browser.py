@@ -698,7 +698,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
 
     # Settings is restored as a real workspace with editable local preferences and an honest security boundary.
     navigation.get_by_role("button", name="Settings", exact=True).click()
-    expect(page.get_by_role("heading", name="General & appearance")).to_be_visible()
+    expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
     for label in ("Workspace", "Accessibility", "Notifications", "Privacy & data", "Sign-in & security"):
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
     page.get_by_role("button", name="Sign-in & security", exact=True).click()

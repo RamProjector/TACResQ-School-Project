@@ -11,6 +11,7 @@ assert 'passwordRecovery={passwordRecovery}' in APP
 assert 'resetPasswordForEmail(email.trim(), { redirectTo })' in HOME
 assert 'new URL("/?auth=recovery", window.location.origin)' in HOME
 assert 'updateUser({ password })' in HOME
+assert "The recovery link may have expired or is no longer valid" in HOME
 assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
 assert 'authErrorStatus(authError) === 429' in HOME
