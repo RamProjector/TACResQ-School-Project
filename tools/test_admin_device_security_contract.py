@@ -345,6 +345,7 @@ for token in (
     'GLOBAL EVENT STREAM',
     'event.severity',
     'setSecurityEventsHasMore(page.events.length === 25 && securityEventsOffset + 25 < page.total_count)',
+    'disabled={securityEventsOffset === 0 || securityEventsLoading || Boolean(securityEventsError)}',
     'No device-security events were returned by the integrated source.',
     'Security events could not be loaded.',
     'admin-device-security__severity--critical',
