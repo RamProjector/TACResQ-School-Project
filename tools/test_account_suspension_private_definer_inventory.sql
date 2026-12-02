@@ -21,11 +21,11 @@ DECLARE
     'private.tacresq_current_auth_session_present_read()',
     'private.tacresq_dispatch_update_incident_status(bigint,text)',
     'private.tacresq_is_incident_assignee(bigint)',
-    'private.tacresq_is_incident_assignee_read(bigint)',
     'private.tacresq_record_location_v2(bigint,double precision,double precision,real,timestamp with time zone)',
     'private.tacresq_release_incident_assignment(bigint,bigint)',
     'private.tacresq_upload_reservation_allows_insert(text,text,bigint)',
-    'private.tacresq_incident_requester_contact_read(bigint)'
+    'private.tacresq_incident_requester_contact_read(bigint)',
+    'private.tacresq_is_incident_assignee_read(bigint)'
   ];
 BEGIN
   FOREACH expected_signature IN ARRAY expected_signatures LOOP
