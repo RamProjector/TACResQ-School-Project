@@ -423,7 +423,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }, [activeSection, refreshTodayActivity]);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readAdminSidebarCollapsed());
-  const [desktopDrawerOpen, setDesktopDrawerOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const mobileSidebarTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileSidebarCloseRef = useRef<HTMLButtonElement>(null);
@@ -460,7 +459,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }, [mobileSidebarOpen]);
 
   useEffect(() => {
-    if (!mobileSidebarOpen && !desktopDrawerOpen) return;
+    if (!mobileSidebarOpen) return;
     const previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     if (mobileSidebarOpen) mobileSidebarCloseRef.current?.focus();
@@ -469,7 +468,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       if (event.key === "Escape") {
         event.preventDefault();
         setMobileSidebarOpen(false);
-        setDesktopDrawerOpen(false);
         (mobileSidebarOpen ? mobileSidebarTriggerRef.current : desktopSidebarToggleRef.current)?.focus();
         return;
       }
@@ -494,7 +492,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       document.removeEventListener("keydown", closeOnEscape);
       document.body.style.overflow = previousBodyOverflow;
     };
-  }, [mobileSidebarOpen, desktopDrawerOpen]);
+  }, [mobileSidebarOpen]);
   const [settingsPage, setSettingsPage] = useState<AdminSettingsPage>(() => resolveSettingsPage(window.location.search));
   const adminHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousAdminLocation = useRef({ section: activeSection, settingsPage, continuityPage });
@@ -606,13 +604,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }
 
   function closeMobileSidebar(restoreFocus = false) {
-    const wasDesktopDrawerOpen = desktopDrawerOpen;
     setMobileSidebarOpen(false);
-    setDesktopDrawerOpen(false);
-    if (restoreFocus) {
-      if (wasDesktopDrawerOpen && window.matchMedia("(min-width: 901px)").matches) desktopSidebarToggleRef.current?.focus();
-      else mobileSidebarTriggerRef.current?.focus();
-    }
+    if (restoreFocus) mobileSidebarTriggerRef.current?.focus();
   }
 
   function navigateToSettingsPage(page: AdminSettingsPage) {
@@ -1269,20 +1262,19 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </div>
         )}
       </div>
-      <aside ref={mobileSidebarRef} id="admin-primary-sidebar" className={"admin-sidebar" + (mobileSidebarOpen ? " admin-sidebar--mobile-open" : "") + (desktopDrawerOpen ? " admin-sidebar--desktop-open" : "")} role={mobileSidebarOpen || desktopDrawerOpen ? "dialog" : undefined} aria-modal={mobileSidebarOpen || desktopDrawerOpen ? true : undefined} aria-label="Primary navigation">
+      <aside ref={mobileSidebarRef} id="admin-primary-sidebar" className={"admin-sidebar" + (mobileSidebarOpen ? " admin-sidebar--mobile-open" : "")} role={mobileSidebarOpen ? "dialog" : undefined} aria-modal={mobileSidebarOpen ? true : undefined} aria-label="Primary navigation">
         <div className="admin-sidebar__header">
           <Brand inverse />
           <button
             ref={sidebarCollapseRef}
             className="admin-sidebar-toggle"
             type="button"
-            aria-label={desktopDrawerOpen ? "Close navigation" : sidebarCollapsed ? "Open navigation" : "Collapse navigation"}
-            title={desktopDrawerOpen ? "Close navigation" : sidebarCollapsed ? "Open navigation" : "Collapse navigation"}
+            aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+            title={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
             aria-controls="admin-primary-sidebar"
-            aria-expanded={!sidebarCollapsed || desktopDrawerOpen}
+            aria-expanded={!sidebarCollapsed}
             onClick={() => {
-              if (sidebarCollapsed) setDesktopDrawerOpen(false);
-              else setSidebarCollapsed(true);
+              setSidebarCollapsed((collapsed) => !collapsed);
             }}
           >
             {sidebarCollapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
@@ -1312,7 +1304,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           <div className="admin-sidebar__version">TACRESQ · PRIVILEGED ACCESS</div>
         </div>
       </aside>
-      {(mobileSidebarOpen || desktopDrawerOpen) && <button className="admin-sidebar-backdrop" type="button" aria-label="Close navigation" tabIndex={-1} onClick={() => closeMobileSidebar(true)} />}
+      {mobileSidebarOpen && <button className="admin-sidebar-backdrop" type="button" aria-label="Close navigation" tabIndex={-1} onClick={() => closeMobileSidebar(true)} />}
 
       <main className="admin-main" id="admin-workspace-main" tabIndex={-1}>
         <header className="admin-topbar" aria-label="Admin header">
@@ -1332,15 +1324,12 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               ref={desktopSidebarToggleRef}
               className="admin-desktop-sidebar-toggle"
               type="button"
-              aria-label={sidebarCollapsed && !desktopDrawerOpen ? "Open navigation" : "Close navigation"}
+              aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
               aria-expanded={!sidebarCollapsed || desktopDrawerOpen}
               aria-controls="admin-primary-sidebar"
-              onClick={() => {
-                if (sidebarCollapsed) setDesktopDrawerOpen((open) => !open);
-                else setSidebarCollapsed(true);
-              }}
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
             >
-              {sidebarCollapsed && !desktopDrawerOpen ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
+              {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             </button>
             <nav className="admin-breadcrumb" aria-label="Breadcrumb">
               <span>TACRESQ</span><b aria-hidden="true">/</b><span>ADMIN</span><b aria-hidden="true">/</b>
