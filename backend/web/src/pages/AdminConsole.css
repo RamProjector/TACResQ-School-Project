@@ -2938,7 +2938,7 @@
     transition: none !important;
   }
 }
-\n
+
 /* Notification center controls: filtering and refresh stay inside the inbox. */
 .admin-notification-panel__actions { display:flex; align-items:center; gap:4px; }
 .admin-notification-panel__actions > button {
