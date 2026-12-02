@@ -1158,7 +1158,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
             <section className="admin-metrics" aria-label="Operational snapshot">
-              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Active filters</small></article>
+              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Directory results</small></article>
               <article><span>LOG ENTRIES TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Manila time</small></article>
             </section>
           </div>
@@ -1177,7 +1177,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             ) : todayActivityLoading ? (
               <div className="admin-empty" role="status"><LoaderCircle size={17} className="admin-spin" /> Loading today's recorded activity…</div>
             ) : todayActivityEvents.length === 0 ? (
-              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No events are recorded in the integrated investigation sources today." : "No activity preview is available."}</div>
+              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No system log entries were recorded today." : "No recent log entries to display."}</div>
             ) : (
               <ol className="admin-overview-activity__list">
                 {todayActivityEvents.map((event) => (
@@ -1215,7 +1215,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   ) : loading && users.length === 0 ? (
                     <tr><td colSpan={4}><div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading accounts from Supabase…</div></td></tr>
                   ) : filteredUsers.length === 0 ? (
-                    <tr><td colSpan={4}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
+                    <tr><td colSpan={4}><div className="admin-empty"><Users size={20} /><strong>{directoryError ? "User data is unavailable" : "No accounts match this filter"}</strong><span>{directoryError ? "Account records could not be loaded." : "Try another search or role filter."}</span>{directoryError && <button className="admin-filter-reset" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>Retry account directory</button>}</div></td></tr>
                   ) : filteredUsers.map((user) => (
                     <Fragment key={user.id}>
                       <tr className={expandedAccountId === user.id ? "admin-account-row--expanded" : undefined}>
