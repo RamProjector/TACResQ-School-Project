@@ -158,7 +158,7 @@ assert 'id="audit-page-title">Activity log' in AUDIT_PAGE
 assert "Audit coverage and limitations" not in AUDIT_PAGE
 assert "Included sources and known limitations" not in AUDIT_PAGE
 assert "audit-page__lifecycle" not in AUDIT_PAGE
-assert "Export all matches" in AUDIT_PAGE
+assert "Export CSV" in AUDIT_PAGE
 assert "Export this page" not in AUDIT_PAGE
 assert "Advanced filters" in AUDIT_PAGE
 assert "Activity log pagination" in AUDIT_PAGE
