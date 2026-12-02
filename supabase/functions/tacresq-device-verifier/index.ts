@@ -5,6 +5,7 @@ import {
   verifyP256DeviceSignature,
 } from "../_shared/device_proof_crypto.mjs";
 import { validateDeviceVerifierClaims } from "../_shared/device_verifier_jwt.mjs";
+import { readBoundedJsonObject } from "../_shared/bounded_json_body.mjs";
 
 import {
   buildPlayIntegrityRequestHash,
@@ -92,50 +93,6 @@ function isChallengeContext(value: unknown): value is ChallengeContext {
   return typeof context.device_id === "string"
     && typeof context.public_key === "string" && context.public_key.length > 0
     && context.key_algorithm === "ES256";
-}
-
-async function readJsonBounded(request: Request): Promise<Record<string, unknown> | null> {
-  const declared = request.headers.get("content-length");
-  if (declared && /^\d+$/.test(declared) && Number(declared) > MAX_BODY_BYTES) return null;
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BODY_BYTES) {
-        await reader.cancel("Request body exceeds the permitted size.");
-        return null;
-      }
-      chunks.push(value);
-    }
-  } catch {
-    try {
-      await reader.cancel("Request body stream could not be read.");
-    } catch {
-      // A failed/cancelled stream must not prevent the bounded 400 response.
-    }
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    return value && typeof value === "object" && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 async function verifiedClaims(request: Request): Promise<{
@@ -302,7 +259,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Valid authenticated session required" }, 401);
   }
 
-  const payload = await readJsonBounded(request);
+  const payload = await readBoundedJsonObject(request, MAX_BODY_BYTES);
   if (!payload) return json({ error: "Invalid or oversized request body" }, 400);  // Trace context is attribution-only. The DB trigger validates the W3C
   // version, non-zero trace ID, and non-zero span ID before stamping events.
   const traceparent = traceparentForRequest(request);
