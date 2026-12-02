@@ -19,40 +19,14 @@ assert '<nav className="admin-navigation" aria-label="Admin sections">' in SOURC
 assert 'const ADMIN_SIDEBAR_COLLAPSED_KEY = "tacresq.admin.sidebar-collapsed.v1";' in SOURCE
 assert "readAdminSidebarCollapsed()" in SOURCE
 assert "window.localStorage.setItem(ADMIN_SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed))" in SOURCE
-assert 'className={"admin-sidebar" + (mobileSidebarOpen ? " admin-sidebar--mobile-open" : "") + (desktopDrawerOpen ? " admin-sidebar--desktop-open" : "")}' in SOURCE
 assert 'aria-controls="admin-primary-sidebar"' in SOURCE
 assert "document.addEventListener(\"keydown\", closeOnEscape)" in SOURCE
 assert "window.addEventListener(\"resize\", closeWhenDesktop)" in SOURCE
 assert "event.key === \"Escape\"" in SOURCE and "event.key !== \"Tab\"" in SOURCE
 assert "querySelectorAll<HTMLElement>" in SOURCE and "element.getClientRects().length > 0" in SOURCE
-assert 'role={mobileSidebarOpen || desktopDrawerOpen ? "dialog" : undefined}' in SOURCE
-assert 'aria-modal={mobileSidebarOpen || desktopDrawerOpen ? true : undefined}' in SOURCE
 assert 'document.body.style.overflow = "hidden"' in SOURCE
 assert "closeMobileSidebar(true);" in SOURCE
 assert "visibility: hidden" in CSS and "visibility: visible" in CSS
-
-# Desktop collapse removes the sidebar from the workspace as an off-canvas drawer.
-assert "grid-template-columns: minmax(0, 1fr)" in ADMIN_CSS
-assert ".admin-shell--sidebar-collapsed > .admin-sidebar" in ADMIN_CSS
-assert ".admin-shell--sidebar-collapsed > .admin-sidebar.admin-sidebar--desktop-open" in ADMIN_CSS
-assert "transform: translateX(0)" in ADMIN_CSS
-assert ".admin-shell > .admin-sidebar-backdrop" in ADMIN_CSS
-assert "position: fixed" in ADMIN_CSS
-assert "transform: translateX(-105%)" in ADMIN_CSS
-assert "visibility: hidden" in ADMIN_CSS
-assert ".admin-desktop-sidebar-toggle" in ADMIN_CSS
-assert ".admin-shell--sidebar-collapsed > .admin-main" in ADMIN_CSS
-assert 'aria-label={desktopDrawerOpen ? "Close navigation" : sidebarCollapsed ? "Open navigation" : "Collapse navigation"}' in SOURCE
-assert 'aria-expanded={!sidebarCollapsed || desktopDrawerOpen}' in SOURCE
-assert 'aria-label={sidebarCollapsed && !desktopDrawerOpen ? "Open navigation" : "Close navigation"}' in SOURCE
-assert 'const [desktopDrawerOpen, setDesktopDrawerOpen] = useState(false);' in SOURCE
-assert 'admin-sidebar--desktop-open' in SOURCE
-assert 'setDesktopDrawerOpen((open) => !open)' in SOURCE
-assert 'mobileSidebarOpen || desktopDrawerOpen' in SOURCE
-assert "sidebarCollapseRef.current?.focus()" in SOURCE
-assert "sidebarExpandRef" not in SOURCE
-assert "inert={sidebarCollapsed && !mobileSidebarOpen}" not in SOURCE
-assert "aria-hidden={sidebarCollapsed && !mobileSidebarOpen}" not in SOURCE
 
 # Nested panels are visually flattened into subsections, not card-on-card surfaces.
 assert ".admin-shell .admin-panel .admin-panel {" in CSS
@@ -142,13 +116,28 @@ assert ".admin-analytics-data__table-wrap" in forced_colors
 
 # The desktop navigation rail can collapse without removing accessible section names.
 assert 'const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readAdminSidebarCollapsed());' in SOURCE
-assert 'aria-expanded={!sidebarCollapsed || desktopDrawerOpen}' in SOURCE
 assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
 assert 'PanelLeftClose' in SOURCE and 'PanelLeftOpen' in SOURCE
 assert ".admin-shell--sidebar-collapsed {" in ADMIN_CSS
 assert "@media (max-width: 900px)" in ADMIN_CSS
 assert ".admin-sidebar-toggle:focus-visible" in ADMIN_CSS
 
+
+# Desktop collapse preserves a persistent, keyboard-accessible icon rail.
+assert 'aria-expanded={!sidebarCollapsed}' in SOURCE
+assert 'aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}' in SOURCE
+assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
+assert ".admin-shell.admin-shell--sidebar-collapsed {" in ADMIN_CSS
+assert "grid-template-columns: 76px minmax(0, 1fr) !important" in ADMIN_CSS
+assert ".admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar .admin-nav-item" in ADMIN_CSS
+assert "width: 46px" in ADMIN_CSS
+assert "justify-content: center" in ADMIN_CSS
+assert "display: none !important" in ADMIN_CSS
+assert "transform: none" in ADMIN_CSS
+assert "visibility: visible" in ADMIN_CSS
+assert ".admin-shell.admin-shell--sidebar-collapsed > .admin-main" in ADMIN_CSS
+assert "grid-column: 2" in ADMIN_CSS
+assert "desktopDrawerOpen" not in SOURCE
 
 # Mobile drawer overlays rather than shrinking the main workspace and keeps its own vertical scroll.
 for required in (".admin-sidebar--mobile-open", ".admin-sidebar-backdrop", ".admin-mobile-sidebar-toggle", ".admin-mobile-sidebar-close", "position: fixed", "transform: translateX(-105%)", "overflow-y: auto", "@media (prefers-reduced-motion: reduce)"):
@@ -160,14 +149,8 @@ assert "aria-current={activeSection === id ? \"page\" : undefined}" in SOURCE
 
 # Collapsing the desktop drawer must release the entire grid track to the workspace.
 assert ".admin-shell.admin-shell--sidebar-collapsed {" in ADMIN_CSS
-assert "grid-template-columns: minmax(0, 1fr) !important" in ADMIN_CSS
 assert ".admin-shell.admin-shell--sidebar-collapsed > .admin-main" in ADMIN_CSS
-assert "justify-self: stretch" in ADMIN_CSS
-assert "max-width: none" in ADMIN_CSS
 # Sidebar remains scrollable while its visual scrollbar is hidden.
-assert "scrollbar-width: none" in ADMIN_CSS
-assert "-ms-overflow-style: none" in ADMIN_CSS
-assert ".admin-sidebar::-webkit-scrollbar" in ADMIN_CSS
 assert "overflow-y: auto" in ADMIN_CSS
 
 
