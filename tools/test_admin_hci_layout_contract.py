@@ -42,8 +42,13 @@ assert "transform: translateX(-105%)" in ADMIN_CSS
 assert "visibility: hidden" in ADMIN_CSS
 assert ".admin-desktop-sidebar-toggle" in ADMIN_CSS
 assert ".admin-shell--sidebar-collapsed > .admin-main" in ADMIN_CSS
-assert 'aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}' in SOURCE
-assert 'aria-expanded={!sidebarCollapsed}' in SOURCE
+assert 'aria-label={desktopDrawerOpen ? "Close navigation" : sidebarCollapsed ? "Open navigation" : "Collapse navigation"}' in SOURCE
+assert 'aria-expanded={!sidebarCollapsed || desktopDrawerOpen}' in SOURCE
+assert 'aria-label={sidebarCollapsed && !desktopDrawerOpen ? "Open navigation" : "Close navigation"}' in SOURCE
+assert 'const [desktopDrawerOpen, setDesktopDrawerOpen] = useState(false);' in SOURCE
+assert 'admin-sidebar--desktop-open' in SOURCE
+assert 'setDesktopDrawerOpen((open) => !open)' in SOURCE
+assert 'mobileSidebarOpen || desktopDrawerOpen' in SOURCE
 assert "sidebarCollapseRef.current?.focus()" in SOURCE
 assert "sidebarExpandRef" not in SOURCE
 assert "inert={sidebarCollapsed && !mobileSidebarOpen}" not in SOURCE
