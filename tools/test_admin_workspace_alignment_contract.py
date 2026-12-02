@@ -4,7 +4,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
 RESOLUTION = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text(encoding="utf-8")
 COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
-AUDIT_CSS = (ROOT / "backend/web/src/pages/AuditLogsPage.css").read_text(encoding="utf-8")
 
 
 def test_four_page_admin_workspace_uses_one_aligned_frame():
@@ -36,22 +35,25 @@ def test_current_overview_directory_flowchart_and_logs_have_distinct_composition
         assert selector in COMPOSITION, f"Missing current Admin composition: {selector}"
     audit_source = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(encoding="utf-8")
     for selector in (
-        ".audit-page__heading",
-        ".audit-page__filters",
-        ".audit-page__filter-primary",
-        ".audit-page__filter-secondary",
-        ".audit-page__date-range",
-        ".audit-page__technical-filters",
-        ".audit-page__pagination",
-        ".audit-page__record-context",
+        ".admin-activity-log__heading",
+        ".admin-activity-log__filters",
+        ".admin-activity-log__filter-primary",
+        ".admin-activity-log__filter-secondary",
+        ".admin-activity-log__date-range",
+        ".admin-activity-log__technical-filters",
+        ".admin-activity-log__pagination",
+        ".admin-activity-log__record-context",
     ):
-        assert selector in AUDIT_CSS or selector in audit_source, f"System logs layout is missing {selector}"
-    assert 'className="admin-panel audit-page"' in audit_source
+        assert selector in COMPOSITION or selector in audit_source, f"System logs layout is missing {selector}"
+    assert 'className="admin-panel admin-activity-log"' in audit_source
     assert 'id="admin-system-logs-title"' in audit_source
-    assert "min-height: 42px;" in AUDIT_CSS
-    assert ".admin-workspace .admin-panel.audit-page { overflow: visible; }" in AUDIT_CSS
-    assert "@media (min-width: 761px) and (max-width: 1450px)" in AUDIT_CSS
-    assert "nth-child(4)" in AUDIT_CSS and "nth-child(5)" in AUDIT_CSS
+    assert "min-height: 42px;" in COMPOSITION
+    assert '.admin-workspace .admin-activity-log__heading' in COMPOSITION
+    assert 'import "./AuditLogsPage.css";' not in audit_source
+    assert "audit-page__" not in audit_source and "audit-event-card__" not in audit_source
+    assert ".admin-workspace .admin-panel.admin-activity-log { overflow: visible; }" in COMPOSITION
+    assert "@media (min-width: 761px) and (max-width: 1450px)" in COMPOSITION
+    assert "nth-child(4)" in COMPOSITION and "nth-child(5)" in COMPOSITION
 
 
 def test_removed_workspaces_do_not_return_to_primary_navigation():

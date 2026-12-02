@@ -3,7 +3,6 @@ import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cop
 import { getAdminInvestigationEventsPage } from "@/lib/supabase";
 import type { AdminInvestigationCategory, AdminInvestigationEvent, AdminInvestigationSource, TacruProfile } from "@/lib/supabase";
 import { getAuditDateRangeError } from "@/lib/adminAuditFilters";
-import "./AuditLogsPage.css";
 
 type AuditLogsPageProps = { profile: TacruProfile };
 
@@ -427,13 +426,13 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, total);
   return (
-    <section className="admin-panel audit-page" aria-labelledby="admin-system-logs-title" aria-busy={loading}>
-      <div className="admin-panel__heading audit-page__heading">
+    <section className="admin-panel admin-activity-log" aria-labelledby="admin-system-logs-title" aria-busy={loading}>
+      <div className="admin-panel__heading admin-activity-log__heading">
         <div>
           <p className="admin-eyebrow">AUDIT &amp; INVESTIGATION</p>
           <h2 id="admin-system-logs-title">Activity log</h2>
         </div>
-        <div className="audit-page__toolbar" aria-label="System log actions">
+        <div className="admin-activity-log__toolbar" aria-label="System log actions">
         <button className="admin-refresh" type="button" onClick={() => {
           setLoading(true);
           setRefreshVersion((current) => current + 1);
@@ -446,59 +445,59 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         </div>
       </div>
 
-      <div className="audit-page__filters">
-        <div className="audit-page__filter-primary">
-          <label className="admin-search audit-page__search">
+      <div className="admin-activity-log__filters">
+        <div className="admin-activity-log__filter-primary">
+          <label className="admin-search admin-activity-log__search">
             <Search size={16} />
             <input type="search" value={query} onChange={(event) => { setPage(0); setQuery(event.target.value); }} maxLength={120} placeholder="Search users, operations, sessions, or log references" aria-label="Search system logs" />
           </label>
           <label><span>Category</span><select value={category} onChange={(event) => { setPage(0); setCategory(event.target.value as AdminInvestigationCategory); }}><option value="all">All categories</option><option value="administrative">Administrative</option><option value="authentication">Authentication</option><option value="operations">API operations</option><option value="incident">Incident</option><option value="assignment">Assignment</option></select></label>
           <label><span>Source</span><select value={source} onChange={(event) => { setPage(0); setSource(event.target.value as AdminInvestigationSource); }}><option value="all">All sources</option>{Object.entries(sourceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         </div>
-        <div className="audit-page__filter-secondary">
-          <div className="audit-page__date-range" role="group" aria-label="Activity date range">
+        <div className="admin-activity-log__filter-secondary">
+          <div className="admin-activity-log__date-range" role="group" aria-label="Activity date range">
             <label><span>From</span><input type="date" value={from} max={to || undefined} aria-invalid={Boolean(dateRangeError)} onChange={(event) => { setPage(0); setFrom(event.target.value); }} /></label>
             <label><span>To</span><input type="date" value={to} min={from || undefined} aria-invalid={Boolean(dateRangeError)} onChange={(event) => { setPage(0); setTo(event.target.value); }} /></label>
-            <div className="audit-page__date-presets" role="group" aria-label="Quick date range">
+            <div className="admin-activity-log__date-presets" role="group" aria-label="Quick date range">
               {[7, 30, 90].map((days) => <button key={days} type="button" aria-pressed={isDatePresetSelected(days, from, to)} onClick={() => { setPage(0); setFrom(manilaDateOffset(days - 1)); setTo(manilaDateOffset(0)); }}>{days}d</button>)}
             </div>
           </div>
-          <details className="audit-page__technical-filters">
-            <summary><ChevronDown size={14} /> More filters{advancedFilterCount > 0 ? <span className="audit-page__filter-count">{advancedFilterCount}</span> : null}</summary>
-            <div className="audit-page__advanced-grid">
+          <details className="admin-activity-log__technical-filters">
+            <summary><ChevronDown size={14} /> More filters{advancedFilterCount > 0 ? <span className="admin-activity-log__filter-count">{advancedFilterCount}</span> : null}</summary>
+            <div className="admin-activity-log__advanced-grid">
               <label><span>Actor profile ID</span><input type="number" inputMode="numeric" min="1" step="1" value={actorId} aria-invalid={Boolean(actorId.trim() && actorFilterId === null)} onChange={(event) => { setPage(0); setActorId(event.target.value); }} placeholder="Any actor" /></label>
               <label><span>Target profile ID</span><input type="number" inputMode="numeric" min="1" step="1" value={targetId} aria-invalid={Boolean(targetId.trim() && targetFilterId === null)} onChange={(event) => { setPage(0); setTargetId(event.target.value); }} placeholder="Any target" /></label>
               <label><span>Incident ID</span><input type="number" inputMode="numeric" min="1" step="1" value={incidentId} aria-invalid={Boolean(incidentId.trim() && incidentFilterId === null)} onChange={(event) => { setPage(0); setIncidentId(event.target.value); }} placeholder="Any incident" /></label>
             </div>
           </details>
-          <button className="audit-page__reset" type="button" onClick={resetFilters} disabled={!hasFilters}>Clear all</button>
+          <button className="admin-activity-log__reset" type="button" onClick={resetFilters} disabled={!hasFilters}>Clear all</button>
         </div>
       </div>
 
       {activeFilters.length > 0 && (
-        <div className="audit-page__active-filters" aria-label="Active filters">
-          <span className="audit-page__active-label">Filtered by</span>
+        <div className="admin-activity-log__active-filters" aria-label="Active filters">
+          <span className="admin-activity-log__active-label">Filtered by</span>
           {activeFilters.map((filter) => (
-            <button key={filter.key} type="button" className="audit-page__filter-chip" onClick={() => { filter.clear(); setPage(0); }} aria-label={"Remove " + filter.label}>
+            <button key={filter.key} type="button" className="admin-activity-log__filter-chip" onClick={() => { filter.clear(); setPage(0); }} aria-label={"Remove " + filter.label}>
               {filter.label}<span aria-hidden="true">×</span>
             </button>
           ))}
-          <button type="button" className="audit-page__clear-inline" onClick={resetFilters}>Clear all</button>
+          <button type="button" className="admin-activity-log__clear-inline" onClick={resetFilters}>Clear all</button>
         </div>
       )}
       {error && <div className="admin-banner admin-banner--error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
 
-      <div className="audit-page__summary" role="status" aria-live="polite">
+      <div className="admin-activity-log__summary" role="status" aria-live="polite">
         <span>{loading ? "Loading activity…" : error ? "Results unavailable" : total.toLocaleString() + " matching events"}</span>
         <span className="admin-data-freshness" data-state={error ? "error" : loading ? "loading" : lastSuccessfulRefresh ? "success" : "empty"}>{error ? "Unavailable" : loading ? "Refreshing…" : lastSuccessfulRefresh ? "Updated " + formatDate(lastSuccessfulRefresh) + " · Asia/Manila" : "Not yet refreshed"}</span>
       </div>
 
-      {(copyError || copiedEventId) && <p className={"audit-page__feedback" + (copyError ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
-      {exportFeedback && <p className={"audit-page__feedback" + (exportFeedback.startsWith("The matching") ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{exportFeedback}</p>}
+      {(copyError || copiedEventId) && <p className={"admin-activity-log__feedback" + (copyError ? " admin-activity-log__feedback--error" : "")} role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
+      {exportFeedback && <p className={"admin-activity-log__feedback" + (exportFeedback.startsWith("The matching") ? " admin-activity-log__feedback--error" : "")} role="status" aria-live="polite">{exportFeedback}</p>}
 
-      <div className="audit-page__list audit-page__results" id="audit-event-list" aria-busy={loading}>
-        <div className="admin-table-wrap audit-page__table-wrap" role="region" aria-label="System log entries; horizontally scrollable" tabIndex={0}>
-          <table className="admin-table audit-page__table" aria-label="Recorded administrative and operational activity">
+      <div className="admin-activity-log__list admin-activity-log__results" id="audit-event-list" aria-busy={loading}>
+        <div className="admin-table-wrap admin-activity-log__table-wrap" role="region" aria-label="System log entries; horizontally scrollable" tabIndex={0}>
+          <table className="admin-table admin-activity-log__table" aria-label="Recorded administrative and operational activity">
             <thead>
               <tr>
                 <th scope="col">Event</th>
@@ -517,31 +516,31 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                 <tr><td colSpan={7}><div className="admin-empty"><Clock3 size={20} /><strong>{error ? "Activity unavailable" : "No matching activity"}</strong><span>{error ? "Check the connection and retry." : "Try another search, date range, category, or source."}</span></div></td></tr>
               ) : events.map((event) => (
                 <Fragment key={event.event_id}>
-                  <tr className={expanded === event.event_id ? "audit-page__row audit-page__row--expanded" : "audit-page__row"}>
-                    <td className="audit-page__event-cell">
+                  <tr className={expanded === event.event_id ? "admin-activity-log__row admin-activity-log__row--expanded" : "admin-activity-log__row"}>
+                    <td className="admin-activity-log__event-cell">
                       <strong>{event.summary}</strong>
                       <small>{sourceDisplay(event.source)} · {formatDetailLabel(event.event_type)}</small>
                     </td>
-                    <td><span className={"audit-page__category audit-page__category--" + event.category}>{categoryLabels[event.category]}</span></td>
+                    <td><span className={"admin-activity-log__category admin-activity-log__category--" + event.category}>{categoryLabels[event.category]}</span></td>
                     <td>{actorDisplay(event, profile)}</td>
-                    <td className="audit-page__device-cell">{deviceDisplay(event)}</td>
+                    <td className="admin-activity-log__device-cell">{deviceDisplay(event)}</td>
                     <td>{event.target_label || (event.incident_id !== null ? "Incident #" + event.incident_id : "—")}</td>
                     <td><time dateTime={event.occurred_at}>{formatDate(event.occurred_at)}</time></td>
                     <td>
-                      <button className="audit-page__details" type="button" aria-label={(expanded === event.event_id ? "Hide details for " : "View details for ") + event.summary} aria-expanded={expanded === event.event_id} aria-controls={expanded === event.event_id ? "audit-event-details-" + event.event_id : undefined} onClick={() => setExpanded(expanded === event.event_id ? null : event.event_id)}>
+                      <button className="admin-activity-log__details" type="button" aria-label={(expanded === event.event_id ? "Hide details for " : "View details for ") + event.summary} aria-expanded={expanded === event.event_id} aria-controls={expanded === event.event_id ? "audit-event-details-" + event.event_id : undefined} onClick={() => setExpanded(expanded === event.event_id ? null : event.event_id)}>
                         {expanded === event.event_id ? "Close" : "View"} <ChevronDown size={14} />
                       </button>
                     </td>
                   </tr>
                   {expanded === event.event_id && (
-                    <tr className="audit-page__detail-row">
+                    <tr className="admin-activity-log__detail-row">
                       <td colSpan={7}>
-              <div className="audit-event-card__details" id={"audit-event-details-" + event.event_id}>
-                <dl className="audit-page__record-context" aria-label="Record context">
+              <div className="admin-activity-event-card__details" id={"audit-event-details-" + event.event_id}>
+                <dl className="admin-activity-log__record-context" aria-label="Record context">
                   <div><dt>Device</dt><dd>{deviceDisplay(event)}</dd></div>
                   <div><dt>Related record</dt><dd>{event.target_label || (event.incident_id !== null ? "Incident #" + event.incident_id : "—")}</dd></div>
                 </dl>
-                <section className="audit-page__evidence" aria-label="Event evidence">
+                <section className="admin-activity-log__evidence" aria-label="Event evidence">
                   <h3>Event evidence</h3>
                   <dl>
                   {Object.entries(event.details).filter(([key]) => !isSensitiveAuditDetailKey(key) && key !== "edit_number" && key !== "trace_id").map(([key, value]) => (
@@ -549,7 +548,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                   ))}
                   </dl>
                 </section>
-                <section className="audit-event-card__references" aria-labelledby={"audit-technical-title-" + event.event_id}>
+                <section className="admin-activity-event-card__references" aria-labelledby={"audit-technical-title-" + event.event_id}>
                   <h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>
                   <dl>
                     <div><dt>Event reference</dt><dd><code>{event.event_id}</code><button type="button" onClick={() => void copyEventId(event.event_id)} aria-label={copiedEventId === event.event_id ? "Reference copied" : "Copy technical reference"} title={copiedEventId === event.event_id ? "Copied" : "Copy reference"}>{copiedEventId === event.event_id ? <Check size={12} /> : <Copy size={12} />}{copiedEventId === event.event_id ? "Copied" : "Copy"}</button></dd></div>
@@ -625,11 +624,11 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         </div>
       </div>
 
-      <nav className="admin-pagination audit-page__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">
+      <nav className="admin-pagination admin-activity-log__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">
         <span aria-live="polite" aria-atomic="true">Showing {rangeStart}–{rangeEnd} of {total.toLocaleString()} <small>{pageCount ? "· Page " + (page + 1) + " of " + pageCount : ""}</small></span>
         <div>
           <button type="button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || loading}><ChevronLeft size={14} /> Previous</button>
-          <div className="audit-page__page-numbers" aria-label="Page numbers">
+          <div className="admin-activity-log__page-numbers" aria-label="Page numbers">
             {visiblePages.map((pageIndex) => <button key={pageIndex} type="button" className={pageIndex === page ? "is-current" : ""} aria-current={pageIndex === page ? "page" : undefined} onClick={() => setPage(pageIndex)} disabled={loading}>{pageIndex + 1}</button>)}
           </div>
           <button type="button" onClick={() => setPage((current) => current + 1)} disabled={loading || page + 1 >= pageCount}>Next <ChevronRight size={14} /></button>
