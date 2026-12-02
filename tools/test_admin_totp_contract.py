@@ -82,7 +82,7 @@ assert "This page reads only the optional Supabase Auth Audit Logs Postgres mirr
 assert "this page does not query that external stream" in audit_page
 assert "The project's mirror setting is not verified here" in audit_page
 assert "Denied privileged RPC attempts are not yet durably represented in this feed." in audit_page
-assert "const lifecyclePageSize = 5;" in audit_page and "getAdminAccountLifecycleEvents(lifecyclePageSize, lifecyclePage * lifecyclePageSize)" in audit_page, "Audit history must load the separate trusted account lifecycle source with bounded pagination."
+assert 'account_lifecycle_audit_logs: "Account lifecycle"' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Activity Log must include account lifecycle events in the protected unified feed."
 assert "Account suspension and reactivation" in audit_page
 assert "No account suspension or reactivation events have been recorded." in audit_page
 assert "Account lifecycle history will appear after the reviewed database migration is applied." in supabase_client
