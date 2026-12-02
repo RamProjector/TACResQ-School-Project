@@ -54,10 +54,25 @@ Deno.serve(async (request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(match[1]);
-  if (claimsError || !claimsData?.claims) return response('{"error":"unauthorized"}', 401);
-  const verifiedClaims = validateAttachmentDownloadClaims(claimsData.claims, supabaseUrl);
-  if (!verifiedClaims) return response('{"error":"unauthorized"}', 401);
+  // getUser(jwt) is supported by the pinned supabase-js version and asks
+  // Supabase Auth to validate the token signature and current user state.
+  const { data: userData, error: userError } = await userClient.auth.getUser(match[1]);
+  if (userError || !userData?.user?.id) return response('{"error":"unauthorized"}', 401);
+
+  // Read session_id only after Auth has independently verified this exact JWT.
+  const encodedPayload = match[1].split(".")[1] ?? "";
+  let tokenClaims: Record<string, unknown>;
+  try {
+    const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
+    tokenClaims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+  } catch {
+    return response('{"error":"unauthorized"}', 401);
+  }
+  if (tokenClaims.sub !== userData.user.id) return response('{"error":"unauthorized"}', 401);
+  const verifiedClaims = validateAttachmentDownloadClaims(tokenClaims, supabaseUrl);
+  if (!verifiedClaims || verifiedClaims.authUserId !== userData.user.id) {
+    return response('{"error":"unauthorized"}', 401);
+  }
 
   let path = "";
   try {
