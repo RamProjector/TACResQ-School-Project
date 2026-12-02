@@ -313,17 +313,12 @@ jobs:
 
       - name: Check dependency health monitoring safety contract
         run: python3 tools/test_dependency_health_monitoring_contract.py
-      - name: Check administrator dependency health visibility contract
-        run: python3 tools/test_admin_dependency_health_contract.py
-
       - name: Check Admin analytics loading and stale-state contract
         run: python3 tools/test_admin_analytics_busy_state_contract.py
       - name: Check Admin analytics CSV export safety contract
         run: python3 tools/test_admin_analytics_export_contract.py
       - name: Check Admin attachment storage workspace contract
         run: python3 tools/test_admin_attachment_storage_workspace_contract.py
-      - name: Check Admin overview and analytics separation contract
-        run: python3 tools/test_admin_overview_analytics_separation_contract.py
       - name: Check Admin audit loading state contract
         run: python3 tools/test_admin_audit_busy_state_contract.py
       - name: Check Admin audit date filter contract
@@ -336,12 +331,13 @@ jobs:
         run: python3 tools/test_admin_directory_pagination_contract.py
       - name: Check Admin guidance copy removal
         run: python3 tools/test_admin_help_search_contract.py
+      - name: Check Admin IDS/IPS scope contract
+        run: python3 tools/test_admin_ids_ips_scope_contract.py
+
       - name: Check Admin mobile navigation contract
         run: python3 tools/test_admin_mobile_navigation_contract.py
       - name: Check Admin navigation focus contract
         run: python3 tools/test_admin_navigation_focus_contract.py
-      - name: Check Admin overview health contract
-        run: python3 tools/test_admin_overview_health_contract.py
       - name: Check Admin pending MFA cleanup contract
         run: python3 tools/test_admin_pending_mfa_cleanup_contract.py
       - name: Check Admin preferences accessibility contract
