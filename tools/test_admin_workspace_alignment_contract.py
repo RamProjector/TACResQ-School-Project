@@ -97,8 +97,9 @@ def test_settings_workspace_is_a_separate_controlled_presentation_component():
     assert "onReset={resetPreferences}" in SOURCE
     assert "onSave={savePreferences}" in SOURCE
     assert 'type AdminSettingsPage = "general" | "accessibility" | "notifications" | "privacy";' not in SOURCE
-    assert "export type AdminSettingsPage =" in component
-    assert "export type AdminPreferences =" in (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
+    settings_types = (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
+    assert "export type AdminSettingsPage =" in settings_types
+    assert "export type AdminPreferences =" in settings_types
     assert 'aria-label="Settings pages"' in component
     assert 'aria-current={settingsPage === id ? "page" : undefined}' in component
     assert "onDensityChange" in component
