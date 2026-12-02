@@ -29,8 +29,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
-          cache: pnpm
-          cache-dependency-path: backend/web/pnpm-lock.yaml
 
       - name: Activate pinned pnpm
         run: |
