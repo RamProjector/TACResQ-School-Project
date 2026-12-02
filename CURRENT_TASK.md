@@ -4142,3 +4142,4 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Renamed correlation actions to identify the exact reference being searched. A stored `trace_id` is presented as a recorded trace reference, not automatically as a verified distributed trace.
 - Clarified that missing correlation fields cannot be reconstructed by matching timestamps or account names. Existing Activity Log search remains the destination; no fabricated joins, new alert rules, device trust enforcement, session revocation, or production changes were added.
 - Added source-level regression assertions to the existing Security/Analytics UI contract. Execution and browser acceptance remain pending until CI runs on the updated head.
+- Analytics terminology now says protected aggregates are loading rather than calling values verified before they are returned; source-level contract protects the distinction.
