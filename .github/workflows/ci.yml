@@ -248,6 +248,9 @@ jobs:
       - name: Check responder-location SQL contract
         run: python3 tools/test_location_contract.py
 
+      - name: Check responder session-presence and assignment eligibility contract
+        run: python3 tools/test_responder_session_presence_contract.py
+
       - name: Check continuous navigation lifecycle contract
         run: python3 tools/test_continuous_navigation_contract.py
 
