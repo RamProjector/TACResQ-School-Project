@@ -9,8 +9,6 @@ CREATE TABLE IF NOT EXISTS private.responder_presence (
 );
 CREATE INDEX IF NOT EXISTS responder_presence_recent_idx
   ON private.responder_presence (profile_id, last_seen_at DESC);
-ALTER TABLE private.responder_presence ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE private.responder_presence FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION private.tacresq_responder_is_online(p_profile_id bigint)
 RETURNS boolean
@@ -23,7 +21,8 @@ AS $function$
       AND rp.last_seen_at >= clock_timestamp() - interval '90 seconds'
   );
 $function$;
-REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.tacresq_responder_is_online(bigint) TO authenticated;
 
 -- Android calls this every 30 seconds while an authenticated responder/driver session is active.
 -- The session identifier is read from the signed JWT, never accepted from the client payload.
