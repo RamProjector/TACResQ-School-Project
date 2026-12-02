@@ -43,6 +43,8 @@ DECLARE
     'public.api_register_fcm_token(text)',
     'public.api_unregister_fcm_token(text)',
     'public.api_reserve_incident_image_upload(bigint,text,bigint,uuid)',
+    'public.api_responder_presence_end()',
+    'public.api_responder_presence_heartbeat()',
     'public.api_send_incident_image_message(bigint,text,text,text,bigint,uuid)',
     'public.api_send_incident_message(bigint,text,uuid)',
     'public.api_set_incident_claimable(bigint,boolean)',
@@ -261,8 +263,8 @@ BEGIN
     RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
   END IF;
 
-  IF cardinality(expected_signatures) <> 38 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 33 public API and five private device SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+  IF cardinality(expected_signatures) <> 40 OR cardinality(expected_invoker_signatures) <> 11 THEN
+    RAISE EXCEPTION 'Inventory contract must contain 35 public API and five private device SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -278,14 +280,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 44
-     OR api_definer_count <> 33
+  IF api_callable_count <> 46
+     OR api_definer_count <> 35
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 44/33/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 46/35/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 33 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 35 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
