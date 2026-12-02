@@ -179,7 +179,7 @@ class DatabaseBackupArchiveTests(unittest.TestCase):
                     info.size = 1
                     bundle.addfile(info, io.BytesIO(b"x"))
             destination = root / "recovery"
-            with self.assertRaisesRegex(ValueError, "too many members"):
+            with self.assertRaisesRegex(ValueError, "unsupported archive member"):
                 safe_unpack(archive, destination, EXPECTED_PROJECT_REF)
             self.assertEqual(list(destination.iterdir()), [])
 
