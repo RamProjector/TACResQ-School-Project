@@ -531,11 +531,14 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                     <tr className="audit-page__detail-row">
                       <td colSpan={7}>
               <div className="audit-event-card__details" id={"audit-event-details-" + event.event_id}>
-                <dl>
+                <section className="audit-page__evidence" aria-label="Event evidence">
+                  <h3>Event evidence</h3>
+                  <dl>
                   {Object.entries(event.details).filter(([key]) => !isSensitiveAuditDetailKey(key) && key !== "edit_number" && key !== "trace_id").map(([key, value]) => (
                     <div key={key}><dt>{formatDetailLabel(key)}</dt><dd>{formatDetailValue(value)}</dd></div>
                   ))}
-                </dl>
+                  </dl>
+                </section>
                 <details className="audit-event-card__references">
                   <summary>Technical context and references</summary>
                   <dl>
