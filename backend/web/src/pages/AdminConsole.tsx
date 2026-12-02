@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Activity,
   BarChart3,
-  Bell,
   Download,
   History,
   HardDrive,
@@ -27,6 +26,7 @@ import {
 import { Brand } from "@/components/Brand";
 import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
+import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
 import AdminSecurityStatus from "@/components/AdminSecurityStatus";
 import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
@@ -253,8 +253,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState<string | null>(null);
   const [notificationActionId, setNotificationActionId] = useState<number | null>(null);
-  const notificationPanelRef = useRef<HTMLDivElement>(null);
-  const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const unreadNotificationCount = notifications.reduce((count, item) => count + (item.read_at === null ? 1 : 0), 0);
   const refreshNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -292,27 +290,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     return () => window.clearInterval(interval);
   }, [refreshNotifications]);
 
-  useEffect(() => {
-    if (!notificationsOpen) return;
-    const closePanel = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent && event.key === "Escape") {
-        setNotificationsOpen(false);
-        notificationButtonRef.current?.focus();
-        return;
-      }
-      if (event instanceof MouseEvent && event.target instanceof Node
-        && !notificationPanelRef.current?.contains(event.target)
-        && !notificationButtonRef.current?.contains(event.target)) {
-        setNotificationsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", closePanel);
-    document.addEventListener("keydown", closePanel);
-    return () => {
-      document.removeEventListener("mousedown", closePanel);
-      document.removeEventListener("keydown", closePanel);
-    };
-  }, [notificationsOpen]);
   const [lifecycleEvents, setLifecycleEvents] = useState<AdminAccountLifecycleEvent[]>([]);
   const [lifecycleHistoryError, setLifecycleHistoryError] = useState<string | null>(null);
   const [lifecycleHistoryTotal, setLifecycleHistoryTotal] = useState(0);
@@ -1310,64 +1287,20 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </nav>
           </div>
           <div className="admin-topbar__right">
-            <div className="admin-notification-anchor" ref={notificationPanelRef}>
-              <button
-                ref={notificationButtonRef}
-                className="admin-notification-trigger"
-                type="button"
-                aria-label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} unread` : "Notifications"}
-                aria-haspopup="dialog"
-                aria-expanded={notificationsOpen}
-                aria-controls="admin-notification-panel"
-                onClick={() => {
-                  const nextOpen = !notificationsOpen;
-                  setNotificationsOpen(nextOpen);
-                  if (nextOpen) void refreshNotifications();
-                }}
-              >
-                <Bell size={19} aria-hidden="true" />
-                {unreadNotificationCount > 0 && <span className="admin-notification-count" aria-hidden="true">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}
-              </button>
-              {notificationsOpen && (
-                <section className="admin-notification-panel" id="admin-notification-panel" role="dialog" aria-label="Notifications">
-                  <div className="admin-notification-panel__header">
-                    <div><h2>Notifications</h2><span>{unreadNotificationCount ? `${unreadNotificationCount} unread` : "All caught up"}</span></div>
-                    <button type="button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X size={17} /></button>
-                  </div>
-                  {notificationsLoading && notifications.length === 0 ? (
-                    <div className="admin-notification-state" role="status">Loading notifications…</div>
-                  ) : notificationsError ? (
-                    <div className="admin-notification-state admin-notification-state--error" role="alert">
-                      <span>{notificationsError}</span>
-                      <button type="button" onClick={() => void refreshNotifications()}>Try again</button>
-                    </div>
-                  ) : notifications.length === 0 ? (
-                    <div className="admin-notification-state">No notifications yet.</div>
-                  ) : (
-                    <ul className="admin-notification-list">
-                      {notifications.map((item) => (
-                        <li key={item.id} className={item.read_at === null ? "is-unread" : undefined}>
-                          <div className="admin-notification-item__copy">
-                            <strong>{item.title}</strong>
-                            <p>{item.body}</p>
-                            <time dateTime={item.created_at}>{formatManilaDateTime(item.created_at)}</time>
-                          </div>
-                          {item.read_at === null && (
-                            <button
-                              type="button"
-                              className="admin-notification-mark-read"
-                              aria-label={`Mark ${item.title} as read`}
-                              disabled={notificationActionId === item.id}
-                              onClick={() => void markNotificationRead(item.id)}
-                            >{notificationActionId === item.id ? "…" : "Mark read"}</button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )}
-            </div>
+            <AdminNotificationCenter
+              notifications={notifications}
+              unreadCount={unreadNotificationCount}
+              open={notificationsOpen}
+              loading={notificationsLoading}
+              error={notificationsError}
+              actionId={notificationActionId}
+              onOpenChange={(nextOpen) => {
+                setNotificationsOpen(nextOpen);
+                if (nextOpen) void refreshNotifications();
+              }}
+              onRefresh={() => void refreshNotifications()}
+              onMarkRead={(id) => void markNotificationRead(id)}
+            />
             <div className="admin-user">
               <span className="admin-avatar">{initials(profile.name)}</span>
               <span><strong aria-label={profile.name} title={profile.name}>{profile.name}</strong><small>Administrator</small></span>
