@@ -210,8 +210,8 @@ export default function AdminTotpSettings() {
             <button className="button button--quiet" type="button" disabled={busy} onClick={() => { setDisableRequested(false); setCode(""); }}>Cancel</button>
           </form>
         )}
-        {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
-        {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
+        {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} aria-label="Enable administrator TOTP" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
+        {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} aria-label="Disable administrator TOTP" onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
         {statusUnavailable && <button className="button button--quiet" type="button" onClick={() => { void refresh(); }} disabled={loading || busy}>Retry status check</button>}
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}
         {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={16} />{notice}</div>}
