@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Offline contract checks for authenticated, session-scoped responder presence.
+
+These source assertions complement (but do not replace) PostgreSQL migration replay
+and authenticated Android/device integration tests.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+migration = (ROOT / "supabase/migrations/20261202194507_responder_session_presence_and_assignment_guard.sql").read_text()
+hardening = (ROOT / "supabase/migrations/20261202194516_harden_responder_presence_helper_access.sql").read_text()
+api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
+supabase_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
+app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
+
+checks = {
+    "presence is stored per profile and signed Auth session in the private schema": (
+        "CREATE TABLE IF NOT EXISTS private.responder_presence" in migration
+        and "PRIMARY KEY (profile_id, session_id)" in migration
+        and "session_id uuid NOT NULL" in migration
+    ),
+    "heartbeat derives profile and session from the authenticated JWT, not client arguments": (
+        "auth.uid()" in migration
+        and "auth.jwt() ->> 'session_id'" in migration
+        and "CREATE OR REPLACE FUNCTION public.api_responder_presence_heartbeat()" in migration
+        and "p_profile_id" not in migration.split("CREATE OR REPLACE FUNCTION public.api_responder_presence_heartbeat()", 1)[1].split("$function$;", 1)[0]
+    ),
+    "heartbeat only accepts active responder and driver profiles": (
+        "p.role IN ('responder','driver')" in migration
+        and "p.account_status = 'active'" in migration
+    ),
+    "presence expires after missed heartbeats and stale rows are bounded": (
+        "interval '90 seconds'" in migration
+        and "interval '30 days'" in migration
+    ),
+    "clients can call only the authenticated heartbeat/end RPCs, not read the table or helper": (
+        "GRANT EXECUTE ON FUNCTION public.api_responder_presence_heartbeat() TO authenticated" in migration
+        and "GRANT EXECUTE ON FUNCTION public.api_responder_presence_end() TO authenticated" in migration
+        and "REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon, authenticated" in migration
+        and "ALTER TABLE private.responder_presence ENABLE ROW LEVEL SECURITY" in hardening
+        and "REVOKE ALL ON TABLE private.responder_presence FROM PUBLIC, anon, authenticated" in hardening
+    ),
+    "dispatcher assignment requires fresh online presence as well as available duty status": (
+        "p.duty_status='available'" in migration
+        and "AND private.tacresq_responder_is_online(p.id)" in migration
+    ),
+    "field claim and claimable queue both enforce live presence server-side": (
+        "IF NOT private.tacresq_responder_is_online(v_actor_id)" in migration
+        and "OR NOT private.tacresq_responder_is_online(v_actor_id)" in migration
+    ),
+    "Android API exposes session presence without a client-supplied identity": (
+        "interface TacPresenceApi" in api
+        and "suspend fun heartbeatResponderPresence()" in api
+        and "suspend fun endResponderPresence(accessToken: String)" in api
+        and "@POST(\"rest/v1/rpc/api_responder_presence_heartbeat\")" in supabase_api
+        and "@POST(\"rest/v1/rpc/api_responder_presence_end\")" in supabase_api
+    ),
+    "heartbeat uses direct authenticated Supabase RPC and logout ends presence before Auth revocation": (
+        "rpc.responderPresenceHeartbeat(EmptyRpcBody())" in supabase_api
+        and 'rpc.responderPresenceEnd(EmptyRpcBody(), "Bearer $accessToken")' in supabase_api
+        and "endResponderPresence(capturedToken)" in repository
+        and repository.index("endResponderPresence(capturedToken)") < repository.index("api.logout(capturedToken)")
+    ),
+    "Android heartbeats only responder/driver sessions independently of GPS consent": (
+        "role != Role.RESPONDER && role != Role.DRIVER" in app_root
+        and "container.repository.heartbeatResponderPresence()" in app_root
+        and "delay(30_000L)" in app_root
+        and "Presence is independent of GPS consent" in app_root
+    ),
+}
+
+for label, passed in checks.items():
+    if not passed:
+        raise SystemExit(f"FAIL: {label}")
+    print(f"PASS: {label}")
+
+print("Responder session-presence contract passed.")
