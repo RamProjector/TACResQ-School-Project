@@ -34,6 +34,9 @@ assert "visibility: hidden" in CSS and "visibility: visible" in CSS
 # Desktop collapse removes the sidebar from the workspace as an off-canvas drawer.
 assert "grid-template-columns: minmax(0, 1fr)" in ADMIN_CSS
 assert ".admin-shell--sidebar-collapsed > .admin-sidebar" in ADMIN_CSS
+assert ".admin-shell--sidebar-collapsed > .admin-sidebar.admin-sidebar--desktop-open" in ADMIN_CSS
+assert "transform: translateX(0)" in ADMIN_CSS
+assert ".admin-shell > .admin-sidebar-backdrop" in ADMIN_CSS
 assert "position: fixed" in ADMIN_CSS
 assert "transform: translateX(-105%)" in ADMIN_CSS
 assert "visibility: hidden" in ADMIN_CSS
