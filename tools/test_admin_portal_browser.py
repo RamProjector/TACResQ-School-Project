@@ -671,7 +671,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     # System logs: exercise the actual search, date controls, refresh, and pagination.
     navigation.get_by_role("button", name="System logs", exact=True).click()
     expect(page.get_by_role("heading", name="System logs", level=1)).to_be_visible()
-    logs = page.get_by_role("region", name="System logs")
+    logs = page.get_by_role("region", name="Activity log")
     expect(logs).to_be_visible()
     expect(page.get_by_label("Search system logs")).to_be_visible()
     expect(page.get_by_role("group", name="Activity date range")).to_be_visible()
