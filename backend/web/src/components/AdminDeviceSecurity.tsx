@@ -48,7 +48,6 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [observedAt, setObservedAt] = useState<string | null>(null);
-  const [sessionSemantics, setSessionSemantics] = useState("");
   const [securityEvents, setSecurityEvents] = useState<AdminDeviceSecurityEvent[]>([]);
   const [securityEventsTotal, setSecurityEventsTotal] = useState(0);
   const [securityEventsOffset, setSecurityEventsOffset] = useState(0);
