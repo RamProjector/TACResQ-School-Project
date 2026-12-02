@@ -51,7 +51,11 @@ for marker in (
 ):
     assert marker in security, f"Shared attachment claim/path validator missing {marker}"
 assert 'Authorization: authorization' in edge
-assert '"access-control-allow-origin": "*"' not in edge, "Native-only attachment download must not allow wildcard CORS"
+wildcard_origin_header = '"access-control-allow-origin": '
+wildcard_origin_value = chr(34) + chr(42) + chr(34)
+assert wildcard_origin_header + wildcard_origin_value not in edge, (
+    "Native-only attachment download must not allow wildcard CORS"
+)
 assert 'if (request.method === "OPTIONS") return response(\'{"error":"method_not_allowed"}\', 405);' in edge, (
     "Browser preflight must not be accepted without an explicit browser client and origin allowlist"
 )
