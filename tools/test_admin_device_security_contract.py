@@ -505,8 +505,14 @@ global_events_reader = client.split("const refreshSecurityEvents = useCallback(a
 for token in (
     "const expectedPageLength = Math.min(25, Math.max(0, page.total_count - securityEventsOffset));",
     "page.events.length !== expectedPageLength",
-    "previousPage.offset !== securityEventsOffset - 25",
     "previousPage.total_count !== page.total_count",
+    "securityEventsOffset === previousPage.offset + 25",
+    "securityEventsOffset === previousPage.offset - 25",
+    "orderingBoundary = previousPage.last ?? undefined",
+    "orderingBoundary = previousPage.first ?? undefined",
+    "securityEventsOffset !== previousPage.offset - 25",
+    "first: page.events[0] ?? null",
+    "last: page.events[page.events.length - 1] ?? null",
     "total_count: page.total_count",
 ):
     assert token in global_events_reader, f"missing stable device-security event pagination guard: {token}"
