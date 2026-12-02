@@ -4,16 +4,17 @@ ROOT = Path(__file__).resolve().parents[1]
 ADMIN = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
 CSS = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
 
-# Keep only the pages required to manage users, roles, sessions, and system logs.
+# Keep the operational pages required for users, roles, sessions, system logs, IDS/IPS, plus the Admin preferences workspace.
 nav = ADMIN.split("const adminSections:", 1)[1].split("];", 1)[0]
 for required in ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "IDS/IPS flowchart"'):
     assert required in nav, required
-for excluded in ('Analytics & reports', 'Data & continuity', 'Settings', 'Security"'):
+for excluded in ('Analytics & reports', 'Data & continuity', 'Security"'):
     assert excluded not in nav, excluded
+assert 'label: "Settings"' in nav
 
-# Old deep links to removed workspaces return to the scoped Overview.
+# Removed analytics/security workspaces still fall back to Overview; Settings is a supported destination.
 resolver = ADMIN.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-assert '["overview", "users", "audit", "flowchart"]' in resolver
+assert '["overview", "users", "audit", "flowchart", "settings"]' in resolver
 assert ': "overview";' in resolver
 
 # The Overview does not surface unrelated service-health diagnostics or caveat notes.

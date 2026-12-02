@@ -43,15 +43,16 @@ def test_mobile_directory_keeps_account_identity_visible_during_horizontal_scrol
     assert "background:#fffefa;" in css
 
 
-def test_primary_navigation_is_limited_to_ids_ips_workspaces():
+def test_primary_navigation_includes_core_and_settings_workspaces():
     source = SOURCE.read_text(encoding="utf-8")
     nav = source.split("const adminSections:", 1)[1].split("];", 1)[0]
     for label in ("Overview", "Users & roles", "System logs", "IDS/IPS flowchart"):
         assert f'label: "{label}"' in nav
-    for label in ("Analytics & reports", "Data & continuity", "Settings", "Security"):
+    for label in ("Analytics & reports", "Data & continuity", "Security"):
         assert label not in nav
+    assert 'label: "Settings"' in nav
     resolver = source.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-    assert '["overview", "users", "audit", "flowchart"]' in resolver
+    assert '["overview", "users", "audit", "flowchart", "settings"]' in resolver
     assert ': "overview";' in resolver
 
 
