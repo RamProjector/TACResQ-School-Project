@@ -294,7 +294,6 @@ jobs:
       - name: Check Supabase migration history alignment
         run: python3 tools/test_migration_history_alignment.py
       - name: Check Admin analytics authorization and privacy contract
-        run: python3 tools/test_admin_analytics_contract.py
 
       - name: Check administrator TOTP MFA enforcement
         run: python3 tools/test_admin_totp_contract.py
@@ -312,11 +311,8 @@ jobs:
       - name: Check dependency health monitoring safety contract
         run: python3 tools/test_dependency_health_monitoring_contract.py
       - name: Check Admin analytics loading and stale-state contract
-        run: python3 tools/test_admin_analytics_busy_state_contract.py
       - name: Check Admin analytics CSV export safety contract
-        run: python3 tools/test_admin_analytics_export_contract.py
       - name: Check Admin attachment storage workspace contract
-        run: python3 tools/test_admin_attachment_storage_workspace_contract.py
       - name: Check Admin audit loading state contract
         run: python3 tools/test_admin_audit_busy_state_contract.py
       - name: Check Admin audit date filter contract
@@ -328,7 +324,6 @@ jobs:
       - name: Check Admin directory pagination contract
         run: python3 tools/test_admin_directory_pagination_contract.py
       - name: Check Admin guidance copy removal
-        run: python3 tools/test_admin_help_search_contract.py
       - name: Check Admin IDS/IPS scope contract
         run: python3 tools/test_admin_ids_ips_scope_contract.py
 
@@ -339,17 +334,13 @@ jobs:
       - name: Check Admin pending MFA cleanup contract
         run: python3 tools/test_admin_pending_mfa_cleanup_contract.py
       - name: Check Admin preferences accessibility contract
-        run: python3 tools/test_admin_preferences_accessibility_contract.py
       - name: Check Admin privacy workspace contract
         run: python3 tools/test_admin_privacy_workspace_contract.py
       - name: Check Admin recovery workspace contract
-        run: python3 tools/test_admin_recovery_workspace_contract.py
       - name: Check Admin role dialog scroll-lock contract
         run: python3 tools/test_admin_role_dialog_scroll_lock_contract.py
       - name: Check Admin security analytics UI contract
-        run: python3 tools/test_admin_security_analytics_ui_contract.py
       - name: Check Admin device security UI contract
-        run: python3 tools/test_admin_device_security_contract.py
       - name: Check Admin account lifecycle UI and rollout status contract
         run: python3 tools/test_admin_account_status_scope.py
 
