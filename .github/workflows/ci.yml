@@ -197,6 +197,8 @@ jobs:
 
       - name: Check requester offline status cache safety contract
         run: python3 tools/test_requester_offline_cache.py
+      - name: Check requester read-only incident authorization
+        run: python3 tools/test_requester_read_only_incident_authorization.py
 
       - name: Check requester active-emergency visual contract
         run: python3 tools/test_requester_active_emergency_visual_contract.py
