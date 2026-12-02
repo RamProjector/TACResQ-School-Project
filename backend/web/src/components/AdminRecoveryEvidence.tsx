@@ -275,10 +275,6 @@ export default function AdminRecoveryEvidence() {
           <RefreshCw size={14} className={loading ? "admin-spin" : ""} /> Refresh
         </button>
       </div>
-      <div className="admin-recovery-evidence__disclosure" role="note">
-        <AlertCircle size={17} />
-        <p><strong>Operator attestation, not provider verification.</strong> The register stores the reference and result you submit. It does not query Supabase or Render backup jobs, validate the referenced object, verify a digest against downloaded bytes, or prove a restore succeeded. Only record a passed restore after an isolated drill has actually been completed and reviewed.</p>
-      </div>
       {error && <p className="admin-recovery-evidence__message admin-recovery-evidence__message--error" role="alert">{error}</p>}
       {notice && <p className="admin-recovery-evidence__message" role="status"><CheckCircle2 size={15} /> {notice}</p>}
       <form className="admin-recovery-evidence__form" onSubmit={submit}>
