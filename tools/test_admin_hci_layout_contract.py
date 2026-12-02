@@ -31,12 +31,14 @@ assert 'document.body.style.overflow = "hidden"' in SOURCE
 assert "closeMobileSidebar(true);" in SOURCE
 assert "visibility: hidden" in CSS and "visibility: visible" in CSS
 
-# Desktop collapse preserves an icon-only rail and keeps the reversible toggle reachable.
-assert "76px minmax(0, 1fr)" in ADMIN_CSS
-assert ".admin-shell--sidebar-collapsed .admin-nav-item span" in ADMIN_CSS
-assert ".admin-shell--sidebar-collapsed .admin-sidebar__context" in ADMIN_CSS
-assert ".admin-shell--sidebar-collapsed .admin-sidebar-toggle" in ADMIN_CSS
-assert "transition:grid-template-columns .24s" in ADMIN_CSS
+# Desktop collapse removes the sidebar from the workspace as an off-canvas drawer.
+assert "grid-template-columns: minmax(0, 1fr)" in ADMIN_CSS
+assert ".admin-shell--sidebar-collapsed > .admin-sidebar" in ADMIN_CSS
+assert "position: fixed" in ADMIN_CSS
+assert "transform: translateX(-105%)" in ADMIN_CSS
+assert "visibility: hidden" in ADMIN_CSS
+assert ".admin-desktop-sidebar-toggle" in ADMIN_CSS
+assert ".admin-shell--sidebar-collapsed > .admin-main" in ADMIN_CSS
 assert 'aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}' in SOURCE
 assert 'aria-expanded={!sidebarCollapsed}' in SOURCE
 assert "sidebarCollapseRef.current?.focus()" in SOURCE
