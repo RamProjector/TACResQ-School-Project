@@ -539,8 +539,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                   ))}
                   </dl>
                 </section>
-                <details className="audit-event-card__references">
-                  <summary>Technical context and references</summary>
+                <section className="audit-event-card__references" aria-labelledby={"audit-technical-title-" + event.event_id}>
+                  <h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>
                   <dl>
                     <div><dt>Event reference</dt><dd><code>{event.event_id}</code><button type="button" onClick={() => void copyEventId(event.event_id)} aria-label={copiedEventId === event.event_id ? "Reference copied" : "Copy technical reference"} title={copiedEventId === event.event_id ? "Copied" : "Copy reference"}>{copiedEventId === event.event_id ? <Check size={12} /> : <Copy size={12} />}{copiedEventId === event.event_id ? "Copied" : "Copy"}</button></dd></div>
                     <div><dt>Source key</dt><dd><code>{event.source}</code></dd></div>
@@ -603,7 +603,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                     {event.incident_id !== null && <div><dt>Incident reference</dt><dd>{event.incident_id}</dd></div>}
                     <div><dt>Exact timestamp</dt><dd><code>{event.occurred_at}</code></dd></div>
                   </dl>
-                </details>
+                </section>
               </div>
                       </td>
                     </tr>
