@@ -4152,3 +4152,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Replaced the operator guide with criteria-scoped sections and removed unrelated workspace guidance.
 - Added a dedicated source contract and CI invocation for the scoped navigation, removed Overview diagnostics, and flowchart requirements. Removed obsolete contracts for the removed Overview dependency-health and Analytics workspace presentation.
 - No database schema, authorization policy, Supabase RPC, production data, Render configuration, or deployment was changed. The flowchart documents the required process; it does not by itself prove that role/permission discrepancy detection or notifications are implemented in the backend.
+
+## 2026-12-03 — Remove unrelated directory and session UI details
+
+- Reduced the User Directory to account identity, assigned role, creation date, role-change action, per-user log history, and per-user session records. Removed operational duty status, account-status display, suspend/reactivate controls, and the separate suspension-history panel.
+- Simplified session records to the session reference and recorded timestamps; removed assurance/expiry/validity commentary and cross-stack session notes. The session-to-System-logs action remains.
+- Updated System logs labels and search wording to match the IDS/IPS workflow.
+- Reworked the flowchart into distinct authorized and discrepancy branches: the authorized branch logs ADD/EDIT/DELETE with the seven required fields; the discrepancy branch prevents the operation and notifies the administrator.
+- Updated directory, session, account-lifecycle, and IDS/IPS source contracts to protect the reduced scope. Existing protected backend lifecycle code is unchanged; the related website controls are no longer exposed.
+- No database schema, policies, RPCs, Auth configuration, production data, Render settings, or deployment changed. CI/build execution remains pending on the final PR head.
