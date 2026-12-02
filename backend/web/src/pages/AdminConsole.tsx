@@ -1290,10 +1290,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             ref={sidebarCollapseRef}
             className="admin-sidebar-toggle"
             type="button"
-            aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
-            title={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-label={desktopDrawerOpen ? "Close navigation" : sidebarCollapsed ? "Open navigation" : "Collapse navigation"}
+            title={desktopDrawerOpen ? "Close navigation" : sidebarCollapsed ? "Open navigation" : "Collapse navigation"}
             aria-controls="admin-primary-sidebar"
-            aria-expanded={!sidebarCollapsed}
+            aria-expanded={!sidebarCollapsed || desktopDrawerOpen}
             onClick={() => {
               if (sidebarCollapsed) setDesktopDrawerOpen(false);
               else setSidebarCollapsed(true);
