@@ -1896,11 +1896,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view queries protected aggregate Storage metadata. It does not expose files, download media, verify object bytes, or change Storage policy." /></div>
                 <span className="admin-count">Live metadata inventory</span>
               </div>
-              <p className="admin-attachment-intro">Private incident-chat Storage is summarized through protected aggregate metadata. This is not a media browser and does not expose object paths or files.</p>
+              <p className="admin-attachment-intro">Private incident-chat Storage is summarized through protected aggregate metadata. This Admin workspace is not a media browser.</p>
               <AdminAttachmentInventory />
               <div className="admin-attachment-callout" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Metadata visibility does not establish end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
+                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
               </div>
               <div className="admin-attachment-grid">
                 <article className="admin-attachment-card">
