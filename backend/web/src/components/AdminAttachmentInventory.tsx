@@ -360,7 +360,7 @@ export default function AdminAttachmentInventory() {
                 <h4 id="admin-attachment-download-events-title">Verified attachment download responses</h4>
                 <span>{formatCount(downloadTotal)} server-computed SHA-256 receipts · {downloadObservedAt ? "Observed " + formatDate(downloadObservedAt) : "Not yet retrieved"}</span>
               </div>
-            <p className="admin-panel__footnote">Each receipt means the server prepared an authenticated Storage response and computed its SHA-256 digest; it is not proof the client received or opened the file.</p>
+            <p className="admin-panel__footnote">Each receipt means the server prepared an authenticated Storage response and computed its SHA-256 digest; this is not proof the client received or opened it.</p>
               {downloadLoading && <span role="status">Refreshing…</span>}
             </div>
             {downloadError && <p className="admin-attachment-live__upload-error" role="alert">{downloadError}</p>}
