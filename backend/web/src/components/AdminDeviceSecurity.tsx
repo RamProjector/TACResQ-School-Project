@@ -75,7 +75,12 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
   const revokeRequestInFlightRef = useRef(false);
   const exportRequestInFlightRef = useRef(false);
   const securityEventsRequestRef = useRef(0);
-  const securityEventsCursorRef = useRef<{ offset: number; last: AdminDeviceSecurityEvent | null; total_count: number } | null>(null);
+  const securityEventsCursorRef = useRef<{
+    offset: number;
+    first: AdminDeviceSecurityEvent | null;
+    last: AdminDeviceSecurityEvent | null;
+    total_count: number;
+  } | null>(null);
   const revokeDialogRef = useRef<HTMLElement | null>(null);
   const revokeTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -192,16 +197,28 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         throw new Error("The security event page is short or inconsistent with its reported total.");
       }
       const previousPage = securityEventsCursorRef.current;
-      if (securityEventsOffset > 0
-          && (!previousPage || previousPage.offset !== securityEventsOffset - 25
-            || previousPage.total_count !== page.total_count)) {
-        throw new Error("The security event count changed while paging.");
+      let orderingBoundary: AdminDeviceSecurityEvent | undefined;
+      if (securityEventsOffset > 0) {
+        if (!previousPage || previousPage.total_count !== page.total_count) {
+          throw new Error("The security event count changed while paging.");
+        }
+        if (securityEventsOffset === previousPage.offset + 25) {
+          // Moving forward: the previously loaded page's final event must
+          // remain newer than the first event in this next page.
+          orderingBoundary = previousPage.last ?? undefined;
+        } else if (securityEventsOffset === previousPage.offset - 25) {
+          // Moving backward: the newly loaded page's final event must remain
+          // newer than the first event from the previously loaded older page.
+          orderingBoundary = previousPage.first ?? undefined;
+        } else {
+          throw new Error("The security event page skipped an expected offset.");
+        }
       }
-      const previousLast = securityEventsOffset > 0 ? previousPage?.last ?? undefined : undefined;
-      assertNewestFirst(page.events, previousLast);
+      assertNewestFirst(page.events, orderingBoundary);
       securityEventsCursorRef.current = {
         offset: securityEventsOffset,
-        last: page.events[page.events.length - 1] ?? previousLast ?? null,
+        first: page.events[0] ?? null,
+        last: page.events[page.events.length - 1] ?? null,
         total_count: page.total_count,
       };
       setSecurityEvents(page.events);
