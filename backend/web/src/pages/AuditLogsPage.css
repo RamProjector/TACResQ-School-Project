@@ -1105,3 +1105,245 @@
   .audit-page .audit-page__technical-filters > summary,
   .audit-page .audit-page__date-presets button { transition: none; }
 }
+
+
+/* MacBook-sized desktop layouts: use the available content width instead of
+   forcing a seven-column evidence table wider than the workspace. */
+@media (min-width: 761px) and (max-width: 1450px) {
+  .audit-page {
+    gap: 16px;
+    padding-inline: 0;
+  }
+
+  .audit-page .audit-page__filters {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .audit-page .audit-page__filter-primary {
+    grid-template-columns: minmax(220px, 1.5fr) minmax(145px, .75fr) minmax(155px, .85fr);
+    gap: 12px;
+  }
+
+  .audit-page .audit-page__filter-secondary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    padding-top: 13px;
+  }
+
+  .audit-page .audit-page__date-range {
+    grid-template-columns: minmax(105px, 1fr) minmax(105px, 1fr) auto;
+    gap: 8px;
+  }
+
+  .audit-page .audit-page__date-presets button {
+    min-width: 34px;
+    padding-inline: 7px;
+  }
+
+  .audit-page .audit-page__technical-filters > summary {
+    min-width: 118px;
+    padding-inline: 9px;
+  }
+
+  .audit-page .audit-page__reset {
+    min-width: 82px;
+    padding-inline: 10px;
+  }
+
+  .audit-page .audit-page__table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .audit-page .audit-page__table th,
+  .audit-page .audit-page__table td {
+    padding-inline: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Device and related-record context remains available in View details.
+     Removing these two wide summary columns keeps the useful scan columns
+     visible without an artificial horizontal scroll on a laptop. */
+  .audit-page .audit-page__table th:nth-child(4),
+  .audit-page .audit-page__table td:nth-child(4),
+  .audit-page .audit-page__table th:nth-child(5),
+  .audit-page .audit-page__table td:nth-child(5) {
+    display: none;
+  }
+
+  .audit-page .audit-page__table th:nth-child(1) { width: 42%; }
+  .audit-page .audit-page__table th:nth-child(2) { width: 16%; }
+  .audit-page .audit-page__table th:nth-child(3) { width: 16%; }
+  .audit-page .audit-page__table th:nth-child(6) { width: 17%; }
+  .audit-page .audit-page__table th:nth-child(7) { width: 9%; }
+
+  .audit-page .audit-page__table thead th:first-child,
+  .audit-page .audit-page__table tbody tr.audit-page__row > td:first-child {
+    position: static;
+    box-shadow: none;
+  }
+
+  .audit-page .audit-page__event-cell {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .audit-page .audit-page__table time {
+    white-space: normal;
+  }
+
+  .audit-page .audit-page__details {
+    min-width: 58px;
+    justify-content: center;
+  }
+
+  .audit-page .audit-event-card__details {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, .8fr);
+    gap: 18px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .audit-page .audit-page__filter-primary {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, .7fr);
+  }
+
+  .audit-page .audit-page__search {
+    grid-column: 1 / -1;
+  }
+
+  .audit-page .audit-page__filter-secondary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .audit-page .audit-page__date-range {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .audit-page {
+    width: 100%;
+    padding-inline: 0;
+    gap: 14px;
+  }
+
+  .audit-page .audit-page__toolbar {
+    justify-content: stretch;
+  }
+
+  .audit-page .audit-page__toolbar .admin-refresh {
+    flex: 1 1 0;
+  }
+
+  .audit-page .audit-page__filters {
+    padding: 14px;
+    gap: 13px;
+  }
+
+  .audit-page .audit-page__filter-primary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .audit-page .audit-page__filter-primary > label:not(.audit-page__search) {
+    min-width: 0;
+  }
+
+  .audit-page .audit-page__filter-secondary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .audit-page .audit-page__date-range {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .audit-page .audit-page__date-presets {
+    grid-column: 1 / -1;
+  }
+
+  .audit-page .audit-page__technical-filters,
+  .audit-page .audit-page__reset {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .audit-page .audit-page__technical-filters > summary {
+    width: 100%;
+  }
+
+  .audit-page .audit-page__advanced-grid {
+    position: static;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 8px;
+  }
+
+  .audit-page .audit-page__table {
+    min-width: 900px;
+  }
+
+  .audit-page .audit-page__pagination {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .audit-page .audit-page__pagination > div {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .audit-page .audit-page__page-numbers {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .audit-page .audit-page__pagination button {
+    min-width: 38px;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 520px) {
+  .audit-page .audit-page__filter-primary,
+  .audit-page .audit-page__filter-secondary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit-page .audit-page__search,
+  .audit-page .audit-page__date-range,
+  .audit-page .audit-page__technical-filters,
+  .audit-page .audit-page__reset {
+    grid-column: 1;
+  }
+
+  .audit-page .audit-page__date-range {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .audit-page .audit-page__date-presets {
+    grid-column: 1 / -1;
+  }
+
+  .audit-page .audit-page__active-filters {
+    align-items: flex-start;
+  }
+
+  .audit-page .audit-page__filter-chip {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
