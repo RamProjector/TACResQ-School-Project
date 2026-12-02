@@ -33,6 +33,7 @@ function hasTotpMethod(methods: unknown): boolean {
 export default function AdminTotpSettings() {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -50,10 +51,12 @@ export default function AdminTotpSettings() {
       if (factorError) throw factorError;
       const next = parseFactors(data?.all);
       setFactors(next);
+      setStatusUnavailable(false);
       setSelectedFactor((current) => next.some((factor) => factor.id === current && factor.status === "verified")
         ? current : next.find((factor) => factor.status === "verified")?.id ?? "");
     } catch {
-      setError("The authenticator status could not be loaded. Refresh the page and try again.");
+      setStatusUnavailable(true);
+      setError("The authenticator status could not be loaded. Retry the status check before changing TOTP.");
     } finally {
       setLoading(false);
     }
@@ -86,8 +89,8 @@ export default function AdminTotpSettings() {
       setCode("");
       setShowSecret(false);
     } catch {
-      setError("TOTP setup could not be started. Check Supabase Auth's authenticator settings and try again.");
       await refresh();
+      setError("TOTP setup could not be started. Check Supabase Auth's authenticator settings and try again.");
     } finally {
       setBusy(false);
     }
@@ -161,15 +164,15 @@ export default function AdminTotpSettings() {
         const { error: removeError } = await auth.mfa.unenroll({ factorId: factor.id });
         if (removeError) throw removeError;
       }
-      const { error: signOutError } = await auth.signOut({ scope: "local" });
+      const { error: signOutError } = await auth.signOut({ scope: "global" });
       if (signOutError) throw signOutError;
       setCode("");
       setDisableRequested(false);
       setFactors([]);
-      setNotice("TOTP is off. You have been signed out; sign in again with your password. AAL2-protected actions remain unavailable.");
+      setNotice("TOTP is off. All sessions have been signed out; sign in again with your password. AAL2-protected actions remain unavailable.");
     } catch {
-      setError("TOTP could not be disabled. The factor list was not assumed to be cleared; refresh its status and try again.");
       await refresh();
+      setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
     } finally {
       setBusy(false);
     }
@@ -179,8 +182,8 @@ export default function AdminTotpSettings() {
     <article className="admin-settings-security-card admin-totp-card">
       <span className="admin-settings-security-card__icon">{enabled ? <ShieldCheck size={18} /> : <ShieldOff size={18} />}</span>
       <div className="admin-totp-card__body">
-        <div className="admin-totp-card__heading"><strong>Administrator TOTP</strong><span className={enabled ? "admin-totp-state admin-totp-state--on" : "admin-totp-state"}>{loading ? "CHECKING" : enabled ? "ON" : "OFF"}</span></div>
-        <p>{enabled ? verified.length + " verified authenticator" + (verified.length === 1 ? "" : "s") + " on this account." : "No verified authenticator is active on this account."}</p>
+        <div className="admin-totp-card__heading"><strong>Administrator TOTP</strong><span className={enabled ? "admin-totp-state admin-totp-state--on" : "admin-totp-state"}>{loading ? "CHECKING" : statusUnavailable ? "UNAVAILABLE" : enabled ? "ON" : "OFF"}</span></div>
+        <p>{statusUnavailable ? "Authenticator state could not be verified." : enabled ? verified.length + " verified authenticator" + (verified.length === 1 ? "" : "s") + " on this account." : "No verified authenticator is active on this account."}</p>
         {pending.length > 0 && <div className="admin-totp-pending"><strong>Unfinished setup</strong><span>{pending.length} pending authenticator{pending.length === 1 ? "" : "s"}. Cancel an abandoned setup before starting another.</span>{pending.map((factor) => <button key={factor.id} className="button button--quiet" type="button" onClick={() => { void cancelPendingEnrollment(factor.id); }} disabled={busy}>Cancel pending setup</button>)}</div>}
         {enrollment && (
           <div className="admin-totp-enrollment">
@@ -207,8 +210,9 @@ export default function AdminTotpSettings() {
             <button className="button button--quiet" type="button" disabled={busy} onClick={() => { setDisableRequested(false); setCode(""); }}>Cancel</button>
           </form>
         )}
-        {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} onClick={() => { void startEnrollment(); }} disabled={loading || busy}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
-        {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy}>Turn TOTP off</button>}
+        {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
+        {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
+        {statusUnavailable && <button className="button button--quiet" type="button" onClick={() => { void refresh(); }} disabled={loading || busy}>Retry status check</button>}
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}
         {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={16} />{notice}</div>}
         {loading && <LoaderCircle size={18} className="spin" aria-label="Checking authenticator status" />}
