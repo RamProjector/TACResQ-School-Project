@@ -162,6 +162,7 @@ fun AppRoot(
 
         // Presence is independent of GPS consent and runs only for the signed-in
         // responder/driver account. A missed heartbeat expires server-side in 90s.
+        // The repository also refreshes before claim reads/actions to avoid first-load races.
         while (true) {
             container.repository.heartbeatResponderPresence()
             delay(30_000L)
