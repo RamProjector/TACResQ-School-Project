@@ -107,6 +107,9 @@ EXPECTED = {
     "20261125020922_guard_active_assignment_targets.sql",
     "20261125020924_admin_website_account_lifecycle_controls.sql",
     "20261125020926_admin_account_lifecycle_compare_and_set.sql",
+    "20261202194507_responder_session_presence_and_assignment_guard.sql",
+    "20261202194516_harden_responder_presence_helper_access.sql",
+    "20261202195750_use_statement_time_for_responder_presence_expiry.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -431,6 +434,30 @@ for required in (
     assert required in hardening, f"Missing private dispatch RPC hardening: {required}"
 
 print("PASS: dispatcher team-assignment schema and RPC contract are present.")
+
+presence = (MIGRATIONS / "20261202194507_responder_session_presence_and_assignment_guard.sql").read_text()
+for required in (
+    "CREATE TABLE IF NOT EXISTS private.responder_presence",
+    "auth.jwt() ->> 'session_id'",
+    "CREATE OR REPLACE FUNCTION public.api_responder_presence_heartbeat()",
+    "CREATE OR REPLACE FUNCTION public.api_responder_presence_end()",
+    "private.tacresq_responder_is_online(p.id)",
+    "is_online",
+    "last_seen_at",
+):
+    assert required in presence, f"Missing responder presence migration contract: {required}"
+
+presence_acl = (MIGRATIONS / "20261202194516_harden_responder_presence_helper_access.sql").read_text()
+for required in (
+    "ALTER TABLE private.responder_presence ENABLE ROW LEVEL SECURITY",
+    "REVOKE ALL ON TABLE private.responder_presence FROM PUBLIC, anon, authenticated",
+    "REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon, authenticated",
+):
+    assert required in presence_acl, f"Missing responder presence ACL hardening: {required}"
+
+presence_expiry = (MIGRATIONS / "20261202195750_use_statement_time_for_responder_presence_expiry.sql").read_text()
+assert "statement_timestamp() - interval '90 seconds'" in presence_expiry
+
 search_path_fix = (MIGRATIONS / "20261023082939_pin_dispatch_team_search_path.sql").read_text()
 assert "SET search_path = pg_catalog" in search_path_fix
 
