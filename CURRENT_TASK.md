@@ -5,7 +5,8 @@
 - Removed the repeated dependency-status caveat from the summary; the expandable probe-coverage section remains the detailed source of limitations.
 - Removed the now-unused scope CSS and the orphaned summary-span styling.
 - Added source-contract assertions for the concise copy and retained disclosure.
-- Validation: changes were inspected through the GitHub source API; local tests, web build, and browser visual QA were not run in this session. Remote checks must be inspected on the resulting exact commit.
+- Main commits: UI `9578e607ff689e1a6c599e4e5756adac637682bf`; CSS `9bd767f6ca55aec9d8cec96f0fff39038f423045` and `94c8f1f1dd30c8a57dffad5954d806df53f00b37`; regression contract `a86b78be9cd63ba47cd72f2b01954c63d5c294a9`; task record `3bc22b6081a5a1afcf5e6acb5158c73648292526`.
+- Validation: GitHub source checks confirmed the duplicate copy is absent and all critical disclosures remain. The combined commit-status query returned no status entries. Local tests, web build, and browser visual QA were not run in this session.
 
 ---
 
