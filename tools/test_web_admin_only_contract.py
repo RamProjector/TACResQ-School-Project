@@ -123,7 +123,7 @@ assert ".admin-security-status__coverage { break-before:auto !important; }" in a
 assert "break-inside:avoid-page" in admin_css
 
 # Overview and directory states remain accurate while server-side filters are pending.
-assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin_console
+assert 'placeholder="Search users, operations, sessions, or log references"' in audit_page
 assert "Searchable read-only history across seven event sources" not in admin_console
 assert "Searchable read-only history across six event sources" not in admin_console
 assert '{directoryError ? "User data is unavailable" : "No accounts match this filter"}' in admin_console
