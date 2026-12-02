@@ -92,6 +92,11 @@ BEGIN
 END;
 $fixture_roles$;
 
+INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+SELECT p.id, '10000000-0000-4000-8000-000000000252'::uuid, statement_timestamp()
+FROM public.profiles p
+WHERE p.auth_user_id = '00000000-0000-4000-8000-000000000252';
+
 INSERT INTO public.incidents (
   requester_id, type, description, latitude, longitude, location_recorded_at, location_source
 )

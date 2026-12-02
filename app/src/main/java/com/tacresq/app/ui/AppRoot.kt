@@ -82,6 +82,7 @@ import com.tacresq.app.ui.chat.IncidentChatViewModel
 import com.tacresq.app.ui.chat.IncidentChatScreen
 import com.tacresq.app.ui.MyDevicesPanel
 import com.tacresq.app.data.repo.TacRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val NOTIFICATION_PERMISSION_PREFERENCES = "tacresq_notification_settings"
@@ -151,6 +152,20 @@ fun AppRoot(
                 .putBoolean(NOTIFICATION_PERMISSION_PROMPT_SHOWN, true)
                 .apply()
             showNotificationPermissionRationale = true
+        }
+    }
+
+    LaunchedEffect(sessionState) {
+        val loggedInState = sessionState as? SessionState.LoggedIn ?: return@LaunchedEffect
+        val role = loggedInState.session.user.role
+        if (role != Role.RESPONDER && role != Role.DRIVER) return@LaunchedEffect
+
+        // Presence is independent of GPS consent and runs only for the signed-in
+        // responder/driver account. A missed heartbeat expires server-side in 90s.
+        // The repository also refreshes before claim reads/actions to avoid first-load races.
+        while (true) {
+            container.repository.heartbeatResponderPresence()
+            delay(30_000L)
         }
     }
 
