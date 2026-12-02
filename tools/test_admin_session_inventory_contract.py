@@ -20,6 +20,7 @@ app_action_test = (ROOT / "tools/test_app_action_audit.sql").read_text()
 api_operation_test = (ROOT / "tools/test_admin_api_operation_investigation.sql").read_text()
 admin_console_source = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 admin_console_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
+device_security_source = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
 
 required = (
     "CREATE OR REPLACE FUNCTION public.api_admin_list_auth_sessions_page",
@@ -285,20 +286,15 @@ for marker in (
 assert "'severity', d.severity" in session_feed_migration
 assert "'trace_id', d.trace_id" in trace_migration
 
-# The Security preview must make session and trace/correlation references
-# actionable, not merely render identifiers that an Admin cannot follow.
+# Session and trace correlation remains actionable in the device-security
+# event stream; Activity Log is the single searchable history workspace.
+assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console_source
 for marker in (
-    '<th scope="col">Auth session</th><th scope="col">Trace / correlation</th>',
-    "const traceId = typeof event.details.trace_id",
-    "const correlationId = typeof event.details.correlation_id",
-    'navigateToSection("audit", authSessionId)',
-    'navigateToSection("audit", relatedReference)',
-    "Auth audit-log database persistence is enabled",
-    "external provider logs are not read here",
-    "trusted device-verifier writer exists in this branch but is not deployed in the connected project",
+    'onFindRelated(event.trace_id!)',
+    'onFindRelated(event.device_id!)',
+    'onFindRelated(event.auth_session_id!)',
+    'Find session activity',
 ):
-    assert marker in admin_console_source, f"Security preview does not link related activity: {marker}"
-assert 'className="admin-security-event-reference"' in admin_console_source
-assert ".admin-security-event-reference" in admin_console_css
-
+    assert marker in device_security_source, f"Device security does not link related Activity Log records: {marker}"
+assert "Recent authentication and device-security events" not in admin_console_source
 print("PASS: Admin session inventory authorization, pagination, privacy, and security-event navigation contracts are present.")
