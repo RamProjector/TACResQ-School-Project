@@ -5,6 +5,34 @@ const BUCKET = "incident-chat-attachments";
 const MAX_BYTES = 5 * 1024 * 1024;
 const MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+async function readBoundedBody(stream: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<Uint8Array> {
+  if (!stream) throw new Error("The Storage response has no body.");
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel("Attachment exceeds the permitted size.");
+        throw new Error("The Storage response exceeds the permitted size.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 function response(body: string, status: number, headers: HeadersInit = {}) {
   return new Response(body, { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 }
@@ -54,9 +82,16 @@ Deno.serve(async (request) => {
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES) {
     return response('{"error":"invalid_attachment_response"}', 502);
   }
-  const bytes = new Uint8Array(await storageResponse.arrayBuffer());
+  let bytes: Uint8Array;
+  try {
+    // Enforce the cap while consuming the stream. Checking arrayBuffer()
+    // afterward would still allow an oversized response to exhaust memory.
+    bytes = await readBoundedBody(storageResponse.body, MAX_BYTES);
+  } catch {
+    return response('{"error":"invalid_attachment_response"}', 502);
+  }
   const mime = (storageResponse.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  if (bytes.byteLength > MAX_BYTES || !MIME.has(mime)) return response('{"error":"invalid_attachment_response"}', 502);
+  if (bytes.byteLength === 0 || !MIME.has(mime)) return response('{"error":"invalid_attachment_response"}', 502);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const sha256 = Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
 
