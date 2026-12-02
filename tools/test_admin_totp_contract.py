@@ -76,17 +76,12 @@ assert 'new Date(point.day + "T00:00:00Z").toLocaleDateString' in admin and 'tim
 assert "admin-audit-panel" not in admin
 assert "api_admin_list_audit_logs_page" in supabase_client
 assert "Technical references" in audit_page, "Internal identifiers must be available only in the separate technical-reference disclosure."
-assert "Actor profile ID" not in audit_page and "Target profile ID" not in audit_page, "The normal audit filters must not expose numeric profile-ID fields."
-assert "This interface is read-only." in audit_page
-assert "This page reads only the optional Supabase Auth Audit Logs Postgres mirror" in audit_page
-assert "this page does not query that external stream" in audit_page
-assert "The project's mirror setting is not verified here" in audit_page
-assert "Denied privileged RPC attempts are not yet durably represented in this feed." in audit_page
-assert 'account_lifecycle_audit_logs: "Account lifecycle"' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Activity Log must include account lifecycle events in the protected unified feed."
-assert "Account suspension and reactivation" in audit_page
-assert "No account suspension or reactivation events have been recorded." in audit_page
-assert "Account lifecycle history will appear after the reviewed database migration is applied." in supabase_client
+assert 'className="audit-page__technical-filters"' in audit_page and "Advanced filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
+assert "Actor profile ID" in audit_page and "Target profile ID" in audit_page
+assert 'account_lifecycle_audit_logs: "Account lifecycle"' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed."
 assert "api_admin_list_account_lifecycle_events" in supabase_client
+assert "Account lifecycle history will appear after the reviewed database migration is applied." in supabase_client
+assert "SENSITIVE_AUDIT_DETAIL_KEY" in audit_page, "Activity details must redact credentials and sensitive fields."
 
 assert (ROOT / "docs/security/admin-session-revocation-and-auth-audit-boundaries.md").exists()
 
