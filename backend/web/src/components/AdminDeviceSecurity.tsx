@@ -575,7 +575,6 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
             </div>
           </div>
           {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}
-          <p className="admin-device-security__events-export-note">Export is capped at 2,000 events and validates each page. The source does not provide a transactionally frozen snapshot.</p>
           {historyLoading ? <p role="status">Loading event history…</p>
             : historyError ? <p className="admin-device-security__message admin-device-security__message--error" role="alert">{historyError} <button type="button" onClick={() => { void showHistory(historyDevice); }}>Retry history</button></p>
             : historyEvents.length === 0 ? <p>No verification or security events are recorded for this device.</p>
@@ -607,8 +606,6 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <div><button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous</button>
           <button type="button" disabled={offset + devices.length >= total || loading} onClick={() => setOffset(offset + 25)}>Next</button></div>
       </div>
-
-      {sessionSemantics && <p className="admin-device-security__footnote">{sessionSemantics}</p>}
       <p className="admin-device-security__warning"><AlertTriangle size={15} /> Device registry and revocation are administrative records only until the Android Keystore enrollment and server-side enforcement rollout is approved and connected to operational client flows. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee that an existing token is rejected. Do not rely on this page as an active device-access control. Device proof must remain out of requester SOS and emergency dispatch until a separately reviewed, fail-safe recovery design is deployed.</p>
 
       {selected && (
