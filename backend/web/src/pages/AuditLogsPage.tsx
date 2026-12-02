@@ -3,6 +3,7 @@ import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cop
 import { getAdminInvestigationEventsPage } from "@/lib/supabase";
 import type { AdminInvestigationCategory, AdminInvestigationEvent, AdminInvestigationSource, TacruProfile } from "@/lib/supabase";
 import { getAuditDateRangeError } from "@/lib/adminAuditFilters";
+import "./AuditLogsPage.css";
 
 type AuditLogsPageProps = { profile: TacruProfile };
 
@@ -128,6 +129,25 @@ function formatDetailValue(value: unknown, depth = 0): string {
     return formatted.join(" · ");
   }
   return "Not available";
+}
+
+function deviceDisplay(event: AdminInvestigationEvent): string {
+  const details = event.details as Record<string, unknown>;
+  const firstText = (keys: string[]) => {
+    for (const key of keys) {
+      const value = details[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    return "";
+  };
+  const model = firstText(["device_model", "model", "hardware_model", "device_name"]);
+  const os = firstText(["os_name", "operating_system", "os", "platform"]);
+  const osVersion = firstText(["os_version", "operating_system_version"]);
+  const browser = firstText(["browser", "browser_name"]);
+  const app = firstText(["app_version", "client_version"]);
+  const platform = [os, osVersion].filter(Boolean).join(" ");
+  const primary = [model, platform].filter(Boolean).join(" · ");
+  return [primary, browser, app ? "App " + app : ""].filter(Boolean).join(" · ") || "Not recorded";
 }
 
 function actorDisplay(event: AdminInvestigationEvent, profile: TacruProfile) {
@@ -449,36 +469,46 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       {(copyError || copiedEventId) && <p className={"audit-page__feedback" + (copyError ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{copyError || "Technical reference copied."}</p>}
       {exportFeedback && <p className={"audit-page__feedback" + (exportFeedback.startsWith("The matching") ? " audit-page__feedback--error" : "")} role="status" aria-live="polite">{exportFeedback}</p>}
 
-      <div className="audit-page__list" id="audit-event-list" aria-busy={loading}>
-        {loading ? (
-          <div className="admin-empty"><LoaderCircle size={19} className="admin-spin" /> Loading recorded activity…</div>
-        ) : events.length === 0 ? (
-          <div className="admin-empty">
-            <Clock3 size={20} />
-            <strong>{error ? "Activity unavailable" : "No matching activity"}</strong>
-            <span>{error ? "Check the connection and retry." : "Try another search, date range, category, or source."}</span>
-          </div>
-        ) : events.map((event) => (
-          <article className="audit-event-card" key={event.event_id}>
-            <div className="audit-event-card__top">
-              <span className={"audit-page__category audit-page__category--" + event.category}>{categoryLabels[event.category]}</span>
-              <time dateTime={event.occurred_at}>{formatDate(event.occurred_at)}</time>
-            </div>
-            <div className="audit-event-card__heading">
-              <div>
-                <p>{sourceDisplay(event.source)}</p>
-                <h3>{event.summary}</h3>
-              </div>
-              <button className="audit-page__details" type="button" aria-label={(expanded === event.event_id ? "Hide details for " : "View details for ") + event.summary} aria-expanded={expanded === event.event_id} aria-controls={expanded === event.event_id ? "audit-event-details-" + event.event_id : undefined} onClick={() => setExpanded(expanded === event.event_id ? null : event.event_id)}>
-                {expanded === event.event_id ? "Hide details" : "View details"} <ChevronDown size={14} />
-              </button>
-            </div>
-            <div className="audit-event-card__meta">
-              <span><small>Performed by</small><strong>{actorDisplay(event, profile)}</strong></span>
-              <span><small>Related record</small><strong>{event.target_label || (event.incident_id !== null ? "Incident activity" : "—")}</strong></span>
-              <span><small>Activity</small><strong>{formatDetailLabel(event.event_type)}</strong></span>
-            </div>
-            {expanded === event.event_id && (
+      <div className="audit-page__results" id="audit-event-list" aria-busy={loading}>
+        <div className="admin-table-wrap audit-page__table-wrap" role="region" aria-label="Recorded activity; horizontally scrollable" tabIndex={0}>
+          <table className="admin-table audit-page__table" aria-label="Recorded administrative and operational activity">
+            <thead>
+              <tr>
+                <th scope="col">Event</th>
+                <th scope="col">Category</th>
+                <th scope="col">Performed by</th>
+                <th scope="col">Device</th>
+                <th scope="col">Related record</th>
+                <th scope="col">Recorded</th>
+                <th scope="col">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={7}><div className="admin-empty" role="status"><LoaderCircle size={19} className="admin-spin" /> Loading recorded activity…</div></td></tr>
+              ) : events.length === 0 ? (
+                <tr><td colSpan={7}><div className="admin-empty"><Clock3 size={20} /><strong>{error ? "Activity unavailable" : "No matching activity"}</strong><span>{error ? "Check the connection and retry." : "Try another search, date range, category, or source."}</span></div></td></tr>
+              ) : events.map((event) => (
+                <Fragment key={event.event_id}>
+                  <tr className={expanded === event.event_id ? "audit-page__row audit-page__row--expanded" : "audit-page__row"}>
+                    <td className="audit-page__event-cell">
+                      <strong>{event.summary}</strong>
+                      <small>{sourceDisplay(event.source)} · {formatDetailLabel(event.event_type)}</small>
+                    </td>
+                    <td><span className={"audit-page__category audit-page__category--" + event.category}>{categoryLabels[event.category]}</span></td>
+                    <td>{actorDisplay(event, profile)}</td>
+                    <td className="audit-page__device-cell">{deviceDisplay(event)}</td>
+                    <td>{event.target_label || (event.incident_id !== null ? "Incident #" + event.incident_id : "—")}</td>
+                    <td><time dateTime={event.occurred_at}>{formatDate(event.occurred_at)}</time></td>
+                    <td>
+                      <button className="audit-page__details" type="button" aria-label={(expanded === event.event_id ? "Hide details for " : "View details for ") + event.summary} aria-expanded={expanded === event.event_id} aria-controls={expanded === event.event_id ? "audit-event-details-" + event.event_id : undefined} onClick={() => setExpanded(expanded === event.event_id ? null : event.event_id)}>
+                        {expanded === event.event_id ? "Close" : "View"} <ChevronDown size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                  {expanded === event.event_id && (
+                    <tr className="audit-page__detail-row">
+                      <td colSpan={7}>
               <div className="audit-event-card__details" id={"audit-event-details-" + event.event_id}>
                 <dl>
                   {Object.entries(event.details).filter(([key]) => key !== "edit_number" && key !== "trace_id").map(([key, value]) => (
@@ -551,9 +581,14 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                   </dl>
                 </details>
               </div>
-            )}
-          </article>
-        ))}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <nav className="admin-pagination audit-page__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">
