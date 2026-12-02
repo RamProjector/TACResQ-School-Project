@@ -622,3 +622,119 @@
   .audit-page .audit-page__filters { padding: 13px; }
   .audit-page__toolbar .admin-refresh { flex: 1 1 auto; justify-content: center; }
 }
+
+
+/* Activity filters: explicit two-row layout with consistent control alignment. */
+.audit-page .audit-page__filters {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 18px;
+}
+.audit-page .audit-page__filter-primary {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.7fr) minmax(170px, .8fr) minmax(190px, .9fr);
+  align-items: end;
+  gap: 14px;
+  min-width: 0;
+}
+.audit-page .audit-page__filter-primary > label:not(.audit-page__search) {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+.audit-page .audit-page__filter-primary > label > span,
+.audit-page .audit-page__date-range > label > span,
+.audit-page .audit-page__advanced-grid label > span {
+  color: #687a70;
+  font: 600 10px var(--mono);
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.audit-page .audit-page__filter-secondary {
+  display: grid;
+  grid-template-columns: minmax(340px, 1fr) auto auto;
+  align-items: end;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e8ede5;
+}
+.audit-page .audit-page__date-range {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  max-width: none;
+}
+.audit-page .audit-page__date-range > label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+.audit-page .audit-page__date-presets { gap: 5px; }
+.audit-page .audit-page__technical-filters {
+  position: relative;
+  align-self: end;
+  grid-column: auto;
+  grid-row: auto;
+}
+.audit-page .audit-page__technical-filters > summary {
+  min-height: 42px;
+  padding: 0 13px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.audit-page .audit-page__reset {
+  grid-column: auto;
+  grid-row: auto;
+  min-height: 42px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.audit-page .audit-page__advanced-grid {
+  top: calc(100% + 9px);
+  right: 0;
+  width: min(560px, calc(100vw - 56px));
+  gap: 12px;
+  padding: 16px;
+}
+.audit-page .audit-page__advanced-grid input { min-height: 42px; }
+.audit-page .audit-page__search,
+.audit-page .audit-page__filter-primary select,
+.audit-page .audit-page__date-range input[type="date"] {
+  min-height: 44px;
+}
+@media (max-width: 1050px) {
+  .audit-page .audit-page__filter-primary {
+    grid-template-columns: minmax(220px, 1.4fr) minmax(150px, .8fr);
+  }
+  .audit-page .audit-page__search { grid-column: 1 / -1; }
+  .audit-page .audit-page__filter-secondary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .audit-page .audit-page__date-range { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .audit-page .audit-page__filters { padding: 15px; gap: 13px; }
+  .audit-page .audit-page__filter-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .audit-page .audit-page__search { grid-column: 1 / -1; }
+  .audit-page .audit-page__filter-secondary { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .audit-page .audit-page__date-range { grid-column: 1 / -1; }
+  .audit-page .audit-page__advanced-grid { width: min(520px, calc(100vw - 48px)); }
+}
+@media (max-width: 520px) {
+  .audit-page .audit-page__filters { padding: 13px; }
+  .audit-page .audit-page__filter-primary { grid-template-columns: minmax(0, 1fr); }
+  .audit-page .audit-page__search { grid-column: auto; }
+  .audit-page .audit-page__filter-secondary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .audit-page .audit-page__date-range { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .audit-page .audit-page__date-presets { grid-column: 1 / -1; }
+  .audit-page .audit-page__technical-filters,
+  .audit-page .audit-page__reset { width: 100%; }
+  .audit-page .audit-page__technical-filters > summary,
+  .audit-page .audit-page__reset { justify-content: center; }
+  .audit-page .audit-page__advanced-grid { position: static; width: 100%; grid-template-columns: minmax(0, 1fr); margin-top: 9px; }
+}
