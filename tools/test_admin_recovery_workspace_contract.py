@@ -16,7 +16,7 @@ assert 'id="admin-recovery-title"' in source
 for marker in (
     "Submitted references are attestations, not provider-verified backups or restore results.",
     "Recovery capability is not currently verified.",
-    "No backup schedule, off-site copy, backup freshness record, or completed restore drill",
+    "Backup schedule, off-site copy, freshness, and restore completion are not verified here",
     "PostgreSQL data &amp; schema",
     "Storage object bytes",
     "Auth users &amp; project settings",
@@ -31,7 +31,7 @@ for marker in (
     "Not verified",
     "Not tested",
     "Safe recovery sequence",
-    "provisional RPO/RTO planning targets",
+    "RPO/RTO values in the research plan are provisional",
 ):
     assert marker in source, f"Missing recovery scope or evidence disclosure: {marker}"
 
