@@ -19,7 +19,7 @@ assert '<nav className="admin-navigation" aria-label="Admin sections">' in SOURC
 assert 'const ADMIN_SIDEBAR_COLLAPSED_KEY = "tacresq.admin.sidebar-collapsed.v1";' in SOURCE
 assert "readAdminSidebarCollapsed()" in SOURCE
 assert "window.localStorage.setItem(ADMIN_SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed))" in SOURCE
-assert 'className={"admin-sidebar" + (mobileSidebarOpen ? " admin-sidebar--mobile-open" : "")}' in SOURCE
+assert 'className={"admin-sidebar" + (mobileSidebarOpen ? " admin-sidebar--mobile-open" : "") + (desktopDrawerOpen ? " admin-sidebar--desktop-open" : "")}' in SOURCE
 assert 'aria-controls="admin-primary-sidebar"' in SOURCE
 assert "document.addEventListener(\"keydown\", closeOnEscape)" in SOURCE
 assert "window.addEventListener(\"resize\", closeWhenDesktop)" in SOURCE
