@@ -155,36 +155,6 @@ function csvCell(value: string): string {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], profile: TacruProfile): string {
-  const rows = [
-    ["Event reference", "Recorded at (UTC)", "Source", "Category", "Event type", "Actor", "Target", "Incident reference", "Summary"],
-    ...events.map((event) => [
-      event.event_id,
-      event.occurred_at,
-      sourceDisplay(event.source),
-      categoryLabels[event.category],
-      formatDetailLabel(event.event_type),
-      actorDisplay(event, profile),
-      event.target_label ?? "",
-      event.incident_id === null ? "" : String(event.incident_id),
-      event.summary,
-    ]),
-  ];
-  const csv = "\uFEFF" + rows.map((row) => row.map((value) => csvCell(String(value))).join(",")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "tacresq-activity-log-" + new Date().toISOString().slice(0, 10) + ".csv";
-  link.hidden = true;
-  document.body.appendChild(link);
-  link.click();
-  const filename = link.download;
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return filename;
-}
-
 export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const [events, setEvents] = useState<AdminInvestigationEvent[]>([]);
   // Clipboard promises can resolve after a filter/page change has cleared the
