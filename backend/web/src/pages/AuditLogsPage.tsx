@@ -427,12 +427,8 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
   const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, total);
   return (
-    <section className="audit-page" aria-labelledby="audit-page-title" aria-busy={loading}>
-      <div className="audit-page__intro">
-        <div>
-          <p className="admin-eyebrow">ADMINISTRATION / RECORDS</p>
-          <h2 id="audit-page-title">Activity log</h2>
-        </div>
+    <section className="audit-page" aria-label="Activity log" aria-busy={loading}>
+      <div className="audit-page__toolbar" aria-label="Activity log actions">
         <button className="admin-refresh" type="button" onClick={() => {
           setLoading(true);
           setRefreshVersion((current) => current + 1);
