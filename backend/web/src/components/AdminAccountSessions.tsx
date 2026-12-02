@@ -95,8 +95,8 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
     <section className="admin-account-sessions" aria-labelledby={"admin-account-sessions-title-" + profileId}>
       <div className="admin-account-sessions__heading">
         <div>
-          <h4 id={"admin-account-sessions-title-" + profileId}>Authentication sessions</h4>
-          <p>Read-only Supabase Auth session records for {accountName}. This is separate from Laravel Sanctum sessions.</p>
+          <h4 id={"admin-account-sessions-title-" + profileId}>User sessions</h4>
+          <p>Session records for {accountName}.</p>
         </div>
         <div className="admin-account-sessions__heading-actions">
           {expanded && (
@@ -137,7 +137,6 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
               <p className="admin-account-sessions__source">
                 <ShieldCheck size={14} /> Source: Supabase Auth · Status: {page.source_status} · Retrieved {formatManilaDateTime(page.observed_at)} (Asia/Manila)
               </p>
-              <p className="admin-account-sessions__semantics">{page.status_semantics}</p>
               {page.items.length === 0 ? (
                 <p className="admin-account-sessions__message">No session records were returned for this account by the selected source.</p>
               ) : (
@@ -151,10 +150,10 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                             className="admin-account-details"
                             type="button"
                             onClick={() => onFindSessionActivity(session.session_id)}
-                            aria-label="Find activity for this session"
-                            title="Search linked activity"
+                            aria-label="Open logs for this session"
+                            title="Open system logs"
                           >
-                            <Search size={13} /> Find activity
+                            <Search size={13} /> Open logs
                           </button>
                           <span>Record present</span>
                         </div>
@@ -162,10 +161,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                           <div><dt>Created</dt><dd>{formatManilaDateTime(session.created_at)}</dd></div>
                           <div><dt>Last refreshed</dt><dd>{formatManilaDateTime(session.last_refreshed_at)}</dd></div>
                           <div><dt>Last updated</dt><dd>{formatManilaDateTime(session.updated_at)}</dd></div>
-                          <div><dt>Assurance level</dt><dd>{session.aal ?? "Not recorded"}</dd></div>
-                          <div><dt>Not-after limit</dt><dd>{formatManilaDateTime(session.not_after)}</dd></div>
-                          <div><dt>Validity</dt><dd>Not evaluated</dd></div>
-                        </dl>
+                                                  </dl>
                       </div>
                     </li>
                   ))}
