@@ -5,8 +5,7 @@ import {
   BarChart3,
   Download,
   History,
-  HardDrive,
-  Images,
+  Workflow,
   LayoutDashboard,
   ShieldAlert,
   ArrowDownUp,
@@ -39,7 +38,6 @@ import {
   getMyAdminNotifications,
   markMyAdminNotificationRead,
   getAdminAccountLifecycleEvents,
-  getAdminDependencyHealth,
   getAdminInvestigationEventsPage,
   getAdminUsersPage,
   getMyProfile,
@@ -50,7 +48,6 @@ import type {
   AdminAnalyticsSummary,
   AdminInboxNotification,
   AdminAccountLifecycleEvent,
-  AdminDependencyHealth,
   AdminInvestigationEvent,
   AdminManagedRole,
   AdminUser,
@@ -67,7 +64,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "flowchart";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -112,12 +109,9 @@ function readAdminPreferences(): AdminPreferences {
 
 const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "users", label: "User management", icon: Users },
-  { id: "security", label: "Security", icon: ShieldAlert },
-  { id: "analytics", label: "Analytics & reports", icon: BarChart3 },
-  { id: "audit", label: "Activity log", icon: History },
-  { id: "recovery", label: "Data & continuity", icon: HardDrive },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "users", label: "Users & roles", icon: Users },
+  { id: "audit", label: "System logs", icon: History },
+  { id: "flowchart", label: "IDS/IPS flowchart", icon: Workflow },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
@@ -129,10 +123,8 @@ function resolveSettingsPage(search: string): AdminSettingsPage {
 function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
-  if (route === "settings" && params.get("adminSettings") === "security") return "security";
   if (route === "audit-logs") return "audit";
-  if (route === "attachments") return "recovery";
-  return ["overview", "users", "security", "analytics", "recovery", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "audit", "flowchart"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -239,9 +231,6 @@ function exportAnalyticsCsv(summary: AdminAnalyticsSummary) {
 
 export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) {
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [dependencyHealth, setDependencyHealth] = useState<AdminDependencyHealth | null>(null);
-  const [dependencyHealthError, setDependencyHealthError] = useState<string | null>(null);
-  const [dependencyHealthLoading, setDependencyHealthLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -700,7 +689,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const modalRoot = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const requestVersion = useRef(0);
-  const dependencyHealthRequestVersion = useRef(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   // Provide a predictable shortcut to the account search without intercepting
@@ -917,22 +905,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }
 
-  async function retryDependencyHealth() {
-    const requestId = ++dependencyHealthRequestVersion.current;
-    setDependencyHealthLoading(true);
-    setDependencyHealthError(null);
-    try {
-      const nextHealth = await getAdminDependencyHealth();
-      if (requestId !== dependencyHealthRequestVersion.current) return;
-      setDependencyHealth(nextHealth);
-    } catch {
-      if (requestId !== dependencyHealthRequestVersion.current) return;
-      setDependencyHealth(null);
-      setDependencyHealthError("Dependency diagnostics are unavailable. User management and audit data remain independently available.");
-    } finally {
-      if (requestId === dependencyHealthRequestVersion.current) setDependencyHealthLoading(false);
-    }
-  }
 
   const refresh = useCallback(async () => {
     const requestId = ++requestVersion.current;
@@ -949,65 +921,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setUsers([]);
     setTotalUsers(0);
     setExpandedAccountId(null);
-    // A section change invalidates an in-flight Overview probe. Clear its
-    // loading state here because the superseded request will no longer finish
-    // with the current request ID and therefore cannot clear it itself.
-    if (activeSection !== "overview") {
-      dependencyHealthRequestVersion.current += 1;
-      setDependencyHealthLoading(false);
-    }
     if (activeSection !== "overview" && activeSection !== "users") {
       setLoading(false);
       setRefreshing(false);
       return;
-    }
-    // Run dependency probes independently from the account-directory RPC.
-    // A user-list failure must not suppress system-health diagnostics.
-    if (activeSection === "users") {
-      const historyRequestId = ++lifecycleHistoryRequest.current;
-      setLifecycleEvents([]);
-      setLifecycleHistoryTotal(0);
-      lifecycleHistoryOffset.current = 0;
-      setLifecycleHistoryHasMore(false);
-      setLifecycleHistoryError(null);
-      setLifecycleHistoryLoading(true);
-      void getAdminAccountLifecycleEvents(10, 0)
-        .then((history) => {
-          if (requestId !== requestVersion.current || historyRequestId !== lifecycleHistoryRequest.current) return;
-          setLifecycleEvents(history.events);
-          lifecycleHistoryOffset.current = history.events.length;
-          setLifecycleHistoryTotal(history.total_count);
-          setLifecycleHistoryHasMore(history.events.length > 0 && history.events.length < history.total_count);
-          if (history.events.length === 0 && history.total_count > 0) {
-            setLifecycleHistoryError("No history rows were returned although the source reported a non-zero total. Refresh the user directory before continuing.");
-          }
-        })
-        .catch((cause: unknown) => {
-          if (requestId === requestVersion.current && historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryError("Account lifecycle history is unavailable. Check Admin access and connection, then retry.");
-        })
-        .finally(() => {
-          if (historyRequestId === lifecycleHistoryRequest.current) setLifecycleHistoryLoading(false);
-        });
-    }
-    if (activeSection === "overview") {
-      const dependencyRequestId = ++dependencyHealthRequestVersion.current;
-      setDependencyHealth(null);
-      setDependencyHealthError(null);
-      setDependencyHealthLoading(true);
-      void getAdminDependencyHealth()
-        .then((nextHealth) => {
-          if (dependencyRequestId !== dependencyHealthRequestVersion.current) return;
-          setDependencyHealth(nextHealth);
-          setDependencyHealthError(null);
-        })
-        .catch(() => {
-          if (dependencyRequestId !== dependencyHealthRequestVersion.current) return;
-          setDependencyHealth(null);
-          setDependencyHealthError("Dependency diagnostics are unavailable. User management and audit data remain independently available.");
-        })
-        .finally(() => {
-          if (dependencyRequestId === dependencyHealthRequestVersion.current) setDependencyHealthLoading(false);
-        });
     }
     try {
       const userPage = await getAdminUsersPage(pageSize, page * pageSize, debouncedQuery, roleFilter);
@@ -1211,14 +1128,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }
 
-  const dependencyProbes = dependencyHealth
-    ? [
-        ["Laravel backend", dependencyHealth.laravel_backend],
-        ["Supabase Auth", dependencyHealth.supabase_auth],
-        ["Supabase database", dependencyHealth.supabase_database],
-      ] as const
-    : [];
-  const reachableDependencyCount = dependencyProbes.filter(([, probe]) => probe.status === "healthy").length;
   const ActiveSectionIcon = adminSections.find((section) => section.id === activeSection)?.icon ?? LayoutDashboard;
 
   return (
@@ -1345,10 +1254,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Active filters</small></article>
               <article><span>RECORDED EVENTS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Integrated sources · Manila time</small></article>
             </section>
-            <details className="admin-overview-disclosure">
-              <summary>Count details</summary>
-              <p>Matching accounts follows the active directory search and role filters. Today's activity is the exact count returned by the protected investigation feed since Manila midnight, not the five preview rows. It includes only sources currently integrated into that feed and is not a complete record of every action or denied attempt.</p>
-            </details>
           </div>
           <div className="admin-overview-grid" aria-label="Overview workspace">
           <section className="admin-panel admin-overview-activity" aria-labelledby="admin-overview-activity-title" aria-busy={todayActivityLoading} hidden={activeSection !== "overview"}>
@@ -1376,61 +1281,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 ))}
               </ol>
             )}
-            <details className="admin-overview-disclosure admin-overview-activity__coverage">
-              <summary>Activity coverage</summary>
-              <p>This preview includes only recorded events available through the protected investigation feed. It does not represent complete authentication, API failure, device-security, or notification-delivery monitoring.</p>
-            </details>
           </section>
 
-          <section className="admin-panel admin-health-panel" aria-labelledby="admin-health-title" aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading} hidden={activeSection !== "overview"}>
-            <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">SERVICE REACHABILITY</p><h2 id="admin-health-title"><ShieldCheck size={19} /> Dependency reachability</h2></div></div>
-              <div className="admin-health-actions">
-                <span className="admin-data-freshness" data-state={dependencyHealthError ? "error" : dependencyHealthLoading ? "loading" : dependencyHealth ? "success" : "empty"} role="status" aria-live="polite">{dependencyHealthError ? "Unavailable" : dependencyHealthLoading ? "Checking…" : dependencyHealth ? "Checked " + formatManilaDateTime(dependencyHealth.checked_at) + " · Asia/Manila" : "Not yet checked"}</span>
-                <button type="button" className="admin-refresh" onClick={() => void retryDependencyHealth()} disabled={dependencyHealthLoading} aria-label="Refresh dependency diagnostics">
-                  <RefreshCw size={14} className={dependencyHealthLoading ? "admin-spin" : undefined} aria-hidden="true" /> {dependencyHealthLoading ? "Checking…" : "Refresh"}
-                </button>
-              </div>
-            </div>
-            {dependencyHealthError ? (
-              <div className="admin-health-unavailable" role="status">{dependencyHealthError}</div>
-            ) : !dependencyHealth ? (
-              <div className="admin-health-unavailable" role="status">{dependencyHealthLoading ? "Checking the three configured dependencies…" : "Waiting for the first diagnostic check…"}</div>
-            ) : (
-              <>
-                <div className="admin-health-summary" role="status" aria-live="polite">
-                  <strong>
-                    {reachableDependencyCount === dependencyProbes.length
-                      ? "All three dependencies responded within the probe threshold"
-                      : reachableDependencyCount + " of " + dependencyProbes.length + " dependencies responded within the probe threshold"}
-                  </strong>
-                </div>
-                <div className="admin-health-grid">
-                {dependencyProbes.map(([label, result]) => (
-                  <article className="admin-health-item" key={label}>
-                    <div><strong>{label}</strong><span className={"admin-health-status admin-health-status--" + result.status}>{result.status === "healthy" ? "reachable" : result.status === "slow" ? "timed out" : "unavailable"}</span></div>
-                    <small>{result.duration_ms === null ? "Response time unavailable" : result.duration_ms + " ms response time"}</small>
-                  </article>
-                ))}
-                </div>
-              </>
-            )}
-            <details id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations">
-              <summary>Probe coverage and limitations</summary>
-              <p>Reachability only — not service readiness or emergency-operational status. Laravel /up confirms application liveness; Supabase Auth checks its health endpoint; the database probe executes a fixed, data-free RPC using the current Admin session. These checks do not verify incident creation, responder assignment, location accuracy, routing, push delivery, or end-to-end sign-in. “Timed out” means the probe exceeded five seconds; startup delay or network latency may contribute and does not by itself prove an outage. Refresh to retry.</p>
-            </details>
-            <section className="admin-health-coverage" aria-labelledby="admin-health-coverage-title">
-              <div className="admin-health-coverage__heading"><div><p className="admin-eyebrow">MONITORING BOUNDARIES</p><h3 id="admin-health-coverage-title">Not covered by these probes</h3></div><span>Not monitored here</span></div>
-              <ul>
-                <li><strong>Push notification delivery</strong><span>No FCM send/receipt probe is run. Provider acceptance, device delivery, and user receipt are different outcomes.</span></li>
-                <li><strong>Maps and route calculation</strong><span>No mapping-provider or routing request is tested; location accuracy and route feasibility remain unverified.</span></li>
-                <li><strong>Incident attachments and Storage</strong><span>No object upload, download, integrity, access-policy, or retention check is performed.</span></li>
-                <li><strong>End-to-end emergency workflow</strong><span>No synthetic SOS, dispatch, responder assignment, status transition, or notification is created by this dashboard.</span></li>
-                <li><strong>Persistent monitoring and alerting</strong><span>These are on-demand browser checks only. There is no scheduled probe history, outage alert, or independent monitoring record shown here.</span></li>
-              </ul>
-              <p>“Not monitored here” means this page has no verified probe for that capability. It does not mean the provider or workflow is down, healthy, or configured.</p>
-            </section>
-          </section>
+
           </div>
 
           <section className="admin-panel" id="admin-user-management" aria-labelledby="admin-user-management-title" hidden={activeSection !== "users"}>
@@ -1617,6 +1470,25 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
+          {activeSection === "flowchart" && (
+            <section className="admin-panel admin-ips-flowchart" aria-labelledby="admin-ips-flowchart-title">
+              <div className="admin-panel__heading">
+                <div>
+                  <p className="admin-eyebrow">INTRUSION DETECTION / PREVENTION</p>
+                  <h2 id="admin-ips-flowchart-title">IDS/IPS process</h2>
+                </div>
+              </div>
+              <ol className="admin-ips-flowchart__steps">
+                <li><strong>Identify the user</strong><span>Resolve the application account and assigned role or roles.</span></li>
+                <li><strong>Record the session</strong><span>Associate the user's activity with the authenticated session.</span></li>
+                <li><strong>Check role and permission</strong><span>Compare the requested operation with the permissions assigned to the user's role.</span></li>
+                <li className="admin-ips-flowchart__decision"><strong>Is the assignment valid?</strong><span>Continue only when the role and permission apply to the user.</span></li>
+                <li><strong>Allow or prevent the operation</strong><span>Permit an authorized operation; prevent an operation associated with an invalid role or permission assignment.</span></li>
+                <li><strong>Write the user's system log</strong><span>Record ADD, EDIT, or DELETE with session_id, log_id, actions, description, ip_address, timestamp, and device_used.</span></li>
+                <li className="admin-ips-flowchart__alert"><strong>Warn and notify the administrator</strong><span>Record and report a role or permission discrepancy.</span></li>
+              </ol>
+            </section>
+          )}
           {activeSection === "analytics" && (
             <section className="admin-panel admin-analytics-panel" aria-labelledby="admin-analytics-title" aria-busy={analyticsLoading}>
               <div className="admin-panel__heading">
