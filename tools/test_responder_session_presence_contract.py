@@ -11,6 +11,7 @@ migration = (ROOT / "supabase/migrations/20261202194507_responder_session_presen
 hardening = (ROOT / "supabase/migrations/20261202194516_harden_responder_presence_helper_access.sql").read_text()
 expiry = (ROOT / "supabase/migrations/20261202195750_use_statement_time_for_responder_presence_expiry.sql").read_text()
 assignment_acl = (ROOT / "supabase/migrations/20261202200246_revoke_client_execute_on_internal_team_assignment.sql").read_text()
+suspension_race = (ROOT / "supabase/migrations/20261202203012_preserve_suspension_race_error_for_presence_assignment.sql").read_text()
 api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
 supabase_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
@@ -85,6 +86,10 @@ checks = {
     "dispatcher model parses online and last-seen metadata": (
         '@SerializedName("is_online") val isOnline: Boolean? = null' in models
         and '@SerializedName("last_seen_at") val lastSeenAt: String? = null' in models
+    ),
+    "suspension-first assignment preserves SQLSTATE 55006 after the responder row lock": (
+        "p.account_status IS DISTINCT FROM 'active'" in suspension_race
+        and "USING ERRCODE='55006'" in suspension_race
     ),
     "internal assignment implementation stays non-client-executable": (
         "REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[])" in assignment_acl
