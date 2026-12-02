@@ -23,6 +23,7 @@ def test_nested_summary_and_content_cards_are_flattened_without_hiding_data():
         ".admin-workspace .admin-recovery-card,",
         ".admin-workspace .admin-attachment-card,",
         ".admin-workspace .admin-health-item",
+        ".admin-workspace .admin-help-card",
     ):
         assert selector in CSS
     assert "background: transparent;" in CSS
