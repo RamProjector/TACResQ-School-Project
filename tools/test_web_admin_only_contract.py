@@ -183,11 +183,16 @@ assert 'aria-describedby="admin-backup-enrollment-guidance"' in admin_security
 assert 'id="admin-backup-enrollment-guidance"' in admin_security
 assert '.admin-security-status__enrollment { display:none !important; }' in admin_css
 
-# Security overview copy must not imply unverified production enforcement, and long panels must paginate.
-assert '<section className="admin-panel admin-roadmap-panel">' in admin_console
-assert 'Security overview</h2>' in admin_console
-assert 'Branch policy · deployment unverified' in admin_console
-assert 'This describes the repository implementation only; deployment and live-project enforcement have not been independently verified.' in admin_console
+# Security is a focused workspace: live controls stay visible and long
+# implementation/deployment caveats remain in the collapsed coverage disclosure.
+assert 'className="admin-security-intro"' in admin_console
+assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Security</h2>' in admin_console
+assert '<AdminSecurityStatus />' in admin_console and '<AdminPasskeys />' in admin_console
+assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
+assert 'Security coverage &amp; deployment notes' in admin_security
+assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
+assert 'Recent authentication and device-security events' not in admin_console
+assert 'Admin access review' not in admin_console
 assert 'TOTP enforced</span>' not in admin_console
 assert 'aria-label={profile.name} title={profile.name}' in admin_console
 assert '.admin-security-status { break-inside:auto !important; }' in admin_css
