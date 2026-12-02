@@ -2881,3 +2881,41 @@
     animation: none !important;
   }
 }
+
+
+/* A collapsed desktop sidebar is removed from the grid, not left as a reserved rail.
+   The drawer is fixed over the workspace and its scrollbar stays visually hidden
+   without disabling keyboard, wheel, or touch scrolling. */
+@media (min-width: 901px) {
+  .admin-shell.admin-shell--sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(304px, calc(100vw - 52px));
+    min-width: 0;
+    max-width: min(304px, calc(100vw - 52px));
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-main {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .admin-shell.admin-shell--sidebar-collapsed > .admin-sidebar.admin-sidebar--desktop-open {
+    width: min(304px, calc(100vw - 52px));
+  }
+}
