@@ -1,0 +1,44 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
+CSS = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text(encoding="utf-8")
+
+
+def test_every_admin_page_uses_one_activity_log_aligned_workspace_frame():
+    assert "--admin-page-gutter: clamp(16px, 2vw, 30px);" in CSS
+    assert "--admin-page-gap: 18px;" in CSS
+    assert ".admin-workspace {" in CSS
+    assert "flex-direction: column;" in CSS
+    assert "padding: clamp(20px, 2.4vw, 34px) var(--admin-page-gutter) 32px;" in CSS
+    assert ".admin-workspace > .audit-page {" in CSS
+    assert "padding-inline: 0;" in CSS
+    assert ".admin-workspace > [hidden] { display: none !important; }" in CSS
+
+
+def test_nested_summary_and_content_cards_are_flattened_without_hiding_data():
+    for selector in (
+        ".admin-workspace .admin-settings-card,",
+        ".admin-workspace .admin-analytics-card,",
+        ".admin-workspace .admin-recovery-card,",
+        ".admin-workspace .admin-attachment-card,",
+        ".admin-workspace .admin-health-item",
+    ):
+        assert selector in CSS
+    assert "background: transparent;" in CSS
+    assert "box-shadow: none;" in CSS
+    assert ".admin-workspace .admin-table tbody td { padding-block: 13px; }" in CSS
+
+
+def test_redundant_overview_shortcuts_and_duplicate_page_titles_are_removed():
+    assert 'className="admin-overview-shortcuts"' not in SOURCE
+    assert '<h2 id="admin-user-management-title"><Users size={19} /> Account directory</h2>' in SOURCE
+    assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>' in SOURCE
+    assert 'aria-label="Admin sections"' in SOURCE
+
+
+def test_responsive_gutters_and_keyboard_focus_are_preserved():
+    for breakpoint in ("@media (max-width: 760px)", "@media (max-width: 520px)", "@media (prefers-reduced-motion: reduce)"):
+        assert breakpoint in CSS
+    assert ".admin-workspace :where(button, input, select, textarea, summary):focus-visible" in CSS
+    assert "box-shadow: inset 0 0 0 2px #789b80;" in CSS
