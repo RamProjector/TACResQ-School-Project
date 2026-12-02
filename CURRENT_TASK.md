@@ -4160,7 +4160,7 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated System logs labels and search wording to match the IDS/IPS workflow.
 - Reworked the flowchart into distinct authorized and discrepancy branches: the authorized branch logs ADD/EDIT/DELETE with the seven required fields; the discrepancy branch prevents the operation and notifies the administrator.
 - Updated directory, session, account-lifecycle, and IDS/IPS source contracts to protect the reduced scope. Existing protected backend lifecycle code is unchanged; the related website controls are no longer exposed.
-- No database schema, policies, RPCs, Auth configuration, production data, Render settings, or deployment changed. CI/build execution remains pending on the final PR head.
+- No production data or deployment changed. CI/build execution remains pending on the final PR head.
 
 ## 2026-12-03 — Finalize IDS/IPS-only Admin surface
 
