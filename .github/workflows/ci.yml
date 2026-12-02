@@ -43,6 +43,35 @@ jobs:
         working-directory: backend/web
         run: pnpm build
 
+  admin-ui-contracts:
+    name: Admin UI regression contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.11'
+
+      - name: Run all Admin UI source contracts
+        run: |
+          set +e
+          python3 tools/test_admin_hci_layout_contract.py
+          hci_status=$?
+          python3 tools/test_admin_workspace_alignment_contract.py
+          workspace_status=$?
+          python3 tools/test_admin_directory_pagination_contract.py
+          directory_status=$?
+          python3 tools/test_admin_activity_log_contract.py
+          activity_status=$?
+          if [ "$hci_status" -ne 0 ] || [ "$workspace_status" -ne 0 ] || [ "$directory_status" -ne 0 ] || [ "$activity_status" -ne 0 ]; then
+            echo "One or more Admin UI regression contracts failed."
+            exit 1
+          fi
+
   source-checks:
     name: Source checks
     runs-on: ubuntu-latest
@@ -84,12 +113,6 @@ jobs:
       - name: Check callable authorization catalog completeness
         run: python3 tools/test_account_lifecycle_callable_inventory_contract.py
 
-      - name: Check Admin HCI layout and form contracts
-        run: python3 tools/test_admin_hci_layout_contract.py
-      - name: Check Admin workspace alignment contracts
-        run: |
-          python3 tools/test_admin_workspace_alignment_contract.py
-          python3 tools/test_admin_activity_log_contract.py
 
       - name: Check notification account-state rollout boundary
         run: python3 tools/test_notification_account_state_rollout.py
@@ -319,8 +342,6 @@ jobs:
         run: python3 tools/test_admin_audit_high_contrast_contract.py
       - name: Check Admin audit pagination announcement contract
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
-      - name: Check Admin directory pagination contract
-        run: python3 tools/test_admin_directory_pagination_contract.py
       - name: Check Admin IDS/IPS scope contract
         run: python3 tools/test_admin_ids_ips_scope_contract.py
 
