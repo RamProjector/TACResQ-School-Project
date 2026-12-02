@@ -435,3 +435,8 @@ This catalog check does not prove physical-device heartbeat delivery or Android 
 The clean-replay private callable inventory now includes `private.tacresq_is_incident_assignee_read(bigint)`, introduced by `20261202083437_requester_read_only_incident_authorization.sql`. It is a stable, pinned SECURITY DEFINER predicate that checks the caller's active profile and assignment membership for read-only RLS evaluation. It is separate from the VOLATILE, row-locking mutation helper `private.tacresq_is_incident_assignee(bigint)`.
 
 The same exact register includes `private.tacresq_incident_requester_contact_read(bigint)`, introduced for the bounded requester-contact projection. The authenticated-callable private SECURITY DEFINER inventory is therefore 16 signatures. The internal team-assignment implementation `private.tacresq_assign_incident_team(bigint,bigint[])` remains excluded from that callable set and must have no client EXECUTE grant; only its guarded wrapper is client-callable.
+
+
+### Connected-project catalog verification — 2026-12-02
+
+The earlier 38-function figure above is retained as the 2026-11-26 pre-forward-migration baseline. The connected project has since received the reviewed forward migrations. The updated read-only callable inventory now passes against the connected catalog at **46 authenticated-callable public `api_*` functions (35 SECURITY DEFINER and 11 SECURITY INVOKER)** and **16 authenticated-callable private SECURITY DEFINER helpers**. This is a catalog/grant assertion, not a substitute for same-valid-JWT behavioral tests or Android physical-device validation.
