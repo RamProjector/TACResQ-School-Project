@@ -284,6 +284,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }, [refreshNotifications]);
 
+  const handleNotificationOpenChange = useCallback((nextOpen: boolean) => {
+    setNotificationsOpen(nextOpen);
+    if (nextOpen) void refreshNotifications();
+  }, [refreshNotifications]);
+
   useEffect(() => {
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 60000);
@@ -1294,10 +1299,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               loading={notificationsLoading}
               error={notificationsError}
               actionId={notificationActionId}
-              onOpenChange={(nextOpen) => {
-                setNotificationsOpen(nextOpen);
-                if (nextOpen) void refreshNotifications();
-              }}
+              onOpenChange={handleNotificationOpenChange}
               onRefresh={() => void refreshNotifications()}
               onMarkRead={(id) => void markNotificationRead(id)}
             />
