@@ -198,6 +198,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       }
       const previousPage = securityEventsCursorRef.current;
       let orderingBoundary: AdminDeviceSecurityEvent | undefined;
+      let backwardBoundary: AdminDeviceSecurityEvent | undefined;
       if (securityEventsOffset > 0) {
         if (!previousPage || previousPage.total_count !== page.total_count) {
           throw new Error("The security event count changed while paging.");
@@ -207,14 +208,19 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           // remain newer than the first event in this next page.
           orderingBoundary = previousPage.last ?? undefined;
         } else if (securityEventsOffset === previousPage.offset - 25) {
-          // Moving backward: the newly loaded page's final event must remain
-          // newer than the first event from the previously loaded older page.
-          orderingBoundary = previousPage.first ?? undefined;
+          // Moving backward: this newly loaded page is newer than the page
+          // we came from. Validate its internal order first, then validate
+          // that its final (oldest) event is still newer than that older
+          // page's first (newest) event.
+          backwardBoundary = previousPage.first ?? undefined;
         } else {
           throw new Error("The security event page skipped an expected offset.");
         }
       }
       assertNewestFirst(page.events, orderingBoundary);
+      if (backwardBoundary && page.events.length > 0) {
+        assertNewestFirst([backwardBoundary], page.events[page.events.length - 1]);
+      }
       securityEventsCursorRef.current = {
         offset: securityEventsOffset,
         first: page.events[0] ?? null,
