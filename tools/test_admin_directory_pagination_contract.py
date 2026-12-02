@@ -7,15 +7,15 @@ CSS = ROOT / "backend/web/src/pages/AdminConsole.css"
 
 def test_directory_page_size_is_user_configurable():
     source = SOURCE.read_text(encoding="utf-8")
-    assert "useState<10 | 25 | 50 | 100>(25)" in source
+    assert "useState<AdminPageSize>(() => readAdminPreferences().directoryPageSize)" in source
     assert source.index("const directoryFilterPending =") < source.index("const filteredUsers =")
     assert 'id="admin-directory-page-size"' in source
     assert 'aria-label="Accounts per page"' in source
     assert "setPage(0); setPageSize(Number(event.target.value)" in source
     assert "getAdminUsersPage(pageSize, page * pageSize" in source
     assert "}, [activeSection, page, pageSize, debouncedQuery, roleFilter]);" in source
-    assert "up to {pageSize} profiles" in source
-    assert "Current directory page:" in source
+    assert '<label className="admin-page-size"><span>Rows</span><select id="admin-directory-page-size" value={pageSize}' in source
+    assert "Page {totalUsers === 0 ? 0 : page + 1} of {Math.max(1, Math.ceil(totalUsers / pageSize))}" in source
     assert "up to 25 profiles" not in source
 
 
@@ -27,7 +27,7 @@ def test_directory_page_size_control_has_visible_keyboard_focus():
 
 def test_overview_uses_primary_sidebar_navigation_without_duplicate_shortcuts():
     source = SOURCE.read_text(encoding="utf-8")
-    assert "function navigateToSection(section: AdminSection)" in source
+    assert "function navigateToSection(section: AdminSection, auditQuery?: string)" in source
     assert 'className="admin-overview-shortcuts"' not in source
     assert 'className="admin-navigation"' in source
     assert 'aria-label="Admin sections"' in source
