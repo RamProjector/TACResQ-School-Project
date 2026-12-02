@@ -110,6 +110,7 @@ EXPECTED = {
     "20261202194507_responder_session_presence_and_assignment_guard.sql",
     "20261202194516_harden_responder_presence_helper_access.sql",
     "20261202195750_use_statement_time_for_responder_presence_expiry.sql",
+    "20261202200246_revoke_client_execute_on_internal_team_assignment.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -457,6 +458,12 @@ for required in (
 
 presence_expiry = (MIGRATIONS / "20261202195750_use_statement_time_for_responder_presence_expiry.sql").read_text()
 assert "statement_timestamp() - interval '90 seconds'" in presence_expiry
+
+internal_assignment_acl = (MIGRATIONS / "20261202200246_revoke_client_execute_on_internal_team_assignment.sql").read_text()
+assert "REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[])" in internal_assignment_acl
+assert "FROM PUBLIC, anon, authenticated" in internal_assignment_acl
+assert "GRANT EXECUTE" not in internal_assignment_acl.upper()
+
 
 search_path_fix = (MIGRATIONS / "20261023082939_pin_dispatch_team_search_path.sql").read_text()
 assert "SET search_path = pg_catalog" in search_path_fix
