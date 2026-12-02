@@ -919,6 +919,13 @@ private fun UnitCard(unit: User) {
                     },
                     if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { timestamp ->
+                    Text(
+                        if (unit.isOnline == true) "Updated ${formatTime(timestamp)}" else "Last seen ${formatTime(timestamp)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
