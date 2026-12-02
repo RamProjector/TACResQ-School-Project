@@ -42,3 +42,14 @@ def test_responsive_gutters_and_keyboard_focus_are_preserved():
         assert breakpoint in CSS
     assert ".admin-workspace :where(button, input, select, textarea, summary):focus-visible" in CSS
     assert "box-shadow: inset 0 0 0 2px #789b80;" in CSS
+
+def test_nested_workspace_sections_share_spacing_and_reflow_without_overflow():
+    assert ".admin-workspace > .admin-overview-grid {" in CSS
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in CSS
+    assert ".admin-workspace > .admin-overview-grid > .admin-panel {" in CSS
+    assert ".admin-workspace .admin-settings-subsection {" in CSS
+    assert ".admin-workspace .admin-settings-status > strong {" in CSS
+    assert "overflow-wrap: anywhere;" in CSS
+    assert "@media (max-width: 900px)" in CSS
+    assert ".admin-workspace > .admin-overview-grid {" in CSS
+    assert "grid-template-columns: minmax(0, 1fr);" in CSS
