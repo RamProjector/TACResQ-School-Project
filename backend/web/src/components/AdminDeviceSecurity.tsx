@@ -465,7 +465,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           <div>
             <p className="admin-eyebrow">GLOBAL EVENT STREAM</p>
             <h3 id="admin-device-security-events-title">Security events</h3>
-            <p>Recorded device-security events. Severity reflects the event classification, not a confirmed compromise.</p>
+            <p>This is a source-specific device-security event feed, not a unified alert engine. Severity reflects the recorded event classification, not a confirmed compromise.</p>
           </div>
           <div className="admin-device-security__events-actions">
             <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
@@ -491,10 +491,10 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
                   {event.reason && <p>{event.reason}</p>}
                   <small>{event.device_id ? "Device · " + event.device_id.slice(-8) : "No device reference"} · {event.source} · Auth sessions terminated: {event.auth_sessions_terminated ? "Yes" : "No"}</small>
                   <div className="admin-device-security__correlations">
-                    {event.trace_id && <span><small>Request trace · <code>{event.trace_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Find traced activity</button></span>}
-                    {event.device_id && <span><small>Device reference · <code>{event.device_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.device_id!)}>Find device activity</button></span>}
-                    {event.auth_session_id && <span><small>Auth session · <code>{event.auth_session_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.auth_session_id!)}>Find session activity</button></span>}
-                    {!event.trace_id && !event.device_id && !event.auth_session_id && <small>No trace, device, or Auth-session correlation reference was recorded.</small>}
+                    {event.trace_id && <span><small>Recorded trace reference · <code>{event.trace_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.trace_id!)}>Search trace reference</button></span>}
+                    {event.device_id && <span><small>Device reference · <code>{event.device_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.device_id!)}>Search device reference</button></span>}
+                    {event.auth_session_id && <span><small>Auth session · <code>{event.auth_session_id}</code></small><button type="button" className="admin-device-security__related" onClick={() => onFindRelated(event.auth_session_id!)}>Search Auth session</button></span>}
+                    {!event.trace_id && !event.device_id && !event.auth_session_id && <small>No trace, device, or Auth-session reference was recorded on this event. It cannot be linked to another source by timestamp or account name alone.</small>}
                   </div>
                 </div>
                 <div className="admin-device-security__global-meta">
