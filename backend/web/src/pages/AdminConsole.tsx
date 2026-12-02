@@ -16,7 +16,7 @@ import {
   PanelLeftOpen,
   CheckCircle2,
   Settings,
-    Save,
+  Save,
   RotateCcw,
   LoaderCircle,
   LogOut,
@@ -60,6 +60,7 @@ import type {
 import "./AdminConsole.css";
 import "./PortalVisualFoundation.css";
 import "./AdminResolution.css";
+import "./AdminPageComposition.css";
 
 type AdminConsoleProps = {
   profile: TacruProfile;
