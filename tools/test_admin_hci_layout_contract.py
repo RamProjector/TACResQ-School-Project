@@ -44,9 +44,10 @@ assert "display: block" in label
 assert ".admin-shell .admin-form-hint {" in CSS
 assert 'max-width: var(--admin-form-measure)' in CSS
 assert 'width: 100%' in CSS
-assert "fieldset" in GUIDE.lower() and "legend" in GUIDE.lower()
-assert "visible label" in GUIDE.lower()
-assert "independently scrollable" in GUIDE.lower()
+# The operator guide is intentionally narrowed to the IDS/IPS coursework criteria.
+assert "IDS/IPS flowchart" in GUIDE
+assert "session_id" in GUIDE and "device_used" in GUIDE
+assert "**ADD**, **EDIT**, and **DELETE**" in GUIDE
 
 # Keep the existing accessible navigation, focus, and responsive layout contracts intact.
 assert 'className="admin-skip-link" href="#admin-workspace-main"' in SOURCE
@@ -142,7 +143,9 @@ assert "desktopDrawerOpen" not in SOURCE
 # Mobile drawer overlays rather than shrinking the main workspace and keeps its own vertical scroll.
 for required in (".admin-sidebar--mobile-open", ".admin-sidebar-backdrop", ".admin-mobile-sidebar-toggle", ".admin-mobile-sidebar-close", "position: fixed", "transform: translateX(-105%)", "overflow-y: auto", "@media (prefers-reduced-motion: reduce)"):
     assert required in CSS, f"Mobile navigation drawer is missing {required}"
-assert 'className="admin-desktop-sidebar-toggle"' in SOURCE
+# The desktop collapse control belongs to the sidebar header, not a floating outer control.
+assert 'className="admin-sidebar-toggle"' in SOURCE
+assert SOURCE.index('className="admin-sidebar-toggle"') < SOURCE.index('<nav className="admin-navigation"')
 assert "aria-expanded={mobileSidebarOpen}" in SOURCE
 assert "aria-current={activeSection === id ? \"page\" : undefined}" in SOURCE
 
@@ -155,7 +158,9 @@ assert "overflow-y: auto" in ADMIN_CSS
 
 # Repeated directory actions expose the affected account in their accessible names.
 assert 'aria-label={(expandedAccountId === user.id ? "Hide details for " : "View details for ") + user.name}' in SOURCE
-assert 'aria-label={(user.account_status === "active" ? "Suspend account for " : "Reactivate account for ") + user.name}' in SOURCE
+# Account suspension/reactivation controls are intentionally outside this Admin scope.
+assert "Suspend account" not in SOURCE
+assert "Reactivate account" not in SOURCE
 assert 'aria-label={"Change role for " + user.name}' in SOURCE
 assert ".admin-table tbody tr:not(.admin-account-details-row):hover > td" in ADMIN_CSS
 assert ".admin-table tbody tr:not(.admin-account-details-row):focus-within > td" in ADMIN_CSS
