@@ -47,5 +47,5 @@ assert 'factorType: "totp"' in TOTP_SETTINGS
 assert "auth.mfa.challengeAndVerify" in TOTP_SETTINGS
 assert "auth.mfa.unenroll" in TOTP_SETTINGS
 assert 'currentLevel !== "aal2"' in TOTP_SETTINGS
-assert 'await auth.signOut({ scope: "local" })' in TOTP_SETTINGS
+assert 'await auth.signOut({ scope: "global" })' in TOTP_SETTINGS
 print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")

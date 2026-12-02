@@ -164,12 +164,12 @@ export default function AdminTotpSettings() {
         const { error: removeError } = await auth.mfa.unenroll({ factorId: factor.id });
         if (removeError) throw removeError;
       }
-      const { error: signOutError } = await auth.signOut({ scope: "local" });
+      const { error: signOutError } = await auth.signOut({ scope: "global" });
       if (signOutError) throw signOutError;
       setCode("");
       setDisableRequested(false);
       setFactors([]);
-      setNotice("TOTP is off. You have been signed out; sign in again with your password. AAL2-protected actions remain unavailable.");
+      setNotice("TOTP is off. All sessions have been signed out; sign in again with your password. AAL2-protected actions remain unavailable.");
     } catch {
       await refresh();
       setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
