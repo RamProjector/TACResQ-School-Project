@@ -15,7 +15,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   CheckCircle2,
-  CircleHelp,
   Settings,
   BookOpen,
   Save,
@@ -209,10 +208,6 @@ function initials(name: string) {
 function matchesAdminHelp(query: string, terms: string[]) {
   const tokens = query.trim().toLocaleLowerCase().split(/\s+/).filter((token) => token.length > 1);
   return tokens.length === 0 || tokens.some((token) => terms.some((term) => term.includes(token)));
-}
-
-function AdminHelpTip({ label, message }: { label: string; message: string }) {
-  return <details className="admin-context-help"><summary aria-label={label}><CircleHelp size={16} /></summary><div>{message}</div></details>;
 }
 
 function escapeSpreadsheetText(value: string) {
@@ -1323,7 +1318,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           ))}
         </nav>
         <div className="admin-sidebar__bottom">
-          <div className="admin-security-note"><ShieldCheck size={16} /><p>Role changes require a reason and are recorded by the database.</p></div>
           <div className="admin-sidebar__version">TACRESQ · PRIVILEGED ACCESS</div>
         </div>
       </aside>
@@ -1510,7 +1504,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <section className="admin-panel admin-health-panel" aria-labelledby="admin-health-title" aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">SERVICE REACHABILITY</p><h2 id="admin-health-title"><ShieldCheck size={19} /> Dependency reachability</h2></div><AdminHelpTip label="About dependency reachability" message="These probes only confirm that Laravel, Supabase Auth, and the database responded within the configured threshold. They do not verify incident creation, assignment, routing, location accuracy, or push delivery." /></div>
+              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">SERVICE REACHABILITY</p><h2 id="admin-health-title"><ShieldCheck size={19} /> Dependency reachability</h2></div></div>
               <div className="admin-health-actions">
                 <span className="admin-data-freshness" data-state={dependencyHealthError ? "error" : dependencyHealthLoading ? "loading" : dependencyHealth ? "success" : "empty"} role="status" aria-live="polite">{dependencyHealthError ? "Unavailable" : dependencyHealthLoading ? "Checking…" : dependencyHealth ? "Checked " + formatManilaDateTime(dependencyHealth.checked_at) + " · Asia/Manila" : "Not yet checked"}</span>
                 <button type="button" className="admin-refresh" onClick={() => void retryDependencyHealth()} disabled={dependencyHealthLoading} aria-label="Refresh dependency diagnostics">
@@ -1561,7 +1555,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <section className="admin-panel" id="admin-user-management" aria-labelledby="admin-user-management-title" hidden={activeSection !== "users"}>
             <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> User management</h2></div><AdminHelpTip label="About user management" message="This directory changes operational roles only. Admin accounts remain operator-managed, and duty status is not a sign-in, suspension, or account-enabled state." /></div>
+              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> User management</h2></div></div>
               <span className="admin-count">{directoryError ? "Account results unavailable" : totalUsers === 0 ? "0 matching accounts" : (page * pageSize + 1) + "–" + Math.min((page + 1) * pageSize, totalUsers) + " of " + totalUsers + " matching"}</span>
             </div>
             <div className="admin-toolbar">
@@ -1702,7 +1696,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 </tbody>
               </table>
             </div>
-            <p className="admin-table-scroll-hint">On smaller screens, scroll the account table horizontally to view every column.</p>
             <nav className="admin-pagination" aria-label="User directory pagination" aria-controls="admin-account-directory-table"><span role="status" aria-live="polite">{totalUsers === 0 ? "Showing 0 accounts" : `Showing ${page * pageSize + 1}–${Math.min((page + 1) * pageSize, totalUsers)} of ${totalUsers.toLocaleString()} accounts`} <span aria-hidden="true">·</span> Page {totalUsers === 0 ? 0 : page + 1} of {Math.max(1, Math.ceil(totalUsers / pageSize))}</span><div><button type="button" aria-label="Previous page of accounts" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || refreshing || directoryFilterPending || Boolean(directoryError)}>Previous</button><button type="button" aria-label="Next page of accounts" onClick={() => setPage((current) => current + 1)} disabled={refreshing || directoryFilterPending || Boolean(directoryError) || (page + 1) * pageSize >= totalUsers}>Next</button></div></nav>
             <section className="admin-panel admin-lifecycle-history" aria-labelledby="admin-lifecycle-history-title">
               <div className="admin-panel__heading">
@@ -1711,7 +1704,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
               {lifecycleHistoryError && <p className="admin-panel__footnote" role="alert">{lifecycleHistoryError}</p>}
               {lifecycleEvents.length === 0 ? (
-                <p className="admin-panel__footnote" role="status">{lifecycleHistoryLoading ? "Loading account lifecycle history…" : "No suspension or reactivation events have been recorded yet."}</p>
               ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table" aria-label="Recent account suspension and reactivation history">
@@ -1739,14 +1731,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 </div>
               )}
             </section>
-            <p className="admin-panel__footnote">Admin accounts cannot be created, promoted, demoted, or edited here. Initial administrator provisioning is a trusted-operator task. Role changes for field units are blocked while they are assigned to an active incident. Account status is separate from responder or driver duty status. Suspend and Reactivate actions require an auditable reason and are enforced by the protected database transition. Recent account lifecycle changes are listed below.</p>
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
           {activeSection === "analytics" && (
             <section className="admin-panel admin-analytics-panel" aria-labelledby="admin-analytics-title" aria-busy={analyticsLoading}>
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">INCIDENT OPERATIONS</p><h2 id="admin-analytics-title"><BarChart3 size={19} /> Request performance</h2></div><AdminHelpTip label="About request performance" message="Reports contain aggregate request counts. Status totals show each request’s current status at query time, not historical transitions. Assignment timing uses the first recorded assigned status event." /></div>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">INCIDENT OPERATIONS</p><h2 id="admin-analytics-title"><BarChart3 size={19} /> Request performance</h2></div></div>
                 <div className="admin-analytics-controls">
                   <label className="admin-analytics-range"><span>Period (Manila time)</span><select value={analyticsDays} onChange={(event) => reloadAnalyticsReport(Number(event.target.value) as 7 | 30 | 90)} aria-label="Analytics reporting period"><option value={7}>Last 7 calendar days</option><option value={30}>Last 30 calendar days</option><option value={90}>Last 90 calendar days</option></select></label>
                   <button className="admin-refresh" type="button" onClick={() => { if (!analytics) return; try { const filename = exportAnalyticsCsv(analytics); setAnalyticsExportNotice("Export prepared: " + filename); } catch { setAnalyticsExportNotice("The CSV export could not be prepared. Try again or refresh the report."); } }} disabled={analyticsLoading || !analytics || Boolean(analyticsError)} aria-label="Export incident performance report as CSV"><Download size={15} /> Export CSV</button>
@@ -1761,7 +1752,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div className="admin-health-unavailable" role="alert"><strong>Analytics unavailable.</strong> {analyticsError} Check your connection and access, then use Retry report above. If the problem continues, ask the system maintainer to verify that the analytics service is deployed and reachable.</div>
               ) : analytics ? (
                 <>
-                  <p className="admin-panel__footnote">Reporting window: {formatManilaDateTime(analytics.period_start)} – {formatManilaDateTime(analytics.period_end)} (Asia/Manila). The range starts at Manila midnight and includes today’s partial totals.</p>
                   <div className="admin-analytics-metrics">
                     <article><span>TOTAL REQUESTS</span><strong>{analytics.total_requests.toLocaleString()}</strong><small>Created during selected period</small></article>
                   </div>
@@ -1787,7 +1777,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       <p className="admin-eyebrow">DISPATCH EFFICIENCY</p><h3 id="admin-assignment-time-title">Time to first assignment</h3>
                       <div className="admin-analytics-time"><strong>{analytics.average_assignment_minutes === null ? "—" : analytics.average_assignment_minutes.toLocaleString() + " min"}</strong><span>Average</span></div>
                       <div className="admin-analytics-secondary"><span>Median</span><strong>{analytics.median_assignment_minutes === null ? "—" : analytics.median_assignment_minutes.toLocaleString() + " min"}</strong></div>
-                      <p className="admin-panel__footnote">Based on the first recorded “assigned” status transition for requests created in this period. {analytics.assigned_request_count.toLocaleString()} requests had a valid assignment time.</p>
                     </section>
                     <section className="admin-analytics-card admin-analytics-card--wide" aria-labelledby="admin-request-trend-title">
                       <p className="admin-eyebrow">REQUEST VOLUME</p><h3 id="admin-request-trend-title">Daily requests</h3>
@@ -1813,7 +1802,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       )}
                     </section>
                   </div>
-                  <p className="admin-panel__footnote">Aggregates include requests created within the selected timestamp range. Status counts reflect each request’s current status at query time, not historical status totals. All timestamps are evaluated by the database; daily buckets use {analytics.reporting_timezone}. No requester names, contact details, descriptions or coordinates are returned.</p>
                 </>
               ) : null}
             </section>
@@ -1824,7 +1812,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div><p className="admin-eyebrow">YOUR WORKSPACE</p><h2 id="admin-settings-title"><Settings size={19} /> {settingsPage === "general" ? "General & appearance" : settingsPage === "accessibility" ? "Accessibility" : settingsPage === "notifications" ? "Notifications" : "Privacy & data"}</h2></div>
                 <span className="admin-count">{settingsPage === "general" || settingsPage === "accessibility" ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Read-only guidance"}</span>
               </div>
-              <p className="admin-settings-intro">{settingsPage === "general" ? "Set personal workspace defaults for this browser." : settingsPage === "accessibility" ? "Adjust contrast, motion, and contextual help for this browser." : settingsPage === "notifications" ? "Emergency notification delivery preferences are not connected here; this page does not suppress or delay alerts." : "Review privacy governance and interim handling guidance. No personal-data request is submitted or processed here."}</p>
               <nav className="admin-settings-nav" aria-label="Settings pages">
                 {([["general", "General"], ["accessibility", "Accessibility"], ["notifications", "Notifications"], ["privacy", "Privacy & data"]] as const).map(([id, label]) => <button key={id} type="button" className={settingsPage === id ? "admin-settings-nav__item admin-settings-nav__item--active" : "admin-settings-nav__item"} aria-current={settingsPage === id ? "page" : undefined} onClick={() => navigateToSettingsPage(id)}>{label}</button>)}
               </nav>
@@ -1868,7 +1855,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                     <li><strong>Object and data portability:</strong> assess the processing basis and statutory conditions; portability is not an unrestricted dump of every system record.</li>
                     <li><strong>Complaint and damages:</strong> explain the available complaint route and applicable rights without discouraging escalation.</li>
                   </ul>
-                  <p className="admin-panel__footnote">These are rights to assess under the Data Privacy Act and its rules, not automatic promises that every request must be granted in full.</p>
                 </div>
                 <div className="admin-settings-card">
                   <h4>Interim handling procedure — manual, not an online workflow</h4>
@@ -1891,8 +1877,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                     <li>Obtain privacy and security review before enabling requester submission or administrative fulfillment controls.</li>
                   </ul>
                 </div>
-                <p className="admin-panel__footnote">The aggregate Reports CSV is not a personal-data access or portability response. No personal-data export, correction, deletion, blocking, or retention operation is performed from this page.</p>
-                <p className="admin-panel__footnote">Reference: <a href="https://privacy.gov.ph/data-subject-rights/" target="_blank" rel="noreferrer">National Privacy Commission — Rights of Data Subjects</a> · <a href="https://privacy.gov.ph/implementing-rules-regulations-data-privacy-act-%202012/" target="_blank" rel="noreferrer">Implementing Rules and Regulations</a>.</p>
               </div>}
               {settingsPage === "notifications" && <div className="admin-settings-subsection admin-notifications-workspace">
                 <p className="admin-eyebrow">NOTIFICATIONS & DELIVERY ASSURANCE</p>
@@ -1953,7 +1937,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div className="admin-settings-status"><span>Privacy-safe reporting</span><strong>Aggregate data only</strong></div>
                 <div className="admin-settings-status"><span>Support contact</span><strong>Not configured in this build</strong></div>
               </div>
-              <p className="admin-panel__footnote">For operational issues, follow the project’s approved support and incident-response procedure. Do not send passwords, authenticator setup keys, recovery material, or access tokens through support channels.</p>
             </section>
           )}
           {activeSection === "security" && (
@@ -1979,7 +1962,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           {activeSection === "recovery" && continuityPage === "recovery" && (
             <section className="admin-panel admin-recovery-panel" aria-labelledby="admin-recovery-title">
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">BUSINESS CONTINUITY</p><h2 id="admin-recovery-title"><HardDrive size={19} /> Backup &amp; recovery readiness</h2></div><AdminHelpTip label="About recovery readiness" message="This workspace summarizes documented procedures and known gaps. It is not connected to backup jobs, provider snapshots, off-site storage, or restore evidence." /></div>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">BUSINESS CONTINUITY</p><h2 id="admin-recovery-title"><HardDrive size={19} /> Backup &amp; recovery readiness</h2></div></div>
                 <span className="admin-count">Operator evidence register</span>
               </div>
               <p className="admin-recovery-intro">Procedures and operator evidence are listed below. Submitted references are attestations, not provider-verified backups or restore results.</p>
@@ -2041,7 +2024,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div><span>Restore success</span><strong>Not tested</strong></div>
                 <div><span>Achieved RPO / RTO</span><strong>Not measured</strong></div>
               </div>
-              <p className="admin-panel__footnote">RPO/RTO values in the research plan are provisional, not measured objectives. This workspace records evidence only; it does not run backups or restore production. See the <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/backup-disaster-recovery-research-and-implementation-plan.md" target="_blank" rel="noreferrer">backup and disaster-recovery research plan</a> for the complete architecture and approval gates.</p>
               <AdminRecoveryEvidence />
             </section>
           )}
@@ -2049,7 +2031,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           {activeSection === "recovery" && continuityPage === "attachments" && (
             <section className="admin-panel admin-attachment-panel" aria-labelledby="admin-attachment-title">
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div><AdminHelpTip label="About attachment storage" message="This view queries protected aggregate Storage metadata. It does not expose files, download media, verify object bytes, or change Storage policy." /></div>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div></div>
                 <span className="admin-count">Live metadata inventory</span>
               </div>
               <p className="admin-attachment-intro">Private incident-chat Storage is summarized through protected aggregate metadata. This Admin workspace is not a media browser.</p>
@@ -2110,7 +2092,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <div><span>Retention / cleanup</span><strong>Not configured</strong></div>
                 <div><span>Backup / restore verification</span><strong>Not connected</strong></div>
               </div>
-              <p className="admin-panel__footnote">Source procedures: <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/incident-chat-attachment-lifecycle-review.md" target="_blank" rel="noreferrer">attachment lifecycle review</a>, <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/incident-chat-upload-reservation-design.md" target="_blank" rel="noreferrer">upload reservation design</a>, <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/tools/report_incident_chat_attachment_inventory.sql" target="_blank" rel="noreferrer">read-only inventory query</a>, and <a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/storage-object-backup-procedure.md" target="_blank" rel="noreferrer">Storage backup procedure</a>. This page does not list, expose, or modify user attachments.</p>
             </section>
           )}
           <footer className="admin-footer"><span>TACRESQ · ADMINISTRATION</span><span>Administrator permissions are checked before each action</span></footer>
