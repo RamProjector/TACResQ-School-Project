@@ -44,6 +44,8 @@ jobs:
       - name: Test TACResQ automated code reviewer
         run: python3 tools/test_tacresq_code_reviewer.py
 
+      # Keep backend presence and migration authorization checks ahead of the
+      # separate Admin HCI contract so they still report if that UI gate fails.
       - name: Check responder session-presence and assignment eligibility contract
         run: python3 tools/test_responder_session_presence_contract.py
 
