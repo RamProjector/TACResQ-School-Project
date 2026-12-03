@@ -1545,7 +1545,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <AdminAttachmentInventory />
               <div className="admin-attachment-callout" role="status">
                 <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented.</span></div>
+                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented. Isolated HTTP Storage acceptance and Android device verification remain outstanding; production rollout is not approved by this workspace.</span></div>
               </div>
               <div className="admin-attachment-grid">
                 <article className="admin-attachment-card">
