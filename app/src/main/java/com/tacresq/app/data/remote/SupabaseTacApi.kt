@@ -20,6 +20,7 @@ import retrofit2.Retrofit
 import retrofit2.Response
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.GET
@@ -38,7 +39,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
     override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
         renderAuth.login(body)
     }
@@ -64,6 +65,57 @@ class SupabaseTacApi private constructor(
     override suspend fun updatePassword(accessToken: String, password: String) {
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
+    }
+
+    override suspend fun totpFactors(): List<TotpFactor> {
+        val response = auth.factors()
+        return (response.all ?: response.totp.orEmpty())
+            .filter { it.factorType.equals("totp", ignoreCase = true) }
+            .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
+    }
+
+    override suspend fun enrollTotp(): TotpEnrollment {
+        val response = auth.enrollFactor(EnrollTotpRequest())
+        val factorId = response.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator setup did not return a factor identifier.")
+        val totp = response.totp
+            ?: throw IOException("The authenticator setup did not return a TOTP secret.")
+        val secret = totp.secret?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator setup did not return a TOTP secret.")
+        val uri = totp.uri?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator setup did not return a provisioning URI.")
+        return TotpEnrollment(factorId, secret, uri)
+    }
+
+    override suspend fun verifyTotpEnrollment(factorId: String, code: String): String =
+        verifyTotpFactor(factorId, code)
+
+    override suspend fun disableTotp(factorId: String, code: String): String {
+        val elevatedToken = verifyTotpFactor(factorId, code)
+        auth.unenrollFactor(factorId, "Bearer $elevatedToken").use { }
+        return elevatedToken
+    }
+
+    override suspend fun cancelPendingTotp(factorId: String) {
+        val factor = totpFactors().firstOrNull { it.id == factorId }
+            ?: throw IOException("The pending authenticator setup could not be found.")
+        if (factor.status.equals("verified", ignoreCase = true)) {
+            throw IOException("A verified authenticator must be confirmed with its current code before removal.")
+        }
+        auth.unenrollFactor(factorId, null).use { }
+    }
+
+    private suspend fun verifyTotpFactor(factorId: String, code: String): String {
+        require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$"))) {
+            "The authenticator factor is invalid. Refresh the security settings and try again."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) { "Enter the six-digit code from your authenticator app." }
+        val challenge = auth.challengeFactor(factorId, EmptyRpcBody())
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
+        val session = auth.verifyFactor(factorId, VerifyTotpRequest(challengeId, code))
+        return session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authenticator verification did not return an updated session.")
     }
 
     override suspend fun register(body: RegisterRequest): AuthResponse = authenticate(emailConfirmationAllowed = true) {
@@ -456,6 +508,27 @@ private interface RenderAuthWire {
 }
 
 private interface SupabaseAuthWire {
+    @GET("auth/v1/factors")
+    suspend fun factors(): SupabaseMfaFactors
+
+    @POST("auth/v1/factors")
+    suspend fun enrollFactor(@Body body: EnrollTotpRequest): SupabaseMfaEnrollment
+
+    @POST("auth/v1/factors/{factor_id}/challenge")
+    suspend fun challengeFactor(@Path("factor_id") factorId: String, @Body body: EmptyRpcBody): SupabaseMfaChallenge
+
+    @POST("auth/v1/factors/{factor_id}/verify")
+    suspend fun verifyFactor(
+        @Path("factor_id") factorId: String,
+        @Body body: VerifyTotpRequest,
+    ): SupabaseSession
+
+    @DELETE("auth/v1/factors/{factor_id}")
+    suspend fun unenrollFactor(
+        @Path("factor_id") factorId: String,
+        @Header("Authorization") authorization: String? = null,
+    ): ResponseBody
+
     @POST("auth/v1/recover")
     suspend fun recoverPassword(
         @Body body: RecoveryEmailRequest,
@@ -672,6 +745,34 @@ private data class DownloadIncidentChatAttachmentRequest(val path: String)
 private data class SupabaseSession(
     @SerializedName("access_token") val accessToken: String?,
     @SerializedName("expires_in") val expiresInSeconds: Long?,
+)
+private data class SupabaseMfaFactors(
+    val all: List<SupabaseMfaFactor>?,
+    val totp: List<SupabaseMfaFactor>?,
+)
+private data class SupabaseMfaFactor(
+    val id: String,
+    val status: String,
+    @SerializedName("factor_type") val factorType: String,
+    @SerializedName("friendly_name") val friendlyName: String?,
+)
+private data class SupabaseMfaEnrollment(
+    val id: String?,
+    val totp: SupabaseTotpData?,
+)
+private data class SupabaseTotpData(
+    val secret: String?,
+    val uri: String?,
+    @SerializedName("qr_code") val qrCode: String?,
+)
+private data class SupabaseMfaChallenge(val id: String?)
+private data class EnrollTotpRequest(
+    @SerializedName("factor_type") val factorType: String = "totp",
+    @SerializedName("friendly_name") val friendlyName: String = "TACResQ Android",
+)
+private data class VerifyTotpRequest(
+    @SerializedName("challenge_id") val challengeId: String,
+    val code: String,
 )
 private data class RecoveryEmailRequest(val email: String)
 private data class RecoveryVerifyRequest(
