@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 store = (ROOT / "app/src/main/java/com/tacresq/app/data/local/SessionStore.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
+session_gate = repository.split("val sessionState", 1)[1].split("Temporary first-factor credentials", 1)[0]
 start_session = repository.split("private suspend fun startSession(response: AuthResponse)", 1)[1].split("private suspend fun endSession()", 1)[0]
 elevated_session = repository.split("private suspend fun saveElevatedSession", 1)[1].split("suspend fun register", 1)[0]
 logout_flow = repository.split("suspend fun logout()", 1)[1].split("private suspend fun startSession", 1)[0]
@@ -24,6 +25,7 @@ checks = {
     "decryption failure does not fall back to plaintext": "runCatching { decrypt(encrypted) }.getOrNull()" in store and "prefs[tokenKey]" not in store,
     "bearer token is not retained before encrypted persistence succeeds": start_session.index("store.save(Session(response.token, response.user))") < start_session.index("tokenHolder.value = response.token"),
     "elevated MFA token is persisted before replacing the in-memory bearer token": elevated_session.index("store.save(updated)") < elevated_session.index("tokenHolder.value = accessToken"),
+    "restored sessions are MFA-checked before app access": "mfaApi.requiresMfaForSession" in session_gate and "store.clear()" in session_gate and "SessionState.RestoreFailed" in session_gate,
     "transient DataStore read failures retry through the explicit policy helper": ".retryWhen { cause, attempt ->" in store and "shouldRetrySessionStoreRead(cause)" in store and "internal fun shouldRetrySessionStoreRead(cause: Throwable)" in store and "emit(emptyPreferences())" not in store,
     "DataStore retries only recoverable IO failures": "cause is IOException && cause !is kotlinx.coroutines.CancellationException" in store and "onlyRecoverableIoFailuresAreRetried" in retry_policy_test and "IOException(" in retry_policy_test and "IllegalStateException(" in retry_policy_test and "SecurityException(" in retry_policy_test and "CancellationException(" in retry_policy_test,
     "DataStore read retries use bounded exponential backoff": "sessionStoreReadRetryDelayMillis(attempt)" in store and "(1_000L shl exponent).coerceAtMost(30_000L)" in store and "retryDelayUsesCappedExponentialBackoff" in retry_policy_test,
