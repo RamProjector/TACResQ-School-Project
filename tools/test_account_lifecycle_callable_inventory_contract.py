@@ -40,24 +40,24 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "33 authenticated-callable public security definer functions" in crosswalk
+assert "35 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_admin_set_account_status" in crosswalk
 assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
-assert "14 authenticated-callable private security definer helpers" in crosswalk
+assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 44 authenticated-callable public api functions: 33 definers and 11 invokers" in crosswalk
-assert "44 authenticated-callable public api functions" in crosswalk
+assert "targets 46 authenticated-callable public api functions: 35 definers and 11 invokers" in crosswalk
+assert "46 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 44" in callable_runtime_contract
+assert "api_callable_count <> 46" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 44/33/11" in callable_runtime_contract
+assert "expected 46/35/11" in callable_runtime_contract
 
-assert "branch target is now 44 authenticated-callable public api functions" in crosswalk
+assert "branch target is now 46 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
@@ -500,7 +500,7 @@ for required in (
     "public.api_dependency_health()",
     "public.api_set_duty_status(text)",
     "left(p.proname, 4) = 'api_'",
-    "api_callable_count <> 44",
+    "api_callable_count <> 46",
     "api_invoker_count <> 11",
 ):
     assert required in definer_inventory, f"Application callable inventory is incomplete: {required}"
@@ -538,11 +538,19 @@ for required in (
     "private.tacresq_can_access_incident_chat(bigint,bigint)",
     "private.tacresq_record_location_v2_internal",
     "private.tacresq_current_auth_session_valid()",
+    "private.tacresq_is_incident_assignee_read(bigint)",
+    "private.tacresq_incident_requester_contact_read(bigint)",
     "private.tacresq_require_bound_device_session()",
     "private.tacresq_release_incident_assignment_internal",
     "internal private implementation must remain non-client-executable",
 ):
     assert required in private_inventory, f"Private helper grant boundary is incomplete: {required}"
+
+assignment_acl = (ROOT / "supabase/migrations/20261202200246_revoke_client_execute_on_internal_team_assignment.sql").read_text(encoding="utf-8").lower()
+assert "revoke all on function private.tacresq_assign_incident_team(bigint,bigint[])" in assignment_acl
+assert "from public, anon, authenticated" in assignment_acl
+assert "grant execute" not in assignment_acl
+
 
 private_crosswalk = (ROOT / "docs/security/admin-account-suspension-callable-definer-crosswalk.md").read_text(encoding="utf-8").lower()
 for required in (

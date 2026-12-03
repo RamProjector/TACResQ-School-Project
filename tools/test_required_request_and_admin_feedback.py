@@ -62,7 +62,7 @@ assert "phone_value !~ '^[0-9+() -]+$'" in signup_bounds_migration
 # Authentication errors must not reveal whether an account exists.
 for snippet in (
     'val authPath = e.response()?.raw()?.request?.url?.encodedPath.orEmpty()',
-    'if (authPath.endsWith("/auth/v1/token"))',
+    'if (authPath.endsWith("/supabase/auth/login") || authPath.endsWith("/auth/v1/token"))',
     '"Email or password is incorrect."',
     'if (authPath.endsWith("/auth/v1/signup"))',
     "We couldn't complete sign-up. Check your details or try again later.",

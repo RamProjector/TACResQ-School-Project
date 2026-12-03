@@ -35,6 +35,15 @@ WHERE auth_user_id IN (
   '00000000-0000-4000-8000-000000000912'
 );
 
+INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+SELECT p.id, fixture.session_id, statement_timestamp()
+FROM (VALUES
+  ('00000000-0000-4000-8000-000000000902'::uuid, '10000000-0000-4000-8000-000000000902'::uuid),
+  ('00000000-0000-4000-8000-000000000911'::uuid, '10000000-0000-4000-8000-000000000911'::uuid),
+  ('00000000-0000-4000-8000-000000000912'::uuid, '10000000-0000-4000-8000-000000000912'::uuid)
+) AS fixture(auth_user_id, session_id)
+JOIN public.profiles p ON p.auth_user_id = fixture.auth_user_id;
+
 INSERT INTO public.incidents (
   requester_id, type, description, latitude, longitude,
   location_recorded_at, location_source, is_claimable

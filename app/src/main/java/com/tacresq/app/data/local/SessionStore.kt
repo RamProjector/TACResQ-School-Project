@@ -55,6 +55,7 @@ class SessionStore(
     val sessionReadError = MutableStateFlow(false)
     val sessionReadLoading = MutableStateFlow(persistSessions)
     private val encryptedSessionKey = stringPreferencesKey("encrypted_session_v1")
+    private val encryptedRecoverySessionKey = stringPreferencesKey("encrypted_password_recovery_session_v1")
     private val pendingIncidentEnvelopeKey = stringPreferencesKey("pending_incident_envelope_v1")
     private val pendingChatMessageKey = stringPreferencesKey("pending_chat_message_v1")
     private val pendingChatImageKey = stringPreferencesKey("pending_chat_image_v1")
@@ -65,6 +66,7 @@ class SessionStore(
     private val requesterDraftMutex = Mutex()
     private val requesterIncidentsMutex = Mutex()
     // Fake/test API mode must never write pending SOS state into the real app's DataStore.
+    private var inMemoryRecoverySession: RecoverySession? = null
     private var inMemoryPendingIncident: PendingIncidentSubmission? = null
     private var inMemoryPendingChatMessage: PendingChatMessage? = null
     private var inMemoryPendingChatImage: PendingChatImage? = null
@@ -134,6 +136,7 @@ class SessionStore(
     suspend fun save(session: Session) {
         if (!persistSessions) {
             inMemorySession.value = session
+            inMemoryRecoverySession = null
             return
         }
         val encrypted = encrypt(gson.toJson(session))
@@ -141,8 +144,51 @@ class SessionStore(
             // Remove legacy plaintext token/user preferences if present.
             prefs.remove(stringPreferencesKey("token"))
             prefs.remove(stringPreferencesKey("user_json"))
+            prefs.remove(encryptedRecoverySessionKey)
             prefs[encryptedSessionKey] = encrypted
         }
+    }
+
+    data class RecoverySession(
+        val accessToken: String,
+        val expiresAtEpochMillis: Long,
+    )
+
+    /** Recovery credentials are isolated from the signed-in app session and encrypted with Android Keystore. */
+    suspend fun saveRecoverySession(session: RecoverySession) {
+        require(session.accessToken.isNotBlank())
+        require(session.expiresAtEpochMillis > System.currentTimeMillis())
+        if (!persistSessions) {
+            inMemoryRecoverySession = session
+            return
+        }
+        val encrypted = encrypt(gson.toJson(session))
+        dataStore.edit { prefs ->
+            prefs.remove(encryptedSessionKey)
+            prefs[encryptedRecoverySessionKey] = encrypted
+        }
+    }
+
+    suspend fun getRecoverySession(nowEpochMillis: Long = System.currentTimeMillis()): RecoverySession? {
+        val session = if (!persistSessions) {
+            inMemoryRecoverySession
+        } else {
+            val encoded = dataStore.data.first()[encryptedRecoverySessionKey] ?: return null
+            runCatching { gson.fromJson(decrypt(encoded), RecoverySession::class.java) }.getOrNull()
+        }
+        if (session == null || session.accessToken.isBlank() || session.expiresAtEpochMillis <= nowEpochMillis) {
+            clearRecoverySession()
+            return null
+        }
+        return session
+    }
+
+    suspend fun clearRecoverySession() {
+        if (!persistSessions) {
+            inMemoryRecoverySession = null
+            return
+        }
+        dataStore.edit { prefs -> prefs.remove(encryptedRecoverySessionKey) }
     }
 
     data class PendingIncidentSubmission(
@@ -501,6 +547,7 @@ class SessionStore(
     suspend fun clear() {
         if (!persistSessions) {
             inMemorySession.value = null
+            inMemoryRecoverySession = null
             pendingIncidentMutex.withLock { inMemoryPendingIncident = null }
             requesterDraftMutex.withLock { inMemoryRequesterDraft = null }
             requesterIncidentsMutex.withLock { inMemoryRequesterIncidents = null }
@@ -509,6 +556,7 @@ class SessionStore(
         dataStore.edit { prefs ->
             // Preserve unresolved SOS submissions across logout so a retry cannot get a new key.
             prefs.remove(encryptedSessionKey)
+            prefs.remove(encryptedRecoverySessionKey)
             prefs.remove(stringPreferencesKey("token"))
             prefs.remove(stringPreferencesKey("user_json"))
             // A last-confirmed status is only a short-lived read-only aid, not a recoverable SOS.

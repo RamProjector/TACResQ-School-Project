@@ -23,11 +23,24 @@ import retrofit2.http.Path
  * Notification capability is kept separate from the Laravel REST contract because
  * the current persistent notification RPCs are Supabase-specific.
  */
+/** Supabase Auth password recovery is separate from legacy Sanctum password changes. */
+interface TacPasswordRecoveryApi {
+    suspend fun requestPasswordRecovery(email: String)
+    suspend fun verifyPasswordRecovery(tokenHash: String): PasswordRecoverySession
+    suspend fun updatePassword(accessToken: String, password: String)
+}
+
 interface TacNotificationApi {
     suspend fun myNotifications(limit: Int): List<UserNotification>
     /** Returns null when the notification is absent or is not owned by the current caller. */
     suspend fun myNotification(notificationId: Long): UserNotification?
     suspend fun markNotificationRead(notificationId: Long): Boolean
+}
+
+/** Supabase-only session presence; identity and session ID are derived from the signed JWT. */
+interface TacPresenceApi {
+    suspend fun heartbeatResponderPresence()
+    suspend fun endResponderPresence(accessToken: String)
 }
 
 /** Supabase-only device-token lifecycle; FCM credentials never enter the app. */
@@ -212,6 +225,10 @@ data class RegisterRequest(
 )
 
 data class AuthResponse(val token: String, val user: User)
+data class PasswordRecoverySession(
+    val accessToken: String,
+    val expiresInSeconds: Long,
+)
 
 data class DutyStatusRequest(@SerializedName("duty_status") val dutyStatus: DutyStatus)
 

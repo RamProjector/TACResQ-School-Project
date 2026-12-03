@@ -28,6 +28,9 @@ BEGIN
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
   UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL WHERE id = dispatcher_id;
 
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (responder_id, '10000000-0000-4000-8000-000000000161', statement_timestamp());
+
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
     location_recorded_at, location_source

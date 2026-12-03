@@ -70,15 +70,18 @@ checks = {
         ),
     "no nullable-result Elvis fallback can retry a bridge call against Supabase":
         not re.search(r"bridgeRpc\?\.\w+\([^;\n]*\)\s*\?:\s*rpc\.", api),
-    "Supabase Auth continues to use Supabase endpoints":
-        'createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL)' in api
+    "Android password sign-in uses Render proxy while signup and logout remain direct Supabase Auth":
+        'createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL, AppConfig.BASE_URL)' in api
         and '.baseUrl(baseUrl.trimEnd(\'/\') + "/")' in api
-        and '@POST("auth/v1/token")' in api
-        and '@POST("auth/v1/signup")' in api,
-    "fresh explicit auth token is preserved over cached session token":
+        and '@POST("supabase/auth/login")' in api
+        and '@POST("auth/v1/signup")' in api
+        and '@POST("auth/v1/logout")' in api
+        and '@POST("auth/v1/token")' not in api,
+    "fresh explicit auth token is preserved over cached session token in both clients":
         "withStoredSessionAuthorization(request.build(), tokenProvider)" in api
         and 'if (!original.header("Authorization").isNullOrBlank()) return original' in api
-        and 'tokenProvider()?.takeIf { it.isNotBlank() }' in api,
+        and 'if (original.header("Authorization").isNullOrBlank()) {' in api
+        and 'tokenProvider()?.takeIf(String::isNotBlank)' in api,
     "bridge requests forward caller bearer token and do not embed service role":
         "withStoredSessionAuthorization(request.build(), tokenProvider)" in api
         and "service_role" not in api.lower(),
