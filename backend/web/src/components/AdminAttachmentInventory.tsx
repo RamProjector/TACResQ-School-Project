@@ -317,7 +317,7 @@ export default function AdminAttachmentInventory() {
               {uploadLoading && <span role="status">Refreshing…</span>}
             </div>
             {uploadError && <p className="admin-attachment-live__upload-error" role="alert">{uploadError}</p>}
-            {!uploadError && uploadEvents.length === 0 && !uploadLoading && <p className="admin-attachment-live__upload-empty">No successful object-creation events have been recorded yet. Events begin after the telemetry migration is deployed.</p>}
+            {!uploadError && uploadEvents.length === 0 && !uploadLoading && <p className="admin-attachment-live__upload-empty">No successful object-creation events have been recorded yet.</p>}
             {uploadEvents.length > 0 && (
               <ol className="admin-attachment-live__upload-list">
                 {uploadEvents.map((event) => (
@@ -382,7 +382,7 @@ export default function AdminAttachmentInventory() {
           {integrityWarnings > 0 ? <AlertTriangle size={17} /> : <Database size={17} />}
           <span>
             {integrityWarnings > 0
-              ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
+              ? formatCount(integrityWarnings) + " metadata/reference warnings were reported."
               : "No metadata/reference inconsistencies were reported in this snapshot."}
           </span>
         </div>

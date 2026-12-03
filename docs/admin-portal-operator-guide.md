@@ -5,6 +5,7 @@
 - **Overview:** account totals and recent recorded system activity.
 - **Users & roles:** application users, assigned roles, role changes, per-user activity, and each user's recorded authentication sessions.
 - **System logs:** recorded user operations and session activity.
+- **Settings:** workspace preferences, accessibility, and sign-in security.
 
 ## Required system log record
 
