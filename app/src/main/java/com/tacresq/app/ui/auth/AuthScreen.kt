@@ -225,12 +225,26 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             recoveryInfo = null,
         )
         viewModelScope.launch {
-            if (!BuildConfig.USE_FAKE_API && PasswordBreachChecker.isCompromised(password)) {
-                _state.value = _state.value.copy(
-                    recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
-                    recoveryError = "This password appears in known data breaches. Choose a different password.",
-                )
-                return@launch
+            if (!BuildConfig.USE_FAKE_API) {
+                val compromised = try {
+                    PasswordBreachChecker.isCompromised(password)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    _state.value = _state.value.copy(
+                        recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                        recoveryError = failure.message
+                            ?: "We couldn't verify this password. Check your connection and try again.",
+                    )
+                    return@launch
+                }
+                if (compromised) {
+                    _state.value = _state.value.copy(
+                        recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                        recoveryError = "This password appears in known data breaches. Choose a different password.",
+                    )
+                    return@launch
+                }
             }
             val result = repo.completePasswordRecovery(password)
             if (result.isSuccess) {
@@ -411,9 +425,16 @@ fun AuthScreen(
     LaunchedEffect(recoveryTokenHash) {
         if (!recoveryTokenHash.isNullOrBlank()) {
             vm.verifyPasswordRecovery(recoveryTokenHash)
-            onRecoveryTokenHashConsumed()
         } else {
             vm.restorePasswordRecovery()
+        }
+    }
+    LaunchedEffect(recoveryTokenHash, state.recoveryStage) {
+        if (!recoveryTokenHash.isNullOrBlank() &&
+            state.recoveryStage != PasswordRecoveryStage.NONE &&
+            state.recoveryStage != PasswordRecoveryStage.VERIFYING
+        ) {
+            onRecoveryTokenHashConsumed()
         }
     }
 

@@ -22,6 +22,7 @@ checks = {
     "callback accepts only exact recovery token-hash query": 'values.keys != setOf("type", "token_hash")' in callback and 'values["type"] != "recovery"' in callback,
     "callback does not accept access tokens from URI": "access_token" not in callback,
     "activity passes recovery proof in memory": "authRecoveryTokenHash" in activity and "onAuthRecoveryTokenHashConsumed" in activity,
+    "callback proof is retained until server verification finishes": "state.recoveryStage != PasswordRecoveryStage.VERIFYING" in auth_screen,
     "UI uses neutral anti-enumeration response": "If an account matches that address, a recovery link will be sent." in auth_screen,
     "UI completes verified recovery and confirms the new password": "PasswordRecoveryStage.SET_PASSWORD" in auth_screen and "onUpdatePassword(newPassword, confirmPassword)" in auth_screen,
     "provider failures do not reveal account existence": "We couldn't process that request right now. Try again later." in auth_screen,
