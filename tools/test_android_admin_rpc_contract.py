@@ -88,10 +88,11 @@ checks = {
                 "AuditLogsPage",
                 'activeSection === "audit" && <AuditLogsPage profile={profile} />',
                 'label: "Overview"',
-                'label: "User management"',
-                'label: "Security"',
-                'label: "Analytics & reports"',
-                'label: "Activity log"',
+                'label: "Users & roles"',
+                'label: "System logs"',
+                'label: "IDS/IPS flowchart"',
+                'label: "Settings"',
+                "AdminSettingsWorkspace",
             )
         )
     ),
