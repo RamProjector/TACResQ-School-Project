@@ -101,11 +101,17 @@ def fulfill_json(route: Route, payload: Any, *, status: int = 200) -> None:
     )
 
 
-def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str = "aal1") -> None:
+def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str = "aal1", totp_enabled: bool = True) -> None:
     """Intercept only the known Auth/RPC endpoints used by this flow."""
     managed_lifecycle_events: list[dict[str, Any]] = []
     device_event_history_calls = 0
     global_device_event_calls = 0
+
+    def current_session() -> dict[str, Any]:
+        session = fixture_session(aal)
+        if not totp_enabled:
+            session["user"]["factors"] = [factor for factor in session["user"]["factors"] if factor["factor_type"] != "totp"]
+        return session
     managed_device: dict[str, Any] = {
         "device_id": "11111111-2222-4333-8444-555555555555",
         "profile_id": 1003,
@@ -158,11 +164,11 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                     "message": "Invalid login credentials",
                 }, status=400)
             else:
-                fulfill_json(route, fixture_session(aal))
+                fulfill_json(route, current_session())
             return
 
         if "/auth/v1/factors" in url:
-            factors = fixture_session(aal)["user"]["factors"]
+            factors = current_session()["user"]["factors"]
             fulfill_json(route, {
                 "all": factors,
                 "totp": [factor for factor in factors if factor["factor_type"] == "totp"],
@@ -171,7 +177,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/auth/v1/user" in url:
-            fulfill_json(route, fixture_session(aal)["user"])
+            fulfill_json(route, current_session()["user"] )
             return
 
         if "/rest/v1/rpc/api_me" in url and role:
@@ -590,7 +596,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Email address").fill("admin@example.test")
     page.get_by_label("Password").fill("wrong-password")
     page.get_by_role("button", name="Open admin portal").click()
-    expect(page.get_by_role("alert")).to_contain_text("Invalid login credentials")
+    expect(page.get_by_role("alert")).to_contain_text("The email or password is incorrect")
     expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
     expect(page.locator(".admin-sidebar")).to_have_count(0)
     completed.append("invalid credentials remain on the isolated administrator sign-in screen")
@@ -623,7 +629,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("Admin credentials cannot bypass the verified TOTP/AAL2 gate")
     page.close()
 
-    # A verified AAL2 Admin sees the four operational sections plus Settings.
+    # A verified AAL2 Admin sees the operational sections, Security, and Settings.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(page, login="valid", role="admin", aal="aal2")
     page.goto(BASE_URL, wait_until="domcontentloaded")
@@ -633,12 +639,18 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "System logs", "IDS/IPS flowchart", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Analytics & reports", "Data & continuity", "Security"):
+    for removed in ("Analytics & reports", "Data & continuity"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, IDS/IPS flowchart, and Settings")
+    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, Security, and Settings")
+
+    navigation.get_by_role("button", name="Security", exact=True).click()
+    expect(page.get_by_role("heading", name="Account protection")).to_be_visible()
+    expect(page.get_by_role("heading", name="Current MFA status")).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
+    completed.append("Security exposes live MFA status and the single backup-authenticator management control")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
     navigation.get_by_role("button", name="Users & roles", exact=True).click()
@@ -671,7 +683,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     # System logs: exercise the actual search, date controls, refresh, and pagination.
     navigation.get_by_role("button", name="System logs", exact=True).click()
     expect(page.get_by_role("heading", name="System logs", level=1)).to_be_visible()
-    logs = page.get_by_role("region", name="System logs")
+    logs = page.get_by_role("region", name="System log entries; horizontally scrollable")
     expect(logs).to_be_visible()
     expect(page.get_by_label("Search system logs")).to_be_visible()
     expect(page.get_by_role("group", name="Activity date range")).to_be_visible()
@@ -683,29 +695,37 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
     completed.append("System logs exposes live search, date presets, advanced filters, refresh, and pagination")
     
-    # The flowchart is a separate page and clearly distinguishes allow/deny paths.
-    navigation.get_by_role("button", name="IDS/IPS flowchart", exact=True).click()
-    expect(page.get_by_role("heading", name="IDS/IPS flowchart", level=1)).to_be_visible()
-    expect(page.get_by_role("heading", name="IDS/IPS process")).to_be_visible()
-    expect(page.get_by_text("Identify the user")).to_be_visible()
-    expect(page.get_by_text("Record the session")).to_be_visible()
-    expect(page.get_by_text("Check role and permission")).to_be_visible()
-    expect(page.get_by_text("ADD, EDIT, or DELETE")).to_be_visible()
-    expect(page.get_by_role("region", name="Authorized operation path")).to_be_visible()
-    expect(page.get_by_role("region", name="Role or permission discrepancy path")).to_be_visible()
-    expect(page.get_by_text("Warn and notify the administrator")).to_be_visible()
-    completed.append("IDS/IPS flowchart renders the authorized and discrepancy paths with required audit fields and administrator warning")
-
-    # Settings is restored as a real workspace with editable local preferences and an honest security boundary.
+    # Settings exposes only working preferences and the account TOTP control.
     navigation.get_by_role("button", name="Settings", exact=True).click()
     expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
-    for label in ("Workspace", "Accessibility", "Notifications", "Privacy & data", "Sign-in & security"):
+    for label in ("Workspace", "Accessibility", "Sign-in & security"):
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
     page.get_by_role("button", name="Sign-in & security", exact=True).click()
     expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
-    expect(page.get_by_text("Login throttling", exact=True)).to_be_visible()
-    expect(page.get_by_text("Forgot password", exact=True)).to_be_visible()
-    completed.append("Settings restores the custom workspace tabs and reports real Supabase sign-in and recovery boundaries")
+    expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
+    expect(page.get_by_text("ON", exact=True)).to_be_visible()
+    expect(page.get_by_role("switch", name="Disable administrator TOTP")).to_be_visible()
+    expect(page.get_by_text("Backup authenticators are managed in Security → Account protection.", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_have_count(0)
+    page.get_by_role("switch", name="Disable administrator TOTP").click()
+    expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    completed.append("Settings exposes the enabled TOTP switch and the security consequence before disabling it")
+
+    # An account with TOTP off can still reach Settings to explicitly enable it.
+    off_page = browser.new_page(viewport={"width": 1440, "height": 900})
+    mock_supabase(off_page, login="valid", role="admin", aal="aal1", totp_enabled=False)
+    off_page.goto(BASE_URL, wait_until="domcontentloaded")
+    off_page.get_by_label("Email address").fill("admin@example.test")
+    off_page.get_by_label("Password").fill("fixture-password")
+    off_page.get_by_role("button", name="Open admin portal").click()
+    expect(off_page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
+    off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Settings", exact=True).click()
+    off_page.get_by_role("button", name="Sign-in & security", exact=True).click()
+    expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
+    expect(off_page.get_by_role("switch", name="Enable administrator TOTP")).to_be_visible()
+    completed.append("an AAL1 account with TOTP off can reach Settings and sees the enable control")
+    off_page.close()
 
     # The authenticated workspace must fit a phone viewport and its drawer must route and close.
     page.set_viewport_size({"width": 390, "height": 844})

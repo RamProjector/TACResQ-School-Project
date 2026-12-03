@@ -24,13 +24,11 @@ def test_nested_panels_are_flattened_without_redundant_card_surfaces():
         assert marker in nested, f"Nested panel hierarchy is missing {marker}"
 
 
-def test_current_overview_directory_flowchart_and_logs_have_distinct_compositions():
+def test_current_overview_directory_and_logs_have_distinct_compositions():
     for selector in (
         ".admin-workspace .admin-overview-grid {",
         ".admin-workspace .admin-metrics {",
         ".admin-workspace #admin-user-management > .admin-toolbar {",
-        ".admin-workspace .admin-ips-flowchart__steps {",
-        ".admin-workspace .admin-ips-flowchart__branches {",
     ):
         assert selector in COMPOSITION, f"Missing current Admin composition: {selector}"
     audit_source = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(encoding="utf-8")
@@ -58,7 +56,7 @@ def test_current_overview_directory_flowchart_and_logs_have_distinct_composition
 
 def test_primary_navigation_restores_settings_without_readding_retired_workspaces():
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "IDS/IPS flowchart"', 'label: "Settings"')
+    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
     for removed in ("Analytics & reports", "Data & continuity", 'label: "Security"'):

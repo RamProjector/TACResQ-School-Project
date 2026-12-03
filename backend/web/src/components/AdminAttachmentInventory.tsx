@@ -317,7 +317,7 @@ export default function AdminAttachmentInventory() {
               {uploadLoading && <span role="status">Refreshing…</span>}
             </div>
             {uploadError && <p className="admin-attachment-live__upload-error" role="alert">{uploadError}</p>}
-            {!uploadError && uploadEvents.length === 0 && !uploadLoading && <p className="admin-attachment-live__upload-empty">No successful object-creation events have been recorded yet. Events begin after the telemetry migration is deployed.</p>}
+            {!uploadError && uploadEvents.length === 0 && !uploadLoading && <p className="admin-attachment-live__upload-empty">No successful object-creation events have been recorded yet.</p>}
             {uploadEvents.length > 0 && (
               <ol className="admin-attachment-live__upload-list">
                 {uploadEvents.map((event) => (
@@ -340,7 +340,7 @@ export default function AdminAttachmentInventory() {
               {deletionLoading && <span role="status">Refreshing…</span>}
             </div>
             {deletionError && <p className="admin-attachment-live__upload-error" role="alert">{deletionError}</p>}
-            {!deletionError && deletionEvents.length === 0 && !deletionLoading && <p className="admin-attachment-live__upload-empty">No deletion events have been recorded. Events begin after the deletion telemetry migration is deployed.</p>}
+            {!deletionError && deletionEvents.length === 0 && !deletionLoading && <p className="admin-attachment-live__upload-empty">No deletion events have been recorded.</p>}
             {deletionEvents.length > 0 && (
               <ol className="admin-attachment-live__upload-list">
                 {deletionEvents.map((event) => (
@@ -363,7 +363,7 @@ export default function AdminAttachmentInventory() {
               {downloadLoading && <span role="status">Refreshing…</span>}
             </div>
             {downloadError && <p className="admin-attachment-live__upload-error" role="alert">{downloadError}</p>}
-            {!downloadError && downloadEvents.length === 0 && !downloadLoading && <p className="admin-attachment-live__upload-empty">No verified download responses have been recorded. This begins after the Edge Function and database migration are deployed.</p>}
+            {!downloadError && downloadEvents.length === 0 && !downloadLoading && <p className="admin-attachment-live__upload-empty">No verified download responses have been recorded.</p>}
             {downloadEvents.length > 0 && (
               <ol className="admin-attachment-live__upload-list">
                 {downloadEvents.map((event) => (
@@ -382,9 +382,8 @@ export default function AdminAttachmentInventory() {
           {integrityWarnings > 0 ? <AlertTriangle size={17} /> : <Database size={17} />}
           <span>
             {integrityWarnings > 0
-              ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
+              ? formatCount(integrityWarnings) + " metadata/reference warnings were reported."
               : "No metadata/reference inconsistencies were reported in this snapshot."}
-            {" "}This inventory does not download or hash object bytes and is not proof of successful upload/download, backup freshness, or restore integrity.
           </span>
         </div>
       )}

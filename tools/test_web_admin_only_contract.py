@@ -58,6 +58,8 @@ assert "incident queue" in web_readme.lower()
 
 # Keep the portal focused on implemented administrative capabilities.
 admin_console = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
+settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+technical_status = (ROOT / "docs/admin-portal-technical-status.md").read_text()
 admin_supabase = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 assert "p_expected_account_status" in admin_supabase.split("api_admin_set_account_status:", 1)[1].splitlines()[0], "Admin lifecycle RPC type must match the compare-and-set SQL signature."
 assert "p_expected_account_status: expectedStatus" in admin_supabase, "Admin lifecycle RPC call must send the expected status for compare-and-set."
@@ -100,6 +102,8 @@ assert "revoke all on function public.api_admin_list_users_page_internal" in ema
 admin_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
 admin_resolution_css = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text()
 admin_security = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
+admin_device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
+admin_device_security_css = (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").read_text()
 assert "@media (max-width: 760px)" in admin_css
 assert ".admin-navigation {" in admin_css
 assert "overflow-x: auto" in admin_css
@@ -115,7 +119,7 @@ assert 'id="admin-account-directory-table" aria-label="Administrator account dir
 assert '<nav className="admin-pagination" aria-label="User directory pagination" aria-controls="admin-account-directory-table">' in admin_console
 assert '<th scope="col">Account</th>' in admin_console
 assert 'id="audit-event-list" aria-busy={loading}' in audit_page
-assert '<nav className="admin-pagination audit-page__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">' in audit_page
+assert '<nav className="admin-pagination admin-activity-log__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">' in audit_page
 assert ".admin-user strong" in admin_css
 # Printed security reports should preserve the page heading and avoid forced blank pages.
 assert ".admin-heading__identity { break-after:avoid; }" in admin_css
@@ -123,11 +127,12 @@ assert ".admin-security-status__coverage { break-before:auto !important; }" in a
 assert "break-inside:avoid-page" in admin_css
 
 # Overview and directory states remain accurate while server-side filters are pending.
-assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin_console
+assert 'className="admin-panel admin-overview-activity"' in admin_console
 assert "Searchable read-only history across seven event sources" not in admin_console
 assert "Searchable read-only history across six event sources" not in admin_console
 assert '{directoryError ? "User data is unavailable" : "No accounts match this filter"}' in admin_console
-assert '{directoryError ? "The page does not substitute demo accounts for live data." : "Try another search or role filter."}' in admin_console
+assert '{directoryError ? "Account records could not be loaded." : "Try another search or role filter."}' in admin_console
+assert "demoUsers" not in admin_console and "mockUsers" not in admin_console
 assert 'disabled={page === 0 || refreshing || directoryFilterPending || Boolean(directoryError)}>Previous' in admin_console
 assert 'disabled={refreshing || directoryFilterPending || Boolean(directoryError) || (page + 1) * pageSize >= totalUsers}>Next' in admin_console
 assert 'aria-busy={loading || refreshing || directoryFilterPending}' in admin_console
@@ -140,38 +145,29 @@ assert 'role="status" aria-live="polite"><LoaderCircle' in admin_console
 assert ".admin-metrics strong { min-width:0; font-size:clamp(20px,2vw,29px); overflow-wrap:anywhere; }" in admin_css
 assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in admin_css
 
-# Overview workspace uses the available content width, keeps activity primary, and preserves honest scope disclosures.
+# Overview keeps current operational metrics and recent activity without static implementation notes.
 assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
 assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
-assert admin_console.index('className="admin-panel admin-overview-activity"') < admin_console.index('className="admin-panel admin-health-panel"')
-assert 'className="admin-overview-shortcuts"' not in admin_console
-assert '<details className="admin-overview-disclosure">' in admin_console
-assert '<summary>Count details</summary>' in admin_console
-assert "Counts are scoped:" not in admin_console
-assert "This summary covers only the three probes listed below" not in admin_console
-assert "Active filters" in admin_console
-assert "Integrated sources · Manila time" in admin_console
-assert 'id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations"' in admin_console
-assert "exact count returned by the protected investigation feed since Manila midnight" in admin_console
-assert "not a complete record of every action or denied attempt" in admin_console
-assert "This preview includes only recorded events available through the protected investigation feed." in admin_console
-assert "Provider acceptance, device delivery, and user receipt are different outcomes." in admin_console
+assert 'className="admin-panel admin-overview-activity"' in admin_console
+assert "admin-overview-shortcuts" not in admin_console
+assert "admin-overview-disclosure" not in admin_console
+assert "admin-health-limitations" not in admin_console
+assert "dependencyHealthLoading" not in admin_console
+assert "dependencyProbes" not in admin_console
+assert "reachableDependencyCount" not in admin_console
+for technical_note in (
+    "exact count returned by the protected investigation feed since Manila midnight",
+    "not a complete record of every action or denied attempt",
+    "This preview includes only recorded events available through the protected investigation feed.",
+    "Provider acceptance, device delivery, and user receipt are different outcomes.",
+    "Counts are scoped:",
+    "Integrated sources · Manila time",
+):
+    assert technical_note not in admin_console, f"Technical disclosure leaked into the Admin UI: {technical_note}"
 assert ".admin-overview-grid" in admin_resolution_css
 assert "container-name: admin-workspace;" in admin_resolution_css
 assert "@container admin-workspace (min-width: 1080px)" in admin_resolution_css
 assert "grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);" in admin_resolution_css
-assert ".admin-overview-shortcuts button:focus-visible" in admin_resolution_css
-assert ".admin-overview-disclosure summary:focus-visible" in admin_resolution_css
-
-# Dependency diagnostics count the same three probes, expose loading limits, and avoid noisy live announcements.
-assert 'aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading}' in admin_console
-assert 'id="admin-health-limitations"' in admin_console
-assert 'reachableDependencyCount === dependencyProbes.length' in admin_console
-assert 'reachableDependencyCount + " of " + dependencyProbes.length + " dependencies responded within the probe threshold"' in admin_console
-assert '{dependencyProbes.map(([label, result]) => (' in admin_console
-assert '"Checked " + formatManilaDateTime(dependencyHealth.checked_at) + " · Asia/Manila"' in admin_console
-assert 'className={"admin-health-status admin-health-status--" + result.status} role="status"' not in admin_console
-assert '.admin-health-grid { grid-template-columns:minmax(0,1fr); }' in admin_css
 
 # MFA status changes must not turn the entire Security panel into a live region.
 assert 'className="admin-panel admin-security-status" aria-labelledby="admin-security-status-title" aria-busy={loading || busy}' in admin_security
@@ -183,13 +179,12 @@ assert 'aria-describedby="admin-backup-enrollment-guidance"' in admin_security
 assert 'id="admin-backup-enrollment-guidance"' in admin_security
 assert '.admin-security-status__enrollment { display:none !important; }' in admin_css
 
-# Security is a focused workspace: live controls stay visible and long
-# implementation/deployment caveats remain in the collapsed coverage disclosure.
+# Security workspace code keeps functional controls; technical coverage notes live in repository docs.
 assert 'className="admin-security-intro"' in admin_console
 assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>' in admin_console
 assert '<AdminSecurityStatus />' in admin_console and '<AdminPasskeys />' in admin_console
 assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
-assert 'Security coverage &amp; deployment notes' in admin_security
+assert 'Security coverage &amp; deployment notes' not in admin_security
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console
 assert 'Admin access review' not in admin_console
@@ -225,7 +220,8 @@ assert "setDebouncedQuery(query.trim());" in admin_console
 assert 'id="admin-directory-search"' in admin_console
 assert 'id="admin-directory-role-filter"' in admin_console
 assert 'aria-controls="admin-account-directory-table" aria-describedby="admin-directory-status"' in admin_console
-assert 'className="admin-table-scroll-hint"' in admin_console
+assert 'className="admin-table-scroll-hint"' not in admin_console
+assert 'role="region" aria-label="Account results; horizontally scrollable" tabIndex={0}' in admin_console
 assert ".admin-toolbar {\n  flex-wrap:wrap;" in admin_css
 assert ".admin-search {\n  flex:1 1 260px;" in admin_css
 assert ".admin-table {\n  min-width:720px;" in admin_css
@@ -334,11 +330,11 @@ assert 'setRoleToast({ type: "error", message: "Enter an audit reason between 10
 assert 'setRoleToast({ type: "success", message: changed.name +' in admin_console
 assert 'setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." })' in admin_console
 assert 'className="admin-modal__error"' not in admin_console
-assert 'aria-describedby="admin-role-dialog-description admin-role-dialog-guidance"' in admin_console
+assert 'aria-describedby="admin-role-dialog-description"' in admin_console
 assert 'id="admin-role-dialog-description"' in admin_console
-assert 'id="admin-role-dialog-guidance"' in admin_console
-assert 'id="admin-change-reason-guidance"' in admin_console
-assert 'aria-describedby="admin-change-reason-guidance admin-reason-count"' in admin_console
+assert 'id="admin-role-dialog-guidance"' not in admin_console
+assert 'id="admin-change-reason-guidance"' not in admin_console
+assert 'aria-describedby="admin-reason-count"' in admin_console
 assert 'id="admin-reason-count"' in admin_console
 assert ".admin-toast-region {" in admin_resolution_css
 assert ".admin-toast--error {" in admin_resolution_css
@@ -394,31 +390,27 @@ assert ".admin-shell--high-contrast .audit-event-card__details dd" in admin_css
 assert ".admin-shell--reduced-motion *::after" in admin_css
 
 
-# Notification settings disclose the actual delivery boundary and do not expose unsafe client-only controls.
-for required_text in (
-    "Persistent in-app notification inbox",
-    "Automatic queue execution",
-    "Not enabled in the current deployment",
-    "Physical-device delivery verification",
-    "not proof that a person received, opened, or acted on an alert",
-    "Do not enable quiet hours, suppression, or per-role delivery switches",
-    "Open notification guidance",
-):
-    assert required_text in admin_console, f"Notification guidance is missing: {required_text}"
-assert "admin-notifications-workspace" in admin_console
-
-
-# Privacy & data guidance remains explicit about the missing controlled case workflow.
-for required_text in (
-    "Identity verification and representative authority",
-    "Not implemented as a controlled workflow",
-    "Per-case authorization and append-only decision audit",
-    "Not implemented — no case actions available",
-    "No personal-data request is submitted or processed here.",
+# Implementation status and operator procedures belong in repository documentation, not the Admin UI.
+for ui_only in (
+    "admin-notifications-workspace",
+    "admin-privacy-workspace",
+    "NOT SEPARATELY CONFIGURED",
+    "Deployment verification still required",
     "Release gates for an online request centre",
+    "This begins after the Edge Function and database migration are deployed.",
+    "admin-ips-flowchart",
+    "Cross-source alerts are not currently generated.",
 ):
-    assert required_text in admin_console, f"Privacy request readiness is missing: {required_text}"
-assert "No personal-data export, correction, deletion, blocking, or retention operation is performed from this page." in admin_console
+    assert ui_only not in settings_workspace + admin_console + admin_device_security, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
+assert "admin-device-security__warning" not in admin_device_security_css, "Implementation-status warning styling must not remain in the website."
+for documented in (
+    "Account-level failed-password lockout",
+    "Notification delivery",
+    "Privacy request workflow",
+    "Attachment storage",
+    "Backup and recovery",
+):
+    assert documented in technical_status, f"Technical status is missing from repository documentation: {documented}"
 
 
 # A delayed initial session snapshot must never overwrite a newer auth event.

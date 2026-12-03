@@ -304,7 +304,7 @@ jobs:
 
       - name: Check Admin session inventory web contract
         run: python3 tools/test_admin_session_inventory_ui_contract.py
-      - name: Check pending MFA cleanup on gate sign-out
+      - name: Check MFA gate sign-out is side-effect-free
         run: python3 tools/test_admin_gate_signout_cleanup_contract.py
 
       - name: Check dependency health monitoring safety contract
@@ -319,7 +319,7 @@ jobs:
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
       - name: Check Admin directory pagination contract
         run: python3 tools/test_admin_directory_pagination_contract.py
-      - name: Check Admin IDS/IPS scope contract
+      - name: Check Admin authorization documentation contract
         run: python3 tools/test_admin_ids_ips_scope_contract.py
 
       - name: Check Admin mobile navigation contract

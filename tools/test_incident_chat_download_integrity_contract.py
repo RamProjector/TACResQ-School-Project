@@ -10,6 +10,7 @@ android = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.
 integrity = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/AttachmentIntegrity.kt").read_text()
 web = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 ui = (ROOT / "backend/web/src/components/AdminAttachmentInventory.tsx").read_text()
+technical_status = (ROOT / "docs/admin-portal-technical-status.md").read_text()
 
 for marker in (
     "CREATE TABLE public.incident_chat_download_events",
@@ -31,8 +32,8 @@ for forbidden in ("object_path", "attachment_path", "signed_url", "message_conte
     )
 
 for marker in (
-    'userClient.auth.getClaims(match[1])',
-    'validateAttachmentDownloadClaims(claimsData.claims, supabaseUrl)',
+    'userClient.auth.getUser(match[1])',
+    'validateAttachmentDownloadClaims(tokenClaims, supabaseUrl)',
     'isAllowedAttachmentDownloadPath(path)',
     'Authorization: authorization',
     'fetch(storageUrl',
@@ -87,6 +88,7 @@ for marker in (
 ):
     assert marker in web, f"Admin download telemetry reader missing {marker}"
 assert "Verified attachment download responses" in ui
-assert "not proof the client received or opened it" in ui
+assert "does not prove that a client received, opened" in technical_status
+assert "does not prove that a client received, opened" not in ui
 
 print("PASS: attachment download uses caller-authorized Storage, trusted server SHA-256 receipt, Android digest comparison, and MFA-protected Admin telemetry.")

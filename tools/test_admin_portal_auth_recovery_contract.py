@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "backend/web/src/App.tsx").read_text(encoding="utf-8")
 HOME = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
 SETTINGS = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
+TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding="utf-8")
 LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
 assert 'event === "PASSWORD_RECOVERY"' in APP
 assert 'passwordRecovery={passwordRecovery}' in APP
@@ -25,8 +26,9 @@ assert 'authErrorStatus(resetError) === 429' in HOME
 assert 'If an account matches that email address' in HOME
 assert 'Too many sign-in requests were received' in HOME
 assert 'Forgot password?' in HOME
-assert 'No additional per-account failed-password lockout' in SETTINGS
-assert 'Authentication → Rate Limits' in SETTINGS
+assert 'No additional per-account failed-password lockout' in TECHNICAL
+assert 'Authentication → Rate Limits' not in SETTINGS
+assert 'Supabase provider rate limits' in TECHNICAL
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
 assert 'setTimeout(' not in HOME, "A client-side timer must not be presented as a security throttle."
@@ -35,3 +37,17 @@ print("PASS: Recovery callback mode survives the PKCE SIGNED_IN event and clears
 print("PASS: PASSWORD_RECOVERY sessions can set a confirmed 12–72 character password.")
 print("PASS: Supabase 429 responses receive explicit retry guidance without fake client throttling.")
 print("PASS: Reset responses avoid revealing whether an email has an account.")
+
+MFA_GATE = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text(encoding="utf-8")
+TOTP_SETTINGS = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text(encoding="utf-8")
+assert "Do not silently enroll or delete factors during" in MFA_GATE
+assert "return { state: \"ready\" };" in MFA_GATE
+assert "AdminTotpSettings" in SETTINGS
+assert 'role="switch"' in TOTP_SETTINGS
+assert 'auth.mfa.enroll({' in TOTP_SETTINGS
+assert 'factorType: "totp"' in TOTP_SETTINGS
+assert "auth.mfa.challengeAndVerify" in TOTP_SETTINGS
+assert "auth.mfa.unenroll" in TOTP_SETTINGS
+assert 'currentLevel !== "aal2"' in TOTP_SETTINGS
+assert 'await auth.signOut({ scope: "global" })' in TOTP_SETTINGS
+print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")

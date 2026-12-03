@@ -1770,11 +1770,6 @@
 /* Incident attachment storage workspace — no media payloads or live provider claims. */
 .admin-attachment-panel { padding-bottom:22px; }
 .admin-attachment-intro { max-width:1000px; margin:0; padding:0 22px 15px; color:#647673; font-size:11px; line-height:1.7; }
-.admin-attachment-callout { display:flex; align-items:flex-start; gap:11px; margin:0 22px 18px; padding:13px 14px; border:1px solid #eadfbd; border-radius:6px; color:#755d2e; background:#fbf7eb; }
-.admin-attachment-callout > svg { flex:0 0 auto; margin-top:1px; }
-.admin-attachment-callout div { display:grid; gap:4px; }
-.admin-attachment-callout strong { font-size:11px; }
-.admin-attachment-callout span { color:#806f4b; font-size:10px; line-height:1.55; }
 .admin-attachment-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:12px; padding:0 22px 20px; }
 .admin-attachment-card { display:flex; min-width:0; flex-direction:column; align-items:flex-start; padding:15px; border:1px solid #e3e8e0; border-radius:7px; background:#fbfcf8; }
 .admin-attachment-card .admin-eyebrow { margin:0 0 9px; }
@@ -1795,7 +1790,6 @@
 .admin-attachment-panel > .admin-panel__footnote a { color:#356e67; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 @media (max-width:760px) {
   .admin-attachment-intro { padding:0 14px 14px; }
-  .admin-attachment-callout { margin:0 14px 14px; }
   .admin-attachment-grid { grid-template-columns:minmax(0,1fr); padding:0 14px 16px; }
   .admin-attachment-operations { margin:0 14px 14px; padding:13px; }
   .admin-attachment-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); padding:0 14px 14px; }
@@ -2635,7 +2629,7 @@
 /* Data & continuity — compact, report-led presentation. */
 .admin-recovery-panel,.admin-attachment-panel { padding-bottom:18px; }
 .admin-recovery-intro,.admin-attachment-intro { max-width:900px; padding-bottom:12px; line-height:1.55; }
-.admin-recovery-status,.admin-attachment-callout { margin-bottom:14px; padding:11px 13px; border-radius:4px; }
+.admin-recovery-status { margin-bottom:14px; padding:11px 13px; border-radius:4px; }
 .admin-recovery-grid,.admin-attachment-grid { gap:0 18px; padding-bottom:14px; }
 .admin-recovery-card,.admin-attachment-card { padding:13px 2px; border:0; border-top:1px solid #e5eae3; border-radius:0; background:transparent; }
 .admin-recovery-card > div { align-items:flex-start; }
@@ -3024,14 +3018,12 @@
 .admin-settings-toggle small { max-width:52ch; font-size:10px; }
 .admin-settings-toggle input { width:20px; height:20px; }
 .admin-settings-security { background:#fafcf8; }
-.admin-settings-security-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; margin-top:7px; }
+.admin-settings-security-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:11px; max-width:760px; margin-top:7px; }
 .admin-settings-security-card { display:grid; grid-template-columns:34px minmax(0,1fr); gap:9px 11px; min-width:0; padding:15px; border:1px solid #e1e9e0; border-radius:9px; background:#fffefa; }
 .admin-settings-security-card__icon { display:grid; width:34px; height:34px; grid-row:span 2; place-items:center; border:1px solid #dce8dd; border-radius:8px; color:#42765e; background:#f2f8f1; }
 .admin-settings-security-card strong { display:block; color:#314c40; font-size:11px; }
 .admin-settings-security-card p { margin:5px 0 0; color:#74827a; font-size:10px; line-height:1.55; }
 .admin-settings-security-card__state { grid-column:2; color:#728778; font:600 8px var(--mono); letter-spacing:.07em; }
-.admin-settings-security-note { display:grid; gap:5px; margin-top:6px; padding:13px 15px; border-left:3px solid #d87851; border-radius:0 7px 7px 0; color:#6f7d74; background:#f7f5ef; font-size:10px; line-height:1.6; }
-.admin-settings-security-note strong { color:#4b6255; font-size:10px; }
 .admin-settings-actions { padding-top:4px; }
 .admin-settings-save { min-height:42px; border-radius:7px; }
 @media (max-width:900px) {
@@ -3089,7 +3081,6 @@
 .admin-settings-security-card strong { font-size:12px; }
 .admin-settings-security-card p { max-width:76ch; font-size:11px; }
 .admin-settings-security-card__state { grid-column:2; grid-row:1; align-self:center; text-align:right; }
-.admin-settings-security-note { margin-top:12px; padding:10px 0; border:0; border-top:1px solid #e8ece5; border-radius:0; background:transparent; }
 @media (max-width:760px) {
   .admin-settings-nav { gap:0 16px; margin-inline:14px; overflow-x:auto; flex-wrap:nowrap; }
   .admin-settings-nav__item { flex:0 0 auto; white-space:nowrap; }

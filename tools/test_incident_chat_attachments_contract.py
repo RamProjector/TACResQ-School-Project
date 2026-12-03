@@ -260,14 +260,16 @@ for required in (
         f"Same-valid-JWT Storage suspension regression missing: {required}"
     )
 
-# Admin must distinguish SQL/source checks from real Storage and device acceptance.
+# Keep rollout and end-to-end acceptance detail in repository documentation, not the Admin UI.
 admin_page = read("backend/web/src/pages/AdminConsole.tsx")
+technical_status = read("docs/admin-portal-technical-status.md")
 for required in (
     "END-TO-END ACCEPTANCE",
     "HTTP and device verification",
     "Isolated HTTP Storage acceptance and Android device verification remain outstanding",
-    "production rollout is not approved by this workspace",
+    "Production rollout is not approved by this workspace",
 ):
-    assert required in admin_page, f"Admin attachment rollout disclosure missing: {required}"
+    assert required in technical_status, f"Repository attachment acceptance status missing: {required}"
+    assert required not in admin_page, f"Technical rollout note leaked into the Admin UI: {required}"
 
 print("PASS: incident chat images use private, incident-authorized storage and bounded Android image attachments.")

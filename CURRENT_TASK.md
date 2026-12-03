@@ -4176,3 +4176,28 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Removed the account-lifecycle source from the System logs filter and display it only as a generic administrative record if returned in the combined feed.
 - Simplified Overview and empty-directory wording to avoid references to unrelated source integrations or demo-data behavior.
 - System logs remain focused on application operations, users, and session references.
+
+
+## 2026-12-03 — Consolidate Admin TOTP management and prevent duplicate mutations
+
+- Kept the Settings page TOTP switch focused on enabling/disabling the account factor. Backup authenticator enrollment and removal remain in the existing Security → Account protection workspace, avoiding two competing backup-factor managers.
+- Added synchronous in-flight guards to the Settings enrollment, verification, pending-factor cancellation, and disable handlers. This prevents rapid repeated clicks from starting overlapping Supabase Auth mutations before React state updates render.
+- Updated the TOTP regression contract to require one canonical backup-factor manager, block enrollment when TOTP is already enabled, and assert the synchronous mutation locks.
+- Branch: `fix/admin-totp-settings-toggle`; PR #383. Relevant commits: `a5c4b994e879b9d02603975f651e19797d0de601`, `c8e58fbc365fb061aca5bf2e27f3940f84aa5e2f`, `db51939f762d4a75022f8b9823cffc8bcf875355`, and `2bd8e9bac57cdffda206b2f673c815ae93802fcf`.
+- Source inspection confirms one backup-enrollment entry point remains and all four Settings mutation handlers acquire/release the in-flight lock. Exact-head frontend review and read-only profile verification passed; RPC grant contract and QA are running; TACResQ CI is pending; Security is running. No new test/build pass is claimed for this latest head until those runs complete.
+- No live Supabase Auth factors, user sessions, production data, Render configuration, or deployments were changed. Live administrator-account enrollment/disable/post-disable sign-in verification remains outstanding.
+
+
+## 2026-12-03 — Restore the Security workspace entry point
+
+- Restored the top-level Security navigation item and URL route so administrators can reach the existing Account protection workspace and its single backup-authenticator manager. This is required by the Settings TOTP guidance added in the preceding update.
+- Updated the navigation contract and browser exercise to verify that Security is reachable and exposes live MFA status and the canonical backup-authenticator control. Updated the Admin technical-status guide to list Security in the primary navigation and identify the correct backup-factor location.
+- Branch: `fix/admin-totp-settings-toggle`; PR #383; route restoration commit `a7f2bb20b180f877a07007e2099fd6f743b0ca69`; documentation correction `48a475effcb3522dab99af805b5ecca30f2d8f9e`.
+- The exact-head Frontend Review and read-only profile verification passed at the route-restoration commit. TACResQ CI, RPC grant contract, QA, and Security were still running/queued at the time of this entry; the later documentation-only commit requires final status refresh. No live Auth factors, sessions, production data, Render configuration, or deployments were changed.
+
+
+## 2026-12-03 — Repair stale Admin navigation regression assertion
+
+- Exact-head TACResQ CI on route-restoration commit `a7f2bb20b180f877a07007e2099fd6f743b0ca69` exposed a stale directory-pagination contract that still prohibited the Security navigation item and expected the old four-route resolver.
+- Updated the contract to require the restored Security route while continuing to prohibit the removed Analytics & reports and Data & continuity workspaces.
+- Fix commit: `b2b6b1fb2f80d1811bfce0c5806fccbd9b88aa19`. The failing source-check result is recorded as **failed** on the prior head; a new exact-head CI run is required to validate the correction. No production or live Auth state was changed.

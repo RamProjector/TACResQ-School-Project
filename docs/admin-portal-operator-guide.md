@@ -5,7 +5,7 @@
 - **Overview:** account totals and recent recorded system activity.
 - **Users & roles:** application users, assigned roles, role changes, per-user activity, and each user's recorded authentication sessions.
 - **System logs:** recorded user operations and session activity.
-- **IDS/IPS flowchart:** the required user, session, role/permission validation, operation logging, and administrator notification process.
+- **Settings:** workspace preferences, accessibility, and sign-in security.
 
 ## Required system log record
 
@@ -17,11 +17,11 @@ The allowed `actions` values are **ADD**, **EDIT**, and **DELETE**.
 
 The System logs page reads the protected event feed. Do not treat the presence of an event in that feed as proof that every source writes all seven required fields. Confirm each action writer and its field mapping before marking the logging criterion complete.
 
-## Role and permission checks
+## Authorization and permission checks
 
-The required IDS/IPS process compares each user's assigned role or roles and permissions with the requested operation. An assignment that does not apply to the user must prevent the operation, be recorded, and trigger an administrator warning and notification.
+The portal does not expose a separate diagram page. Authorization remains enforced by the application and protected backend operations: resolve the authenticated user and session, verify the assigned role and permission for the requested action, reject unauthorized operations, and record security-relevant outcomes for administrator investigation. Unauthorized operations must trigger the configured administrator warning and notification path.
 
-The directory currently displays the assigned role. A complete role/permission mapping and trusted discrepancy-detection/notification path must be verified before this criterion is considered complete.
+The directory displays assigned roles. Role changes and privileged operations must continue to use the protected server-side authorization path; a visual role label is not an authorization decision.
 
 ## Administrator access
 

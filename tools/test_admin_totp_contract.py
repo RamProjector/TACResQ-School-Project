@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Contract checks for mandatory Google Authenticator TOTP on TACResQ Admin."""
+"""Contract checks for TACResQ Admin TOTP settings and privileged MFA enforcement."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 gate = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
+totp_settings = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text()
+settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
 home = (ROOT / "backend/web/src/pages/Home.tsx").read_text()
 admin = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 migration = (ROOT / "supabase/migrations/20261122050858_require_totp_for_admin_rpcs.sql").read_text().lower()
@@ -23,15 +25,31 @@ for marker in (
     'autocomplete="one-time-code"',
     'pattern="[0-9]{6}"',
 ):
-    assert marker in gate.lower(), f"Missing Admin TOTP flow marker: {marker}"
+    assert marker in (gate + totp_settings).lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
+assert '<AdminTotpSettings />' in settings_workspace
+assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
+assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
+assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
+assert "Previously issued access tokens may remain valid until they expire" in totp_settings, "Disabling MFA must disclose the access-token expiry window before confirmation."
+assert "Privileged administrator actions will stay locked until TOTP is enabled again" in totp_settings, "The UI must explain the effect of disabling TOTP while server-side AAL2 remains enforced."
+assert "Add backup authenticator" not in totp_settings, "Backup enrollment must have one canonical location in Security → Account protection."
+assert "Backup authenticators are managed in Security → Account protection." in totp_settings, "The TOTP switch must direct administrators to the existing backup-factor manager."
+assert "const actionInFlightRef = useRef(false)" in totp_settings
+for handler in ("startEnrollment", "verifyEnrollment", "cancelPendingEnrollment", "disableTotp"):
+    body = totp_settings.split(f"async function {handler}", 1)[1].split("\n  }", 1)[0]
+    assert "actionInFlightRef.current" in body, f"{handler} must synchronously lock duplicate Auth mutations."
+assert "if (busy || actionInFlightRef.current || loading || enabled || pending.length > 0) return;" in totp_settings, "The Settings enrollment flow must only enable TOTP when the account currently has no verified factor and no Auth mutation is in flight."
+assert "admin-totp-security-note" not in totp_settings, "Technical implementation notes belong in repository documentation, not the Admin UI."
+assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
+
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
 assert 'className="admin-security-intro"' in admin
 assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
 assert "Administrator access requires Google Authenticator TOTP." not in admin
-assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-label="System logs"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page."
+assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-labelledby="admin-system-logs-title"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page with its visible heading as the accessible name."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
 assert "previousFocus.current = document.activeElement instanceof HTMLElement" in admin
 assert "if (trigger?.isConnected) trigger.focus()" in admin, "Closing the role-change dialog must restore focus to its trigger when it still exists."
@@ -76,7 +94,7 @@ assert 'new Date(point.day + "T00:00:00Z").toLocaleDateString' in admin and 'tim
 assert "admin-audit-panel" not in admin
 assert "api_admin_list_audit_logs_page" in supabase_client
 assert '<h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>' in audit_page, "Internal identifiers must remain in the separate technical-context disclosure."
-assert 'className="audit-page__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
+assert 'className="admin-activity-log__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
 assert "Actor profile ID" in audit_page and "Target profile ID" in audit_page
 assert 'if (value === "account_lifecycle_audit_logs") return "Administrative record";' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed without exposing an unnecessary source label."
 assert "api_admin_list_account_lifecycle_events" in supabase_client
@@ -86,14 +104,12 @@ assert "SENSITIVE_AUDIT_DETAIL_KEY" in audit_page, "Activity details must redact
 assert (ROOT / "docs/security/admin-session-revocation-and-auth-audit-boundaries.md").exists()
 
 # The Security page reports live Supabase Auth state without exposing factor secrets.
-# Initial enrollment must hide the password-equivalent TOTP setup key by default,
-# expose it only through an explicit accessible control, and clear it after use.
-assert 'type={showSecret ? "text" : "password"}' in gate
-assert 'aria-label={showSecret ? "Hide manual setup key" : "Show manual setup key"}' in gate
-assert "setSecret(\"\")" in gate, "Initial TOTP enrollment must clear the setup key after verification/cancellation."
-assert 'type="text" readOnly value={secret}' not in gate, "Do not render the initial TOTP setup key in clear text by default."
-gate_css = (ROOT / "backend/web/src/components/AdminMfaGate.css").read_text()
-assert ".mfa-secret-field" in gate_css and "@media (max-width:420px)" in gate_css, "The secret reveal control must remain usable on narrow screens."
+# The sign-in gate verifies existing factors only. Enrollment and cancellation are owned by Settings.
+assert "parseTotpEnrollment" not in gate
+assert 'state: "enroll"' not in gate
+assert "qrCode" not in gate and "secret" not in gate
+assert "Do not silently enroll or delete factors during" in gate
+assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in admin
 assert "<AdminSecurityStatus />" in admin
@@ -115,10 +131,8 @@ assert "getAuthenticatorAssuranceLevel()" in backup_enrollment, "Backup enrollme
 assert 'aal.currentLevel !== "aal2" || !usedTotp' in backup_enrollment, "Backup enrollment must require fresh TOTP-verified AAL2 immediately before creating a factor."
 assert "enrollment.secret" in security_status and "enrollment.qrCode" in security_status
 assert "auth.mfa.unenroll({ factorId: enrollment.factorId })" in security_status, "Only the pending factor created by this enrollment flow may be cancelled."
-gate_cancel = gate.split("async function cancelEnrollment()", 1)[1].split("async function verifyCode", 1)[0]
-assert "state !== \"enroll\"" in gate_cancel
-assert "auth.mfa.unenroll({ factorId })" in gate_cancel, "The sign-in gate may cancel only its own pending factor."
-assert "onSignOut()" in gate_cancel, "Cancelling initial MFA setup must sign out rather than leave an unenrolled Admin session active."
+assert "auth.mfa.unenroll(" not in gate, "The sign-in gate must not add or remove authenticator factors."
+assert "cancelEnrollment" not in gate, "Pending-factor cleanup belongs to the account Settings control."
 assert "auth.mfa.unenroll(" not in gate.split("async function prepareAdminMfa()", 1)[1].split("export default function AdminMfaGate", 1)[0], "Sign-in preparation must not delete pending factors from other devices."
 assert "snapshot.factors.length >= 10" in security_status
 assert "Backup authenticator" in security_status and "separate device" in security_status

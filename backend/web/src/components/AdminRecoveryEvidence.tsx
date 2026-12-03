@@ -247,7 +247,7 @@ export default function AdminRecoveryEvidence() {
       setSha256("");
       setNote("");
       setPageIndex(0);
-      setNotice("Operator-attested evidence was recorded. This entry does not independently verify the provider artifact or restore result.");
+      setNotice("Recovery evidence recorded.");
       if (pageIndex === 0 && (providerFilter === "all" || providerFilter === provider)) {
         await refresh();
       } else {
