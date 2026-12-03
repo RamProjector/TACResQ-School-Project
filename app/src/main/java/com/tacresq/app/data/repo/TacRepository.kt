@@ -129,8 +129,10 @@ class TacRepository(
         require(recovery.accessToken.isNotBlank()) {
             "The recovery link is invalid or expired. Request a new link."
         }
-        val expiresAt = System.currentTimeMillis() +
-            recovery.expiresInSeconds.coerceIn(60L, 86_400L) * 1_000L
+        require(recovery.expiresInSeconds in 1L..86_400L) {
+            "The recovery session returned an invalid expiry."
+        }
+        val expiresAt = System.currentTimeMillis() + recovery.expiresInSeconds * 1_000L
         store.saveRecoverySession(SessionStore.RecoverySession(recovery.accessToken, expiresAt))
     }
 

@@ -51,9 +51,13 @@ class SupabaseTacApi private constructor(
         val session = auth.verifyRecovery(RecoveryVerifyRequest(tokenHash = tokenHash))
         val accessToken = session.accessToken?.takeIf(String::isNotBlank)
             ?: throw IOException("The recovery link did not establish a valid session.")
+        val expiresInSeconds = session.expiresInSeconds ?: 3_600L
+        if (expiresInSeconds !in 1L..86_400L) {
+            throw IOException("The recovery session returned an invalid expiry.")
+        }
         return PasswordRecoverySession(
             accessToken = accessToken,
-            expiresInSeconds = (session.expiresInSeconds ?: 3_600L).coerceIn(60L, 86_400L),
+            expiresInSeconds = expiresInSeconds,
         )
     }
 

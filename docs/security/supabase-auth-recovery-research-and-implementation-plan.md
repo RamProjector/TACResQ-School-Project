@@ -1,98 +1,36 @@
 # TACResQ Supabase Auth Recovery — Research and Implementation Plan
 
-**Status:** Android client and automated test implementation added in the current feature branch. Production activation remains blocked pending verification/update of the Supabase recovery email template, redirect allowlist, and SMTP delivery. No Supabase Auth settings, email templates, SMTP settings, or production redirect allowlists were changed.
+**Status:** Android client implementation and automated source/API tests are in the feature branch. The app-side flow is implemented, but production email delivery and callback acceptance remain unverified because the Supabase Auth email template, redirect allowlist, and SMTP configuration have not been changed.
 **Scope:** Android Supabase Auth account recovery. This is separate from Laravel Sanctum password change and token revocation.
 
-## 1. Current repository findings
+## 1. Current implementation
 
-- Android authentication calls Supabase Auth through the app's Retrofit-based `SupabaseAuthWire` interface.
-- The app currently supports password login, signup, and local-scope logout.
-- The existing `Forgot password?` dialog explicitly says recovery is not connected and does not claim an email was sent.
-- `AppConfig.AUTH_REDIRECT_URL` is `tacresq://auth/callback`.
-- `AuthCallbackMessage` recognizes the exact callback URI but deliberately does not consume access tokens or token material from query parameters or fragments. Its test includes an untrusted access-token fragment and verifies only an informational message is returned.
-- The Android app persists sessions encrypted with Android Keystore. Any recovery session must pass through the same persistence path; do not introduce a second plaintext token store.
-- The Laravel `/change-password` route applies only to legacy Laravel Sanctum personal access tokens. It is not a Supabase Auth password reset endpoint and must not be presented as one.
+- Android sends password-recovery requests directly to Supabase Auth `POST /auth/v1/recover`; it does not route recovery through the Laravel Sanctum password-change endpoint.
+- The request uses the configured `tacresq://auth/callback` redirect and a neutral response that does not disclose whether an account exists.
+- The app accepts only the exact TACResQ callback URI with exactly two query parameters: `type=recovery` and one `token_hash`. Duplicate, extra, malformed, wrong-type, or access-token parameters are rejected.
+- The token hash is submitted to Supabase Auth `POST /auth/v1/verify`. The app does not treat a deep link itself as authentication and never accepts an access token from a query parameter or fragment.
+- A verified recovery access token is stored separately from the normal app session, encrypted with the existing Android Keystore AES-GCM key, and expires according to the provider's `expires_in` response.
+- The new password is sent to Supabase Auth `PUT /auth/v1/user` with only that verified recovery bearer token. The flow does not create a normal signed-in app session; after success, the user returns to sign-in.
+- The recovery UI checks password confirmation and uses the existing breached-password checker. The email request has a local cooldown and provider throttling is surfaced without revealing account existence.
+- A recovery callback received while a normal app session is active first signs out that local session. Recovery credentials are never added to normal navigation state or logs.
+- The old "not connected" dialog has been replaced with the recovery request, link-verification, password-update, and completion states.
 
 ## 2. Provider behavior and constraints
 
-Supabase documents password recovery as two distinct operations:
+Supabase password recovery has two distinct operations:
 
 1. Request a recovery email with the user's email address and a configured redirect URL.
-2. After the recovery link is validated and a recovery session is established, let the user enter a new password and submit an authenticated user update.
+2. Validate the email proof, establish a recovery session, and submit an authenticated password update.
 
-Supabase's reset request is designed not to disclose whether an email belongs to an account. The app must show the same neutral success message for existing and unknown accounts. Do not add client-side account-existence checks or distinguish provider responses in the UI.
+Supabase's reset request is designed not to disclose whether an email belongs to an account. The app shows the same neutral message for existing and unknown accounts. Do not add client-side account-existence checks or distinguish provider responses in the UI.
 
-Supabase documents both implicit and PKCE recovery flows. PKCE requires a one-time authorization-code exchange; recovery templates can use a token-hash confirmation route. TACResQ currently uses a small Retrofit Auth wrapper rather than the Supabase Kotlin SDK, so the exact callback and token-exchange behavior must be selected and tested before adding the recovery UI.
+This implementation selects the token-hash proof flow rather than PKCE. The app expects the email link to deliver `token_hash` and `type=recovery` as query parameters, then redeems that one-time proof through the Auth verify endpoint. The default email confirmation template may instead verify the token and redirect with access-token fragments; that format is intentionally not accepted by the app.
 
-The default Supabase email sender is best-effort and rate-limited. A production-ready recovery feature depends on a verified email template, configured redirect allowlist, and working SMTP delivery. Do not promise delivery based solely on an HTTP success response.
+The default Supabase email sender is best-effort and rate-limited. An HTTP success response from the recovery endpoint is not proof that an email was delivered.
 
-## 3. Required secure flow
+## 3. Required Supabase configuration
 
-### Phase A — Recovery request
-
-- Validate and normalize the email locally; do not query the profile table to determine whether it exists.
-- Send the request directly to Supabase Auth using the configured `tacresq://auth/callback` redirect only after the redirect is confirmed in the Supabase Auth URL allowlist.
-- Use a neutral response such as: "If an account matches that address, a recovery link will be sent."
-- Apply a local submission cooldown to prevent repeated taps. Treat Supabase's own rate limiting as an additional control, not the only control.
-- Never log the email, recovery token, authorization header, or full recovery URL.
-- Do not add recovery tokens or passwords to DataStore, analytics, crash reports, or navigation arguments.
-
-### Phase B — Validate the email link
-
-- Accept only the exact TACResQ scheme, host, and callback path.
-- Validate the expected recovery flow type and one-time proof with Supabase Auth. A deep link by itself is never proof of authentication.
-- Prefer a documented one-time PKCE/code or token-hash verification flow. Do not accept an arbitrary `access_token` query parameter or fragment as authenticated session material.
-- Reject expired, malformed, replayed, wrong-purpose, or already-consumed proofs.
-- Do not display the password-change screen until Supabase confirms a recovery session.
-- Keep signup confirmation and password recovery as distinct callback states; the existing generic "sign in with your email and password" callback must not be mistaken for a completed password reset.
-
-### Phase C — Set the new password
-
-- Require a new password and confirmation; enforce the project's password policy and breached-password check where applicable.
-- Submit the update only with the verified recovery session.
-- On success, clear the recovery session and any temporary proof from memory and local storage, then require a normal sign-in unless Supabase's documented session behavior and tests establish a safe alternative.
-- Revoke other sessions according to the chosen Supabase Auth policy; verify the actual provider semantics rather than assuming Laravel Sanctum's `logout-all` behavior applies.
-- Return generic, safe error messages. Never expose raw Supabase error bodies.
-
-## 4. Implementation gates
-
-Do not implement or enable the production recovery flow until all are verified:
-
-1. Supabase Auth redirect allowlist contains only the intended TACResQ callback URI(s), not broad wildcards.
-2. The deployed recovery email template produces the selected proof format and correct redirect.
-3. The app manifest deep-link intent filter accepts only the expected scheme/host/path.
-4. A real device can receive the email, open the app, validate a valid recovery proof, and reject expired/replayed/wrong-purpose proofs.
-5. Password update requires a validated recovery session and does not accept an arbitrary user-supplied access token.
-6. Recovery requests do not reveal whether an account exists.
-7. Session storage remains encrypted with Android Keystore and logout/revocation behavior is covered by tests.
-8. The configured email provider can deliver messages reliably enough for the intended operational use.
-
-## 5. Test matrix
-
-- Existing and unknown email addresses receive the same UI response.
-- Rapid repeated taps are blocked locally; provider throttling is handled without exposing account existence.
-- Invalid email input causes no network request.
-- Wrong callback scheme, host, path, port, user-info, or malformed URI is rejected.
-- Arbitrary query/fragment access tokens are ignored and never establish a session.
-- Expired, replayed, wrong-purpose, and malformed recovery proofs fail closed.
-- Signup confirmation does not open the password-reset form.
-- A recovery callback without successful server verification does not unlock password update.
-- New password mismatch/weak password fails locally.
-- A failed password update does not report success or erase the user's only recovery path prematurely.
-- Successful update clears temporary recovery state and follows the verified session-revocation policy.
-- No token, password, or recovery URL appears in logs or crash diagnostics.
-
-## 6. References
-
-- Supabase password-based Auth and password recovery: https://supabase.com/docs/guides/auth/passwords
-- Supabase Kotlin reset-password request: https://supabase.com/docs/reference/kotlin/auth-resetpasswordforemail
-- Supabase Kotlin Auth API reference: https://supabase.com/docs/reference/kotlin/v2
-- Supabase native mobile deep linking: https://supabase.com/docs/guides/auth/native-mobile-deep-linking
-- Supabase PKCE flow: https://supabase.com/docs/guides/auth/sessions/pkce-flow
-
-**Implementation:** The Android branch now requests recovery emails, accepts only an exact `tacresq://auth/callback` URI with `type=recovery` and a single `token_hash`, verifies that one-time proof through Supabase Auth, stores the resulting short-lived recovery access token separately using the existing Android Keystore AES-GCM encryption, and updates the password only with that verified recovery bearer token. It does not trust access tokens from URI query parameters or fragments and does not create a normal logged-in app session during recovery.
-
-**Required Supabase recovery email template:** Configure the recovery email to link directly to the app callback with the one-time token hash, not the default confirmation URL that redirects with an access-token fragment:
+The Supabase Auth recovery email template must link directly to the one-time token hash and the requested redirect URL. The expected template body is:
 
 ```html
 <h2>Reset your TACResQ password</h2>
@@ -100,6 +38,43 @@ Do not implement or enable the production recovery flow until all are verified:
 <p><a href="{{ .RedirectTo }}?type=recovery&amp;token_hash={{ .TokenHash }}">Reset password</a></p>
 ```
 
-The request sends `redirect_to=tacresq://auth/callback`; confirm that exact URI is present in the Supabase Auth redirect allowlist. Do not add broad wildcards.
+The Android request sends `redirect_to=tacresq://auth/callback`. Add that exact URI to the Supabase Auth redirect allowlist. Do not use broad wildcard redirects.
 
-**Production gate:** The Supabase connector available to this workspace does not expose Auth email-template or redirect-allowlist mutation. The template and allowlist therefore remain unverified and unchanged. A real-device email round-trip and SMTP delivery test are still required before this feature can be called production-ready. The current callback uses a custom URI scheme; prefer a verified HTTPS Android App Link for broad production rollout if the project can publish the matching asset-links file and signing-certificate fingerprint. Do not claim delivery until SMTP and the deployed callback are verified.
+**Configuration status:** The connected Supabase tools available in this workspace do not expose Auth email-template or redirect-allowlist mutation. No Auth settings, email templates, SMTP settings, or production allowlists have been changed. These settings must be verified in the Supabase project before production rollout.
+
+## 4. Security and rollout gates
+
+1. Verify the recovery email template uses `{{ .RedirectTo }}`, `{{ .TokenHash }}`, and `type=recovery`, and does not send access tokens in URL fragments.
+2. Verify the exact callback URI is allowed in Supabase Auth; reject broad wildcards.
+3. Verify SMTP/provider delivery with real recipient mailboxes. Do not promise delivery based only on HTTP 200.
+4. Test the full round trip on a physical Android device using the intended release build.
+5. The current callback uses a custom URI scheme. A different installed app may register the same scheme and intercept the one-time proof. For broad production deployment, prefer a verified HTTPS Android App Link with a matching asset-links file and the actual release-signing certificate fingerprint. Release signing is not currently configured in CI, so this verification is still outstanding.
+6. Verify Supabase's actual session-revocation behavior after password change. This implementation clears its local recovery session and requires a normal sign-in; it does not claim to revoke other devices' sessions.
+7. Do not call the feature production-ready until the email template, allowlist, SMTP, callback ownership, and full device round-trip have all been verified.
+
+## 5. Automated coverage in the branch
+
+- Callback tests verify the exact scheme/host/path, reject malformed URIs, ignore access-token fragments, and reject wrong-purpose, duplicate, extra, or malformed recovery query parameters.
+- MockWebServer tests verify the request, token-hash verification, and authenticated password-update REST calls.
+- The source contract verifies that the recovery token remains separate from the normal app session, is encrypted with Android Keystore, expires and clears, and is not accepted from arbitrary access-token URL parameters.
+- CI runs the recovery source contract alongside Android source checks, Gradle builds, JVM tests, instrumentation-test compilation, and lint.
+
+## 6. Manual provider/device test matrix still required
+
+- Existing and unknown email addresses produce the same user-facing response.
+- The configured provider actually sends the recovery email to a real mailbox.
+- The email link opens the intended TACResQ app on a physical device.
+- A valid token hash establishes the recovery session; expired, replayed, wrong-purpose, and already-consumed proofs fail closed.
+- Signup confirmation remains distinct from password recovery.
+- A weak or breached password is rejected; mismatch does not send a request.
+- A failed password update does not report success; expired recovery credentials return the user to request a new link.
+- The resulting normal sign-in works with the new password.
+- Verify whether other active Supabase sessions are revoked or remain active after the password change.
+
+## 7. References
+
+- Supabase password-based Auth and password recovery: https://supabase.com/docs/guides/auth/passwords
+- Supabase Kotlin reset-password request: https://supabase.com/docs/reference/kotlin/auth-resetpasswordforemail
+- Supabase Kotlin Auth API reference: https://supabase.com/docs/reference/kotlin/v2
+- Supabase native mobile deep linking: https://supabase.com/docs/guides/auth/native-mobile-deep-linking
+- Supabase PKCE flow: https://supabase.com/docs/guides/auth/sessions/pkce-flow
