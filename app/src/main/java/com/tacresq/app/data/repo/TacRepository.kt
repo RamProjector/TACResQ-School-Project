@@ -16,6 +16,7 @@ import com.tacresq.app.data.model.UserNotification
 import com.tacresq.app.data.model.IncidentMessage
 import com.tacresq.app.data.model.toCachedRequesterIncidentStatus
 import com.tacresq.app.data.remote.AuthResponse
+import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.TacAssignmentHistoryApi
 import com.tacresq.app.data.remote.TacDeviceSecurityApi
@@ -108,6 +109,11 @@ class TacRepository(
 
     suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
         startSession(api.register(RegisterRequest(name.trim(), email.trim(), phone.trim(), password)))
+    }
+
+    suspend fun resendSignupConfirmation(email: String): Result<Unit> = call {
+        require(email.isNotBlank()) { "Enter your email address." }
+        api.resendSignupConfirmation(email.trim())
     }
 
     suspend fun logout() {
@@ -560,6 +566,8 @@ class TacRepository(
             Result.failure(ApiException(errorMessage(e), e.code()))
         } catch (e: IOException) {
             Result.failure(ApiException("No connection. Check your network and try again."))
+        } catch (e: EmailConfirmationRequiredException) {
+            Result.failure(e)
         } catch (e: ApiException) {
             // Preserve deliberate, user-safe validation and feature-availability messages.
             Result.failure(e)
@@ -582,6 +590,13 @@ class TacRepository(
         val authPath = e.response()?.raw()?.request?.url?.encodedPath.orEmpty()
         if (authPath.endsWith("/auth/v1/token")) {
             return signInHttpErrorMessage(e.code())
+        }
+        if (authPath.endsWith("/auth/v1/resend")) {
+            return if (e.code() == 429) {
+                "Too many confirmation email requests. Wait a moment before trying again."
+            } else {
+                "We couldn't send a confirmation email right now. Check the address or try again later."
+            }
         }
         if (authPath.endsWith("/auth/v1/signup")) {
             return if (e.code() == 429) {
