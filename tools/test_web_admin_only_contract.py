@@ -140,39 +140,21 @@ assert 'role="status" aria-live="polite"><LoaderCircle' in admin_console
 assert ".admin-metrics strong { min-width:0; font-size:clamp(20px,2vw,29px); overflow-wrap:anywhere; }" in admin_css
 assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in admin_css
 
-# Overview workspace uses the available content width, keeps activity primary, and preserves honest scope disclosures.
+# Overview keeps its compact operational snapshot and recent activity as the primary workspace.
 assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
 assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
 assert 'className="admin-panel admin-overview-activity"' in admin_console
+assert 'id="admin-overview-activity-title"' in admin_console
+assert 'Recent recorded activity' in admin_console
+assert 'onClick={() => void refreshTodayActivity()}' in admin_console
+assert 'onClick={navigateToTodayActivityLog}' in admin_console
+assert 'Open today’s logs' in admin_console
+assert 'todayActivityEvents.map((event) => (' in admin_console
+assert 'No matching log entries were returned today.' in admin_console
+assert 'Today\'s recorded activity could not be loaded.' in admin_console
 assert 'className="admin-panel admin-health-panel"' not in admin_console
-assert 'className="admin-overview-shortcuts"' not in admin_console
-assert '<details className="admin-overview-disclosure">' in admin_console
-assert '<summary>Count details</summary>' in admin_console
-assert "Counts are scoped:" not in admin_console
-assert "This summary covers only the three probes listed below" not in admin_console
-assert "Active filters" in admin_console
-assert "Integrated sources · Manila time" in admin_console
-assert 'id="admin-health-limitations" className="admin-overview-disclosure admin-health-limitations"' in admin_console
-assert "exact count returned by the protected investigation feed since Manila midnight" in admin_console
-assert "not a complete record of every action or denied attempt" in admin_console
-assert "This preview includes only recorded events available through the protected investigation feed." in admin_console
-assert "Provider acceptance, device delivery, and user receipt are different outcomes." in admin_console
-assert ".admin-overview-grid" in admin_resolution_css
-assert "container-name: admin-workspace;" in admin_resolution_css
-assert "@container admin-workspace (min-width: 1080px)" in admin_resolution_css
-assert "grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);" in admin_resolution_css
-assert ".admin-overview-shortcuts button:focus-visible" in admin_resolution_css
-assert ".admin-overview-disclosure summary:focus-visible" in admin_resolution_css
-
-# Dependency diagnostics count the same three probes, expose loading limits, and avoid noisy live announcements.
-assert 'aria-describedby="admin-health-limitations" aria-busy={dependencyHealthLoading}' in admin_console
-assert 'id="admin-health-limitations"' in admin_console
-assert 'reachableDependencyCount === dependencyProbes.length' in admin_console
-assert 'reachableDependencyCount + " of " + dependencyProbes.length + " dependencies responded within the probe threshold"' in admin_console
-assert '{dependencyProbes.map(([label, result]) => (' in admin_console
-assert '"Checked " + formatManilaDateTime(dependencyHealth.checked_at) + " · Asia/Manila"' in admin_console
-assert 'className={"admin-health-status admin-health-status--" + result.status} role="status"' not in admin_console
-assert '.admin-health-grid { grid-template-columns:minmax(0,1fr); }' in admin_css
+assert 'dependencyProbes' not in admin_console
+assert 'dependencyHealth' not in admin_console
 
 # MFA status changes must not turn the entire Security panel into a live region.
 assert 'className="admin-panel admin-security-status" aria-labelledby="admin-security-status-title" aria-busy={loading || busy}' in admin_security
