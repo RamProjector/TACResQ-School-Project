@@ -128,7 +128,10 @@ class SupabaseAuthLoginProxyTest {
                 assertTrue(expected.message.orEmpty().contains("cannot verify yet"))
             }
             assertEquals(2, server.requestCount)
-            assertEquals("/auth/v1/factors", server.takeRequest().let { server.takeRequest().path })
+            server.takeRequest() // Password exchange.
+            val factorsRequest = server.takeRequest()
+            assertEquals("/auth/v1/factors", factorsRequest.path)
+            assertEquals("Bearer aal1-token", factorsRequest.getHeader("Authorization"))
         } finally {
             server.shutdown()
         }
