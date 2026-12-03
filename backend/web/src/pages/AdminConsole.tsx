@@ -116,7 +116,7 @@ const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "di
 
 function resolveSettingsPage(search: string): AdminSettingsPage {
   const page = new URLSearchParams(search).get("adminSettings");
-  return ["general", "accessibility", "notifications", "privacy", "security"].includes(page ?? "") ? page as AdminSettingsPage : "general";
+  return ["general", "accessibility", "security"].includes(page ?? "") ? page as AdminSettingsPage : "general";
 }
 
 function resolveAdminSection(search: string): AdminSection {

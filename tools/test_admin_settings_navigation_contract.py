@@ -13,6 +13,8 @@ assert '"security"].includes(page ?? "")' in CONSOLE
 assert '"notifications"' not in TYPES and '"privacy"' not in TYPES
 assert 'label: "Notifications"' not in WORKSPACE and 'label: "Privacy & data"' not in WORKSPACE
 assert '"security"' in TYPES
+assert '["general", "accessibility", "security"]' in CONSOLE
+assert '"notifications"' not in CONSOLE and '"privacy"' not in CONSOLE
 assert 'settingsPage === "security"' in WORKSPACE
 assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
