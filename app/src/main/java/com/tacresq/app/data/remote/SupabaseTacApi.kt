@@ -394,6 +394,7 @@ private interface SupabaseAuthWire {
     @POST("auth/v1/resend")
     suspend fun resendSignupConfirmation(
         @Body body: ResendSignupBody,
+        @Query("type") type: String = "signup",
         @Query("redirect_to") redirectTo: String = AppConfig.AUTH_REDIRECT_URL,
     ): ResponseBody
 
@@ -575,7 +576,7 @@ private interface SupabaseStorageWire {
 private data class DownloadIncidentChatAttachmentRequest(val path: String)
 private data class SupabaseSession(@SerializedName("access_token") val accessToken: String?)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
-private data class ResendSignupBody(val type: String = "signup", val email: String)
+private data class ResendSignupBody(val email: String)
 private class EmptyRpcBody
 private data class DutyStatusRpc(@SerializedName("p_duty_status") val status: String)
 private data class CreateIncidentV4Rpc(
