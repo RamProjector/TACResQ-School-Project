@@ -41,6 +41,14 @@ WHERE auth_user_id IN (
   '00000000-0000-4000-8000-000000000941'
 );
 
+INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+SELECT p.id, fixture.session_id, statement_timestamp()
+FROM (VALUES
+  ('00000000-0000-4000-8000-000000000940'::uuid, '10000000-0000-4000-8000-000000000940'::uuid),
+  ('00000000-0000-4000-8000-000000000941'::uuid, '10000000-0000-4000-8000-000000000941'::uuid)
+) AS fixture(auth_user_id, session_id)
+JOIN public.profiles p ON p.auth_user_id = fixture.auth_user_id;
+
 INSERT INTO public.incidents (
   requester_id, type, description, latitude, longitude,
   location_recorded_at, location_source, is_claimable
@@ -220,7 +228,7 @@ if ! {
   cat "$tmp_dir/cross-field.out" "$tmp_dir/cross-dispatch.out" "$tmp_dir/cross-dispatch.err" >&2
   exit 1
 fi
-if [[ "$cross_dispatch_status" -eq 1 ]] && ! grep -q 'no longer available' "$tmp_dir/cross-dispatch.err"; then
+if [[ "$cross_dispatch_status" -eq 1 ]] && ! grep -Eq 'no longer available|already assigned' "$tmp_dir/cross-dispatch.err"; then
   echo "Dispatcher lost field-vs-dispatch race for an unexpected reason." >&2
   cat "$tmp_dir/cross-dispatch.err" >&2
   exit 1
@@ -271,12 +279,12 @@ if [[ $((dispatch_a_status + dispatch_b_status)) -ne 1 ]]; then
   cat "$tmp_dir/dispatch-a.out" "$tmp_dir/dispatch-b.out" "$tmp_dir/dispatch-a.err" "$tmp_dir/dispatch-b.err" >&2
   exit 1
 fi
-if [[ "$dispatch_a_status" -eq 1 ]] && ! grep -q 'no longer available' "$tmp_dir/dispatch-a.err"; then
+if [[ "$dispatch_a_status" -eq 1 ]] && ! grep -Eq 'no longer available|already assigned' "$tmp_dir/dispatch-a.err"; then
   echo "Dispatcher A lost the race for an unexpected reason." >&2
   cat "$tmp_dir/dispatch-a.err" >&2
   exit 1
 fi
-if [[ "$dispatch_b_status" -eq 1 ]] && ! grep -q 'no longer available' "$tmp_dir/dispatch-b.err"; then
+if [[ "$dispatch_b_status" -eq 1 ]] && ! grep -Eq 'no longer available|already assigned' "$tmp_dir/dispatch-b.err"; then
   echo "Dispatcher B lost the race for an unexpected reason." >&2
   cat "$tmp_dir/dispatch-b.err" >&2
   exit 1
@@ -334,6 +342,14 @@ WHERE auth_user_id IN (
   '00000000-0000-4000-8000-000000000963',
   '00000000-0000-4000-8000-000000000964'
 );
+
+INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+SELECT p.id, fixture.session_id, statement_timestamp()
+FROM (VALUES
+  ('00000000-0000-4000-8000-000000000963'::uuid, '10000000-0000-4000-8000-000000000963'::uuid),
+  ('00000000-0000-4000-8000-000000000964'::uuid, '10000000-0000-4000-8000-000000000964'::uuid)
+) AS fixture(auth_user_id, session_id)
+JOIN public.profiles p ON p.auth_user_id = fixture.auth_user_id;
 
 INSERT INTO public.incidents (
   requester_id, type, description, latitude, longitude,

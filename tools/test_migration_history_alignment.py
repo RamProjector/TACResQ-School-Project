@@ -108,6 +108,12 @@ EXPECTED = {
     "20261125020924_admin_website_account_lifecycle_controls.sql",
     "20261125020926_admin_account_lifecycle_compare_and_set.sql",
     "20261202083437_requester_read_only_incident_authorization.sql",
+    "20261202194507_responder_session_presence_and_assignment_guard.sql",
+    "20261202194516_harden_responder_presence_helper_access.sql",
+    "20261202195750_use_statement_time_for_responder_presence_expiry.sql",
+    "20261202200246_revoke_client_execute_on_internal_team_assignment.sql",
+    "20261202200630_align_claimable_presence_lifecycle_contract_format.sql",
+    "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -175,10 +181,6 @@ PENDING = {
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
 LIVE_VERSION_ALIASES = {
-    "20261202170000_responder_incident_requester_contact_read.sql": (
-        "20261202091710",
-        "responder_incident_requester_contact_read",
-    ),
     "20261125120000_read_only_account_profile_rls.sql": (
         "20261125025825",
         "read_only_account_profile_rls",
@@ -186,6 +188,10 @@ LIVE_VERSION_ALIASES = {
     "20261125130000_remove_legacy_fcm_active_account_policy.sql": (
         "20261125030010",
         "remove_legacy_fcm_active_account_policy",
+    ),
+    "20261202170000_responder_incident_requester_contact_read.sql": (
+        "20261202091710",
+        "responder_incident_requester_contact_read",
     ),
 }
 UNAPPLIED_DRAFTS = {
@@ -437,6 +443,47 @@ for required in (
     assert required in hardening, f"Missing private dispatch RPC hardening: {required}"
 
 print("PASS: dispatcher team-assignment schema and RPC contract are present.")
+
+presence = (MIGRATIONS / "20261202194507_responder_session_presence_and_assignment_guard.sql").read_text()
+for required in (
+    "CREATE TABLE IF NOT EXISTS private.responder_presence",
+    "auth.jwt() ->> 'session_id'",
+    "CREATE OR REPLACE FUNCTION public.api_responder_presence_heartbeat()",
+    "CREATE OR REPLACE FUNCTION public.api_responder_presence_end()",
+    "private.tacresq_responder_is_online(p.id)",
+    "is_online",
+    "last_seen_at",
+):
+    assert required in presence, f"Missing responder presence migration contract: {required}"
+
+presence_acl = (MIGRATIONS / "20261202194516_harden_responder_presence_helper_access.sql").read_text()
+for required in (
+    "ALTER TABLE private.responder_presence ENABLE ROW LEVEL SECURITY",
+    "REVOKE ALL ON TABLE private.responder_presence FROM PUBLIC, anon, authenticated",
+    "REVOKE ALL ON FUNCTION private.tacresq_responder_is_online(bigint) FROM PUBLIC, anon, authenticated",
+):
+    assert required in presence_acl, f"Missing responder presence ACL hardening: {required}"
+
+presence_expiry = (MIGRATIONS / "20261202195750_use_statement_time_for_responder_presence_expiry.sql").read_text()
+assert "statement_timestamp() - interval '90 seconds'" in presence_expiry
+
+internal_assignment_acl = (MIGRATIONS / "20261202200246_revoke_client_execute_on_internal_team_assignment.sql").read_text()
+assert "REVOKE ALL ON FUNCTION private.tacresq_assign_incident_team(bigint,bigint[])" in internal_assignment_acl
+assert "FROM PUBLIC, anon, authenticated" in internal_assignment_acl
+assert "GRANT EXECUTE" not in internal_assignment_acl.upper()
+
+claimable_contract = (MIGRATIONS / "20261202200630_align_claimable_presence_lifecycle_contract_format.sql").read_text()
+assert "account_status = 'active'" in claimable_contract
+assert "FOR SHARE" in claimable_contract
+assert "private.tacresq_responder_is_online(v_actor_id)" in claimable_contract
+
+assignment_suspension_race = (MIGRATIONS / "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql").read_text()
+assert "p.account_status IS DISTINCT FROM 'active'" in assignment_suspension_race
+assert "USING ERRCODE='55006'" in assignment_suspension_race
+
+
+
+
 search_path_fix = (MIGRATIONS / "20261023082939_pin_dispatch_team_search_path.sql").read_text()
 assert "SET search_path = pg_catalog" in search_path_fix
 

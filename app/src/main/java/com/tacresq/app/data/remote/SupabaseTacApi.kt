@@ -21,6 +21,7 @@ import retrofit2.Response
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.GET
 import retrofit2.http.Headers
 import retrofit2.http.Streaming
@@ -30,15 +31,39 @@ import retrofit2.http.Header
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Supabase Auth + optional authenticated Render RPC transport; only the publishable key is embedded in the app. */
+/** Supabase sessions with Render-throttled password sign-in and optional authenticated Render RPC transport. */
 class SupabaseTacApi private constructor(
+    private val renderAuth: RenderAuthWire,
     private val auth: SupabaseAuthWire,
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi {
     override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
-        auth.login(body)
+        renderAuth.login(body)
+    }
+
+    override suspend fun requestPasswordRecovery(email: String) {
+        auth.recoverPassword(RecoveryEmailRequest(email), AppConfig.AUTH_REDIRECT_URL).use { }
+    }
+
+    override suspend fun verifyPasswordRecovery(tokenHash: String): PasswordRecoverySession {
+        val session = auth.verifyRecovery(RecoveryVerifyRequest(tokenHash = tokenHash))
+        val accessToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("The recovery link did not establish a valid session.")
+        val expiresInSeconds = session.expiresInSeconds ?: 3_600L
+        if (expiresInSeconds !in 1L..86_400L) {
+            throw IOException("The recovery session returned an invalid expiry.")
+        }
+        return PasswordRecoverySession(
+            accessToken = accessToken,
+            expiresInSeconds = expiresInSeconds,
+        )
+    }
+
+    override suspend fun updatePassword(accessToken: String, password: String) {
+        require(accessToken.isNotBlank())
+        auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
     }
 
     override suspend fun register(body: RegisterRequest): AuthResponse = authenticate {
@@ -59,6 +84,16 @@ class SupabaseTacApi private constructor(
     }
 
     override suspend fun logout() { auth.logout() }
+
+    override suspend fun heartbeatResponderPresence() {
+        rpc.responderPresenceHeartbeat(EmptyRpcBody())
+    }
+
+    override suspend fun endResponderPresence(accessToken: String) {
+        if (accessToken.isNotBlank()) {
+            rpc.responderPresenceEnd(EmptyRpcBody(), "Bearer $accessToken")
+        }
+    }
 
     override suspend fun logout(token: String?) {
         if (!token.isNullOrBlank()) auth.logout("Bearer $token")
@@ -305,15 +340,24 @@ class SupabaseTacApi private constructor(
 
     companion object {
         fun create(tokenProvider: () -> String?, useRenderBridge: Boolean = false): TacApi =
-            createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL)
+            createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL, AppConfig.BASE_URL)
 
-        internal fun createForTesting(tokenProvider: () -> String?, baseUrl: String): TacApi =
-            createInternal(tokenProvider, useRenderBridge = false, baseUrl = baseUrl)
+        internal fun createForTesting(
+            tokenProvider: () -> String?,
+            baseUrl: String,
+            useRenderBridge: Boolean = false,
+        ): TacApi = createInternal(
+            tokenProvider,
+            useRenderBridge = useRenderBridge,
+            baseUrl = baseUrl,
+            renderBaseUrl = baseUrl,
+        )
 
         private fun createInternal(
             tokenProvider: () -> String?,
             useRenderBridge: Boolean,
             baseUrl: String,
+            renderBaseUrl: String,
         ): TacApi {
             val logging = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
             val common = OkHttpClient.Builder()
@@ -334,12 +378,28 @@ class SupabaseTacApi private constructor(
                 .client(common)
                 .addConverterFactory(GsonConverterFactory.create(gson))
                 .build()
+            val renderAuthClient = OkHttpClient.Builder()
+                .addInterceptor(TraceparentInterceptor())
+                .addInterceptor(logging)
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+            val renderAuthRetrofit = Retrofit.Builder()
+                .baseUrl(renderBaseUrl.trimEnd('/') + "/")
+                .client(renderAuthClient)
+                .addConverterFactory(GsonConverterFactory.create(gson))
+                .build()
+            val renderAuth = renderAuthRetrofit.create(RenderAuthWire::class.java)
             val bridgeRpc = if (useRenderBridge) {
                 val bridgeClient = OkHttpClient.Builder()
                     .addInterceptor { chain ->
-                        val request = chain.request().newBuilder()
+                        val original = chain.request()
+                        val request = original.newBuilder()
                             .header("Accept", "application/json")
-                        tokenProvider()?.let { request.header("Authorization", "Bearer $it") }
+                        if (original.header("Authorization").isNullOrBlank()) {
+                            tokenProvider()?.takeIf(String::isNotBlank)
+                                ?.let { request.header("Authorization", "Bearer $it") }
+                        }
                         chain.proceed(request.build())
                     }
                     .addInterceptor(TraceparentInterceptor())
@@ -348,13 +408,14 @@ class SupabaseTacApi private constructor(
                     .readTimeout(20, TimeUnit.SECONDS)
                     .build()
                 Retrofit.Builder()
-                    .baseUrl(AppConfig.BASE_URL)
+                    .baseUrl(renderBaseUrl.trimEnd('/') + "/")
                     .client(bridgeClient)
                     .addConverterFactory(GsonConverterFactory.create(gson))
                     .build()
                     .create(SupabaseBridgeRpcWire::class.java)
             } else null
             return SupabaseTacApi(
+                renderAuth,
                 retrofit.create(SupabaseAuthWire::class.java),
                 retrofit.create(SupabaseRpcWire::class.java),
                 retrofit.create(SupabaseStorageWire::class.java),
@@ -378,9 +439,27 @@ internal fun withStoredSessionAuthorization(
     return original.newBuilder().header("Authorization", "Bearer $token").build()
 }
 
+private interface RenderAuthWire {
+    @Headers("Accept: application/json", "Cache-Control: no-store")
+    @POST("supabase/auth/login")
+    suspend fun login(@Body body: LoginRequest): SupabaseSession
+}
+
 private interface SupabaseAuthWire {
-    @POST("auth/v1/token")
-    suspend fun login(@Body body: LoginRequest, @Query("grant_type") grantType: String = "password"): SupabaseSession
+    @POST("auth/v1/recover")
+    suspend fun recoverPassword(
+        @Body body: RecoveryEmailRequest,
+        @Query("redirect_to") redirectTo: String,
+    ): ResponseBody
+
+    @POST("auth/v1/verify")
+    suspend fun verifyRecovery(@Body body: RecoveryVerifyRequest): SupabaseSession
+
+    @PUT("auth/v1/user")
+    suspend fun updatePassword(
+        @Body body: UpdatePasswordRequest,
+        @Header("Authorization") authorization: String,
+    ): ResponseBody
 
     @POST("auth/v1/signup")
     suspend fun signup(
@@ -447,6 +526,15 @@ private interface SupabaseRpcWire {
         @Query("limit") limit: Int,
     ): List<AssignmentHistoryEvent>
 
+
+    @POST("rest/v1/rpc/api_responder_presence_heartbeat")
+    suspend fun responderPresenceHeartbeat(@Body body: EmptyRpcBody)
+
+    @POST("rest/v1/rpc/api_responder_presence_end")
+    suspend fun responderPresenceEnd(
+        @Body body: EmptyRpcBody,
+        @Header("Authorization") authorization: String,
+    )
 
     @POST("rest/v1/rpc/api_me")
     suspend fun me(@Header("Authorization") authorization: String? = null, @Body body: EmptyRpcBody = EmptyRpcBody()): User
@@ -564,7 +652,16 @@ private interface SupabaseStorageWire {
 }
 
 private data class DownloadIncidentChatAttachmentRequest(val path: String)
-private data class SupabaseSession(@SerializedName("access_token") val accessToken: String?)
+private data class SupabaseSession(
+    @SerializedName("access_token") val accessToken: String?,
+    @SerializedName("expires_in") val expiresInSeconds: Long?,
+)
+private data class RecoveryEmailRequest(val email: String)
+private data class RecoveryVerifyRequest(
+    @SerializedName("token_hash") val tokenHash: String,
+    val type: String = "recovery",
+)
+private data class UpdatePasswordRequest(val password: String)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
 private class EmptyRpcBody
 private data class DutyStatusRpc(@SerializedName("p_duty_status") val status: String)

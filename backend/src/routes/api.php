@@ -2,6 +2,8 @@
 
 use App\Models\Incident;
 use App\Models\User;
+use App\ApiOperationAuditLogger;
+use App\SupabaseBridge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -53,6 +55,23 @@ $auditAuthOperation = static function (string $operation, string $outcome, int $
         'laravel_auth', $operation, $outcome, $status,
         (int) ((hrtime(true) - $startedAt) / 1_000_000),
         actorLocalUserIdOverride: $actorLocalUserId,
+    );
+};
+
+$auditSupabaseLogin = static function (
+    string $outcome,
+    int $status,
+    int $startedAt,
+    ?string $errorCode = null,
+): void {
+    app(ApiOperationAuditLogger::class)->record(
+        'supabase',
+        'auth.sign_in_with_password',
+        $outcome,
+        $status,
+        (int) ((hrtime(true) - $startedAt) / 1_000_000),
+        null,
+        $errorCode,
     );
 };
 
@@ -111,6 +130,86 @@ Route::post('/login', function (Request $request) use ($userJson, $auditAuthOper
     $auditAuthOperation('auth.login', 'success', 200, $startedAt, (int) $user->getAuthIdentifier());
     return response()->json(['token' => $token, 'user' => $userJson($user)])
         ->header('Cache-Control', 'no-store, private');
+});
+
+Route::post('/supabase/auth/login', function (Request $request, SupabaseBridge $bridge) use ($auditSupabaseLogin) {
+    $startedAt = hrtime(true);
+    $noStore = static fn ($response) => $response
+        ->header('Cache-Control', 'no-store, private')
+        ->header('Pragma', 'no-cache');
+
+    // Render is fronted by Cloudflare. Use only its overwritten client-IP
+    // header; never trust a caller-supplied X-Forwarded-For value.
+    $clientIp = trim((string) $request->header('CF-Connecting-IP'));
+    if (filter_var($clientIp, FILTER_VALIDATE_IP) === false) {
+        $auditSupabaseLogin('failure', 503, $startedAt, 'trusted_client_ip_unavailable');
+        return $noStore(response()->json([
+            'message' => 'The sign-in service is temporarily unavailable. Please try again.',
+        ], 503));
+    }
+
+    $ipKey = 'supabase-auth-login-ip:' . hash('sha256', $clientIp);
+    if (RateLimiter::tooManyAttempts($ipKey, 120)) {
+        $retryAfter = max(1, RateLimiter::availableIn($ipKey));
+        $auditSupabaseLogin('rejected', 429, $startedAt, 'source_rate_limited');
+        return $noStore(response()->json([
+            'message' => 'Too many sign-in attempts. Please retry shortly.',
+        ], 429)->header('Retry-After', (string) $retryAfter));
+    }
+    RateLimiter::hit($ipKey, 60);
+
+    try {
+        $credentials = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:1', 'max:72'],
+        ]);
+    } catch (ValidationException) {
+        $auditSupabaseLogin('rejected', 422, $startedAt, 'invalid_input');
+        return $noStore(response()->json([
+            'message' => 'Please check your sign-in details and try again.',
+        ], 422));
+    }
+
+    $normalizedEmail = strtolower(trim($credentials['email']));
+    $accountKey = 'supabase-auth-login-account:' . hash('sha256', $normalizedEmail . '|' . $clientIp);
+    if (RateLimiter::tooManyAttempts($accountKey, 5)) {
+        $retryAfter = max(1, RateLimiter::availableIn($accountKey));
+        $auditSupabaseLogin('rejected', 429, $startedAt, 'account_source_rate_limited');
+        return $noStore(response()->json([
+            'message' => 'Too many sign-in attempts. Please retry shortly.',
+        ], 429)->header('Retry-After', (string) $retryAfter));
+    }
+
+    $result = $bridge->signInWithPassword($normalizedEmail, $credentials['password']);
+    $status = (int) ($result['status'] ?? 502);
+
+    if ($status === 429) {
+        $upstreamRetryAfter = filter_var($result['retry_after'] ?? null, FILTER_VALIDATE_INT);
+        $retryAfter = $upstreamRetryAfter === false ? 60 : max(1, min(900, (int) $upstreamRetryAfter));
+        return $noStore(response()->json([
+            'message' => 'Too many sign-in attempts. Please retry shortly.',
+        ], 429)->header('Retry-After', (string) $retryAfter));
+    }
+
+    if (in_array($status, [400, 401, 403, 422], true)) {
+        RateLimiter::hit($accountKey, 900);
+        // Do not reveal whether an email exists, is confirmed, or is disabled.
+        return $noStore(response()->json([
+            'message' => 'The email or password is incorrect.',
+        ], 401));
+    }
+
+    $session = $result['body'] ?? null;
+    if ($status < 200 || $status >= 300 || !is_array($session)
+        || !is_string($session['access_token'] ?? null)
+        || trim($session['access_token']) === '') {
+        return $noStore(response()->json([
+            'message' => 'The sign-in service is temporarily unavailable. Please try again.',
+        ], 503));
+    }
+
+    RateLimiter::clear($accountKey);
+    return $noStore(response()->json($session));
 });
 
 Route::post('/register', function (Request $request) use ($userJson, $auditAuthOperation) {
