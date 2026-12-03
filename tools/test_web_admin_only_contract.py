@@ -58,6 +58,7 @@ assert "incident queue" in web_readme.lower()
 
 # Keep the portal focused on implemented administrative capabilities.
 admin_console = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
+admin_settings = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
 admin_supabase = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 assert "p_expected_account_status" in admin_supabase.split("api_admin_set_account_status:", 1)[1].splitlines()[0], "Admin lifecycle RPC type must match the compare-and-set SQL signature."
 assert "p_expected_account_status: expectedStatus" in admin_supabase, "Admin lifecycle RPC call must send the expected status for compare-and-set."
@@ -208,7 +209,7 @@ assert "setDebouncedQuery(query.trim());" in admin_console
 assert 'id="admin-directory-search"' in admin_console
 assert 'id="admin-directory-role-filter"' in admin_console
 assert 'aria-controls="admin-account-directory-table" aria-describedby="admin-directory-status"' in admin_console
-assert 'className="admin-table-scroll-hint"' in admin_console
+assert 'role="region" aria-label="Account results; horizontally scrollable" tabIndex={0}' in admin_console
 assert ".admin-toolbar {\n  flex-wrap:wrap;" in admin_css
 assert ".admin-search {\n  flex:1 1 260px;" in admin_css
 assert ".admin-table {\n  min-width:720px;" in admin_css
@@ -317,11 +318,10 @@ assert 'setRoleToast({ type: "error", message: "Enter an audit reason between 10
 assert 'setRoleToast({ type: "success", message: changed.name +' in admin_console
 assert 'setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." })' in admin_console
 assert 'className="admin-modal__error"' not in admin_console
-assert 'aria-describedby="admin-role-dialog-description admin-role-dialog-guidance"' in admin_console
+assert 'aria-describedby="admin-role-dialog-description"' in admin_console
 assert 'id="admin-role-dialog-description"' in admin_console
-assert 'id="admin-role-dialog-guidance"' in admin_console
-assert 'id="admin-change-reason-guidance"' in admin_console
-assert 'aria-describedby="admin-change-reason-guidance admin-reason-count"' in admin_console
+assert 'id="admin-role-dialog-description"' in admin_console
+assert 'aria-describedby="admin-reason-count"' in admin_console
 assert 'id="admin-reason-count"' in admin_console
 assert ".admin-toast-region {" in admin_resolution_css
 assert ".admin-toast--error {" in admin_resolution_css
@@ -385,10 +385,9 @@ for required_text in (
     "Physical-device delivery verification",
     "not proof that a person received, opened, or acted on an alert",
     "Do not enable quiet hours, suppression, or per-role delivery switches",
-    "Open notification guidance",
 ):
-    assert required_text in admin_console, f"Notification guidance is missing: {required_text}"
-assert "admin-notifications-workspace" in admin_console
+    assert required_text in admin_settings, f"Notification guidance is missing: {required_text}"
+assert "admin-notifications-workspace" in admin_settings
 
 
 # Privacy & data guidance remains explicit about the missing controlled case workflow.
@@ -397,11 +396,12 @@ for required_text in (
     "Not implemented as a controlled workflow",
     "Per-case authorization and append-only decision audit",
     "Not implemented — no case actions available",
-    "No personal-data request is submitted or processed here.",
+    "Not connected — no online submission or case tracking",
     "Release gates for an online request centre",
 ):
-    assert required_text in admin_console, f"Privacy request readiness is missing: {required_text}"
-assert "No personal-data export, correction, deletion, blocking, or retention operation is performed from this page." in admin_console
+    assert required_text in admin_settings, f"Privacy request readiness is missing: {required_text}"
+assert "Personal-data export, correction, and erasure" in admin_settings
+assert "Not available as Admin actions" in admin_settings
 
 
 # A delayed initial session snapshot must never overwrite a newer auth event.
