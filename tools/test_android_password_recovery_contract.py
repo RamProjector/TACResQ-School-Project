@@ -26,6 +26,7 @@ checks = {
     "UI uses neutral anti-enumeration response": "If an account matches that address, a recovery link will be sent." in auth_screen,
     "UI completes verified recovery and confirms the new password": "PasswordRecoveryStage.SET_PASSWORD" in auth_screen and "onUpdatePassword(newPassword, confirmPassword)" in auth_screen,
     "provider failures do not reveal account existence": "We couldn't process that request right now. Try again later." in auth_screen,
+    "recovery entry is hidden in the fake demo build": "if (!registering && !BuildConfig.USE_FAKE_API)" in auth_screen,
     "the old disconnected recovery dialog is removed": "Password reset is not connected" not in auth_screen,
     "callback and REST API tests cover proof and update": "recoveryCallbackExtractsOnlyOneTimeTokenHash" in callback_test and "requestVerifyAndUpdatePasswordUseSupabaseRecoveryEndpoints" in api_test,
 }

@@ -664,7 +664,7 @@ fun AuthScreen(
                     },
                 )
 
-                if (!registering) {
+                if (!registering && !BuildConfig.USE_FAKE_API) {
                     TextButton(
                         onClick = {
                             recoveryEmail = email
