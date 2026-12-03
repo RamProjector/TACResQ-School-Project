@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "backend/web/src/App.tsx").read_text(encoding="utf-8")
 HOME = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
 SETTINGS = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
+TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding="utf-8")
 LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
 assert 'event === "PASSWORD_RECOVERY"' in APP
 assert 'passwordRecovery={passwordRecovery}' in APP
@@ -25,7 +26,9 @@ assert 'authErrorStatus(resetError) === 429' in HOME
 assert 'If an account matches that email address' in HOME
 assert 'Too many sign-in requests were received' in HOME
 assert 'Forgot password?' in HOME
-assert 'No additional per-account failed-password lockout' in SETTINGS
+assert 'No additional per-account failed-password lockout' in TECHNICAL
+assert 'Authentication → Rate Limits' not in SETTINGS
+assert 'Supabase provider rate limits' in TECHNICAL
 assert 'Authentication → Rate Limits' in SETTINGS
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
