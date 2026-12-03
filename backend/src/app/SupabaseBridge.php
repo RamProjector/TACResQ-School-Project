@@ -15,7 +15,7 @@ final class SupabaseBridge
      *
      * @return array{status:int,body:?array,retry_after:?string}
      */
-    public function signInWithPassword(string $email, string $password): array
+    public function signInWithPassword(string $email, string $password, string $clientIp): array
     {
         $startedAt = hrtime(true);
         $baseUrl = rtrim((string) config('tacru.supabase_url'), '/');
@@ -26,7 +26,7 @@ final class SupabaseBridge
             int $status,
             ?string $providerRequestId = null,
             ?string $errorCode = null,
-        ) use ($startedAt): void {
+        ) use ($startedAt, $clientIp): void {
             app(ApiOperationAuditLogger::class)->record(
                 'supabase',
                 'auth.sign_in_with_password',
@@ -36,6 +36,7 @@ final class SupabaseBridge
                 $providerRequestId,
                 $errorCode,
                 $this->correlationId(),
+                ipAddressOverride: $clientIp,
             );
         };
 

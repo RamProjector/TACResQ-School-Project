@@ -63,6 +63,7 @@ class SupabaseAuthProxyTest extends TestCase
             && ($request['provider'] ?? null) === 'supabase'
             && ($request['operation'] ?? null) === 'auth.sign_in_with_password'
             && ($request['outcome'] ?? null) === 'success'
+            && ($request['ip_address'] ?? null) === self::IP
             && ! array_key_exists('email', $request->data())
             && ! array_key_exists('password', $request->data())
             && ! array_key_exists('access_token', $request->data())

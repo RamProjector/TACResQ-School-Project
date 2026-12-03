@@ -63,6 +63,7 @@ $auditSupabaseLogin = static function (
     int $status,
     int $startedAt,
     ?string $errorCode = null,
+    ?string $clientIp = null,
 ): void {
     app(ApiOperationAuditLogger::class)->record(
         'supabase',
@@ -72,6 +73,7 @@ $auditSupabaseLogin = static function (
         (int) ((hrtime(true) - $startedAt) / 1_000_000),
         null,
         $errorCode,
+        ipAddressOverride: $clientIp,
     );
 };
 
@@ -151,7 +153,7 @@ Route::post('/supabase/auth/login', function (Request $request, SupabaseBridge $
     $ipKey = 'supabase-auth-login-ip:' . hash('sha256', $clientIp);
     if (RateLimiter::tooManyAttempts($ipKey, 120)) {
         $retryAfter = max(1, RateLimiter::availableIn($ipKey));
-        $auditSupabaseLogin('rejected', 429, $startedAt, 'source_rate_limited');
+        $auditSupabaseLogin('rejected', 429, $startedAt, 'source_rate_limited', $clientIp);
         return $noStore(response()->json([
             'message' => 'Too many sign-in attempts. Please retry shortly.',
         ], 429)->header('Retry-After', (string) $retryAfter));
@@ -164,7 +166,7 @@ Route::post('/supabase/auth/login', function (Request $request, SupabaseBridge $
             'password' => ['required', 'string', 'min:1', 'max:72'],
         ]);
     } catch (ValidationException) {
-        $auditSupabaseLogin('rejected', 422, $startedAt, 'invalid_input');
+        $auditSupabaseLogin('rejected', 422, $startedAt, 'invalid_input', $clientIp);
         return $noStore(response()->json([
             'message' => 'Please check your sign-in details and try again.',
         ], 422));
@@ -174,13 +176,13 @@ Route::post('/supabase/auth/login', function (Request $request, SupabaseBridge $
     $accountKey = 'supabase-auth-login-account:' . hash('sha256', $normalizedEmail . '|' . $clientIp);
     if (RateLimiter::tooManyAttempts($accountKey, 5)) {
         $retryAfter = max(1, RateLimiter::availableIn($accountKey));
-        $auditSupabaseLogin('rejected', 429, $startedAt, 'account_source_rate_limited');
+        $auditSupabaseLogin('rejected', 429, $startedAt, 'account_source_rate_limited', $clientIp);
         return $noStore(response()->json([
             'message' => 'Too many sign-in attempts. Please retry shortly.',
         ], 429)->header('Retry-After', (string) $retryAfter));
     }
 
-    $result = $bridge->signInWithPassword($normalizedEmail, $credentials['password']);
+    $result = $bridge->signInWithPassword($normalizedEmail, $credentials['password'], $clientIp);
     $status = (int) ($result['status'] ?? 502);
 
     if ($status === 429) {

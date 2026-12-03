@@ -126,7 +126,7 @@ assert "break-inside:avoid-page" in admin_css
 assert 'placeholder="Search users, operations, sessions, or log references"' in audit_page
 assert "Searchable read-only history across seven event sources" not in admin_console
 assert "Searchable read-only history across six event sources" not in admin_console
-assert '{directoryError ? "User data is unavailable" : "No accounts match this filter"}' in admin_console
+assert '{directoryError ? "Account records could not be loaded." : "No accounts match this filter"}' in admin_console
 assert '{directoryError ? "Account records could not be loaded." : "Try another search or role filter."}' in admin_console
 assert 'disabled={page === 0 || refreshing || directoryFilterPending || Boolean(directoryError)}>Previous' in admin_console
 assert 'disabled={refreshing || directoryFilterPending || Boolean(directoryError) || (page + 1) * pageSize >= totalUsers}>Next' in admin_console

@@ -19,6 +19,7 @@ checks = {
     "bridge forwards password grant to Supabase Auth": "/auth/v1/token?grant_type=password" in bridge,
     "bridge uses only the publishable key for Auth": "'apikey' => $publishableKey" in bridge,
     "bridge audits operation metadata": "'auth.sign_in_with_password'" in bridge and "providerRequestId($response)" in bridge and "providerErrorCode($response)" in bridge,
+    "trusted Cloudflare client IP is attached to auth audit events": "ipAddressOverride: $clientIp" in route and "ipAddressOverride: $clientIp" in bridge,
     "Android password login uses Render proxy": "renderAuth.login(body)" in android,
     "Render auth interface uses proxy route": '@POST("supabase/auth/login")' in android,
     "direct Supabase password login is removed": '@POST("auth/v1/token")' not in android,
