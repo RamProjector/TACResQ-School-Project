@@ -107,26 +107,27 @@ class SupabaseTacApi private constructor(
 
     override suspend fun requiresMfaForSession(accessToken: String): Boolean {
         require(accessToken.isNotBlank())
-        if (jwtAssuranceLevel(accessToken) == "aal2") return false
+        val assuranceLevel = jwtAssuranceLevel(accessToken) ?: return true
+        if (assuranceLevel == "aal2") return false
         val response = auth.factors("Bearer $accessToken")
         return (response.totp.orEmpty() + response.phone.orEmpty() + response.all.orEmpty())
             .distinctBy { it.id }
             .any { it.status.equals("verified", ignoreCase = true) }
     }
 
-    private fun jwtAssuranceLevel(accessToken: String): String {
+    private fun jwtAssuranceLevel(accessToken: String): String? {
         return try {
             val segments = accessToken.split(".")
-            if (segments.size != 3) throw IOException("The saved session token is malformed.")
+            if (segments.size != 3) return null
             val payload = String(Base64.getUrlDecoder().decode(segments[1]), Charsets.UTF_8)
             val claims = JsonParser.parseString(payload).asJsonObject
             claims.get("aal")
                 ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
                 ?.asString
                 ?: "aal1"
-        } catch (failure: Exception) {
-            if (failure is IOException) throw failure
-            throw IOException("The saved session token could not be checked.", failure)
+        } catch (_: Exception) {
+            // An unreadable saved token is not allowed to open the app; the repository clears it.
+            null
         }
     }
 
