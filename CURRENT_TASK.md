@@ -4176,3 +4176,13 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Removed the account-lifecycle source from the System logs filter and display it only as a generic administrative record if returned in the combined feed.
 - Simplified Overview and empty-directory wording to avoid references to unrelated source integrations or demo-data behavior.
 - System logs remain focused on application operations, users, and session references.
+
+
+## 2026-12-03 — Consolidate Admin TOTP management and prevent duplicate mutations
+
+- Kept the Settings page TOTP switch focused on enabling/disabling the account factor. Backup authenticator enrollment and removal remain in the existing Security → Account protection workspace, avoiding two competing backup-factor managers.
+- Added synchronous in-flight guards to the Settings enrollment, verification, pending-factor cancellation, and disable handlers. This prevents rapid repeated clicks from starting overlapping Supabase Auth mutations before React state updates render.
+- Updated the TOTP regression contract to require one canonical backup-factor manager, block enrollment when TOTP is already enabled, and assert the synchronous mutation locks.
+- Branch: `fix/admin-totp-settings-toggle`; PR #383. Relevant commits: `a5c4b994e879b9d02603975f651e19797d0de601`, `c8e58fbc365fb061aca5bf2e27f3940f84aa5e2f`, `db51939f762d4a75022f8b9823cffc8bcf875355`, and `2bd8e9bac57cdffda206b2f673c815ae93802fcf`.
+- Source inspection confirms one backup-enrollment entry point remains and all four Settings mutation handlers acquire/release the in-flight lock. Exact-head frontend review and read-only profile verification passed; RPC grant contract and QA are running; TACResQ CI is pending; Security is running. No new test/build pass is claimed for this latest head until those runs complete.
+- No live Supabase Auth factors, user sessions, production data, Render configuration, or deployments were changed. Live administrator-account enrollment/disable/post-disable sign-in verification remains outstanding.
