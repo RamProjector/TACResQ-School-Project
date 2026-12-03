@@ -35,6 +35,24 @@ class SupabaseMfaTest {
         }
     }
 
+
+    @Test
+    fun malformedRestoredSessionRequiresReauthentication() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            assertTrue(api.requiresMfaForSession("not-a-jwt"))
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test
     fun restoredAal2SessionDoesNotNeedAnotherChallenge() = runBlocking {
         val server = MockWebServer()
