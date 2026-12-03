@@ -23,8 +23,11 @@ required = (
     "supportingText = { state.emailError?.let { Text(it) } }",
     "supportingText = { state.passwordError?.let { Text(it) } }",
     "val info: String? = null",
-    'failure?.message?.startsWith("Account created.") == true',
+    "failure is EmailConfirmationRequiredException",
     "info = if (emailConfirmationRequired) failure?.message else null",
+    "fun resendSignupConfirmation(email: String)",
+    "repo.resendSignupConfirmation(normalizedEmail)",
+    "Resend confirmation email",
     "MaterialTheme.colorScheme.secondaryContainer",
     "if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()",
     "LaunchedEffect(state.info)",
@@ -56,6 +59,8 @@ auth_error_contract = (
     '"Email or password is incorrect."',
     'if (authPath.endsWith("/auth/v1/signup"))',
     "We couldn't complete sign-up. Check your details or try again later.",
+    'if (authPath.endsWith("/auth/v1/resend"))',
+    "Too many confirmation email requests. Wait a moment before trying again.",
     '"Too many sign-in attempts. Wait a moment and try again."',
     '"Too many sign-up attempts. Wait a moment and try again."',
 )
@@ -63,4 +68,15 @@ missing_auth = [snippet for snippet in auth_error_contract if snippet not in rep
 if missing_auth:
     raise SystemExit("Authentication error privacy contract failed: " + ", ".join(missing_auth))
 
-print(f"Inline authentication validation contract passed: {len(required) + len(auth_error_contract)} checks.")
+supabase_api = Path("app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+resend_contract = (
+    '@POST("auth/v1/resend")',
+    '@Query("type") type: String = "signup"',
+    "ResendSignupBody(email = email.trim())",
+    "throw EmailConfirmationRequiredException()",
+)
+missing_resend = [snippet for snippet in resend_contract if snippet not in supabase_api]
+if missing_resend:
+    raise SystemExit("Signup confirmation recovery contract failed: " + ", ".join(missing_resend))
+
+print(f"Inline authentication validation contract passed: {len(required) + len(auth_error_contract) + len(resend_contract)} checks.")
