@@ -52,7 +52,13 @@ The website exposes functional Workspace, Accessibility, and Sign-in & security 
 
 There is no online personal-data request intake, restricted case register, identity/representative verification workflow, per-case authorization, or append-only case decision audit exposed by the Admin portal. Do not imply that a request can be submitted or processed through the website. Any interim manual handling must follow an organization-approved privacy contact and restricted recordkeeping procedure.
 
-### Notification delivery
+### Overview snapshot scope
+
+The Overview account and activity cards are operational summaries, not a complete audit record. The daily activity count is based on the protected investigation feed for the Manila calendar day. The recent-activity preview contains only events returned by that feed; it must not be represented as every action, denied attempt, or system event. Use the full System logs view for investigation and preserve source-specific limitations in technical documentation rather than adding static caveat panels to the website.
+
+Provider acceptance, device delivery, in-app inbox receipt/read, and user acknowledgement are distinct notification outcomes. A provider-accepted push does not prove that a device received or displayed the alert.
+
+## Notification delivery
 
 The in-app notification inbox is the user-facing notification record. Firebase Cloud Messaging is supplemental; provider acceptance, device delivery, inbox receipt/read, and user acknowledgement are distinct outcomes. Do not claim that a push attempt proves a person received or acted on an alert. Do not expose quiet-hour, suppression, or per-role delivery switches until server-side enforcement, emergency exceptions, audit history, and device verification exist.
 
