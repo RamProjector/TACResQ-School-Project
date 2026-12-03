@@ -264,8 +264,16 @@ class TacRepository(
         val current = (sessionState.value as? SessionState.LoggedIn)?.session
             ?: throw ApiException("Your session ended. Sign in again before changing security settings.")
         val updated = current.copy(token = accessToken)
+        try {
+            store.save(updated)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // Do not keep using the stale first-factor token if encrypted persistence fails.
+            endSession()
+            throw failure
+        }
         tokenHolder.value = accessToken
-        store.save(updated)
     }
 
     suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
