@@ -45,8 +45,17 @@ class SupabaseTacApi private constructor(
         val token = session.accessToken?.takeIf(String::isNotBlank)
             ?: throw IllegalStateException("The sign-in response did not contain a session.")
         val factors = auth.factors("Bearer $token")
-        val verifiedTotp = (factors.all ?: factors.totp.orEmpty())
-            .firstOrNull { it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true) }
+        val availableFactors = (factors.totp.orEmpty() + factors.phone.orEmpty() + factors.all.orEmpty())
+            .distinctBy { it.id }
+        val verifiedTotp = availableFactors.firstOrNull {
+            it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
+        }
+        val hasUnsupportedVerifiedFactor = availableFactors.any {
+            it.status.equals("verified", ignoreCase = true) && !it.factorType.equals("totp", ignoreCase = true)
+        }
+        if (verifiedTotp == null && hasUnsupportedVerifiedFactor) {
+            throw IOException("This account has a verified authenticator type that TACResQ Android cannot verify yet. Contact support before signing in.")
+        }
         if (verifiedTotp != null) {
             val challenge = auth.challengeFactor(verifiedTotp.id, EmptyRpcBody(), "Bearer $token")
             val challengeId = challenge.id?.takeIf(String::isNotBlank)
@@ -809,6 +818,7 @@ private data class SupabaseSession(
 private data class SupabaseMfaFactors(
     val all: List<SupabaseMfaFactor>?,
     val totp: List<SupabaseMfaFactor>?,
+    val phone: List<SupabaseMfaFactor>?,
 )
 private data class SupabaseMfaFactor(
     val id: String,
