@@ -92,6 +92,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
     private var loginCooldownJob: Job? = null
     private val recoveryCooldown = LoginRetryCooldown()
     private var recoveryCooldownJob: Job? = null
+    private var recoveryJob: Job? = null
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
@@ -148,7 +149,8 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             recoveryError = null,
             recoveryInfo = null,
         )
-        viewModelScope.launch {
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
             val result = repo.requestPasswordRecovery(normalizedEmail)
             val failure = result.exceptionOrNull()
             if (failure != null) {
@@ -187,14 +189,21 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             _state.value.recoveryStage == PasswordRecoveryStage.SET_PASSWORD
         ) return
         _state.value = AuthUiState(recoveryStage = PasswordRecoveryStage.VERIFYING)
-        viewModelScope.launch {
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
             val result = repo.verifyPasswordRecovery(tokenHash)
             if (result.isSuccess) {
                 _state.value = AuthUiState(recoveryStage = PasswordRecoveryStage.SET_PASSWORD)
             } else {
+                val failure = result.exceptionOrNull() as? ApiException
+                val invalidProof = failure?.httpCode in setOf(400, 401, 403)
                 _state.value = AuthUiState(
                     recoveryStage = PasswordRecoveryStage.REQUEST,
-                    recoveryError = "This recovery link is invalid, expired, or already used. Request a new link.",
+                    recoveryError = if (invalidProof) {
+                        "This recovery link is invalid, expired, or already used. Request a new link."
+                    } else {
+                        failure?.message ?: "We couldn't verify the recovery link. Check your connection and try again."
+                    },
                 )
             }
         }
@@ -202,7 +211,8 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
 
     fun restorePasswordRecovery() {
         if (_state.value.recoveryStage != PasswordRecoveryStage.NONE) return
-        viewModelScope.launch {
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
             if (repo.hasPasswordRecoverySession()) {
                 _state.value = _state.value.copy(recoveryStage = PasswordRecoveryStage.SET_PASSWORD)
             }
@@ -228,7 +238,8 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             recoveryError = null,
             recoveryInfo = null,
         )
-        viewModelScope.launch {
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
             if (!BuildConfig.USE_FAKE_API) {
                 val compromised = try {
                     PasswordBreachChecker.isCompromised(password)
@@ -272,6 +283,10 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun cancelPasswordRecovery() {
+        recoveryJob?.cancel()
+        recoveryJob = null
+        recoveryCooldownJob?.cancel()
+        recoveryCooldownJob = null
         viewModelScope.launch { repo.clearPasswordRecovery() }
         _state.value = AuthUiState()
     }
