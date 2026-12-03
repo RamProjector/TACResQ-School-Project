@@ -31,8 +31,8 @@ for forbidden in ("object_path", "attachment_path", "signed_url", "message_conte
     )
 
 for marker in (
-    'userClient.auth.getClaims(match[1])',
-    'validateAttachmentDownloadClaims(claimsData.claims, supabaseUrl)',
+    'userClient.auth.getUser(match[1])',
+    'validateAttachmentDownloadClaims(tokenClaims, supabaseUrl)',
     'isAllowedAttachmentDownloadPath(path)',
     'Authorization: authorization',
     'fetch(storageUrl',
