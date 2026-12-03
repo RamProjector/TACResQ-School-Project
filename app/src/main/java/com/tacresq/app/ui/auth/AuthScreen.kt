@@ -86,6 +86,8 @@ data class AuthUiState(
     val recoveryInfo: String? = null,
     val recoveryError: String? = null,
     val recoveryRetryAfterSeconds: Int = 0,
+    val mfaRequired: Boolean = false,
+    val mfaError: String? = null,
 )
 
 class AuthViewModel(private val repo: TacRepository) : ViewModel() {
@@ -367,6 +369,32 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         }
     }
 
+    fun completeMfaLogin(code: String) {
+        if (_state.value.loading) return
+        if (!code.matches(Regex("^[0-9]{6}$"))) {
+            _state.value = _state.value.copy(mfaError = "Enter the six-digit code from your authenticator app.")
+            return
+        }
+        _state.value = _state.value.copy(loading = true, mfaError = null)
+        viewModelScope.launch {
+            val result = repo.completeMfaLogin(code)
+            val failure = result.exceptionOrNull()
+            _state.value = if (failure == null) {
+                AuthUiState()
+            } else {
+                _state.value.copy(
+                    loading = false,
+                    mfaError = failure.message ?: "The authenticator code could not be verified.",
+                )
+            }
+        }
+    }
+
+    fun cancelMfaLogin() {
+        repo.cancelMfaLogin()
+        _state.value = AuthUiState()
+    }
+
     fun clearError() {
         _state.value = _state.value.copy(
             error = null,
@@ -375,6 +403,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             emailError = null,
             phoneError = null,
             passwordError = null,
+            mfaError = null,
         )
     }
 
@@ -403,6 +432,13 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                 Result.failure(failure)
             }
             val failure = result.exceptionOrNull()
+            if (isLogin && failure == null && repo.hasPendingMfaLogin) {
+                _state.value = AuthUiState(
+                    mfaRequired = true,
+                    info = "Enter the current code from your authenticator app to finish signing in.",
+                )
+                return@launch
+            }
             val emailConfirmationRequired = failure is EmailConfirmationRequiredException
             val loginRateLimited = isLogin && failure is ApiException && failure.httpCode == 429
             if (loginRateLimited) {
@@ -462,6 +498,8 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var recoveryEmail by rememberSaveable { mutableStateOf("") }
+    // Authenticator codes are transient and must not be included in saved-instance state.
+    var mfaCode by remember { mutableStateOf("") }
 
     LaunchedEffect(recoveryTokenHash) {
         if (!recoveryTokenHash.isNullOrBlank()) {
@@ -579,6 +617,46 @@ fun AuthScreen(
                     }
                 }
 
+                if (state.mfaRequired) {
+                    Text("Two-step verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "This account has an authenticator linked. Enter its current six-digit code to complete sign-in.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = mfaCode,
+                        onValueChange = { mfaCode = it.filter(Char::isDigit).take(6) },
+                        label = { Text("Authenticator code") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.mfaError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Button(
+                        onClick = { vm.completeMfaLogin(mfaCode) },
+                        enabled = !state.loading && mfaCode.length == 6,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        if (state.loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            Text("Verify and sign in")
+                        }
+                    }
+                    TextButton(
+                        onClick = { mfaCode = ""; vm.cancelMfaLogin() },
+                        enabled = !state.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Back to sign in") }
+                } else {
                 if (BuildConfig.USE_FAKE_API && !registering) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -768,6 +846,7 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (registering) "I already have an account" else "New requester? Create an account")
+                }
                 }
             }
         }
