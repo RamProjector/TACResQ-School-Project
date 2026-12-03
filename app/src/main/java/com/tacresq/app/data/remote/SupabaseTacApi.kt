@@ -92,7 +92,7 @@ class SupabaseTacApi private constructor(
 
     override suspend fun disableTotp(factorId: String, code: String): String {
         val elevatedToken = verifyTotpFactor(factorId, code)
-        auth.unenrollFactor(factorId, "Bearer $elevatedToken").use { }
+        auth.unenrollFactor(factorId, "Bearer $elevatedToken")
         return elevatedToken
     }
 
@@ -102,7 +102,7 @@ class SupabaseTacApi private constructor(
         if (factor.status.equals("verified", ignoreCase = true)) {
             throw IOException("A verified authenticator must be confirmed with its current code before removal.")
         }
-        auth.unenrollFactor(factorId, null).use { }
+        auth.unenrollFactor(factorId, null)
     }
 
     private suspend fun verifyTotpFactor(factorId: String, code: String): String {
@@ -527,7 +527,7 @@ private interface SupabaseAuthWire {
     suspend fun unenrollFactor(
         @Path("factor_id") factorId: String,
         @Header("Authorization") authorization: String? = null,
-    ): ResponseBody
+    )
 
     @POST("auth/v1/recover")
     suspend fun recoverPassword(
