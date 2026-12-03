@@ -47,21 +47,28 @@ class SupabaseTacApi private constructor(
         val factors = auth.factors("Bearer $token")
         val verifiedTotp = (factors.all ?: factors.totp.orEmpty())
             .firstOrNull { it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true) }
+        if (verifiedTotp != null) {
+            val challenge = auth.challengeFactor(verifiedTotp.id, EmptyRpcBody(), "Bearer $token")
+            val challengeId = challenge.id?.takeIf(String::isNotBlank)
+                ?: throw IOException("The authenticator challenge could not be created.")
+            val profile = if (bridgeRpc != null) {
+                bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
+            } else {
+                rpc.me("Bearer $token")
+            }
+            return AuthResponse(
+                token = token,
+                user = profile,
+                mfaFactorId = verifiedTotp.id,
+                mfaChallengeId = challengeId,
+            )
+        }
         val profile = if (bridgeRpc != null) {
             bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
         } else {
             rpc.me("Bearer $token")
         }
-        if (verifiedTotp == null) return AuthResponse(token = token, user = profile)
-        val challenge = auth.challengeFactor(verifiedTotp.id, EmptyRpcBody(), "Bearer $token")
-        val challengeId = challenge.id?.takeIf(String::isNotBlank)
-            ?: throw IOException("The authenticator challenge could not be created.")
-        return AuthResponse(
-            token = token,
-            user = profile,
-            mfaFactorId = verifiedTotp.id,
-            mfaChallengeId = challengeId,
-        )
+        return AuthResponse(token = token, user = profile)
     }
 
     override suspend fun requestPasswordRecovery(email: String) {
