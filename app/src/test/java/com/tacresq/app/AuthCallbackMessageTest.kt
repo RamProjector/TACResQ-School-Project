@@ -14,15 +14,25 @@ class AuthCallbackMessageTest {
     }
 
     @Test
-    fun recoveryProofInQueryIsNotTreatedAsAnAuthenticatedSession() {
+    fun recoveryCallbackExtractsOnlyOneTimeTokenHashForServerVerification() {
         assertEquals(
-            AuthCallbackMessage.MESSAGE,
-            AuthCallbackMessage.from("tacresq://auth/callback?type=recovery&token_hash=untrusted-proof"),
+            "untrusted-proof-token-hash",
+            AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=recovery&token_hash=untrusted-proof-token-hash"),
         )
+        assertNull(AuthCallbackMessage.from("tacresq://auth/callback?type=recovery&token_hash=untrusted-proof-token-hash"))
+        assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?access_token=untrusted-token"))
         assertEquals(
             AuthCallbackMessage.MESSAGE,
             AuthCallbackMessage.from("tacresq://auth/callback?access_token=untrusted-token"),
         )
+    }
+
+    @Test
+    fun recoveryCallbackRejectsWrongTypeDuplicateOrExtraParameters() {
+        assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=email&token_hash=untrusted-proof-token-hash"))
+        assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=recovery&token_hash=first-proof-token-hash&token_hash=second-proof-token-hash"))
+        assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=recovery&token_hash=untrusted-proof-token-hash&access_token=untrusted"))
+        assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=recovery&token_hash=short"))
     }
 
     @Test

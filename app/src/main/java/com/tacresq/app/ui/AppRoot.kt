@@ -81,6 +81,7 @@ import com.tacresq.app.ui.notifications.NotificationsAndSafetyScreen
 import com.tacresq.app.ui.chat.IncidentChatViewModel
 import com.tacresq.app.ui.chat.IncidentChatScreen
 import com.tacresq.app.data.repo.TacRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val NOTIFICATION_PERMISSION_PREFERENCES = "tacresq_notification_settings"
@@ -91,6 +92,8 @@ fun AppRoot(
     container: AppContainer,
     authReturnMessage: String? = null,
     onAuthReturnMessageDismissed: () -> Unit = {},
+    authRecoveryTokenHash: String? = null,
+    onAuthRecoveryTokenHashConsumed: () -> Unit = {},
     notificationTap: PushNotificationTap? = null,
     onNotificationTapConsumed: () -> Unit = {},
     themeMode: com.tacresq.app.ui.theme.ThemeMode = com.tacresq.app.ui.theme.ThemeMode.SYSTEM,
@@ -153,6 +156,20 @@ fun AppRoot(
         }
     }
 
+    LaunchedEffect(sessionState) {
+        val loggedInState = sessionState as? SessionState.LoggedIn ?: return@LaunchedEffect
+        val role = loggedInState.session.user.role
+        if (role != Role.RESPONDER && role != Role.DRIVER) return@LaunchedEffect
+
+        // Presence is independent of GPS consent and runs only for the signed-in
+        // responder/driver account. A missed heartbeat expires server-side in 90s.
+        // The repository also refreshes before claim reads/actions to avoid first-load races.
+        while (true) {
+            container.repository.heartbeatResponderPresence()
+            delay(30_000L)
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (showNotificationPermissionRationale) {
             AlertDialog(
@@ -186,7 +203,13 @@ fun AppRoot(
                 },
             )
         }
-        when (val state = sessionState) {
+        LaunchedEffect(authRecoveryTokenHash, sessionState) {
+        if (!authRecoveryTokenHash.isNullOrBlank() && sessionState is SessionState.LoggedIn) {
+            logout()
+        }
+    }
+
+    when (val state = sessionState) {
             SessionState.Loading -> Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -249,6 +272,8 @@ fun AppRoot(
                     unsupportedAccountInfo = null
                     onAuthReturnMessageDismissed()
                 },
+                recoveryTokenHash = authRecoveryTokenHash,
+                onRecoveryTokenHashConsumed = onAuthRecoveryTokenHashConsumed,
             )
 
             is SessionState.LoggedIn -> {

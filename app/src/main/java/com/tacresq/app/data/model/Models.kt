@@ -89,6 +89,8 @@ data class User(
     val phone: String? = null,
     val role: Role,
     @SerializedName("duty_status") val dutyStatus: DutyStatus? = null,
+    @SerializedName("is_online") val isOnline: Boolean? = null,
+    @SerializedName("last_seen_at") val lastSeenAt: String? = null,
 )
 
 data class ResponderAssignmentStatus(
