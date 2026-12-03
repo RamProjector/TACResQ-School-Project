@@ -96,7 +96,8 @@ class SupabaseTacApi private constructor(
 
     override suspend fun totpFactors(): List<TotpFactor> {
         val response = auth.factors()
-        return (response.all ?: response.totp.orEmpty())
+        return (response.totp.orEmpty() + response.all.orEmpty())
+            .distinctBy { it.id }
             .filter { it.factorType.equals("totp", ignoreCase = true) }
             .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
     }
