@@ -629,7 +629,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("Admin credentials cannot bypass the verified TOTP/AAL2 gate")
     page.close()
 
-    # A verified AAL2 Admin sees the four operational sections plus Settings.
+    # A verified AAL2 Admin sees the operational sections, Security, and Settings.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(page, login="valid", role="admin", aal="aal2")
     page.goto(BASE_URL, wait_until="domcontentloaded")
@@ -639,12 +639,18 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "System logs", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Analytics & reports", "Data & continuity", "Security"):
+    for removed in ("Analytics & reports", "Data & continuity"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, and Settings")
+    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, Security, and Settings")
+
+    navigation.get_by_role("button", name="Security", exact=True).click()
+    expect(page.get_by_role("heading", name="Account protection")).to_be_visible()
+    expect(page.get_by_role("heading", name="Current MFA status")).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
+    completed.append("Security exposes live MFA status and the single backup-authenticator management control")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
     navigation.get_by_role("button", name="Users & roles", exact=True).click()
@@ -699,7 +705,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
     expect(page.get_by_text("ON", exact=True)).to_be_visible()
     expect(page.get_by_role("switch", name="Disable administrator TOTP")).to_be_visible()
-    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
+    expect(page.get_by_text("Backup authenticators are managed in Security → Account protection.", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_have_count(0)
     page.get_by_role("switch", name="Disable administrator TOTP").click()
     expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
     page.get_by_role("button", name="Cancel", exact=True).click()

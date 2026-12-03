@@ -110,6 +110,7 @@ const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashb
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "users", label: "Users & roles", icon: Users },
   { id: "audit", label: "System logs", icon: History },
+  { id: "security", label: "Security", icon: ShieldCheck },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
@@ -123,7 +124,7 @@ function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
-  return ["overview", "users", "audit", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
