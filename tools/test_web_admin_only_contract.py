@@ -218,7 +218,8 @@ assert "setDebouncedQuery(query.trim());" in admin_console
 assert 'id="admin-directory-search"' in admin_console
 assert 'id="admin-directory-role-filter"' in admin_console
 assert 'aria-controls="admin-account-directory-table" aria-describedby="admin-directory-status"' in admin_console
-assert 'className="admin-table-scroll-hint"' in admin_console
+assert 'className="admin-table-scroll-hint"' not in admin_console
+assert 'role="region" aria-label="Account results; horizontally scrollable" tabIndex={0}' in admin_console
 assert ".admin-toolbar {\n  flex-wrap:wrap;" in admin_css
 assert ".admin-search {\n  flex:1 1 260px;" in admin_css
 assert ".admin-table {\n  min-width:720px;" in admin_css
