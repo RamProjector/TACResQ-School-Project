@@ -72,7 +72,7 @@ class SupabaseTacApi private constructor(
 
     override suspend fun resendSignupConfirmation(email: String) {
         require(email.isNotBlank()) { "Enter your email address." }
-        auth.resendSignupConfirmation(ResendSignupBody(email.trim())).use { }
+        auth.resendSignupConfirmation(ResendSignupBody(email = email.trim())).use { }
     }
 
     private suspend fun authenticate(
