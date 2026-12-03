@@ -480,6 +480,11 @@ BEGIN
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_one_id;
   UPDATE public.profiles SET role = 'driver', duty_status = 'available' WHERE id = responder_two_id;
 
+  -- The synthetic field units have active authenticated sessions in this
+  -- replay fixture; assignment now rejects duty-status-only availability.
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (responder_one_id, '00000000-0000-4000-8000-000000000125', statement_timestamp());
+
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude, location_recorded_at, location_source
   )
@@ -487,6 +492,35 @@ BEGIN
   RETURNING id INTO test_incident_id;
 
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000124', true);
+  rejected := false;
+  BEGIN
+    PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Dispatcher must not assign a field unit without a fresh responder session heartbeat';
+  END IF;
+
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (
+    responder_two_id,
+    '00000000-0000-4000-8000-000000000126',
+    statement_timestamp() - interval '120 seconds'
+  );
+  rejected := false;
+  BEGIN
+    PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Dispatcher must not assign a responder whose presence heartbeat has expired';
+  END IF;
+
+  UPDATE private.responder_presence
+     SET last_seen_at = statement_timestamp()
+   WHERE profile_id = responder_two_id;
   PERFORM public.api_assign_incident_team(test_incident_id, ARRAY[responder_one_id, responder_two_id]);
 
   IF has_function_privilege('authenticated', 'public.api_update_my_assignment_status(bigint,text)', 'EXECUTE')
@@ -657,6 +691,11 @@ BEGIN
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = legacy_responder_id;
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = legacy_requester_id;
 
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES
+    (responder_id, '00000000-0000-4000-8000-000000000133', statement_timestamp()),
+    (legacy_responder_id, '00000000-0000-4000-8000-000000000134', statement_timestamp());
+
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
     location_recorded_at, location_source
@@ -813,6 +852,9 @@ BEGIN
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = requester_id;
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = outsider_id;
+
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (responder_id, '00000000-0000-4000-8000-000000000138', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
@@ -1938,6 +1980,8 @@ psql -v ON_ERROR_STOP=1 -f tools/test_dependency_health_rpc.sql
 
 # Verify incident-image Storage RLS and the authenticated image-message RPC
 # against the minimal Storage schema created above.
+# Assignment fixtures in this replay seed private.responder_presence with
+# synthetic live sessions; duty_status alone is intentionally insufficient.
 psql -v ON_ERROR_STOP=1 -f tools/test_incident_chat_storage_policies.sql
 
 # Execute the read-only attachment inventory against the replayed schema.

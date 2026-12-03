@@ -149,3 +149,10 @@ PR #370 now contains the first database/Admin/Laravel trace-context implementati
 - PHP and SQL runtime/static contracts for invalid input, event stamping, search, and propagation.
 
 This remains request-level correlation, not complete distributed tracing: each HTTP request receives a fresh trace ID, so separate requests in one user action are not automatically parent/child spans. Android and browser direct Supabase/Auth/PostgREST/Storage requests now generate traceparent values; Laravel forwards validated inbound context; trusted database event writers stamp the trace ID. Provider-managed Auth audit entries remain outside this stamping path. Device-security events are stamped when the trusted verifier writes them. Hosted gateway behavior and log retention have not been validated. No hosted migration, service deployment, paid exporter, or telemetry vendor was added. Trace IDs remain observability metadata only and do not alter authorization or trigger security decisions.
+
+
+## Android password sign-in exception
+
+The release Android app now sends password sign-in through the Render route POST /api/supabase/auth/login. Render enforces account/source and source-IP limits, then forwards credentials to Supabase Auth using the server's publishable key and returns the Supabase session. This is not Laravel/Sanctum authentication and does not create a local Laravel account.
+
+The optional Render RPC bridge setting still controls only data-RPC transport. Signup, logout, recovery, MFA, and normal Supabase RPC calls remain direct unless a later workstream explicitly changes them. If the Render login proxy is unavailable, Android sign-in fails closed; it must not silently fall back to direct password sign-in and bypass throttling.

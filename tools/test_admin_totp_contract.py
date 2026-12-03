@@ -31,7 +31,9 @@ assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session m
 assert 'className="admin-security-intro"' in admin
 assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
 assert "Administrator access requires Google Authenticator TOTP." not in admin
-assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-label="System logs"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page."
+audit_page_for_accessibility = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text()
+assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin
+assert 'aria-labelledby="admin-system-logs-title"' in audit_page_for_accessibility and 'id="admin-system-logs-title"' in audit_page_for_accessibility, "System logs must use the dedicated searchable investigation page with a programmatically associated heading."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
 assert "previousFocus.current = document.activeElement instanceof HTMLElement" in admin
 assert "if (trigger?.isConnected) trigger.focus()" in admin, "Closing the role-change dialog must restore focus to its trigger when it still exists."
@@ -76,7 +78,7 @@ assert 'new Date(point.day + "T00:00:00Z").toLocaleDateString' in admin and 'tim
 assert "admin-audit-panel" not in admin
 assert "api_admin_list_audit_logs_page" in supabase_client
 assert '<h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>' in audit_page, "Internal identifiers must remain in the separate technical-context disclosure."
-assert 'className="audit-page__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
+assert 'className="admin-activity-log__technical-filters"' in audit_page and "<summary><ChevronDown size={14} /> More filters" in audit_page, "Numeric actor/target filters must stay in the collapsed advanced filter group."
 assert "Actor profile ID" in audit_page and "Target profile ID" in audit_page
 assert 'if (value === "account_lifecycle_audit_logs") return "Administrative record";' in audit_page and "getAdminInvestigationEventsPage(" in audit_page, "Account lifecycle events must remain in the unified protected feed without exposing an unnecessary source label."
 assert "api_admin_list_account_lifecycle_events" in supabase_client

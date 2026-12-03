@@ -2,7 +2,7 @@
 
 **Branch:** `security/admin-account-suspension`  
 **Review status:** source-traced crosswalk plus a staged lifecycle helper; not proof of runtime denial.  
-**Application API baseline (live read-only catalog, 2026-11-26):** 38 authenticated-callable public API functions: 24 SECURITY DEFINER and 14 SECURITY INVOKER. There are 14 authenticated-callable private SECURITY DEFINER helpers. PR #370 adds a protected Admin Auth-session reader, so the branch target is now 44 authenticated-callable public API functions, comprising 33 authenticated-callable public SECURITY DEFINER functions and 11 authenticated-callable public SECURITY INVOKER functions, after the three legacy requester-create invoker grants are removed; the connected live count remains 38 until deployment. The connected project also has one public trigger-only function with default client EXECUTE grants; see the live-catalog reconciliation below. The older 75/24/51 aggregate was extension-schema-dependent and is not an application API count.
+**Application API baseline (live read-only catalog, 2026-11-26):** 38 authenticated-callable public API functions: 24 SECURITY DEFINER and 14 SECURITY INVOKER. There are 16 authenticated-callable private SECURITY DEFINER helpers. PR #370 adds a protected Admin Auth-session reader, so the branch target is now 46 authenticated-callable public API functions, comprising 35 authenticated-callable public SECURITY DEFINER functions and 11 authenticated-callable public SECURITY INVOKER functions, after the three legacy requester-create invoker grants are removed; the connected live count remains 38 until deployment. The connected project also has one public trigger-only function with default client EXECUTE grants; see the live-catalog reconciliation below. The older 75/24/51 aggregate was extension-schema-dependent and is not an application API count.
 
 ## Public SECURITY DEFINER entry points
 
@@ -32,7 +32,7 @@
 | 22 | `api_admin_list_account_lifecycle_events(integer,integer)` | Batch 2 — lifecycle audit reader | Require active Admin with AAL2/TOTP before bounded history reads; keep direct ledger table grants revoked |
 | 23 | `api_unregister_fcm_token(text)` | Batch 4 — profile/notifications/FCM | Authenticated-only SECURITY DEFINER cleanup RPC; pinned search path; delete only caller's own token; transaction-local exception is limited to public.fcm_tokens DELETE and cleared before return; direct table DELETE remains revoked |
 | 24 | `api_admin_set_account_status(bigint,text,text,text)` | Website Admin lifecycle | Authenticated-only SECURITY DEFINER RPC; requires active AAL2/TOTP Admin; rejects self-change and Admin targets; locks and compares target state; writes immutable audit event transactionally |
-| 25 | `api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)` | PR #370 — Admin session inventory | Shared active-Admin AAL2/TOTP helper; resolves Auth ownership from canonical profile mapping; bounded read-only projection; no direct Auth table grants or session-validity overclaim |
+| 25 | `api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)` | PR #370 — Admin session inventory | Shared active-Admin AAL2/TOTP helper; resolves Auth ownership from canonical profile mapping; bounded read-only projection; no direct Auth table grants or session-validity overclaim |\n| 26 | `api_responder_presence_heartbeat()` | TACResQ responder session presence | Requires active responder/driver; derives profile and session from `auth.uid()` and signed JWT `session_id`; refreshes a 90-second presence lease only for that session |\n| 27 | `api_responder_presence_end()` | TACResQ responder session presence | Derives profile and session from the signed JWT and deletes only that session's presence row; intentionally remains callable by a suspended account for its own cleanup, without exposing profile data or accepting caller-selected IDs |
 
 ## Website Admin transition (client-callable)
 
@@ -55,7 +55,7 @@ The full exact private signature list and function bodies are emitted by `tools/
 
 The live connected project snapshot has 14 authenticated-callable application API SECURITY INVOKER functions. The branch-only forward migration removes three legacy incident-create invoker grants; the expected post-migration application inventory is 11 authenticated-callable invokers. Their access can still expose or mutate data through RLS, policies, and helper calls. The pre-migration 14 signatures are enumerated in the live-catalog reconciliation below. Extension-provided routines must be inventoried separately by extension schema.
 
-A complete release matrix must include the pre-migration live baseline of 38 authenticated-callable public API functions (24 definers and 14 invokers), and the expected branch target of 44 (33 definers and 11 invokers) after the three legacy incident-create grants are revoked, plus the 14 authenticated-callable private definer helpers, the trigger-only functions, direct table privileges, RLS policy composition, views, Storage, Auth triggers, Edge Functions, Android, web, and Laravel.
+A complete release matrix must include the pre-migration live baseline of 38 authenticated-callable public API functions (24 definers and 14 invokers), and the expected branch target of 46 (35 definers and 11 invokers) after the three legacy incident-create grants are revoked, plus the 16 authenticated-callable private definer helpers, the trigger-only functions, direct table privileges, RLS policy composition, views, Storage, Auth triggers, Edge Functions, Android, web, and Laravel.
 
 ## Chat and Storage shared authorization chain
 
@@ -63,10 +63,10 @@ A complete release matrix must include the pre-migration live baseline of 38 aut
 
 ## Current coverage and remaining gap
 
-This crosswalk connects the 25 public definer signatures to source-review batches. It is not yet a full transitive call graph: the clean-replay SQL currently emits function source, but no automated parser proves every nested call edge or authorization predicate. Manual source tracing and executable negative tests remain required.
+This crosswalk connects the 27 public definer signatures to source-review batches. It is not yet a full transitive call graph: the clean-replay SQL currently emits function source, but no automated parser proves every nested call edge or authorization predicate. Manual source tracing and executable negative tests remain required.
 
 Before adding the account-state migration:
-1. Finish exact coverage for all 14 pre-migration application API invokers (11 expected after the legacy requester-create grant reduction), all 14 authenticated-callable private definers, and every internal helper reached transitively.
+1. Finish exact coverage for all 14 pre-migration application API invokers (11 expected after the legacy requester-create grant reduction), all 16 authenticated-callable private definers, and every internal helper reached transitively.
 2. Trace each public and private entry point to nested helpers and trigger-mediated effects; document the actual lock order and transaction boundary.
 3. Map every Android, web, and Laravel direct operation to its effective grant, RLS policy, view, RPC, or Storage enforcement point.
 4. Keep the clean-replay inventory contract synchronized with exact callable signatures and effective `anon`/`PUBLIC` EXECUTE grants; treat active-account enforcement as a separate runtime-test requirement.
@@ -243,7 +243,7 @@ The website Admin lifecycle transition is exposed through `public.api_admin_set_
 
 The current executable private callable inventory contains **14**, not thirteen, authenticated-callable private SECURITY DEFINER helpers. The exact signatures are enforced by tools/test_account_suspension_private_definer_inventory.sql. The current public contract separately enforces 75 authenticated-callable public functions: 24 SECURITY DEFINER and 51 SECURITY INVOKER. The older clean-replay snapshot and older matrix counts are historical and superseded; this does not claim a new replay has just run.
 
-The 14 private signatures are: tacresq_active_responder_locations(), tacresq_actor_role(), tacresq_assign_incident_team_guarded(bigint,bigint[]), tacresq_auth_can_access_incident_chat(bigint), tacresq_auth_profile_id(), tacresq_auth_profile_id_for_token_cleanup(), tacresq_current_account_active(), tacresq_current_account_active_read(), tacresq_current_auth_session_present_read(), tacresq_dispatch_update_incident_status(bigint,text), tacresq_is_incident_assignee(bigint), tacresq_record_location_v2(bigint,double precision,double precision,real,timestamptz), tacresq_release_incident_assignment(bigint,bigint), and tacresq_upload_reservation_allows_insert(text,text,bigint).
+The 16 private signatures are: tacresq_active_responder_locations(), tacresq_actor_role(), tacresq_assign_incident_team_guarded(bigint,bigint[]), tacresq_auth_can_access_incident_chat(bigint), tacresq_auth_profile_id(), tacresq_auth_profile_id_for_token_cleanup(), tacresq_current_account_active(), tacresq_current_account_active_read(), tacresq_current_auth_session_present_read(), tacresq_dispatch_update_incident_status(bigint,text), tacresq_is_incident_assignee(bigint), tacresq_is_incident_assignee_read(bigint), tacresq_incident_requester_contact_read(bigint), tacresq_record_location_v2(bigint,double precision,double precision,real,timestamptz), tacresq_release_incident_assignment(bigint,bigint), and tacresq_upload_reservation_allows_insert(text,text,bigint).
 
 Use the canonical master-plan Section 29 for the corrected matrix baseline and full invoker/RLS/view review gate.
 
@@ -312,21 +312,21 @@ The live migration ledger's latest observed entry is 20261125030354. It contains
 The live inventory is a catalog snapshot only. It does not prove behavior under real user JWTs, Storage HTTP, Edge Function provider calls, or concurrent suspension and operational writes. The trigger-function revoke migration and exact invoker contract changes must pass clean replay before merge; any production application requires the normal approved migration process.
 
 
-**Extension-schema-independent application inventory:** the exact pre-migration live baseline is 38 authenticated-callable public API functions, including 24 authenticated-callable public SECURITY DEFINER functions and 14 authenticated-callable application API invoker functions. The branch-only legacy incident-create grant reduction plus the Admin session, attachment, recovery, and device-security RPCs targets 44 authenticated-callable public API functions: 33 definers and 11 invokers. The connected live baseline remains 38 (24 definers and 14 invokers) until these branch migrations are approved and deployed. The 14 authenticated-callable private SECURITY DEFINER helpers are separate. The inventory contract is extension-schema-independent because it counts only explicit api_ application signatures; extension functions are tracked by their installed extension schema. The public incident-location trigger is tracked separately as trigger-only, not as an RPC.
+**Extension-schema-independent application inventory:** the exact pre-migration live baseline is 38 authenticated-callable public API functions, including 24 authenticated-callable public SECURITY DEFINER functions and 14 authenticated-callable application API invoker functions. The branch-only legacy incident-create grant reduction plus the Admin session, attachment, recovery, and device-security RPCs targets 46 authenticated-callable public API functions: 35 definers and 11 invokers. The connected live baseline remains 38 (24 definers and 14 invokers) until these branch migrations are approved and deployed. The 16 authenticated-callable private SECURITY DEFINER helpers are separate. The inventory contract is extension-schema-independent because it counts only explicit api_ application signatures; extension functions are tracked by their installed extension schema. The public incident-location trigger is tracked separately as trigger-only, not as an RPC.
 
 
 ## Private callable-helper dependency audit — live catalog, 2026-11-26
 
-**Scope:** all 14 private SECURITY DEFINER functions with effective authenticated EXECUTE, their direct private helper calls, their RLS/Storage/trigger consumers, and relevant object privileges. This is a source/catalog review; it is not a same-JWT runtime test.
+**Scope:** all 16 private SECURITY DEFINER functions with effective authenticated EXECUTE, their direct private helper calls, their RLS/Storage/trigger consumers, and relevant object privileges. This is a source/catalog review; it is not a same-JWT runtime test.
 
 ### Namespace and exposure boundary
 
 - The live database grants USAGE on schema private to authenticated, but not anon. Authenticated has no CREATE on private; anon has neither USAGE nor CREATE.
-- The 14 private functions grant EXECUTE to authenticated, but PUBLIC and anon do not have EXECUTE. The internal implementation functions inspected below have authenticated and anon EXECUTE false.
+- The 16 private functions grant EXECUTE to authenticated, but PUBLIC and anon do not have EXECUTE. The internal implementation functions inspected below have authenticated and anon EXECUTE false.
 - Repository migrations explicitly describe private as outside the PostgREST-exposed Data API. Supabase documentation also describes private as inaccessible through the API. The live SQL role settings do not reveal the Dashboard's external API Exposed Schemas setting, so that setting still requires a read-only Dashboard verification before release. Do not equate schema USAGE with PostgREST exposure.
 - Storage policies call selected private helpers directly. Their authenticated EXECUTE grants and private schema USAGE are therefore part of the Storage authorization path, not merely unused grants.
 
-### Exact 14-helper register
+### Exact 16-helper register
 
 | Callable private helper | Current behavior and transitive path | Boundary / finding |
 |---|---|---|
@@ -340,7 +340,7 @@ The live inventory is a catalog snapshot only. It does not prove behavior under 
 | private.tacresq_current_auth_session_present_read() | STABLE, non-locking boolean check that JWT session_id maps to an auth.sessions row owned by auth.uid(). Used only by restrictive Admin audit and assignment-history SELECT policies. | Read-only counterpart to the row-locking Admin RPC session guard; it must not take locks in PostgREST GET transactions. Local Auth/PostgREST tests verify current, cross-user, and post-sign-out behavior. |
 | private.tacresq_current_account_active() | VOLATILE active check that takes profile FOR SHARE. Used by write-entry guards and mutation boundaries. | Serializes protected writes with account suspension/reactivation; do not call from read-only RLS predicates. |
 | private.tacresq_dispatch_update_incident_status(bigint,text) | Requires active dispatcher under FOR SHARE; locks incident; validates allowed progress transition; updates incident, all team assignment statuses, and field-unit duty states atomically. | Preserve active dispatcher lock, transition matrix, and assignment/profile trigger guards. |
-| private.tacresq_is_incident_assignee(bigint) | Resolves active profile under FOR SHARE, then checks normalized incident assignment membership. | Active-aware membership predicate used by incident and assignment RLS. |
+| private.tacresq_is_incident_assignee(bigint) | Resolves active profile under FOR SHARE, then checks normalized incident assignment membership. | Active-aware membership predicate used by incident and assignment RLS. |\n| private.tacresq_is_incident_assignee_read(bigint) | STABLE, pinned SECURITY DEFINER read predicate; resolves `auth.uid()` to an active profile and checks normalized assignment membership without taking a row lock. | Read-only RLS predicate for incident/requester-contact reads; must remain distinct from the VOLATILE locking mutation helper. |\n| private.tacresq_incident_requester_contact_read(bigint) | Caller-scoped read helper used by assigned responders to retrieve the requester contact projection. | Requires active caller and assignment membership; keep the projection limited to the incident requester contact fields. |
 | private.tacresq_record_location_v2(bigint,double precision,double precision,real,timestamptz) | Requires active responder/driver under FOR SHARE; calls internal writer. Internal writer validates coordinates, accuracy, capture time, active assignment, incident and assignment en-route states, locks incident/assignment, and applies an eight-second per-actor advisory throttle. | Internal writer has no client EXECUTE and is only called by guarded wrapper. Live body confirms it does not independently test account_status; wrapper lock is essential. |
 | private.tacresq_release_incident_assignment(bigint,bigint) | Requires active dispatcher under FOR SHARE; calls internal release implementation. Internal implementation checks dispatcher role, incident/member state, refuses release of last member, maintains legacy primary assignment and duty status, and writes through assignment triggers. | Internal implementation's role check is not itself account-aware; it has no client EXECUTE and the only live function-body caller is the guarded wrapper. Preserve wrapper and profile-lock serialization. |
 | private.tacresq_upload_reservation_allows_insert(text,text,bigint) | Resolves active profile; reads private upload policy. If strict reservation enforcement is disabled, returns true after identity check. If enabled, requires a matching unconsumed/unexpired reservation and chat membership. | This is one predicate in the Storage INSERT policy, not a standalone upload authorization. Path/profile folder, MIME, size, bucket, and chat membership checks remain conjunctive. The strict-enforcement switch is still a separate rollout gate. |
@@ -414,3 +414,29 @@ The public device self-service and Admin event-history entry points are intentio
 These five functions increase the complete callable SECURITY DEFINER signature inventory from 27 to 32. The established 38/27/11 application API baseline remains unchanged because its count is specifically restricted to public functions prefixed api_; the five device_security_ entry points are tracked separately in the explicit expected-signature inventory.
 
 The private.tacresq_require_bound_device_session() checkpoint is not client-executable. It is tracked in the internal private implementation inventory and is called by the shared private.tacresq_require_admin_mfa() helper. This means existing Admin RPCs already using the shared MFA guard also reject a revoked, expired, or stale device-bound Admin session. The helper returns without a device restriction for legacy sessions with no device binding while device enrollment remains disabled.
+
+
+## 2026-12-02 — responder session-presence callable additions
+
+The responder-presence change adds two authenticated-callable public SECURITY DEFINER RPCs to the callable inventory:
+
+- `public.api_responder_presence_heartbeat()` — requires an active responder/driver profile, derives the profile from `auth.uid()`, derives the session from the signed JWT `session_id`, and refreshes only that session's 90-second lease.
+- `public.api_responder_presence_end()` — derives the same caller/session identity and deletes only that session's presence row. It intentionally remains callable by a suspended account for self-cleanup; it does not expose profile data or accept a caller-selected profile/session identifier.
+
+The internal `private.tacresq_responder_is_online(bigint)` helper is not directly executable by client roles. The private presence table has RLS enabled and no client table privileges. The dispatcher assignment, field-claim, and claimable-queue boundaries require fresh presence in addition to active account and available duty status. The dispatcher directory returns only aggregate `is_online` and `last_seen_at` values, not session identifiers.
+
+The checked-in account-suspension callable inventory now records 35 public `api_*` SECURITY DEFINER functions and 11 public `api_*` SECURITY INVOKER functions (46 total), plus the five separately named public `device_security_*` definers. The connected Supabase catalog was checked with the updated `tools/test_account_suspension_definer_inventory.sql`; the assertion block passed after the two presence RPC signatures and the explicit active-heartbeat/self-cleanup rules were added.
+
+This catalog check does not prove physical-device heartbeat delivery or Android logout behavior. Those remain separate app/device validation gates.
+
+
+## 2026-12-02 — private read-helper inventory reconciliation
+
+The clean-replay private callable inventory now includes `private.tacresq_is_incident_assignee_read(bigint)`, introduced by `20261202083437_requester_read_only_incident_authorization.sql`. It is a stable, pinned SECURITY DEFINER predicate that checks the caller's active profile and assignment membership for read-only RLS evaluation. It is separate from the VOLATILE, row-locking mutation helper `private.tacresq_is_incident_assignee(bigint)`.
+
+The same exact register includes `private.tacresq_incident_requester_contact_read(bigint)`, introduced for the bounded requester-contact projection. The authenticated-callable private SECURITY DEFINER inventory is therefore 16 signatures. The internal team-assignment implementation `private.tacresq_assign_incident_team(bigint,bigint[])` remains excluded from that callable set and must have no client EXECUTE grant; only its guarded wrapper is client-callable.
+
+
+### Connected-project catalog verification — 2026-12-02
+
+The earlier 38-function figure above is retained as the 2026-11-26 pre-forward-migration baseline. The connected project has since received the reviewed forward migrations. The updated read-only callable inventory now passes against the connected catalog at **46 authenticated-callable public `api_*` functions (35 SECURITY DEFINER and 11 SECURITY INVOKER)** and **16 authenticated-callable private SECURITY DEFINER helpers**. This is a catalog/grant assertion, not a substitute for same-valid-JWT behavioral tests or Android physical-device validation.
