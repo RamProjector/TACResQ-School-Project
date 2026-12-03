@@ -209,8 +209,6 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         val validation = when {
             password.length < 8 -> "Use at least 8 characters."
             password != confirmation -> "The passwords do not match."
-            !BuildConfig.USE_FAKE_API && PasswordBreachChecker.isCompromised(password) ->
-                "This password appears in known data breaches. Choose a different password."
             else -> null
         }
         if (validation != null) {
@@ -227,6 +225,13 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             recoveryInfo = null,
         )
         viewModelScope.launch {
+            if (!BuildConfig.USE_FAKE_API && PasswordBreachChecker.isCompromised(password)) {
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                    recoveryError = "This password appears in known data breaches. Choose a different password.",
+                )
+                return@launch
+            }
             val result = repo.completePasswordRecovery(password)
             if (result.isSuccess) {
                 _state.value = AuthUiState(
