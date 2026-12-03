@@ -1,0 +1,86 @@
+# TACResQ Admin Portal — Technical Status and Security Boundaries
+
+This document holds implementation details and operational caveats that do not belong in the Admin website interface. Keep the website focused on working controls, live records, and concise user-facing warnings. Update this file when implementation or deployment state changes.
+
+## Admin navigation and authorization
+
+The Admin website's primary navigation is Overview, Users & roles, System logs, and Settings. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
+
+Authorization and audit requirements remain part of the application design:
+- Resolve the authenticated account and session.
+- Verify the role and permission for the requested operation on the trusted server-side path.
+- Reject unauthorized operations; do not rely on hidden or disabled UI controls.
+- Record security-relevant outcomes and retain administrator investigation paths.
+- Required coursework audit fields are session_id, log_id, actions, description, ip_address, timestamp, and device_used; allowed action labels are ADD, EDIT, and DELETE. The presence of a field in a UI projection is not proof every source writer populates it.
+
+## Administrator TOTP setting
+
+The account-level TOTP switch is in Settings → Sign-in & security.
+
+### Enable
+1. Read the current Supabase Auth factor inventory.
+2. Enroll a TOTP factor through Supabase Auth.
+3. Display the QR code and manual secret only during enrollment.
+4. Require a current six-digit code using challengeAndVerify.
+5. Confirm the resulting session is AAL2 and that TOTP appears in the authentication methods.
+6. Refresh the factor inventory and show the setting as On only when a verified TOTP factor exists.
+
+### Disable
+1. Require a fresh code from an enrolled verified factor.
+2. Confirm the session is AAL2 and TOTP-backed.
+3. Re-read the factor inventory and remove all current TOTP factors.
+4. Re-read the inventory and confirm that no TOTP factors remain.
+5. Revoke refresh sessions with global sign-out.
+
+Supabase global sign-out revokes refresh sessions but does not immediately invalidate access JWTs already issued to clients. Those access tokens may remain valid until expiration. Server-side privileged RPCs must continue to enforce AAL2; a client-side toggle is not a substitute for backend authorization. If factor inventory cannot be read or validated, the UI must fail closed and not claim the setting is Off.
+
+The Admin sign-in gate must not silently enroll a factor. Administrators whose account has TOTP Off need to reach Settings to enable it. A session without TOTP remains AAL1 and cannot satisfy AAL2-protected operations.
+
+## Password sign-in, throttling, and recovery
+
+### Account-level failed-password lockout
+
+The Admin browser currently signs in through Supabase Auth's password token endpoint. Supabase provider rate limits are endpoint/IP-oriented controls; they are not a separate per-account failed-password lockout. No additional per-account failed-password lockout is implemented by the browser portal in this release. Do not describe an IP limit or a local UI cooldown as an account lockout.
+
+The website password-recovery flow uses Supabase Auth recovery email and a canonical HTTPS portal redirect. Successful recovery still depends on the deployed redirect allowlist, email template, and SMTP configuration. Validate the full email-to-new-password flow against a fresh recovery email after deployment.
+
+## Settings pages
+
+The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
+
+### Privacy request workflow
+
+There is no online personal-data request intake, restricted case register, identity/representative verification workflow, per-case authorization, or append-only case decision audit exposed by the Admin portal. Do not imply that a request can be submitted or processed through the website. Any interim manual handling must follow an organization-approved privacy contact and restricted recordkeeping procedure.
+
+### Notification delivery
+
+The in-app notification inbox is the user-facing notification record. Firebase Cloud Messaging is supplemental; provider acceptance, device delivery, inbox receipt/read, and user acknowledgement are distinct outcomes. Do not claim that a push attempt proves a person received or acted on an alert. Do not expose quiet-hour, suppression, or per-role delivery switches until server-side enforcement, emergency exceptions, audit history, and device verification exist.
+
+## Attachment storage inventory
+
+The Admin attachment view is a protected metadata/event inventory, not a media browser. A server-computed download receipt is evidence of a server response; it does not prove that a client received, opened, or acted on the media. Metadata comparison does not by itself verify object bytes or backup integrity.
+
+Keep these concepts separate:
+- Bucket and object metadata visibility.
+- Incident-scoped authorization for each object.
+- Successful authenticated upload and download over HTTP.
+- Client receipt/open behavior.
+- Object-byte hashing and integrity verification.
+- Retention decisions, orphan cleanup, and deletion audit.
+- Independent encrypted object backups and restore drills.
+
+Do not present source-level or SQL contract tests as proof of end-to-end binary transfer or Android-device behavior.
+
+## Backup and recovery evidence
+
+The Admin recovery evidence register is an operator evidence record. A submitted reference or attestation is not automatically a provider-verified backup, a successful restore, or a measured recovery objective. PostgreSQL data, Supabase Auth/configuration, Storage object bytes, Render environment configuration, and notification credentials require separate recovery consideration.
+
+Do not claim measured RPO/RTO, backup freshness, off-site-copy availability, or restore success without dated evidence from an isolated restore drill. Keep runbooks and credential-handling procedures in repository documentation, not in static website cards.
+
+## Change and verification requirements
+
+- Keep TOTP enrollment/removal decisions bound to the signed-in account's live Supabase Auth factor inventory.
+- Preserve backend AAL2/RPC enforcement and RLS; do not weaken them to make the UI toggle appear functional.
+- Do not store passwords, TOTP secrets, recovery tokens, or raw access tokens in logs or documentation.
+- Run the focused TOTP, recovery, Admin navigation, attachment inventory, and frontend build contracts after changes.
+- A green source contract is not a substitute for live account testing. Verify enrollment, step-up, disable, global sign-out, and a subsequent AAL1 login in a controlled administrator account.

@@ -58,6 +58,8 @@ assert "incident queue" in web_readme.lower()
 
 # Keep the portal focused on implemented administrative capabilities.
 admin_console = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
+settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+technical_status = (ROOT / "docs/admin-portal-technical-status.md").read_text()
 admin_supabase = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 assert "p_expected_account_status" in admin_supabase.split("api_admin_set_account_status:", 1)[1].splitlines()[0], "Admin lifecycle RPC type must match the compare-and-set SQL signature."
 assert "p_expected_account_status: expectedStatus" in admin_supabase, "Admin lifecycle RPC call must send the expected status for compare-and-set."
@@ -123,7 +125,7 @@ assert ".admin-security-status__coverage { break-before:auto !important; }" in a
 assert "break-inside:avoid-page" in admin_css
 
 # Overview and directory states remain accurate while server-side filters are pending.
-assert "Search recorded administrative, authentication, incident, and responder activity in one read-only feed." in admin_console
+assert 'className="admin-panel admin-overview-activity"' in admin_console
 assert "Searchable read-only history across seven event sources" not in admin_console
 assert "Searchable read-only history across six event sources" not in admin_console
 assert '{directoryError ? "User data is unavailable" : "No accounts match this filter"}' in admin_console
@@ -394,31 +396,25 @@ assert ".admin-shell--high-contrast .audit-event-card__details dd" in admin_css
 assert ".admin-shell--reduced-motion *::after" in admin_css
 
 
-# Notification settings disclose the actual delivery boundary and do not expose unsafe client-only controls.
-for required_text in (
-    "Persistent in-app notification inbox",
-    "Automatic queue execution",
-    "Not enabled in the current deployment",
-    "Physical-device delivery verification",
-    "not proof that a person received, opened, or acted on an alert",
-    "Do not enable quiet hours, suppression, or per-role delivery switches",
-    "Open notification guidance",
-):
-    assert required_text in admin_console, f"Notification guidance is missing: {required_text}"
-assert "admin-notifications-workspace" in admin_console
-
-
-# Privacy & data guidance remains explicit about the missing controlled case workflow.
-for required_text in (
-    "Identity verification and representative authority",
-    "Not implemented as a controlled workflow",
-    "Per-case authorization and append-only decision audit",
-    "Not implemented — no case actions available",
-    "No personal-data request is submitted or processed here.",
+# Implementation status and operator procedures belong in repository documentation, not the Admin UI.
+for ui_only in (
+    "admin-notifications-workspace",
+    "admin-privacy-workspace",
+    "NOT SEPARATELY CONFIGURED",
+    "Deployment verification still required",
     "Release gates for an online request centre",
+    "This begins after the Edge Function and database migration are deployed.",
+    "admin-ips-flowchart",
 ):
-    assert required_text in admin_console, f"Privacy request readiness is missing: {required_text}"
-assert "No personal-data export, correction, deletion, blocking, or retention operation is performed from this page." in admin_console
+    assert ui_only not in settings_workspace + admin_console, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
+for documented in (
+    "Account-level failed-password lockout",
+    "Notification delivery",
+    "Privacy request workflow",
+    "Attachment storage",
+    "Backup and recovery",
+):
+    assert documented in technical_status, f"Technical status is missing from repository documentation: {documented}"
 
 
 # A delayed initial session snapshot must never overwrite a newer auth event.

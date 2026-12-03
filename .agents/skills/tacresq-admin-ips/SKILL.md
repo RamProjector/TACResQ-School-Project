@@ -140,6 +140,7 @@ For the Overview, Section 34 of the master plan is the source-grounded compositi
 - Prefer alignment, whitespace, grouping, tables, lists, and dividers over nested cards and decorative outlines.
 - Cards are for distinct summary units, not every control or record.
 - Keep persistent form labels; placeholders are not labels.
+- Do not put implementation-status reports, deployment caveats, migration notes, or operator runbooks in the website UI. Put technical status and procedures in repository documentation. Keep only concise operational copy and warnings an administrator must see before a consequential action.
 - Retain essential privacy, security, consequence, source, freshness, and coverage explanations. Use progressive disclosure for secondary technical detail, not to conceal critical warnings.
 - Keep controls and actions near the content they affect. All controls must have real behavior and truthful feedback.
 

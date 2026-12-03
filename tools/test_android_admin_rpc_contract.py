@@ -90,7 +90,6 @@ checks = {
                 'label: "Overview"',
                 'label: "Users & roles"',
                 'label: "System logs"',
-                'label: "IDS/IPS flowchart"',
                 'label: "Settings"',
                 "AdminSettingsWorkspace",
             )

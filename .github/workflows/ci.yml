@@ -319,7 +319,7 @@ jobs:
         run: python3 tools/test_admin_audit_pagination_announcement_contract.py
       - name: Check Admin directory pagination contract
         run: python3 tools/test_admin_directory_pagination_contract.py
-      - name: Check Admin IDS/IPS scope contract
+      - name: Check Admin authorization documentation contract
         run: python3 tools/test_admin_ids_ips_scope_contract.py
 
       - name: Check Admin mobile navigation contract
