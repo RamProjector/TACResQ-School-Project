@@ -29,7 +29,6 @@ assert 'Forgot password?' in HOME
 assert 'No additional per-account failed-password lockout' in TECHNICAL
 assert 'Authentication → Rate Limits' not in SETTINGS
 assert 'Supabase provider rate limits' in TECHNICAL
-assert 'Authentication → Rate Limits' in SETTINGS
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
 assert 'setTimeout(' not in HOME, "A client-side timer must not be presented as a security throttle."
