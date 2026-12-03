@@ -1,6 +1,7 @@
 package com.tacresq.app.data.remote
 
 import com.tacresq.app.AppConfig
+import java.util.Base64
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -9,6 +10,56 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SupabaseMfaTest {
+
+    @Test
+    fun restoredAal1SessionWithVerifiedTotpRequiresChallengeBeforeAppAccess() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody(
+                """{"all":[],"totp":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}]}"""
+            ))
+            val token = jwtWithAal("aal1")
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            assertTrue(api.requiresMfaForSession(token))
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/auth/v1/factors", request.path)
+            assertEquals("Bearer $token", request.getHeader("Authorization"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun restoredAal2SessionDoesNotNeedAnotherChallenge() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            assertTrue(!api.requiresMfaForSession(jwtWithAal("aal2")))
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    private fun jwtWithAal(aal: String): String {
+        val header = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"alg":"HS256","typ":"JWT"}""".toByteArray())
+        val payload = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"sub":"user-123","aal":"$aal"}""".toByteArray())
+        return "$header.$payload.signature"
+    }
+
     @Test
     fun enrollAndVerifyTotpUsesChallengeAndReturnsElevatedSessionToken() = runBlocking {
         val server = MockWebServer()
