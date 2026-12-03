@@ -1418,7 +1418,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
                   <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>
                 </div>
-                <p>Manage your authenticator and passkeys, and inspect source-specific device-security records. Cross-source alerts are not currently generated.</p>
+                <p>Manage your authenticator and passkeys, and inspect device-security records.</p>
               </section>
               <AdminSecurityStatus />
               <AdminPasskeys />

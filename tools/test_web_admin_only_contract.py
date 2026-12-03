@@ -397,6 +397,7 @@ for ui_only in (
     "Release gates for an online request centre",
     "This begins after the Edge Function and database migration are deployed.",
     "admin-ips-flowchart",
+    "Cross-source alerts are not currently generated.",
 ):
     assert ui_only not in settings_workspace + admin_console, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
 for documented in (

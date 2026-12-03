@@ -59,6 +59,10 @@ The Overview account and activity cards are operational summaries, not a complet
 
 Provider acceptance, device delivery, in-app inbox receipt/read, and user acknowledgement are distinct notification outcomes. A provider-accepted push does not prove that a device received or displayed the alert.
 
+## Security event correlation
+
+The Security workspace currently exposes source-specific device-security records. It does not generate cross-source correlated alerts. Do not describe the event list as a correlated alerting system until correlation rules, event joins, and alert delivery are implemented and verified.
+
 ## Notification delivery
 
 The in-app notification inbox is the user-facing notification record. Firebase Cloud Messaging is supplemental; provider acceptance, device delivery, inbox receipt/read, and user acknowledgement are distinct outcomes. Do not claim that a push attempt proves a person received or acted on an alert. Do not expose quiet-hour, suppression, or per-role delivery switches until server-side enforcement, emergency exceptions, audit history, and device verification exist.
