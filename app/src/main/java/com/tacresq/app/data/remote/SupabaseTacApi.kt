@@ -40,8 +40,28 @@ class SupabaseTacApi private constructor(
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
 ) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
-    override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
-        renderAuth.login(body)
+    override suspend fun login(body: LoginRequest): AuthResponse {
+        val session = renderAuth.login(body)
+        val token = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IllegalStateException("The sign-in response did not contain a session.")
+        val factors = auth.factors("Bearer $token")
+        val verifiedTotp = (factors.all ?: factors.totp.orEmpty())
+            .firstOrNull { it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true) }
+        val profile = if (bridgeRpc != null) {
+            bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
+        } else {
+            rpc.me("Bearer $token")
+        }
+        if (verifiedTotp == null) return AuthResponse(token = token, user = profile)
+        val challenge = auth.challengeFactor(verifiedTotp.id, EmptyRpcBody(), "Bearer $token")
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
+        return AuthResponse(
+            token = token,
+            user = profile,
+            mfaFactorId = verifiedTotp.id,
+            mfaChallengeId = challengeId,
+        )
     }
 
     override suspend fun requestPasswordRecovery(email: String) {
@@ -89,6 +109,33 @@ class SupabaseTacApi private constructor(
 
     override suspend fun verifyTotpEnrollment(factorId: String, code: String): String =
         verifyTotpFactor(factorId, code)
+
+    override suspend fun verifyLoginTotp(
+        accessToken: String,
+        factorId: String,
+        challengeId: String,
+        code: String,
+    ): AuthResponse {
+        require(accessToken.isNotBlank())
+        require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
+        require(challengeId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit code from your authenticator app."
+        }
+        val session = auth.verifyFactor(
+            factorId,
+            VerifyTotpRequest(challengeId, code),
+            "Bearer $accessToken",
+        )
+        val elevatedToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authenticator verification did not return an updated session.")
+        val profile = if (bridgeRpc != null) {
+            bridgeRpc.me(EmptyRpcBody(), "Bearer $elevatedToken")
+        } else {
+            rpc.me("Bearer $elevatedToken")
+        }
+        return AuthResponse(token = elevatedToken, user = profile)
+    }
 
     override suspend fun disableTotp(factorId: String, code: String): String {
         val elevatedToken = verifyTotpFactor(factorId, code)
@@ -509,18 +556,23 @@ private interface RenderAuthWire {
 
 private interface SupabaseAuthWire {
     @GET("auth/v1/factors")
-    suspend fun factors(): SupabaseMfaFactors
+    suspend fun factors(@Header("Authorization") authorization: String? = null): SupabaseMfaFactors
 
     @POST("auth/v1/factors")
     suspend fun enrollFactor(@Body body: EnrollTotpRequest): SupabaseMfaEnrollment
 
     @POST("auth/v1/factors/{factor_id}/challenge")
-    suspend fun challengeFactor(@Path("factor_id") factorId: String, @Body body: EmptyRpcBody): SupabaseMfaChallenge
+    suspend fun challengeFactor(
+        @Path("factor_id") factorId: String,
+        @Body body: EmptyRpcBody,
+        @Header("Authorization") authorization: String? = null,
+    ): SupabaseMfaChallenge
 
     @POST("auth/v1/factors/{factor_id}/verify")
     suspend fun verifyFactor(
         @Path("factor_id") factorId: String,
         @Body body: VerifyTotpRequest,
+        @Header("Authorization") authorization: String? = null,
     ): SupabaseSession
 
     @DELETE("auth/v1/factors/{factor_id}")
