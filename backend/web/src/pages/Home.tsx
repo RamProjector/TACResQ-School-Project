@@ -180,7 +180,7 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
       setCompleted(true);
       const recoveryUrl = new URL(window.location.href);
       ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => recoveryUrl.searchParams.delete(key));
-      window.history.replaceState(window.history.state, "", `${recoveryUrl.pathname}${recoveryUrl.search}${recoveryUrl.hash}`);
+      window.history.replaceState(window.history.state, "", `${recoveryUrl.pathname}${recoveryUrl.search}`);
     } catch (cause) {
       setError("The password could not be updated. The recovery link may have expired or is no longer valid. Request a new link and try again.");
     } finally {
