@@ -80,7 +80,6 @@ import com.tacresq.app.ui.notifications.NotificationsViewModel
 import com.tacresq.app.ui.notifications.NotificationsAndSafetyScreen
 import com.tacresq.app.ui.chat.IncidentChatViewModel
 import com.tacresq.app.ui.chat.IncidentChatScreen
-import com.tacresq.app.ui.MyDevicesPanel
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.launch
 
@@ -698,10 +697,6 @@ internal fun RoleSectionScreen(
 
                         // The identity header already contains name, email, and role.
                         user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
-
-                        androidx.compose.material3.HorizontalDivider()
-
-                        MyDevicesPanel(repository = repository, userId = user.id)
 
                         androidx.compose.material3.HorizontalDivider()
 
