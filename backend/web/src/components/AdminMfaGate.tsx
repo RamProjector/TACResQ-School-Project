@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { AlertCircle, Eye, EyeOff, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
+import { AlertCircle, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { getSupabase } from "@/lib/supabase";
+import "./AdminMfaGate.css";
 
 function safeMfaVerificationError(error: unknown): string {
   const code = typeof error === "object" && error !== null && "code" in error
@@ -21,43 +22,14 @@ function safeMfaVerificationError(error: unknown): string {
   return "The code could not be verified. Check Google Authenticator and try again.";
 }
 
-function safeMfaPreparationError(error: unknown): string {
-  const code = typeof error === "object" && error !== null && "code" in error
-    ? String((error as { code?: unknown }).code ?? "")
-    : "";
-  if (code === "too_many_enrolled_mfa_factors" ||
-      (error instanceof Error && error.message === "The account has reached the MFA factor limit.")) {
-    return "This account has reached the authenticator limit. Contact the project owner to review enrolled factors.";
-  }
-  if (code === "mfa_factor_name_conflict") {
-    return "An authenticator with this name already exists. Contact the project owner for assistance.";
-  }
-  if (code === "mfa_enroll_not_enabled" || code === "mfa_totp_enroll_not_enabled") {
-    return "Authenticator enrollment is not enabled in the connected Supabase Auth project. Contact the project owner.";
-  }
-  return "The administrator authenticator could not be prepared. Check your connection or contact the project owner; no security check was skipped.";
+function safeMfaPreparationError(): string {
+  return "The administrator security status could not be verified. Retry the check or sign out.";
 }
-import "./AdminMfaGate.css";
 
-type GateState = "checking" | "enroll" | "verify" | "ready" | "error";
+type GateState = "checking" | "verify" | "ready" | "error";
 type PreparedMfa =
   | { state: "ready" }
-  | { state: "verify"; factors: Array<{ id: string; name: string }> }
-  | { state: "enroll"; factorId: string; qrCode: string; secret: string };
-
-function parseTotpEnrollment(value: unknown): { factorId: string; qrCode: string; secret: string } {
-  if (typeof value !== "object" || value === null || !("id" in value) ||
-    typeof value.id !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id) ||
-    !("totp" in value) || typeof value.totp !== "object" || value.totp === null ||
-    !("qr_code" in value.totp) || typeof value.totp.qr_code !== "string" ||
-    !/^data:image\/(?:svg\+xml|png);/i.test(value.totp.qr_code) || value.totp.qr_code.length > 16384 ||
-    !("secret" in value.totp) || typeof value.totp.secret !== "string" ||
-    value.totp.secret.length < 8 || value.totp.secret.length > 512) {
-    throw new Error("The authenticator enrollment response was invalid. No factor can be verified from this response.");
-  }
-  return { factorId: value.id, qrCode: value.totp.qr_code, secret: value.totp.secret };
-}
+  | { state: "verify"; factors: Array<{ id: string; name: string }> };
 
 function parseVerifiedTotpFactors(value: unknown): Array<{ id: string; name: string }> {
   if (!Array.isArray(value)) throw new Error("The authenticator inventory response was invalid.");
@@ -92,20 +64,22 @@ async function prepareAdminMfa(): Promise<PreparedMfa> {
   if (factorsResult.error) throw factorsResult.error;
 
   const verified = parseVerifiedTotpFactors(factorsResult.data?.all);
-  const usedTotp = aalResult.data.currentAuthenticationMethods?.some((method) => typeof method === "string" ? method === "totp" : typeof method === "object" && method !== null && method.method === "totp") ?? false;
+  const usedTotp = aalResult.data.currentAuthenticationMethods?.some((method) =>
+    typeof method === "string" ? method === "totp" :
+      typeof method === "object" && method !== null && method.method === "totp") ?? false;
+
   // AAL2 claims alone are not enough to bypass inventory validation: the
   // current session must have used TOTP and a verified TOTP factor must still
   // exist in the complete, validated provider inventory.
-  if (aalResult.data.currentLevel === "aal2" && usedTotp && verified.length > 0) return { state: "ready" };
+  if (aalResult.data.currentLevel === "aal2" && usedTotp && verified.length > 0) {
+    return { state: "ready" };
+  }
 
-  if (verified.length > 0) return {
-    state: "verify",
-    factors: verified,
-  };
+  if (verified.length > 0) return { state: "verify", factors: verified };
 
   // TOTP is an account setting. Do not silently enroll or delete factors during
-  // sign-in: administrators with MFA disabled must be able to reach Settings
-  // and explicitly enable it. Privileged RPCs continue to enforce AAL2 server-side.
+  // sign-in: administrators with TOTP disabled must reach Settings to enable it.
+  // Privileged RPCs continue to enforce AAL2 server-side.
   return { state: "ready" };
 }
 
@@ -116,14 +90,11 @@ export default function AdminMfaGate({ children, onSignOut }: {
   const [state, setState] = useState<GateState>("checking");
   const [factorId, setFactorId] = useState("");
   const [availableFactors, setAvailableFactors] = useState<Array<{ id: string; name: string }>>([]);
-  const [qrCode, setQrCode] = useState("");
-  const [secret, setSecret] = useState("");
-  const [showSecret, setShowSecret] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Cache the preparation promise so React StrictMode's effect replay cannot
-  // accidentally enroll duplicate factors or invalidate a fresh QR code.
+  // Cache the preparation promise so React StrictMode effect replay cannot
+  // duplicate Auth requests or race a fresh factor inventory.
   const preparation = useRef<Promise<PreparedMfa> | null>(null);
 
   useEffect(() => {
@@ -133,20 +104,14 @@ export default function AdminMfaGate({ children, onSignOut }: {
       if (!active) return;
       if (result.state === "ready") {
         setState("ready");
-      } else if (result.state === "verify") {
+      } else {
         setAvailableFactors(result.factors);
         setFactorId(result.factors[0].id);
         setState("verify");
-      } else {
-        setFactorId(result.factorId);
-        setQrCode(result.qrCode);
-        setSecret(result.secret);
-        setShowSecret(false);
-        setState("enroll");
       }
-    }).catch((cause: unknown) => {
+    }).catch(() => {
       if (!active) return;
-      setError(safeMfaPreparationError(cause));
+      setError(safeMfaPreparationError());
       setState("error");
     });
     return () => { active = false; };
@@ -154,58 +119,7 @@ export default function AdminMfaGate({ children, onSignOut }: {
 
   async function handleSignOut() {
     if (busy) return;
-
-    if (state === "enroll" && factorId) {
-      await cancelEnrollment();
-      return;
-    }
-
-    if (state === "checking" && preparation.current) {
-      setBusy(true);
-      setError(null);
-      try {
-        const prepared = await preparation.current;
-        if (prepared.state === "enroll") {
-          // Cleanup is best-effort. Sign-out must remain possible even when Auth is unavailable.
-          try {
-            const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({
-              factorId: prepared.factorId,
-            });
-            if (unenrollError) throw unenrollError;
-          } catch {
-            // A later authenticated visit can clean up a pending factor.
-          }
-        }
-      } catch {
-        // Sign-out must remain possible when MFA preparation fails.
-      } finally {
-        onSignOut();
-      }
-      return;
-    }
-
     onSignOut();
-  }
-
-  async function cancelEnrollment() {
-    if (state !== "enroll" || !factorId || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // This ID is the pending factor created by this gate instance only.
-      // Never enumerate and remove other pending factors from another device.
-      const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId });
-      if (unenrollError) throw unenrollError;
-    } catch {
-      // Cancellation includes signing out. Do not keep the administrator
-      // authenticated merely because Supabase could not remove this factor.
-    } finally {
-      setSecret("");
-      setQrCode("");
-      setShowSecret(false);
-      setCode("");
-      onSignOut();
-    }
   }
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
@@ -219,18 +133,17 @@ export default function AdminMfaGate({ children, onSignOut }: {
       if (verifyError) throw verifyError;
       const { data, error: aalError } = await auth.mfa.getAuthenticatorAssuranceLevel();
       if (aalError) throw aalError;
-      const usedTotp = data.currentAuthenticationMethods?.some((method) => typeof method === "string" ? method === "totp" : typeof method === "object" && method !== null && method.method === "totp") ?? false;
+      const usedTotp = data.currentAuthenticationMethods?.some((method) =>
+        typeof method === "string" ? method === "totp" :
+          typeof method === "object" && method !== null && method.method === "totp") ?? false;
       if (data.currentLevel !== "aal2" || !usedTotp) {
         throw new Error("TOTP verification was not confirmed. Please check your authenticator code and try again.");
       }
       setCode("");
-      setSecret("");
-      setQrCode("");
-      setShowSecret(false);
       setState("ready");
     } catch (cause) {
-      // Supabase Auth error messages may include provider internals. Expose
-      // only known MFA outcomes and a bounded fallback to the login surface.
+      // Supabase Auth errors may include provider internals. Expose only
+      // known MFA outcomes and a bounded fallback to the login surface.
       setError(safeMfaVerificationError(cause));
     } finally {
       setBusy(false);
@@ -245,32 +158,18 @@ export default function AdminMfaGate({ children, onSignOut }: {
       <section className="gate-card">
         <div className="gate-icon"><ShieldCheck size={24} /></div>
         <p className="eyebrow">TACRESQ · ADMINISTRATOR MFA</p>
-        <h1>{state === "enroll" ? "Set up Google Authenticator" : state === "verify" ? "Verify your identity" : state === "error" ? "MFA setup unavailable" : "Checking your security…"}</h1>
+        <h1>{state === "verify" ? "Verify your identity" : state === "error" ? "Security status unavailable" : "Checking your security…"}</h1>
         <p className="muted">
-          {state === "enroll"
-            ? "Scan this QR code with Google Authenticator, then enter the six-digit code it generates. Administrator access stays locked until setup is verified."
-            : state === "verify"
-              ? "Enter the current six-digit code from Google Authenticator to continue to the administrator portal."
-              : state === "error"
-                ? "The administrator portal requires a verified TOTP factor. Retry the check or sign out; no security check is being skipped."
-                : "Checking your administrator authentication level…"}
+          {state === "verify"
+            ? "Enter the current six-digit code from Google Authenticator to continue to the administrator portal."
+            : state === "error"
+              ? "The administrator security status could not be verified. Retry the check or sign out; no security check is being skipped."
+              : "Checking your administrator authentication level…"}
         </p>
         {state === "checking" && <LoaderCircle size={22} className="spin" />}
-        {state === "enroll" && (
-          <div className="mfa-enrollment">
-            {qrCode && <img className="mfa-qr" src={qrCode} alt="Scan this QR code with Google Authenticator" />}
-            <label htmlFor="mfa-secret">Manual setup key</label>
-            <div className="mfa-secret-field">
-              <input id="mfa-secret" type={showSecret ? "text" : "password"} readOnly value={secret} autoComplete="off" spellCheck={false} />
-              <button className="button button--quiet" type="button" onClick={() => setShowSecret((visible) => !visible)} aria-label={showSecret ? "Hide manual setup key" : "Show manual setup key"} aria-pressed={showSecret}>
-                {showSecret ? <EyeOff size={15} /> : <Eye size={15} />}{showSecret ? "Hide key" : "Show key"}
-              </button>
-            </div>
-          </div>
-        )}
-        {(state === "enroll" || state === "verify") && (
+        {state === "verify" && (
           <form className="login-form" onSubmit={verifyCode}>
-            {state === "verify" && availableFactors.length > 1 && (
+            {availableFactors.length > 1 && (
               <>
                 <label htmlFor="mfa-factor">Authenticator device</label>
                 <select id="mfa-factor" value={factorId} onChange={(event) => setFactorId(event.target.value)}>
@@ -284,11 +183,6 @@ export default function AdminMfaGate({ children, onSignOut }: {
             <button className="button button--primary button--wide" type="submit" disabled={busy || code.length !== 6}>
               {busy ? <><LoaderCircle size={17} className="spin" /> Verifying…</> : "Verify and continue"}
             </button>
-            {state === "enroll" && (
-              <button className="button button--quiet button--wide" type="button" onClick={() => { void cancelEnrollment(); }} disabled={busy}>
-                {busy ? "Cancelling setup…" : "Cancel setup and sign out"}
-              </button>
-            )}
           </form>
         )}
         {state === "error" && (

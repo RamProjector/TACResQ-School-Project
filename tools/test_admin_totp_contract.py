@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract checks for mandatory Google Authenticator TOTP on TACResQ Admin."""
+"""Contract checks for TACResQ Admin TOTP settings and privileged MFA enforcement."""
 import re
 from pathlib import Path
 
@@ -96,14 +96,12 @@ assert "SENSITIVE_AUDIT_DETAIL_KEY" in audit_page, "Activity details must redact
 assert (ROOT / "docs/security/admin-session-revocation-and-auth-audit-boundaries.md").exists()
 
 # The Security page reports live Supabase Auth state without exposing factor secrets.
-# Initial enrollment must hide the password-equivalent TOTP setup key by default,
-# expose it only through an explicit accessible control, and clear it after use.
-assert 'type={showSecret ? "text" : "password"}' in gate
-assert 'aria-label={showSecret ? "Hide manual setup key" : "Show manual setup key"}' in gate
-assert "setSecret(\"\")" in gate, "Initial TOTP enrollment must clear the setup key after verification/cancellation."
-assert 'type="text" readOnly value={secret}' not in gate, "Do not render the initial TOTP setup key in clear text by default."
-gate_css = (ROOT / "backend/web/src/components/AdminMfaGate.css").read_text()
-assert ".mfa-secret-field" in gate_css and "@media (max-width:420px)" in gate_css, "The secret reveal control must remain usable on narrow screens."
+# The sign-in gate verifies existing factors only. Enrollment and cancellation are owned by Settings.
+assert "parseTotpEnrollment" not in gate
+assert 'state: "enroll"' not in gate
+assert "qrCode" not in gate and "secret" not in gate
+assert "Do not silently enroll or delete factors during" in gate
+assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in admin
 assert "<AdminSecurityStatus />" in admin
@@ -125,10 +123,8 @@ assert "getAuthenticatorAssuranceLevel()" in backup_enrollment, "Backup enrollme
 assert 'aal.currentLevel !== "aal2" || !usedTotp' in backup_enrollment, "Backup enrollment must require fresh TOTP-verified AAL2 immediately before creating a factor."
 assert "enrollment.secret" in security_status and "enrollment.qrCode" in security_status
 assert "auth.mfa.unenroll({ factorId: enrollment.factorId })" in security_status, "Only the pending factor created by this enrollment flow may be cancelled."
-gate_cancel = gate.split("async function cancelEnrollment()", 1)[1].split("async function verifyCode", 1)[0]
-assert "state !== \"enroll\"" in gate_cancel
-assert "auth.mfa.unenroll({ factorId })" in gate_cancel, "The sign-in gate may cancel only its own pending factor."
-assert "onSignOut()" in gate_cancel, "Cancelling initial MFA setup must sign out rather than leave an unenrolled Admin session active."
+assert "auth.mfa.unenroll(" not in gate, "The sign-in gate must not add or remove authenticator factors."
+assert "cancelEnrollment" not in gate, "Pending-factor cleanup belongs to the account Settings control."
 assert "auth.mfa.unenroll(" not in gate.split("async function prepareAdminMfa()", 1)[1].split("export default function AdminMfaGate", 1)[0], "Sign-in preparation must not delete pending factors from other devices."
 assert "snapshot.factors.length >= 10" in security_status
 assert "Backup authenticator" in security_status and "separate device" in security_status
