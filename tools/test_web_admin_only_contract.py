@@ -143,7 +143,8 @@ assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in ad
 # Overview workspace uses the available content width, keeps activity primary, and preserves honest scope disclosures.
 assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
 assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
-assert admin_console.index('className="admin-panel admin-overview-activity"') < admin_console.index('className="admin-panel admin-health-panel"')
+assert 'className="admin-panel admin-overview-activity"' in admin_console
+assert 'className="admin-panel admin-health-panel"' not in admin_console
 assert 'className="admin-overview-shortcuts"' not in admin_console
 assert '<details className="admin-overview-disclosure">' in admin_console
 assert '<summary>Count details</summary>' in admin_console
