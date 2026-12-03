@@ -384,7 +384,7 @@ export default function AdminAttachmentInventory() {
             {integrityWarnings > 0
               ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
               : "No metadata/reference inconsistencies were reported in this snapshot."}
-            {" "}This inventory does not download or hash object bytes and is not proof of successful upload/download, backup freshness, or restore integrity.
+            {" "}This inventory does not download or hash object bytes. A server-computed receipt is not proof the client received or opened it, nor proof of backup freshness or restore integrity.
           </span>
         </div>
       )}
