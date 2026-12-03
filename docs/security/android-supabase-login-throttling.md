@@ -36,3 +36,8 @@ Deploy the Render backend route before distributing the Android build that calls
 - Laravel feature tests cover successful session forwarding, metadata-only audit, five-failure throttling, source isolation, source ceiling, missing trusted IP, upstream 429 propagation, and successful bucket clearing.
 - Android MockWebServer tests verify the Render route, absence of cached Authorization/API-key headers on the pre-auth request, use of the fresh Supabase token for profile RPC, and preservation of Retry-After.
 - CI source contracts verify that Android no longer calls the direct Supabase password-token endpoint.
+
+
+## Current cache and scaling boundary
+
+The current Render service is a single instance and its Dockerfile sets CACHE_STORE=file. These custom counters are server-side and shared by requests handled by that running instance, but they reset when the container is redeployed or restarted and are not shared across multiple instances. Supabase Auth's own platform rate limits remain independently enforced. Do not scale the Render service horizontally without first moving these counters to a shared durable cache. The Android Render login client allows a longer response window for a sleeping free-tier service to start.

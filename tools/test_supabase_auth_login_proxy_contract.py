@@ -25,7 +25,7 @@ checks = {
     "Render login transport does not attach stored session": "renderAuthClient" in android and "withStoredSessionAuthorization(request.build(), tokenProvider)" not in android[android.index("val renderAuthClient"):android.index("val renderAuthRetrofit")],
     "repository parses Retry-After": 'headers()?.get("Retry-After")' in repository and "retryAfterSeconds" in repository,
     "repository maps Render login errors safely": 'authPath.endsWith("/supabase/auth/login")' in repository,
-    "Android cooldown mirrors server Retry-After": "failure.retryAfterSeconds" in auth_screen and "retryAfterMillis" in auth_screen,
+    "Android cooldown mirrors server Retry-After": "(failure as? ApiException)?.retryAfterSeconds" in auth_screen and "retryAfterMillis" in auth_screen,
 }
 
 failed = [name for name, passed in checks.items() if not passed]

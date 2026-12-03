@@ -2,15 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class SupabaseAuthProxyTest extends TestCase
 {
-    use RefreshDatabase;
-
     private const EMAIL = 'android-throttle@example.test';
     private const IP = '203.0.113.10';
 

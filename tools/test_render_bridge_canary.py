@@ -77,10 +77,11 @@ checks = {
         and '@POST("auth/v1/signup")' in api
         and '@POST("auth/v1/logout")' in api
         and '@POST("auth/v1/token")' not in api,
-    "fresh explicit auth token is preserved over cached session token":
+    "fresh explicit auth token is preserved over cached session token in both clients":
         "withStoredSessionAuthorization(request.build(), tokenProvider)" in api
         and 'if (!original.header("Authorization").isNullOrBlank()) return original' in api
-        and 'tokenProvider()?.takeIf { it.isNotBlank() }' in api,
+        and 'if (original.header("Authorization").isNullOrBlank()) {' in api
+        and 'tokenProvider()?.takeIf(String::isNotBlank)' in api,
     "bridge requests forward caller bearer token and do not embed service role":
         "withStoredSessionAuthorization(request.build(), tokenProvider)" in api
         and "service_role" not in api.lower(),

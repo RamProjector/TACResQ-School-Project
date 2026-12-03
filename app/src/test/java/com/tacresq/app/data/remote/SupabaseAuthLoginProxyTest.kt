@@ -66,4 +66,33 @@ class SupabaseAuthLoginProxyTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun renderBridgeProfileUsesFreshLoginTokenInsteadOfStaleCachedToken() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"fresh-login-token"}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":7,"name":"Test Requester","email":"test@example.com","role":"requester"}"""))
+
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { "stale-cached-token" },
+                baseUrl = server.url("/").toString(),
+                useRenderBridge = true,
+            )
+            val result = api.login(LoginRequest("test@example.com", "test-password"))
+
+            val loginRequest = server.takeRequest()
+            assertEquals("/supabase/auth/login", loginRequest.path)
+            assertNull(loginRequest.getHeader("Authorization"))
+
+            val profileRequest = server.takeRequest()
+            assertEquals("/bridge/rpc/api_me", profileRequest.path)
+            assertEquals("Bearer fresh-login-token", profileRequest.getHeader("Authorization"))
+            assertEquals(7L, result.user.id)
+        } finally {
+            server.shutdown()
+        }
+    }
+
 }

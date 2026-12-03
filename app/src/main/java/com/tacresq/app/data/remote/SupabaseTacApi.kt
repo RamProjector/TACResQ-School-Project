@@ -318,8 +318,16 @@ class SupabaseTacApi private constructor(
         fun create(tokenProvider: () -> String?, useRenderBridge: Boolean = false): TacApi =
             createInternal(tokenProvider, useRenderBridge, AppConfig.SUPABASE_URL, AppConfig.BASE_URL)
 
-        internal fun createForTesting(tokenProvider: () -> String?, baseUrl: String): TacApi =
-            createInternal(tokenProvider, useRenderBridge = false, baseUrl = baseUrl, renderBaseUrl = baseUrl)
+        internal fun createForTesting(
+            tokenProvider: () -> String?,
+            baseUrl: String,
+            useRenderBridge: Boolean = false,
+        ): TacApi = createInternal(
+            tokenProvider,
+            useRenderBridge = useRenderBridge,
+            baseUrl = baseUrl,
+            renderBaseUrl = baseUrl,
+        )
 
         private fun createInternal(
             tokenProvider: () -> String?,
@@ -350,7 +358,7 @@ class SupabaseTacApi private constructor(
                 .addInterceptor(TraceparentInterceptor())
                 .addInterceptor(logging)
                 .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
                 .build()
             val renderAuthRetrofit = Retrofit.Builder()
                 .baseUrl(renderBaseUrl.trimEnd('/') + "/")
@@ -361,9 +369,13 @@ class SupabaseTacApi private constructor(
             val bridgeRpc = if (useRenderBridge) {
                 val bridgeClient = OkHttpClient.Builder()
                     .addInterceptor { chain ->
-                        val request = chain.request().newBuilder()
+                        val original = chain.request()
+                        val request = original.newBuilder()
                             .header("Accept", "application/json")
-                        tokenProvider()?.let { request.header("Authorization", "Bearer $it") }
+                        if (original.header("Authorization").isNullOrBlank()) {
+                            tokenProvider()?.takeIf(String::isNotBlank)
+                                ?.let { request.header("Authorization", "Bearer $it") }
+                        }
                         chain.proceed(request.build())
                     }
                     .addInterceptor(TraceparentInterceptor())
