@@ -262,6 +262,12 @@ fun AppRoot(
                         ) {
                             Text("Retry")
                         }
+                        androidx.compose.material3.TextButton(
+                            onClick = logout,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Sign out")
+                        }
                     }
                 }
             }
