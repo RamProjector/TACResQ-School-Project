@@ -11,4 +11,3 @@
 .admin-totp-enrollment .mfa-secret-field { display: flex; gap: 8px; min-width: 0; }
 .admin-totp-enrollment .mfa-secret-field input { min-width: 0; flex: 1; }
 .admin-totp-pending { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--admin-border, #d5dbe2); border-radius: 8px; }
-.admin-totp-security-note { color: var(--admin-muted, #687382); line-height: 1.5; }
