@@ -2,6 +2,7 @@ package com.tacresq.app.data.remote
 
 import com.google.gson.annotations.SerializedName
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import com.tacresq.app.AppConfig
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Incident
@@ -30,6 +31,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Header
 import java.io.IOException
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 /** Supabase sessions with Render-throttled password sign-in and optional authenticated Render RPC transport. */
@@ -101,6 +103,31 @@ class SupabaseTacApi private constructor(
     override suspend fun updatePassword(accessToken: String, password: String) {
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
+    }
+
+    override suspend fun requiresMfaForSession(accessToken: String): Boolean {
+        require(accessToken.isNotBlank())
+        if (jwtAssuranceLevel(accessToken) == "aal2") return false
+        val response = auth.factors("Bearer $accessToken")
+        return (response.totp.orEmpty() + response.phone.orEmpty() + response.all.orEmpty())
+            .distinctBy { it.id }
+            .any { it.status.equals("verified", ignoreCase = true) }
+    }
+
+    private fun jwtAssuranceLevel(accessToken: String): String {
+        return try {
+            val segments = accessToken.split(".")
+            if (segments.size != 3) throw IOException("The saved session token is malformed.")
+            val payload = String(Base64.getUrlDecoder().decode(segments[1]), Charsets.UTF_8)
+            val claims = JsonParser.parseString(payload).asJsonObject
+            claims.get("aal")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString
+                ?: "aal1"
+        } catch (failure: Exception) {
+            if (failure is IOException) throw failure
+            throw IOException("The saved session token could not be checked.", failure)
+        }
     }
 
     override suspend fun totpFactors(): List<TotpFactor> {
