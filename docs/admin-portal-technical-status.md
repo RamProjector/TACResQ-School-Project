@@ -61,11 +61,25 @@ Provider acceptance, device delivery, in-app inbox receipt/read, and user acknow
 
 ## Device registry and device proof
 
-The device registry and revocation records are administrative evidence only until Android Keystore enrollment and server-side enforcement are approved and connected to operational client flows. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee that an existing access token is rejected. Do not treat the registry as an active device-access control. Device proof must remain outside requester SOS and emergency dispatch until a separately reviewed, fail-safe recovery design is deployed. An empty device registry or event list is not evidence that no devices or suspicious activity exist.
+The repository contains the `tacresq-device-verifier` Edge Function, Android Keystore client transport, and server-side migrations, but the connected hosted project does not currently have that function deployed. Its active Edge Functions inventory currently contains `tacresq-notify` and `tacresq-incident-chat-download` only. The live `device_security_events` table currently has zero rows, so device verification events cannot appear in the Admin feed until the verifier is deployed and exercised with its required secrets. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee that an existing access token is rejected. Do not treat the registry as an active device-access control. Device proof must remain outside requester SOS and emergency dispatch until a separately reviewed, fail-safe recovery design is deployed. An empty device registry or event list is not evidence that no devices or suspicious activity exist.
 
 ## Security event correlation
 
-The Security workspace currently exposes source-specific device-security records. It does not generate cross-source correlated alerts. Do not describe the event list as a correlated alerting system until correlation rules, event joins, and alert delivery are implemented and verified.
+The Security workspace exposes a source-specific device-security feed and exact-reference cross-source investigation search. The Security event actions pass recorded trace, Auth-session, or device references into System logs; the investigation search clears prior source/category/date/actor/target filters so matching events from other sources are not hidden. This is reference-based investigation, not an automatic correlated-alert engine.
+
+### Connected Supabase source snapshot — 2026-12-03
+
+The live migration ledger includes the Admin session inventory, session-revocation guard, session/trace attribution, investigation-feed, and device-security correlation migrations through `20261202203012`. The live `api_admin_list_investigation_events` RPC references `auth.audit_log_entries`, `account_lifecycle_audit_logs`, `admin_audit_logs`, `api_operation_logs`, `app_action_audit_logs`, `device_security_events`, FCM delivery attempts, incident history sources, and notifications. The live device-security reader returns both trace and Auth-session references.
+
+Current live row counts (not a claim of complete event coverage):
+- `app_action_audit_logs`: 34 rows; all 34 have trace and Auth-session references.
+- `incident_assignment_events`: 8 rows; `incident_status_logs`: 13; `incident_chat_upload_events`: 2; `incident_request_edit_logs`: 1.
+- `admin_audit_logs`: 1 row; `user_notifications`: 49.
+- `device_security_events`, `api_operation_logs`, `account_lifecycle_audit_logs`, `incident_claimability_logs`, `fcm_delivery_attempts`, and `auth.audit_log_entries`: 0 rows each.
+
+Supabase's separate external `auth_audit_logs` stream contained 94 entries in the preceding 24 hours, but those records are not mirrored into `auth.audit_log_entries` and are not currently part of the website's database-backed investigation feed. The Admin browser calls Supabase directly, which is why `api_operation_logs` remains empty without a separate trusted writer.
+
+The current code can search existing records by exact shared references, but the live device-security source is empty because `tacresq-device-verifier` is not deployed. External Auth audit records also need a reviewed ingestion/adapter design before they can appear in the Admin feed. No automatic cross-source alert rules or alert-delivery workflow are implemented. Do not infer relationships from timestamps, account names, IP addresses, or unrelated provider request IDs, and do not interpret an empty source as evidence of no suspicious activity.
 
 ## Notification delivery
 
