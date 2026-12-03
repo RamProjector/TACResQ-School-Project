@@ -177,13 +177,12 @@ assert 'aria-describedby="admin-backup-enrollment-guidance"' in admin_security
 assert 'id="admin-backup-enrollment-guidance"' in admin_security
 assert '.admin-security-status__enrollment { display:none !important; }' in admin_css
 
-# Security is a focused workspace: live controls stay visible and long
-# implementation/deployment caveats remain in the collapsed coverage disclosure.
+# Security workspace code keeps functional controls; technical coverage notes live in repository docs.
 assert 'className="admin-security-intro"' in admin_console
 assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>' in admin_console
 assert '<AdminSecurityStatus />' in admin_console and '<AdminPasskeys />' in admin_console
 assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
-assert 'Security coverage &amp; deployment notes' in admin_security
+assert 'Security coverage &amp; deployment notes' not in admin_security
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console
 assert 'Admin access review' not in admin_console
