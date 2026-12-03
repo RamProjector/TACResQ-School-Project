@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, ShieldCheck, ShieldOff } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
@@ -48,6 +48,7 @@ export default function AdminTotpSettings() {
   const [code, setCode] = useState("");
   const [selectedFactor, setSelectedFactor] = useState("");
   const [disableRequested, setDisableRequested] = useState(false);
+  const actionInFlightRef = useRef(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -73,7 +74,8 @@ export default function AdminTotpSettings() {
   const enabled = verified.length > 0;
 
   async function startEnrollment() {
-    if (busy || loading || enabled || pending.length > 0) return;
+    if (busy || actionInFlightRef.current || loading || enabled || pending.length > 0) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -96,13 +98,15 @@ export default function AdminTotpSettings() {
       await refresh();
       setError("TOTP setup could not be started. Check Supabase Auth's authenticator settings and try again.");
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function verifyEnrollment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!enrollment || !/^\d{6}$/.test(code) || busy) return;
+    if (!enrollment || !/^\d{6}$/.test(code) || busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -122,12 +126,14 @@ export default function AdminTotpSettings() {
     } catch {
       setError("That code could not be verified. Enter the current six-digit code from your authenticator app.");
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function cancelPendingEnrollment(factorId: string) {
-    if (busy) return;
+    if (busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -154,13 +160,15 @@ export default function AdminTotpSettings() {
       await refresh();
       setError("The unfinished setup could not be cancelled. Review the refreshed factor status and try again.");
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function disableTotp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedFactor || !/^\d{6}$/.test(code) || busy || verified.length === 0) return;
+    if (!selectedFactor || !/^\d{6}$/.test(code) || busy || actionInFlightRef.current || verified.length === 0) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -197,6 +205,7 @@ export default function AdminTotpSettings() {
       await refresh();
       setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   }
