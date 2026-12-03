@@ -3018,7 +3018,7 @@
 .admin-settings-toggle small { max-width:52ch; font-size:10px; }
 .admin-settings-toggle input { width:20px; height:20px; }
 .admin-settings-security { background:#fafcf8; }
-.admin-settings-security-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; margin-top:7px; }
+.admin-settings-security-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:11px; max-width:760px; margin-top:7px; }
 .admin-settings-security-card { display:grid; grid-template-columns:34px minmax(0,1fr); gap:9px 11px; min-width:0; padding:15px; border:1px solid #e1e9e0; border-radius:9px; background:#fffefa; }
 .admin-settings-security-card__icon { display:grid; width:34px; height:34px; grid-row:span 2; place-items:center; border:1px solid #dce8dd; border-radius:8px; color:#42765e; background:#f2f8f1; }
 .admin-settings-security-card strong { display:block; color:#314c40; font-size:11px; }
