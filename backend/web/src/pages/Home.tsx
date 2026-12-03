@@ -14,6 +14,7 @@ const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onren
 interface HomeProps {
   session: Session | null;
   passwordRecovery: boolean;
+  recoveryLinkInvalid: boolean;
 }
 
 function authErrorStatus(cause: unknown): number | null {
@@ -32,7 +33,7 @@ function AdminWorkspaceLoading() {
   );
 }
 
-function LoginScreen() {
+function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -140,6 +141,7 @@ function LoginScreen() {
               <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
               <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>Forgot password?</button></div>
             </>}
+            {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
             {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={17} />{notice}</div>}
             <button className="button button--primary button--wide" type="submit" disabled={submitting}>
@@ -176,6 +178,9 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
       const { error: updateError } = await getSupabase().auth.updateUser({ password });
       if (updateError) throw updateError;
       setCompleted(true);
+      const recoveryUrl = new URL(window.location.href);
+      ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => recoveryUrl.searchParams.delete(key));
+      window.history.replaceState(window.history.state, "", `${recoveryUrl.pathname}${recoveryUrl.search}${recoveryUrl.hash}`);
     } catch (cause) {
       setError("The password could not be updated. The recovery link may have expired or is no longer valid. Request a new link and try again.");
     } finally {
@@ -229,7 +234,7 @@ function AccessScreen({ title, description, onSignOut, icon = "shield" }: {
   );
 }
 
-export default function Home({ session, passwordRecovery }: HomeProps) {
+export default function Home({ session, passwordRecovery, recoveryLinkInvalid }: HomeProps) {
   const [profile, setProfile] = useState<TacruProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(Boolean(session));
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -260,7 +265,7 @@ export default function Home({ session, passwordRecovery }: HomeProps) {
   }, []);
 
   if (passwordRecovery && session) return <PasswordRecoveryScreen onReturnToSignIn={() => { void getSupabase().auth.signOut({ scope: "local" }); }} />;
-  if (!session) return <LoginScreen />;
+  if (!session) return <LoginScreen recoveryLinkInvalid={recoveryLinkInvalid} />;
   if (profileLoading) return <main className="loading-screen"><Brand /><LoaderCircle size={22} className="spin" /><span>Checking administrator access…</span></main>;
   if (profileError) return <AccessScreen title="We couldn't verify this profile." description={profileError} onSignOut={handleSignOut} icon="error" />;
   if (!profile) return <AccessScreen title="A TACResQ profile is required." description="This account is signed in, but no linked TACResQ profile was returned. Ask a trusted project administrator to verify the account mapping." onSignOut={handleSignOut} />;
