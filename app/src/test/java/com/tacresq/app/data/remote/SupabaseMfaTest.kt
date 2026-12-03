@@ -15,7 +15,7 @@ class SupabaseMfaTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"all":[{"id":"factor-12345678","factor_type":"totp","status":"verified","friendly_name":"Phone"}],"totp":[]}"""
+                """{"all":[],"totp":[{"id":"factor-12345678","factor_type":"totp","status":"verified","friendly_name":"Phone"}]}"""
             ))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
                 """{"id":"factor-12345678","totp":{"secret":"JBSWY3DPEHPK3PXP","uri":"otpauth://totp/TACResQ:user?secret=JBSWY3DPEHPK3PXP","qr_code":"data:image/svg+xml;base64,AA=="}}"""
