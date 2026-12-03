@@ -32,6 +32,9 @@ import com.tacresq.app.data.remote.ReleaseIncidentAssignmentRpc
 import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
+import com.tacresq.app.data.remote.TacMfaApi
+import com.tacresq.app.data.remote.TotpFactor
+import com.tacresq.app.data.remote.TotpEnrollment
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.TacNotificationApi
 import com.tacresq.app.data.remote.TacPushApi
@@ -168,6 +171,49 @@ class TacRepository(
 
     suspend fun clearPasswordRecovery() {
         store.clearRecoverySession()
+    }
+
+    val supportsTotp: Boolean get() = api is TacMfaApi
+
+    suspend fun totpFactors(): Result<List<TotpFactor>> = call {
+        requireMfaApi().totpFactors()
+    }
+
+    suspend fun enrollTotp(): Result<TotpEnrollment> = call {
+        requireSignedInForMfa()
+        requireMfaApi().enrollTotp()
+    }
+
+    suspend fun verifyTotpEnrollment(factorId: String, code: String): Result<Unit> = call {
+        val token = requireMfaApi().verifyTotpEnrollment(factorId, code)
+        saveElevatedSession(token)
+    }
+
+    suspend fun disableTotp(factorId: String, code: String): Result<Unit> = call {
+        val token = requireMfaApi().disableTotp(factorId, code)
+        saveElevatedSession(token)
+    }
+
+    suspend fun cancelPendingTotp(factorId: String): Result<Unit> = call {
+        requireMfaApi().cancelPendingTotp(factorId)
+    }
+
+    private fun requireMfaApi(): TacMfaApi = api as? TacMfaApi
+        ?: throw ApiException("Two-step verification is available only in the Supabase-backed app.")
+
+    private fun requireSignedInForMfa() {
+        if (sessionState.value !is SessionState.LoggedIn || tokenHolder.value.isNullOrBlank()) {
+            throw ApiException("Sign in again before changing two-step verification.")
+        }
+    }
+
+    private suspend fun saveElevatedSession(accessToken: String) {
+        require(accessToken.isNotBlank()) { "Authenticator verification did not return a valid session." }
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again before changing security settings.")
+        val updated = current.copy(token = accessToken)
+        tokenHolder.value = accessToken
+        store.save(updated)
     }
 
     suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
