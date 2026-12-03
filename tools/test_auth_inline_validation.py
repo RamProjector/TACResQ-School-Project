@@ -24,7 +24,7 @@ required = (
     "supportingText = { state.passwordError?.let { Text(it) } }",
     "val info: String? = null",
     "failure is EmailConfirmationRequiredException",
-    "info = if (emailConfirmationRequired) failure.message else null",
+    "info = if (emailConfirmationRequired) failure?.message else null",
     "fun resendSignupConfirmation(email: String)",
     "repo.resendSignupConfirmation(normalizedEmail)",
     "Resend confirmation email",
