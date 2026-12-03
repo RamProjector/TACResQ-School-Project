@@ -36,12 +36,22 @@ function ConfigurationScreen() {
   );
 }
 
+function clearRecoveryCallbackUrl() {
+  const url = new URL(window.location.href);
+  ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => url.searchParams.delete(key));
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
   // Supabase may emit SIGNED_IN while exchanging the recovery callback's PKCE code.
-  // Keep the URL's recovery intent until the user completes recovery or signs out.
-  const isRecoveryCallback = new URLSearchParams(window.location.search).get("auth") === "recovery";
-  const [passwordRecovery, setPasswordRecovery] = useState(isRecoveryCallback);
+  // Preserve recovery intent only for a real callback URL, then clear it on exit.
+  const callbackParams = new URLSearchParams(window.location.search);
+  const callbackHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const isRecoveryCallback = callbackParams.get("auth") === "recovery";
+  const hasRecoveryProof = callbackParams.has("code") || callbackHash.has("access_token") || callbackHash.has("token_hash");
+  const [passwordRecovery, setPasswordRecovery] = useState(isRecoveryCallback && hasRecoveryProof);
+  const [recoveryLinkInvalid, setRecoveryLinkInvalid] = useState(false);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -51,9 +61,14 @@ function AuthGate() {
     const initialAuthEventVersion = authEventVersion;
     const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
-      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
-      else if (event === "SIGNED_OUT") setPasswordRecovery(false);
-      else if (event === "SIGNED_IN" && !isRecoveryCallback) setPasswordRecovery(false);
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecovery(true);
+        setRecoveryLinkInvalid(false);
+      } else if (event === "SIGNED_OUT") {
+        setPasswordRecovery(false);
+        setRecoveryLinkInvalid(false);
+        if (isRecoveryCallback) clearRecoveryCallbackUrl();
+      } else if (event === "SIGNED_IN" && !isRecoveryCallback) setPasswordRecovery(false);
       // A live auth event is newer than the initial getSession() snapshot.
       // Prevent that slower snapshot from overwriting a sign-in/sign-out event.
       authEventVersion += 1;
@@ -65,6 +80,11 @@ function AuthGate() {
       if (!mounted || authEventVersion !== initialAuthEventVersion) return;
       if (error) console.error("Unable to restore the Supabase session:", error.message);
       setSession(data.session);
+      if (isRecoveryCallback && !data.session) {
+        setPasswordRecovery(false);
+        setRecoveryLinkInvalid(true);
+        clearRecoveryCallbackUrl();
+      }
       setChecking(false);
     });
 
@@ -75,7 +95,7 @@ function AuthGate() {
   }, []);
 
   if (checking) return <LoadingScreen />;
-  return <Home session={session} passwordRecovery={passwordRecovery} />;
+  return <Home session={session} passwordRecovery={passwordRecovery} recoveryLinkInvalid={recoveryLinkInvalid} />;
 }
 
 export default function App() {
