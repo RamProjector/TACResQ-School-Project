@@ -192,7 +192,7 @@ export default function AdminTotpSettings() {
       setCode("");
       setDisableRequested(false);
       setFactors([]);
-      setNotice("TOTP is off. Refresh sessions were revoked. Previously issued access tokens may remain valid until expiration; sign in again with your password.");
+      setNotice("TOTP is off. Active refresh sessions were revoked.");
     } catch {
       await refresh();
       setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
@@ -224,7 +224,7 @@ export default function AdminTotpSettings() {
         )}
         {enabled && disableRequested && (
           <form className="admin-totp-form" onSubmit={(event) => { void disableTotp(event); }}>
-            <p>Verify with an enrolled authenticator before removing all TOTP factors. You will be signed out after it is disabled.</p>
+            <p>Verify with an enrolled authenticator before removing all TOTP factors. Active sessions will be signed out. Previously issued access tokens may remain valid until they expire.</p>
             {verified.length > 1 && <label htmlFor="admin-totp-disable-factor">Authenticator</label>}
             {verified.length > 1 && <select id="admin-totp-disable-factor" value={selectedFactor} onChange={(event) => setSelectedFactor(event.target.value)}>{verified.map((factor) => <option key={factor.id} value={factor.id}>{factor.name}</option>)}</select>}
             <label htmlFor="admin-totp-disable-code">Current six-digit code</label>
@@ -239,7 +239,6 @@ export default function AdminTotpSettings() {
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}
         {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={16} />{notice}</div>}
         {loading && <LoaderCircle size={18} className="spin" aria-label="Checking authenticator status" />}
-        <small className="admin-totp-security-note">New sessions without TOTP are AAL1 and cannot perform AAL2-protected actions. Global sign-out revokes refresh sessions, but previously issued access tokens may remain valid until expiration.</small>
       </div>
     </article>
   );

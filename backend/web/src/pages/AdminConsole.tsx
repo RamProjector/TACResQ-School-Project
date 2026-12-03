@@ -7,7 +7,6 @@ import {
   History,
   HardDrive,
   Images,
-  Workflow,
   Settings,
   LayoutDashboard,
   ShieldAlert,
@@ -64,7 +63,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings" | "flowchart";
+type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -111,7 +110,6 @@ const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashb
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "users", label: "Users & roles", icon: Users },
   { id: "audit", label: "System logs", icon: History },
-  { id: "flowchart", label: "IDS/IPS flowchart", icon: Workflow },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
@@ -125,7 +123,7 @@ function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
-  return ["overview", "users", "audit", "flowchart", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "audit", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -1321,39 +1319,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
-          {activeSection === "flowchart" && (
-            <section className="admin-panel admin-ips-flowchart" aria-labelledby="admin-ips-flowchart-title">
-              <div className="admin-panel__heading">
-                <div>
-                  <p className="admin-eyebrow">INTRUSION DETECTION / PREVENTION</p>
-                  <h2 id="admin-ips-flowchart-title">IDS/IPS process</h2>
-                </div>
-              </div>
-              <ol className="admin-ips-flowchart__steps">
-                <li><strong>Identify the user</strong><span>Resolve the application account and its assigned role or roles.</span></li>
-                <li><strong>Record the session</strong><span>Associate the user's activity with the authenticated session.</span></li>
-                <li><strong>Check role and permission</strong><span>Compare the requested operation with the permissions assigned to the user's role.</span></li>
-                <li className="admin-ips-flowchart__decision"><strong>Is the assignment valid?</strong><span>Follow the authorized or discrepancy path.</span></li>
-              </ol>
-              <div className="admin-ips-flowchart__branches">
-                <section className="admin-ips-flowchart__branch admin-ips-flowchart__branch--allow" aria-label="Authorized operation path">
-                  <strong>YES · Authorized</strong>
-                  <ol>
-                    <li>Allow the ADD, EDIT, or DELETE operation.</li>
-                    <li>Write the user's system log with session_id, log_id, actions, description, ip_address, timestamp, and device_used.</li>
-                  </ol>
-                </section>
-                <section className="admin-ips-flowchart__branch admin-ips-flowchart__branch--deny" aria-label="Role or permission discrepancy path">
-                  <strong>NO · Discrepancy detected</strong>
-                  <ol>
-                    <li>Prevent the operation.</li>
-                    <li>Record the role or permission discrepancy.</li>
-                    <li>Warn and notify the administrator.</li>
-                  </ol>
-                </section>
-              </div>
-            </section>
-          )}
           {activeSection === "analytics" && (
             <section className="admin-panel admin-analytics-panel" aria-labelledby="admin-analytics-title" aria-busy={analyticsLoading}>
               <div className="admin-panel__heading">
@@ -1469,136 +1434,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           {activeSection === "recovery" && continuityPage === "recovery" && (
             <section className="admin-panel admin-recovery-panel" aria-labelledby="admin-recovery-title">
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">BUSINESS CONTINUITY</p><h2 id="admin-recovery-title"><HardDrive size={19} /> Backup &amp; recovery readiness</h2></div></div>
-                <span className="admin-count">Operator evidence register</span>
-              </div>
-              <p className="admin-recovery-intro">Procedures and operator evidence are listed below. Submitted references are attestations, not provider-verified backups or restore results.</p>
-              <div className="admin-recovery-status" role="status">
-                <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Recovery capability is not currently verified.</strong><span>Backup schedule, off-site copy, freshness, and restore completion are not verified here.</span></div>
-              </div>
-              <div className="admin-recovery-grid">
-                <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">DATABASE</p><span className="admin-recovery-state">Automation staged · setup required</span></div>
-                  <h3>PostgreSQL data &amp; schema</h3>
-                  <p>Automation is staged, but setup and a successful run are still required. Auth and Storage objects are separate recovery layers.</p>
-                  <details className="admin-info-disclosure"><summary>Database backup procedure</summary><p>Setup instructions, required credentials, encryption-key custody, workflow schedule, verification, and isolated restore steps.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/postgres-logical-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
-                </article>
-                <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">ATTACHMENTS</p><span className="admin-recovery-state">Separate procedure</span></div>
-                  <h3>Storage object bytes</h3>
-                  <p>Attachment bytes need a separate encrypted object copy and restore check; database metadata alone is insufficient.</p>
-                  <details className="admin-info-disclosure"><summary>Storage object backup</summary><p>Explains the separate backup and verification steps for uploaded objects, which are not covered by a database dump alone.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/storage-object-backup-procedure.md" target="_blank" rel="noreferrer">Open procedure <span aria-hidden="true">↗</span></a></details>
-                </article>
-                <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">IDENTITY &amp; CONFIGURATION</p><span className="admin-recovery-state">Recovery unresolved</span></div>
-                  <h3>Auth users &amp; project settings</h3>
-                  <p>Auth identities, MFA, provider settings, secrets, redirects, and Storage policies need separate recovery evidence.</p>
-                  <span className="admin-recovery-note">No verified Auth/configuration recovery evidence</span>
-                </article>
-                <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">APPLICATION HOSTING</p><span className="admin-recovery-state">Source-controlled</span></div>
-                  <h3>Render Admin portal &amp; API</h3>
-                  <p>Git preserves source, not runtime configuration. Render filesystems are ephemeral; recover environment values and secret files separately.</p>
-                  <details className="admin-info-disclosure"><summary>Render deployment guide</summary><p>Deployment configuration, release sequence, and post-deploy checks for the hosted web service.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/RENDER_DEPLOYMENT.md" target="_blank" rel="noreferrer">Open guide <span aria-hidden="true">↗</span></a></details>
-                </article>
-                <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">NOTIFICATIONS</p><span className="admin-recovery-state">Execution not verified</span></div>
-                  <h3>FCM dispatcher continuity</h3>
-                  <p>Credentials alone do not prove dispatcher execution, queue processing, or device delivery.</p>
-                  <details className="admin-info-disclosure"><summary>Push notification operations</summary><p>Operational guidance for Firebase Cloud Messaging delivery and troubleshooting.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/FCM_OPERATIONS_RUNBOOK.md" target="_blank" rel="noreferrer">Open runbook <span aria-hidden="true">↗</span></a></details>
-                </article>
-                <article className="admin-recovery-card">
-                  <div><p className="admin-eyebrow">VALIDATION</p><span className="admin-recovery-state">No drill recorded</span></div>
-                  <h3>Isolated restore drill</h3>
-                  <p>A manifest check is not a restore test. Validate database, Storage, Auth, and application behavior in an isolated project.</p>
-                  <details className="admin-info-disclosure"><summary>Restore-drill checklist</summary><p>Checklist for validating recovery in an isolated environment before relying on a backup.</p><a href="https://github.com/RamProjector/TACResQ-School-Project/blob/main/docs/security/isolated-restore-drill-checklist.md" target="_blank" rel="noreferrer">Open checklist <span aria-hidden="true">↗</span></a></details>
-                </article>
-              </div>
-              <section className="admin-recovery-next" aria-labelledby="admin-recovery-next-title">
-                <h3 id="admin-recovery-next-title">Safe recovery sequence</h3>
-                <ol>
-                  <li><strong>Approve the recovery target and owner.</strong><span>Use an isolated project with no production users, traffic, or external integrations. Confirm provider access and any cost before running exports or restores.</span></li>
-                  <li><strong>Export and verify each data layer separately.</strong><span>Pin the Supabase CLI version and project target; export schema, data, and roles; separately copy Storage object bytes; verify manifests offline.</span></li>
-                  <li><strong>Encrypt and store copies independently.</strong><span>Keep encryption keys separate from the backup destination. Do not use Git, ordinary CI artifacts, or the Render filesystem as the only copy.</span></li>
-                  <li><strong>Recover Auth and configuration independently.</strong><span>Document supported identity, MFA, provider, redirect, bucket-policy, and secret recovery without exposing credentials in this portal.</span></li>
-                  <li><strong>Run an isolated restore drill and record measured results.</strong><span>Validate RLS, grants, RPCs, row relationships, attachment checksums, authorization, and contained test workflows; obtain reviewer acceptance before claiming recoverability.</span></li>
-                </ol>
-              </section>
-              <div className="admin-recovery-metrics" aria-label="Recovery evidence status">
-                <div><span>Backup freshness</span><strong>Not measured</strong></div>
-                <div><span>Off-site copy</span><strong>Not verified</strong></div>
-                <div><span>Restore success</span><strong>Not tested</strong></div>
-                <div><span>Achieved RPO / RTO</span><strong>Not measured</strong></div>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">BUSINESS CONTINUITY</p><h2 id="admin-recovery-title"><HardDrive size={19} /> Backup &amp; recovery</h2></div></div>
               </div>
               <AdminRecoveryEvidence />
             </section>
           )}
-
           {activeSection === "recovery" && continuityPage === "attachments" && (
             <section className="admin-panel admin-attachment-panel" aria-labelledby="admin-attachment-title">
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">PRIVATE INCIDENT MEDIA</p><h2 id="admin-attachment-title"><Images size={19} /> Attachment storage safeguards</h2></div></div>
-                <span className="admin-count">Live metadata inventory</span>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">INCIDENT ATTACHMENTS</p><h2 id="admin-attachment-title"><Images size={19} /> Incident attachments</h2></div></div>
               </div>
-              <p className="admin-attachment-intro">Private incident-chat Storage is summarized through protected aggregate metadata. This Admin workspace is not a media browser.</p>
               <AdminAttachmentInventory />
-              <div className="admin-attachment-callout" role="status">
-                <AlertCircle size={17} aria-hidden="true" />
-                <div><strong>Live metadata is not the same as end-to-end Storage health.</strong><span>Upload/download success telemetry, byte-level integrity checks, approved retention automation, and independent backup/restore verification remain unimplemented. Isolated HTTP Storage acceptance and Android device verification remain outstanding; production rollout is not approved by this workspace.</span></div>
-              </div>
-              <div className="admin-attachment-grid">
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">BUCKET PRIVACY</p><h3>Private, incident-scoped access</h3>
-                  <span className="admin-attachment-state">Live bucket visibility; policy review dated 22 Nov 2026</span>
-                  <p>The snapshot summarizes bucket privacy and reviewed incident-scoped policies. It does not prove an individual object's authorization; Admin role does not grant participant-media access.</p>
-                </article>
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">UPLOAD POLICY</p><h3>Type and size restrictions</h3>
-                  <span className="admin-attachment-state">Live bucket settings + client contract</span>
-                  <p>The application contract allows JPEG, PNG, and WebP up to 5 MiB. Isolated HTTP and Android device checks remain separate release gates.</p>
-                </article>
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">ACCESS POLICIES</p><h3>Insert and read only</h3>
-                  <span className="admin-attachment-state">Last inspected 22 Nov 2026</span>
-                  <p>Reviewed policies allow incident-scoped authenticated INSERT and SELECT; no broad client UPDATE or DELETE.</p>
-                </article>
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">UPLOAD RESERVATIONS</p><h3>Staged enforcement</h3>
-                  <span className="admin-attachment-state">Live switch not verified</span>
-                  <p>Reservation enforcement remains a separate rollout gate; this page does not verify the live switch.</p>
-                </article>
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">END-TO-END ACCEPTANCE</p><h3>HTTP and device verification</h3>
-                  <span className="admin-attachment-state">Not completed</span>
-                  <p>Source and SQL tests do not prove binary transfer behavior. Isolated HTTP and Android verification are still required.</p>
-                </article>
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">LIFECYCLE</p><h3>Orphans and retention</h3>
-                  <span className="admin-attachment-state">No cleanup schedule</span>
-                  <p>The inventory classifies referenced, pending, and orphan-candidate objects. Retention and automated cleanup are not configured.</p>
-                </article>
-                <article className="admin-attachment-card">
-                  <p className="admin-eyebrow">INTEGRITY</p><h3>Object bytes not verified</h3>
-                  <span className="admin-attachment-state">Not tested here</span>
-                  <p>Metadata comparisons do not hash bytes, prove authenticated retrieval, or establish backup integrity.</p>
-                </article>
-              </div>
-              <section className="admin-attachment-operations" aria-labelledby="admin-attachment-operations-title">
-                <h3 id="admin-attachment-operations-title">Operator evidence and release gates</h3>
-                <ul>
-                  <li><strong>Aggregate inventory:</strong> use the protected aggregate snapshot or restricted read-only SQL report; neither exposes object paths or performs cleanup.</li>
-                  <li><strong>Real Storage acceptance:</strong> test upload, duplicate-path rejection, authorized/denied downloads, and size/type limits in an isolated project.</li>
-                  <li><strong>Retention decision:</strong> approve retention basis, grace period, and storage budget before enabling orphan cleanup.</li>
-                  <li><strong>Backup coverage:</strong> object bytes need a separate encrypted off-site copy and restore drill.</li>
-                </ul>
-              </section>
-              <div className="admin-attachment-metrics" aria-label="Attachment monitoring gaps">
-                <div><span>Upload / download health</span><strong>Not instrumented</strong></div>
-                <div><span>Object-byte integrity</span><strong>Not verified</strong></div>
-                <div><span>Retention / cleanup</span><strong>Not configured</strong></div>
-                <div><span>Backup / restore verification</span><strong>Not connected</strong></div>
-              </div>
             </section>
           )}
           <footer className="admin-footer"><span>TACRESQ · ADMINISTRATION</span><span>Administrator permissions are checked before each action</span></footer>

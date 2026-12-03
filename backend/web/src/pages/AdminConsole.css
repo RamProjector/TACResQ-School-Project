@@ -1770,11 +1770,6 @@
 /* Incident attachment storage workspace — no media payloads or live provider claims. */
 .admin-attachment-panel { padding-bottom:22px; }
 .admin-attachment-intro { max-width:1000px; margin:0; padding:0 22px 15px; color:#647673; font-size:11px; line-height:1.7; }
-.admin-attachment-callout { display:flex; align-items:flex-start; gap:11px; margin:0 22px 18px; padding:13px 14px; border:1px solid #eadfbd; border-radius:6px; color:#755d2e; background:#fbf7eb; }
-.admin-attachment-callout > svg { flex:0 0 auto; margin-top:1px; }
-.admin-attachment-callout div { display:grid; gap:4px; }
-.admin-attachment-callout strong { font-size:11px; }
-.admin-attachment-callout span { color:#806f4b; font-size:10px; line-height:1.55; }
 .admin-attachment-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:12px; padding:0 22px 20px; }
 .admin-attachment-card { display:flex; min-width:0; flex-direction:column; align-items:flex-start; padding:15px; border:1px solid #e3e8e0; border-radius:7px; background:#fbfcf8; }
 .admin-attachment-card .admin-eyebrow { margin:0 0 9px; }
@@ -1795,7 +1790,6 @@
 .admin-attachment-panel > .admin-panel__footnote a { color:#356e67; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 @media (max-width:760px) {
   .admin-attachment-intro { padding:0 14px 14px; }
-  .admin-attachment-callout { margin:0 14px 14px; }
   .admin-attachment-grid { grid-template-columns:minmax(0,1fr); padding:0 14px 16px; }
   .admin-attachment-operations { margin:0 14px 14px; padding:13px; }
   .admin-attachment-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); padding:0 14px 14px; }
@@ -2635,7 +2629,7 @@
 /* Data & continuity — compact, report-led presentation. */
 .admin-recovery-panel,.admin-attachment-panel { padding-bottom:18px; }
 .admin-recovery-intro,.admin-attachment-intro { max-width:900px; padding-bottom:12px; line-height:1.55; }
-.admin-recovery-status,.admin-attachment-callout { margin-bottom:14px; padding:11px 13px; border-radius:4px; }
+.admin-recovery-status { margin-bottom:14px; padding:11px 13px; border-radius:4px; }
 .admin-recovery-grid,.admin-attachment-grid { gap:0 18px; padding-bottom:14px; }
 .admin-recovery-card,.admin-attachment-card { padding:13px 2px; border:0; border-top:1px solid #e5eae3; border-radius:0; background:transparent; }
 .admin-recovery-card > div { align-items:flex-start; }

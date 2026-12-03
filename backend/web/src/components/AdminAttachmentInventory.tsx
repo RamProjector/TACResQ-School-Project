@@ -340,7 +340,7 @@ export default function AdminAttachmentInventory() {
               {deletionLoading && <span role="status">Refreshing…</span>}
             </div>
             {deletionError && <p className="admin-attachment-live__upload-error" role="alert">{deletionError}</p>}
-            {!deletionError && deletionEvents.length === 0 && !deletionLoading && <p className="admin-attachment-live__upload-empty">No deletion events have been recorded. Events begin after the deletion telemetry migration is deployed.</p>}
+            {!deletionError && deletionEvents.length === 0 && !deletionLoading && <p className="admin-attachment-live__upload-empty">No deletion events have been recorded.</p>}
             {deletionEvents.length > 0 && (
               <ol className="admin-attachment-live__upload-list">
                 {deletionEvents.map((event) => (
@@ -363,7 +363,7 @@ export default function AdminAttachmentInventory() {
               {downloadLoading && <span role="status">Refreshing…</span>}
             </div>
             {downloadError && <p className="admin-attachment-live__upload-error" role="alert">{downloadError}</p>}
-            {!downloadError && downloadEvents.length === 0 && !downloadLoading && <p className="admin-attachment-live__upload-empty">No verified download responses have been recorded. This begins after the Edge Function and database migration are deployed.</p>}
+            {!downloadError && downloadEvents.length === 0 && !downloadLoading && <p className="admin-attachment-live__upload-empty">No verified download responses have been recorded.</p>}
             {downloadEvents.length > 0 && (
               <ol className="admin-attachment-live__upload-list">
                 {downloadEvents.map((event) => (
@@ -384,7 +384,6 @@ export default function AdminAttachmentInventory() {
             {integrityWarnings > 0
               ? formatCount(integrityWarnings) + " metadata/reference warning counts were reported. Review the underlying Storage and message records through the approved operator procedure."
               : "No metadata/reference inconsistencies were reported in this snapshot."}
-            {" "}This inventory does not download or hash object bytes. A server-computed receipt is not proof the client received or opened it, nor proof of backup freshness or restore integrity.
           </span>
         </div>
       )}
