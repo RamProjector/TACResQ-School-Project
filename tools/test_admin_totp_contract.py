@@ -36,6 +36,10 @@ assert "Previously issued access tokens may remain valid until they expire" in t
 assert "Privileged administrator actions will stay locked until TOTP is enabled again" in totp_settings, "The UI must explain the effect of disabling TOTP while server-side AAL2 remains enforced."
 assert "Add backup authenticator" not in totp_settings, "Backup enrollment must have one canonical location in Security → Account protection."
 assert "Backup authenticators are managed in Security → Account protection." in totp_settings, "The TOTP switch must direct administrators to the existing backup-factor manager."
+assert "const actionInFlightRef = useRef(false)" in totp_settings
+for handler in ("startEnrollment", "verifyEnrollment", "cancelPendingEnrollment", "disableTotp"):
+    body = totp_settings.split(f"async function {handler}", 1)[1].split("\n  }", 1)[0]
+    assert "actionInFlightRef.current" in body, f"{handler} must synchronously lock duplicate Auth mutations."
 assert "if (busy || loading || enabled || pending.length > 0) return;" in totp_settings, "The Settings enrollment flow must only enable TOTP when the account currently has no verified factor."
 assert "admin-totp-security-note" not in totp_settings, "Technical implementation notes belong in repository documentation, not the Admin UI."
 assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
