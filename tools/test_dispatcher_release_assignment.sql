@@ -69,6 +69,15 @@ BEGIN
   UPDATE public.profiles SET role = 'requester', duty_status = NULL
     WHERE id IN (requester_id, arrival_requester_id, legacy_requester_id);
   UPDATE public.profiles SET role = 'admin', duty_status = NULL WHERE id = admin_id;
+
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES
+    (responder_one_id, '10000000-0000-4000-8000-000000000151', statement_timestamp()),
+    (responder_two_id, '10000000-0000-4000-8000-000000000152', statement_timestamp()),
+    (driver_three_id, '10000000-0000-4000-8000-000000000153', statement_timestamp()),
+    (arrival_responder_id, '10000000-0000-4000-8000-000000000155', statement_timestamp()),
+    (arrival_driver_id, '10000000-0000-4000-8000-000000000156', statement_timestamp());
+
   INSERT INTO auth.sessions (id, user_id)
   VALUES (
     '10000000-0000-4000-8000-000000000158',

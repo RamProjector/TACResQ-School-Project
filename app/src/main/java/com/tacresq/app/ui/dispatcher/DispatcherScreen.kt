@@ -314,7 +314,9 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
         .take(5)
     val active = activeIncidents.size
-    val availableUnits = state.units.filter { it.dutyStatus == DutyStatus.AVAILABLE }
+    val availableUnits = state.units.filter {
+        it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false
+    }
     val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
     // The dialog must use the latest queue snapshot, not the Incident object captured
     // when it opened. A refresh can change assignment state while the dialog is visible.
@@ -904,10 +906,27 @@ private fun UnitCard(unit: User) {
                     )
                 }
             }
-            StatusPill(
-                unit.dutyStatus?.label ?: "Unknown",
-                if (available) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                StatusPill(
+                    unit.dutyStatus?.label ?: "Unknown",
+                    if (available) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                StatusPill(
+                    when (unit.isOnline) {
+                        true -> "Online"
+                        false -> "Offline"
+                        null -> "Presence unknown"
+                    },
+                    if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { timestamp ->
+                    Text(
+                        if (unit.isOnline == true) "Updated ${formatTime(timestamp)}" else "Last seen ${formatTime(timestamp)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

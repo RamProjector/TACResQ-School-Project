@@ -74,10 +74,30 @@ BEGIN
 END;
 $dispatcher_set_claimable$;
 
--- Claim incident as responder
+-- Claim incident as responder. Duty status alone is insufficient:
+-- the active signed-in session must have a fresh presence heartbeat.
 SELECT set_config('request.jwt.claim.sub', 'c1020000-1111-4111-8111-000000000102', true);
 SET LOCAL ROLE authenticated;
 
+DO $offline_responder_claim$
+DECLARE
+  v_incident_id bigint := current_setting('tacresq.test_claim_incident_id')::bigint;
+  v_result jsonb;
+BEGIN
+  v_result := public.api_claim_incident(v_incident_id);
+  IF v_result->>'code' IS DISTINCT FROM 'OFFLINE' THEN
+    RAISE EXCEPTION 'Responder without a presence heartbeat must be rejected as OFFLINE: %', v_result;
+  END IF;
+END;
+$offline_responder_claim$;
+
+RESET ROLE;
+INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+SELECT p.id, 'd1020000-1111-4111-8111-000000000102'::uuid, statement_timestamp()
+FROM public.profiles p
+WHERE p.auth_user_id = 'c1020000-1111-4111-8111-000000000102';
+
+SET LOCAL ROLE authenticated;
 DO $responder_claim_incident$
 DECLARE
   v_incident_id bigint := current_setting('tacresq.test_claim_incident_id')::bigint;

@@ -1,5 +1,6 @@
 package com.tacresq.app.ui.auth
 
+import android.os.SystemClock
 import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -48,15 +49,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.tacresq.app.BuildConfig
 import com.tacresq.app.R
+import com.tacresq.app.data.repo.ApiException
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+enum class PasswordRecoveryStage {
+    NONE,
+    REQUEST,
+    SENDING,
+    EMAIL_SENT,
+    VERIFYING,
+    SET_PASSWORD,
+    SAVING_PASSWORD,
+    COMPLETE,
+}
 
 data class AuthUiState(
     val loading: Boolean = false,
@@ -66,13 +81,31 @@ data class AuthUiState(
     val emailError: String? = null,
     val phoneError: String? = null,
     val passwordError: String? = null,
+    val retryAfterSeconds: Int = 0,
+    val recoveryStage: PasswordRecoveryStage = PasswordRecoveryStage.NONE,
+    val recoveryInfo: String? = null,
+    val recoveryError: String? = null,
+    val recoveryRetryAfterSeconds: Int = 0,
 )
 
 class AuthViewModel(private val repo: TacRepository) : ViewModel() {
+    private val loginCooldown = LoginRetryCooldown()
+    private var loginCooldownJob: Job? = null
+    private val recoveryCooldown = LoginRetryCooldown()
+    private var recoveryCooldownJob: Job? = null
+    private var recoveryJob: Job? = null
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
     fun login(email: String, password: String) {
+        val remainingSeconds = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        if (remainingSeconds > 0) {
+            _state.value = _state.value.copy(
+                error = "Too many sign-in attempts. Wait before trying again.",
+                retryAfterSeconds = remainingSeconds,
+            )
+            return
+        }
         val emailError = when {
             email.isBlank() -> "Enter your email address."
             !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Enter a valid email address."
@@ -83,7 +116,192 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             _state.value = AuthUiState(emailError = emailError, passwordError = passwordError)
             return
         }
-        submit { repo.login(email.trim(), password) }
+        submit(isLogin = true) { repo.login(email.trim(), password) }
+    }
+
+    fun beginPasswordRecovery() {
+        _state.value = _state.value.copy(
+            error = null,
+            info = null,
+            recoveryStage = PasswordRecoveryStage.REQUEST,
+            recoveryInfo = null,
+            recoveryError = null,
+        )
+    }
+
+    fun requestPasswordRecovery(email: String) {
+        val normalizedEmail = email.trim()
+        if (normalizedEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
+            _state.value = _state.value.copy(
+                recoveryStage = PasswordRecoveryStage.REQUEST,
+                recoveryError = "Enter a valid email address.",
+            )
+            return
+        }
+        val remaining = recoveryCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        if (remaining > 0) {
+            _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
+            startRecoveryCooldownTicker()
+            return
+        }
+        if (_state.value.recoveryStage == PasswordRecoveryStage.SENDING) return
+        _state.value = _state.value.copy(
+            recoveryStage = PasswordRecoveryStage.SENDING,
+            recoveryError = null,
+            recoveryInfo = null,
+        )
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            val result = repo.requestPasswordRecovery(normalizedEmail)
+            val failure = result.exceptionOrNull()
+            if (failure != null) {
+                val rateLimited = failure is ApiException && failure.httpCode == 429
+                val retryAfter = if (rateLimited) {
+                    (failure as? ApiException)?.retryAfterSeconds?.coerceIn(1, 900) ?: 60
+                } else {
+                    null
+                }
+                if (retryAfter != null) {
+                    recoveryCooldown.start(SystemClock.elapsedRealtime(), retryAfter * 1_000L)
+                    startRecoveryCooldownTicker()
+                }
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.REQUEST,
+                    recoveryError = if (rateLimited) {
+                        "Too many recovery requests. Wait before trying again."
+                    } else {
+                        "We couldn't process that request right now. Try again later."
+                    },
+                )
+            } else {
+                recoveryCooldown.start(SystemClock.elapsedRealtime(), 60_000L)
+                startRecoveryCooldownTicker()
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.EMAIL_SENT,
+                    recoveryError = null,
+                    recoveryInfo = "If an account matches that address, a recovery link will be sent.",
+                )
+            }
+        }
+    }
+
+    fun verifyPasswordRecovery(tokenHash: String) {
+        if (_state.value.recoveryStage == PasswordRecoveryStage.VERIFYING ||
+            _state.value.recoveryStage == PasswordRecoveryStage.SET_PASSWORD
+        ) return
+        _state.value = AuthUiState(recoveryStage = PasswordRecoveryStage.VERIFYING)
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            val result = repo.verifyPasswordRecovery(tokenHash)
+            if (result.isSuccess) {
+                _state.value = AuthUiState(recoveryStage = PasswordRecoveryStage.SET_PASSWORD)
+            } else {
+                val failure = result.exceptionOrNull() as? ApiException
+                val invalidProof = failure?.httpCode == 400 || failure?.httpCode == 401 || failure?.httpCode == 403
+                _state.value = AuthUiState(
+                    recoveryStage = PasswordRecoveryStage.REQUEST,
+                    recoveryError = if (invalidProof) {
+                        "This recovery link is invalid, expired, or already used. Request a new link."
+                    } else {
+                        failure?.message ?: "We couldn't verify the recovery link. Check your connection and try again."
+                    },
+                )
+            }
+        }
+    }
+
+    fun restorePasswordRecovery() {
+        if (_state.value.recoveryStage != PasswordRecoveryStage.NONE) return
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            if (repo.hasPasswordRecoverySession()) {
+                _state.value = _state.value.copy(recoveryStage = PasswordRecoveryStage.SET_PASSWORD)
+            }
+        }
+    }
+
+    fun updateRecoveredPassword(password: String, confirmation: String) {
+        val validation = when {
+            password.length < 8 -> "Use at least 8 characters."
+            password != confirmation -> "The passwords do not match."
+            else -> null
+        }
+        if (validation != null) {
+            _state.value = _state.value.copy(
+                recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                recoveryError = validation,
+            )
+            return
+        }
+        if (_state.value.recoveryStage == PasswordRecoveryStage.SAVING_PASSWORD) return
+        _state.value = _state.value.copy(
+            recoveryStage = PasswordRecoveryStage.SAVING_PASSWORD,
+            recoveryError = null,
+            recoveryInfo = null,
+        )
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            if (!BuildConfig.USE_FAKE_API) {
+                val compromised = try {
+                    PasswordBreachChecker.isCompromised(password)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    _state.value = _state.value.copy(
+                        recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                        recoveryError = failure.message
+                            ?: "We couldn't verify this password. Check your connection and try again.",
+                    )
+                    return@launch
+                }
+                if (compromised) {
+                    _state.value = _state.value.copy(
+                        recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                        recoveryError = "This password appears in known data breaches. Choose a different password.",
+                    )
+                    return@launch
+                }
+            }
+            val result = repo.completePasswordRecovery(password)
+            if (result.isSuccess) {
+                _state.value = AuthUiState(
+                    recoveryStage = PasswordRecoveryStage.COMPLETE,
+                    recoveryInfo = "Your password has been changed. Sign in with your new password.",
+                )
+            } else {
+                val recoverySessionStillValid = repo.hasPasswordRecoverySession()
+                _state.value = _state.value.copy(
+                    recoveryStage = if (recoverySessionStillValid) {
+                        PasswordRecoveryStage.SET_PASSWORD
+                    } else {
+                        PasswordRecoveryStage.REQUEST
+                    },
+                    recoveryError = result.exceptionOrNull()?.message
+                        ?: "The password could not be changed. Request a new recovery link if the session expired.",
+                )
+            }
+        }
+    }
+
+    fun cancelPasswordRecovery() {
+        recoveryJob?.cancel()
+        recoveryJob = null
+        recoveryCooldownJob?.cancel()
+        recoveryCooldownJob = null
+        viewModelScope.launch { repo.clearPasswordRecovery() }
+        _state.value = AuthUiState()
+    }
+
+    private fun startRecoveryCooldownTicker() {
+        recoveryCooldownJob?.cancel()
+        recoveryCooldownJob = viewModelScope.launch {
+            while (true) {
+                val remaining = recoveryCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
+                if (remaining == 0) break
+                delay(250)
+            }
+        }
     }
 
     fun register(name: String, email: String, phone: String, password: String) {
@@ -131,19 +349,20 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
     fun resendSignupConfirmation(email: String) {
         val normalizedEmail = email.trim()
         if (normalizedEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
-            _state.value = _state.value.copy(emailError = "Enter a valid email address before requesting another confirmation email.")
+            _state.value = _state.value.copy(
+                emailError = "Enter a valid email address before requesting another confirmation email.",
+            )
             return
         }
         if (_state.value.loading) return
-        _state.value = AuthUiState(loading = true)
+        _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
             val result = repo.resendSignupConfirmation(normalizedEmail)
             val failure = result.exceptionOrNull()
-            _state.value = AuthUiState(
+            _state.value = _state.value.copy(
+                loading = false,
                 error = failure?.message,
-                info = if (failure == null) {
-                    "If this address has a pending signup, a new confirmation email has been requested. Check your inbox and spam folder."
-                } else null,
+                info = "If this address has a pending signup, you can request another confirmation email. Check your inbox and spam folder.",
             )
         }
     }
@@ -170,7 +389,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     /** On success the session flips to LoggedIn and AppRoot swaps this screen out by itself. */
-    private fun submit(call: suspend () -> Result<Unit>) {
+    private fun submit(isLogin: Boolean = false, call: suspend () -> Result<Unit>) {
         if (_state.value.loading) return
         // Claim the operation synchronously so rapid repeated taps cannot launch
         // duplicate login/signup requests before the coroutine starts running.
@@ -185,6 +404,15 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             }
             val failure = result.exceptionOrNull()
             val emailConfirmationRequired = failure is EmailConfirmationRequiredException
+            val loginRateLimited = isLogin && failure is ApiException && failure.httpCode == 429
+            if (loginRateLimited) {
+                val retryAfterMillis = (failure as? ApiException)?.retryAfterSeconds
+                    ?.coerceIn(1, 900)
+                    ?.times(1_000L)
+                    ?: 60_000L
+                loginCooldown.start(SystemClock.elapsedRealtime(), retryAfterMillis)
+                startLoginCooldownTicker()
+            }
             _state.value = AuthUiState(
                 error = when {
                     failure is CompromisedPasswordException || emailConfirmationRequired -> null
@@ -196,7 +424,22 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                 passwordError = if (failure is CompromisedPasswordException) {
                     "This password appears in known data breaches. Choose a different password."
                 } else null,
+                retryAfterSeconds = if (loginRateLimited) {
+                    loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                } else 0,
             )
+        }
+    }
+
+    private fun startLoginCooldownTicker() {
+        loginCooldownJob?.cancel()
+        loginCooldownJob = viewModelScope.launch {
+            while (true) {
+                val remaining = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                _state.value = _state.value.copy(retryAfterSeconds = remaining)
+                if (remaining == 0) break
+                delay(250)
+            }
         }
     }
 }
@@ -206,6 +449,8 @@ fun AuthScreen(
     vm: AuthViewModel,
     infoMessage: String? = null,
     onInfoMessageDismissed: () -> Unit = {},
+    recoveryTokenHash: String? = null,
+    onRecoveryTokenHashConsumed: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var registering by rememberSaveable { mutableStateOf(false) }
@@ -216,7 +461,35 @@ fun AuthScreen(
     // the Activity saved-instance-state Bundle.
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var showForgotPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var recoveryEmail by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(recoveryTokenHash) {
+        if (!recoveryTokenHash.isNullOrBlank()) {
+            vm.verifyPasswordRecovery(recoveryTokenHash)
+        } else {
+            vm.restorePasswordRecovery()
+        }
+    }
+    LaunchedEffect(recoveryTokenHash, state.recoveryStage) {
+        if (!recoveryTokenHash.isNullOrBlank() &&
+            state.recoveryStage != PasswordRecoveryStage.NONE &&
+            state.recoveryStage != PasswordRecoveryStage.VERIFYING
+        ) {
+            onRecoveryTokenHashConsumed()
+        }
+    }
+
+    if (state.recoveryStage != PasswordRecoveryStage.NONE) {
+        PasswordRecoveryScreen(
+            state = state,
+            email = recoveryEmail,
+            onEmailChanged = { recoveryEmail = it },
+            onRequest = { vm.requestPasswordRecovery(recoveryEmail) },
+            onUpdatePassword = vm::updateRecoveredPassword,
+            onCancel = vm::cancelPasswordRecovery,
+        )
+        return
+    }
 
     LaunchedEffect(state.info) {
         if (state.info != null) {
@@ -413,9 +686,12 @@ fun AuthScreen(
                     },
                 )
 
-                if (!registering) {
+                if (!registering && !BuildConfig.USE_FAKE_API) {
                     TextButton(
-                        onClick = { showForgotPasswordDialog = true },
+                        onClick = {
+                            recoveryEmail = email
+                            vm.beginPasswordRecovery()
+                        },
                         modifier = Modifier.align(Alignment.End),
                     ) {
                         Text("Forgot password?")
@@ -455,12 +731,20 @@ fun AuthScreen(
                     )
                 }
 
+                if (!registering && state.retryAfterSeconds > 0) {
+                    Text(
+                        "You can try again in ${state.retryAfterSeconds} seconds.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+
                 Button(
                     onClick = {
                         passwordVisible = false
                         if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
                     },
-                    enabled = !state.loading,
+                    enabled = !state.loading && (registering || state.retryAfterSeconds == 0),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -471,7 +755,7 @@ fun AuthScreen(
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                     } else {
-                        Text(if (registering) "Create account" else "Sign in")
+                        Text(if (registering) "Create account" else if (state.retryAfterSeconds > 0) "Wait ${state.retryAfterSeconds}s" else "Sign in")
                     }
                 }
 
@@ -489,24 +773,158 @@ fun AuthScreen(
         }
     }
 
-    if (showForgotPasswordDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showForgotPasswordDialog = false },
-            title = { Text("Reset your password") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+}
+
+@Composable
+private fun PasswordRecoveryScreen(
+    state: AuthUiState,
+    email: String,
+    onEmailChanged: (String) -> Unit,
+    onRequest: () -> Unit,
+    onUpdatePassword: (String, String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    val requesting = state.recoveryStage in setOf(
+        PasswordRecoveryStage.REQUEST,
+        PasswordRecoveryStage.SENDING,
+        PasswordRecoveryStage.EMAIL_SENT,
+    )
+    Column(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("TACResQ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Card(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    when (state.recoveryStage) {
+                        PasswordRecoveryStage.VERIFYING -> "Verifying recovery link"
+                        PasswordRecoveryStage.SET_PASSWORD, PasswordRecoveryStage.SAVING_PASSWORD -> "Set a new password"
+                        PasswordRecoveryStage.COMPLETE -> "Password updated"
+                        else -> "Reset your password"
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (requesting) {
                     Text(
-                        "Password reset is not connected to the authentication service in this build. No email has been sent. Contact the TACResQ administrator through your organization's official support channel for help.",
+                        "Enter the email address associated with your TACResQ account. For privacy, the response will not reveal whether an account exists.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = onEmailChanged,
+                        label = { Text("Email address") },
+                        singleLine = true,
+                        enabled = state.recoveryStage != PasswordRecoveryStage.SENDING,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (state.recoveryStage == PasswordRecoveryStage.EMAIL_SENT) {
+                    Text(
+                        state.recoveryInfo.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showForgotPasswordDialog = false }) {
-                    Text("Close")
+                if (state.recoveryStage == PasswordRecoveryStage.VERIFYING ||
+                    state.recoveryStage == PasswordRecoveryStage.SAVING_PASSWORD
+                ) {
+                    CircularProgressIndicator()
                 }
-            },
-        )
+                if (state.recoveryStage == PasswordRecoveryStage.SET_PASSWORD) {
+                    Text(
+                        "Your recovery link has been verified. Choose a new password to finish resetting your account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        label = { Text("New password") },
+                        singleLine = true,
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) "Hide" else "Show")
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
+                    )
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = { Text("Confirm new password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
+                    )
+                }
+                state.recoveryInfo?.takeIf { state.recoveryStage != PasswordRecoveryStage.EMAIL_SENT }?.let {
+                    Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                }
+                state.recoveryError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (state.recoveryRetryAfterSeconds > 0) {
+                    Text(
+                        "Try again in ${state.recoveryRetryAfterSeconds} seconds.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                when (state.recoveryStage) {
+                    PasswordRecoveryStage.REQUEST -> Button(
+                        onClick = onRequest,
+                        enabled = email.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Send recovery link") }
+                    PasswordRecoveryStage.SENDING -> Button(
+                        onClick = {},
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    PasswordRecoveryStage.EMAIL_SENT -> Button(
+                        onClick = onRequest,
+                        enabled = state.recoveryRetryAfterSeconds == 0,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Send another link") }
+                    PasswordRecoveryStage.SET_PASSWORD -> Button(
+                        onClick = { onUpdatePassword(newPassword, confirmPassword) },
+                        enabled = newPassword.isNotBlank() && confirmPassword.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Update password") }
+                    PasswordRecoveryStage.SAVING_PASSWORD -> Button(
+                        onClick = {},
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    PasswordRecoveryStage.COMPLETE -> Button(
+                        onClick = onCancel,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Back to sign in") }
+                    PasswordRecoveryStage.VERIFYING, PasswordRecoveryStage.NONE -> Unit
+                }
+                if (state.recoveryStage != PasswordRecoveryStage.COMPLETE) {
+                    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                        Text("Back to sign in")
+                    }
+                }
+            }
+        }
     }
 }

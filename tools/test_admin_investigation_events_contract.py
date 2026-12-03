@@ -251,7 +251,8 @@ for marker in (
     "Optional telemetry must never prevent SOS or another API request.",
 ):
     assert marker in android_trace, f"Missing Android trace generation/interceptor: {marker}"
-assert android_api.count("addInterceptor(TraceparentInterceptor())") == 2
+assert android_api.count("addInterceptor(TraceparentInterceptor())") == 3
+assert "val renderAuthClient" in android_api
 assert "everyHttpRequestGetsFreshTraceContext" in android_trace_test
 assert "generatedTraceparentUsesVersionZeroAndNonZeroIdentifiers" in android_trace_test
 assert "'trace_id', private.tacresq_current_trace_id()" in supabase_jwt_test

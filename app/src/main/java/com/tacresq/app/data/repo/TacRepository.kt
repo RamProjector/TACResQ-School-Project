@@ -16,7 +16,6 @@ import com.tacresq.app.data.model.UserNotification
 import com.tacresq.app.data.model.IncidentMessage
 import com.tacresq.app.data.model.toCachedRequesterIncidentStatus
 import com.tacresq.app.data.remote.AuthResponse
-import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.TacAssignmentHistoryApi
 import com.tacresq.app.data.remote.TacDeviceSecurityApi
@@ -32,8 +31,11 @@ import com.tacresq.app.data.remote.RegisterRequest
 import com.tacresq.app.data.remote.ReleaseIncidentAssignmentRpc
 import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
+import com.tacresq.app.data.remote.TacPasswordRecoveryApi
+import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.TacNotificationApi
 import com.tacresq.app.data.remote.TacPushApi
+import com.tacresq.app.data.remote.TacPresenceApi
 import com.tacresq.app.data.remote.TacChatApi
 import com.tacresq.app.data.remote.UpdateStatusRequest
 import com.tacresq.app.data.remote.UpdateMyIncidentRequest
@@ -58,7 +60,11 @@ class TokenHolder {
     var value: String? = null
 }
 
-class ApiException(message: String, val httpCode: Int? = null) : Exception(message)
+class ApiException(
+    message: String,
+    val httpCode: Int? = null,
+    val retryAfterSeconds: Int? = null,
+) : Exception(message)
 
 /**
  * Only discard a saved SOS after a response that definitively rejects the operation.
@@ -107,6 +113,63 @@ class TacRepository(
         startSession(api.login(LoginRequest(email.trim(), password)))
     }
 
+    suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password recovery is unavailable in demo mode.")
+        recoveryApi.requestPasswordRecovery(email.trim())
+    }
+
+    suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
+        require(tokenHash.matches(Regex("^[A-Za-z0-9_-]{16,2048}$"))) {
+            "The recovery link is invalid or expired. Request a new link."
+        }
+        store.clearRecoverySession()
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password recovery is unavailable in demo mode.")
+        val recovery = recoveryApi.verifyPasswordRecovery(tokenHash)
+        require(recovery.accessToken.isNotBlank()) {
+            "The recovery link is invalid or expired. Request a new link."
+        }
+        require(recovery.expiresInSeconds in 1L..86_400L) {
+            "The recovery session returned an invalid expiry."
+        }
+        val expiresAt = System.currentTimeMillis() + recovery.expiresInSeconds * 1_000L
+        store.saveRecoverySession(SessionStore.RecoverySession(recovery.accessToken, expiresAt))
+    }
+
+    suspend fun hasPasswordRecoverySession(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            store.getRecoverySession() != null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun completePasswordRecovery(password: String): Result<Unit> = call {
+        val recovery = store.getRecoverySession()
+            ?: throw ApiException("The recovery session expired. Request a new password-reset link.")
+        if (recovery.expiresAtEpochMillis <= System.currentTimeMillis()) {
+            store.clearRecoverySession()
+            throw ApiException("The recovery session expired. Request a new password-reset link.")
+        }
+        require(password.length >= 8) { "Use at least 8 characters for your new password." }
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password recovery is unavailable in demo mode.")
+        try {
+            recoveryApi.updatePassword(recovery.accessToken, password)
+        } catch (failure: HttpException) {
+            if (failure.code() in setOf(400, 401, 403)) store.clearRecoverySession()
+            throw failure
+        }
+        store.clearRecoverySession()
+    }
+
+    suspend fun clearPasswordRecovery() {
+        store.clearRecoverySession()
+    }
+
     suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
         startSession(api.register(RegisterRequest(name.trim(), email.trim(), phone.trim(), password)))
     }
@@ -117,14 +180,24 @@ class TacRepository(
     }
 
     suspend fun logout() {
-        // Clear local access immediately; remote revocation must never block sign-out UI.
+        // Clear local access immediately; remote presence/session cleanup must never block sign-out UI.
         val capturedToken = tokenHolder.value
+        val capturedUser = (sessionState.value as? SessionState.LoggedIn)?.session?.user
         endSession()
         if (capturedToken.isNullOrBlank()) return
-        // The injected application scope outlives this screen, so network revocation
-        // cannot delay navigation away from the signed-in UI or be cancelled with it.
+        // The injected application scope outlives this screen, so presence cleanup can use
+        // the captured bearer token after local credentials have been cleared.
         appScope.launch(Dispatchers.IO) {
             try {
+                if (capturedUser?.role == com.tacresq.app.data.model.Role.RESPONDER ||
+                    capturedUser?.role == com.tacresq.app.data.model.Role.DRIVER
+                ) {
+                    try {
+                        (api as? TacPresenceApi)?.endResponderPresence(capturedToken)
+                    } catch (_: Exception) {
+                        // The 90-second server TTL is the fallback if sign-out cleanup cannot reach Supabase.
+                    }
+                }
                 api.logout(capturedToken)
             } catch (e: CancellationException) {
                 throw e
@@ -133,6 +206,13 @@ class TacRepository(
                 // remains authoritative even if this best-effort network call cannot complete.
             }
         }
+    }
+
+    /** Refresh session presence; assignment authorization remains enforced by Supabase. */
+    suspend fun heartbeatResponderPresence(): Result<Unit> = call {
+        // The local/demo FakeTacApi has no live server session to publish.
+        val presenceApi = api as? TacPresenceApi ?: return@call Unit
+        presenceApi.heartbeatResponderPresence()
     }
 
     suspend fun me(): Result<User> = call { api.me() }
@@ -355,10 +435,15 @@ class TacRepository(
 
     suspend fun claimIncident(incidentId: Long): Result<com.tacresq.app.data.model.ClaimIncidentResult> = call {
         require(incidentId > 0) { "Incident ID must be positive." }
+        (api as? TacPresenceApi)?.heartbeatResponderPresence()
         api.claimIncident(incidentId)
     }
 
     suspend fun getClaimableIncidents(): Result<List<Incident>> = call {
+        // Ensure the initial queue read follows a successful session heartbeat.
+        // This avoids a first-render race between AppRoot's periodic heartbeat and
+        // the responder screen's first claimable-incident request.
+        (api as? TacPresenceApi)?.heartbeatResponderPresence()
         api.claimableIncidents()
     }
 
@@ -563,7 +648,15 @@ class TacRepository(
         } catch (e: HttpException) {
             // An expired or revoked token sends the user back to the login screen.
             if (e.code() == 401 && tokenHolder.value != null) endSession()
-            Result.failure(ApiException(errorMessage(e), e.code()))
+            val retryAfterSeconds = if (e.code() == 429) {
+                e.response()?.headers()?.get("Retry-After")
+                    ?.toLongOrNull()
+                    ?.coerceIn(1L, 900L)
+                    ?.toInt()
+            } else {
+                null
+            }
+            Result.failure(ApiException(errorMessage(e), e.code(), retryAfterSeconds))
         } catch (e: IOException) {
             Result.failure(ApiException("No connection. Check your network and try again."))
         } catch (e: EmailConfirmationRequiredException) {
@@ -588,7 +681,7 @@ class TacRepository(
         // Keep the response generic even when Supabase returns a more specific
         // provider message such as "User already registered".
         val authPath = e.response()?.raw()?.request?.url?.encodedPath.orEmpty()
-        if (authPath.endsWith("/auth/v1/token")) {
+        if (authPath.endsWith("/supabase/auth/login") || authPath.endsWith("/auth/v1/token")) {
             return signInHttpErrorMessage(e.code())
         }
         if (authPath.endsWith("/auth/v1/resend")) {

@@ -8,6 +8,81 @@ use Throwable;
 
 final class SupabaseBridge
 {
+
+    /**
+     * Forward Android password sign-in to Supabase Auth without creating a
+     * Laravel/Sanctum identity. Credentials are never written to audit records.
+     *
+     * @return array{status:int,body:?array,retry_after:?string}
+     */
+    public function signInWithPassword(string $email, string $password): array
+    {
+        $startedAt = hrtime(true);
+        $baseUrl = rtrim((string) config('tacru.supabase_url'), '/');
+        $publishableKey = (string) config('tacru.supabase_publishable_key');
+
+        $record = function (
+            string $outcome,
+            int $status,
+            ?string $providerRequestId = null,
+            ?string $errorCode = null,
+        ) use ($startedAt): void {
+            app(ApiOperationAuditLogger::class)->record(
+                'supabase',
+                'auth.sign_in_with_password',
+                $outcome,
+                $status,
+                (int) ((hrtime(true) - $startedAt) / 1_000_000),
+                $providerRequestId,
+                $errorCode,
+                $this->correlationId(),
+            );
+        };
+
+        if ($baseUrl === '' || $publishableKey === '') {
+            $record('failure', 503, null, 'supabase_auth_not_configured');
+            return ['status' => 503, 'body' => null, 'retry_after' => null];
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->asJson()
+                ->withHeaders(['apikey' => $publishableKey])
+                ->connectTimeout(2)
+                ->timeout(8)
+                ->post($baseUrl . '/auth/v1/token?grant_type=password', [
+                    'email' => $email,
+                    'password' => $password,
+                ]);
+
+            $body = $response->successful() ? $response->json() : null;
+            $validSession = $response->successful()
+                && is_array($body)
+                && is_string($body['access_token'] ?? null)
+                && trim($body['access_token']) !== '';
+            $status = $validSession
+                ? $response->status()
+                : ($response->successful() ? 502 : $response->status());
+            $outcome = $validSession
+                ? 'success'
+                : (in_array($status, [400, 401, 403, 422], true) ? 'rejected' : 'failure');
+            $errorCode = $validSession
+                ? null
+                : ($response->successful() ? 'invalid_session_response' : $this->providerErrorCode($response));
+
+            $record($outcome, $status, $this->providerRequestId($response), $errorCode);
+
+            return [
+                'status' => $status,
+                'body' => $validSession ? $body : null,
+                'retry_after' => $response->header('Retry-After'),
+            ];
+        } catch (\Throwable) {
+            $record('timeout', 502, null, 'upstream_unavailable');
+            return ['status' => 502, 'body' => null, 'retry_after' => null];
+        }
+    }
+
     /**
      * Validate the access token with Supabase Auth. Never decode an unverified
      * JWT or trust client-supplied role claims.
