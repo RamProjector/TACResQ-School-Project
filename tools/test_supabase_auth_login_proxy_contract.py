@@ -12,6 +12,7 @@ checks = {
     "trusted Cloudflare client IP is required": "CF-Connecting-IP" in route and "FILTER_VALIDATE_IP" in route,
     "caller-controlled X-Forwarded-For is not read": "$request->header('X-Forwarded-For')" not in route and "$request->input('X-Forwarded-For')" not in route,
     "source request ceiling is enforced": "RateLimiter::tooManyAttempts($ipKey, 120)" in route and "RateLimiter::hit($ipKey, 60)" in route,
+    "source rate-limit key hashes the validated Cloudflare IP": "hash('sha256', $clientIp)" in route,
     "account-plus-source failure limit is enforced": "RateLimiter::tooManyAttempts($accountKey, 5)" in route and "RateLimiter::hit($accountKey, 900)" in route,
     "successful login clears account-plus-source failures": "RateLimiter::clear($accountKey)" in route,
     "Retry-After is returned for throttles": "Retry-After" in route,

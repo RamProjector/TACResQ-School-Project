@@ -148,7 +148,7 @@ Route::post('/supabase/auth/login', function (Request $request, SupabaseBridge $
         ], 503));
     }
 
-    $ipKey = 'supabase-auth-login-ip:' . hash('sha256');
+    $ipKey = 'supabase-auth-login-ip:' . hash('sha256', $clientIp);
     if (RateLimiter::tooManyAttempts($ipKey, 120)) {
         $retryAfter = max(1, RateLimiter::availableIn($ipKey));
         $auditSupabaseLogin('rejected', 429, $startedAt, 'source_rate_limited');
