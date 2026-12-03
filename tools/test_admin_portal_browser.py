@@ -698,7 +698,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
     expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
     expect(page.get_by_text("ON", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Disable administrator TOTP")).to_be_visible()
+    expect(page.get_by_role("switch", name="Disable administrator TOTP")).to_be_visible()
     page.get_by_role("button", name="Disable administrator TOTP").click()
     expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
     page.get_by_role("button", name="Cancel", exact=True).click()
@@ -715,7 +715,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Settings", exact=True).click()
     off_page.get_by_role("button", name="Sign-in & security", exact=True).click()
     expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
-    expect(off_page.get_by_role("button", name="Enable administrator TOTP")).to_be_visible()
+    expect(off_page.get_by_role("switch", name="Enable administrator TOTP")).to_be_visible()
     completed.append("an AAL1 account with TOTP off can reach Settings and sees the enable control")
     off_page.close()
 
