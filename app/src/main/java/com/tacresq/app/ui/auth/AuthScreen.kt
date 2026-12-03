@@ -51,6 +51,7 @@ import com.tacresq.app.BuildConfig
 import com.tacresq.app.R
 import com.tacresq.app.data.repo.ApiException
 import com.tacresq.app.data.repo.TacRepository
+import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
 import kotlinx.coroutines.CancellationException
@@ -345,6 +346,27 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         }
     }
 
+    fun resendSignupConfirmation(email: String) {
+        val normalizedEmail = email.trim()
+        if (normalizedEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
+            _state.value = _state.value.copy(
+                emailError = "Enter a valid email address before requesting another confirmation email.",
+            )
+            return
+        }
+        if (_state.value.loading) return
+        _state.value = _state.value.copy(loading = true, error = null)
+        viewModelScope.launch {
+            val result = repo.resendSignupConfirmation(normalizedEmail)
+            val failure = result.exceptionOrNull()
+            _state.value = _state.value.copy(
+                loading = false,
+                error = failure?.message,
+                info = "If this address has a pending signup, you can request another confirmation email. Check your inbox and spam folder.",
+            )
+        }
+    }
+
     fun clearError() {
         _state.value = _state.value.copy(
             error = null,
@@ -381,7 +403,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                 Result.failure(failure)
             }
             val failure = result.exceptionOrNull()
-            val emailConfirmationRequired = failure?.message?.startsWith("Account created.") == true
+            val emailConfirmationRequired = failure is EmailConfirmationRequiredException
             val loginRateLimited = isLogin && failure is ApiException && failure.httpCode == 429
             if (loginRateLimited) {
                 val retryAfterMillis = (failure as? ApiException)?.retryAfterSeconds
@@ -689,6 +711,15 @@ fun AuthScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                    }
+                }
+                if (state.info?.contains("confirmation email", ignoreCase = true) == true) {
+                    TextButton(
+                        onClick = { vm.resendSignupConfirmation(email) },
+                        enabled = !state.loading,
+                        modifier = Modifier.align(Alignment.Start),
+                    ) {
+                        Text(if (state.loading) "Sending…" else "Resend confirmation email")
                     }
                 }
 

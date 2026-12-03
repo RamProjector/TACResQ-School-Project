@@ -66,15 +66,25 @@ class SupabaseTacApi private constructor(
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
     }
 
-    override suspend fun register(body: RegisterRequest): AuthResponse = authenticate {
+    override suspend fun register(body: RegisterRequest): AuthResponse = authenticate(emailConfirmationAllowed = true) {
         auth.signup(SignupBody(data = mapOf("name" to body.name, "phone" to body.phone, "role" to "requester"), email = body.email, password = body.password))
     }
 
-    private suspend fun authenticate(request: suspend () -> SupabaseSession): AuthResponse {
+    override suspend fun resendSignupConfirmation(email: String) {
+        require(email.isNotBlank()) { "Enter your email address." }
+        auth.resendSignupConfirmation(ResendSignupBody(email.trim())).use { }
+    }
+
+    private suspend fun authenticate(
+        emailConfirmationAllowed: Boolean = false,
+        request: suspend () -> SupabaseSession,
+    ): AuthResponse {
         val result = request()
-        val token = result.accessToken ?: throw IllegalStateException(
-            "Account created. Check your email and tap the confirmation link, then return to TACResQ and sign in."
-        )
+        val token = result.accessToken ?: if (emailConfirmationAllowed) {
+            throw EmailConfirmationRequiredException()
+        } else {
+            throw IllegalStateException("The sign-in response did not contain a session.")
+        }
         val profile = if (bridgeRpc != null) {
             bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
         } else {
@@ -467,6 +477,13 @@ private interface SupabaseAuthWire {
         @Query("redirect_to") redirectTo: String = AppConfig.AUTH_REDIRECT_URL,
     ): SupabaseSession
 
+    @POST("auth/v1/resend")
+    suspend fun resendSignupConfirmation(
+        @Body body: ResendSignupBody,
+        @Query("type") type: String = "signup",
+        @Query("redirect_to") redirectTo: String = AppConfig.AUTH_REDIRECT_URL,
+    ): ResponseBody
+
     @POST("auth/v1/logout")
     suspend fun logout(@Header("Authorization") authorization: String? = null, @Query("scope") scope: String = "local")
 }
@@ -663,6 +680,7 @@ private data class RecoveryVerifyRequest(
 )
 private data class UpdatePasswordRequest(val password: String)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
+private data class ResendSignupBody(val email: String)
 private class EmptyRpcBody
 private data class DutyStatusRpc(@SerializedName("p_duty_status") val status: String)
 private data class CreateIncidentV4Rpc(

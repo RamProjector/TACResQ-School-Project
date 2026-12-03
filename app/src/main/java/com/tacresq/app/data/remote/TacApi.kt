@@ -132,7 +132,15 @@ data class DeviceRecoveryResult(
     @SerializedName("emergency_access_preserved") val emergencyAccessPreserved: Boolean,
 )
 
+/** Supabase accepted signup but requires email confirmation before a session exists. */
+class EmailConfirmationRequiredException : Exception(
+    "Your account was created. Confirm your email using the link we sent, then sign in. You can request another confirmation email below."
+)
+
 interface TacApi {
+    suspend fun resendSignupConfirmation(email: String) {
+        throw UnsupportedOperationException("Email confirmation resend is unavailable with this backend.")
+    }
     @POST("login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
 

@@ -29,6 +29,7 @@ checks = {
     "recovery entry is hidden in the fake demo build": "if (!registering && !BuildConfig.USE_FAKE_API)" in auth_screen,
     "the old disconnected recovery dialog is removed": "Password reset is not connected" not in auth_screen,
     "callback and REST API tests cover proof and update": "recoveryCallbackExtractsOnlyOneTimeTokenHash" in callback_test and "requestVerifyAndUpdatePasswordUseSupabaseRecoveryEndpoints" in api_test,
+    "signup confirmation remains typed and resendable": "class EmailConfirmationRequiredException" in tac_api and "resendSignupConfirmation" in auth_api and "auth/v1/resend" in auth_api and "resendSignupConfirmationUsesSupabaseAuthResendEndpoint" in api_test,
 }
 for name, passed in checks.items():
     print(f"{'PASS' if passed else 'FAIL'}: {name}")

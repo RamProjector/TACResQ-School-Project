@@ -11,6 +11,49 @@ import org.junit.Test
 
 class SupabasePasswordRecoveryTest {
     @Test
+    fun signupWithoutSessionReturnsTypedEmailConfirmationRequiredState() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":null}"""))
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            )
+            val failure = runCatching {
+                api.register(RegisterRequest("Requester", "person@example.com", "+639171234567", "strong-password"))
+            }.exceptionOrNull()
+            assertTrue(failure is EmailConfirmationRequiredException)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun resendSignupConfirmationUsesSupabaseAuthResendEndpoint() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            )
+            api.resendSignupConfirmation("person@example.com")
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertTrue(request.path!!.startsWith("/auth/v1/resend?"))
+            assertTrue(request.path!!.contains("type=signup"))
+            assertTrue(request.path!!.contains("redirect_to="))
+            assertTrue(request.body.readUtf8().contains("person@example.com"))
+            assertEquals(AppConfig.SUPABASE_PUBLISHABLE_KEY, request.getHeader("apikey"))
+            assertEquals(null, request.getHeader("Authorization"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun requestVerifyAndUpdatePasswordUseSupabaseRecoveryEndpoints() = runBlocking {
         val server = MockWebServer()
         server.start()
