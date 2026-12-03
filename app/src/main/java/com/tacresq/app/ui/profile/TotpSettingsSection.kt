@@ -34,17 +34,17 @@ import kotlinx.coroutines.launch
  * The setup secret is held only in composition memory and is never persisted or logged.
  */
 @Composable
-internal fun TotpSettingsSection(repository: TacRepository) {
+internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     if (!repository.supportsTotp) return
 
     val scope = rememberCoroutineScope()
-    var factors by remember { mutableStateOf(emptyList<TotpFactor>()) }
-    var loading by remember { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var enrollment by remember { mutableStateOf<TotpEnrollment?>(null) }
-    var code by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var info by remember { mutableStateOf<String?>(null) }
+    var factors by remember(accountId) { mutableStateOf(emptyList<TotpFactor>()) }
+    var loading by remember(accountId) { mutableStateOf(true) }
+    var busy by remember(accountId) { mutableStateOf(false) }
+    var enrollment by remember(accountId) { mutableStateOf<TotpEnrollment?>(null) }
+    var code by remember(accountId) { mutableStateOf("") }
+    var error by remember(accountId) { mutableStateOf<String?>(null) }
+    var info by remember(accountId) { mutableStateOf<String?>(null) }
 
     fun refreshFactors() {
         scope.launch {
@@ -57,7 +57,7 @@ internal fun TotpSettingsSection(repository: TacRepository) {
         }
     }
 
-    LaunchedEffect(repository) { refreshFactors() }
+    LaunchedEffect(repository, accountId) { refreshFactors() }
 
     val verified = factors.firstOrNull { it.status.equals("verified", ignoreCase = true) }
     val pending = factors.firstOrNull { !it.status.equals("verified", ignoreCase = true) }
@@ -84,7 +84,7 @@ internal fun TotpSettingsSection(repository: TacRepository) {
                 Text("A verified authenticator app is linked to this account.")
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it.filter(Char::isDigit).take(6); error = null; info = null },
+                    onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6); error = null; info = null },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Current six-digit code") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -127,7 +127,7 @@ internal fun TotpSettingsSection(repository: TacRepository) {
                 )
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
+                    onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6); error = null },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Authenticator code") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
