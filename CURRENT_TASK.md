@@ -4194,3 +4194,10 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated the navigation contract and browser exercise to verify that Security is reachable and exposes live MFA status and the canonical backup-authenticator control. Updated the Admin technical-status guide to list Security in the primary navigation and identify the correct backup-factor location.
 - Branch: `fix/admin-totp-settings-toggle`; PR #383; route restoration commit `a7f2bb20b180f877a07007e2099fd6f743b0ca69`; documentation correction `48a475effcb3522dab99af805b5ecca30f2d8f9e`.
 - The exact-head Frontend Review and read-only profile verification passed at the route-restoration commit. TACResQ CI, RPC grant contract, QA, and Security were still running/queued at the time of this entry; the later documentation-only commit requires final status refresh. No live Auth factors, sessions, production data, Render configuration, or deployments were changed.
+
+
+## 2026-12-03 — Repair stale Admin navigation regression assertion
+
+- Exact-head TACResQ CI on route-restoration commit `a7f2bb20b180f877a07007e2099fd6f743b0ca69` exposed a stale directory-pagination contract that still prohibited the Security navigation item and expected the old four-route resolver.
+- Updated the contract to require the restored Security route while continuing to prohibit the removed Analytics & reports and Data & continuity workspaces.
+- Fix commit: `b2b6b1fb2f80d1811bfce0c5806fccbd9b88aa19`. The failing source-check result is recorded as **failed** on the prior head; a new exact-head CI run is required to validate the correction. No production or live Auth state was changed.
