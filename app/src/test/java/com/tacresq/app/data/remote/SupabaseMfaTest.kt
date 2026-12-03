@@ -36,6 +36,26 @@ class SupabaseMfaTest {
     }
 
 
+
+    @Test
+    fun restoredAal1SessionWithoutVerifiedFactorsCanContinue() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"all":[],"totp":[],"phone":[]}"""))
+            val token = jwtWithAal("aal1")
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            assertTrue(!api.requiresMfaForSession(token))
+            assertEquals("/auth/v1/factors", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test
     fun malformedRestoredSessionRequiresReauthentication() = runBlocking {
         val server = MockWebServer()
