@@ -40,7 +40,7 @@ assert "const actionInFlightRef = useRef(false)" in totp_settings
 for handler in ("startEnrollment", "verifyEnrollment", "cancelPendingEnrollment", "disableTotp"):
     body = totp_settings.split(f"async function {handler}", 1)[1].split("\n  }", 1)[0]
     assert "actionInFlightRef.current" in body, f"{handler} must synchronously lock duplicate Auth mutations."
-assert "if (busy || actionInFlightRef.current || loading || enabled || pending.length > 0) return;" in totp_settings, "The Settings enrollment flow must only enable TOTP when the account currently has no verified factor and must serialize the Auth mutation."
+assert "if (busy || actionInFlightRef.current || loading || enabled || pending.length > 0) return;" in totp_settings, "The Settings enrollment flow must only enable TOTP when the account currently has no verified factor and no Auth mutation is in flight."
 assert "admin-totp-security-note" not in totp_settings, "Technical implementation notes belong in repository documentation, not the Admin UI."
 assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
 
