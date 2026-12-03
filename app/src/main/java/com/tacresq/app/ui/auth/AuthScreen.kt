@@ -196,7 +196,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                 _state.value = AuthUiState(recoveryStage = PasswordRecoveryStage.SET_PASSWORD)
             } else {
                 val failure = result.exceptionOrNull() as? ApiException
-                val invalidProof = failure?.httpCode in setOf(400, 401, 403)
+                val invalidProof = failure?.httpCode == 400 || failure?.httpCode == 401 || failure?.httpCode == 403
                 _state.value = AuthUiState(
                     recoveryStage = PasswordRecoveryStage.REQUEST,
                     recoveryError = if (invalidProof) {
