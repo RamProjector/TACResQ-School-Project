@@ -154,7 +154,19 @@ class TacRepository(
     }
 
     fun cancelMfaLogin() {
+        val token = pendingMfaLogin?.accessToken
         pendingMfaLogin = null
+        if (!token.isNullOrBlank()) {
+            appScope.launch(Dispatchers.IO) {
+                try {
+                    api.logout(token)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The unpersisted AAL1 token is short-lived; local sign-in remains cancelled.
+                }
+            }
+        }
     }
 
     suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
