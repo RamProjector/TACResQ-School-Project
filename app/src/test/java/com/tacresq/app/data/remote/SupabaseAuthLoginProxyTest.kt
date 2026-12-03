@@ -1,10 +1,12 @@
 package com.tacresq.app.data.remote
 
 import com.tacresq.app.AppConfig
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -100,6 +102,33 @@ class SupabaseAuthLoginProxyTest {
             assertTrue(verifyRequest.body.readUtf8().contains("\"code\":\"123456\""))
             val elevatedProfile = server.takeRequest()
             assertEquals("Bearer aal2-token", elevatedProfile.getHeader("Authorization"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+
+    @Test
+    fun verifiedUnsupportedFactorFailsClosedInsteadOfStartingAnAal1Session() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"aal1-token"}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody(
+                """{"all":[],"totp":[],"phone":[{"id":"factor-12345678","factor_type":"phone","status":"verified"}]}"""
+            ))
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            )
+            try {
+                api.login(LoginRequest("test@example.com", "test-password"))
+                fail("A verified unsupported factor must not produce an authenticated app session.")
+            } catch (expected: IOException) {
+                assertTrue(expected.message.orEmpty().contains("cannot verify yet"))
+            }
+            assertEquals(2, server.requestCount)
+            assertEquals("/auth/v1/factors", server.takeRequest().let { server.takeRequest().path })
         } finally {
             server.shutdown()
         }
