@@ -328,11 +328,11 @@ assert 'setRoleToast({ type: "error", message: "Enter an audit reason between 10
 assert 'setRoleToast({ type: "success", message: changed.name +' in admin_console
 assert 'setRoleToast({ type: "error", message: "The role change could not be saved. Refresh the directory and retry if the role is unchanged." })' in admin_console
 assert 'className="admin-modal__error"' not in admin_console
-assert 'aria-describedby="admin-role-dialog-description admin-role-dialog-guidance"' in admin_console
+assert 'aria-describedby="admin-role-dialog-description"' in admin_console
 assert 'id="admin-role-dialog-description"' in admin_console
-assert 'id="admin-role-dialog-guidance"' in admin_console
-assert 'id="admin-change-reason-guidance"' in admin_console
-assert 'aria-describedby="admin-change-reason-guidance admin-reason-count"' in admin_console
+assert 'id="admin-role-dialog-guidance"' not in admin_console
+assert 'id="admin-change-reason-guidance"' not in admin_console
+assert 'aria-describedby="admin-reason-count"' in admin_console
 assert 'id="admin-reason-count"' in admin_console
 assert ".admin-toast-region {" in admin_resolution_css
 assert ".admin-toast--error {" in admin_resolution_css
