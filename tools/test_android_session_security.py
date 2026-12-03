@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 store = (ROOT / "app/src/main/java/com/tacresq/app/data/local/SessionStore.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 start_session = repository.split("private suspend fun startSession(response: AuthResponse)", 1)[1].split("private suspend fun endSession()", 1)[0]
+logout_flow = repository.split("suspend fun logout()", 1)[1].split("private suspend fun startSession", 1)[0]
 legacy_cleanup = store.split(".onEach { prefs ->", 1)[1].split(".map { prefs ->", 1)[0]
 retry_policy_test = (ROOT / "app/src/test/java/com/tacresq/app/data/local/SessionStoreRetryPolicyTest.kt").read_text()
 
@@ -27,7 +28,7 @@ checks = {
     "logout clears local session before attempting remote revocation": repository.index("val capturedToken = tokenHolder.value") < repository.index("endSession()") < repository.index("api.logout(capturedToken)"),
     "remote logout uses the captured token after token holder is cleared": "suspend fun logout(token: String?)" in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text() and 'auth.logout("Bearer $token")' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
     "Supabase logout explicitly revokes only the current device session": '@Query("scope") scope: String = "local"' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
-    "logout schedules remote revocation in application scope after local cleanup": "appScope.launch(Dispatchers.IO)" in repository and repository.index("endSession()") < repository.index("appScope.launch(Dispatchers.IO)") < repository.index("api.logout(capturedToken)"),
+    "logout schedules remote revocation in application scope after local cleanup": logout_flow.index("val capturedToken") < logout_flow.index("endSession()") < logout_flow.index("appScope.launch(Dispatchers.IO)") < logout_flow.index("api.logout(capturedToken)"),
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
