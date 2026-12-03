@@ -115,7 +115,7 @@ assert 'id="admin-account-directory-table" aria-label="Administrator account dir
 assert '<nav className="admin-pagination" aria-label="User directory pagination" aria-controls="admin-account-directory-table">' in admin_console
 assert '<th scope="col">Account</th>' in admin_console
 assert 'id="audit-event-list" aria-busy={loading}' in audit_page
-assert '<nav className="admin-pagination audit-page__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">' in audit_page
+assert '<nav className="admin-pagination admin-activity-log__pagination" aria-label="Activity log pagination" aria-controls="audit-event-list">' in audit_page
 assert ".admin-user strong" in admin_css
 # Printed security reports should preserve the page heading and avoid forced blank pages.
 assert ".admin-heading__identity { break-after:avoid; }" in admin_css
