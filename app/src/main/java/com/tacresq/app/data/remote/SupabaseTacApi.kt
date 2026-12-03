@@ -45,11 +45,14 @@ class SupabaseTacApi private constructor(
         auth.signup(SignupBody(data = mapOf("name" to body.name, "phone" to body.phone, "role" to "requester"), email = body.email, password = body.password))
     }
 
+    override suspend fun resendSignupConfirmation(email: String) {
+        require(email.isNotBlank()) { "Enter your email address." }
+        auth.resendSignupConfirmation(ResendSignupBody(email = email.trim())).close()
+    }
+
     private suspend fun authenticate(request: suspend () -> SupabaseSession): AuthResponse {
         val result = request()
-        val token = result.accessToken ?: throw IllegalStateException(
-            "Account created. Check your email and tap the confirmation link, then return to TACResQ and sign in."
-        )
+        val token = result.accessToken ?: throw EmailConfirmationRequiredException()
         val profile = if (bridgeRpc != null) {
             bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
         } else {
@@ -388,6 +391,12 @@ private interface SupabaseAuthWire {
         @Query("redirect_to") redirectTo: String = AppConfig.AUTH_REDIRECT_URL,
     ): SupabaseSession
 
+    @POST("auth/v1/resend")
+    suspend fun resendSignupConfirmation(
+        @Body body: ResendSignupBody,
+        @Query("redirect_to") redirectTo: String = AppConfig.AUTH_REDIRECT_URL,
+    ): ResponseBody
+
     @POST("auth/v1/logout")
     suspend fun logout(@Header("Authorization") authorization: String? = null, @Query("scope") scope: String = "local")
 }
@@ -566,6 +575,7 @@ private interface SupabaseStorageWire {
 private data class DownloadIncidentChatAttachmentRequest(val path: String)
 private data class SupabaseSession(@SerializedName("access_token") val accessToken: String?)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
+private data class ResendSignupBody(val type: String = "signup", val email: String)
 private class EmptyRpcBody
 private data class DutyStatusRpc(@SerializedName("p_duty_status") val status: String)
 private data class CreateIncidentV4Rpc(
