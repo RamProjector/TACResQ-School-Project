@@ -93,6 +93,8 @@ fun AppRoot(
     container: AppContainer,
     authReturnMessage: String? = null,
     onAuthReturnMessageDismissed: () -> Unit = {},
+    authRecoveryTokenHash: String? = null,
+    onAuthRecoveryTokenHashConsumed: () -> Unit = {},
     notificationTap: PushNotificationTap? = null,
     onNotificationTapConsumed: () -> Unit = {},
     themeMode: com.tacresq.app.ui.theme.ThemeMode = com.tacresq.app.ui.theme.ThemeMode.SYSTEM,
@@ -202,7 +204,13 @@ fun AppRoot(
                 },
             )
         }
-        when (val state = sessionState) {
+        LaunchedEffect(authRecoveryTokenHash, sessionState) {
+        if (!authRecoveryTokenHash.isNullOrBlank() && sessionState is SessionState.LoggedIn) {
+            logout()
+        }
+    }
+
+    when (val state = sessionState) {
             SessionState.Loading -> Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -265,6 +273,8 @@ fun AppRoot(
                     unsupportedAccountInfo = null
                     onAuthReturnMessageDismissed()
                 },
+                recoveryTokenHash = authRecoveryTokenHash,
+                onRecoveryTokenHashConsumed = onAuthRecoveryTokenHashConsumed,
             )
 
             is SessionState.LoggedIn -> {

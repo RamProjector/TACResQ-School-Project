@@ -21,6 +21,7 @@ import retrofit2.Response
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.GET
 import retrofit2.http.Headers
 import retrofit2.http.Streaming
@@ -37,9 +38,28 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi {
     override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
         renderAuth.login(body)
+    }
+
+    override suspend fun requestPasswordRecovery(email: String) {
+        auth.recoverPassword(RecoveryEmailRequest(email), AppConfig.AUTH_REDIRECT_URL).use { }
+    }
+
+    override suspend fun verifyPasswordRecovery(tokenHash: String): PasswordRecoverySession {
+        val session = auth.verifyRecovery(RecoveryVerifyRequest(tokenHash = tokenHash))
+        val accessToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("The recovery link did not establish a valid session.")
+        return PasswordRecoverySession(
+            accessToken = accessToken,
+            expiresInSeconds = (session.expiresInSeconds ?: 3_600L).coerceIn(60L, 86_400L),
+        )
+    }
+
+    override suspend fun updatePassword(accessToken: String, password: String) {
+        require(accessToken.isNotBlank())
+        auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
     }
 
     override suspend fun register(body: RegisterRequest): AuthResponse = authenticate {
@@ -422,6 +442,21 @@ private interface RenderAuthWire {
 }
 
 private interface SupabaseAuthWire {
+    @POST("auth/v1/recover")
+    suspend fun recoverPassword(
+        @Body body: RecoveryEmailRequest,
+        @Query("redirect_to") redirectTo: String,
+    ): ResponseBody
+
+    @POST("auth/v1/verify")
+    suspend fun verifyRecovery(@Body body: RecoveryVerifyRequest): SupabaseSession
+
+    @PUT("auth/v1/user")
+    suspend fun updatePassword(
+        @Body body: UpdatePasswordRequest,
+        @Header("Authorization") authorization: String,
+    ): ResponseBody
+
     @POST("auth/v1/signup")
     suspend fun signup(
         @Body body: SignupBody,
@@ -613,7 +648,16 @@ private interface SupabaseStorageWire {
 }
 
 private data class DownloadIncidentChatAttachmentRequest(val path: String)
-private data class SupabaseSession(@SerializedName("access_token") val accessToken: String?)
+private data class SupabaseSession(
+    @SerializedName("access_token") val accessToken: String?,
+    @SerializedName("expires_in") val expiresInSeconds: Long?,
+)
+private data class RecoveryEmailRequest(val email: String)
+private data class RecoveryVerifyRequest(
+    @SerializedName("token_hash") val tokenHash: String,
+    val type: String = "recovery",
+)
+private data class UpdatePasswordRequest(val password: String)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
 private class EmptyRpcBody
 private data class DutyStatusRpc(@SerializedName("p_duty_status") val status: String)

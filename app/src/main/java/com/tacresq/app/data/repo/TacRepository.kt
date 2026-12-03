@@ -31,6 +31,7 @@ import com.tacresq.app.data.remote.RegisterRequest
 import com.tacresq.app.data.remote.ReleaseIncidentAssignmentRpc
 import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
+import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacNotificationApi
 import com.tacresq.app.data.remote.TacPushApi
 import com.tacresq.app.data.remote.TacPresenceApi
@@ -109,6 +110,61 @@ class TacRepository(
 
     suspend fun login(email: String, password: String): Result<Unit> = call {
         startSession(api.login(LoginRequest(email.trim(), password)))
+    }
+
+    suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password recovery is unavailable in demo mode.")
+        recoveryApi.requestPasswordRecovery(email.trim())
+    }
+
+    suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
+        require(tokenHash.matches(Regex("^[A-Za-z0-9_-]{16,2048}$"))) {
+            "The recovery link is invalid or expired. Request a new link."
+        }
+        store.clearRecoverySession()
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password recovery is unavailable in demo mode.")
+        val recovery = recoveryApi.verifyPasswordRecovery(tokenHash)
+        require(recovery.accessToken.isNotBlank()) {
+            "The recovery link is invalid or expired. Request a new link."
+        }
+        val expiresAt = System.currentTimeMillis() +
+            recovery.expiresInSeconds.coerceIn(60L, 86_400L) * 1_000L
+        store.saveRecoverySession(SessionStore.RecoverySession(recovery.accessToken, expiresAt))
+    }
+
+    suspend fun hasPasswordRecoverySession(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            store.getRecoverySession() != null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun completePasswordRecovery(password: String): Result<Unit> = call {
+        val recovery = store.getRecoverySession()
+            ?: throw ApiException("The recovery session expired. Request a new password-reset link.")
+        if (recovery.expiresAtEpochMillis <= System.currentTimeMillis()) {
+            store.clearRecoverySession()
+            throw ApiException("The recovery session expired. Request a new password-reset link.")
+        }
+        require(password.length >= 8) { "Use at least 8 characters for your new password." }
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password recovery is unavailable in demo mode.")
+        try {
+            recoveryApi.updatePassword(recovery.accessToken, password)
+        } catch (failure: HttpException) {
+            if (failure.code() in setOf(400, 401, 403)) store.clearRecoverySession()
+            throw failure
+        }
+        store.clearRecoverySession()
+    }
+
+    suspend fun clearPasswordRecovery() {
+        store.clearRecoverySession()
     }
 
     suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {

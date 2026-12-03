@@ -158,6 +158,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_supabase_auth_login_proxy_contract.py
 
+      - name: Check Android Supabase password recovery contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_android_password_recovery_contract.py
+
       - name: Check Laravel login throttling contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_login_rate_limit_contract.py

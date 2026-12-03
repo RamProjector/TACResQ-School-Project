@@ -1,6 +1,6 @@
 # TACResQ Supabase Auth Recovery — Research and Implementation Plan
 
-**Status:** Research and gap analysis only; password recovery is not implemented. No Supabase Auth settings, email templates, SMTP settings, or production redirect allowlists were changed.
+**Status:** Android client and automated test implementation added in the current feature branch. Production activation remains blocked pending verification/update of the Supabase recovery email template, redirect allowlist, and SMTP delivery. No Supabase Auth settings, email templates, SMTP settings, or production redirect allowlists were changed.
 **Scope:** Android Supabase Auth account recovery. This is separate from Laravel Sanctum password change and token revocation.
 
 ## 1. Current repository findings
@@ -90,4 +90,16 @@ Do not implement or enable the production recovery flow until all are verified:
 - Supabase native mobile deep linking: https://supabase.com/docs/guides/auth/native-mobile-deep-linking
 - Supabase PKCE flow: https://supabase.com/docs/guides/auth/sessions/pkce-flow
 
-**Decision:** Keep the current honest "not connected" dialog until the callback proof validation, provider email template, and recovery-session handling are implemented end to end. Do not ship a UI-only recovery button that cannot safely complete the reset.
+**Implementation:** The Android branch now requests recovery emails, accepts only an exact `tacresq://auth/callback` URI with `type=recovery` and a single `token_hash`, verifies that one-time proof through Supabase Auth, stores the resulting short-lived recovery access token separately using the existing Android Keystore AES-GCM encryption, and updates the password only with that verified recovery bearer token. It does not trust access tokens from URI query parameters or fragments and does not create a normal logged-in app session during recovery.
+
+**Required Supabase recovery email template:** Configure the recovery email to link directly to the app callback with the one-time token hash, not the default confirmation URL that redirects with an access-token fragment:
+
+```html
+<h2>Reset your TACResQ password</h2>
+<p>Use this one-time link to choose a new password:</p>
+<p><a href="{{ .RedirectTo }}?type=recovery&amp;token_hash={{ .TokenHash }}">Reset password</a></p>
+```
+
+The request sends `redirect_to=tacresq://auth/callback`; confirm that exact URI is present in the Supabase Auth redirect allowlist. Do not add broad wildcards.
+
+**Production gate:** The Supabase connector available to this workspace does not expose Auth email-template or redirect-allowlist mutation. The template and allowlist therefore remain unverified and unchanged. A real-device email round-trip and SMTP delivery test are still required before this feature can be called production-ready. The current callback uses a custom URI scheme; prefer a verified HTTPS Android App Link for broad production rollout if the project can publish the matching asset-links file and signing-certificate fingerprint. Do not claim delivery until SMTP and the deployed callback are verified.

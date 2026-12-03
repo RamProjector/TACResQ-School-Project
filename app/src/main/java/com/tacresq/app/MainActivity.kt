@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var authReturnMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var authRecoveryTokenHash by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var notificationTap by androidx.compose.runtime.mutableStateOf<PushNotificationTap?>(null)
 
     private companion object {
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity() {
                     container = container,
                     authReturnMessage = authReturnMessage,
                     onAuthReturnMessageDismissed = { authReturnMessage = null },
+                    authRecoveryTokenHash = authRecoveryTokenHash,
+                    onAuthRecoveryTokenHashConsumed = { authRecoveryTokenHash = null },
                     notificationTap = notificationTap,
                     onNotificationTapConsumed = { consumeNotificationTap() },
                     themeMode = themeMode,
@@ -81,6 +84,8 @@ class MainActivity : ComponentActivity() {
      * signs in normally after Supabase has handled the confirmation link.
      */
     private fun acceptAuthReturn(intent: Intent?) {
-        authReturnMessage = AuthCallbackMessage.from(intent?.dataString)
+        val callbackUri = intent?.dataString
+        authRecoveryTokenHash = AuthCallbackMessage.recoveryTokenHash(callbackUri)
+        authReturnMessage = AuthCallbackMessage.from(callbackUri)
     }
 }
