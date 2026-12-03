@@ -172,7 +172,7 @@ assert 'className="admin-security-intro"' in admin_console
 assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>' in admin_console
 assert '<AdminSecurityStatus />' in admin_console and '<AdminPasskeys />' in admin_console
 assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
-assert 'Security coverage &amp; deployment notes' in admin_security
+# Deployment caveats are maintained in the dedicated security documentation, not repeated inside the live factor-status panel.
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console
 assert 'Admin access review' not in admin_console
