@@ -4201,3 +4201,15 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Exact-head TACResQ CI on route-restoration commit `a7f2bb20b180f877a07007e2099fd6f743b0ca69` exposed a stale directory-pagination contract that still prohibited the Security navigation item and expected the old four-route resolver.
 - Updated the contract to require the restored Security route while continuing to prohibit the removed Analytics & reports and Data & continuity workspaces.
 - Fix commit: `b2b6b1fb2f80d1811bfce0c5806fccbd9b88aa19`. The failing source-check result is recorded as **failed** on the prior head; a new exact-head CI run is required to validate the correction. No production or live Auth state was changed.
+
+
+## 2026-12-03 — Admin TOTP/settings work merged and verified
+
+- PR #383 (`feat(admin): add TOTP on/off control in security settings`) merged successfully at code head `f5c20d309558e6d5efa659516979139fc924f5ae`.
+- All GitHub Actions workflows passed: TACResQ CI, TACResQ Security (Web and Android CodeQL), RPC grant contract, TACResQ Frontend Review, QA, and read-only profile verification.
+- Admin source contracts passed, including workspace alignment/navigation, TOTP/AAL2 enforcement, frontend type-check/production build, real-browser Admin tests, RPC/table grants, and Render startup migration safety.
+- Full local Supabase migration replay and clean PostgreSQL replay passed. Laravel/dashboard integration and runtime checks passed. Android debug/release builds, JVM tests, instrumentation compilation, and lint passed.
+- Changes consolidated backup-authenticator management in Security → Account protection, restored the Security sidebar route, added synchronous guards to TOTP mutations, and repaired stale navigation/TOTP contract assertions.
+- Reconfirmed that protected Admin RPCs validate the JWT session ID against the live `auth.sessions` row; restrictive audit policies also check session presence. No redundant MFA migration was needed.
+- CodeRabbit's triggered review was still processing at merge time and had not returned findings or review threads. No live Auth factors, sessions, production records, Render settings, or deployments were changed.
+- Remaining production acceptance: test TOTP enrollment, disable, global sign-out, and post-disable sign-in with a real administrator account; verify recovery email delivery and the Supabase redirect allowlist.
