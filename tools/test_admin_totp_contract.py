@@ -34,6 +34,8 @@ assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in
 assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
 assert "Previously issued access tokens may remain valid until they expire" in totp_settings, "Disabling MFA must disclose the access-token expiry window before confirmation."
 assert "Privileged administrator actions will stay locked until TOTP is enabled again" in totp_settings, "The UI must explain the effect of disabling TOTP while server-side AAL2 remains enforced."
+assert "Add backup authenticator" in totp_settings, "An enabled account must be able to add a verified backup factor to reduce lockout risk."
+assert "if (busy || loading || pending.length > 0) return;" in totp_settings, "Adding a backup authenticator must remain possible while a verified factor is active."
 assert "admin-totp-security-note" not in totp_settings, "Technical implementation notes belong in repository documentation, not the Admin UI."
 assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
 

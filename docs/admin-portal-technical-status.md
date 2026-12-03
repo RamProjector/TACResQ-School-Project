@@ -24,6 +24,7 @@ The account-level TOTP switch is in Settings → Sign-in & security.
 4. Require a current six-digit code using challengeAndVerify.
 5. Confirm the resulting session is AAL2 and that TOTP appears in the authentication methods.
 6. Refresh the factor inventory and show the setting as On only when a verified TOTP factor exists.
+7. While TOTP is On, allow the administrator to add and verify a backup authenticator before relying on a single device.
 
 ### Disable
 1. Require a fresh code from an enrolled verified factor.

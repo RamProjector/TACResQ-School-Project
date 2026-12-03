@@ -73,7 +73,7 @@ export default function AdminTotpSettings() {
   const enabled = verified.length > 0;
 
   async function startEnrollment() {
-    if (busy || loading || enabled || pending.length > 0) return;
+    if (busy || loading || pending.length > 0) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -210,7 +210,7 @@ export default function AdminTotpSettings() {
         {pending.length > 0 && <div className="admin-totp-pending"><strong>Unfinished setup</strong><span>{pending.length} pending authenticator{pending.length === 1 ? "" : "s"}. Cancel an abandoned setup before starting another.</span>{pending.map((factor) => <button key={factor.id} className="button button--quiet" type="button" onClick={() => { void cancelPendingEnrollment(factor.id); }} disabled={busy}>Cancel pending setup</button>)}</div>}
         {enrollment && (
           <div className="admin-totp-enrollment">
-            <p>Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on.</p>
+            <p>{enabled ? "Scan the QR code with your authenticator app, then verify a current six-digit code to add a backup authenticator." : "Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on."}</p>
             <img className="mfa-qr" src={enrollment.qrCode} alt="TOTP enrollment QR code" />
             <label htmlFor="admin-totp-secret">Manual setup key</label>
             <div className="mfa-secret-field"><input id="admin-totp-secret" type={showSecret ? "text" : "password"} readOnly value={enrollment.secret} autoComplete="off" /><button className="button button--quiet" type="button" onClick={() => setShowSecret((value) => !value)}>{showSecret ? "Hide key" : "Show key"}</button></div>
@@ -234,6 +234,7 @@ export default function AdminTotpSettings() {
           </form>
         )}
         {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} aria-label="Enable administrator TOTP" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
+        {enabled && !disableRequested && pending.length === 0 && <button className="button button--quiet" type="button" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>Add backup authenticator</button>}
         {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} aria-label="Disable administrator TOTP" onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
         {statusUnavailable && <button className="button button--quiet" type="button" onClick={() => { void refresh(); }} disabled={loading || busy}>Retry status check</button>}
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}

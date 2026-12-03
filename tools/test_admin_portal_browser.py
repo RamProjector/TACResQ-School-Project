@@ -699,6 +699,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
     expect(page.get_by_text("ON", exact=True)).to_be_visible()
     expect(page.get_by_role("switch", name="Disable administrator TOTP")).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
     page.get_by_role("switch", name="Disable administrator TOTP").click()
     expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
     page.get_by_role("button", name="Cancel", exact=True).click()
