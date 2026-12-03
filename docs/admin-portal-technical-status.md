@@ -71,6 +71,14 @@ Keep these concepts separate:
 
 Do not present source-level or SQL contract tests as proof of end-to-end binary transfer or Android-device behavior.
 
+### Incident chat attachment end-to-end acceptance
+
+END-TO-END ACCEPTANCE
+
+HTTP and device verification
+
+Isolated HTTP Storage acceptance and Android device verification remain outstanding. Source-level checks and server-side metadata receipts are not end-to-end proof of client upload/download behavior. Production rollout is not approved by this workspace until isolated HTTP Storage acceptance and Android device verification are completed and reviewed.
+
 ## Backup and recovery evidence
 
 The Admin recovery evidence register is an operator evidence record. A submitted reference or attestation is not automatically a provider-verified backup, a successful restore, or a measured recovery objective. PostgreSQL data, Supabase Auth/configuration, Storage object bytes, Render environment configuration, and notification credentials require separate recovery consideration.
