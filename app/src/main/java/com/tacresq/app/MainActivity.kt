@@ -79,13 +79,22 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A deep link is untrusted input. We deliberately do not read tokens from its
-     * query or fragment and do not create a session from a link alone. The user
-     * signs in normally after Supabase has handled the confirmation link.
+     * A deep link is untrusted input. Only the one-time recovery token hash from
+     * TACResQ's exact recovery callback is accepted, and it must be redeemed by
+     * Supabase Auth before a separate, short-lived recovery session is created.
+     * Access/refresh tokens in URL queries or fragments are never accepted.
+     *
+     * Clear a recognized callback from the launch Intent after parsing it. Android
+     * can recreate this Activity with the same Intent; retaining the one-time proof
+     * there would cause an already-redeemed link to be replayed and invalidate the
+     * locally stored recovery session.
      */
     private fun acceptAuthReturn(intent: Intent?) {
         val callbackUri = intent?.dataString
         authRecoveryTokenHash = AuthCallbackMessage.recoveryTokenHash(callbackUri)
         authReturnMessage = AuthCallbackMessage.from(callbackUri)
+        if (authRecoveryTokenHash != null || authReturnMessage != null) {
+            intent?.data = null
+        }
     }
 }
