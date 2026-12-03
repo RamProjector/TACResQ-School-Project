@@ -110,6 +110,30 @@ class TacRepository(
             else -> SessionState.LoggedIn(session)
         }
     }
+        .map { state ->
+            val loggedIn = state as? SessionState.LoggedIn ?: return@map state
+            val mfaApi = api as? TacMfaApi ?: return@map state
+            try {
+                if (mfaApi.requiresMfaForSession(loggedIn.session.token)) {
+                    // A persisted AAL1 session must not bypass a newly enrolled authenticator.
+                    store.clear()
+                    SessionState.LoggedOut
+                } else {
+                    state
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: HttpException) {
+                if (failure.code() == 401) {
+                    store.clear()
+                    SessionState.LoggedOut
+                } else {
+                    SessionState.RestoreFailed
+                }
+            } catch (_: Exception) {
+                SessionState.RestoreFailed
+            }
+        }
         .onEach { state ->
             tokenHolder.value = (state as? SessionState.LoggedIn)?.session?.token
         }
