@@ -219,7 +219,7 @@ fun AuthScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Image(
-                painter = painterResource(id = R.drawable.ic_tacresq_emergency_launcher),
+                painter = painterResource(id = R.mipmap.ic_launcher),
                 contentDescription = "TACResQ app icon",
                 modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
             )
