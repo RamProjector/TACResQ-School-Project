@@ -45,7 +45,7 @@ assert "display: block" in label
 assert ".admin-shell .admin-form-hint {" in CSS
 assert 'max-width: var(--admin-form-measure)' in CSS
 assert 'width: 100%' in CSS
-# The operator guide is intentionally narrowed to the IDS/IPS coursework criteria.
+# The operator guide retains authorization and audit criteria without a diagram page.
 assert "IDS/IPS flowchart" not in GUIDE
 assert "Authorization and permission checks" in GUIDE
 assert "session_id" in GUIDE and "device_used" in GUIDE
