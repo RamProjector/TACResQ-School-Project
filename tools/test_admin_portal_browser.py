@@ -590,7 +590,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Email address").fill("admin@example.test")
     page.get_by_label("Password").fill("wrong-password")
     page.get_by_role("button", name="Open admin portal").click()
-    expect(page.get_by_role("alert")).to_contain_text("Invalid login credentials")
+    expect(page.get_by_role("alert")).to_contain_text("The email or password is incorrect")
     expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
     expect(page.locator(".admin-sidebar")).to_have_count(0)
     completed.append("invalid credentials remain on the isolated administrator sign-in screen")
