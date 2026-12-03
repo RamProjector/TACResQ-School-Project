@@ -247,12 +247,12 @@ fun AppRoot(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "Couldn't restore your saved session",
+                            "Couldn't verify your saved session",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            "Your saved sign-in data has not been cleared. Check available device storage, then try again.",
+                            "TACResQ couldn't verify your saved session's security state. Check your connection and try again. Your session stays blocked until verification succeeds.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
