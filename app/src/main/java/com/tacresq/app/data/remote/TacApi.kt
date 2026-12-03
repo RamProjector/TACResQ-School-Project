@@ -32,6 +32,7 @@ interface TacPasswordRecoveryApi {
 
 /** Supabase Authenticator-app MFA. The fake/demo backend intentionally does not implement this. */
 interface TacMfaApi {
+    suspend fun requiresMfaForSession(accessToken: String): Boolean
     suspend fun totpFactors(): List<TotpFactor>
     suspend fun enrollTotp(): TotpEnrollment
     suspend fun verifyTotpEnrollment(factorId: String, code: String): String
