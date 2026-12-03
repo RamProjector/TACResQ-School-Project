@@ -267,7 +267,7 @@ for required in (
     "END-TO-END ACCEPTANCE",
     "HTTP and device verification",
     "Isolated HTTP Storage acceptance and Android device verification remain outstanding",
-    "production rollout is not approved by this workspace",
+    "Production rollout is not approved by this workspace",
 ):
     assert required in technical_status, f"Repository attachment acceptance status missing: {required}"
     assert required not in admin_page, f"Technical rollout note leaked into the Admin UI: {required}"
