@@ -187,3 +187,48 @@ The source-level correlation gaps identified in this investigation have now been
 Exact-head CI at `6f66ddf3` passed source and browser checks, clean local Supabase migration replay, local Edge Function/Auth/PostgreSQL integration (including trace and actor-session assertions), PostgreSQL 16/17 migration replay, RPC grant checks, Laravel/dashboard integration, Render smoke, CodeQL, automated review, and Android debug/release build validation. APK artifacts were uploaded. Release signing verification was skipped because no CI signing configuration is available.
 
 These are repository changes only. The hosted Supabase migration and Edge Function have not been deployed, and no production configuration or data was changed. Until an approved hosted rollout and physical-device acceptance are completed, live production alert coverage remains unverified.
+
+
+## 2026-12-03 live refresh — migrations applied, event-source gaps remain
+
+This section supersedes the November 27 statements below that the session/trace migrations were absent from the hosted migration ledger. A fresh read-only check of the connected `TACResQ-School-Project` Supabase project (`kttguamhznoflzagfutr`, `ACTIVE_HEALTHY`, PostgreSQL 17.11) found the session inventory, current-session revocation guard, session/trace attribution, investigation feed, and device-security correlation migrations applied through version `20261202203012`.
+
+The live RPC definitions are present:
+- `api_admin_list_auth_sessions_page(bigint, integer, timestamptz, uuid)`
+- `api_admin_list_investigation_events(integer, integer, text, text, text, timestamptz, timestamptz, bigint, bigint, bigint)`
+- `device_security_admin_list_events(uuid, integer, integer)`
+
+The live investigation RPC references the Auth audit mirror, account lifecycle, Admin audit, API-operation, app-action, device-security, FCM delivery, incident history, and notification sources. The device-security reader includes both `trace_id` and `auth_session_id`. The web Security actions and System logs page already support exact-reference searches across source/category/date filters.
+
+### Current live source coverage
+
+The following are current table row counts from the connected project; they are not completeness or health guarantees:
+
+| Source | Rows |
+|---|---:|
+| `app_action_audit_logs` | 34 |
+| `incident_assignment_events` | 8 |
+| `incident_status_logs` | 13 |
+| `incident_chat_upload_events` | 2 |
+| `incident_request_edit_logs` | 1 |
+| `admin_audit_logs` | 1 |
+| `user_notifications` | 49 |
+| `device_security_events` | 0 |
+| `api_operation_logs` | 0 |
+| `account_lifecycle_audit_logs` | 0 |
+| `incident_claimability_logs` | 0 |
+| `fcm_delivery_attempts` | 0 |
+| `auth.audit_log_entries` | 0 |
+
+All 34 current `app_action_audit_logs` rows have both trace and Auth-session references. The separate external Supabase `auth_audit_logs` stream contained 94 entries in the preceding 24 hours, including login, logout, token revoke/refresh, recovery, and MFA factor actions. Those external log records are not mirrored into `auth.audit_log_entries`, so the website's database-backed investigation feed cannot display them yet.
+
+The connected project's active Edge Function inventory currently contains `tacresq-notify` and `tacresq-incident-chat-download`; `tacresq-device-verifier` is not deployed. The repository contains the verifier implementation and local integration tests, but the live `device_security_events` table has zero rows. `api_operation_logs` is also empty because the browser currently calls Supabase directly rather than writing through the optional Laravel bridge.
+
+### Updated conclusion and remaining gates
+
+- The repository and hosted database now have the session inventory and exact-reference cross-source search contracts. The old claim that those migrations were not deployed is stale.
+- The Admin Security page remains a source-specific device-security feed, not an automatic correlated-alert engine.
+- Device-security records require deployment and controlled verification of `tacresq-device-verifier` with its required secrets before this source can populate.
+- External Auth audit logs require a separately reviewed ingestion/adapter design before they can appear in the Admin database feed. Do not confuse the external `auth_audit_logs` stream with the empty `auth.audit_log_entries` table.
+- Do not infer relationships from timestamps, account names, IP addresses, or provider request IDs. Use only the exact trusted identifiers described in this report.
+- No hosted migration, Edge Function deployment, secret change, Auth setting, session mutation, Render configuration change, or production data write was performed during this refresh.
