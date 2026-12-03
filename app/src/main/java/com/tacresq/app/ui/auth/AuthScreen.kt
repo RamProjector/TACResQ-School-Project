@@ -626,7 +626,7 @@ fun AuthScreen(
                     )
                     OutlinedTextField(
                         value = mfaCode,
-                        onValueChange = { mfaCode = it.filter(Char::isDigit).take(6) },
+                        onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
                         label = { Text("Authenticator code") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
