@@ -224,7 +224,7 @@ export default function AdminTotpSettings() {
         )}
         {enabled && disableRequested && (
           <form className="admin-totp-form" onSubmit={(event) => { void disableTotp(event); }}>
-            <p>Verify with an enrolled authenticator before removing all TOTP factors. Active sessions will be signed out. Previously issued access tokens may remain valid until they expire.</p>
+            <p>Verify with an enrolled authenticator before removing all TOTP factors. Active sessions will be signed out. Privileged administrator actions will stay locked until TOTP is enabled again. Previously issued access tokens may remain valid until they expire.</p>
             {verified.length > 1 && <label htmlFor="admin-totp-disable-factor">Authenticator</label>}
             {verified.length > 1 && <select id="admin-totp-disable-factor" value={selectedFactor} onChange={(event) => setSelectedFactor(event.target.value)}>{verified.map((factor) => <option key={factor.id} value={factor.id}>{factor.name}</option>)}</select>}
             <label htmlFor="admin-totp-disable-code">Current six-digit code</label>
