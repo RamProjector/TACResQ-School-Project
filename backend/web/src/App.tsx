@@ -39,7 +39,7 @@ function ConfigurationScreen() {
 function clearRecoveryCallbackUrl() {
   const url = new URL(window.location.href);
   ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => url.searchParams.delete(key));
-  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
 }
 
 function AuthGate() {
