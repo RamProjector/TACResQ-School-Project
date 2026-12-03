@@ -152,15 +152,19 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             val result = repo.requestPasswordRecovery(normalizedEmail)
             val failure = result.exceptionOrNull()
             if (failure != null) {
-                val retryAfter = (failure as? ApiException)?.takeIf { it.httpCode == 429 }
-                    ?.retryAfterSeconds?.coerceIn(1, 900)
+                val rateLimited = failure is ApiException && failure.httpCode == 429
+                val retryAfter = if (rateLimited) {
+                    (failure as? ApiException)?.retryAfterSeconds?.coerceIn(1, 900) ?: 60
+                } else {
+                    null
+                }
                 if (retryAfter != null) {
                     recoveryCooldown.start(SystemClock.elapsedRealtime(), retryAfter * 1_000L)
                     startRecoveryCooldownTicker()
                 }
                 _state.value = _state.value.copy(
                     recoveryStage = PasswordRecoveryStage.REQUEST,
-                    recoveryError = if (retryAfter != null) {
+                    recoveryError = if (rateLimited) {
                         "Too many recovery requests. Wait before trying again."
                     } else {
                         "We couldn't process that request right now. Try again later."
