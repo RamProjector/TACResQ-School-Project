@@ -16,9 +16,8 @@
 .admin-device-security__device dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
 .admin-device-security__device dl div{min-width:0}.admin-device-security__device dt{font-size:.72rem;color:var(--admin-muted,#667085)}.admin-device-security__device dd{margin:3px 0 0;overflow-wrap:anywhere;font-size:.83rem}
 .admin-device-security__revoke{justify-self:start;border:1px solid #b42318;color:#b42318;background:transparent;padding:7px 10px;cursor:pointer}
-.admin-device-security__revoked,.admin-device-security__footnote,.admin-device-security__warning{margin:0;font-size:.8rem;color:var(--admin-muted,#667085)}
-.admin-device-security__warning,.admin-device-security__message{display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid var(--admin-border,#d9dee7)}
-.admin-device-security__warning{color:#9a3412;background:#fff7ed}
+.admin-device-security__revoked,.admin-device-security__footnote{margin:0;font-size:.8rem;color:var(--admin-muted,#667085)}
+.admin-device-security__message{display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid var(--admin-border,#d9dee7)}
 .admin-device-security__message--error{color:#b42318}
 .admin-device-security__empty{display:flex;align-items:center;gap:8px;color:var(--admin-muted,#667085)}
 .admin-device-security__pagination button,.admin-device-security__dialog-actions button{border:1px solid var(--admin-border,#d9dee7);background:transparent;color:inherit;padding:7px 10px;cursor:pointer}

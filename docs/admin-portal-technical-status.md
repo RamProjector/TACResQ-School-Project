@@ -59,6 +59,10 @@ The Overview account and activity cards are operational summaries, not a complet
 
 Provider acceptance, device delivery, in-app inbox receipt/read, and user acknowledgement are distinct notification outcomes. A provider-accepted push does not prove that a device received or displayed the alert.
 
+## Device registry and device proof
+
+The device registry and revocation records are administrative evidence only until Android Keystore enrollment and server-side enforcement are approved and connected to operational client flows. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee that an existing access token is rejected. Do not treat the registry as an active device-access control. Device proof must remain outside requester SOS and emergency dispatch until a separately reviewed, fail-safe recovery design is deployed. An empty device registry or event list is not evidence that no devices or suspicious activity exist.
+
 ## Security event correlation
 
 The Security workspace currently exposes source-specific device-security records. It does not generate cross-source correlated alerts. Do not describe the event list as a correlated alerting system until correlation rules, event joins, and alert delivery are implemented and verified.

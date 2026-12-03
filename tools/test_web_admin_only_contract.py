@@ -102,6 +102,7 @@ assert "revoke all on function public.api_admin_list_users_page_internal" in ema
 admin_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
 admin_resolution_css = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text()
 admin_security = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
+admin_device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
 assert "@media (max-width: 760px)" in admin_css
 assert ".admin-navigation {" in admin_css
 assert "overflow-x: auto" in admin_css
@@ -399,7 +400,7 @@ for ui_only in (
     "admin-ips-flowchart",
     "Cross-source alerts are not currently generated.",
 ):
-    assert ui_only not in settings_workspace + admin_console, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
+    assert ui_only not in settings_workspace + admin_console + admin_device_security, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
 for documented in (
     "Account-level failed-password lockout",
     "Notification delivery",

@@ -481,7 +481,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
         {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading global security events…</p>
           : securityEventsError ? null
-          : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events were returned by the integrated source. This is not proof that no suspicious activity occurred.</p>
+          : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events found.</p>
           : <ol className="admin-device-security__global-list">
             {securityEvents.map((event) => (
               <li key={event.event_id}>
@@ -533,7 +533,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       {notice && <p className="admin-device-security__message" role="status"><ShieldCheck size={15} /> {notice}</p>}
 
       {loading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading protected device records…</p>
-        : devices.length === 0 ? <p className="admin-device-security__empty">No device records match this filter. An empty registry does not prove that no devices are in use.</p>
+        : devices.length === 0 ? <p className="admin-device-security__empty">No device records match this filter.</p>
         : <div className="admin-device-security__list">
           {devices.map((device) => (
             <article className="admin-device-security__device" key={device.device_id}>
@@ -603,7 +603,6 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <div><button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous</button>
           <button type="button" disabled={offset + devices.length >= total || loading} onClick={() => setOffset(offset + 25)}>Next</button></div>
       </div>
-      <p className="admin-device-security__warning"><AlertTriangle size={15} /> Device registry and revocation are administrative records only until the Android Keystore enrollment and server-side enforcement rollout is approved and connected to operational client flows. Revoking a registry entry does not terminate Supabase Auth sessions or guarantee that an existing token is rejected. Do not rely on this page as an active device-access control. Device proof must remain out of requester SOS and emergency dispatch until a separately reviewed, fail-safe recovery design is deployed.</p>
 
       {selected && (
         <div className="admin-device-security__dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setSelected(null); }}>
