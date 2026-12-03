@@ -726,7 +726,7 @@ internal fun RoleSectionScreen(
 
                         androidx.compose.material3.HorizontalDivider()
 
-                        TotpSettingsSection(repository = repository)
+                        TotpSettingsSection(repository = repository, accountId = user.id)
 
                         androidx.compose.material3.HorizontalDivider()
 
