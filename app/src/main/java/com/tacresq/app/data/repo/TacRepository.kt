@@ -45,6 +45,7 @@ import com.tacresq.app.data.remote.UpdateMyIncidentRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +69,12 @@ class ApiException(
     val httpCode: Int? = null,
     val retryAfterSeconds: Int? = null,
 ) : Exception(message)
+
+private data class PendingMfaLogin(
+    val accessToken: String,
+    val factorId: String,
+    val challengeId: String,
+)
 
 /**
  * Only discard a saved SOS after a response that definitively rejects the operation.
@@ -109,11 +116,45 @@ class TacRepository(
         }
         .stateIn(appScope, SharingStarted.Eagerly, SessionState.Loading)
 
+    /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
+    private var pendingMfaLogin: PendingMfaLogin? = null
+    val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
+
     /** Re-run the bounded DataStore restore attempt after a visible storage error. */
     fun retrySessionRestore() = store.retrySessionRead()
 
     suspend fun login(email: String, password: String): Result<Unit> = call {
-        startSession(api.login(LoginRequest(email.trim(), password)))
+        val response = api.login(LoginRequest(email.trim(), password))
+        if (response.requiresMfa) {
+            pendingMfaLogin = PendingMfaLogin(
+                accessToken = response.token,
+                factorId = response.mfaFactorId!!,
+                challengeId = response.mfaChallengeId!!,
+            )
+        } else {
+            pendingMfaLogin = null
+            startSession(response)
+        }
+    }
+
+    suspend fun completeMfaLogin(code: String): Result<Unit> = call {
+        val pending = pendingMfaLogin
+            ?: throw ApiException("The authenticator sign-in step expired. Sign in again.")
+        if (!code.matches(Regex("^[0-9]{6}$"))) {
+            throw ApiException("Enter the six-digit code from your authenticator app.")
+        }
+        val response = requireMfaApi().verifyLoginTotp(
+            pending.accessToken,
+            pending.factorId,
+            pending.challengeId,
+            code,
+        )
+        pendingMfaLogin = null
+        startSession(response)
+    }
+
+    fun cancelMfaLogin() {
+        pendingMfaLogin = null
     }
 
     suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
@@ -683,6 +724,7 @@ class TacRepository(
 
     private suspend fun endSession() {
         tokenHolder.value = null
+        pendingMfaLogin = null
         store.clear()
     }
 
