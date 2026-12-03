@@ -40,6 +40,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     val scope = rememberCoroutineScope()
     var factors by remember(accountId) { mutableStateOf(emptyList<TotpFactor>()) }
     var loading by remember(accountId) { mutableStateOf(true) }
+    var loadFailed by remember(accountId) { mutableStateOf(false) }
     var busy by remember(accountId) { mutableStateOf(false) }
     var enrollment by remember(accountId) { mutableStateOf<TotpEnrollment?>(null) }
     var code by remember(accountId) { mutableStateOf("") }
@@ -50,8 +51,8 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
         scope.launch {
             loading = true
             repository.totpFactors().fold(
-                onSuccess = { factors = it; error = null },
-                onFailure = { error = it.message ?: "Security settings could not be loaded." },
+                onSuccess = { factors = it; error = null; loadFailed = false },
+                onFailure = { loadFailed = true; error = it.message ?: "Security settings could not be loaded." },
             )
             loading = false
         }
@@ -79,6 +80,10 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     CircularProgressIndicator()
                     Text("Checking authenticator status…")
                 }
+            } else if (loadFailed) {
+                Text("Authenticator status unavailable", color = MaterialTheme.colorScheme.error)
+                Text("The app could not confirm whether two-step verification is enabled. Retry before changing this setting.")
+                TextButton(onClick = { refreshFactors() }, enabled = !busy) { Text("Retry") }
             } else if (verified != null) {
                 Text("Enabled", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Text("A verified authenticator app is linked to this account.")
