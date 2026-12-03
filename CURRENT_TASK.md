@@ -4201,3 +4201,14 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Exact-head TACResQ CI on route-restoration commit `a7f2bb20b180f877a07007e2099fd6f743b0ca69` exposed a stale directory-pagination contract that still prohibited the Security navigation item and expected the old four-route resolver.
 - Updated the contract to require the restored Security route while continuing to prohibit the removed Analytics & reports and Data & continuity workspaces.
 - Fix commit: `b2b6b1fb2f80d1811bfce0c5806fccbd9b88aa19`. The failing source-check result is recorded as **failed** on the prior head; a new exact-head CI run is required to validate the correction. No production or live Auth state was changed.
+
+
+## 2026-12-03 — Final verification for Admin TOTP and Settings consolidation
+
+- Latest code head verified: `f5c20d309558e6d5efa659516979139fc924f5ae` on PR #383. The only change after the corrected contract commit is a clearer assertion message; the TOTP contract passes on the final code head.
+- All GitHub Actions workflows completed successfully: TACResQ CI, TACResQ Security (including Web and Android CodeQL), RPC grant contract, TACResQ Frontend Review, QA, and read-only profile verification.
+- TACResQ CI source checks passed, including Admin workspace alignment/navigation, TOTP/AAL2 enforcement, Admin frontend type-check/production build, real-browser Admin tests, RPC/table grants, and Render startup migration safety.
+- Full local Supabase migration replay and clean PostgreSQL replay passed. Laravel/dashboard integration tests and runtime checks passed. Android debug/release builds, JVM tests, instrumentation compilation, and lint passed.
+- CodeRabbit review was triggered for the 35-file Admin change set and remains marked in progress; it has not returned review findings or review threads. The branch is mergeable and is 0 commits behind main.
+- The existing server-side session revocation guard was rechecked: protected Admin RPCs verify the JWT session ID against the live `auth.sessions` row, and restrictive audit policies verify session presence. No duplicate MFA migration was added.
+- Production acceptance still requires a real administrator account test of TOTP enrollment, disable, global sign-out, and post-disable sign-in, plus verification of the configured recovery email delivery/redirect allowlist. No live Auth factors, sessions, production records, Render settings, or deployments were changed.
