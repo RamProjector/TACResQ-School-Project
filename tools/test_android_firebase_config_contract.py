@@ -41,7 +41,7 @@ checks = {
     "FCM registration still checks initialized Firebase apps":
         "FirebaseApp.getApps(appContext).isNotEmpty()" in coordinator,
     "CI materializes the protected config for both Firebase-enabled variants":
-        "FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" in workflow
+        "FIREBASE_ANDROID_CONFIG_BASE64" in workflow
         and "app/src/debug/google-services.json" in workflow
         and "app/src/release/google-services.json" in workflow
         and "base64 --decode" in workflow,
@@ -56,7 +56,7 @@ checks = {
         "Remove Firebase Android release config" in workflow
         and "rm -f app/src/debug/google-services.json app/src/release/google-services.json" in workflow,
     "Setup docs distinguish Android config from server credentials":
-        "FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" in setup
+        "FIREBASE_ANDROID_CONFIG_BASE64" in setup
         and "GOOGLE_APPLICATION_CREDENTIALS" in setup
         and "not the Firebase service-account JSON used by Render's" in setup,
 }
