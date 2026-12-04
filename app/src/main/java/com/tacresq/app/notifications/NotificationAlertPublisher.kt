@@ -177,6 +177,16 @@ object NotificationAlertPublisher {
                 .setContentText(body.ifBlank { "Open TACResQ to review a new incident update." })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(pendingIntent)
+                // Keep incident-specific titles and descriptions off the lock screen.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, channelId)
+                        .setSmallIcon(com.tacresq.app.R.drawable.ic_tacresq_emergency_launcher)
+                        .setContentTitle("TACResQ emergency alert")
+                        .setContentText("Open TACResQ to view emergency details.")
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .build(),
+                )
                 .setAutoCancel(true)
                 .setPriority(if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .build()
