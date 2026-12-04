@@ -280,6 +280,8 @@ internal fun selectedVerifiedTotpFactor(
     factors: List<TotpFactor>,
     selectedFactorId: String?,
 ): TotpFactor? {
-    val verified = factors.filter { it.status.equals("verified", ignoreCase = true) }
+    val verified = factors.filter {
+        it.type.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
+    }
     return verified.firstOrNull { it.id == selectedFactorId } ?: verified.firstOrNull()
 }
