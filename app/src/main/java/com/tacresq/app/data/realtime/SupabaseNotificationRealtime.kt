@@ -105,10 +105,17 @@ class SupabaseNotificationRealtime(
         )
     }
 
-    private fun scheduleReconnect() {
-        if (stopped || reconnectJob?.isActive == true) return
+    private fun scheduleReconnect(failedSocket: WebSocket? = socket) {
+        if (stopped) return
+        // Detach and cancel the failed transport before scheduling its replacement.
+        // This prevents a rejected join or stale socket from overlapping a new one.
+        if (failedSocket != null) {
+            if (socket === failedSocket) socket = null
+            failedSocket.cancel()
+        }
         heartbeatJob?.cancel()
-        socket = null
+        heartbeatJob = null
+        if (reconnectJob?.isActive == true) return
         retryCount = (retryCount + 1).coerceAtMost(6)
         val delayMs = (1_000L shl (retryCount - 1)).coerceAtMost(30_000L)
         _state.value = RealtimeConnectionState.RECONNECTING
@@ -136,12 +143,13 @@ class SupabaseNotificationRealtime(
         webSocket.send(message("realtime:$topic", "phx_join", payload))
     }
 
-    private fun startHeartbeat(webSocket: WebSocket) {
+    private fun startHeartbeat(webSocket: WebSocket, listener: Listener) {
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch(Dispatchers.IO) {
             try {
-                while (!stopped) {
+                while (!stopped && socket === webSocket) {
                     delay(25_000L)
+                    listener.refreshAccessToken(webSocket)
                     webSocket.send(message("phoenix", "heartbeat", JsonObject()))
                 }
             } catch (_: CancellationException) {
@@ -162,17 +170,30 @@ class SupabaseNotificationRealtime(
         return "user:${userIdProvider() ?: 0L}"
     }
 
-    private inner class Listener(private val token: String) : WebSocketListener() {
+    private inner class Listener(initialToken: String) : WebSocketListener() {
+        @Volatile
+        private var token: String = initialToken
+
+        fun refreshAccessToken(webSocket: WebSocket) {
+            val latestToken = tokenHolder.value?.takeIf { it.isNotBlank() } ?: return
+            if (latestToken == token) return
+            val payload = JsonObject().apply { addProperty("access_token", latestToken) }
+            if (webSocket.send(message("phoenix", "access_token", payload))) {
+                token = latestToken
+            }
+        }
+
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
-            if (stopped) {
-                webSocket.close(1000, "monitor stopped")
+            if (stopped || socket !== webSocket) {
+                webSocket.close(1000, "monitor stopped or replaced")
                 return
             }
             sendJoin(webSocket, token)
-            startHeartbeat(webSocket)
+            startHeartbeat(webSocket, this)
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (stopped || socket !== webSocket) return
             val message = runCatching { JsonParser.parseString(text).asJsonObject }.getOrNull() ?: return
             when (message.get("event")?.asString) {
                 "phx_reply" -> {
@@ -186,8 +207,20 @@ class SupabaseNotificationRealtime(
                         _notificationHints.tryEmit(Unit)
                     } else if (status == "error") {
                         _state.value = RealtimeConnectionState.ERROR
-                        scheduleReconnect()
+                        scheduleReconnect(webSocket)
                     }
+                }
+                "phx_error" -> {
+                    _state.value = RealtimeConnectionState.ERROR
+                    scheduleReconnect(webSocket)
+                }
+                "phx_close" -> {
+                    _state.value = RealtimeConnectionState.RECONNECTING
+                    scheduleReconnect(webSocket)
+                }
+                "system" -> {
+                    val status = message.getAsJsonObject("payload")?.get("status")?.asString
+                    if (status == "error") _state.value = RealtimeConnectionState.ERROR
                 }
                 "broadcast" -> {
                     val payload = message.getAsJsonObject("payload") ?: return
@@ -209,13 +242,13 @@ class SupabaseNotificationRealtime(
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            webSocket.close(code, reason)
-            scheduleReconnect()
+            scheduleReconnect(webSocket)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
+            if (socket !== webSocket) return
             _state.value = RealtimeConnectionState.ERROR
-            scheduleReconnect()
+            scheduleReconnect(webSocket)
         }
     }
 }
