@@ -462,6 +462,14 @@ class TacRepository(
         notificationApi.markNotificationRead(notificationId)
     }
 
+    suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String): Result<Boolean> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(notificationId > 0) { "Notification ID must be positive." }
+        require(token.length in 20..4096) { "FCM token is invalid." }
+        notificationApi.acknowledgeRealtimeNotification(notificationId, token)
+    }
+
     suspend fun registerFcmToken(token: String): Result<Unit> = call {
         val pushApi = api as? TacPushApi
             ?: throw ApiException("Push notifications are not available with the configured backend.")
