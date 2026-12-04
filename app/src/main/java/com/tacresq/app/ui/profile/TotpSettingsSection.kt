@@ -62,7 +62,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     LaunchedEffect(repository, accountId) { refreshFactors() }
 
     val verifiedFactors = factors.filter { it.status.equals("verified", ignoreCase = true) }
-    val verified = verifiedFactors.firstOrNull { it.id == selectedVerifiedFactorId } ?: verifiedFactors.firstOrNull()
+    val verified = selectedVerifiedTotpFactor(factors, selectedVerifiedFactorId)
     val pending = factors.firstOrNull { !it.status.equals("verified", ignoreCase = true) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -252,4 +252,14 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
             info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
         }
     }
+}
+
+
+/** Selects only the requested verified factor; pending factors are never removable through this path. */
+internal fun selectedVerifiedTotpFactor(
+    factors: List<TotpFactor>,
+    selectedFactorId: String?,
+): TotpFactor? {
+    val verified = factors.filter { it.status.equals("verified", ignoreCase = true) }
+    return verified.firstOrNull { it.id == selectedFactorId } ?: verified.firstOrNull()
 }
