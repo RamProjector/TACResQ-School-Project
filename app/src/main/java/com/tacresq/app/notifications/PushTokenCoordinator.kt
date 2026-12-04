@@ -237,10 +237,10 @@ object PushNotificationChannels {
         manager.createNotificationChannel(
             android.app.NotificationChannel(
                 EMERGENCY_CHANNEL,
-                "Emergency assignments",
+                "Emergency alerts",
                 android.app.NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "Audible, high-priority alert for a new emergency assignment"
+                description = "Audible, high-priority alert for a new emergency request or field-unit assignment"
                 setSound(emergencySound, alarmAudioAttributes)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 350, 180, 350)
