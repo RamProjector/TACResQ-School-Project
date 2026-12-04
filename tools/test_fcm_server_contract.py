@@ -186,8 +186,12 @@ for required in (
     "public.notification_realtime_acknowledgements as realtime_ack",
     "realtime_ack.notification_id = n.id",
     "realtime_ack.token_hash = private.tacresq_fcm_token_sha256(t.token)",
+    "recipient_profile.account_status = 'active'",
+    "recipient_profile.role in ('responder', 'driver')",
+    "recipient_profile.role = 'dispatcher'",
+    "n.created_at <= statement_timestamp() - interval '20 seconds'",
 ):
-    assert required in cron_trigger, f"FCM Cron due-work predicate missing Realtime acknowledgement exclusion: {required}"
+    assert required in cron_trigger, f"FCM Cron due-work predicate missing delivery-claim eligibility rule: {required}"
 
 unregister_body = fcm_lifecycle.split("CREATE OR REPLACE FUNCTION public.api_unregister_fcm_token", 1)[1].split("$function$;", 1)[0]
 assert "SECURITY DEFINER" in unregister_body
