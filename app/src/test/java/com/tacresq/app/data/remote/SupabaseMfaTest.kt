@@ -137,7 +137,7 @@ class SupabaseMfaTest {
             ))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"challenge-123"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"access_token":"aal2-session-token","expires_in":3600}"""
+                """{"access_token":"${jwtWithAal("aal2")}","expires_in":3600}"""
             ))
 
             val api = SupabaseTacApi.createForTesting(
@@ -162,7 +162,7 @@ class SupabaseMfaTest {
             assertTrue(enrollRequest.body.readUtf8().contains("\"factor_type\":\"totp\""))
 
             val elevated = api.verifyTotpEnrollment(enrollment.factorId, "123456")
-            assertEquals("aal2-session-token", elevated)
+            assertEquals(jwtWithAal("aal2"), elevated)
             val challengeRequest = server.takeRequest()
             assertEquals("/auth/v1/factors/factor-12345678/challenge", challengeRequest.path)
             assertEquals("POST", challengeRequest.method)
@@ -194,7 +194,7 @@ class SupabaseMfaTest {
             ) as TacMfaApi
 
             val token = api.disableTotp("factor-22222222", "654321")
-            assertEquals("aal2-session-token", token)
+            assertEquals(jwtWithAal("aal2"), token)
             server.takeRequest()
             server.takeRequest()
             val deleteRequest = server.takeRequest()
