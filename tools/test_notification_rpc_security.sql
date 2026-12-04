@@ -149,4 +149,4 @@ $outsider_cannot_read$;
 RESET ROLE;
 ROLLBACK;
 
-SELECT 'PASS: notification lookup grants, caller scoping, protected table access, and non-disclosing not-found behavior.' AS result;
+SELECT 'PASS: notification lookup and unread paging grants, caller scoping, keyset ordering, read filtering, protected table access, and non-disclosing not-found behavior.' AS result;
