@@ -414,7 +414,7 @@ for required in (
 push_channels = read("app/src/main/java/com/tacresq/app/notifications/PushTokenCoordinator.kt")
 push_service = read("app/src/main/java/com/tacresq/app/notifications/TacResqFirebaseMessagingService.kt")
 for required in (
-    'const val EMERGENCY_CHANNEL = "tacresq_emergency_v1"',
+    'const val EMERGENCY_CHANNEL = "tacresq_emergency_v2"',
     'const val ALERTS_CHANNEL = "tacresq_alerts"',
     'eventType == EVENT_INCIDENT_ASSIGNED',
     'eventType == EVENT_INCIDENT_REQUEST_CREATED',
@@ -491,6 +491,15 @@ print("PASS: field-unit assignments and new dispatcher requests use the versione
 alarm_asset = ROOT / "app/src/main/res/raw/tacresq_emergency_alarm.mp3"
 assert alarm_asset.is_file(), "Emergency channel must reference a bundled raw sound asset."
 assert alarm_asset.read_bytes().startswith(b"ID3"), "Emergency sound must start with an ID3 tag."
+
+# Emergency sound must use the alarm stream and hold audio focus while active.
+monitor_source = read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+assert "AudioAttributes.USAGE_ALARM" in push_channels
+assert "AudioAttributes.USAGE_ALARM" in monitor_source
+assert "AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)" in monitor_source
+assert "manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED" in monitor_source
+assert "manager.abandonAudioFocusRequest(request)" in monitor_source
+assert "emergencyAlarmShouldPlay && hasEmergencyAudioFocus" in monitor_source
 
 notification_icon = read("app/src/main/res/drawable/ic_tacresq_emergency_launcher.xml")
 assert 'android:fillColor="#FFFFFFFF"' in notification_icon
