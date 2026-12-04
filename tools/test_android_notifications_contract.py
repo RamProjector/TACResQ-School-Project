@@ -441,9 +441,9 @@ assert "displayed_notification_ids_ordered" in publisher
 assert "org.json.JSONArray(ordered)" in publisher
 assert "trimOldest(displayed)" in publisher
 assert "remove(LEGACY_KEY_DISPLAYED_IDS)" in publisher
-assert "allAlertsPublished && PushNotificationChannels.emergencyAlertsAudible(appContext)" in publisher
+assert "return PushNotificationChannels.emergencyAlertsAudible(appContext)" in publisher
 assert "notifications.forEach { notification ->" in publisher
-assert "if (!publishEmergencyAlarm(appContext, notification, role))" in publisher
+assert "runCatching { publishEmergencyAlarm(appContext, notification, role) }" in publisher
 assert "notifications.all { publishEmergencyAlarm" not in publisher
 assert "notification.addAction(0, \"Acknowledge\", acknowledgePendingIntent)" in publisher
 assert "PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true" in publisher
