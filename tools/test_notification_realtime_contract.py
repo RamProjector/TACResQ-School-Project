@@ -85,9 +85,16 @@ checks = [
     check("foreground service owns app-wide Realtime and reconciles inbox hints", all(token in monitor for token in (
         "container.notificationRealtime.start()",
         "notificationHints.collect",
-        "container.repository.myNotifications(limit = 100)",
+        "reconcileUnreadNotificationPages(",
+        "container.repository.myUnreadNotificationsPage(limit, beforeCreatedAt, beforeId)",
         "container.repository.acknowledgeRealtimeNotification", "delay(30_000)",
     )) and "EmergencyNotificationService.startIntent(context, user.id)" in root),
+    check("foreground service only establishes first-install baseline after a complete unread sweep", all(token in monitor for token in (
+        "val completed = reconcileUnreadNotificationPages(",
+        "if (completed && !baselineEstablished)",
+        "preferences.edit().putBoolean(baselineKey, true).apply()",
+        "NotificationAlertPublisher.rememberAsExisting",
+    ))),
     check("foreground service retries initial Realtime unavailability", all(token in monitor for token in (
         "container.notificationRealtime.state.value",
         "RealtimeConnectionState.UNAVAILABLE",
