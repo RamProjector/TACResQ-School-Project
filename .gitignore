@@ -1,4 +1,6 @@
 # Android Studio / Gradle
+# Firebase Android app configuration is injected locally/at CI build time.
+**/google-services.json
 .gradle/
 .idea/
 /build/
