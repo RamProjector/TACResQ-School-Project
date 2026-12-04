@@ -227,6 +227,7 @@ assert "Confirm sign out this account everywhere" in security_status
 assert "account suspension/reactivation is not currently available from the admin ui" in passkeys.lower(), "Passkey guidance must not imply unavailable account-suspension controls are live."
 assert "currently enabled protected Admin operations" in passkeys
 assert "not a replacement for Google Authenticator TOTP" in passkeys
+assert "complete a real browser or hardware-key test before relying on it" in passkeys
 assert "Mark registration revoked" in device_security
 assert "invalidate already-issued access tokens" in device_security
 assert "not an immediate device lockout" in device_security
@@ -235,6 +236,11 @@ assert "admin-device-security__scope-note" in device_security
 assert "Android device registration is paused" in device_security
 assert "browser registry enrollment is not implemented" in device_security
 assert "not a complete device inventory" in device_security
+assert "CSV exports are capped at 2,000 records" in device_security
+assert "Auth-session identifiers" in device_security
+assert "store them only in approved restricted locations" in device_security
+assert "Export events (max 2,000)" in device_security
+assert "Export history (max 2,000)" in device_security
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
