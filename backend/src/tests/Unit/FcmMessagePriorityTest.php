@@ -19,6 +19,21 @@ final class FcmMessagePriorityTest extends TestCase
         ]));
     }
 
+    public function test_new_request_alerts_are_high_priority_only_for_dispatchers(): void
+    {
+        self::assertSame('HIGH', FcmMessagePriority::androidPriority([
+            'event_type' => 'incident_request_created',
+            'recipient_role' => 'dispatcher',
+        ]));
+
+        foreach (['requester', 'responder', 'driver', 'admin'] as $role) {
+            self::assertNull(FcmMessagePriority::androidPriority([
+                'event_type' => 'incident_request_created',
+                'recipient_role' => $role,
+            ]));
+        }
+    }
+
     public function test_dispatcher_admin_and_requester_assignments_use_normal_priority(): void
     {
         foreach (['dispatcher', 'admin', 'requester'] as $role) {
@@ -33,6 +48,10 @@ final class FcmMessagePriorityTest extends TestCase
     {
         self::assertNull(FcmMessagePriority::androidPriority([
             'event_type' => 'incident_status_changed',
+            'recipient_role' => 'responder',
+        ]));
+        self::assertNull(FcmMessagePriority::androidPriority([
+            'event_type' => 'incident_request_created',
             'recipient_role' => 'responder',
         ]));
         self::assertNull(FcmMessagePriority::androidPriority([
