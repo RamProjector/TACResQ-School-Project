@@ -13,7 +13,7 @@ import java.util.UUID
 
 class FakeTacApiNotificationTest {
     @Test
-    fun emergencyAlertAcknowledgementIsIndependentFromReadAndAssignmentState() = runBlocking {
+    fun assignmentAndStatusNotificationsAreRecipientScopedAndReadIsIdempotent() = runBlocking {
         var currentToken: String? = null
         val api = FakeTacApi(tokenProvider = { currentToken })
 
