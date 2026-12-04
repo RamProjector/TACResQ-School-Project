@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -95,16 +96,23 @@ class EmergencyNotificationService : Service() {
                         refreshAndPublish(container, user.id, user.role)
                     }
                 }
+                val reconciliationJob = launch {
+                    while (true) {
+                        delay(30_000)
+                        refreshAndPublish(container, user.id, user.role)
+                    }
+                }
                 try {
                     container.notificationRealtime.start()
                     hintsJob.join()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    // The Realtime client owns bounded reconnect. A later join hint
-                    // triggers another authoritative inbox reconciliation.
+                    // The Realtime client owns bounded reconnect. Periodic inbox
+                    // reconciliation recovers events even if a hint was missed.
                 } finally {
                     hintsJob.cancel()
+                    reconciliationJob.cancel()
                 }
             }
         }
