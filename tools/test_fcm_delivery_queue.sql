@@ -189,14 +189,14 @@ RESET ROLE;
 
 DO $fcm_realtime_ack_hash$
 DECLARE
-  notification_id bigint := current_setting('tacresq.test_fcm_realtime_acked_id')::bigint;
-  token text := current_setting('tacresq.test_fcm_token');
-  token_hash text;
+  v_notification_id bigint := current_setting('tacresq.test_fcm_realtime_acked_id')::bigint;
+  v_token text := current_setting('tacresq.test_fcm_token');
+  v_token_hash text;
 BEGIN
-  SELECT realtime_ack.token_hash INTO token_hash
+  SELECT realtime_ack.token_hash INTO v_token_hash
     FROM public.notification_realtime_acknowledgements AS realtime_ack
-   WHERE realtime_ack.notification_id = notification_id;
-  IF token_hash IS NULL OR length(token_hash) <> 64 OR token_hash = token THEN
+   WHERE realtime_ack.notification_id = v_notification_id;
+  IF v_token_hash IS NULL OR length(v_token_hash) <> 64 OR v_token_hash = v_token THEN
     RAISE EXCEPTION 'Realtime acknowledgement must store only a one-way FCM token hash';
   END IF;
 END;
