@@ -183,11 +183,26 @@ BEGIN
       AND p.prosrc LIKE '%p.duty_status <> ''off_duty''%'
       AND p.prosrc LIKE '%n.recipient_user_id = v_profile_id%'
       AND p.prosrc LIKE '%t.profile_id = v_profile_id%'
+      AND p.prosrc LIKE '%private.tacresq_fcm_token_sha256(p_token)%'
+  ) THEN
+    RAISE EXCEPTION 'Realtime acknowledgement must enforce active on-duty field role, notification ownership, and registered token ownership';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('private.tacresq_fcm_token_sha256(text)')
+      AND NOT p.prosecdef
+      AND p.provolatile = 's'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
       AND p.prosrc LIKE '%to_regprocedure(''extensions.digest(bytea,text)'')%'
       AND p.prosrc LIKE '%to_regprocedure(''public.digest(bytea,text)'')%'
       AND p.prosrc LIKE '%public.digest($1, $2)%'
+      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
   ) THEN
-    RAISE EXCEPTION 'Realtime acknowledgement must enforce active on-duty field role, notification ownership, and registered token ownership';
+    RAISE EXCEPTION 'Private FCM token hash helper must be invoker-only, schema-pinned, portable, and non-callable by clients or service role';
   END IF;
 
   -- The Admin session inventory is a new callable definer. Its own body
