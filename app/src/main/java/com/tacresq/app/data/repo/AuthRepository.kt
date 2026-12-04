@@ -1,5 +1,7 @@
 package com.tacresq.app.data.repo
 
+import com.tacresq.app.data.remote.TotpFactor
+
 /**
  * Authentication operations consumed by the sign-in and recovery ViewModel.
  * Keeping this boundary small allows the MFA UI lifecycle to be tested without
