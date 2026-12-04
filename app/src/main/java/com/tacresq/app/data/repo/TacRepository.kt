@@ -48,7 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 /** Holds the current bearer token so the HTTP layer can read it without depending on the repository. */
 class TokenHolder {
@@ -97,6 +98,8 @@ class TacRepository(
     private val tokenHolder: TokenHolder,
     private val appScope: CoroutineScope,
 ) : NotificationRepository {
+    private val sessionRevision = AtomicLong(0)
+
     /** Loading until the saved session is read, with a recoverable state on persistent I/O failure. */
     val sessionState: StateFlow<SessionState> = combine(
         store.session,
@@ -110,12 +113,17 @@ class TacRepository(
             else -> SessionState.LoggedIn(session)
         }
     }
-        .map { state ->
-            val loggedIn = state as? SessionState.LoggedIn ?: return@map state
-            val mfaApi = api as? TacMfaApi ?: return@map state
+        .mapLatest { state ->
+            val loggedIn = state as? SessionState.LoggedIn ?: return@mapLatest state
+            val mfaApi = api as? TacMfaApi ?: return@mapLatest state
+            val checkedRevision = sessionRevision.get()
             try {
-                if (mfaApi.requiresMfaForSession(loggedIn.session.token)) {
-                    // A persisted AAL1 session must not bypass a newly enrolled authenticator.
+                val requiresMfa = mfaApi.requiresMfaForSession(loggedIn.session.token)
+                // Sign-out or a newer session may happen while the network check suspends.
+                // Never publish the captured session after that transition.
+                if (sessionRevision.get() != checkedRevision) {
+                    SessionState.Loading
+                } else if (requiresMfa) {
                     store.clear()
                     SessionState.LoggedOut
                 } else {
@@ -124,14 +132,16 @@ class TacRepository(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: HttpException) {
-                if (failure.code() == 401) {
+                if (sessionRevision.get() != checkedRevision) {
+                    SessionState.Loading
+                } else if (failure.code() == 401) {
                     store.clear()
                     SessionState.LoggedOut
                 } else {
                     SessionState.RestoreFailed
                 }
             } catch (_: Exception) {
-                SessionState.RestoreFailed
+                if (sessionRevision.get() != checkedRevision) SessionState.Loading else SessionState.RestoreFailed
             }
         }
         .onEach { state ->
@@ -759,6 +769,7 @@ class TacRepository(
     // ---- internals ----
 
     private suspend fun startSession(response: AuthResponse) {
+        sessionRevision.incrementAndGet()
         // Persist first: if Keystore encryption/storage fails, don't leave a valid bearer
         // token in memory while the UI correctly treats the user as signed out.
         store.save(Session(response.token, response.user))
@@ -766,6 +777,7 @@ class TacRepository(
     }
 
     private suspend fun endSession() {
+        sessionRevision.incrementAndGet()
         tokenHolder.value = null
         pendingMfaLogin = null
         store.clear()
