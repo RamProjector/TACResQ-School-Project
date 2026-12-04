@@ -30,6 +30,30 @@ interface TacPasswordRecoveryApi {
     suspend fun updatePassword(accessToken: String, password: String)
 }
 
+/** Supabase Authenticator-app MFA. The fake/demo backend intentionally does not implement this. */
+interface TacMfaApi {
+    suspend fun requiresMfaForSession(accessToken: String): Boolean
+    suspend fun totpFactors(): List<TotpFactor>
+    suspend fun enrollTotp(): TotpEnrollment
+    suspend fun verifyTotpEnrollment(factorId: String, code: String): String
+    suspend fun verifyLoginTotp(accessToken: String, factorId: String, challengeId: String, code: String): AuthResponse
+    suspend fun disableTotp(factorId: String, code: String): String
+    suspend fun cancelPendingTotp(factorId: String)
+}
+
+data class TotpFactor(
+    val id: String,
+    val status: String,
+    @SerializedName("factor_type") val factorType: String,
+    @SerializedName("friendly_name") val friendlyName: String? = null,
+)
+
+data class TotpEnrollment(
+    val factorId: String,
+    val secret: String,
+    val uri: String,
+)
+
 interface TacNotificationApi {
     suspend fun myNotifications(limit: Int): List<UserNotification>
     /** Returns null when the notification is absent or is not owned by the current caller. */
@@ -233,7 +257,14 @@ data class RegisterRequest(
     val password: String,
 )
 
-data class AuthResponse(val token: String, val user: User)
+data class AuthResponse(
+    val token: String,
+    val user: User,
+    @SerializedName("mfa_factor_id") val mfaFactorId: String? = null,
+    @SerializedName("mfa_challenge_id") val mfaChallengeId: String? = null,
+) {
+    val requiresMfa: Boolean get() = !mfaFactorId.isNullOrBlank() && !mfaChallengeId.isNullOrBlank()
+}
 data class PasswordRecoverySession(
     val accessToken: String,
     val expiresInSeconds: Long,

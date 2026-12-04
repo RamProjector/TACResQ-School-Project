@@ -1,0 +1,247 @@
+package com.tacresq.app.ui.profile
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.tacresq.app.data.remote.TotpEnrollment
+import com.tacresq.app.data.remote.TotpFactor
+import com.tacresq.app.data.repo.TacRepository
+import kotlinx.coroutines.launch
+
+/**
+ * TOTP setup is unavailable in the in-memory demo backend.
+ * The setup secret is held only in composition memory and is never persisted or logged.
+ */
+@Composable
+internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
+    if (!repository.supportsTotp) return
+
+    val scope = rememberCoroutineScope()
+    var factors by remember(accountId) { mutableStateOf(emptyList<TotpFactor>()) }
+    var loading by remember(accountId) { mutableStateOf(true) }
+    var loadFailed by remember(accountId) { mutableStateOf(false) }
+    var busy by remember(accountId) { mutableStateOf(false) }
+    var enrollment by remember(accountId) { mutableStateOf<TotpEnrollment?>(null) }
+    var code by remember(accountId) { mutableStateOf("") }
+    var error by remember(accountId) { mutableStateOf<String?>(null) }
+    var info by remember(accountId) { mutableStateOf<String?>(null) }
+    var selectedVerifiedFactorId by remember(accountId) { mutableStateOf<String?>(null) }
+
+    fun refreshFactors() {
+        scope.launch {
+            loading = true
+            repository.totpFactors().fold(
+                onSuccess = { factors = it; error = null; loadFailed = false },
+                onFailure = { loadFailed = true; error = it.message ?: "Security settings could not be loaded." },
+            )
+            loading = false
+        }
+    }
+
+    LaunchedEffect(repository, accountId) { refreshFactors() }
+
+    val verifiedFactors = factors.filter { it.status.equals("verified", ignoreCase = true) }
+    val verified = verifiedFactors.firstOrNull { it.id == selectedVerifiedFactorId } ?: verifiedFactors.firstOrNull()
+    val pending = factors.firstOrNull { !it.status.equals("verified", ignoreCase = true) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Two-step verification", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Use an authenticator app to add a rotating six-digit code to your account sign-in security.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (loading) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator()
+                    Text("Checking authenticator status…")
+                }
+            } else if (loadFailed) {
+                Text("Authenticator status unavailable", color = MaterialTheme.colorScheme.error)
+                Text("The app could not confirm whether two-step verification is enabled. Retry before changing this setting.")
+                TextButton(onClick = { refreshFactors() }, enabled = !busy) { Text("Retry") }
+            } else if (verified != null) {
+                Text("Enabled", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Text("A verified authenticator app is linked to this account.")
+                if (verifiedFactors.size > 1) {
+                    Text("Choose which authenticator to remove:")
+                    verifiedFactors.forEachIndexed { index, factor ->
+                        TextButton(onClick = { selectedVerifiedFactorId = factor.id }, enabled = !busy) {
+                            Text(if (factor.id == verified.id) "Selected authenticator" else "Authenticator")
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6); error = null; info = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Current six-digit code") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                )
+                Button(
+                    onClick = {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            repository.disableTotp(verified.id, code).fold(
+                                onSuccess = {
+                                    code = ""
+                                    info = "The selected authenticator was removed."
+                                    refreshFactors()
+                                },
+                                onFailure = { error = it.message ?: "The authenticator could not be disabled." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && code.length == 6,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (busy) "Verifying…" else "Disable two-step verification")
+                }
+            } else if (enrollment != null) {
+                Text("Add TACResQ to your authenticator app", style = MaterialTheme.typography.titleSmall)
+                Text("In your authenticator app, choose to add an account manually and enter this setup key:")
+                Text(
+                    enrollment!!.secret,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = FontFamily.Monospace,
+                )
+                Text(
+                    "Keep this key private. It is shown only during setup. Enter the current six-digit code below to finish enabling verification.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6); error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Authenticator code") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                )
+                Button(
+                    onClick = {
+                        val factorId = enrollment!!.factorId
+                        busy = true
+                        error = null
+                        scope.launch {
+                            repository.verifyTotpEnrollment(factorId, code).fold(
+                                onSuccess = {
+                                    enrollment = null
+                                    code = ""
+                                    info = "Two-step verification is now enabled."
+                                    refreshFactors()
+                                },
+                                onFailure = { error = it.message ?: "The code could not be verified." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && code.length == 6,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (busy) "Verifying…" else "Verify and enable") }
+                TextButton(
+                    onClick = {
+                        val factorId = enrollment!!.factorId
+                        busy = true
+                        scope.launch {
+                            repository.cancelPendingTotp(factorId).fold(
+                                onSuccess = {
+                                    enrollment = null
+                                    code = ""
+                                    info = "Setup cancelled."
+                                    refreshFactors()
+                                },
+                                onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                ) { Text("Cancel setup") }
+            } else if (pending != null) {
+                Text("Setup incomplete", color = MaterialTheme.colorScheme.tertiary)
+                Text("A previous setup was not verified. Cancel it before starting again.")
+                TextButton(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            repository.cancelPendingTotp(pending.id).fold(
+                                onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
+                                onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                ) { Text("Cancel incomplete setup") }
+            } else {
+                Text("Disabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Button(
+                    onClick = {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            repository.enrollTotp().fold(
+                                onSuccess = { enrollment = it; code = ""; info = null },
+                                onFailure = { error = it.message ?: "Authenticator setup could not be started." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (busy) "Starting…" else "Enable two-step verification") }
+            }
+
+            if (verifiedFactors.isNotEmpty() && pending != null) {
+                Text("An incomplete authenticator setup is also present.")
+                TextButton(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            repository.cancelPendingTotp(pending.id).fold(
+                                onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
+                                onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                ) { Text("Cancel incomplete setup") }
+            }
+
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
