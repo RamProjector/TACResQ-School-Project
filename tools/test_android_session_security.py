@@ -38,7 +38,7 @@ checks = {
         and "val factorToCancel = pendingTotpFactorToCancel(factors, pending.id)" in totp_ui
         and "repository.cancelPendingTotp(factorToCancel.id)" in totp_ui
         and "it.id == pendingFactorId" in totp_ui
-        and 'it.type.equals("totp", ignoreCase = true)' in totp_ui
+        and 'it.factorType.equals("totp", ignoreCase = true)' in totp_ui
         and 'it.status.equals("unverified", ignoreCase = true)' in totp_ui
     ),
     "TOTP factor selector preserves the chosen verified factor": "selectedBackupFactorIsReturnedWithoutChangingPrimaryFactor" in totp_selection_test and "selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)" in totp_selection_test,
