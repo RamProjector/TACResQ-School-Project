@@ -308,6 +308,11 @@ for required in (
     assert required in fcm_worker, f"Authenticated FCM reconciliation contract missing: {required}"
 for forbidden in ("access_token", "fcm_token", "notification.title", "notification.body"):
     assert forbidden not in push_service, f"FCM WorkManager input must not persist credentials or content: {forbidden}"
+fcm_lookup_index = fcm_worker.index("repository.myNotification(notificationId)")
+fcm_identity_recheck_index = fcm_worker.index("val verifiedSessionState")
+assert fcm_lookup_index < fcm_identity_recheck_index, (
+    "The intended account must be re-verified after the inbox RPC before displaying content."
+)
 
 identity = read("app/src/main/java/com/tacresq/app/notifications/PushNotificationIdentity.kt")
 for required in (
