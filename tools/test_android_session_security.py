@@ -36,7 +36,7 @@ checks = {
         and "sessionPublicationGate.publishIfCurrent(checkedRevision)" in session_gate
         and "sessionPublicationGate.transitionIfCurrent(checkedRevision)" in session_gate
         and "sessionPublicationGate.transition {" in start_session
-        and "sessionPublicationGate.transition {" in logout_flow
+        and "sessionPublicationGate.transition {" in repository.split("private suspend fun endSession()", 1)[1].split("private suspend fun endSessionIfCurrent", 1)[0]
         and "endSessionIfCurrent(checkedRevision, tokenAtStart)" in repository
         and ".onEach { state ->" not in session_gate
     ),
