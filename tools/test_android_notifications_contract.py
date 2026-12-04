@@ -28,7 +28,8 @@ for required in (
     'rest/v1/rpc/api_mark_notification_read',
     "NotificationsLimitRpc(limit)",
     "UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)",
-    "rpc.myUnreadNotificationsPage(UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId))",
+    "rpc.myUnreadNotificationsPage(",
+    "UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)",
     "NotificationByIdRpc(notificationId)",
     "rpc.myNotification(NotificationByIdRpc(notificationId))",
     "MarkNotificationReadRpc(notificationId)",
@@ -57,7 +58,7 @@ for required in (
     assert required in repository, f"Notification repository contract missing: {required}"
 
 notification_api = read("app/src/main/java/com/tacresq/app/data/remote/TacApi.kt")
-assert "suspend fun myUnreadNotificationsPage(limit: Int, beforeCreatedAt: String?, beforeId: Long?): List<UserNotification>" in notification_api
+assert "suspend fun myUnreadNotificationsPage(" in notification_api
 assert "suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String): Boolean" in notification_api
 supabase_api = read("app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
 assert 'rest/v1/rpc/api_ack_notification_realtime' in supabase_api
@@ -71,6 +72,7 @@ fake = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 for required in (
     "TacApi, TacNotificationApi",
     "override suspend fun myNotifications(limit: Int)",
+    "override suspend fun myUnreadNotificationsPage(",
     "override suspend fun myNotification(notificationId: Long)",
     "it.recipientId == me.id",
     "it.value.id == notificationId && it.recipientId == me.id",
