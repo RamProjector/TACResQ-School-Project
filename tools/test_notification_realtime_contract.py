@@ -58,8 +58,13 @@ checks = [
         "joinRef = activeJoinRef",
         'message.get("ref")?.asString != activeJoinRef',
         'message.get("join_ref")?.asString != activeJoinRef',
+        'message.getAsJsonObject("payload")?.get("status")?.asString',
         "delay(20_000L)",
     )) and 'message("phoenix", "heartbeat", JsonObject())' in transport),
+    check("Realtime channel errors and closes enter bounded reconnect handling", all(token in transport for token in (
+        '"phx_error" ->', '"phx_close" ->', '"system" ->',
+        'scheduleReconnect(webSocket)', 'retryCount = (retryCount + 1).coerceAtMost(6)',
+    ))),
     check("database broadcast payload is minimized", all(token in migration for token in (
         "realtime.send", "notification_id", "event_type", "true",
     )) and "'title', NEW" not in migration and "'body', NEW" not in migration),
