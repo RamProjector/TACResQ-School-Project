@@ -364,7 +364,7 @@ for required in (
 ):
     assert required in activity, f"Activity notification lifecycle handoff missing: {required}"
 incoming_tap_index = activity.index("notificationTap = PushNotificationTap.from(intent)")
-restored_tap_index = activity.index("savedInstanceState?.getString(STATE_NOTIFICATION_ID)")
+restored_tap_index = activity.index("state.getString(STATE_NOTIFICATION_ID)")
 assert incoming_tap_index < restored_tap_index, (
     "A fresh notification intent must take precedence over an older restored tap."
 )
