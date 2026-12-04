@@ -29,9 +29,7 @@ import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
-import AdminSecurityStatus from "@/components/AdminSecurityStatus";
 import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
-import AdminPasskeys from "@/components/AdminPasskeys";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
 import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
 import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
@@ -110,7 +108,7 @@ const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashb
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "users", label: "Users & roles", icon: Users },
   { id: "audit", label: "System logs", icon: History },
-  { id: "security", label: "Security", icon: ShieldCheck },
+  { id: "security", label: "Device security", icon: ShieldCheck },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
@@ -1417,12 +1415,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <section className="admin-security-intro" aria-labelledby="admin-security-page-title">
                 <div>
                   <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Account protection</h2>
+                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Device security</h2>
                 </div>
-                <p>Manage your authenticator and passkeys, and inspect device-security records.</p>
+                <p>Inspect registered device bindings and their security events. Account passwords and authenticators are managed in Settings.</p>
               </section>
-              <AdminSecurityStatus />
-              <AdminPasskeys />
               <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
             </>
           )}
