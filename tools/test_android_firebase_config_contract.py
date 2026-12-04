@@ -16,11 +16,15 @@ checks = {
     "Firebase JSON config cannot be committed accidentally":
         "**/google-services.json" in (ROOT / ".gitignore").read_text(encoding="utf-8"),
     "Google Services plugin is applied when the release-only config exists":
-        'file("src/release/google-services.json")' in app_gradle
+        'file("src/debug/google-services.json")' in app_gradle
+        and 'file("src/release/google-services.json")' in app_gradle
         and 'apply(plugin = "com.google.gms.google-services")' in app_gradle,
-    "Firebase-free debug variants remain supported":
-        'buildConfigField("boolean", "FIREBASE_REQUIRED", "false")' in app_gradle
-        and "PushTokenCoordinator" in setup and "Firebase-free demo and Supabase debug builds safely no-op" in setup,
+    "Demo debug remains Firebase-free while Supabase debug requires Firebase":
+        'buildConfigField("boolean", "FIREBASE_REQUIRED", useSupabaseInDebug.toString())' in app_gradle
+        and 'it.name == "processDebugGoogleServices"' in app_gradle
+        and 'it.name == "preDebugBuild"' in app_gradle
+        and "Demo debug builds remain Firebase-free" in app_gradle
+        and "Supabase QA debug" in setup,
     "Production release requires Firebase config before packaging":
         'it.name == "preReleaseBuild"' in app_gradle
         and "Production release requires app/src/release/google-services.json" in app_gradle
@@ -34,17 +38,20 @@ checks = {
         and "FirebaseApp.getInstance()" in application,
     "FCM registration still checks initialized Firebase apps":
         "FirebaseApp.getApps(appContext).isNotEmpty()" in coordinator,
-    "CI materializes the protected release config without printing it":
+    "CI materializes the protected config for both Firebase-enabled variants":
         "FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" in workflow
+        and "app/src/debug/google-services.json" in workflow
         and "app/src/release/google-services.json" in workflow
         and "base64 --decode" in workflow,
-    "CI validates the production application ID in the Firebase config":
-        '"com.tacresq.app"' in workflow and "project_info" in workflow,
+    "CI validates Supabase QA and production application IDs in the Firebase config":
+        '"com.tacresq.app"' in workflow
+        and '"com.tacresq.app.supabase"' in workflow
+        and "project_info" in workflow,
     "CI verifies generated Firebase resources before release assembly":
         "./gradlew --no-daemon verifyReleaseFirebaseConfiguration" in workflow,
-    "CI removes the temporary Firebase config":
+    "CI removes both temporary Firebase source-set configs":
         "Remove Firebase Android release config" in workflow
-        and "rm -f app/src/release/google-services.json" in workflow,
+        and "rm -f app/src/debug/google-services.json app/src/release/google-services.json" in workflow,
     "Setup docs distinguish Android config from server credentials":
         "FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" in setup
         and "GOOGLE_APPLICATION_CREDENTIALS" in setup
