@@ -108,7 +108,12 @@ object NotificationAlertPublisher {
                 0,
             )
         }
-        val allAlertsPublished = notifications.all { publishEmergencyAlarm(appContext, it, role) }
+        var allAlertsPublished = true
+        notifications.forEach { notification ->
+            if (!publishEmergencyAlarm(appContext, notification, role)) {
+                allAlertsPublished = false
+            }
+        }
         preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, activeIds).apply()
         return allAlertsPublished && PushNotificationChannels.emergencyAlertsAudible(appContext)
     }
