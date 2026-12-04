@@ -7,10 +7,11 @@ package com.tacresq.app.data.repo
  */
 interface AuthRepository {
     val hasPendingMfaLogin: Boolean
+    val pendingMfaFactors: List<TotpFactor>
     suspend fun login(email: String, password: String): Result<Unit>
     suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit>
     suspend fun resendSignupConfirmation(email: String): Result<Unit>
-    suspend fun completeMfaLogin(code: String): Result<Unit>
+    suspend fun completeMfaLogin(code: String, factorId: String): Result<Unit>
     fun cancelMfaLogin()
     suspend fun requestPasswordRecovery(email: String): Result<Unit>
     suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit>
