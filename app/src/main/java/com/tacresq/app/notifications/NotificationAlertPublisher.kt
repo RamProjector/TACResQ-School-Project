@@ -194,7 +194,7 @@ object NotificationAlertPublisher {
         incidentId: String?,
         ongoing: Boolean = false,
     ): Boolean {
-        if (notificationId.isBlank() || !PushNotificationChannels.emergencyAlertsEnabled(context)) return false
+        if (notificationId.isBlank() || !PushTokenCoordinator.notificationsAllowed(context)) return false
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         synchronized(this) {
             val displayed = readDisplayedIds(preferences)
@@ -208,6 +208,7 @@ object NotificationAlertPublisher {
                 val channel = context.getSystemService(android.app.NotificationManager::class.java)
                     .getNotificationChannel(channelId)
                 if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
+                if (ongoing && channelId != PushNotificationChannels.EMERGENCY_CHANNEL) return false
             }
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -249,26 +250,19 @@ object NotificationAlertPublisher {
                 .setCategory(if (ongoing) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_EVENT)
                 .setPriority(if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             if (ongoing) {
-                notification.addAction(
-                    0,
-                    "Acknowledge",
-                    PendingIntent.getActivity(
-                        context,
-                        "ack:$notificationId".hashCode(),
-                        Intent(context, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            data = Uri.parse("tacresq://notifications/$notificationId/acknowledge")
-                            putExtra(TacResqFirebaseMessagingService.EXTRA_NOTIFICATION_ID, notificationId)
-                            putExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true)
-                        }.let { intent ->
-                            PendingIntent.getActivity(
-                                context,
-                                "ack:$notificationId".hashCode(),
-                                intent,
-                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                            )
-                        },
+                val acknowledgeIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    data = Uri.parse("tacresq://notifications/$notificationId/acknowledge")
+                    putExtra(TacResQFirebaseMessagingService.EXTRA_NOTIFICATION_ID, notificationId)
+                    putExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true)
+                }
+                val acknowledgePendingIntent = PendingIntent.getActivity(
+                    context,
+                    "ack:$notificationId".hashCode(),
+                    acknowledgeIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
+                notification.addAction(0, "Acknowledge", acknowledgePendingIntent)
             }
             val builtNotification = notification.build()
 
