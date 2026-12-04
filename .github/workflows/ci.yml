@@ -869,6 +869,10 @@ jobs:
           ./gradlew --no-daemon assembleDebug -PuseSupabase=true
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/android/tacresq-supabase-debug.apk
 
+      - name: Verify generated Supabase debug Firebase resources
+        if: hashFiles('gradlew') != ''
+        run: ./gradlew --no-daemon verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true
+
       - name: Verify generated production Firebase resources
         if: hashFiles('gradlew') != ''
         run: ./gradlew --no-daemon verifyReleaseFirebaseConfiguration
