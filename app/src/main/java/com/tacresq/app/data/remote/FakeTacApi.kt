@@ -505,6 +505,7 @@ class FakeTacApi(
             )
             incidents += incident
             requesterOf[incident.id] = me.id
+            emitNewRequestNotifications(incident.id)
             incident
         }
         dispatchLater(5_000)
@@ -817,6 +818,22 @@ class FakeTacApi(
         return incident
     }
 
+    private fun emitNewRequestNotifications(incidentId: Long) {
+        val incident = incidents.firstOrNull { it.id == incidentId } ?: return
+        accounts.asSequence()
+            .map { it.user }
+            .filter { it.role == Role.DISPATCHER }
+            .forEach { dispatcher ->
+                addNotification(
+                    dispatcher.id,
+                    incidentId,
+                    "incident_request_created",
+                    "New emergency request",
+                    "A new emergency request is waiting in the dispatch queue. Review and assign a response unit.",
+                )
+            }
+    }
+
     private fun emitAssignmentNotifications(incidentId: Long, assignedUserIds: List<Long>) {
         val requesterId = requesterOf[incidentId] ?: return
         assignedUserIds.distinct().forEach { recipientId ->
@@ -854,11 +871,10 @@ class FakeTacApi(
         title: String,
         body: String,
     ) {
-        if (eventType == "incident_assigned" && notifications.any {
+        if (eventType in setOf("incident_assigned", "incident_request_created") && notifications.any {
                 it.recipientId == recipientId &&
                     it.value.incidentId == incidentId &&
-                    it.value.eventType == eventType &&
-                    it.value.readAt == null
+                    it.value.eventType == eventType
             }
         ) return
         notifications += StoredNotification(
