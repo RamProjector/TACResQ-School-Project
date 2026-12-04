@@ -72,8 +72,7 @@ class ApiException(
 
 private data class PendingMfaLogin(
     val accessToken: String,
-    val factorId: String,
-    val challengeId: String,
+    val factors: List<TotpFactor>,
 )
 
 /**
@@ -152,6 +151,7 @@ class TacRepository(
     /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
     private var pendingMfaLogin: PendingMfaLogin? = null
     override val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
+    override val pendingMfaFactors: List<TotpFactor> get() = pendingMfaLogin?.factors.orEmpty()
 
     /** Re-run the bounded DataStore restore attempt after a visible storage error. */
     fun retrySessionRestore() = store.retrySessionRead()
@@ -161,8 +161,7 @@ class TacRepository(
         if (response.requiresMfa) {
             pendingMfaLogin = PendingMfaLogin(
                 accessToken = response.token,
-                factorId = response.mfaFactorId!!,
-                challengeId = response.mfaChallengeId!!,
+                factors = response.mfaFactors,
             )
         } else {
             pendingMfaLogin = null
@@ -170,16 +169,18 @@ class TacRepository(
         }
     }
 
-    override suspend fun completeMfaLogin(code: String): Result<Unit> = call {
+    override suspend fun completeMfaLogin(code: String, factorId: String): Result<Unit> = call {
         val pending = pendingMfaLogin
             ?: throw ApiException("The authenticator sign-in step expired. Sign in again.")
         if (!code.matches(Regex("^[0-9]{6}$"))) {
             throw ApiException("Enter the six-digit code from your authenticator app.")
         }
+        if (pending.factors.none { it.id == factorId }) {
+            throw ApiException("Choose an authenticator linked to this account.")
+        }
         val response = requireMfaApi().verifyLoginTotp(
             pending.accessToken,
-            pending.factorId,
-            pending.challengeId,
+            factorId,
             code,
         )
         pendingMfaLogin = null
