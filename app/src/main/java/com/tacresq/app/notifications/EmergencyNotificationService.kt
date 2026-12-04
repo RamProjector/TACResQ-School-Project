@@ -104,7 +104,8 @@ class EmergencyNotificationService : Service() {
                             it !is SessionState.Loading
                         }
                         val currentUser = (currentSessionState as? SessionState.LoggedIn)?.session?.user
-                        val stillEligible = currentUser?.id == user.id &&
+                        val stillEligible = currentUser != null &&
+                            currentUser.id == user.id &&
                             currentUser.role == user.role &&
                             currentUser.dutyStatus != null &&
                             currentUser.dutyStatus != DutyStatus.OFF_DUTY
