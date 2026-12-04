@@ -224,7 +224,7 @@ assert "already-issued access tokens may remain valid until they expire." in sec
 assert "Sign out this admin account everywhere" in security_status
 assert "does not sign out other users’ accounts" in security_status
 assert "Confirm sign out this account everywhere" in security_status
-assert "account suspension/reactivation is not currently available from the Admin UI" in passkeys.lower(), "Passkey guidance must not imply unavailable account-suspension controls are live."
+assert "account suspension/reactivation is not currently available from the admin ui" in passkeys.lower(), "Passkey guidance must not imply unavailable account-suspension controls are live."
 assert "currently enabled protected Admin operations" in passkeys
 assert "not a replacement for Google Authenticator TOTP" in passkeys
 assert "Mark registration revoked" in device_security
