@@ -64,17 +64,22 @@ object NotificationAlertPublisher {
         role: Role,
         incidentId: String?,
     ): Boolean {
+        val newRequest = PushNotificationChannels.isNewRequestForDispatcher(eventType, role)
         val emergency = PushNotificationChannels.isEmergencyEvent(eventType, role)
         return publish(
             context = context,
             notificationId = notificationId,
             eventType = eventType,
             role = role,
-            title = if (emergency) "Emergency assignment" else "TACResQ alert",
-            body = if (emergency) {
-                "A new incident has been assigned. Open TACResQ to review the details."
-            } else {
-                "Open TACResQ to review a new incident update."
+            title = when {
+                newRequest -> "New emergency request"
+                emergency -> "Emergency assignment"
+                else -> "TACResQ alert"
+            },
+            body = when {
+                newRequest -> "A new emergency request is waiting in the dispatch queue. Open TACResQ to review and assign a response unit."
+                emergency -> "A new incident has been assigned. Open TACResQ to review the details."
+                else -> "Open TACResQ to review a new incident update."
             },
             incidentId = incidentId,
         )
