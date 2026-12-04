@@ -149,6 +149,24 @@ tasks.register("verifyReleaseFirebaseConfiguration") {
     }
 }
 
+tasks.register("verifySupabaseDebugFirebaseConfiguration") {
+    group = "verification"
+    description = "Verifies required Firebase resources for the Supabase QA debug variant."
+    dependsOn("processDebugGoogleServices")
+    doLast {
+        val generatedValues = file("$buildDir/generated/res/processDebugGoogleServices/values/values.xml")
+        check(generatedValues.isFile) {
+            "Google Services did not generate Supabase debug Firebase resources."
+        }
+        val xml = generatedValues.readText()
+        listOf("google_app_id", "project_id", "google_api_key", "gcm_defaultSenderId").forEach { key ->
+            check(Regex("<string\\s+name=\\\"$key\\\"").containsMatchIn(xml)) {
+                "Supabase debug Firebase resources are missing required value: $key"
+            }
+        }
+    }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     add("implementation", composeBom)
