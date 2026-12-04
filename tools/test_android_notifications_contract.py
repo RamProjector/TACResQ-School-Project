@@ -422,6 +422,11 @@ assert "val emergency = PushNotificationChannels.isEmergencyEvent(eventType, rol
 assert "PushNotificationChannels.isNewRequestForDispatcher(eventType, role)" in publisher
 assert '"New emergency request"' in publisher
 assert '"A new emergency request is waiting in the dispatch queue.' in publisher
+assert "setVisibility(NotificationCompat.VISIBILITY_PRIVATE)" in publisher, "Incident-specific notification text must stay private on the lock screen."
+assert ".setPublicVersion(" in publisher, "Lock-screen rendering must use a sanitized public notification."
+assert '"TACResQ emergency alert"' in publisher
+assert '"Open TACResQ to view emergency details."' in publisher
+assert "setVisibility(NotificationCompat.VISIBILITY_PUBLIC)" in publisher
 assert "val role = (sessionState as? SessionState.LoggedIn)?.session?.user?.role" in push_service
 assert "NotificationAlertPublisher.publish(" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "KEY_DISPLAYED_IDS" in publisher and "notificationId in displayed" in publisher
