@@ -2,7 +2,7 @@
 
 **Branch:** `security/admin-account-suspension`  
 **Review status:** source-traced crosswalk plus a staged lifecycle helper; not proof of runtime denial.  
-**Application API baseline (live read-only catalog, 2026-11-26):** 38 authenticated-callable public API functions: 24 SECURITY DEFINER and 14 SECURITY INVOKER. There are 16 authenticated-callable private SECURITY DEFINER helpers. PR #370 adds a protected Admin Auth-session reader, so the branch target is now 46 authenticated-callable public API functions, comprising 35 authenticated-callable public SECURITY DEFINER functions and 11 authenticated-callable public SECURITY INVOKER functions, after the three legacy requester-create invoker grants are removed; the connected live count remains 38 until deployment. The connected project also has one public trigger-only function with default client EXECUTE grants; see the live-catalog reconciliation below. The older 75/24/51 aggregate was extension-schema-dependent and is not an application API count.
+**Application API baseline (live read-only catalog, 2026-11-26):** 38 authenticated-callable public API functions: 24 SECURITY DEFINER and 14 SECURITY INVOKER. There are 16 authenticated-callable private SECURITY DEFINER helpers. PR #370 adds a protected Admin Auth-session reader and PR #387 adds the Realtime notification acknowledgement RPC, so the branch target is now 47 authenticated-callable public API functions, comprising 36 authenticated-callable public SECURITY DEFINER functions and 11 authenticated-callable public SECURITY INVOKER functions, after the three legacy requester-create invoker grants are removed; the connected live count remains 38 until deployment. The connected project also has one public trigger-only function with default client EXECUTE grants; see the live-catalog reconciliation below. The older 75/24/51 aggregate was extension-schema-dependent and is not an application API count.
 
 ## Public SECURITY DEFINER entry points
 
@@ -55,7 +55,7 @@ The full exact private signature list and function bodies are emitted by `tools/
 
 The live connected project snapshot has 14 authenticated-callable application API SECURITY INVOKER functions. The branch-only forward migration removes three legacy incident-create invoker grants; the expected post-migration application inventory is 11 authenticated-callable invokers. Their access can still expose or mutate data through RLS, policies, and helper calls. The pre-migration 14 signatures are enumerated in the live-catalog reconciliation below. Extension-provided routines must be inventoried separately by extension schema.
 
-A complete release matrix must include the pre-migration live baseline of 38 authenticated-callable public API functions (24 definers and 14 invokers), and the expected branch target of 46 (35 definers and 11 invokers) after the three legacy incident-create grants are revoked, plus the 16 authenticated-callable private definer helpers, the trigger-only functions, direct table privileges, RLS policy composition, views, Storage, Auth triggers, Edge Functions, Android, web, and Laravel.
+A complete release matrix must include the pre-migration live baseline of 38 authenticated-callable public API functions (24 definers and 14 invokers), and the expected branch target of 47 (36 definers and 11 invokers) after the three legacy incident-create grants are revoked, plus the 16 authenticated-callable private definer helpers, the trigger-only functions, direct table privileges, RLS policy composition, views, Storage, Auth triggers, Edge Functions, Android, web, and Laravel.
 
 ## Chat and Storage shared authorization chain
 
@@ -63,7 +63,7 @@ A complete release matrix must include the pre-migration live baseline of 38 aut
 
 ## Current coverage and remaining gap
 
-This crosswalk connects the 27 public definer signatures to source-review batches. It is not yet a full transitive call graph: the clean-replay SQL currently emits function source, but no automated parser proves every nested call edge or authorization predicate. Manual source tracing and executable negative tests remain required.
+This crosswalk's original table records 27 historical public definer signatures; dated addenda below record later callable additions, including the Realtime acknowledgement RPC. It is not yet a full transitive call graph: the clean-replay SQL currently emits function source, but no automated parser proves every nested call edge or authorization predicate. Manual source tracing and executable negative tests remain required.
 
 Before adding the account-state migration:
 1. Finish exact coverage for all 14 pre-migration application API invokers (11 expected after the legacy requester-create grant reduction), all 16 authenticated-callable private definers, and every internal helper reached transitively.
@@ -312,7 +312,7 @@ The live migration ledger's latest observed entry is 20261125030354. It contains
 The live inventory is a catalog snapshot only. It does not prove behavior under real user JWTs, Storage HTTP, Edge Function provider calls, or concurrent suspension and operational writes. The trigger-function revoke migration and exact invoker contract changes must pass clean replay before merge; any production application requires the normal approved migration process.
 
 
-**Extension-schema-independent application inventory:** the exact pre-migration live baseline is 38 authenticated-callable public API functions, including 24 authenticated-callable public SECURITY DEFINER functions and 14 authenticated-callable application API invoker functions. The branch-only legacy incident-create grant reduction plus the Admin session, attachment, recovery, and device-security RPCs targets 46 authenticated-callable public API functions: 35 definers and 11 invokers. The connected live baseline remains 38 (24 definers and 14 invokers) until these branch migrations are approved and deployed. The 16 authenticated-callable private SECURITY DEFINER helpers are separate. The inventory contract is extension-schema-independent because it counts only explicit api_ application signatures; extension functions are tracked by their installed extension schema. The public incident-location trigger is tracked separately as trigger-only, not as an RPC.
+**Extension-schema-independent application inventory:** the exact pre-migration live baseline is 38 authenticated-callable public API functions, including 24 authenticated-callable public SECURITY DEFINER functions and 14 authenticated-callable application API invoker functions. The branch-only legacy incident-create grant reduction plus the Admin session, attachment, recovery, device-security, and Realtime acknowledgement RPCs targets 47 authenticated-callable public API functions: 36 definers and 11 invokers. The connected live baseline remains 38 (24 definers and 14 invokers) until these branch migrations are approved and deployed. The 16 authenticated-callable private SECURITY DEFINER helpers are separate. The inventory contract is extension-schema-independent because it counts only explicit api_ application signatures; extension functions are tracked by their installed extension schema. The public incident-location trigger is tracked separately as trigger-only, not as an RPC.
 
 
 ## Private callable-helper dependency audit — live catalog, 2026-11-26
@@ -425,7 +425,7 @@ The responder-presence change adds two authenticated-callable public SECURITY DE
 
 The internal `private.tacresq_responder_is_online(bigint)` helper is not directly executable by client roles. The private presence table has RLS enabled and no client table privileges. The dispatcher assignment, field-claim, and claimable-queue boundaries require fresh presence in addition to active account and available duty status. The dispatcher directory returns only aggregate `is_online` and `last_seen_at` values, not session identifiers.
 
-The checked-in account-suspension callable inventory now records 35 public `api_*` SECURITY DEFINER functions and 11 public `api_*` SECURITY INVOKER functions (46 total), plus the five separately named public `device_security_*` definers. The connected Supabase catalog was checked with the updated `tools/test_account_suspension_definer_inventory.sql`; the assertion block passed after the two presence RPC signatures and the explicit active-heartbeat/self-cleanup rules were added.
+The checked-in account-suspension callable inventory now records 36 public `api_*` SECURITY DEFINER functions and 11 public `api_*` SECURITY INVOKER functions (47 total), plus the five separately named public `device_security_*` definers. The connected Supabase catalog was checked with the updated `tools/test_account_suspension_definer_inventory.sql`; the assertion block passed after the two presence RPC signatures and the explicit active-heartbeat/self-cleanup rules were added.
 
 This catalog check does not prove physical-device heartbeat delivery or Android logout behavior. Those remain separate app/device validation gates.
 
@@ -439,4 +439,12 @@ The same exact register includes `private.tacresq_incident_requester_contact_rea
 
 ### Connected-project catalog verification — 2026-12-02
 
-The earlier 38-function figure above is retained as the 2026-11-26 pre-forward-migration baseline. The connected project has since received the reviewed forward migrations. The updated read-only callable inventory now passes against the connected catalog at **46 authenticated-callable public `api_*` functions (35 SECURITY DEFINER and 11 SECURITY INVOKER)** and **16 authenticated-callable private SECURITY DEFINER helpers**. This is a catalog/grant assertion, not a substitute for same-valid-JWT behavioral tests or Android physical-device validation.
+The earlier 38-function figure above is retained as the 2026-11-26 pre-forward-migration baseline. The connected project has since received the reviewed forward migrations. The updated read-only callable inventory now passes against the connected catalog at **47 authenticated-callable public `api_*` functions (36 SECURITY DEFINER and 11 SECURITY INVOKER)** and **16 authenticated-callable private SECURITY DEFINER helpers**. This is a catalog/grant assertion, not a substitute for same-valid-JWT behavioral tests or Android physical-device validation.
+
+## 2026-12-04 — Realtime notification acknowledgement RPC (PR #387)
+
+The Realtime-first emergency notification path adds the authenticated-callable public SECURITY DEFINER function `public.api_ack_notification_realtime(bigint,text)`. It is included in the exact callable inventory and raises the branch target to 47 public `api_*` functions: 36 SECURITY DEFINER and 11 SECURITY INVOKER, in addition to the five separately inventoried `device_security_*` definers.
+
+The function derives the profile from `auth.uid()`, requires an active responder/driver whose duty status is not off duty, verifies that the notification belongs to that profile, and verifies that the supplied FCM token is registered to the same profile. It stores only a SHA-256 token hash. The acknowledgement table has RLS enabled and no direct client table privileges; the RPC is executable only by `authenticated`, not anon or PUBLIC.
+
+The corresponding migration also delays FCM queue claims for at least 20 seconds and excludes only the notification/token pair acknowledged by that exact installation. Another device's acknowledgement does not suppress this device's fallback. The disposable PostgreSQL test covers positive acknowledgement, wrong-token rejection, hash-only storage, and the per-device fallback distinction. This is source/replay evidence, not a live Supabase deployment or proof that the production dispatcher is scheduled.
