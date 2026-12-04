@@ -534,6 +534,21 @@ class TacRepository(
         notificationApi.myNotifications(limit)
     }
 
+    suspend fun myUnreadNotificationsPage(
+        limit: Int = 100,
+        beforeCreatedAt: String? = null,
+        beforeId: Long? = null,
+    ): Result<List<UserNotification>> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(limit in 1..100) { "Notification page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Notification cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Notification cursor is invalid."
+        }
+        notificationApi.myUnreadNotificationsPage(limit, beforeCreatedAt, beforeId)
+    }
+
     override suspend fun myNotification(notificationId: Long): Result<UserNotification?> = call {
         val notificationApi = api as? TacNotificationApi
             ?: throw ApiException("Notifications are not available with the configured backend.")
