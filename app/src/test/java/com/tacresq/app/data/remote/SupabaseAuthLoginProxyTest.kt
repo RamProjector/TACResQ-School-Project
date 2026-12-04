@@ -116,9 +116,9 @@ class SupabaseAuthLoginProxyTest {
             val verifyRequest = server.takeRequest()
             assertEquals("/auth/v1/factors/factor-87654321/verify", verifyRequest.path)
             assertEquals("Bearer aal1-token", verifyRequest.getHeader("Authorization"))
-            assertTrue(verifyRequest.body.readUtf8().contains("\\\"code\\\":\\\"123456\\\""))
+            assertTrue(verifyRequest.body.readUtf8().contains("\"code\":\"123456\""))
             val elevatedProfile = server.takeRequest()
-            assertEquals("Bearer aal2-token", elevatedProfile.getHeader("Authorization"))
+            assertEquals("Bearer " + jwtWithAal("aal2"), elevatedProfile.getHeader("Authorization"))
         } finally {
             server.shutdown()
         }
