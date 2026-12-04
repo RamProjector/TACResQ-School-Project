@@ -228,6 +228,7 @@ assert "account suspension/reactivation is not currently available from the admi
 assert "currently enabled protected Admin operations" in passkeys
 assert "not a replacement for Google Authenticator TOTP" in passkeys
 assert "complete a real browser or hardware-key test before relying on it" in passkeys
+assert "protected role changes and device-registry revocation may be unavailable" in passkeys
 assert "Mark registration revoked" in device_security
 assert "invalidate already-issued access tokens" in device_security
 assert "not an immediate device lockout" in device_security
