@@ -214,9 +214,13 @@ class SupabaseTacApi private constructor(
         val challenge = auth.challengeFactor(factorId, EmptyRpcBody())
         val challengeId = challenge.id?.takeIf(String::isNotBlank)
             ?: throw IOException("The authenticator challenge could not be created.")
-        val session = auth.verifyFactor(factorId, VerifyTotpRequest(challengeId, code))
-        return session.accessToken?.takeIf(String::isNotBlank)
+        val elevatedToken = auth.verifyFactor(factorId, VerifyTotpRequest(challengeId, code))
+            .accessToken?.takeIf(String::isNotBlank)
             ?: throw IOException("Authenticator verification did not return an updated session.")
+        if (jwtAssuranceLevel(elevatedToken) != "aal2") {
+            throw IOException("Authenticator verification did not elevate the session to AAL2.")
+        }
+        return elevatedToken
     }
 
     override suspend fun register(body: RegisterRequest): AuthResponse = authenticate(emailConfirmationAllowed = true) {
