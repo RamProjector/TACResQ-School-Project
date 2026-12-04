@@ -34,6 +34,7 @@ import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacMfaApi
 import com.tacresq.app.data.remote.TotpFactor
+import com.tacresq.app.data.remote.UnsupportedMfaFactorException
 import com.tacresq.app.data.remote.TotpEnrollment
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.TacNotificationApi
