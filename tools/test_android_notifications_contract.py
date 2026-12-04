@@ -23,9 +23,13 @@ api = read("app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
 for required in (
     "TacApi, TacNotificationApi",
     'rest/v1/rpc/api_my_notifications',
+    'rest/v1/rpc/api_my_unread_notifications_page',
     'rest/v1/rpc/api_my_notification',
     'rest/v1/rpc/api_mark_notification_read',
     "NotificationsLimitRpc(limit)",
+    "UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)",
+    "rpc.myUnreadNotificationsPage(",
+    "UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)",
     "NotificationByIdRpc(notificationId)",
     "rpc.myNotification(NotificationByIdRpc(notificationId))",
     "MarkNotificationReadRpc(notificationId)",
@@ -44,6 +48,7 @@ for required in (
 repository = read("app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt")
 for required in (
     "override suspend fun myNotifications(limit: Int)",
+    "suspend fun myUnreadNotificationsPage(",
     "override suspend fun myNotification(notificationId: Long)",
     "override suspend fun markNotificationRead(notificationId: Long)",
     "suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String)",
@@ -53,6 +58,7 @@ for required in (
     assert required in repository, f"Notification repository contract missing: {required}"
 
 notification_api = read("app/src/main/java/com/tacresq/app/data/remote/TacApi.kt")
+assert "suspend fun myUnreadNotificationsPage(" in notification_api
 assert "suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String): Boolean" in notification_api
 supabase_api = read("app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
 assert 'rest/v1/rpc/api_ack_notification_realtime' in supabase_api
@@ -66,6 +72,7 @@ fake = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 for required in (
     "TacApi, TacNotificationApi",
     "override suspend fun myNotifications(limit: Int)",
+    "override suspend fun myUnreadNotificationsPage(",
     "override suspend fun myNotification(notificationId: Long)",
     "it.recipientId == me.id",
     "it.value.id == notificationId && it.recipientId == me.id",
@@ -189,18 +196,19 @@ for required in (
     "container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)",
     "KEY_BASELINE_ESTABLISHED",
     "NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())",
-    "notifications.filter { notification ->",
+    "notifications.forEach notificationLoop@ { notification ->",
     "val isImmediateEmergencyAlert =",
     'role == Role.DISPATCHER && notification.eventType == "incident_request_created"',
     'notification.eventType == "incident_assigned"',
     "if (isImmediateEmergencyAlert)",
     "currentUser.role == Role.DISPATCHER",
     "registeredTokensForRealtimeAck()",
+    "role in setOf(Role.DISPATCHER, Role.RESPONDER, Role.DRIVER)",
 ):
     assert required in monitor, f"App-wide Realtime service contract missing: {required}"
 for required in (
     "fun rememberAsExisting(context: Context, notificationId: String)",
-    "if (notificationId in displayed) return true",
+    "if (notificationId in displayed) return",
     "NotificationManagerCompat.from(context).notify(",
     "PushNotificationChannels.channelFor(eventType, role)",
 ):
@@ -248,7 +256,7 @@ focused_notifications = read("app/src/main/java/com/tacresq/app/ui/notifications
 focused_tests = read("app/src/test/java/com/tacresq/app/ui/notifications/NotificationsViewModelTest.kt")
 for required in (
     "val focusedNotificationId: Long? = null",
-    "fun focusNotification(notificationId: Long)",
+    "fun focusNotification(notificationId: Long, acknowledge: Boolean = false)",
     "refreshNotifications(limit = 50, force = true)",
     "repo.myNotification(notificationId)",
     "val focusedNotification: UserNotification? = null",
@@ -351,21 +359,21 @@ for required in (
     assert required in tap_model, f"Notification tap parser validation missing: {required}"
 for required in (
     "notificationTap = PushNotificationTap.from(intent)",
-    "savedInstanceState?.getString(STATE_NOTIFICATION_ID)",
+    "state.getString(STATE_NOTIFICATION_ID)",
     "onNotificationTapConsumed = { consumeNotificationTap() }",
 ):
     assert required in activity, f"Activity notification lifecycle handoff missing: {required}"
 incoming_tap_index = activity.index("notificationTap = PushNotificationTap.from(intent)")
-restored_tap_index = activity.index("savedInstanceState?.getString(STATE_NOTIFICATION_ID)")
+restored_tap_index = activity.index("state.getString(STATE_NOTIFICATION_ID)")
 assert incoming_tap_index < restored_tap_index, (
     "A fresh notification intent must take precedence over an older restored tap."
 )
 for required in (
     "notificationTap: PushNotificationTap? = null",
-    "LaunchedEffect(notificationTap?.notificationId)",
+    "LaunchedEffect(notificationTap)",
     "openNotifications()",
     "onNotificationTapConsumed()",
-    "notificationsVm::focusNotification",
+    "notificationsVm.focusNotification(",
     "notificationTap = notificationTap",
 ):
     assert required in root, f"Authenticated notification inbox routing missing: {required}"
@@ -383,7 +391,7 @@ for required in (
 
 
 for required in (
-    "savedInstanceState?.getString(STATE_NOTIFICATION_ID)",
+    "state.getString(STATE_NOTIFICATION_ID)",
     "onSaveInstanceState(outState: Bundle)",
     "outState.putString(STATE_NOTIFICATION_ID, it.notificationId)",
     "private fun consumeNotificationTap()",
@@ -421,6 +429,11 @@ assert "val emergency = PushNotificationChannels.isEmergencyEvent(eventType, rol
 assert "PushNotificationChannels.isNewRequestForDispatcher(eventType, role)" in publisher
 assert '"New emergency request"' in publisher
 assert '"A new emergency request is waiting in the dispatch queue.' in publisher
+assert "setVisibility(NotificationCompat.VISIBILITY_PRIVATE)" in publisher, "Incident-specific notification text must stay private on the lock screen."
+assert ".setPublicVersion(" in publisher, "Lock-screen rendering must use a sanitized public notification."
+assert '"TACResQ emergency alert"' in publisher
+assert '"Open TACResQ to view emergency details."' in publisher
+assert "setVisibility(NotificationCompat.VISIBILITY_PUBLIC)" in publisher
 assert "val role = (sessionState as? SessionState.LoggedIn)?.session?.user?.role" in push_service
 assert "NotificationAlertPublisher.publish(" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "KEY_DISPLAYED_IDS" in publisher and "notificationId in displayed" in publisher
@@ -428,6 +441,12 @@ assert "displayed_notification_ids_ordered" in publisher
 assert "org.json.JSONArray(ordered)" in publisher
 assert "trimOldest(displayed)" in publisher
 assert "remove(LEGACY_KEY_DISPLAYED_IDS)" in publisher
+assert "return PushNotificationChannels.emergencyAlertsAudible(appContext)" in publisher
+assert "notifications.forEach { notification ->" in publisher
+assert "runCatching { publishEmergencyAlarm(appContext, notification, role) }" in publisher
+assert "notifications.all { publishEmergencyAlarm" not in publisher
+assert "notification.addAction(0, \"Acknowledge\", acknowledgePendingIntent)" in publisher
+assert "PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true" in publisher
 assert "getStringSet(LEGACY_KEY_DISPLAYED_IDS" in publisher, "Legacy deduplication history must migrate without losing existing IDs."
 assert "container.notificationRealtime.start()" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "notificationHints.collect" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")

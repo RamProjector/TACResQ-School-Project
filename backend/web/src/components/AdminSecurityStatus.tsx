@@ -489,19 +489,19 @@ export default function AdminSecurityStatus() {
           </section>
           <section className="admin-security-status__revocation" aria-labelledby="admin-security-revocation-title">
             <div>
-              <h3 id="admin-security-revocation-title">Sign out all devices</h3>
-              <p>Revoke refreshable Supabase sessions for this account across TACResQ browsers and devices, including the Android app. This action requires a current TOTP-verified AAL2 session.</p>
+              <h3 id="admin-security-revocation-title">Sign out this admin account everywhere</h3>
+              <p>Revoke refreshable Supabase sessions for the administrator account currently signed in here, across TACResQ browsers and devices including the Android app. This does not sign out other users’ accounts and requires a current TOTP-verified AAL2 session.</p>
             </div>
             {!confirmGlobalSignOut ? (
               <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { setActionError(null); setConfirmGlobalSignOut(true); }} disabled={busy || snapshot.currentLevel !== "aal2" || !snapshot.usedTotp}>
-                <LogOut size={15} /> Sign out all devices
+                <LogOut size={15} /> Sign out this account everywhere
               </button>
             ) : (
               <div className="admin-security-status__confirm" role="group" aria-label="Confirm global sign-out" aria-live="polite" aria-atomic="true">
-                <p><strong>Confirm global sign-out?</strong> All devices will need to sign in again. Already-issued access tokens may remain valid until they expire.</p>
+                <p><strong>Confirm global sign-out for this administrator account?</strong> All devices using the account currently signed in here will need to sign in again. Other TACResQ accounts are not affected. Already-issued access tokens may remain valid until they expire.</p>
                 <div className="admin-security-status__actions">
                   <button className="admin-refresh" type="button" onClick={() => setConfirmGlobalSignOut(false)} disabled={busy}>Cancel</button>
-                  <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void signOutAllDevices(); }} disabled={busy}>{busy ? "Revoking sessions…" : "Confirm sign out everywhere"}</button>
+                  <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void signOutAllDevices(); }} disabled={busy}>{busy ? "Revoking sessions…" : "Confirm sign out this account everywhere"}</button>
                 </div>
               </div>
             )}

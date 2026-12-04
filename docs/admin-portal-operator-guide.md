@@ -5,7 +5,8 @@
 - **Overview:** account totals and recent recorded system activity.
 - **Users & roles:** application users, assigned roles, role changes, per-user activity, and each user's recorded authentication sessions.
 - **System logs:** recorded user operations and session activity.
-- **Settings:** workspace preferences, accessibility, and sign-in security.
+- **Settings:** workspace preferences, accessibility, password changes, TOTP enrollment/disablement, backup authenticators, WebAuthn factors, and current-account sign-out.
+- **Device security:** global registered-device records and registry events. Device-registry revocation does not itself terminate Auth sessions or immediately invalidate access tokens.
 
 ## Required system log record
 

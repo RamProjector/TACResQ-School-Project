@@ -16,6 +16,19 @@ assert '"security"' in TYPES
 assert '["general", "accessibility", "security"]' in CONSOLE
 assert '"notifications"' not in CONSOLE and '"privacy"' not in CONSOLE
 assert 'settingsPage === "security"' in WORKSPACE
+
+assert 'import AdminTotpSettings from "@/components/AdminTotpSettings"' in WORKSPACE
+assert 'import AdminPasswordSettings from "@/components/AdminPasswordSettings"' in WORKSPACE
+assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in WORKSPACE
+assert 'import AdminPasskeys from "@/components/AdminPasskeys"' in WORKSPACE
+assert '<AdminPasswordSettings />' in WORKSPACE and '<AdminTotpSettings />' in WORKSPACE and '<AdminSecurityStatus />' in WORKSPACE and '<AdminPasskeys />' in WORKSPACE
+assert 'label: "Device security"' in CONSOLE
+assert '<AdminSecurityStatus />' not in CONSOLE and '<AdminPasskeys />' not in CONSOLE
+assert '<AdminDeviceSecurity' in CONSOLE
+password_settings = (ROOT / "backend/web/src/components/AdminPasswordSettings.tsx").read_text(encoding="utf-8")
+assert 'auth.updateUser({' in password_settings and 'current_password: currentPassword' in password_settings
+assert 'setCurrentPassword("")' in password_settings and 'setNewPassword("")' in password_settings
+assert 'console.' not in password_settings and 'localStorage' not in password_settings
 assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE

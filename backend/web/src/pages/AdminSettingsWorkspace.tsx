@@ -1,5 +1,8 @@
 import { Eye, LockKeyhole, RotateCcw, Save, Settings, SlidersHorizontal } from "lucide-react";
 import AdminTotpSettings from "@/components/AdminTotpSettings";
+import AdminSecurityStatus from "@/components/AdminSecurityStatus";
+import AdminPasskeys from "@/components/AdminPasskeys";
+import AdminPasswordSettings from "@/components/AdminPasswordSettings";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "./adminSettingsTypes";
 
 type AdminSettingsWorkspaceProps = {
@@ -140,9 +143,12 @@ export default function AdminSettingsWorkspace({
         <div className="admin-settings-subsection admin-settings-security">
           <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
           <h3>Sign-in security</h3>
-          <p>Manage the authenticator used to protect privileged administrator actions.</p>
+          <p>Manage the password and authenticators used to protect your administrator account.</p>
           <div className="admin-settings-security-grid">
+            <AdminPasswordSettings />
             <AdminTotpSettings />
+            <AdminSecurityStatus />
+            <AdminPasskeys />
           </div>
         </div>
       )}

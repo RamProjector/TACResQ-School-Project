@@ -35,6 +35,15 @@ class PushNotificationPendingIntentTest {
     }
 
     @Test
+    fun acknowledgementActionFlagIsPreservedByNotificationTapParser() {
+        val acknowledge = Intent()
+            .putExtra(TacResqFirebaseMessagingService.EXTRA_NOTIFICATION_ID, "12345")
+            .putExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true)
+
+        assertEquals(PushNotificationTap("12345", acknowledge = true), PushNotificationTap.from(acknowledge))
+    }
+
+    @Test
     fun notificationDataUriSeparatesPendingIntentsEvenWithSameRequestCode() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

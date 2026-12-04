@@ -3093,3 +3093,31 @@
   .admin-settings-security-card { grid-template-columns:1fr; }
   .admin-settings-security-card__state { grid-column:1; grid-row:auto; text-align:left; }
 }
+
+
+/* Personal account-security controls live in Settings; keep their sections flat rather than nesting panels. */
+.admin-settings-security-grid > .admin-security-status,
+.admin-settings-security-grid > .admin-passkeys {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-settings-security-grid > .admin-security-status > .admin-panel__heading,
+.admin-settings-security-grid > .admin-passkeys > .admin-panel__heading {
+  padding-inline: 0;
+}
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__intro,
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__assurance,
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__message,
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__empty,
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__list,
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__register {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.admin-settings-security-grid > .admin-passkeys .admin-passkeys__list {
+  padding-block: 0 12px;
+}

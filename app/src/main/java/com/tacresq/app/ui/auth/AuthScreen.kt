@@ -50,7 +50,8 @@ import androidx.lifecycle.viewModelScope
 import com.tacresq.app.BuildConfig
 import com.tacresq.app.R
 import com.tacresq.app.data.repo.ApiException
-import com.tacresq.app.data.repo.TacRepository
+import com.tacresq.app.data.repo.AuthRepository
+import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
@@ -86,19 +87,27 @@ data class AuthUiState(
     val recoveryInfo: String? = null,
     val recoveryError: String? = null,
     val recoveryRetryAfterSeconds: Int = 0,
+    val mfaRequired: Boolean = false,
+    val mfaFactors: List<TotpFactor> = emptyList(),
+    val selectedMfaFactorId: String? = null,
+    val mfaError: String? = null,
 )
 
-class AuthViewModel(private val repo: TacRepository) : ViewModel() {
+class AuthViewModel internal constructor(
+    private val repo: AuthRepository,
+    private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+    initialState: AuthUiState = AuthUiState(),
+) : ViewModel() {
     private val loginCooldown = LoginRetryCooldown()
     private var loginCooldownJob: Job? = null
     private val recoveryCooldown = LoginRetryCooldown()
     private var recoveryCooldownJob: Job? = null
     private var recoveryJob: Job? = null
-    private val _state = MutableStateFlow(AuthUiState())
+    private val _state = MutableStateFlow(initialState)
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
     fun login(email: String, password: String) {
-        val remainingSeconds = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        val remainingSeconds = loginCooldown.remainingSeconds(elapsedRealtime())
         if (remainingSeconds > 0) {
             _state.value = _state.value.copy(
                 error = "Too many sign-in attempts. Wait before trying again.",
@@ -138,7 +147,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             )
             return
         }
-        val remaining = recoveryCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        val remaining = recoveryCooldown.remainingSeconds(elapsedRealtime())
         if (remaining > 0) {
             _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
             startRecoveryCooldownTicker()
@@ -162,7 +171,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     null
                 }
                 if (retryAfter != null) {
-                    recoveryCooldown.start(SystemClock.elapsedRealtime(), retryAfter * 1_000L)
+                    recoveryCooldown.start(elapsedRealtime(), retryAfter * 1_000L)
                     startRecoveryCooldownTicker()
                 }
                 _state.value = _state.value.copy(
@@ -174,7 +183,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     },
                 )
             } else {
-                recoveryCooldown.start(SystemClock.elapsedRealtime(), 60_000L)
+                recoveryCooldown.start(elapsedRealtime(), 60_000L)
                 startRecoveryCooldownTicker()
                 _state.value = _state.value.copy(
                     recoveryStage = PasswordRecoveryStage.EMAIL_SENT,
@@ -296,7 +305,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         recoveryCooldownJob?.cancel()
         recoveryCooldownJob = viewModelScope.launch {
             while (true) {
-                val remaining = recoveryCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                val remaining = recoveryCooldown.remainingSeconds(elapsedRealtime())
                 _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
                 if (remaining == 0) break
                 delay(250)
@@ -367,6 +376,42 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         }
     }
 
+    fun selectMfaFactor(factorId: String) {
+        if (_state.value.loading || _state.value.mfaFactors.none { it.id == factorId }) return
+        _state.value = _state.value.copy(selectedMfaFactorId = factorId, mfaError = null)
+    }
+
+    fun completeMfaLogin(code: String) {
+        if (_state.value.loading) return
+        if (!code.matches(Regex("^[0-9]{6}$"))) {
+            _state.value = _state.value.copy(mfaError = "Enter the six-digit code from your authenticator app.")
+            return
+        }
+        val selectedFactorId = _state.value.selectedMfaFactorId
+        if (selectedFactorId.isNullOrBlank() || _state.value.mfaFactors.none { it.id == selectedFactorId }) {
+            _state.value = _state.value.copy(mfaError = "Choose an authenticator linked to this account.")
+            return
+        }
+        _state.value = _state.value.copy(loading = true, mfaError = null)
+        viewModelScope.launch {
+            val result = repo.completeMfaLogin(code, selectedFactorId)
+            val failure = result.exceptionOrNull()
+            _state.value = if (failure == null) {
+                AuthUiState()
+            } else {
+                _state.value.copy(
+                    loading = false,
+                    mfaError = failure.message ?: "The authenticator code could not be verified.",
+                )
+            }
+        }
+    }
+
+    fun cancelMfaLogin() {
+        repo.cancelMfaLogin()
+        _state.value = AuthUiState()
+    }
+
     fun clearError() {
         _state.value = _state.value.copy(
             error = null,
@@ -375,6 +420,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             emailError = null,
             phoneError = null,
             passwordError = null,
+            mfaError = null,
         )
     }
 
@@ -403,6 +449,16 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                 Result.failure(failure)
             }
             val failure = result.exceptionOrNull()
+            if (isLogin && failure == null && repo.hasPendingMfaLogin) {
+                val factors = repo.pendingMfaFactors
+                _state.value = AuthUiState(
+                    mfaRequired = true,
+                    mfaFactors = factors,
+                    selectedMfaFactorId = factors.firstOrNull()?.id,
+                    info = "Enter the current code from your authenticator app to finish signing in.",
+                )
+                return@launch
+            }
             val emailConfirmationRequired = failure is EmailConfirmationRequiredException
             val loginRateLimited = isLogin && failure is ApiException && failure.httpCode == 429
             if (loginRateLimited) {
@@ -410,7 +466,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     ?.coerceIn(1, 900)
                     ?.times(1_000L)
                     ?: 60_000L
-                loginCooldown.start(SystemClock.elapsedRealtime(), retryAfterMillis)
+                loginCooldown.start(elapsedRealtime(), retryAfterMillis)
                 startLoginCooldownTicker()
             }
             _state.value = AuthUiState(
@@ -420,12 +476,12 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                         ?: "Something went wrong. Please try again."
                     else -> null
                 },
-                info = if (emailConfirmationRequired) failure?.message else null,
+                info = if (emailConfirmationRequired) failure.message else null,
                 passwordError = if (failure is CompromisedPasswordException) {
                     "This password appears in known data breaches. Choose a different password."
                 } else null,
                 retryAfterSeconds = if (loginRateLimited) {
-                    loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                    loginCooldown.remainingSeconds(elapsedRealtime())
                 } else 0,
             )
         }
@@ -435,7 +491,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         loginCooldownJob?.cancel()
         loginCooldownJob = viewModelScope.launch {
             while (true) {
-                val remaining = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                val remaining = loginCooldown.remainingSeconds(elapsedRealtime())
                 _state.value = _state.value.copy(retryAfterSeconds = remaining)
                 if (remaining == 0) break
                 delay(250)
@@ -462,6 +518,8 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var recoveryEmail by rememberSaveable { mutableStateOf("") }
+    // Authenticator codes are transient and must not be included in saved-instance state.
+    var mfaCode by remember { mutableStateOf("") }
 
     LaunchedEffect(recoveryTokenHash) {
         if (!recoveryTokenHash.isNullOrBlank()) {
@@ -579,6 +637,60 @@ fun AuthScreen(
                     }
                 }
 
+                if (state.mfaRequired) {
+                    Text("Two-step verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "This account has an authenticator linked. Enter its current six-digit code to complete sign-in.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.mfaFactors.size > 1) {
+                        Text("Choose an authenticator:")
+                        state.mfaFactors.forEachIndexed { index, factor ->
+                            val label = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
+                                ?: "Authenticator ${index + 1}"
+                            TextButton(
+                                onClick = { vm.selectMfaFactor(factor.id) },
+                                enabled = !state.loading,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(if (factor.id == state.selectedMfaFactorId) "Selected: $label" else label)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = mfaCode,
+                        onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
+                        label = { Text("Authenticator code") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.mfaError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Button(
+                        onClick = { vm.completeMfaLogin(mfaCode) },
+                        enabled = !state.loading && mfaCode.length == 6,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        if (state.loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            Text("Verify and sign in")
+                        }
+                    }
+                    TextButton(
+                        onClick = { mfaCode = ""; vm.cancelMfaLogin() },
+                        enabled = !state.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Back to sign in") }
+                } else {
                 if (BuildConfig.USE_FAKE_API && !registering) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -768,6 +880,7 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (registering) "I already have an account" else "New requester? Create an account")
+                }
                 }
             }
         }

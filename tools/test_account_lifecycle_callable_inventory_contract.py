@@ -40,25 +40,29 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "36 authenticated-callable public security definer functions" in crosswalk
+assert "39 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_ack_notification_realtime(bigint,text)" in crosswalk
+assert "api_my_unread_notifications_page(integer,timestamp with time zone,bigint)" in crosswalk
+assert "api_ack_emergency_notification(bigint)" in crosswalk
+assert "api_my_unacknowledged_emergency_alerts_page(integer,timestamp with time zone,bigint)" in crosswalk
 assert "api_admin_set_account_status" in crosswalk
 assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 47 authenticated-callable public api functions: 36 definers and 11 invokers" in crosswalk
-assert "47 authenticated-callable public api functions" in crosswalk
+assert "targets 50 authenticated-callable public api functions: 39 definers and 11 invokers" in crosswalk
+assert "50 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
+assert "cardinality(expected_signatures) <> 44" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 47" in callable_runtime_contract
+assert "api_callable_count <> 50" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 47/36/11" in callable_runtime_contract
+assert "expected 50/39/11" in callable_runtime_contract
 
-assert "branch target is now 47 authenticated-callable public api functions" in crosswalk
+assert "branch target is now 50 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
@@ -77,6 +81,42 @@ assert (ROOT / "tools/test_account_suspension_definer_inventory.sql").is_file()
 assert (ROOT / "tools/test_account_suspension_private_definer_inventory.sql").is_file()
 private_inventory = (ROOT / "tools/test_account_suspension_private_definer_inventory.sql").read_text(encoding="utf-8").lower()
 assert "'private.tacresq_current_audit_correlation_id()'" in private_inventory
+notification_page_migration = (ROOT / "supabase/migrations/20261205130000_notification_unread_keyset_pagination.sql").read_text(encoding="utf-8").lower()
+for required in (
+    "create or replace function public.api_my_unread_notifications_page",
+    "private.tacresq_auth_profile_id()",
+    "n.recipient_user_id = actor_profile_id",
+    "n.read_at is null",
+    "(n.created_at, n.id) < (p_before_created_at, p_before_id)",
+    "security definer",
+    "set search_path = pg_catalog",
+    "revoke all on function public.api_my_unread_notifications_page",
+    "to authenticated",
+):
+    assert required in notification_page_migration, f"Unread notification page RPC is missing: {required}"
+
+human_ack_migration = (ROOT / "supabase/migrations/20261205140000_notification_human_acknowledgement.sql").read_text(encoding="utf-8").lower()
+for required in (
+    "create or replace function public.api_ack_emergency_notification",
+    "set acknowledged_at = coalesce(n.acknowledged_at, now())",
+    "n.recipient_user_id = actor_profile_id",
+    "create or replace function public.api_my_unacknowledged_emergency_alerts_page",
+    "n.acknowledged_at is null",
+    "i.status = 'pending'",
+    "a.user_id = actor_profile_id",
+    "(n.created_at, n.id) < (p_before_created_at, p_before_id)",
+    "security definer",
+    "set search_path = pg_catalog",
+    "revoke all on function public.api_ack_emergency_notification",
+    "revoke all on function public.api_my_unacknowledged_emergency_alerts_page",
+    "to authenticated",
+):
+    assert required in human_ack_migration, f"Human emergency acknowledgement contract is missing: {required}"
+active_alert_body = human_ack_migration.split(
+    "create or replace function public.api_my_unacknowledged_emergency_alerts_page", 1
+)[1].split("$function$;", 1)[0]
+assert "n.read_at is null" not in active_alert_body, "Read state must not silence an unacknowledged emergency alert"
+
 print("Account-lifecycle callable inventory contract passed.")
 
 
@@ -503,7 +543,7 @@ for required in (
     "public.api_set_duty_status(text)",
     "public.api_ack_notification_realtime(bigint,text)",
     "left(p.proname, 4) = 'api_'",
-    "api_callable_count <> 47",
+    "api_callable_count <> 50",
     "api_invoker_count <> 11",
 ):
     assert required in definer_inventory, f"Application callable inventory is incomplete: {required}"

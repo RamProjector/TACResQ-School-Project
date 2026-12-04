@@ -422,8 +422,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
     try {
       const result = await revokeAdminDeviceBinding(selected.device_id, reason.trim());
       setNotice(result.already_revoked
-        ? "This device registration was already revoked. No additional registry bindings were changed. Existing Supabase Auth sessions were not terminated."
-        : "Device registration revoked and " + result.revoked_session_bindings + " associated registry binding(s) marked revoked. Existing Supabase Auth sessions were not terminated.");
+        ? "This device registration was already marked revoked. No additional registry bindings were changed. Supabase Auth sessions and already-issued access tokens were not invalidated."
+        : "Device registration marked revoked and " + result.revoked_session_bindings + " associated registry binding(s) marked revoked. Supabase Auth sessions and already-issued access tokens were not invalidated; this is not an immediate device lockout.");
       setSelected(null);
       setReason("");
       await refresh();
@@ -453,7 +453,8 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         <div>
           <p className="admin-eyebrow">DEVICE REGISTRY</p>
           <h2 id="admin-device-security-title"><ShieldAlert size={19} /> Device security</h2>
-          <p>Review registrations and revoke devices with an audit reason.</p>
+          <p>Review device-registry records and mark registrations revoked with an audit reason.</p>
+          <p className="admin-device-security__scope-note" role="note">Partial registry only: Android device registration is paused and browser registry enrollment is not implemented, so this is not a complete device inventory; a missing record does not mean a device is trusted or verified. Marking a registration revoked updates device-registry records and associated bindings only. It does not terminate Auth sessions, invalidate already-issued access tokens, or guarantee immediate blocking of existing API requests from that device.</p>
         </div>
         <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={loading}>
           <RefreshCw size={15} className={loading ? "admin-spin" : ""} /> Refresh
@@ -466,11 +467,12 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
             <p className="admin-eyebrow">GLOBAL EVENT STREAM</p>
             <h3 id="admin-device-security-events-title">Security events</h3>
             <p>This is a source-specific device-security event feed, not a unified alert engine. Severity reflects the recorded event classification, not a confirmed compromise.</p>
+            <p className="admin-device-security__events-export-note">CSV exports are capped at 2,000 records and include account, device, trace, and Auth-session identifiers. Treat downloaded files as sensitive and store them only in approved restricted locations.</p>
           </div>
           <div className="admin-device-security__events-actions">
             <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
             <button type="button" onClick={() => { void exportSecurityEvents(null); }} disabled={exportingEvents || securityEventsLoading || securityEventsTotal === 0}>
-              <Download size={14} /> {exportingEvents ? "Exporting…" : "Export all"}
+              <Download size={14} /> {exportingEvents ? "Exporting…" : "Export events (max 2,000)"}
             </button>
             <button type="button" onClick={refreshLatestSecurityEvents} disabled={securityEventsLoading}>
               <RefreshCw size={14} className={securityEventsLoading ? "admin-spin" : ""} /> Refresh events
@@ -553,7 +555,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
                 <button type="button" onClick={() => { void showHistory(device); }}>Verification history</button>
                 {device.trust_status !== "revoked" && (
                   <button className="admin-device-security__revoke" type="button" onClick={(event) => { revokeTriggerRef.current = event.currentTarget; setSelected(device); setReason(""); }}>
-                    Revoke device registration
+                    Mark registration revoked
                   </button>
                 )}
               </div>
@@ -567,7 +569,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           <div className="admin-device-security__device-head">
             <div><h3 id="admin-device-history-title">Verification history · {historyDevice.device_name}</h3><span>Server-recorded events for this device</span></div>
             <div className="admin-device-security__history-actions">
-              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export all history"}</button>
+              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export history (max 2,000)"}</button>
               <button type="button" onClick={closeHistory}>Close history</button>
             </div>
           </div>
@@ -609,13 +611,13 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           <section ref={revokeDialogRef} className="admin-device-security__dialog" role="dialog" aria-modal="true" aria-labelledby="admin-device-revoke-title" aria-describedby="admin-device-revoke-description" tabIndex={-1}>
             <button className="admin-device-security__close" type="button" aria-label="Close" onClick={() => setSelected(null)} disabled={!!busyId}><X size={18} /></button>
             <p className="admin-eyebrow">CONFIRM DEVICE ACTION</p>
-            <h3 id="admin-device-revoke-title">Revoke {selected.device_name}?</h3>
-            <p id="admin-device-revoke-description">This marks the device registration and its associated registry bindings as revoked. It does not sign out or terminate the account’s Supabase Auth sessions.</p>
+            <h3 id="admin-device-revoke-title">Mark {selected.device_name} registration revoked?</h3>
+            <p id="admin-device-revoke-description">This updates the device registry and associated registry bindings only. It does not revoke Supabase Auth sessions, invalidate already-issued access tokens, or guarantee that existing API requests from this device are blocked. Treat this as a registry and audit action, not an immediate device lockout.</p>
             <label htmlFor="admin-device-revoke-reason">Reason (10–500 characters)</label>
             <textarea id="admin-device-revoke-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={4} />
             <div className="admin-device-security__dialog-actions">
               <button type="button" onClick={() => setSelected(null)} disabled={!!busyId}>Cancel</button>
-              <button type="button" onClick={() => { void revoke(); }} disabled={reason.trim().length < 10 || !!busyId}>{busyId ? "Revoking…" : "Confirm revocation"}</button>
+              <button type="button" onClick={() => { void revoke(); }} disabled={reason.trim().length < 10 || !!busyId}>{busyId ? "Updating registry…" : "Confirm registry update"}</button>
             </div>
           </section>
         </div>

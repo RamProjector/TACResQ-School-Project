@@ -2,6 +2,7 @@ package com.tacresq.app.data.remote
 
 import com.google.gson.annotations.SerializedName
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import com.tacresq.app.AppConfig
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Incident
@@ -20,6 +21,7 @@ import retrofit2.Retrofit
 import retrofit2.Response
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.GET
@@ -29,6 +31,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Header
 import java.io.IOException
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 /** Supabase sessions with Render-throttled password sign-in and optional authenticated Render RPC transport. */
@@ -38,9 +41,43 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi {
-    override suspend fun login(body: LoginRequest): AuthResponse = authenticate {
-        renderAuth.login(body)
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
+    override suspend fun login(body: LoginRequest): AuthResponse {
+        val session = renderAuth.login(body)
+        val token = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IllegalStateException("The sign-in response did not contain a session.")
+        val factors = auth.factors("Bearer $token")
+        val availableFactors = (factors.totp.orEmpty() + factors.phone.orEmpty() + factors.all.orEmpty())
+            .distinctBy { it.id }
+        val verifiedTotpFactors = availableFactors.filter {
+            it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
+        }
+        val hasUnsupportedVerifiedFactor = availableFactors.any {
+            it.status.equals("verified", ignoreCase = true) && !it.factorType.equals("totp", ignoreCase = true)
+        }
+        if (verifiedTotpFactors.isEmpty() && hasUnsupportedVerifiedFactor) {
+            throw UnsupportedMfaFactorException("This account has a verified authenticator type that TACResQ Android cannot verify yet. Contact support before signing in.")
+        }
+        if (verifiedTotpFactors.isNotEmpty()) {
+            val profile = if (bridgeRpc != null) {
+                bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
+            } else {
+                rpc.me("Bearer $token")
+            }
+            return AuthResponse(
+                token = token,
+                user = profile,
+                mfaFactors = verifiedTotpFactors.map {
+                    TotpFactor(it.id, it.status, it.factorType, it.friendlyName)
+                },
+            )
+        }
+        val profile = if (bridgeRpc != null) {
+            bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
+        } else {
+            rpc.me("Bearer $token")
+        }
+        return AuthResponse(token = token, user = profile)
     }
 
     override suspend fun requestPasswordRecovery(email: String) {
@@ -64,6 +101,126 @@ class SupabaseTacApi private constructor(
     override suspend fun updatePassword(accessToken: String, password: String) {
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
+    }
+
+    override suspend fun requiresMfaForSession(accessToken: String): Boolean {
+        require(accessToken.isNotBlank())
+        val assuranceLevel = jwtAssuranceLevel(accessToken) ?: return true
+        val response = auth.factors("Bearer $accessToken")
+        val hasVerifiedFactor = (response.totp.orEmpty() + response.phone.orEmpty() + response.all.orEmpty())
+            .distinctBy { it.id }
+            .any { it.status.equals("verified", ignoreCase = true) }
+        // Supabase documents aal2 -> aal1 as a stale JWT after MFA is disabled.
+        // Without a refresh token in this app's persisted session, fail closed and
+        // require a fresh sign-in when the last verified factor has disappeared.
+        return when (assuranceLevel) {
+            "aal1" -> hasVerifiedFactor
+            "aal2" -> !hasVerifiedFactor
+            else -> true
+        }
+    }
+
+    private fun jwtAssuranceLevel(accessToken: String): String? {
+        return try {
+            val segments = accessToken.split(".")
+            if (segments.size != 3) return null
+            val payload = String(Base64.getUrlDecoder().decode(segments[1]), Charsets.UTF_8)
+            val claims = JsonParser.parseString(payload).asJsonObject
+            claims.get("aal")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString
+                ?: "aal1"
+        } catch (_: Exception) {
+            // An unreadable saved token is not allowed to open the app; the repository clears it.
+            null
+        }
+    }
+
+    override suspend fun totpFactors(): List<TotpFactor> {
+        val response = auth.factors()
+        return (response.totp.orEmpty() + response.all.orEmpty())
+            .distinctBy { it.id }
+            .filter { it.factorType.equals("totp", ignoreCase = true) }
+            .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
+    }
+
+    override suspend fun enrollTotp(): TotpEnrollment {
+        val response = auth.enrollFactor(EnrollTotpRequest())
+        val factorId = response.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator setup did not return a factor identifier.")
+        val totp = response.totp
+            ?: throw IOException("The authenticator setup did not return a TOTP secret.")
+        val secret = totp.secret?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator setup did not return a TOTP secret.")
+        val uri = totp.uri?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator setup did not return a provisioning URI.")
+        return TotpEnrollment(factorId, secret, uri)
+    }
+
+    override suspend fun verifyTotpEnrollment(factorId: String, code: String): String =
+        verifyTotpFactor(factorId, code)
+
+    override suspend fun verifyLoginTotp(
+        accessToken: String,
+        factorId: String,
+        code: String,
+    ): AuthResponse {
+        require(accessToken.isNotBlank())
+        require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit code from your authenticator app."
+        }
+        val challenge = auth.challengeFactor(factorId, EmptyRpcBody(), "Bearer $accessToken")
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
+        val session = auth.verifyFactor(
+            factorId,
+            VerifyTotpRequest(challengeId, code),
+            "Bearer $accessToken",
+        )
+        val elevatedToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authenticator verification did not return an updated session.")
+        if (jwtAssuranceLevel(elevatedToken) != "aal2") {
+            throw IOException("Authenticator verification did not elevate the session to AAL2.")
+        }
+        val profile = if (bridgeRpc != null) {
+            bridgeRpc.me(EmptyRpcBody(), "Bearer $elevatedToken")
+        } else {
+            rpc.me("Bearer $elevatedToken")
+        }
+        return AuthResponse(token = elevatedToken, user = profile)
+    }
+
+    override suspend fun disableTotp(factorId: String, code: String): String {
+        val elevatedToken = verifyTotpFactor(factorId, code)
+        auth.unenrollFactor(factorId, "Bearer $elevatedToken")
+        return elevatedToken
+    }
+
+    override suspend fun cancelPendingTotp(factorId: String) {
+        val factor = totpFactors().firstOrNull { it.id == factorId }
+            ?: throw IOException("The pending authenticator setup could not be found.")
+        if (factor.status.equals("verified", ignoreCase = true)) {
+            throw IOException("A verified authenticator must be confirmed with its current code before removal.")
+        }
+        auth.unenrollFactor(factorId, null)
+    }
+
+    private suspend fun verifyTotpFactor(factorId: String, code: String): String {
+        require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$"))) {
+            "The authenticator factor is invalid. Refresh the security settings and try again."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) { "Enter the six-digit code from your authenticator app." }
+        val challenge = auth.challengeFactor(factorId, EmptyRpcBody())
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
+        val elevatedToken = auth.verifyFactor(factorId, VerifyTotpRequest(challengeId, code))
+            .accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authenticator verification did not return an updated session.")
+        if (jwtAssuranceLevel(elevatedToken) != "aal2") {
+            throw IOException("Authenticator verification did not elevate the session to AAL2.")
+        }
+        return elevatedToken
     }
 
     override suspend fun register(body: RegisterRequest): AuthResponse = authenticate(emailConfirmationAllowed = true) {
@@ -229,6 +386,41 @@ class SupabaseTacApi private constructor(
         // The current Render bridge allowlist has no notification routes yet. Use the
         // authenticated Supabase RPC directly; the same stored session token is applied.
         return rpc.myNotifications(NotificationsLimitRpc(limit))
+    }
+
+    override suspend fun myUnreadNotificationsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification> {
+        require(limit in 1..100) { "Notification page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Notification cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Notification cursor is invalid."
+        }
+        return rpc.myUnreadNotificationsPage(
+            UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)
+        )
+    }
+
+    override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Boolean {
+        require(notificationId > 0) { "Notification ID must be positive." }
+        return rpc.acknowledgeEmergencyNotification(NotificationByIdRpc(notificationId))
+    }
+
+    override suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification> {
+        require(limit in 1..100) { "Emergency alert page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Emergency alert cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Emergency alert cursor is invalid."
+        }
+        return rpc.myUnacknowledgedEmergencyAlertsPage(
+            UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)
+        )
     }
 
     override suspend fun myNotification(notificationId: Long): UserNotification? {
@@ -462,6 +654,32 @@ private interface RenderAuthWire {
 }
 
 private interface SupabaseAuthWire {
+    @GET("auth/v1/user")
+    suspend fun factors(@Header("Authorization") authorization: String? = null): SupabaseMfaFactors
+
+    @POST("auth/v1/factors")
+    suspend fun enrollFactor(@Body body: EnrollTotpRequest): SupabaseMfaEnrollment
+
+    @POST("auth/v1/factors/{factor_id}/challenge")
+    suspend fun challengeFactor(
+        @Path("factor_id") factorId: String,
+        @Body body: EmptyRpcBody,
+        @Header("Authorization") authorization: String? = null,
+    ): SupabaseMfaChallenge
+
+    @POST("auth/v1/factors/{factor_id}/verify")
+    suspend fun verifyFactor(
+        @Path("factor_id") factorId: String,
+        @Body body: VerifyTotpRequest,
+        @Header("Authorization") authorization: String? = null,
+    ): SupabaseSession
+
+    @DELETE("auth/v1/factors/{factor_id}")
+    suspend fun unenrollFactor(
+        @Path("factor_id") factorId: String,
+        @Header("Authorization") authorization: String? = null,
+    )
+
     @POST("auth/v1/recover")
     suspend fun recoverPassword(
         @Body body: RecoveryEmailRequest,
@@ -625,6 +843,15 @@ private interface SupabaseRpcWire {
     @POST("rest/v1/rpc/api_my_notifications")
     suspend fun myNotifications(@Body body: NotificationsLimitRpc): List<UserNotification>
 
+    @POST("rest/v1/rpc/api_my_unread_notifications_page")
+    suspend fun myUnreadNotificationsPage(@Body body: UnreadNotificationsPageRpc): List<UserNotification>
+
+    @POST("rest/v1/rpc/api_ack_emergency_notification")
+    suspend fun acknowledgeEmergencyNotification(@Body body: NotificationByIdRpc): Boolean
+
+    @POST("rest/v1/rpc/api_my_unacknowledged_emergency_alerts_page")
+    suspend fun myUnacknowledgedEmergencyAlertsPage(@Body body: UnreadNotificationsPageRpc): List<UserNotification>
+
     @POST("rest/v1/rpc/api_my_notification")
     suspend fun myNotification(@Body body: NotificationByIdRpc): UserNotification?
 
@@ -682,6 +909,40 @@ private data class SupabaseSession(
     @SerializedName("access_token") val accessToken: String?,
     @SerializedName("expires_in") val expiresInSeconds: Long?,
 )
+private data class SupabaseMfaFactors(
+    val factors: List<SupabaseMfaFactor>?,
+) {
+    val all: List<SupabaseMfaFactor>? get() = factors
+    val totp: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("totp", ignoreCase = true) }
+    val phone: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("phone", ignoreCase = true) }
+}
+
+/** A verified authentication policy the current Android client cannot satisfy. */
+class UnsupportedMfaFactorException(message: String) : Exception(message)
+private data class SupabaseMfaFactor(
+    val id: String,
+    val status: String,
+    @SerializedName("factor_type") val factorType: String,
+    @SerializedName("friendly_name") val friendlyName: String?,
+)
+private data class SupabaseMfaEnrollment(
+    val id: String?,
+    val totp: SupabaseTotpData?,
+)
+private data class SupabaseTotpData(
+    val secret: String?,
+    val uri: String?,
+    @SerializedName("qr_code") val qrCode: String?,
+)
+private data class SupabaseMfaChallenge(val id: String?)
+private data class EnrollTotpRequest(
+    @SerializedName("factor_type") val factorType: String = "totp",
+    @SerializedName("friendly_name") val friendlyName: String = "TACResQ Android",
+)
+private data class VerifyTotpRequest(
+    @SerializedName("challenge_id") val challengeId: String,
+    val code: String,
+)
 private data class RecoveryEmailRequest(val email: String)
 private data class RecoveryVerifyRequest(
     @SerializedName("token_hash") val tokenHash: String,
@@ -731,6 +992,11 @@ private data class RevokeDeviceRpc(
 )
 private data class RecoverDevicesRpc(@SerializedName("p_reason") val reason: String)
 private data class NotificationsLimitRpc(@SerializedName("p_limit") val limit: Int)
+private data class UnreadNotificationsPageRpc(
+    @SerializedName("p_limit") val limit: Int,
+    @SerializedName("p_before_created_at") val beforeCreatedAt: String?,
+    @SerializedName("p_before_id") val beforeId: Long?,
+)
 private data class NotificationByIdRpc(@SerializedName("p_notification_id") val notificationId: Long)
 private data class MarkNotificationReadRpc(@SerializedName("p_notification_id") val notificationId: Long)
 private data class RealtimeNotificationAckRpc(

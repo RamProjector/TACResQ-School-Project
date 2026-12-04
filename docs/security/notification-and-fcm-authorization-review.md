@@ -8,9 +8,10 @@
 
 - Direct SELECT/INSERT/UPDATE/DELETE on `user_notifications` is revoked from client roles; its identity sequence is also closed.
 - `api_my_notifications` derives the recipient profile from `auth.uid()`, enforces a bounded page size (1–100), and returns only that profile's notifications.
+- `api_my_unread_notifications_page` is a separate authenticated-only SECURITY DEFINER RPC for the emergency monitor. It returns only the caller's unread rows and uses a `(created_at,id)` keyset cursor; each reconciliation restarts at the newest row to recover late-committing transactions.
 - `api_my_notification` treats the notification ID as a locator, not authorization. It returns a row only when the authenticated profile owns it; missing and non-owned IDs are indistinguishable.
 - `api_mark_notification_read` updates only a notification owned by the caller and returns the same false result for missing and non-owned IDs.
-- The three client-facing notification RPCs use `SECURITY DEFINER`, pin `search_path = pg_catalog`, schema-qualify application references, and revoke PUBLIC/anon execution before granting authenticated execution.
+- The four client-facing notification RPCs use `SECURITY DEFINER`, pin `search_path = pg_catalog`, schema-qualify application references, and revoke PUBLIC/anon execution before granting authenticated execution.
 
 ### FCM installation token lifecycle
 

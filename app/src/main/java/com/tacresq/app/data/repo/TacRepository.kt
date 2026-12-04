@@ -32,6 +32,10 @@ import com.tacresq.app.data.remote.ReleaseIncidentAssignmentRpc
 import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
+import com.tacresq.app.data.remote.TacMfaApi
+import com.tacresq.app.data.remote.TotpFactor
+import com.tacresq.app.data.remote.UnsupportedMfaFactorException
+import com.tacresq.app.data.remote.TotpEnrollment
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.TacNotificationApi
 import com.tacresq.app.data.remote.TacPushApi
@@ -40,14 +44,15 @@ import com.tacresq.app.data.remote.TacChatApi
 import com.tacresq.app.data.remote.UpdateStatusRequest
 import com.tacresq.app.data.remote.UpdateMyIncidentRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -65,6 +70,11 @@ class ApiException(
     val httpCode: Int? = null,
     val retryAfterSeconds: Int? = null,
 ) : Exception(message)
+
+private data class PendingMfaLogin(
+    val accessToken: String,
+    val factors: List<TotpFactor>,
+)
 
 /**
  * Only discard a saved SOS after a response that definitively rejects the operation.
@@ -87,39 +97,188 @@ class TacRepository(
     private val store: SessionStore,
     private val tokenHolder: TokenHolder,
     private val appScope: CoroutineScope,
-) : NotificationRepository {
+) : NotificationRepository, AuthRepository {
+    private val sessionPublicationGate = SessionPublicationGate(tokenHolder)
+
     /** Loading until the saved session is read, with a recoverable state on persistent I/O failure. */
-    val sessionState: StateFlow<SessionState> = combine(
-        store.session,
-        store.sessionReadError,
-        store.sessionReadLoading,
-    ) { session, readError, readLoading ->
-        when {
-            readLoading -> SessionState.Loading
-            readError -> SessionState.RestoreFailed
-            session == null -> SessionState.LoggedOut
-            else -> SessionState.LoggedIn(session)
+    private val mutableSessionState = MutableStateFlow<SessionState>(SessionState.Loading)
+    val sessionState: StateFlow<SessionState> = mutableSessionState.asStateFlow()
+
+    init {
+        appScope.launch {
+            combine(
+                store.session,
+                store.sessionReadError,
+                store.sessionReadLoading,
+            ) { session, readError, readLoading ->
+                when {
+                    readLoading -> SessionState.Loading
+                    readError -> SessionState.RestoreFailed
+                    session == null -> SessionState.LoggedOut
+                    else -> SessionState.LoggedIn(session)
+                }
+            }.collectLatest { state ->
+                if (state == SessionState.Loading) {
+                    val checkedRevision = sessionPublicationGate.currentRevision()
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        tokenHolder.value = null
+                        mutableSessionState.value = SessionState.Loading
+                    }
+                    return@collectLatest
+                }
+
+                if (state == SessionState.RestoreFailed) {
+                    val checkedRevision = sessionPublicationGate.currentRevision()
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        tokenHolder.value = null
+                        mutableSessionState.value = SessionState.RestoreFailed
+                    }
+                    return@collectLatest
+                }
+
+                val loggedIn = state as? SessionState.LoggedIn
+                if (loggedIn == null) {
+                    val checkedRevision = sessionPublicationGate.currentRevision()
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        // A delayed LoggedOut emission must not clear a newer persisted session.
+                        val persisted = runCatching { store.session.first() }.getOrNull()
+                        if (persisted != null) {
+                            mutableSessionState.value = SessionState.Loading
+                        } else {
+                            tokenHolder.value = null
+                            mutableSessionState.value = SessionState.LoggedOut
+                        }
+                    }
+                    return@collectLatest
+                }
+
+                val checkedRevision = sessionPublicationGate.currentRevision()
+                val mfaApi = api as? TacMfaApi
+                if (mfaApi == null) {
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                            mutableSessionState.value = SessionState.Loading
+                        } else {
+                            tokenHolder.value = loggedIn.session.token
+                            mutableSessionState.value = state
+                        }
+                    }
+                    return@collectLatest
+                }
+
+                try {
+                    val requiresMfa = mfaApi.requiresMfaForSession(loggedIn.session.token)
+                    if (requiresMfa) {
+                        sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                            if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                                mutableSessionState.value = SessionState.Loading
+                            } else {
+                                tokenHolder.value = null
+                                mutableSessionState.value = SessionState.LoggedOut
+                                withContext(NonCancellable) { store.clear() }
+                            }
+                        }
+                    } else {
+                        sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                            if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                                mutableSessionState.value = SessionState.Loading
+                            } else {
+                                tokenHolder.value = loggedIn.session.token
+                                mutableSessionState.value = state
+                            }
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: HttpException) {
+                    if (failure.code() == 401) {
+                        sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                            if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                                mutableSessionState.value = SessionState.Loading
+                            } else {
+                                tokenHolder.value = null
+                                withContext(NonCancellable) { store.clear() }
+                                mutableSessionState.value = SessionState.LoggedOut
+                            }
+                        }
+                    } else {
+                        sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                            tokenHolder.value = null
+                            mutableSessionState.value = SessionState.RestoreFailed
+                        }
+                    }
+                } catch (_: Exception) {
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        tokenHolder.value = null
+                        mutableSessionState.value = SessionState.RestoreFailed
+                    }
+                }
+            }
         }
     }
-        .onEach { state ->
-            tokenHolder.value = (state as? SessionState.LoggedIn)?.session?.token
-        }
-        .stateIn(appScope, SharingStarted.Eagerly, SessionState.Loading)
+
+    /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
+    private var pendingMfaLogin: PendingMfaLogin? = null
+    override val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
+    override val pendingMfaFactors: List<TotpFactor> get() = pendingMfaLogin?.factors.orEmpty()
 
     /** Re-run the bounded DataStore restore attempt after a visible storage error. */
     fun retrySessionRestore() = store.retrySessionRead()
 
-    suspend fun login(email: String, password: String): Result<Unit> = call {
-        startSession(api.login(LoginRequest(email.trim(), password)))
+    override suspend fun login(email: String, password: String): Result<Unit> = call {
+        val response = api.login(LoginRequest(email.trim(), password))
+        if (response.requiresMfa) {
+            pendingMfaLogin = PendingMfaLogin(
+                accessToken = response.token,
+                factors = response.mfaFactors,
+            )
+        } else {
+            pendingMfaLogin = null
+            startSession(response)
+        }
     }
 
-    suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
+    override suspend fun completeMfaLogin(code: String, factorId: String): Result<Unit> = call {
+        val pending = pendingMfaLogin
+            ?: throw ApiException("The authenticator sign-in step expired. Sign in again.")
+        if (!code.matches(Regex("^[0-9]{6}$"))) {
+            throw ApiException("Enter the six-digit code from your authenticator app.")
+        }
+        if (pending.factors.none { it.id == factorId }) {
+            throw ApiException("Choose an authenticator linked to this account.")
+        }
+        val response = requireMfaApi().verifyLoginTotp(
+            pending.accessToken,
+            factorId,
+            code,
+        )
+        pendingMfaLogin = null
+        startSession(response)
+    }
+
+    override fun cancelMfaLogin() {
+        val token = pendingMfaLogin?.accessToken
+        pendingMfaLogin = null
+        if (!token.isNullOrBlank()) {
+            appScope.launch(Dispatchers.IO) {
+                try {
+                    api.logout(token)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The unpersisted AAL1 token is short-lived; local sign-in remains cancelled.
+                }
+            }
+        }
+    }
+
+    override suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
         val recoveryApi = api as? TacPasswordRecoveryApi
             ?: throw ApiException("Password recovery is unavailable in demo mode.")
         recoveryApi.requestPasswordRecovery(email.trim())
     }
 
-    suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
+    override suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
         require(tokenHash.matches(Regex("^[A-Za-z0-9_-]{16,2048}$"))) {
             "The recovery link is invalid or expired. Request a new link."
         }
@@ -137,7 +296,7 @@ class TacRepository(
         store.saveRecoverySession(SessionStore.RecoverySession(recovery.accessToken, expiresAt))
     }
 
-    suspend fun hasPasswordRecoverySession(): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun hasPasswordRecoverySession(): Boolean = withContext(Dispatchers.IO) {
         try {
             store.getRecoverySession() != null
         } catch (cancelled: CancellationException) {
@@ -147,7 +306,7 @@ class TacRepository(
         }
     }
 
-    suspend fun completePasswordRecovery(password: String): Result<Unit> = call {
+    override suspend fun completePasswordRecovery(password: String): Result<Unit> = call {
         val recovery = store.getRecoverySession()
             ?: throw ApiException("The recovery session expired. Request a new password-reset link.")
         if (recovery.expiresAtEpochMillis <= System.currentTimeMillis()) {
@@ -166,15 +325,82 @@ class TacRepository(
         store.clearRecoverySession()
     }
 
-    suspend fun clearPasswordRecovery() {
+    override suspend fun clearPasswordRecovery() {
         store.clearRecoverySession()
     }
 
-    suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
+    val supportsTotp: Boolean get() = api is TacMfaApi
+
+    suspend fun totpFactors(): Result<List<TotpFactor>> = call {
+        requireMfaApi().totpFactors()
+    }
+
+    suspend fun enrollTotp(): Result<TotpEnrollment> = call {
+        requireSignedInForMfa()
+        requireMfaApi().enrollTotp()
+    }
+
+    suspend fun verifyTotpEnrollment(factorId: String, code: String): Result<Unit> = call {
+        val token = requireMfaApi().verifyTotpEnrollment(factorId, code)
+        saveElevatedSession(token)
+    }
+
+    suspend fun disableTotp(factorId: String, code: String): Result<Unit> = call {
+        val token = requireMfaApi().disableTotp(factorId, code)
+        saveElevatedSession(token)
+    }
+
+    suspend fun cancelPendingTotp(factorId: String): Result<Unit> = call {
+        requireMfaApi().cancelPendingTotp(factorId)
+    }
+
+    private fun requireMfaApi(): TacMfaApi = api as? TacMfaApi
+        ?: throw ApiException("Two-step verification is available only in the Supabase-backed app.")
+
+    private fun requireSignedInForMfa() {
+        if (sessionState.value !is SessionState.LoggedIn || tokenHolder.value.isNullOrBlank()) {
+            throw ApiException("Sign in again before changing two-step verification.")
+        }
+    }
+
+    private suspend fun saveElevatedSession(accessToken: String) {
+        require(accessToken.isNotBlank()) { "Authenticator verification did not return a valid session." }
+        val checkedRevision = sessionPublicationGate.currentRevision()
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again before changing security settings.")
+        val updated = current.copy(token = accessToken)
+        try {
+            val saved = sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                if (runCatching { store.session.first() }.getOrNull() != current) {
+                    throw ApiException("Your session ended. Sign in again before changing security settings.")
+                }
+                try {
+                    store.save(updated)
+                    tokenHolder.value = accessToken
+                    mutableSessionState.value = SessionState.LoggedIn(updated)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    // Never leave the lower-assurance bearer active if elevation cannot be persisted.
+                    tokenHolder.value = null
+                    mutableSessionState.value = SessionState.LoggedOut
+                    withContext(NonCancellable) { store.clear() }
+                    throw failure
+                }
+            }
+            if (saved == null) {
+                throw ApiException("Your session changed. Sign in again before changing security settings.")
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        }
+    }
+
+    override suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
         startSession(api.register(RegisterRequest(name.trim(), email.trim(), phone.trim(), password)))
     }
 
-    suspend fun resendSignupConfirmation(email: String): Result<Unit> = call {
+    override suspend fun resendSignupConfirmation(email: String): Result<Unit> = call {
         require(email.isNotBlank()) { "Enter your email address." }
         api.resendSignupConfirmation(email.trim())
     }
@@ -306,6 +532,43 @@ class TacRepository(
             ?: throw ApiException("Notifications are not available with the configured backend.")
         require(limit in 1..100) { "Notification page size must be between 1 and 100." }
         notificationApi.myNotifications(limit)
+    }
+
+    suspend fun myUnreadNotificationsPage(
+        limit: Int = 100,
+        beforeCreatedAt: String? = null,
+        beforeId: Long? = null,
+    ): Result<List<UserNotification>> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(limit in 1..100) { "Notification page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Notification cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Notification cursor is invalid."
+        }
+        notificationApi.myUnreadNotificationsPage(limit, beforeCreatedAt, beforeId)
+    }
+
+    override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Result<Boolean> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(notificationId > 0) { "Notification ID must be positive." }
+        notificationApi.acknowledgeEmergencyNotification(notificationId)
+    }
+
+    override suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): Result<List<UserNotification>> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(limit in 1..100) { "Emergency alert page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Emergency alert cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Emergency alert cursor is invalid."
+        }
+        notificationApi.myUnacknowledgedEmergencyAlertsPage(limit, beforeCreatedAt, beforeId)
     }
 
     override suspend fun myNotification(notificationId: Long): Result<UserNotification?> = call {
@@ -637,25 +900,55 @@ class TacRepository(
     // ---- internals ----
 
     private suspend fun startSession(response: AuthResponse) {
-        // Persist first: if Keystore encryption/storage fails, don't leave a valid bearer
-        // token in memory while the UI correctly treats the user as signed out.
-        store.save(Session(response.token, response.user))
-        tokenHolder.value = response.token
+        sessionPublicationGate.transition {
+            // Keep the previous bearer unavailable until the newly persisted session passes
+            // the restore/MFA gate and publishes state plus token together.
+            tokenHolder.value = null
+            mutableSessionState.value = SessionState.Loading
+            try {
+                store.save(Session(response.token, response.user))
+            } catch (cancelled: CancellationException) {
+                mutableSessionState.value = SessionState.LoggedOut
+                throw cancelled
+            } catch (failure: Exception) {
+                mutableSessionState.value = SessionState.LoggedOut
+                throw failure
+            }
+        }
     }
 
     private suspend fun endSession() {
-        tokenHolder.value = null
-        store.clear()
+        sessionPublicationGate.transition {
+            tokenHolder.value = null
+            pendingMfaLogin = null
+            mutableSessionState.value = SessionState.LoggedOut
+            withContext(NonCancellable) { store.clear() }
+        }
+    }
+
+    private suspend fun endSessionIfCurrent(checkedRevision: Long, expectedToken: String) {
+        sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+            if (tokenHolder.value == expectedToken) {
+                tokenHolder.value = null
+                pendingMfaLogin = null
+                mutableSessionState.value = SessionState.LoggedOut
+                withContext(NonCancellable) { store.clear() }
+            }
+        }
     }
 
     private suspend fun <T> call(block: suspend () -> T): Result<T> {
+        val checkedRevision = sessionPublicationGate.currentRevision()
+        val tokenAtStart = tokenHolder.value
         return try {
             Result.success(withContext(Dispatchers.IO) { block() })
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
             // An expired or revoked token sends the user back to the login screen.
-            if (e.code() == 401 && tokenHolder.value != null) endSession()
+            if (e.code() == 401 && !tokenAtStart.isNullOrBlank()) {
+                endSessionIfCurrent(checkedRevision, tokenAtStart)
+            }
             val retryAfterSeconds = if (e.code() == 429) {
                 e.response()?.headers()?.get("Retry-After")
                     ?.toLongOrNull()
@@ -665,6 +958,8 @@ class TacRepository(
                 null
             }
             Result.failure(ApiException(errorMessage(e), e.code(), retryAfterSeconds))
+        } catch (e: UnsupportedMfaFactorException) {
+            Result.failure(ApiException(e.message ?: "This authenticator type is not supported. Contact support."))
         } catch (e: IOException) {
             Result.failure(ApiException("No connection. Check your network and try again."))
         } catch (e: EmailConfirmationRequiredException) {

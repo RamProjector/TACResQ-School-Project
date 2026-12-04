@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val STATE_NOTIFICATION_ID = "tacresq.state.notification_id"
+        const val STATE_NOTIFICATION_ACKNOWLEDGE = "tacresq.state.notification_acknowledge"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,9 +34,16 @@ class MainActivity : ComponentActivity() {
         acceptAuthReturn(intent)
         // A new notification launch intent takes precedence over an older saved tap.
         notificationTap = PushNotificationTap.from(intent)
-            ?: savedInstanceState?.getString(STATE_NOTIFICATION_ID)
-                ?.takeIf(PushNotificationIdentity::isValidNotificationId)
-                ?.let(::PushNotificationTap)
+            ?: savedInstanceState?.let { state ->
+                state.getString(STATE_NOTIFICATION_ID)
+                    ?.takeIf(PushNotificationIdentity::isValidNotificationId)
+                    ?.let { id ->
+                        PushNotificationTap(
+                            id,
+                            state.getBoolean(STATE_NOTIFICATION_ACKNOWLEDGE, false),
+                        )
+                    }
+            }
         val container = (application as TacResqApp).container
         val themeModeFlow = observeThemeMode()
         setContent {
@@ -66,13 +74,17 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        notificationTap?.let { outState.putString(STATE_NOTIFICATION_ID, it.notificationId) }
+        notificationTap?.let {
+            outState.putString(STATE_NOTIFICATION_ID, it.notificationId)
+            outState.putBoolean(STATE_NOTIFICATION_ACKNOWLEDGE, it.acknowledge)
+        }
         super.onSaveInstanceState(outState)
     }
 
     private fun consumeNotificationTap() {
         notificationTap = null
         intent?.removeExtra(com.tacresq.app.notifications.TacResqFirebaseMessagingService.EXTRA_NOTIFICATION_ID)
+        intent?.removeExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT)
         if (intent?.data?.scheme == "tacresq" && intent?.data?.host == "notification") {
             intent?.data = null
         }

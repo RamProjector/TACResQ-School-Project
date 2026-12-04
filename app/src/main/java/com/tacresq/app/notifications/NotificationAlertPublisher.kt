@@ -22,6 +22,7 @@ object NotificationAlertPublisher {
     private const val KEY_DISPLAYED_IDS = "displayed_notification_ids_ordered"
     private const val LEGACY_KEY_DISPLAYED_IDS = "displayed_notification_ids"
     private const val MAX_REMEMBERED_IDS = 200
+    private const val KEY_ACTIVE_EMERGENCY_IDS = "active_emergency_notification_ids"
 
     fun wasDisplayed(context: Context, notificationId: String): Boolean {
         if (notificationId.isBlank()) return false
@@ -56,6 +57,65 @@ object NotificationAlertPublisher {
         body = notification.body.orEmpty(),
         incidentId = notification.incidentId?.toString(),
     )
+
+    fun publishEmergencyAlarm(
+        context: Context,
+        notification: UserNotification,
+        role: Role,
+    ): Boolean = publish(
+        context = context,
+        notificationId = notification.id.toString(),
+        eventType = notification.eventType,
+        role = role,
+        title = notification.title.orEmpty(),
+        body = notification.body.orEmpty(),
+        incidentId = notification.incidentId?.toString(),
+        ongoing = true,
+    )
+
+    fun cancelEmergencyAlarm(context: Context, notificationId: Long) {
+        if (notificationId < 1) return
+        NotificationManagerCompat.from(context).cancel(
+            PushNotificationIdentity.notificationManagerTag(notificationId.toString()),
+            0,
+        )
+    }
+
+    fun reconcileEmergencyAlarms(
+        context: Context,
+        notifications: List<UserNotification>,
+        role: Role,
+    ): Boolean {
+        val appContext = context.applicationContext
+        PushNotificationChannels.ensure(appContext)
+        val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val previousIds = preferences.getStringSet(KEY_ACTIVE_EMERGENCY_IDS, emptySet()).orEmpty()
+        if (!PushNotificationChannels.emergencyAlertsEnabled(appContext)) {
+            previousIds.forEach { id ->
+                NotificationManagerCompat.from(appContext).cancel(
+                    PushNotificationIdentity.notificationManagerTag(id),
+                    0,
+                )
+            }
+            preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, emptySet()).apply()
+            return false
+        }
+
+        val activeIds = notifications.map { it.id.toString() }.toSet()
+        (previousIds - activeIds).forEach { id ->
+            NotificationManagerCompat.from(appContext).cancel(
+                PushNotificationIdentity.notificationManagerTag(id),
+                0,
+            )
+        }
+        notifications.forEach { notification ->
+            runCatching { publishEmergencyAlarm(appContext, notification, role) }
+        }
+        preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, activeIds).apply()
+        // One failed notification post must not silence the independent alarm
+        // for another actionable incident. App/channel settings remain the gate.
+        return PushNotificationChannels.emergencyAlertsAudible(appContext)
+    }
 
     fun publishFallbackPrompt(
         context: Context,
@@ -137,6 +197,7 @@ object NotificationAlertPublisher {
         title: String,
         body: String,
         incidentId: String?,
+        ongoing: Boolean = false,
     ): Boolean {
         if (notificationId.isBlank() || !PushTokenCoordinator.notificationsAllowed(context)) return false
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -144,7 +205,7 @@ object NotificationAlertPublisher {
             val displayed = readDisplayedIds(preferences)
             // Realtime and FCM share one handled-ID history. Baseline history is
             // intentionally suppressed too, so never re-display a known ID.
-            if (notificationId in displayed) return true
+            if (notificationId in displayed && !ongoing) return true
 
             PushNotificationChannels.ensure(context)
             val channelId = PushNotificationChannels.channelFor(eventType, role)
@@ -152,6 +213,7 @@ object NotificationAlertPublisher {
                 val channel = context.getSystemService(android.app.NotificationManager::class.java)
                     .getNotificationChannel(channelId)
                 if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
+                if (ongoing && channelId != PushNotificationChannels.EMERGENCY_CHANNEL) return false
             }
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -177,15 +239,43 @@ object NotificationAlertPublisher {
                 .setContentText(body.ifBlank { "Open TACResQ to review a new incident update." })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(pendingIntent)
-                .setAutoCancel(true)
+                // Keep incident-specific titles and descriptions off the lock screen.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, channelId)
+                        .setSmallIcon(com.tacresq.app.R.drawable.ic_tacresq_emergency_launcher)
+                        .setContentTitle("TACResQ emergency alert")
+                        .setContentText("Open TACResQ to view emergency details.")
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .build(),
+                )
+                .setAutoCancel(!ongoing)
+                .setOngoing(ongoing)
+                .setOnlyAlertOnce(ongoing)
+                .setCategory(if (ongoing) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_EVENT)
                 .setPriority(if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-                .build()
+            if (ongoing) {
+                val acknowledgeIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    data = Uri.parse("tacresq://notifications/$notificationId/acknowledge")
+                    putExtra(TacResqFirebaseMessagingService.EXTRA_NOTIFICATION_ID, notificationId)
+                    putExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true)
+                }
+                val acknowledgePendingIntent = PendingIntent.getActivity(
+                    context,
+                    "ack:$notificationId".hashCode(),
+                    acknowledgeIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                notification.addAction(0, "Acknowledge", acknowledgePendingIntent)
+            }
+            val builtNotification = notification.build()
 
             return try {
                 NotificationManagerCompat.from(context).notify(
                     PushNotificationIdentity.notificationManagerTag(notificationId),
                     0,
-                    notification,
+                    builtNotification,
                 )
                 displayed.add(notificationId)
                 trimOldest(displayed)

@@ -7,7 +7,10 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.ServiceCompat
 import com.tacresq.app.R
 import com.tacresq.app.AppConfig
@@ -26,6 +29,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * App-wide primary notification listener. This service, not the inbox screen, owns
@@ -39,6 +44,11 @@ class EmergencyNotificationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var monitorJob: Job? = null
     private var activeProfileId: Long? = null
+    private val refreshMutex = Mutex()
+    private val emergencyAlarmTracker = EmergencyAlarmTracker()
+    private var emergencyAlarmPlayer: MediaPlayer? = null
+    @Volatile
+    private var emergencyAlarmShouldPlay = false
 
     override fun onCreate() {
         super.onCreate()
@@ -50,6 +60,26 @@ class EmergencyNotificationService : Service() {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_REFRESH && monitorJob?.isActive == true) {
+            val profileId = activeProfileId
+            if (profileId != null) {
+                serviceScope.launch {
+                    val container = (application as? TacResqApp)?.container ?: return@launch
+                    val sessionState = container.repository.sessionState.first { it !is SessionState.Loading }
+                    val user = (sessionState as? SessionState.LoggedIn)?.session?.user
+                    if (
+                        user != null &&
+                        user.id == profileId &&
+                        (user.role == Role.DISPATCHER ||
+                            (user.role in setOf(Role.RESPONDER, Role.DRIVER) &&
+                                user.dutyStatus != null && user.dutyStatus != DutyStatus.OFF_DUTY))
+                    ) {
+                        refreshAndPublish(container, user.id, user.role)
+                    }
+                }
+            }
+            return START_STICKY
         }
         val requestedProfileId = intent
             ?.getLongExtra(EXTRA_PROFILE_ID, INVALID_PROFILE_ID)
@@ -152,38 +182,117 @@ class EmergencyNotificationService : Service() {
         container: com.tacresq.app.AppContainer,
         profileId: Long,
         role: Role,
-    ) {
-        val notifications = container.repository.myNotifications(limit = 100).getOrNull() ?: return
+    ) = refreshMutex.withLock {
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
         val baselineKey = "$KEY_BASELINE_ESTABLISHED:$profileId"
-        if (!preferences.getBoolean(baselineKey, false)) {
-            // Do not replay a historical inbox on first install. An unread assignment
-            // may be the active incident that caused this field user to sign in, so
-            // it still needs an immediate alert. Other history is marked as existing.
-            notifications.forEach { notification ->
-                val isImmediateEmergencyAlert = notification.readAt == null && (
-                    (role == Role.DISPATCHER && notification.eventType == "incident_request_created") ||
-                        ((role == Role.RESPONDER || role == Role.DRIVER) &&
-                            notification.eventType == "incident_assigned")
-                    )
-                if (isImmediateEmergencyAlert) {
-                    publishAndAcknowledge(container, notification, role)
-                } else {
-                    NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
+        val baselineEstablished = preferences.getBoolean(baselineKey, false)
+
+        // Restart every sweep from the newest unread row. A transaction can commit
+        // late with an older created_at/id; the next reconciliation must be able to
+        // discover it. Notification-ID deduplication prevents replay across sweeps.
+        val completed = reconcileUnreadNotificationPages(
+            loadPage = { limit, beforeCreatedAt, beforeId ->
+                container.repository.myUnreadNotificationsPage(limit, beforeCreatedAt, beforeId)
+            },
+            processPage = { notifications ->
+                notifications.forEach notificationLoop@ { notification ->
+                    if (notification.readAt != null) return@notificationLoop
+                    if (!baselineEstablished) {
+                        // Do not replay a historical inbox on first install. An unread
+                        // emergency arrival/assignment may still need immediate attention.
+                        val isImmediateEmergencyAlert =
+                            (role == Role.DISPATCHER && notification.eventType == "incident_request_created") ||
+                                ((role == Role.RESPONDER || role == Role.DRIVER) &&
+                                    notification.eventType == "incident_assigned")
+                        if (isImmediateEmergencyAlert) {
+                            publishAndAcknowledge(container, notification, role)
+                        } else {
+                            NotificationAlertPublisher.rememberAsExisting(
+                                this,
+                                notification.id.toString(),
+                            )
+                        }
+                    } else if (!NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())) {
+                        publishAndAcknowledge(container, notification, role)
+                    }
                 }
-            }
+            },
+        )
+
+        // Never establish the first-install baseline after a partial page scan. A
+        // failed page is retried from the newest row on the next Realtime/30s sweep.
+        if (completed && !baselineEstablished) {
             preferences.edit().putBoolean(baselineKey, true).apply()
-            return
         }
 
-        // Use notification IDs for deduplication instead of a monotonic ID cursor:
-        // concurrent DB transactions can commit out of sequence, and a cursor could
-        // permanently skip a lower ID that becomes visible after a higher one.
-        notifications.filter { notification ->
-            notification.readAt == null &&
-                !NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())
-        }.forEach { notification ->
-            publishAndAcknowledge(container, notification, role)
+        // Human acknowledgement is independent from read_at and the per-device
+        // Realtime delivery receipt. Read-but-unacknowledged emergency alerts remain
+        // in this caller-scoped page until the user explicitly acknowledges them.
+        val activeEmergencyAlerts = mutableListOf<com.tacresq.app.data.model.UserNotification>()
+        val emergencyScanCompleted = reconcileUnreadNotificationPages(
+            loadPage = { limit, beforeCreatedAt, beforeId ->
+                container.repository.myUnacknowledgedEmergencyAlertsPage(limit, beforeCreatedAt, beforeId)
+            },
+            processPage = { page -> activeEmergencyAlerts += page },
+        )
+        if (emergencyScanCompleted) {
+            emergencyAlarmTracker.replaceActive(activeEmergencyAlerts.map { it.id })
+            val audible = NotificationAlertPublisher.reconcileEmergencyAlarms(this, activeEmergencyAlerts, role)
+            updateEmergencyAlarmSound(audible && emergencyAlarmTracker.hasActiveAlerts())
+        } else if (activeEmergencyAlerts.isNotEmpty()) {
+            emergencyAlarmTracker.observe(activeEmergencyAlerts.map { it.id })
+            activeEmergencyAlerts.forEach {
+                NotificationAlertPublisher.publishEmergencyAlarm(this, it, role)
+            }
+            updateEmergencyAlarmSound(
+                PushNotificationChannels.emergencyAlertsAudible(this) &&
+                    emergencyAlarmTracker.hasActiveAlerts(),
+            )
+        }
+    }
+
+    private fun updateEmergencyAlarmSound(shouldPlay: Boolean) {
+        emergencyAlarmShouldPlay = shouldPlay
+        if (!shouldPlay) {
+            emergencyAlarmPlayer?.let { player ->
+                runCatching { if (player.isPlaying) player.stop() }
+                runCatching { player.release() }
+            }
+            emergencyAlarmPlayer = null
+            return
+        }
+        if (emergencyAlarmPlayer != null) return
+        runCatching {
+            val player = MediaPlayer()
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            val descriptor = resources.openRawResourceFd(R.raw.tacresq_emergency_alarm)
+            descriptor.use {
+                player.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+            }
+            player.isLooping = true
+            player.setOnPreparedListener { prepared ->
+                if (emergencyAlarmShouldPlay) {
+                    prepared.start()
+                } else {
+                    runCatching { prepared.release() }
+                    if (emergencyAlarmPlayer === prepared) emergencyAlarmPlayer = null
+                }
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                runCatching { failed.release() }
+                if (emergencyAlarmPlayer === failed) emergencyAlarmPlayer = null
+                true
+            }
+            emergencyAlarmPlayer = player
+            player.prepareAsync()
+        }.onFailure {
+            emergencyAlarmPlayer?.let { player -> runCatching { player.release() } }
+            emergencyAlarmPlayer = null
         }
     }
 
@@ -193,7 +302,7 @@ class EmergencyNotificationService : Service() {
         role: Role,
     ) {
         val displayed = NotificationAlertPublisher.publish(this, notification, role)
-        if (displayed && (role == Role.RESPONDER || role == Role.DRIVER)) {
+        if (displayed && role in setOf(Role.DISPATCHER, Role.RESPONDER, Role.DRIVER)) {
             container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
                 container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
             }
@@ -241,6 +350,8 @@ class EmergencyNotificationService : Service() {
     override fun onDestroy() {
         (application as? TacResqApp)?.container?.notificationRealtime?.stop()
         activeProfileId = null
+        emergencyAlarmTracker.replaceActive(emptyList())
+        updateEmergencyAlarmSound(false)
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -249,6 +360,7 @@ class EmergencyNotificationService : Service() {
 
     companion object {
         private const val ACTION_STOP = "com.tacresq.app.notifications.STOP_EMERGENCY_MONITOR"
+        private const val ACTION_REFRESH = "com.tacresq.app.notifications.REFRESH_EMERGENCY_MONITOR"
         private const val EXTRA_PROFILE_ID = "com.tacresq.app.notifications.PROFILE_ID"
         private const val INVALID_PROFILE_ID = -1L
         private const val MONITORING_CHANNEL = "tacresq_emergency_monitoring"
@@ -262,5 +374,12 @@ class EmergencyNotificationService : Service() {
 
         fun stopIntent(context: android.content.Context): Intent =
             Intent(context, EmergencyNotificationService::class.java).setAction(ACTION_STOP)
+
+        fun refreshNow(context: android.content.Context) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, EmergencyNotificationService::class.java).setAction(ACTION_REFRESH),
+            )
+        }
     }
 }

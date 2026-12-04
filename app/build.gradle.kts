@@ -8,6 +8,47 @@ plugins {
 // dependencies are used instead of a separately resolved plugin marker classpath.
 apply(plugin = "com.android.application")
 
+val useSupabaseInDebug = providers.gradleProperty("useSupabase").orNull == "true"
+val firebaseDebugConfig = file("src/debug/google-services.json")
+val firebaseReleaseConfig = file("src/release/google-services.json")
+
+// Demo debug builds remain Firebase-free. Supabase QA debug and production release
+// use the same private Firebase project, with package-specific clients in each source set.
+if (firebaseDebugConfig.isFile || firebaseReleaseConfig.isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    extensions.configure<com.google.gms.googleservices.GoogleServicesPlugin.GoogleServicesPluginConfig>(
+        "googleServices",
+    ) {
+        missingGoogleServicesStrategy =
+            com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.WARN
+    }
+}
+
+// Do not process a Firebase client for the demo package; it intentionally has no FCM.
+tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {
+    if (!useSupabaseInDebug) enabled = false
+}
+
+// Supabase QA and production builds must never silently omit Firebase initialization.
+tasks.matching { it.name == "preDebugBuild" }.configureEach {
+    doFirst {
+        if (useSupabaseInDebug) {
+            check(firebaseDebugConfig.isFile) {
+                "Supabase debug requires app/src/debug/google-services.json. " +
+                    "Provide FIREBASE_ANDROID_CONFIG_BASE64 through the protected build environment."
+            }
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(firebaseReleaseConfig.isFile) {
+            "Production release requires app/src/release/google-services.json. " +
+                "Provide FIREBASE_ANDROID_CONFIG_BASE64 through the protected build environment."
+        }
+    }
+}
+
 val releaseSigningConfigured = listOf(
     System.getenv("ANDROID_SIGNING_STORE_FILE"),
     System.getenv("ANDROID_SIGNING_STORE_PASSWORD"),
@@ -53,7 +94,6 @@ extensions.configure<ApplicationExtension>("android") {
         }
     }
 
-    val useSupabaseInDebug = providers.gradleProperty("useSupabase").orNull == "true"
     val useRenderBridgeInDebug = providers.gradleProperty("useRenderBridge").orNull == "true"
     val routePreviewRequested = providers.gradleProperty("tacresqRoutePreviewEnabled").orNull == "true"
     if (useRenderBridgeInDebug && !useSupabaseInDebug) {
@@ -68,12 +108,14 @@ extensions.configure<ApplicationExtension>("android") {
             manifestPlaceholders["authRedirectScheme"] =
                 if (useSupabaseInDebug) "tacresq" else "tacresq-demo"
             buildConfigField("boolean", "USE_FAKE_API", (!useSupabaseInDebug).toString())
+            buildConfigField("boolean", "FIREBASE_REQUIRED", useSupabaseInDebug.toString())
             buildConfigField("boolean", "USE_RENDER_BRIDGE", useRenderBridgeInDebug.toString())
             buildConfigField("boolean", "ROUTE_PREVIEW_ENABLED", (routePreviewRequested && useSupabaseInDebug).toString())
         }
         release {
             manifestPlaceholders["authRedirectScheme"] = "tacresq"
             buildConfigField("boolean", "USE_FAKE_API", "false")
+            buildConfigField("boolean", "FIREBASE_REQUIRED", "true")
             // Keep production on the existing direct-Supabase route until canary QA is signed off.
             buildConfigField("boolean", "USE_RENDER_BRIDGE", "false")
             // A release must explicitly opt in after the private OSRM service is configured.
@@ -81,6 +123,45 @@ extensions.configure<ApplicationExtension>("android") {
             isMinifyEnabled = false
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+}
+
+
+// Confirms that the Google Services plugin generated the resources FirebaseInitProvider
+// uses to create the default FirebaseApp before the production APK is packaged.
+tasks.register("verifyReleaseFirebaseConfiguration") {
+    group = "verification"
+    description = "Verifies required Firebase resources for the production release variant."
+    dependsOn("processReleaseGoogleServices")
+    doLast {
+        val generatedValues = file("$buildDir/generated/res/processReleaseGoogleServices/values/values.xml")
+        check(generatedValues.isFile) {
+            "Google Services did not generate release Firebase resources."
+        }
+        val xml = generatedValues.readText()
+        listOf("google_app_id", "project_id", "google_api_key", "gcm_defaultSenderId").forEach { key ->
+            check(Regex("<string\\s+name=\\\"$key\\\"").containsMatchIn(xml)) {
+                "Release Firebase resources are missing required value: $key"
+            }
+        }
+    }
+}
+
+tasks.register("verifySupabaseDebugFirebaseConfiguration") {
+    group = "verification"
+    description = "Verifies required Firebase resources for the Supabase QA debug variant."
+    dependsOn("processDebugGoogleServices")
+    doLast {
+        val generatedValues = file("$buildDir/generated/res/processDebugGoogleServices/values/values.xml")
+        check(generatedValues.isFile) {
+            "Google Services did not generate Supabase debug Firebase resources."
+        }
+        val xml = generatedValues.readText()
+        listOf("google_app_id", "project_id", "google_api_key", "gcm_defaultSenderId").forEach { key ->
+            check(Regex("<string\\s+name=\\\"$key\\\"").containsMatchIn(xml)) {
+                "Supabase debug Firebase resources are missing required value: $key"
             }
         }
     }

@@ -30,8 +30,43 @@ interface TacPasswordRecoveryApi {
     suspend fun updatePassword(accessToken: String, password: String)
 }
 
+/** Supabase Authenticator-app MFA. The fake/demo backend intentionally does not implement this. */
+interface TacMfaApi {
+    suspend fun requiresMfaForSession(accessToken: String): Boolean
+    suspend fun totpFactors(): List<TotpFactor>
+    suspend fun enrollTotp(): TotpEnrollment
+    suspend fun verifyTotpEnrollment(factorId: String, code: String): String
+    suspend fun verifyLoginTotp(accessToken: String, factorId: String, code: String): AuthResponse
+    suspend fun disableTotp(factorId: String, code: String): String
+    suspend fun cancelPendingTotp(factorId: String)
+}
+
+data class TotpFactor(
+    val id: String,
+    val status: String,
+    @SerializedName("factor_type") val factorType: String,
+    @SerializedName("friendly_name") val friendlyName: String? = null,
+)
+
+data class TotpEnrollment(
+    val factorId: String,
+    val secret: String,
+    val uri: String,
+)
+
 interface TacNotificationApi {
     suspend fun myNotifications(limit: Int): List<UserNotification>
+    suspend fun myUnreadNotificationsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification>
+    suspend fun acknowledgeEmergencyNotification(notificationId: Long): Boolean
+    suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification>
     /** Returns null when the notification is absent or is not owned by the current caller. */
     suspend fun myNotification(notificationId: Long): UserNotification?
     suspend fun markNotificationRead(notificationId: Long): Boolean
@@ -233,7 +268,13 @@ data class RegisterRequest(
     val password: String,
 )
 
-data class AuthResponse(val token: String, val user: User)
+data class AuthResponse(
+    val token: String,
+    val user: User,
+    val mfaFactors: List<TotpFactor> = emptyList(),
+) {
+    val requiresMfa: Boolean get() = mfaFactors.isNotEmpty()
+}
 data class PasswordRecoverySession(
     val accessToken: String,
     val expiresInSeconds: Long,

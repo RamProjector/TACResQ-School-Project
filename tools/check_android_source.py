@@ -231,7 +231,7 @@ role_app_calls_are_wired = (
     and app_root_source.count("RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap)") == 1
     and app_root_source.count("onNotificationTapConsumed = consumePushNotificationTap") == 3
     and "val consumePushNotificationTap: () -> Unit" in app_root_source
-    and "notificationsVm::focusNotification" in app_root_source
+    and "notificationsVm.focusNotification(" in app_root_source
     and "onOpenMap = openMapIncident" in app_root_source
     and "initialSelectedIncidentId = selectedIncidentId" in app_root_source
     and "locationProvider = container.locationProvider" in app_root_source

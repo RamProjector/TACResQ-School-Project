@@ -28,7 +28,7 @@ for marker in (
     assert marker in (gate + totp_settings).lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
-assert '<AdminTotpSettings />' in settings_workspace
+assert '<AdminPasswordSettings />' in settings_workspace and '<AdminTotpSettings />' in settings_workspace and '<AdminSecurityStatus />' in settings_workspace and '<AdminPasskeys />' in settings_workspace
 assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refreshes must reject out-of-order responses."
 assert "const requestId = ++refreshVersion.current" in totp_settings
 assert "if (requestId !== refreshVersion.current) return" in totp_settings
@@ -103,7 +103,7 @@ assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" 
 assert "Previously issued access tokens may remain valid until they expire" in totp_settings, "Disabling MFA must disclose the access-token expiry window before confirmation."
 assert "Privileged administrator actions will stay locked until TOTP is enabled again" in totp_settings, "The UI must explain the effect of disabling TOTP while server-side AAL2 remains enforced."
 assert "Add backup authenticator" not in totp_settings, "Backup enrollment must have one canonical location in Security → Account protection."
-assert "Backup authenticators are managed in Security → Account protection." in totp_settings, "The TOTP switch must direct administrators to the existing backup-factor manager."
+assert "Backup authenticators can be managed in the backup-authenticator section below." in totp_settings, "The TOTP switch must direct administrators to the existing backup-factor manager."
 assert "const actionInFlightRef = useRef(false)" in totp_settings
 for handler in ("startEnrollment", "verifyEnrollment", "cancelPendingEnrollment", "disableTotp"):
     body = totp_settings.split(f"async function {handler}", 1)[1].split("\n  }", 1)[0]
@@ -115,7 +115,7 @@ assert 'return { state: "ready" };' in gate, "An administrator with TOTP off mus
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
 assert 'className="admin-security-intro"' in admin
-assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
+assert "<AdminDeviceSecurity" in admin and "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace
 assert "Administrator access requires Google Authenticator TOTP." not in admin
 assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-labelledby="admin-system-logs-title"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page with its visible heading as the accessible name."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
@@ -179,8 +179,10 @@ assert "qrCode" not in gate and "secret" not in gate
 assert "Do not silently enroll or delete factors during" in gate
 assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
-assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in admin
-assert "<AdminSecurityStatus />" in admin
+passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
+device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
+assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in settings_workspace
+assert "<AdminSecurityStatus />" in settings_workspace
 assert "getAuthenticatorAssuranceLevel()" in security_status
 assert "listFactors()" in security_status
 assert "const refreshVersion = useRef(0)" in security_status, "MFA status refreshes must reject out-of-order responses."
@@ -218,8 +220,28 @@ global_sign_out = security_status.split("async function signOutAllDevices()", 1)
 assert "getAuthenticatorAssuranceLevel()" in global_sign_out
 assert 'data.currentLevel !== "aal2" || !usedTotp' in global_sign_out
 assert "setConfirmGlobalSignOut(true)" in security_status
-assert "Confirm sign out everywhere" in security_status
 assert "already-issued access tokens may remain valid until they expire." in security_status.lower()
+assert "Sign out this admin account everywhere" in security_status
+assert "does not sign out other users’ accounts" in security_status
+assert "Confirm sign out this account everywhere" in security_status
+assert "account suspension/reactivation is not currently available from the admin ui" in passkeys.lower(), "Passkey guidance must not imply unavailable account-suspension controls are live."
+assert "currently enabled protected Admin operations" in passkeys
+assert "not a replacement for Google Authenticator TOTP" in passkeys
+assert "complete a real browser or hardware-key test before relying on it" in passkeys
+assert "protected role changes and device-registry revocation may be unavailable" in passkeys
+assert "Mark registration revoked" in device_security
+assert "invalidate already-issued access tokens" in device_security
+assert "not an immediate device lockout" in device_security
+assert "does not revoke Supabase Auth sessions" in device_security
+assert "admin-device-security__scope-note" in device_security
+assert "Android device registration is paused" in device_security
+assert "browser registry enrollment is not implemented" in device_security
+assert "not a complete device inventory" in device_security
+assert "CSV exports are capped at 2,000 records" in device_security
+assert "Auth-session identifiers" in device_security
+assert "store them only in approved restricted locations" in device_security
+assert "Export events (max 2,000)" in device_security
+assert "Export history (max 2,000)" in device_security
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status

@@ -7,6 +7,7 @@ buildscript {
         // Keep the Android build plugin and Kotlin compiler aligned with this toolchain.
         classpath("com.android.tools.build:gradle:9.5.2")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath("com.google.gms:google-services:4.6.0")
 
         // Pin vulnerable AGP transitive build-time libraries to patched, compatible releases.
         // These dependencies are for the Gradle plugin classpath; they are not app runtime dependencies.

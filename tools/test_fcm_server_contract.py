@@ -24,6 +24,7 @@ claim_migration = read("supabase/migrations/20261125020853_fcm_delivery_claim_ac
 realtime_ack_migration = read("supabase/migrations/20261204110000_realtime_notification_delivery_ack.sql")
 queue_test = read("tools/test_fcm_delivery_queue.sql")
 docs = read("docs/FCM_SETUP.md")
+cron_trigger = read("docs/FCM_SUPABASE_CRON_TRIGGER.md")
 fcm_lifecycle = read("supabase/migrations/20261125020846_account_lifecycle_fcm_token_guards.sql")
 account_write_guard = read("supabase/migrations/20261125020825_account_lifecycle_write_guard_triggers.sql")
 
@@ -158,6 +159,7 @@ for required in (
     "private.tacresq_fcm_token_sha256(t.token)",
     "CREATE OR REPLACE FUNCTION public.api_ack_notification_realtime",
     "auth.uid()",
+    "p.role = 'dispatcher'",
     "p.role IN ('responder', 'driver')",
     "p.duty_status <> 'off_duty'",
     "n.recipient_user_id = v_profile_id",
@@ -168,13 +170,28 @@ for required in (
     "pg_catalog.encode(v_digest, 'hex')",
     "GRANT EXECUTE ON FUNCTION public.api_ack_notification_realtime(bigint, text)",
     "TO authenticated",
-    "n.event_type IS DISTINCT FROM 'incident_assigned'",
-    "recipient_profile.role NOT IN ('responder', 'driver')",
+    "n.event_type = 'incident_assigned'",
+    "n.event_type = 'incident_request_created'",
+    "recipient_profile.role = 'dispatcher'",
     "n.created_at <= statement_timestamp() - interval '20 seconds'",
     "FROM public.notification_realtime_acknowledgements AS realtime_ack",
     "realtime_ack.token_hash",
 ):
     assert required in realtime_ack_migration, f"Realtime-to-FCM fallback gate missing: {required}"
+
+# The scheduler must apply the same per-device Realtime acknowledgement gate
+# as the atomic delivery claim RPC, otherwise acknowledged rows wake Render
+# every minute even though the worker has nothing to send.
+for required in (
+    "public.notification_realtime_acknowledgements as realtime_ack",
+    "realtime_ack.notification_id = n.id",
+    "realtime_ack.token_hash = private.tacresq_fcm_token_sha256(t.token)",
+    "recipient_profile.account_status = 'active'",
+    "recipient_profile.role in ('responder', 'driver')",
+    "recipient_profile.role = 'dispatcher'",
+    "n.created_at <= statement_timestamp() - interval '20 seconds'",
+):
+    assert required in cron_trigger, f"FCM Cron due-work predicate missing delivery-claim eligibility rule: {required}"
 
 unregister_body = fcm_lifecycle.split("CREATE OR REPLACE FUNCTION public.api_unregister_fcm_token", 1)[1].split("$function$;", 1)[0]
 assert "SECURITY DEFINER" in unregister_body

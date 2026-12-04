@@ -212,6 +212,7 @@ type TacruDatabase = {
       api_admin_analytics_summary: { Args: { p_from: string; p_to: string }; Returns: AdminAnalyticsSummary };
       api_dependency_health: { Args: Record<string, never>; Returns: string };
       api_my_notifications: { Args: { p_limit: number }; Returns: AdminInboxNotification[] };
+      api_my_unread_notifications_page: { Args: { p_limit?: number; p_before_created_at?: string | null; p_before_id?: number | null }; Returns: AdminInboxNotification[] };
       api_mark_notification_read: { Args: { p_notification_id: number }; Returns: boolean };
     };
     Enums: Record<string, never>;

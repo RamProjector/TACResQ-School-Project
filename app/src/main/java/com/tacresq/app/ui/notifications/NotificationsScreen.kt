@@ -46,6 +46,9 @@ import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.model.UserNotification
 import com.tacresq.app.data.repo.NotificationRepository
+import com.tacresq.app.notifications.EmergencyNotificationService
+import com.tacresq.app.notifications.NotificationAlertPublisher
+import com.tacresq.app.notifications.PushNotificationChannels
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.ScreenHeader
 import kotlinx.coroutines.delay
@@ -81,6 +84,7 @@ data class NotificationUiState(
     val focusedNotificationMissing: Boolean = false,
     val focusLookupError: String? = null,
     val realtimeStartError: Boolean = false,
+    val lastAcknowledgedNotificationId: Long? = null,
 )
 
 class NotificationsViewModel(
@@ -132,7 +136,7 @@ class NotificationsViewModel(
      * A push ID is only a locator. Refresh the inbox and perform a second,
      * caller-scoped lookup so older alerts outside the newest page still open.
      */
-    fun focusNotification(notificationId: Long) {
+    fun focusNotification(notificationId: Long, acknowledge: Boolean = false) {
         if (notificationId <= 0L) return
         val generation = ++focusLookupGeneration
         focusLookupJob?.cancel()
@@ -166,6 +170,14 @@ class NotificationsViewModel(
                                 focusedNotificationMissing = notification == null,
                                 focusLookupError = null,
                             )
+                        }
+                        if (
+                            acknowledge &&
+                            notification != null &&
+                            notification.acknowledgedAt == null &&
+                            notification.eventType in setOf("incident_request_created", "incident_assigned")
+                        ) {
+                            acknowledgeEmergencyAlert(notification)
                         }
                     }
                     .onFailure {
@@ -260,6 +272,73 @@ class NotificationsViewModel(
         }
     }
 
+    fun acknowledgeEmergencyAlert(notification: UserNotification) {
+        if (
+            notification.acknowledgedAt != null ||
+            notification.id in _state.value.busyIds ||
+            notification.eventType !in setOf("incident_request_created", "incident_assigned")
+        ) return
+        _state.update { it.copy(busyIds = it.busyIds + notification.id, actionError = null) }
+        viewModelScope.launch {
+            try {
+                repo.acknowledgeEmergencyNotification(notification.id)
+                    .onSuccess { acknowledged ->
+                        if (acknowledged) {
+                            val acknowledgedAt = Instant.now().toString()
+                            _state.update { current ->
+                                current.copy(
+                                    items = current.items.map {
+                                        if (it.id == notification.id) {
+                                            it.copy(acknowledgedAt = it.acknowledgedAt ?: acknowledgedAt)
+                                        } else it
+                                    },
+                                    focusedNotification = current.focusedNotification?.let { focused ->
+                                        if (focused.id == notification.id) {
+                                            focused.copy(acknowledgedAt = focused.acknowledgedAt ?: acknowledgedAt)
+                                        } else focused
+                                    },
+                                    busyIds = current.busyIds - notification.id,
+                                    actionError = null,
+                                    lastAcknowledgedNotificationId = notification.id,
+                                )
+                            }
+                        } else {
+                            _state.update {
+                                it.copy(
+                                    busyIds = it.busyIds - notification.id,
+                                    actionError = "This alert is no longer available to your account. Refresh the list.",
+                                )
+                            }
+                            refresh()
+                        }
+                    }
+                    .onFailure { failure ->
+                        _state.update {
+                            it.copy(
+                                busyIds = it.busyIds - notification.id,
+                                actionError = failure.message ?: "Could not acknowledge this emergency alert.",
+                            )
+                        }
+                    }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        busyIds = it.busyIds - notification.id,
+                        actionError = "Could not acknowledge this emergency alert.",
+                    )
+                }
+            } finally {
+                _state.update { it.copy(busyIds = it.busyIds - notification.id) }
+            }
+        }
+    }
+
+    fun consumeAcknowledgementEvent() {
+        _state.update { it.copy(lastAcknowledgedNotificationId = null) }
+    }
+
     fun markRead(notification: UserNotification) {
         if (notification.readAt != null || notification.id in _state.value.busyIds) return
         _state.update { it.copy(busyIds = it.busyIds + notification.id, actionError = null) }
@@ -344,6 +423,13 @@ fun NotificationsAndSafetyScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val displayedNotifications = remember(state.items, state.focusedNotification) {
         prioritizeFocusedNotification(state.items, state.focusedNotification)
+    }
+
+    LaunchedEffect(state.lastAcknowledgedNotificationId) {
+        val notificationId = state.lastAcknowledgedNotificationId ?: return@LaunchedEffect
+        NotificationAlertPublisher.cancelEmergencyAlarm(context, notificationId)
+        EmergencyNotificationService.refreshNow(context)
+        vm.consumeAcknowledgementEvent()
     }
 
     // Dispatchers and field units are monitored by the app-level foreground service.
@@ -499,6 +585,8 @@ fun NotificationsAndSafetyScreen(
                         notification = notification,
                         focused = notification.id == state.focusedNotificationId,
                         busy = notification.id in state.busyIds,
+                        canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                        onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                         onMarkRead = { vm.markRead(notification) },
                         onOpenIncident = { incidentId ->
                             if (notification.readAt == null) vm.markRead(notification)
@@ -514,11 +602,16 @@ fun NotificationsAndSafetyScreen(
     }
 }
 
+private fun isEmergencyAlertForRole(notification: UserNotification, role: Role): Boolean =
+    PushNotificationChannels.isEmergencyEvent(notification.eventType, role)
+
 @Composable
 private fun NotificationCard(
     notification: UserNotification,
     focused: Boolean,
     busy: Boolean,
+    canAcknowledge: Boolean,
+    onAcknowledge: () -> Unit,
     onMarkRead: () -> Unit,
     onOpenIncident: (Long) -> Unit,
 ) {
@@ -575,7 +668,7 @@ private fun NotificationCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (unread || incidentId != null) {
+            if (unread || incidentId != null || canAcknowledge) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -586,6 +679,20 @@ private fun NotificationCard(
                             onClick = { onOpenIncident(incidentId) },
                             enabled = !busy,
                         ) { Text(if (eventType == "incident_message") "Open conversation" else "Open incident") }
+                    }
+                    if (canAcknowledge) {
+                        if (notification.acknowledgedAt == null) {
+                            TextButton(onClick = onAcknowledge, enabled = !busy) {
+                                if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                else Text("Acknowledge alert")
+                            }
+                        } else {
+                            Text(
+                                "Alert acknowledged",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                     if (unread) {
                         TextButton(onClick = onMarkRead, enabled = !busy) {
