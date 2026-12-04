@@ -44,20 +44,20 @@ import com.tacresq.app.data.remote.TacChatApi
 import com.tacresq.app.data.remote.UpdateStatusRequest
 import com.tacresq.app.data.remote.UpdateMyIncidentRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicLong
 
 /** Holds the current bearer token so the HTTP layer can read it without depending on the repository. */
 class TokenHolder {
@@ -98,7 +98,7 @@ class TacRepository(
     private val tokenHolder: TokenHolder,
     private val appScope: CoroutineScope,
 ) : NotificationRepository, AuthRepository {
-    private val sessionRevision = AtomicLong(0)
+    private val sessionPublicationGate = SessionPublicationGate(tokenHolder)
 
     /** Loading until the saved session is read, with a recoverable state on persistent I/O failure. */
     val sessionState: StateFlow<SessionState> = combine(
@@ -114,38 +114,82 @@ class TacRepository(
         }
     }
         .mapLatest { state ->
-            val loggedIn = state as? SessionState.LoggedIn ?: return@mapLatest state
-            val mfaApi = api as? TacMfaApi ?: return@mapLatest state
-            val checkedRevision = sessionRevision.get()
+            if (state == SessionState.Loading) return@mapLatest state
+
+            val loggedIn = state as? SessionState.LoggedIn
+            if (loggedIn == null) {
+                val checkedRevision = sessionPublicationGate.currentRevision()
+                return@mapLatest sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                    // A delayed LoggedOut/RestoreFailed emission must not clear a newer
+                    // session that has already been persisted by startSession().
+                    val persisted = runCatching { store.session.first() }.getOrNull()
+                    if (persisted != null) {
+                        SessionState.Loading
+                    } else {
+                        tokenHolder.value = null
+                        state
+                    }
+                } ?: SessionState.Loading
+            }
+
+            val checkedRevision = sessionPublicationGate.currentRevision()
+            val mfaApi = api as? TacMfaApi
+            if (mfaApi == null) {
+                return@mapLatest sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                    if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                        SessionState.Loading
+                    } else {
+                        tokenHolder.value = loggedIn.session.token
+                        state
+                    }
+                } ?: SessionState.Loading
+            }
+
             try {
                 val requiresMfa = mfaApi.requiresMfaForSession(loggedIn.session.token)
-                // Sign-out or a newer session may happen while the network check suspends.
-                // Never publish the captured session after that transition.
-                if (sessionRevision.get() != checkedRevision) {
-                    SessionState.Loading
-                } else if (requiresMfa) {
-                    store.clear()
-                    SessionState.LoggedOut
+                if (requiresMfa) {
+                    sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                        if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                            SessionState.Loading
+                        } else {
+                            tokenHolder.value = null
+                            withContext(NonCancellable) { store.clear() }
+                            SessionState.LoggedOut
+                        }
+                    } ?: SessionState.Loading
                 } else {
-                    state
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                            SessionState.Loading
+                        } else {
+                            tokenHolder.value = loggedIn.session.token
+                            state
+                        }
+                    } ?: SessionState.Loading
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: HttpException) {
-                if (sessionRevision.get() != checkedRevision) {
-                    SessionState.Loading
-                } else if (failure.code() == 401) {
-                    store.clear()
-                    SessionState.LoggedOut
+                if (failure.code() == 401) {
+                    sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                        if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                            SessionState.Loading
+                        } else {
+                            tokenHolder.value = null
+                            withContext(NonCancellable) { store.clear() }
+                            SessionState.LoggedOut
+                        }
+                    } ?: SessionState.Loading
                 } else {
-                    SessionState.RestoreFailed
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        SessionState.RestoreFailed
+                    } ?: SessionState.Loading
                 }
             } catch (_: Exception) {
-                if (sessionRevision.get() != checkedRevision) SessionState.Loading else SessionState.RestoreFailed
+                sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                    SessionState.RestoreFailed
+                } ?: SessionState.Loading
             }
-        }
-        .onEach { state ->
-            tokenHolder.value = (state as? SessionState.LoggedIn)?.session?.token
         }
         .stateIn(appScope, SharingStarted.Eagerly, SessionState.Loading)
 
@@ -301,7 +345,10 @@ class TacRepository(
             ?: throw ApiException("Your session ended. Sign in again before changing security settings.")
         val updated = current.copy(token = accessToken)
         try {
-            store.save(updated)
+            sessionPublicationGate.transition {
+                store.save(updated)
+                tokenHolder.value = accessToken
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -309,7 +356,6 @@ class TacRepository(
             endSession()
             throw failure
         }
-        tokenHolder.value = accessToken
     }
 
     override suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
@@ -779,28 +825,44 @@ class TacRepository(
     // ---- internals ----
 
     private suspend fun startSession(response: AuthResponse) {
-        sessionRevision.incrementAndGet()
-        // Persist first: if Keystore encryption/storage fails, don't leave a valid bearer
-        // token in memory while the UI correctly treats the user as signed out.
-        store.save(Session(response.token, response.user))
-        tokenHolder.value = response.token
+        sessionPublicationGate.transition {
+            // Persist first: if Keystore encryption/storage fails, don't leave a valid bearer
+            // token in memory while the UI correctly treats the user as signed out.
+            store.save(Session(response.token, response.user))
+            tokenHolder.value = response.token
+        }
     }
 
     private suspend fun endSession() {
-        sessionRevision.incrementAndGet()
-        tokenHolder.value = null
-        pendingMfaLogin = null
-        store.clear()
+        sessionPublicationGate.transition {
+            tokenHolder.value = null
+            pendingMfaLogin = null
+            withContext(NonCancellable) { store.clear() }
+        }
+    }
+
+    private suspend fun endSessionIfCurrent(checkedRevision: Long, expectedToken: String) {
+        sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+            if (tokenHolder.value == expectedToken) {
+                tokenHolder.value = null
+                pendingMfaLogin = null
+                withContext(NonCancellable) { store.clear() }
+            }
+        }
     }
 
     private suspend fun <T> call(block: suspend () -> T): Result<T> {
+        val checkedRevision = sessionPublicationGate.currentRevision()
+        val tokenAtStart = tokenHolder.value
         return try {
             Result.success(withContext(Dispatchers.IO) { block() })
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
             // An expired or revoked token sends the user back to the login screen.
-            if (e.code() == 401 && tokenHolder.value != null) endSession()
+            if (e.code() == 401 && !tokenAtStart.isNullOrBlank()) {
+                endSessionIfCurrent(checkedRevision, tokenAtStart)
+            }
             val retryAfterSeconds = if (e.code() == 429) {
                 e.response()?.headers()?.get("Retry-After")
                     ?.toLongOrNull()
