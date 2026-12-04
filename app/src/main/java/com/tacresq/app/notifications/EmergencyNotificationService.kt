@@ -153,37 +153,46 @@ class EmergencyNotificationService : Service() {
         profileId: Long,
         role: Role,
     ) {
-        val notifications = container.repository.myNotifications(limit = 100).getOrNull() ?: return
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
         val baselineKey = "$KEY_BASELINE_ESTABLISHED:$profileId"
-        if (!preferences.getBoolean(baselineKey, false)) {
-            // Do not replay a historical inbox on first install. An unread assignment
-            // may be the active incident that caused this field user to sign in, so
-            // it still needs an immediate alert. Other history is marked as existing.
-            notifications.forEach { notification ->
-                val isImmediateEmergencyAlert = notification.readAt == null && (
-                    (role == Role.DISPATCHER && notification.eventType == "incident_request_created") ||
-                        ((role == Role.RESPONDER || role == Role.DRIVER) &&
-                            notification.eventType == "incident_assigned")
-                    )
-                if (isImmediateEmergencyAlert) {
-                    publishAndAcknowledge(container, notification, role)
-                } else {
-                    NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
-                }
-            }
-            preferences.edit().putBoolean(baselineKey, true).apply()
-            return
-        }
+        val baselineEstablished = preferences.getBoolean(baselineKey, false)
 
-        // Use notification IDs for deduplication instead of a monotonic ID cursor:
-        // concurrent DB transactions can commit out of sequence, and a cursor could
-        // permanently skip a lower ID that becomes visible after a higher one.
-        notifications.filter { notification ->
-            notification.readAt == null &&
-                !NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())
-        }.forEach { notification ->
-            publishAndAcknowledge(container, notification, role)
+        // Restart every sweep from the newest unread row. A transaction can commit
+        // late with an older created_at/id; the next reconciliation must be able to
+        // discover it. Notification-ID deduplication prevents replay across sweeps.
+        val completed = reconcileUnreadNotificationPages(
+            loadPage = { limit, beforeCreatedAt, beforeId ->
+                container.repository.myUnreadNotificationsPage(limit, beforeCreatedAt, beforeId)
+            },
+            processPage = { notifications ->
+                notifications.forEach notificationLoop@ { notification ->
+                    if (notification.readAt != null) return@notificationLoop
+                    if (!baselineEstablished) {
+                        // Do not replay a historical inbox on first install. An unread
+                        // emergency arrival/assignment may still need immediate attention.
+                        val isImmediateEmergencyAlert =
+                            (role == Role.DISPATCHER && notification.eventType == "incident_request_created") ||
+                                ((role == Role.RESPONDER || role == Role.DRIVER) &&
+                                    notification.eventType == "incident_assigned")
+                        if (isImmediateEmergencyAlert) {
+                            publishAndAcknowledge(container, notification, role)
+                        } else {
+                            NotificationAlertPublisher.rememberAsExisting(
+                                this,
+                                notification.id.toString(),
+                            )
+                        }
+                    } else if (!NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())) {
+                        publishAndAcknowledge(container, notification, role)
+                    }
+                }
+            },
+        )
+
+        // Never establish the first-install baseline after a partial page scan. A
+        // failed page is retried from the newest row on the next Realtime/30s sweep.
+        if (completed && !baselineEstablished) {
+            preferences.edit().putBoolean(baselineKey, true).apply()
         }
     }
 
