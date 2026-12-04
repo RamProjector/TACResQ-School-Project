@@ -108,14 +108,13 @@ object NotificationAlertPublisher {
                 0,
             )
         }
-        var allAlertsPublished = true
         notifications.forEach { notification ->
-            if (!publishEmergencyAlarm(appContext, notification, role)) {
-                allAlertsPublished = false
-            }
+            runCatching { publishEmergencyAlarm(appContext, notification, role) }
         }
         preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, activeIds).apply()
-        return allAlertsPublished && PushNotificationChannels.emergencyAlertsAudible(appContext)
+        // One failed notification post must not silence the independent alarm
+        // for another actionable incident. App/channel settings remain the gate.
+        return PushNotificationChannels.emergencyAlertsAudible(appContext)
     }
 
     fun publishFallbackPrompt(
