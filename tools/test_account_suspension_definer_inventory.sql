@@ -177,13 +177,13 @@ BEGIN
       AND p.prosecdef
       AND p.provolatile = 'v'
       AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%auth.uid()%'
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%p.account_status=''active''%'
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%p.roleIN(''responder'',''driver'')%'
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%p.duty_status<>''off_duty''%'
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%n.recipient_user_id=v_profile_id%'
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%t.profile_id=v_profile_id%'
-      AND regexp_replace(p.prosrc, '\\s+', '', 'g') LIKE '%private.tacresq_fcm_token_sha256(p_token)%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%auth.uid()%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%p.account_status=''active''%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%p.roleIN(''responder'',''driver'')%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%p.duty_status<>''off_duty''%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%n.recipient_user_id=v_profile_id%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%t.profile_id=v_profile_id%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%private.tacresq_fcm_token_sha256(p_token)%'
   ) THEN
     RAISE EXCEPTION 'Realtime acknowledgement must enforce active on-duty field role, notification ownership, and registered token ownership';
   END IF;
