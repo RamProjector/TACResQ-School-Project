@@ -126,6 +126,36 @@ class SupabaseAuthLoginProxyTest {
 
 
     @Test
+    fun loginTotpRejectsVerificationResponseThatDoesNotReachAal2() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val aal1Token = jwtWithAal("aal1")
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"challenge-11111111"}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody(
+                """{"access_token":"$aal1Token","expires_in":3600}"""
+            ))
+
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            try {
+                api.verifyLoginTotp(aal1Token, "factor-12345678", "123456")
+                fail("A successful MFA response must return an AAL2 session.")
+            } catch (expected: IOException) {
+                assertTrue(expected.message.orEmpty().contains("AAL2"))
+            }
+            assertEquals(2, server.requestCount)
+            assertEquals("/auth/v1/factors/factor-12345678/challenge", server.takeRequest().path)
+            assertEquals("/auth/v1/factors/factor-12345678/verify", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun verifiedUnsupportedFactorFailsClosedInsteadOfStartingAnAal1Session() = runBlocking {
         val server = MockWebServer()
         server.start()
