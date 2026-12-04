@@ -19,6 +19,15 @@ class TotpSettingsSectionTest {
     }
 
     @Test
+    fun removingSelectedBackupKeepsPrimaryAuthenticatorAvailable() {
+        val selected = selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)
+        assertEquals(backup, selected)
+
+        // The refreshed server inventory contains the untouched primary factor only.
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary), selected!!.id))
+    }
+
+    @Test
     fun pendingOrUnknownSelectionFallsBackOnlyToVerifiedFactor() {
         assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, pending), pending.id))
         assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, backup), "missing-factor"))
