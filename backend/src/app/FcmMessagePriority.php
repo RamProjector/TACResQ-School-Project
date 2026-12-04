@@ -3,8 +3,8 @@
 namespace App;
 
 /**
- * Emergency FCM priority is reserved for assignment alerts addressed to field units.
- * Unknown or unverified recipient roles deliberately fall back to FCM's normal priority.
+ * Emergency FCM priority is reserved for new requests addressed to dispatchers and
+ * assignment alerts addressed to field units. Unknown roles fail closed to normal priority.
  */
 final class FcmMessagePriority
 {
