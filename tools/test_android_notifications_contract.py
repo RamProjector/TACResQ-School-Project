@@ -396,13 +396,15 @@ for required in (
     assert required in permission_screen, f"Notification permission recovery path missing: {required}"
 
 
-# Dedicated emergency notification channel: only new assignments are urgent.
+# Dedicated emergency notification channel: field-unit assignments and new dispatcher requests are urgent.
 push_channels = read("app/src/main/java/com/tacresq/app/notifications/PushTokenCoordinator.kt")
 push_service = read("app/src/main/java/com/tacresq/app/notifications/TacResqFirebaseMessagingService.kt")
 for required in (
     'const val EMERGENCY_CHANNEL = "tacresq_emergency_v1"',
     'const val ALERTS_CHANNEL = "tacresq_alerts"',
     'eventType == EVENT_INCIDENT_ASSIGNED',
+    'eventType == EVENT_INCIDENT_REQUEST_CREATED',
+    'Role.DISPATCHER',
     'NotificationManager.IMPORTANCE_HIGH',
     'setSound(emergencySound, alarmAudioAttributes)',
     'enableVibration(true)',
@@ -445,7 +447,7 @@ assert "manager.areNotificationsEnabled()" in push_channels
 assert "Manifest.permission.POST_NOTIFICATIONS" in push_channels
 assert "if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT" in publisher
 assert '"android.resource://${context.packageName}/raw/tacresq_emergency_alarm"' in push_channels
-print("PASS: only incident_assigned uses the versioned emergency channel and custom sound; routine events stay ordinary.")
+print("PASS: field-unit assignments and new dispatcher requests use the versioned emergency channel and custom sound; routine events stay ordinary.")
 
 alarm_asset = ROOT / "app/src/main/res/raw/tacresq_emergency_alarm.mp3"
 assert alarm_asset.is_file(), "Emergency channel must reference a bundled raw sound asset."
