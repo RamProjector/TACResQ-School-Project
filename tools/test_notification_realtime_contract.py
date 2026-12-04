@@ -74,7 +74,8 @@ checks = [
     ))),
     check("foreground service stops when session or duty eligibility changes", all(token in monitor for token in (
         "container.repository.sessionState.first",
-        "currentUser?.id == user.id",
+        "currentUser != null",
+        "currentUser.id == user.id",
         "currentUser.role == user.role",
         "currentUser.dutyStatus != DutyStatus.OFF_DUTY",
         "stopSelf()",
