@@ -72,6 +72,13 @@ checks = [
         "RealtimeConnectionState.FALLBACK_SYNC",
         "container.notificationRealtime.start()",
     ))),
+    check("foreground service stops when session or duty eligibility changes", all(token in monitor for token in (
+        "container.repository.sessionState.first",
+        "currentUser?.id == user.id",
+        "currentUser.role == user.role",
+        "currentUser.dutyStatus != DutyStatus.OFF_DUTY",
+        "stopSelf()",
+    ))),
     check("field roles use service while other roles retain screen-scoped Realtime", all(token in screen for token in (
         "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)",
         "val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER",
