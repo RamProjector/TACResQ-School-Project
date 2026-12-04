@@ -74,17 +74,43 @@ class SupabaseMfaTest {
     }
 
     @Test
-    fun restoredAal2SessionDoesNotNeedAnotherChallenge() = runBlocking {
+    fun restoredAal2SessionWithVerifiedFactorDoesNotNeedAnotherChallenge() = runBlocking {
         val server = MockWebServer()
         server.start()
         try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody(
+                """{"factors":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}]}"""
+            ))
             val api = SupabaseTacApi.createForTesting(
                 tokenProvider = { null },
                 baseUrl = server.url("/").toString(),
             ) as TacMfaApi
 
             assertTrue(!api.requiresMfaForSession(jwtWithAal("aal2")))
-            assertEquals(0, server.requestCount)
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/auth/v1/user", request.path)
+            assertEquals("Bearer ${jwtWithAal("aal2")}", request.getHeader("Authorization"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun staleAal2SessionAfterLastFactorRemovalRequiresFreshSignIn() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"factors":[]}"""))
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { null },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            assertTrue(api.requiresMfaForSession(jwtWithAal("aal2")))
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/auth/v1/user", request.path)
         } finally {
             server.shutdown()
         }
