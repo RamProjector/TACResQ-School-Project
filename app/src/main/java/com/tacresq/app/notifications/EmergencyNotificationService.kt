@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 
 /**
  * App-wide primary notification listener. This service, not the inbox screen, owns
- * the Supabase Realtime connection while a responder/driver is signed in and on duty.
+ * the Supabase Realtime connection for dispatchers and for responders/drivers
+ * who are signed in and on duty.
  *
  * Realtime payloads are hints only. Every alert is loaded from the caller-scoped
  * notification RPC before being shown. Reconnect hints reconcile missed records.
@@ -218,7 +219,7 @@ class EmergencyNotificationService : Service() {
         NotificationCompat.Builder(this, MONITORING_CHANNEL)
             .setSmallIcon(R.drawable.ic_tacresq_emergency_launcher)
             .setContentTitle("TACResQ emergency monitoring")
-            .setContentText("Listening for incident assignments")
+            .setContentText("Listening for emergency notifications")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
