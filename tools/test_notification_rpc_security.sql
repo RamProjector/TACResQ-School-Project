@@ -41,6 +41,9 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('a1600000-1111-4111-8111-000000000160', 'notification-lookup-owner@example.test', '{"name":"Notification Lookup Owner","phone":"+639170000160"}'),
   ('a1610000-1111-4111-8111-000000000161', 'notification-lookup-outsider@example.test', '{"name":"Notification Lookup Outsider","phone":"+639170000161"}');
 
+UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL
+ WHERE auth_user_id = 'a1600000-1111-4111-8111-000000000160';
+
 INSERT INTO public.user_notifications (
   recipient_user_id, incident_id, event_type, title, body
 )
@@ -74,6 +77,16 @@ SELECT set_config(
   ),
   true
 );
+INSERT INTO public.user_notifications (recipient_user_id, incident_id, event_type, title, body)
+SELECT p.id, NULL, 'incident_request_created', 'Emergency acknowledgement test', 'Human acknowledgement must be independent from read state.'
+  FROM public.profiles p
+ WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
+
+SELECT set_config(
+  'tacresq.test_emergency_notification_id',
+  (SELECT id::text FROM public.user_notifications WHERE title = 'Emergency acknowledgement test' LIMIT 1),
+  true
+);
 SELECT set_config('request.jwt.claim.sub', 'a1600000-1111-4111-8111-000000000160', true);
 SET LOCAL ROLE authenticated;
 DO $owner_can_read$
@@ -87,6 +100,8 @@ DECLARE
   first_page_created_at timestamptz;
   second_page_id bigint;
   second_page_created_at timestamptz;
+  emergency_id bigint;
+  emergency_payload jsonb;
 BEGIN
   notification_id := current_setting('tacresq.test_notification_id')::bigint;
   payload := public.api_my_notification(notification_id);
@@ -119,6 +134,16 @@ BEGIN
     RAISE EXCEPTION 'Read notifications or already paged rows leaked into the unread cursor';
   END IF;
 
+  emergency_id := current_setting('tacresq.test_emergency_notification_id')::bigint;
+  IF public.api_ack_emergency_notification(emergency_id) IS DISTINCT FROM true
+     OR public.api_ack_emergency_notification(emergency_id) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Owner emergency acknowledgement must succeed and be idempotent';
+  END IF;
+  emergency_payload := public.api_my_notification(emergency_id);
+  IF emergency_payload->>'acknowledged_at' IS NULL OR emergency_payload->>'read_at' IS NOT NULL THEN
+    RAISE EXCEPTION 'Human acknowledgement must not mutate notification read state';
+  END IF;
+
   BEGIN
     PERFORM public.api_my_unread_notifications_page(10, first_page_created_at, NULL);
     RAISE EXCEPTION 'Incomplete unread cursor was unexpectedly accepted';
@@ -142,6 +167,9 @@ BEGIN
   payload := public.api_my_unread_notifications_page(10, NULL, NULL);
   IF payload IS DISTINCT FROM '[]'::jsonb THEN
     RAISE EXCEPTION 'A different authenticated profile must not see another profile unread notifications';
+  END IF;
+  IF public.api_ack_emergency_notification(current_setting('tacresq.test_emergency_notification_id')::bigint) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'A different authenticated profile must not acknowledge another profile emergency alert';
   END IF;
 END;
 $outsider_cannot_read$;
