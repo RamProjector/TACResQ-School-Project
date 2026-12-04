@@ -40,7 +40,7 @@ required = (
     "repo.resendSignupConfirmation(normalizedEmail)",
     "Resend confirmation email",
     "import com.tacresq.app.data.remote.EmailConfirmationRequiredException",
-    "info = if (emailConfirmationRequired) failure?.message else null",
+    "info = if (emailConfirmationRequired) failure.message else null",
     "MaterialTheme.colorScheme.secondaryContainer",
     "if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()",
     "LaunchedEffect(state.info)",
