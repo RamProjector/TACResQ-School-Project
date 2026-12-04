@@ -341,20 +341,32 @@ class TacRepository(
 
     private suspend fun saveElevatedSession(accessToken: String) {
         require(accessToken.isNotBlank()) { "Authenticator verification did not return a valid session." }
+        val checkedRevision = sessionPublicationGate.currentRevision()
         val current = (sessionState.value as? SessionState.LoggedIn)?.session
             ?: throw ApiException("Your session ended. Sign in again before changing security settings.")
         val updated = current.copy(token = accessToken)
         try {
-            sessionPublicationGate.transition {
-                store.save(updated)
-                tokenHolder.value = accessToken
+            val saved = sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                if (runCatching { store.session.first() }.getOrNull() != current) {
+                    throw ApiException("Your session ended. Sign in again before changing security settings.")
+                }
+                try {
+                    store.save(updated)
+                    tokenHolder.value = accessToken
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    // Never leave the lower-assurance bearer active if elevation cannot be persisted.
+                    tokenHolder.value = null
+                    withContext(NonCancellable) { store.clear() }
+                    throw failure
+                }
+            }
+            if (saved == null) {
+                throw ApiException("Your session changed. Sign in again before changing security settings.")
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: Exception) {
-            // Do not keep using the stale first-factor token if encrypted persistence fails.
-            endSession()
-            throw failure
         }
     }
 
