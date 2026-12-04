@@ -201,7 +201,7 @@ dependencies {
     // Firebase project configuration is supplied per environment; no credentials are committed.
     add("implementation", "com.google.firebase:firebase-messaging:26.0.1")
     // Open-source vector renderer; OpenFreeMap supplies the Liberty style without an API key.
-    add("implementation", "org.maplibre.gl:android-sdk-opengl:13.7.1")
+    add("implementation", "org.maplibre.gl:android-sdk-opengl:13.8.0")
     add("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     add("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
 
