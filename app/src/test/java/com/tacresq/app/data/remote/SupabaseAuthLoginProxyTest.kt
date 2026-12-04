@@ -19,7 +19,7 @@ class SupabaseAuthLoginProxyTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"fresh-login-token"}"""))
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"all":[],"totp":[]}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"factors":[]}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":7,"name":"Test Requester","email":"test@example.com","role":"requester"}"""))
 
             val api = SupabaseTacApi.createForTesting(
@@ -39,7 +39,7 @@ class SupabaseAuthLoginProxyTest {
 
             val factorsRequest = server.takeRequest()
             assertEquals("GET", factorsRequest.method)
-            assertEquals("/auth/v1/factors", factorsRequest.path)
+            assertEquals("/auth/v1/user", factorsRequest.path)
             assertEquals("Bearer fresh-login-token", factorsRequest.getHeader("Authorization"))
             assertEquals(AppConfig.SUPABASE_PUBLISHABLE_KEY, factorsRequest.getHeader("apikey"))
 
@@ -62,7 +62,7 @@ class SupabaseAuthLoginProxyTest {
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"aal1-token"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"all":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}],"totp":[]}"""
+                """{"factors":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}]}"""
             ))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"challenge-12345678"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":7,"name":"Test Requester","email":"test@example.com","role":"requester"}"""))
@@ -79,7 +79,7 @@ class SupabaseAuthLoginProxyTest {
             assertEquals("challenge-12345678", login.mfaChallengeId)
 
             val factorsRequest = server.takeRequest()
-            assertEquals("/auth/v1/factors", factorsRequest.path)
+            assertEquals("/auth/v1/user", factorsRequest.path)
             assertEquals("Bearer aal1-token", factorsRequest.getHeader("Authorization"))
             val challengeRequest = server.takeRequest()
             assertEquals("/auth/v1/factors/factor-12345678/challenge", challengeRequest.path)
@@ -115,7 +115,7 @@ class SupabaseAuthLoginProxyTest {
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"aal1-token"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"all":[],"totp":[],"phone":[{"id":"factor-12345678","factor_type":"phone","status":"verified"}]}"""
+                """{"factors":[{"id":"factor-12345678","factor_type":"phone","status":"verified"}]}"""
             ))
             val api = SupabaseTacApi.createForTesting(
                 tokenProvider = { null },
@@ -130,7 +130,7 @@ class SupabaseAuthLoginProxyTest {
             assertEquals(2, server.requestCount)
             server.takeRequest() // Password exchange.
             val factorsRequest = server.takeRequest()
-            assertEquals("/auth/v1/factors", factorsRequest.path)
+            assertEquals("/auth/v1/user", factorsRequest.path)
             assertEquals("Bearer aal1-token", factorsRequest.getHeader("Authorization"))
         } finally {
             server.shutdown()
@@ -165,7 +165,7 @@ class SupabaseAuthLoginProxyTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"fresh-login-token"}"""))
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"all":[],"totp":[]}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"factors":[]}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":7,"name":"Test Requester","email":"test@example.com","role":"requester"}"""))
 
             val api = SupabaseTacApi.createForTesting(
@@ -180,7 +180,7 @@ class SupabaseAuthLoginProxyTest {
             assertNull(loginRequest.getHeader("Authorization"))
 
             val factorsRequest = server.takeRequest()
-            assertEquals("/auth/v1/factors", factorsRequest.path)
+            assertEquals("/auth/v1/user", factorsRequest.path)
             assertEquals("Bearer fresh-login-token", factorsRequest.getHeader("Authorization"))
 
             val profileRequest = server.takeRequest()
