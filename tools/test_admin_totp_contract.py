@@ -29,6 +29,63 @@ for marker in (
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
 assert '<AdminTotpSettings />' in settings_workspace
+assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refreshes must reject out-of-order responses."
+assert "const requestId = ++refreshVersion.current" in totp_settings
+assert "if (requestId !== refreshVersion.current) return" in totp_settings
+assert "if (requestId === refreshVersion.current) setLoading(false)" in totp_settings, "Only the newest TOTP status request may clear the loading state."
+assert "refreshVersion.current += 1;" in totp_settings and "mountedRef.current = false;" in totp_settings, "Pending TOTP status reads and actions must be invalidated when the Settings component unmounts."
+assert "const mountedRef = useRef(false)" in totp_settings, "TOTP actions must not update the Settings view after it unmounts."
+assert "const pendingEnrollmentId = useRef<string | null>(null)" in totp_settings, "Only an enrollment created by this Settings flow may be cleaned up on unmount."
+assert "mountedRef.current = true" in totp_settings and "mountedRef.current = false" in totp_settings
+assert "if (!factorId || actionInFlightRef.current) return" in totp_settings, "Unmount cleanup must not race an in-flight verification or cancellation."
+assert "const cleanupOwnedPendingEnrollment = useCallback(async () => {" in totp_settings
+assert "cleanupOwnedPendingEnrollment]" in totp_settings, "The unmount cleanup effect must use a stable cleanup callback dependency."
+cleanup_effect = totp_settings.split("useEffect(() => {", 1)[1].split("}, [refresh, cleanupOwnedPendingEnrollment]);", 1)[0]
+assert "void cleanupOwnedPendingEnrollment();" in cleanup_effect, "Unmount cleanup must re-read factor status before unenrolling."
+assert "auth.mfa.unenroll" not in cleanup_effect, "Unmount cleanup must not blindly remove a factor that another session may have verified."
+assert "currentFactor.status === \"verified\"" in totp_settings, "Cleanup must never unenroll a factor that has already been verified."
+assert "pendingEnrollmentId.current = data.id" in totp_settings, "The component must track the pending factor returned by its own enrollment request."
+assert "if (!mountedRef.current)" in totp_settings, "An enrollment response arriving after navigation must be reconciled without rendering a stale QR setup."
+verify_body = totp_settings.split("async function verifyEnrollment", 1)[1].split("async function cancelPendingEnrollment", 1)[0]
+assert "let factorVerified = false" in verify_body
+cleanup_marker_position = verify_body.find("pendingEnrollmentId.current = null")
+aal_check_position = verify_body.find("getAuthenticatorAssuranceLevel()")
+assert cleanup_marker_position >= 0 and aal_check_position >= 0, "Verification must clear pending cleanup tracking and perform a follow-up AAL check."
+assert cleanup_marker_position < aal_check_position, "A verified factor must be removed from pending-cleanup tracking before the follow-up AAL read."
+assert "const [aalConfirmationPending, setAalConfirmationPending] = useState(false)" in totp_settings
+assert "async function retryAalConfirmation()" in totp_settings
+aal_retry_body = totp_settings.split("async function retryAalConfirmation()", 1)[1].split("async function verifyEnrollment", 1)[0]
+assert "getAuthenticatorAssuranceLevel()" in aal_retry_body, "AAL recovery must repeat the provider assurance-level check, not only refresh the factor inventory."
+assert 'setAalConfirmationPending(false)' in aal_retry_body and 'setAalConfirmationPending(false)' in verify_body, "AAL recovery state must clear only after a confirmed AAL2/TOTP session."
+assert "Retry AAL2 confirmation" in totp_settings, "AAL confirmation failures must expose a real retry control."
+assert "Use Retry AAL2 confirmation after re-authenticating with your authenticator." in aal_retry_body, "A failed AAL retry must direct administrators to the actual AAL2 retry control."
+assert "Use Retry AAL2 confirmation before continuing." in verify_body, "A successful factor verification followed by an AAL read failure must name the actual recovery control."
+assert "authenticator remains enrolled" in aal_retry_body.lower(), "Failed AAL recovery must explain that the verified factor remains enrolled."
+assert "The authenticator was verified, but the elevated session could not be confirmed" in verify_body, "A successful factor verification followed by an AAL read failure must not be reported as an invalid OTP."
+
+# Explicit TOTP disable may finish its provider-side operation after navigation,
+# but it must never update the unmounted Settings component.
+disable_body = totp_settings.split("async function disableTotp", 1)[1].split("\n  return (", 1)[0]
+assert "if (mountedRef.current) {" in disable_body, "TOTP disable success feedback must be guarded after asynchronous provider calls."
+for state_update in (
+    'setCode("");',
+    "setDisableRequested(false);",
+    "setFactors([]);",
+    'setNotice("TOTP is off. Active refresh sessions were revoked.");',
+):
+    assert state_update in disable_body, f"Missing expected TOTP disable success update: {state_update}"
+    assert disable_body.find("if (mountedRef.current) {") < disable_body.find(state_update), (
+        f"TOTP disable success update must be inside a mounted guard: {state_update}"
+    )
+assert "if (mountedRef.current) {\n        await refresh();" in disable_body, (
+    "TOTP disable failure must skip refresh after unmount."
+)
+assert 'if (mountedRef.current) {\n          setError("TOTP could not be disabled.' in disable_body, (
+    "TOTP disable failure feedback must be guarded after refresh."
+)
+assert "if (mountedRef.current) setBusy(false);" in disable_body, (
+    "TOTP disable finally must not update busy state after unmount."
+)
 assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
 assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
 assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
