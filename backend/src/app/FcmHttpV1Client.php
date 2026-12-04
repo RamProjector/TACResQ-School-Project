@@ -41,10 +41,11 @@ final class FcmHttpV1Client implements FcmClientContract
         }
 
         $message = ['token' => $token, 'data' => $data];
-        // Assignment prompts are time-sensitive, user-visible alerts. Use FCM high
-        // priority only for this event; routine updates retain normal priority.
-        if (($data['event_type'] ?? null) === 'incident_assigned') {
-            $message['android'] = ['priority' => 'HIGH'];
+        // High priority is limited to assignment alerts for verified field-unit roles.
+        // Unknown roles and routine events retain FCM's normal default priority.
+        $androidPriority = FcmMessagePriority::androidPriority($data);
+        if ($androidPriority !== null) {
+            $message['android'] = ['priority' => $androidPriority];
         }
 
         $response = Http::acceptJson()
