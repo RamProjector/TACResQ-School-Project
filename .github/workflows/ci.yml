@@ -825,15 +825,15 @@ jobs:
       - name: Materialize protected Firebase Android configuration
         if: hashFiles('gradlew') != ''
         env:
-          FIREBASE_ANDROID_RELEASE_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 }}
+          FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
         run: |
           set -euo pipefail
-          if [ -z "${FIREBASE_ANDROID_RELEASE_CONFIG_BASE64:-}" ]; then
-            echo "::error::Set FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 to the Base64-encoded Firebase config containing com.tacresq.app and com.tacresq.app.supabase clients."
+          if [ -z "${FIREBASE_ANDROID_CONFIG_BASE64:-}" ]; then
+            echo "::error::Set FIREBASE_ANDROID_CONFIG_BASE64 to the Base64-encoded Firebase config containing com.tacresq.app and com.tacresq.app.supabase clients."
             exit 1
           fi
           mkdir -p app/src/debug app/src/release
-          printf '%s' "$FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" | base64 --decode > /tmp/tacresq-google-services.json
+          printf '%s' "$FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > /tmp/tacresq-google-services.json
           cp /tmp/tacresq-google-services.json app/src/debug/google-services.json
           cp /tmp/tacresq-google-services.json app/src/release/google-services.json
           python3 - <<'PY'
