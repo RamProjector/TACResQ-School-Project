@@ -185,6 +185,47 @@ class FakeTacApi(
         }
     }
 
+    override suspend fun myUnreadNotificationsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification> {
+        delay(120)
+        if (limit !in 1..100) throw httpError(422, "Notification page size must be between 1 and 100.")
+        if ((beforeCreatedAt == null) != (beforeId == null) ||
+            beforeCreatedAt?.isBlank() == true || beforeId != null && beforeId < 1
+        ) throw httpError(422, "Notification cursor is invalid.")
+        val cursorInstant = beforeCreatedAt?.let {
+            runCatching { Instant.parse(it) }.getOrElse {
+                throw httpError(422, "Notification cursor timestamp is invalid.")
+            }
+        }
+        return synchronized(lock) {
+            val me = current()
+            notifications.asSequence()
+                .filter { it.recipientId == me.id }
+                .map { it.value }
+                .filter { it.readAt == null }
+                .filter { notification ->
+                    if (cursorInstant == null) true else {
+                        val createdAt = notification.createdAt
+                            ?.let { runCatching { Instant.parse(it) }.getOrNull() }
+                            ?: Instant.EPOCH
+                        createdAt.isBefore(cursorInstant) ||
+                            (createdAt == cursorInstant && notification.id < beforeId!!)
+                    }
+                }
+                .sortedWith(
+                    compareByDescending<UserNotification> {
+                        it.createdAt?.let { value -> runCatching { Instant.parse(value) }.getOrNull() }
+                            ?: Instant.EPOCH
+                    }.thenByDescending { it.id }
+                )
+                .take(limit)
+                .toList()
+        }
+    }
+
     override suspend fun myNotification(notificationId: Long): UserNotification? {
         delay(80)
         if (notificationId < 1) throw httpError(422, "Notification ID must be positive.")
