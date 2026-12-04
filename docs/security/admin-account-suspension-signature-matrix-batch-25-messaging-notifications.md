@@ -14,6 +14,7 @@
 | `api_mark_notification_read(bigint)` | Mark read | Included in the notification read/write guard review. | Verify active-state check precedes row mutation and replay; run positive/negative tests. |
 | `api_register_fcm_token(text)` | Register device token | Registration wrapper requires active profile lock. | Test suspended token registration denial and duplicate-device behavior. |
 | `api_unregister_fcm_token(text)` | Self-cleanup | Narrow suspended-user cleanup exception is documented. | Prove only caller-owned token removal is possible; no arbitrary profile/token deletion. |
+| `api_ack_notification_realtime(bigint,text)` | Realtime notification acknowledgement / FCM fallback | Active account, on-duty responder/driver, notification ownership, and registered-token ownership are checked in the pinned SECURITY DEFINER RPC; only a SHA-256 token hash is stored. | Disposable PostgreSQL replay covers owner acknowledgement, wrong-token rejection, hash-only storage, and per-device FCM fallback; hosted migration and production dispatcher activation remain deployment gates. |
 | `tacresq-notify` Edge Function | Push dispatch | Source review found service-role profile/recipient reads; a later source contract is described as rejecting suspended actor and filtering active recipients before FCM lookup. | Execute isolated Deno tests with fetch/OAuth/FCM spies; prove denied actor/recipient causes zero provider calls. |
  
 ## Required test cases
@@ -31,6 +32,12 @@
 
 The image reservation row's exact callable signature is public.api_reserve_incident_image_upload(bigint,text,bigint,uuid). It is an authenticated-callable public SECURITY DEFINER entry point in the current 24-signature public definer inventory. Its active-account/idempotency guard must execute before returning a prior reservation or creating a new one.
 
-The current private callable inventory also includes private.tacresq_upload_reservation_allows_insert(text,text,bigint), an authenticated-callable SECURITY DEFINER helper used by the Storage reservation policy chain. Treat this helper as an independent callable entry point and inspect its exact grants and behavior; do not infer its safety only from the public reservation RPC.
+The current public API callable inventory now includes 36 SECURITY DEFINER and 11 SECURITY INVOKER functions; five separately named device_security_* definers are inventoried independently. The current private callable inventory also includes private.tacresq_upload_reservation_allows_insert(text,text,bigint), an authenticated-callable SECURITY DEFINER helper used by the Storage reservation policy chain. Treat this helper as an independent callable entry point and inspect its exact grants and behavior; do not infer its safety only from the public reservation RPC.
 
 The earlier source note that the private active-responder location helper lacked current guard proof is historical; the current crosswalk and lifecycle migrations describe its guarded wrapper and inaccessible internal query. Keep Storage HTTP upload/download and Deno provider-spy tests as outstanding until those tests actually execute.
+
+## Realtime-first notification acknowledgement — 2026-12-04
+
+The new `api_ack_notification_realtime(bigint,text)` entry point is a responder/driver-only acknowledgement. It rejects suspended accounts, off-duty field roles, notification IDs belonging to another profile, and FCM tokens not registered to the authenticated profile. The delivery ledger stores only a one-way token hash. The FCM claim gate waits 20 seconds and excludes acknowledged notification/token pairs independently, so a receipt on one device does not suppress fallback on another.
+
+The clean-replay queue test exercises a successful acknowledgement, wrong-token rejection, hash-only storage, and the second-device fallback. Production migration deployment and automatic Render dispatcher execution are not claimed by this source review.
