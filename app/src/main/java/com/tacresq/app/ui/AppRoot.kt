@@ -129,9 +129,10 @@ fun AppRoot(
         if (
             AppConfig.USE_SUPABASE_API &&
             user != null &&
-            (user.role == Role.RESPONDER || user.role == Role.DRIVER) &&
-            user.dutyStatus != null &&
-            user.dutyStatus != DutyStatus.OFF_DUTY
+            (user.role == Role.DISPATCHER ||
+                ((user.role == Role.RESPONDER || user.role == Role.DRIVER) &&
+                    user.dutyStatus != null &&
+                    user.dutyStatus != DutyStatus.OFF_DUTY))
         ) {
             runCatching {
                 ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))
