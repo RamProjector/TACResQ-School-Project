@@ -21,6 +21,7 @@ env = read("backend/.env.example")
 base_migration = read("supabase/migrations/20261105235016_fcm_delivery_attempts.sql")
 queue_migration = read("supabase/migrations/20261114153546_fcm_delivery_queue_hardening.sql")
 claim_migration = read("supabase/migrations/20261125020853_fcm_delivery_claim_active_recipient_guard.sql")
+realtime_ack_migration = read("supabase/migrations/20261204110000_realtime_notification_delivery_ack.sql")
 queue_test = read("tools/test_fcm_delivery_queue.sql")
 docs = read("docs/FCM_SETUP.md")
 fcm_lifecycle = read("supabase/migrations/20261125020846_account_lifecycle_fcm_token_guards.sql")
@@ -39,7 +40,10 @@ assert "->timeout(10)" in dispatcher
 assert "$baseSeconds = $httpStatus === 429 ? 60 : 10;" in dispatcher
 assert "https://www.googleapis.com/auth/firebase.messaging" in transport
 assert "fcm.googleapis.com/v1/projects/" in transport
-assert "['message' => ['token' => $token, 'data' => $data]]" in transport
+assert "if (($data['event_type'] ?? null) === 'incident_assigned')" in transport
+assert "$message['android'] = ['priority' => 'HIGH']" in transport
+assert "normal priority" in transport
+assert "['message' => $message]" in transport
 assert "'status'" in error_classifier
 assert "FcmHttpV1ErrorClassifier::classify" in transport
 assert "type.googleapis.com/google.firebase.fcm.v1.FcmError" in error_classifier
@@ -126,6 +130,28 @@ assert "SET search_path = pg_catalog" in claim_migration
 assert "GRANT EXECUTE ON FUNCTION public.api_claim_fcm_delivery_batch(integer, integer)" in queue_migration
 assert "TO service_role" in queue_migration
 assert "FROM PUBLIC, anon, authenticated" in queue_migration
+
+# Realtime acknowledgements suppress only the matching device's FCM fallback.
+for required in (
+    "CREATE TABLE IF NOT EXISTS public.notification_realtime_acknowledgements",
+    "REFERENCES public.user_notifications(id) ON DELETE CASCADE",
+    "token_hash text NOT NULL",
+    "ALTER TABLE public.notification_realtime_acknowledgements ENABLE ROW LEVEL SECURITY",
+    "REVOKE ALL ON TABLE public.notification_realtime_acknowledgements",
+    "CREATE OR REPLACE FUNCTION public.api_ack_notification_realtime",
+    "auth.uid()",
+    "p.role IN ('responder', 'driver')",
+    "p.duty_status <> 'off_duty'",
+    "n.recipient_user_id = v_profile_id",
+    "t.profile_id = v_profile_id",
+    "extensions.digest(convert_to(p_token, 'UTF8'), 'sha256')",
+    "GRANT EXECUTE ON FUNCTION public.api_ack_notification_realtime(bigint, text)",
+    "TO authenticated",
+    "n.created_at <= statement_timestamp() - interval '20 seconds'",
+    "FROM public.notification_realtime_acknowledgements AS realtime_ack",
+    "realtime_ack.token_hash",
+):
+    assert required in realtime_ack_migration, f"Realtime-to-FCM fallback gate missing: {required}"
 
 unregister_body = fcm_lifecycle.split("CREATE OR REPLACE FUNCTION public.api_unregister_fcm_token", 1)[1].split("$function$;", 1)[0]
 assert "SECURITY DEFINER" in unregister_body

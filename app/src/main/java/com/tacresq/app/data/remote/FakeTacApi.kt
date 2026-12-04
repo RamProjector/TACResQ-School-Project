@@ -211,6 +211,8 @@ class FakeTacApi(
         }
     }
 
+    override suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String): Boolean = false
+
     override suspend fun myIncidentMessages(incidentId: Long, limit: Int, beforeId: Long?): List<IncidentMessage> {
         delay(120)
         if (limit !in 1..100) throw httpError(422, "Message page size must be between 1 and 100.")

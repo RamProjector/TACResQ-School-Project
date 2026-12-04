@@ -1,0 +1,210 @@
+package com.tacresq.app.notifications
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.tacresq.app.R
+import com.tacresq.app.AppConfig
+import com.tacresq.app.TacResqApp
+import com.tacresq.app.data.model.DutyStatus
+import com.tacresq.app.data.model.Role
+import com.tacresq.app.data.model.SessionState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+
+/**
+ * App-wide primary notification listener. This service, not the inbox screen, owns
+ * the Supabase Realtime connection while a responder/driver is signed in and on duty.
+ *
+ * Realtime payloads are hints only. Every alert is loaded from the caller-scoped
+ * notification RPC before being shown. Reconnect hints reconcile missed records.
+ */
+class EmergencyNotificationService : Service() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var monitorJob: Job? = null
+    private var activeProfileId: Long? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        ensureMonitoringChannel()
+        startForegroundCompat(buildMonitoringNotification())
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val requestedProfileId = intent
+            ?.getLongExtra(EXTRA_PROFILE_ID, INVALID_PROFILE_ID)
+            ?.takeIf { it > 0L }
+        if (monitorJob?.isActive == true) {
+            if (requestedProfileId == null || requestedProfileId == activeProfileId) {
+                return START_STICKY
+            }
+            monitorJob?.cancel()
+            (application as? TacResqApp)?.container?.notificationRealtime?.stop()
+            monitorJob = null
+        }
+        if (monitorJob?.isActive != true) {
+            monitorJob = serviceScope.launch {
+                val app = application as? TacResqApp ?: run {
+                    stopSelf()
+                    return@launch
+                }
+                val container = app.container
+                val sessionState = container.repository.sessionState.first { it !is SessionState.Loading }
+                val session = (sessionState as? SessionState.LoggedIn)?.session
+                val user = session?.user ?: run {
+                    stopSelf()
+                    return@launch
+                }
+                if (requestedProfileId != null && user.id != requestedProfileId) {
+                    stopSelf()
+                    return@launch
+                }
+                val eligible = AppConfig.USE_SUPABASE_API &&
+                    (user.role == Role.RESPONDER || user.role == Role.DRIVER) &&
+                    user.dutyStatus != null &&
+                    user.dutyStatus != DutyStatus.OFF_DUTY
+                if (!eligible) {
+                    stopSelf()
+                    return@launch
+                }
+                activeProfileId = user.id
+
+                // Establish a baseline before joining the socket. Existing inbox history
+                // is not replayed as a burst of new alerts on first installation.
+                refreshAndPublish(container, user.id, user.role)
+
+                val hintsJob = launch {
+                    container.notificationRealtime.notificationHints.collect {
+                        refreshAndPublish(container, user.id, user.role)
+                    }
+                }
+                try {
+                    container.notificationRealtime.start()
+                    hintsJob.join()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The Realtime client owns bounded reconnect. A later join hint
+                    // triggers another authoritative inbox reconciliation.
+                } finally {
+                    hintsJob.cancel()
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    private suspend fun refreshAndPublish(
+        container: com.tacresq.app.AppContainer,
+        profileId: Long,
+        role: Role,
+    ) {
+        val notifications = container.repository.myNotifications(limit = 100).getOrNull() ?: return
+        val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        val lastProcessedKey = "$KEY_LAST_PROCESSED_NOTIFICATION_ID:$profileId"
+        if (!preferences.contains(lastProcessedKey)) {
+            notifications.forEach { notification ->
+                NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
+            }
+            val baselineId = notifications.maxOfOrNull { it.id } ?: 0L
+            preferences.edit().putLong(lastProcessedKey, baselineId).apply()
+            return
+        }
+
+        val lastProcessedId = preferences.getLong(lastProcessedKey, 0L)
+        val newNotifications = notifications.filter { it.id > lastProcessedId }.sortedBy { it.id }
+        newNotifications.filter { it.readAt == null }.forEach { notification ->
+            val displayed = NotificationAlertPublisher.publish(this, notification, role)
+            if (displayed) {
+                container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
+                    container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
+                }
+            }
+        }
+        val highestProcessedId = newNotifications.maxOfOrNull { it.id } ?: lastProcessedId
+        if (highestProcessedId > lastProcessedId) {
+            preferences.edit().putLong(lastProcessedKey, highestProcessedId).apply()
+        }
+    }
+
+    private fun ensureMonitoringChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MONITORING_CHANNEL,
+                "Emergency monitoring",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Shows when TACResQ is monitoring emergency assignments"
+                setShowBadge(false)
+            },
+        )
+    }
+
+    private fun buildMonitoringNotification(): Notification =
+        NotificationCompat.Builder(this, MONITORING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_tacresq_emergency_launcher)
+            .setContentTitle("TACResQ emergency monitoring")
+            .setContentText("Listening for incident assignments")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+
+    private fun startForegroundCompat(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            ServiceCompat.startForeground(
+                this,
+                FOREGROUND_NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(FOREGROUND_NOTIFICATION_ID, notification)
+        }
+    }
+
+    override fun onDestroy() {
+        (application as? TacResqApp)?.container?.notificationRealtime?.stop()
+        activeProfileId = null
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val ACTION_STOP = "com.tacresq.app.notifications.STOP_EMERGENCY_MONITOR"
+        private const val EXTRA_PROFILE_ID = "com.tacresq.app.notifications.PROFILE_ID"
+        private const val INVALID_PROFILE_ID = -1L
+        private const val MONITORING_CHANNEL = "tacresq_emergency_monitoring"
+        private const val FOREGROUND_NOTIFICATION_ID = 7301
+        private const val PREFERENCES = "tacresq_notification_delivery"
+        private const val KEY_LAST_PROCESSED_NOTIFICATION_ID = "realtime_last_processed_notification_id"
+
+        fun startIntent(context: android.content.Context, profileId: Long): Intent =
+            Intent(context, EmergencyNotificationService::class.java)
+                .putExtra(EXTRA_PROFILE_ID, profileId)
+
+        fun stopIntent(context: android.content.Context): Intent =
+            Intent(context, EmergencyNotificationService::class.java).setAction(ACTION_STOP)
+    }
+}

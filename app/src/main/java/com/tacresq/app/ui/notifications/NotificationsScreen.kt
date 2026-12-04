@@ -36,12 +36,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.tacresq.app.data.realtime.NoopNotificationRealtime
 import com.tacresq.app.data.realtime.NotificationRealtime
 import com.tacresq.app.data.realtime.RealtimeConnectionState
+import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.model.UserNotification
 import com.tacresq.app.data.repo.NotificationRepository
@@ -345,18 +346,20 @@ fun NotificationsAndSafetyScreen(
         prioritizeFocusedNotification(state.items, state.focusedNotification)
     }
 
-    // Keep socket ownership tied to the visible screen, but never let startup failure block the inbox.
-    LaunchedEffect(vm, lifecycleOwner) {
+    // Field users are monitored by the app-level foreground service. Other roles
+    // retain the original screen-scoped Realtime listener while the inbox is visible.
+    LaunchedEffect(vm, lifecycleOwner, user.role) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER
             try {
-                vm.startRealtime()
+                if (screenOwnsRealtime) vm.startRealtime()
                 vm.refresh()
                 while (true) {
                     delay(30_000)
                     vm.refresh()
                 }
             } finally {
-                vm.stopRealtime()
+                if (screenOwnsRealtime) vm.stopRealtime()
             }
         }
     }

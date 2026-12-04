@@ -16,6 +16,8 @@ migration = read("supabase/migrations/20261107234752_notification_realtime_broad
 container = read("app/src/main/java/com/tacresq/app/AppContainer.kt")
 factory = read("app/src/main/java/com/tacresq/app/ui/VmFactory.kt")
 screen = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
+monitor = read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 
 checks = [
     check("transport uses authenticated Supabase WebSocket", all(token in transport for token in (
@@ -58,8 +60,17 @@ checks = [
     check("app wires live and demo-safe transports", all(token in container for token in (
         "SupabaseNotificationRealtime", "NoopNotificationRealtime", "notificationRealtime",
     )) and "container.notificationRealtime" in factory),
-    check("notification screen reconciles hints through the existing refresh", all(token in screen for token in (
-        "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)", "vm.startRealtime()", "vm.stopRealtime()",
+    check("foreground service owns app-wide Realtime and reconciles inbox hints", all(token in monitor for token in (
+        "container.notificationRealtime.start()",
+        "notificationHints.collect",
+        "container.repository.myNotifications(limit = 100)",
+        "container.repository.acknowledgeRealtimeNotification",
+    )) and "EmergencyNotificationService.startIntent(context, user.id)" in root),
+    check("field roles use service while other roles retain screen-scoped Realtime", all(token in screen for token in (
+        "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)",
+        "val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER",
+        "if (screenOwnsRealtime) vm.startRealtime()",
+        "if (screenOwnsRealtime) vm.stopRealtime()",
     ))),
 ]
 if not all(checks):

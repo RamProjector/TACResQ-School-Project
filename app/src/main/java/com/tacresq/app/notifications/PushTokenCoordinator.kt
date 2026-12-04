@@ -47,6 +47,13 @@ class PushTokenCoordinator(
         syncInternal(repository, expectedGeneration = generation)
     }
 
+    /** Registered tokens for this installation, including a previous token awaiting server cleanup. */
+    fun registeredTokensForRealtimeAck(): List<String> =
+        linkedSetOf(
+            preferences.getString(KEY_ACK_TOKEN, null),
+            preferences.getString(KEY_REGISTERED_TOKEN, null),
+        ).filterNotNull().filter { it.length in 20..4096 }
+
     private suspend fun syncInternal(
         repository: TacRepository,
         expectedGeneration: Long,
@@ -84,7 +91,9 @@ class PushTokenCoordinator(
                     // Keep the old registered value until its server-side cleanup is
                     // confirmed. The pending value holds the new token, so a later
                     // authenticated sync can retry removal without losing either value.
-                    val editor = preferences.edit().putString(KEY_PENDING_TOKEN, token)
+                    val editor = preferences.edit()
+                        .putString(KEY_PENDING_TOKEN, token)
+                        .putString(KEY_ACK_TOKEN, token)
                     if (previousTokenRemoved) {
                         editor.putString(KEY_REGISTERED_TOKEN, token)
                     }
@@ -113,9 +122,10 @@ class PushTokenCoordinator(
     }
 
     suspend fun unregister(repository: TacRepository) {
-        // Invalidate callbacks before waiting for any in-flight sync to finish.
+        // Invalidate callbacks and stop local acknowledgement before any network cleanup.
         registrationEnabled = false
         registrationGeneration += 1
+        preferences.edit().remove(KEY_ACK_TOKEN).apply()
 
         operations.withLock {
             val tokens = linkedSetOf(
@@ -142,6 +152,7 @@ class PushTokenCoordinator(
                 preferences.edit()
                     .remove(KEY_REGISTERED_TOKEN)
                     .remove(KEY_PENDING_TOKEN)
+                    .remove(KEY_ACK_TOKEN)
                     .apply()
             }
             // If the network is unavailable, keep the local token so the next
@@ -171,6 +182,7 @@ class PushTokenCoordinator(
         private const val PREFERENCES = "tacresq_push"
         private const val KEY_PENDING_TOKEN = "pending_token"
         private const val KEY_REGISTERED_TOKEN = "registered_token"
+        private const val KEY_ACK_TOKEN = "realtime_ack_token"
 
         fun notificationsAllowed(context: Context): Boolean {
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
@@ -182,13 +194,6 @@ class PushTokenCoordinator(
             val manager = androidx.core.app.NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = context.getSystemService(android.app.NotificationManager::class.java)
-                    .getNotificationChannel(PushNotificationChannels.ALERTS_CHANNEL)
-                if (channel != null && channel.importance == android.app.NotificationManager.IMPORTANCE_NONE) {
-                    return false
-                }
-            }
             return true
         }
     }
@@ -196,6 +201,16 @@ class PushTokenCoordinator(
 
 object PushNotificationChannels {
     const val ALERTS_CHANNEL = "tacresq_alerts"
+    const val EMERGENCY_CHANNEL = "tacresq_emergency_v1"
+    private const val EVENT_INCIDENT_ASSIGNED = "incident_assigned"
+
+    fun isEmergencyEvent(eventType: String?, recipientRole: com.tacresq.app.data.model.Role?): Boolean =
+        eventType == EVENT_INCIDENT_ASSIGNED &&
+            (recipientRole == com.tacresq.app.data.model.Role.RESPONDER ||
+                recipientRole == com.tacresq.app.data.model.Role.DRIVER)
+
+    fun channelFor(eventType: String?, recipientRole: com.tacresq.app.data.model.Role?): String =
+        if (isEmergencyEvent(eventType, recipientRole)) EMERGENCY_CHANNEL else ALERTS_CHANNEL
 
     fun ensure(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -207,6 +222,25 @@ object PushNotificationChannels {
                 android.app.NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = "Prompts to review new TACResQ incident updates"
+            },
+        )
+        val emergencySound = android.net.Uri.parse(
+            "android.resource://${context.packageName}/raw/tacresq_emergency_alarm",
+        )
+        val alarmAudioAttributes = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        manager.createNotificationChannel(
+            android.app.NotificationChannel(
+                EMERGENCY_CHANNEL,
+                "Emergency assignments",
+                android.app.NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Audible, high-priority alert for a new emergency assignment"
+                setSound(emergencySound, alarmAudioAttributes)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 350, 180, 350)
             },
         )
     }

@@ -46,10 +46,21 @@ for required in (
     "override suspend fun myNotifications(limit: Int)",
     "override suspend fun myNotification(notificationId: Long)",
     "override suspend fun markNotificationRead(notificationId: Long)",
+    "suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String)",
     "api as? TacNotificationApi",
     "Notification page size must be between 1 and 100.",
 ):
     assert required in repository, f"Notification repository contract missing: {required}"
+
+notification_api = read("app/src/main/java/com/tacresq/app/data/remote/TacApi.kt")
+assert "suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String): Boolean" in notification_api
+supabase_api = read("app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
+assert 'rest/v1/rpc/api_ack_notification_realtime' in supabase_api
+assert "RealtimeNotificationAckRpc(notificationId, token)" in supabase_api
+repository_source = read("app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt")
+assert "notificationApi.acknowledgeRealtimeNotification(notificationId, token)" in repository_source
+push_tokens = read("app/src/main/java/com/tacresq/app/notifications/PushTokenCoordinator.kt")
+assert "registeredTokensForRealtimeAck" in push_tokens
 
 fake = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 for required in (
@@ -67,7 +78,6 @@ screen = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsS
 for required in (
     "class NotificationsViewModel",
     "collectAsStateWithLifecycle()",
-    "repeatOnLifecycle(Lifecycle.State.STARTED)",
     "delay(30_000)",
     "catch (cancelled: kotlinx.coroutines.CancellationException)",
     "catch (_: Exception)",
@@ -88,14 +98,9 @@ for required in (
 # Follow LifeLink's isolated full-screen feed presentation while preserving
 # TACResQ's authenticated Realtime hints and HTTP refresh fallback.
 assert "Surface(" in screen and "Modifier.fillMaxSize()" in screen
-assert "vm.startRealtime()" in screen and "vm.stopRealtime()" in screen
-assert "runCatching { vm.startRealtime() }" not in screen
-for lifecycle_method in ("startRealtime()", "stopRealtime()"):
-    start = screen.index(f"fun {lifecycle_method}")
-    end = screen.find("\n    fun ", start + 1)
-    body = screen[start:end if end >= 0 else len(screen)]
-    assert "catch (cancelled: kotlinx.coroutines.CancellationException)" in body
-    assert "catch (_: Exception)" in body
+assert "val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER" in screen
+assert "if (screenOwnsRealtime) vm.startRealtime()" in screen
+assert "if (screenOwnsRealtime) vm.stopRealtime()" in screen
 assert "animateScrollToItem" not in screen and "rememberLazyListState" not in screen
 
 assert screen.count("catch (cancelled: kotlinx.coroutines.CancellationException)") >= 2, (
@@ -168,6 +173,34 @@ assert "IconButton(onClick = onOpenNotifications)" in read("app/src/main/java/co
 assert root.count("onOpenNotifications = openNotifications") >= 3, "requester, responder/driver, and dispatcher incident chats must expose the notification action"
 
 
+# The foreground monitor owns Realtime; the screen must not stop it on navigation.
+monitor = read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+publisher = read("app/src/main/java/com/tacresq/app/notifications/NotificationAlertPublisher.kt")
+manifest = read("app/src/main/AndroidManifest.xml")
+for required in (
+    "container.notificationRealtime.start()",
+    "notificationHints.collect",
+    "refreshAndPublish(container, user.id, user.role)",
+    "container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)",
+    "KEY_LAST_PROCESSED_NOTIFICATION_ID",
+    "notifications.filter { it.id > lastProcessedId }",
+    "registeredTokensForRealtimeAck()",
+):
+    assert required in monitor, f"App-wide Realtime service contract missing: {required}"
+for required in (
+    "fun rememberAsExisting(context: Context, notificationId: String)",
+    "if (notificationId in displayed) return true",
+    "NotificationManagerCompat.from(context).notify(",
+    "PushNotificationChannels.channelFor(eventType, role)",
+):
+    assert required in publisher, f"Shared notification publisher contract missing: {required}"
+assert 'android:foregroundServiceType="specialUse"' in manifest
+assert "FOREGROUND_SERVICE_SPECIAL_USE" in manifest
+assert "PROPERTY_SPECIAL_USE_FGS_SUBTYPE" in manifest
+assert "ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))" in root
+assert "AppConfig.USE_SUPABASE_API" in root
+assert "screenOwnsRealtime" in screen and "vm.startRealtime()" in screen and "vm.stopRealtime()" in screen
+
 # Client code must consume the protected RPCs, not read/write the private table directly.
 for path in (
     "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt",
@@ -219,7 +252,7 @@ for required in (
 ):
     assert required in focused_tests, f"Push-tap inbox focus test missing: {required}"
 
-print("PASS: Android notifications use caller-scoped RPCs, recipient-filtered demo data, lifecycle-aware polling, selected-alert focus, explicit loading/empty/error/retry states, and preserve GPS Map navigation.")
+print("PASS: Android notifications use caller-scoped RPCs, app-wide Realtime ownership, inbox-only polling, selected-alert focus, explicit loading/empty/error/retry states, and preserve GPS Map navigation.")
 
 notification_lookup_sql = read("supabase/migrations/20261112170112_add_my_notification_lookup.sql")
 for required in (
@@ -240,14 +273,10 @@ push_service = read("app/src/main/java/com/tacresq/app/notifications/TacResqFire
 identity = read("app/src/main/java/com/tacresq/app/notifications/PushNotificationIdentity.kt")
 for required in (
     'message.data, message.messageId',
-    'EXTRA_NOTIFICATION_ID, notificationId',
-    '.authority("notification")',
-    '.appendPath(notificationId)',
-    'PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE',
-    'notify(notificationTag, 0, notification)',
-    'val notificationTag = PushNotificationIdentity.notificationManagerTag(notificationId)',
+    'PushNotificationIdentity.resolveNotificationId',
+    'NotificationAlertPublisher.publishFallbackPrompt',
 ):
-    assert required in push_service, f"Push notification tap identity missing: {required}"
+    assert required in push_service, f"Push notification fallback identity missing: {required}"
 for required in (
     'data["notification_id"]',
     'fun notificationManagerTag(notificationId: String): String',
@@ -327,3 +356,48 @@ for required in (
     "Manage Android notification settings",
 ):
     assert required in permission_screen, f"Notification permission recovery path missing: {required}"
+
+
+# Dedicated emergency notification channel: only new assignments are urgent.
+push_channels = read("app/src/main/java/com/tacresq/app/notifications/PushTokenCoordinator.kt")
+push_service = read("app/src/main/java/com/tacresq/app/notifications/TacResqFirebaseMessagingService.kt")
+for required in (
+    'const val EMERGENCY_CHANNEL = "tacresq_emergency_v1"',
+    'const val ALERTS_CHANNEL = "tacresq_alerts"',
+    'eventType == EVENT_INCIDENT_ASSIGNED',
+    'NotificationManager.IMPORTANCE_HIGH',
+    'setSound(emergencySound, alarmAudioAttributes)',
+    'enableVibration(true)',
+    'channelFor(eventType, recipientRole)',
+):
+    assert required in push_channels or required in push_service, f"Emergency channel contract missing: {required}"
+publisher = read("app/src/main/java/com/tacresq/app/notifications/NotificationAlertPublisher.kt")
+assert "val emergency = PushNotificationChannels.isEmergencyEvent(eventType, role)" in publisher
+assert "val recipientRole = (sessionState as? SessionState.LoggedIn)?.session?.user?.role ?: return" in push_service
+assert "NotificationAlertPublisher.publish(" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+assert "KEY_DISPLAYED_IDS" in publisher and "notificationId in displayed" in publisher
+assert "container.notificationRealtime.start()" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+assert "notificationHints.collect" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+assert "ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))" in root
+manifest = read("app/src/main/AndroidManifest.xml")
+assert 'android:foregroundServiceType="specialUse"' in manifest
+assert "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" in manifest
+assert "getNotificationChannel(PushNotificationChannels.ALERTS_CHANNEL)" not in push_channels, (
+    "Routine-channel settings must not gate app-wide FCM eligibility."
+)
+assert "manager.areNotificationsEnabled()" in push_channels
+assert "Manifest.permission.POST_NOTIFICATIONS" in push_channels
+assert "if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT" in publisher
+assert '"android.resource://${context.packageName}/raw/tacresq_emergency_alarm"' in push_channels
+print("PASS: only incident_assigned uses the versioned emergency channel and custom sound; routine events stay ordinary.")
+
+alarm_asset = ROOT / "app/src/main/res/raw/tacresq_emergency_alarm.mp3"
+assert alarm_asset.is_file(), "Emergency channel must reference a bundled raw sound asset."
+assert alarm_asset.read_bytes().startswith(b"ID3"), "Emergency sound must start with an ID3 tag."
+
+notification_icon = read("app/src/main/res/drawable/ic_tacresq_emergency_launcher.xml")
+assert 'android:fillColor="#FFFFFFFF"' in notification_icon
+assert 'android:fillType="evenOdd"' in notification_icon
+assert 'android:fillColor="#0B2035"' not in notification_icon, (
+    "Notification small icon must remain a transparent monochrome silhouette, not a launcher-style background."
+)

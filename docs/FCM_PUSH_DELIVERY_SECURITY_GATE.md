@@ -8,6 +8,7 @@
 - The connected TACResQ Supabase project contains `user_notifications` and `fcm_delivery_attempts`; the inbox remains the source of truth. The claim RPC selects unread notifications, while the delivery ledger tracks each notification/token pair's claims and outcomes independently of the read flag.
 - Render already has the Firebase service-account Secret File and `GOOGLE_APPLICATION_CREDENTIALS` path configured. Preserve the existing file and path.
 - The live Render web-service startup does not invoke the dispatcher. Automatic queue execution and physical-device delivery remain rollout gates.
+- The Android responder/driver app now owns the primary private Supabase Realtime listener in a dedicated foreground service. A new per-device acknowledgement RPC and migration delay FCM claims by at least 20 seconds and exclude only installations that acknowledged that notification. Emergency assignment fallback messages use Android high priority; routine events retain normal priority.
 - Render Free Web Services may spin down. A sleeping Render process must not be treated as a guaranteed emergency-notification delivery path.
 
 ## Credential contract

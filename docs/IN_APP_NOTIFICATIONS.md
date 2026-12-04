@@ -34,6 +34,18 @@ Realtime is an optimization, not durable delivery. Android retains a 30-second a
 
 FCM is a supplemental prompt, not proof that the recipient saw, read, accepted, or acted on an emergency update. The inbox remains authoritative.
 
+## App-wide Realtime monitoring and per-device FCM fallback
+
+The Android primary listener is owned by `EmergencyNotificationService`, not by the Notifications screen. For authenticated responder/driver sessions whose duty status is not off duty, the app starts a foreground service while the authenticated activity is visible. The service owns the existing private profile-scoped Realtime channel, refreshes the caller-scoped inbox RPC after a join/reconnect hint, and uses a persistent per-profile notification-ID cursor to process only newly discovered unread notifications through the shared `NotificationAlertPublisher`. The Notifications screen remains an inbox and may refresh while visible, but leaving it no longer stops the field-unit Realtime listener. Requester/dispatcher roles retain screen-scoped Realtime while the inbox is visible; their background notification path remains FCM.
+
+The service uses Android's `specialUse` foreground-service type with a declared emergency-monitoring subtype. This is a platform declaration, not a guarantee of Google Play approval; the release owner must validate the use case against current Play foreground-service policy and test Android 14+ behavior on physical devices. The service is not started in demo/non-Supabase builds and stops when the authenticated account is no longer an eligible on-duty responder/driver.
+
+The app acknowledges a notification only after the shared publisher confirms that this installation has already displayed or successfully posted that notification. The acknowledgement RPC verifies the authenticated profile, active account, responder/driver role, on-duty state, notification ownership, and ownership of the submitted registered FCM token. The database stores only a SHA-256 token hash in `notification_realtime_acknowledgements`; client roles cannot read the ledger.
+
+The FCM claim RPC now waits at least 20 seconds after notification creation and excludes only the notification/token pairs acknowledged by Realtime. This is per installation: an acknowledgement from one device does not suppress fallback to another device. Both transports use the same notification ID for Android-side deduplication. This is at-least-once delivery with client-side duplicate suppression, not exactly-once delivery or proof that a person saw the alert.
+
+**Operational limitation:** the repository's FCM queue sender still requires an approved automatic invocation mechanism. The existing Render Free Web Service does not run the dispatcher automatically, and the legacy `tacresq-notify` Edge Function is a separate direct-send path whose external callers must be audited before it is disabled. Therefore the fallback gate is implemented in code and migration source, but production FCM fallback execution is not established by these commits.
+
 ## Validation
 
 CI includes source contracts for Android inbox behavior, notification Realtime authorization/fallback, FCM server delivery boundaries, token lifecycle/account switching, requester edit/cancellation notification policy, and notification action feedback. PostgreSQL migration replay includes notification RPC security and FCM delivery queue tests. These checks must be inspected on the current PR head before claiming success.

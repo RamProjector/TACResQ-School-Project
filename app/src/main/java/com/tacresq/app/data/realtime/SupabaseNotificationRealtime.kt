@@ -81,7 +81,7 @@ class SupabaseNotificationRealtime(
         heartbeatJob?.cancel()
         reconnectJob = null
         heartbeatJob = null
-        socket?.close(1000, "screen stopped")
+        socket?.close(1000, "monitor stopped")
         socket = null
         _state.value = RealtimeConnectionState.FALLBACK_SYNC
     }
@@ -145,7 +145,7 @@ class SupabaseNotificationRealtime(
                     webSocket.send(message("phoenix", "heartbeat", JsonObject()))
                 }
             } catch (_: CancellationException) {
-                // Screen stop or socket replacement is expected.
+                // Service stop or socket replacement is expected.
             }
         }
     }
@@ -165,7 +165,7 @@ class SupabaseNotificationRealtime(
     private inner class Listener(private val token: String) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
             if (stopped) {
-                webSocket.close(1000, "screen stopped")
+                webSocket.close(1000, "monitor stopped")
                 return
             }
             sendJoin(webSocket, token)

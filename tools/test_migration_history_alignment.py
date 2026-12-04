@@ -177,6 +177,8 @@ PENDING = {
     # PR #370: trusted incident-chat download receipt telemetry and Admin reader; not deployed.
     "20261201070000_admin_incident_chat_download_telemetry.sql",
     "20261201090000_restrict_public_client_sequence_privileges.sql",
+    # PR #387: Realtime-first per-device FCM fallback gate; repository-only until deployment approval.
+    "20261204110000_realtime_notification_delivery_ack.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -245,6 +247,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # PR #370: trusted incident-chat download receipts and protected Admin reader; not deployed.
     "20261201070000_admin_incident_chat_download_telemetry.sql",
     "20261201090000_restrict_public_client_sequence_privileges.sql",
+    # PR #387: Realtime-first per-device FCM fallback gate; not deployed to hosted Supabase.
+    "20261204110000_realtime_notification_delivery_ack.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.

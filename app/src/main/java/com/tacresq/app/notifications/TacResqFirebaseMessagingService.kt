@@ -1,14 +1,8 @@
 package com.tacresq.app.notifications
 
 import android.annotation.SuppressLint
-import android.app.PendingIntent
-import android.content.Intent
-import android.net.Uri
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import com.tacresq.app.MainActivity
 import com.tacresq.app.TacResqApp
 import com.tacresq.app.data.model.SessionState
 import kotlinx.coroutines.Dispatchers
@@ -39,36 +33,17 @@ class TacResqFirebaseMessagingService : FirebaseMessagingService() {
         } ?: return
         if (!PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId, sessionState)) return
 
-        PushNotificationChannels.ensure(this)
         val notificationId = PushNotificationIdentity.resolveNotificationId(message.data, message.messageId)
-        val notificationTag = PushNotificationIdentity.notificationManagerTag(notificationId)
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            // PendingIntent identity includes Intent data; extras alone do not distinguish alerts.
-            data = Uri.Builder()
-                .scheme("tacresq")
-                .authority("notification")
-                .appendPath(notificationId)
-                .build()
-            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-            putExtra(EXTRA_INCIDENT_ID, message.data["incident_id"])
-            putExtra(EXTRA_EVENT_TYPE, message.data["event_type"])
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        val recipientRole = (sessionState as? SessionState.LoggedIn)?.session?.user?.role ?: return
+        // FCM is the fallback transport. It uses the same ID-based publisher as
+        // Supabase Realtime so a late fallback cannot duplicate an already shown alert.
+        NotificationAlertPublisher.publishFallbackPrompt(
+            context = this,
+            notificationId = notificationId,
+            eventType = message.data["event_type"],
+            role = recipientRole,
+            incidentId = message.data["incident_id"],
         )
-        val notification = NotificationCompat.Builder(this, PushNotificationChannels.ALERTS_CHANNEL)
-            .setSmallIcon(com.tacresq.app.R.drawable.ic_tacresq_emergency_launcher)
-            .setContentTitle("TACResQ alert")
-            .setContentText("Open TACResQ to review a new incident update.")
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-        NotificationManagerCompat.from(this).notify(notificationTag, 0, notification)
     }
 
     companion object {
