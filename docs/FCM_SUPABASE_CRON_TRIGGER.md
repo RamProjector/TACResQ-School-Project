@@ -110,7 +110,13 @@ select cron.schedule(
         left join public.fcm_delivery_attempts as a
           on a.notification_id = n.id
          and a.token = t.token
-        where n.read_at is null
+        where not exists (
+          select 1
+          from public.notification_realtime_acknowledgements as realtime_ack
+          where realtime_ack.notification_id = n.id
+            and realtime_ack.token_hash = private.tacresq_fcm_token_sha256(t.token)
+        )
+          and n.read_at is null
           and (
             a.id is null
             or (
@@ -129,7 +135,7 @@ select cron.schedule(
 );
 ~~~
 
-The SQL deliberately refuses to call any URL other than the fixed TACResQ Render endpoint. It sends an empty JSON object and signs the exact serialized body. The Vault secret is read only by the scheduled database command; it is not embedded in the cron definition. The due-work predicate mirrors the current claim RPC: new pairs, failed attempts whose next_attempt_at has arrived, and claimed attempts whose 600-second lease expired. Sent, invalid-token, permanent-failure, exhausted, and not-yet-due rows do not wake Render.
+The SQL deliberately refuses to call any URL other than the fixed TACResQ Render endpoint. It sends an empty JSON object and signs the exact serialized body. The Vault secret is read only by the scheduled database command; it is not embedded in the cron definition. The due-work predicate mirrors the current claim RPC, including its per-device Realtime acknowledgement exclusion: a device that already acknowledged the notification over its authenticated private Realtime channel does not wake Render for an unnecessary FCM fallback. It also includes new pairs, failed attempts whose next_attempt_at has arrived, and claimed attempts whose 600-second lease expired. Sent, invalid-token, permanent-failure, exhausted, acknowledged, and not-yet-due pairs do not wake Render.
 
 ## Verification and monitoring
 
