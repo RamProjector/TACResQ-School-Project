@@ -105,8 +105,11 @@ select cron.schedule(
       and exists (
         select 1
         from public.user_notifications as n
+        join public.profiles as recipient_profile
+          on recipient_profile.id = n.recipient_user_id
+         and recipient_profile.account_status = 'active'
         join public.fcm_tokens as t
-          on t.profile_id = n.recipient_user_id
+          on t.profile_id = recipient_profile.id
         left join public.fcm_delivery_attempts as a
           on a.notification_id = n.id
          and a.token = t.token
@@ -117,6 +120,16 @@ select cron.schedule(
             and realtime_ack.token_hash = private.tacresq_fcm_token_sha256(t.token)
         )
           and n.read_at is null
+          and (
+            not (
+              (n.event_type = 'incident_assigned'
+                and recipient_profile.role in ('responder', 'driver'))
+              or
+              (n.event_type = 'incident_request_created'
+                and recipient_profile.role = 'dispatcher')
+            )
+            or n.created_at <= statement_timestamp() - interval '20 seconds'
+          )
           and (
             a.id is null
             or (
@@ -135,7 +148,7 @@ select cron.schedule(
 );
 ~~~
 
-The SQL deliberately refuses to call any URL other than the fixed TACResQ Render endpoint. It sends an empty JSON object and signs the exact serialized body. The Vault secret is read only by the scheduled database command; it is not embedded in the cron definition. The due-work predicate mirrors the current claim RPC, including its per-device Realtime acknowledgement exclusion: a device that already acknowledged the notification over its authenticated private Realtime channel does not wake Render for an unnecessary FCM fallback. It also includes new pairs, failed attempts whose next_attempt_at has arrived, and claimed attempts whose 600-second lease expired. Sent, invalid-token, permanent-failure, exhausted, acknowledged, and not-yet-due pairs do not wake Render.
+The SQL deliberately refuses to call any URL other than the fixed TACResQ Render endpoint. It sends an empty JSON object and signs the exact serialized body. The Vault secret is read only by the scheduled database command; it is not embedded in the cron definition. The due-work predicate mirrors the current claim RPC: it excludes inactive profiles, waits 20 seconds before FCM fallback for new assignment/request-created events, excludes per-device Realtime acknowledgements, and includes only new pairs, failed attempts whose next_attempt_at has arrived, and claimed attempts whose 600-second lease expired. Sent, invalid-token, permanent-failure, exhausted, inactive, acknowledged, and not-yet-due pairs do not wake Render.
 
 ## Verification and monitoring
 
