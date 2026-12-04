@@ -61,6 +61,12 @@ interface TacNotificationApi {
         beforeCreatedAt: String?,
         beforeId: Long?,
     ): List<UserNotification>
+    suspend fun acknowledgeEmergencyNotification(notificationId: Long): Boolean
+    suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification>
     /** Returns null when the notification is absent or is not owned by the current caller. */
     suspend fun myNotification(notificationId: Long): UserNotification?
     suspend fun markNotificationRead(notificationId: Long): Boolean
