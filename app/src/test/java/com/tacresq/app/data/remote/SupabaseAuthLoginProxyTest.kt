@@ -171,7 +171,7 @@ class SupabaseAuthLoginProxyTest {
             try {
                 api.login(LoginRequest("test@example.com", "test-password"))
                 fail("A verified unsupported factor must not produce an authenticated app session.")
-            } catch (expected: IOException) {
+            } catch (expected: UnsupportedMfaFactorException) {
                 assertTrue(expected.message.orEmpty().contains("cannot verify yet"))
             }
             assertEquals(2, server.requestCount)
