@@ -252,7 +252,7 @@ object NotificationAlertPublisher {
                 .setPriority(if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             if (ongoing) {
                 val acknowledgeIntent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     data = Uri.parse("tacresq://notifications/$notificationId/acknowledge")
                     putExtra(TacResQFirebaseMessagingService.EXTRA_NOTIFICATION_ID, notificationId)
                     putExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true)
