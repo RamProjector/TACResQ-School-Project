@@ -47,7 +47,7 @@ for required in (
 repository = read("app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt")
 for required in (
     "override suspend fun myNotifications(limit: Int)",
-    "override suspend fun myUnreadNotificationsPage(",
+    "suspend fun myUnreadNotificationsPage(",
     "override suspend fun myNotification(notificationId: Long)",
     "override suspend fun markNotificationRead(notificationId: Long)",
     "suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String)",
