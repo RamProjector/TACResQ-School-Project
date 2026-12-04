@@ -100,6 +100,20 @@ class EmergencyNotificationService : Service() {
                 val reconciliationJob = launch {
                     while (true) {
                         delay(30_000)
+                        val currentSessionState = container.repository.sessionState.first {
+                            it !is SessionState.Loading
+                        }
+                        val currentUser = (currentSessionState as? SessionState.LoggedIn)?.session?.user
+                        val stillEligible = currentUser?.id == user.id &&
+                            currentUser.role == user.role &&
+                            currentUser.dutyStatus != null &&
+                            currentUser.dutyStatus != DutyStatus.OFF_DUTY
+                        if (!stillEligible) {
+                            // Do not keep a private listener alive after sign-out,
+                            // account switching, role changes, or going off duty.
+                            stopSelf()
+                            return@launch
+                        }
                         if (container.notificationRealtime.state.value in setOf(
                                 RealtimeConnectionState.UNAVAILABLE,
                                 RealtimeConnectionState.FALLBACK_SYNC,
