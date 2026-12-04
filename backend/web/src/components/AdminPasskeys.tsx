@@ -213,7 +213,7 @@ export default function AdminPasskeys() {
         throw new Error("WebAuthn enrollment was not confirmed");
       }
       setName("");
-      setNotice("WebAuthn MFA factor registered and verified. Google Authenticator TOTP remains mandatory; protected Admin mutations require a fresh WebAuthn proof as well.");
+      setNotice("WebAuthn MFA factor registered and verified. This is an additional step-up factor, not a replacement for Google Authenticator TOTP; currently enabled protected Admin operations require a fresh WebAuthn proof as well.");
       await load();
     } catch (cause) {
       setError(cause instanceof Error && cause.message.startsWith("Complete Google")
@@ -247,7 +247,7 @@ export default function AdminPasskeys() {
       if (typeof data?.access_token !== "string" || data.access_token.length === 0) {
         throw new Error("WebAuthn verification was not confirmed");
       }
-      setNotice("WebAuthn verified for this session. The database accepts the proof for protected Admin role, account-lifecycle, and device-revocation mutations for five minutes, alongside AAL2 and TOTP.");
+      setNotice("WebAuthn verified for this session. The database accepts this proof for currently enabled protected Admin operations, including role changes and device-registration revocation, for five minutes alongside TOTP-verified AAL2.");
       await load();
     } catch (cause) {
       setError(cause instanceof Error && (cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
@@ -334,7 +334,7 @@ export default function AdminPasskeys() {
         <div><p className="admin-eyebrow">ADDITIONAL MFA · WEBAUTHN</p><h2 id="admin-passkeys-title"><Fingerprint size={19} /> WebAuthn passkeys</h2></div>
         <button className="admin-refresh" type="button" onClick={() => { void load(); }} disabled={loading || registering || Boolean(busyId)}><RefreshCw size={14} /> Refresh</button>
       </div>
-      <div className="admin-passkeys__assurance"><ShieldCheck size={17} /><span>Google Authenticator TOTP and AAL2 remain mandatory for Admin access. Role changes, account suspension/reactivation, and Admin device revocation also require a fresh WebAuthn assertion from the current session within five minutes.</span></div>
+      <div className="admin-passkeys__assurance"><ShieldCheck size={17} /><span>Google Authenticator TOTP and AAL2 remain mandatory for Admin access. In the current portal, role changes and device-registration revocation also require a fresh WebAuthn assertion from this session within five minutes. Account suspension/reactivation is not currently available from the Admin UI.</span></div>
       {error && <p className="admin-passkeys__message admin-passkeys__message--error" role="alert"><AlertCircle size={16} />{error}</p>}
       {notice && <p className="admin-passkeys__message admin-passkeys__message--success" role="status">{notice}</p>}
       {!webAuthnAvailable() && <p className="admin-passkeys__message admin-passkeys__message--warning">This browser or connection does not currently support WebAuthn. Use HTTPS and a supported browser to register or verify a passkey.</p>}
