@@ -156,7 +156,8 @@ export default function AdminNotificationCenter({
               ))}
             </ul>
           )}
-        </section>
+        </section>,
+        document.body,
       )}
     </div>
   );
