@@ -58,7 +58,7 @@ class FcmNotificationDispatcher
 
         // Resolve assignment recipients' roles from trusted profile rows. If this
         // optional lookup is unavailable, omit the role and let FCM use normal priority.
-        $recipientRoles = $this->recipientRolesForAssignments($claimedAttempts);
+        $recipientRoles = $this->recipientRolesForUrgentEvents($claimedAttempts);
 
         $stats = [
             'notifications' => count($notificationIds),
@@ -172,7 +172,7 @@ class FcmNotificationDispatcher
     }
 
     /**
-     * Resolve assignment recipient roles using a service-role, ID-scoped projection.
+     * Resolve urgent-event recipient roles using a service-role, ID-scoped projection.
      * A failed lookup fails closed to normal FCM priority.
      *
      * @param array<int, mixed> $claimedAttempts
