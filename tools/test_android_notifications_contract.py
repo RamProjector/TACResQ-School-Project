@@ -418,6 +418,9 @@ for required in (
     assert required in push_channels or required in push_service, f"Emergency channel contract missing: {required}"
 publisher = read("app/src/main/java/com/tacresq/app/notifications/NotificationAlertPublisher.kt")
 assert "val emergency = PushNotificationChannels.isEmergencyEvent(eventType, role)" in publisher
+assert "PushNotificationChannels.isNewRequestForDispatcher(eventType, role)" in publisher
+assert '"New emergency request"' in publisher
+assert '"A new emergency request is waiting in the dispatch queue.' in publisher
 assert "val role = (sessionState as? SessionState.LoggedIn)?.session?.user?.role" in push_service
 assert "NotificationAlertPublisher.publish(" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "KEY_DISPLAYED_IDS" in publisher and "notificationId in displayed" in publisher
