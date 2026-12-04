@@ -334,7 +334,12 @@ fun AppRoot(
                         notificationTap?.notificationId
                             ?.toLongOrNull()
                             ?.takeIf { it > 0L }
-                            ?.let(notificationsVm::focusNotification)
+                            ?.let { notificationId ->
+                                notificationsVm.focusNotification(
+                                    notificationId,
+                                    acknowledge = notificationTap?.acknowledge == true,
+                                )
+                            }
                         onNotificationTapConsumed()
                     }
                     when (user.role) {
@@ -481,7 +486,7 @@ private fun RoleApp(
         selectedChatIncidentId = null
         destination = AppDestination.ALERTS
     }
-    LaunchedEffect(notificationTap?.notificationId) {
+    LaunchedEffect(notificationTap) {
         if (notificationTap != null) {
             // Push payloads only open the caller-scoped inbox; incident access is checked by protected RPCs.
             openNotifications()
