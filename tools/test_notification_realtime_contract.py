@@ -50,6 +50,16 @@ checks = [
         and "_notificationHints.tryEmit(Unit)" in transport
         and "authenticated inbox RPC" in transport
     )),
+    check("Realtime v1 joins and refreshes tokens on the active private channel", all(token in transport for token in (
+        'addProperty("join_ref", joinRef)',
+        "messageRef = joinRef",
+        'topic = "realtime:${topic()}"',
+        'event = "access_token"',
+        "joinRef = activeJoinRef",
+        'message.get("ref")?.asString != activeJoinRef',
+        'message.get("join_ref")?.asString != activeJoinRef',
+        "delay(20_000L)",
+    )) and 'message("phoenix", "heartbeat", JsonObject())' in transport),
     check("database broadcast payload is minimized", all(token in migration for token in (
         "realtime.send", "notification_id", "event_type", "true",
     )) and "'title', NEW" not in migration and "'body', NEW" not in migration),
@@ -80,9 +90,18 @@ checks = [
         "currentUser.dutyStatus != DutyStatus.OFF_DUTY",
         "stopSelf()",
     ))),
-    check("field roles use service while other roles retain screen-scoped Realtime", all(token in screen for token in (
+    check("dispatcher and on-duty field users use app-wide notification service", all(token in monitor for token in (
+        "val isDispatcher = user.role == Role.DISPATCHER",
+        "val isFieldUnit = user.role == Role.RESPONDER || user.role == Role.DRIVER",
+        "isDispatcher || (isFieldUnit",
+        "user.dutyStatus != DutyStatus.OFF_DUTY",
+    )) and all(token in root for token in (
+        "user.role == Role.DISPATCHER", "user.role == Role.RESPONDER", "user.role == Role.DRIVER",
+        "EmergencyNotificationService.startIntent(context, user.id)",
+    ))),
+    check("only requesters retain screen-scoped Realtime", all(token in screen for token in (
         "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)",
-        "val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER",
+        "val screenOwnsRealtime = user.role == Role.REQUESTER",
         "if (screenOwnsRealtime) vm.startRealtime()",
         "if (screenOwnsRealtime) vm.stopRealtime()",
     ))),
