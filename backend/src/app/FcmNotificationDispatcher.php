@@ -215,7 +215,7 @@ class FcmNotificationDispatcher
                 }
             }
             return $roles;
-        } catch (\\Throwable) {
+        } catch (\Throwable) {
             return [];
         }
     }
