@@ -50,7 +50,7 @@ class SupabaseMfaTest {
             ) as TacMfaApi
 
             assertTrue(!api.requiresMfaForSession(token))
-            assertEquals("/auth/v1/factors", server.takeRequest().path)
+            assertEquals("/auth/v1/user", server.takeRequest().path)
         } finally {
             server.shutdown()
         }
