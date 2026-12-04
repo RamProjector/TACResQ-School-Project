@@ -434,8 +434,13 @@ assert "notificationHints.collect" in read("app/src/main/java/com/tacresq/app/no
 
 realtime_transport = read("app/src/main/java/com/tacresq/app/data/realtime/SupabaseNotificationRealtime.kt")
 for required in (
-    'message("phoenix", "access_token", payload)',
     "fun refreshAccessToken(webSocket: WebSocket)",
+    'topic = "realtime:${topic()}"',
+    'event = "access_token"',
+    "joinRef = activeJoinRef",
+    'addProperty("join_ref", joinRef)',
+    "messageRef = joinRef",
+    'message.get("ref")?.asString != activeJoinRef',
     '"phx_error"',
     '"phx_close"',
     '"system"',
