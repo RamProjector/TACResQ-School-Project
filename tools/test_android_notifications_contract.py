@@ -196,6 +196,7 @@ for required in (
     "if (isImmediateEmergencyAlert)",
     "currentUser.role == Role.DISPATCHER",
     "registeredTokensForRealtimeAck()",
+    "role in setOf(Role.DISPATCHER, Role.RESPONDER, Role.DRIVER)",
 ):
     assert required in monitor, f"App-wide Realtime service contract missing: {required}"
 for required in (
