@@ -97,7 +97,7 @@ class TacRepository(
     private val store: SessionStore,
     private val tokenHolder: TokenHolder,
     private val appScope: CoroutineScope,
-) : NotificationRepository {
+) : NotificationRepository, AuthRepository {
     private val sessionRevision = AtomicLong(0)
 
     /** Loading until the saved session is read, with a recoverable state on persistent I/O failure. */
@@ -151,12 +151,12 @@ class TacRepository(
 
     /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
     private var pendingMfaLogin: PendingMfaLogin? = null
-    val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
+    override val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
 
     /** Re-run the bounded DataStore restore attempt after a visible storage error. */
     fun retrySessionRestore() = store.retrySessionRead()
 
-    suspend fun login(email: String, password: String): Result<Unit> = call {
+    override suspend fun login(email: String, password: String): Result<Unit> = call {
         val response = api.login(LoginRequest(email.trim(), password))
         if (response.requiresMfa) {
             pendingMfaLogin = PendingMfaLogin(
@@ -170,7 +170,7 @@ class TacRepository(
         }
     }
 
-    suspend fun completeMfaLogin(code: String): Result<Unit> = call {
+    override suspend fun completeMfaLogin(code: String): Result<Unit> = call {
         val pending = pendingMfaLogin
             ?: throw ApiException("The authenticator sign-in step expired. Sign in again.")
         if (!code.matches(Regex("^[0-9]{6}$"))) {
@@ -186,7 +186,7 @@ class TacRepository(
         startSession(response)
     }
 
-    fun cancelMfaLogin() {
+    override fun cancelMfaLogin() {
         val token = pendingMfaLogin?.accessToken
         pendingMfaLogin = null
         if (!token.isNullOrBlank()) {
@@ -202,13 +202,13 @@ class TacRepository(
         }
     }
 
-    suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
+    override suspend fun requestPasswordRecovery(email: String): Result<Unit> = call {
         val recoveryApi = api as? TacPasswordRecoveryApi
             ?: throw ApiException("Password recovery is unavailable in demo mode.")
         recoveryApi.requestPasswordRecovery(email.trim())
     }
 
-    suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
+    override suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
         require(tokenHash.matches(Regex("^[A-Za-z0-9_-]{16,2048}$"))) {
             "The recovery link is invalid or expired. Request a new link."
         }
@@ -226,7 +226,7 @@ class TacRepository(
         store.saveRecoverySession(SessionStore.RecoverySession(recovery.accessToken, expiresAt))
     }
 
-    suspend fun hasPasswordRecoverySession(): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun hasPasswordRecoverySession(): Boolean = withContext(Dispatchers.IO) {
         try {
             store.getRecoverySession() != null
         } catch (cancelled: CancellationException) {
@@ -236,7 +236,7 @@ class TacRepository(
         }
     }
 
-    suspend fun completePasswordRecovery(password: String): Result<Unit> = call {
+    override suspend fun completePasswordRecovery(password: String): Result<Unit> = call {
         val recovery = store.getRecoverySession()
             ?: throw ApiException("The recovery session expired. Request a new password-reset link.")
         if (recovery.expiresAtEpochMillis <= System.currentTimeMillis()) {
@@ -255,7 +255,7 @@ class TacRepository(
         store.clearRecoverySession()
     }
 
-    suspend fun clearPasswordRecovery() {
+    override suspend fun clearPasswordRecovery() {
         store.clearRecoverySession()
     }
 
@@ -310,11 +310,11 @@ class TacRepository(
         tokenHolder.value = accessToken
     }
 
-    suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
+    override suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> = call {
         startSession(api.register(RegisterRequest(name.trim(), email.trim(), phone.trim(), password)))
     }
 
-    suspend fun resendSignupConfirmation(email: String): Result<Unit> = call {
+    override suspend fun resendSignupConfirmation(email: String): Result<Unit> = call {
         require(email.isNotBlank()) { "Enter your email address." }
         api.resendSignupConfirmation(email.trim())
     }
