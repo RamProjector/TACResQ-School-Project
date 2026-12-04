@@ -48,7 +48,6 @@ import com.tacresq.app.data.model.UserNotification
 import com.tacresq.app.data.repo.NotificationRepository
 import com.tacresq.app.notifications.EmergencyNotificationService
 import com.tacresq.app.notifications.NotificationAlertPublisher
-import com.tacresq.app.notifications.PushNotificationChannels
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.ScreenHeader
 import kotlinx.coroutines.delay
