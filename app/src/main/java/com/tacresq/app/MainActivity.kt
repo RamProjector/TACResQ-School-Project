@@ -34,14 +34,16 @@ class MainActivity : ComponentActivity() {
         acceptAuthReturn(intent)
         // A new notification launch intent takes precedence over an older saved tap.
         notificationTap = PushNotificationTap.from(intent)
-            ?: savedInstanceState?.getString(STATE_NOTIFICATION_ID)
-                ?.takeIf(PushNotificationIdentity::isValidNotificationId)
-                ?.let { id ->
-                    PushNotificationTap(
-                        id,
-                        savedInstanceState.getBoolean(STATE_NOTIFICATION_ACKNOWLEDGE, false),
-                    )
-                }
+            ?: savedInstanceState?.let { state ->
+                state.getString(STATE_NOTIFICATION_ID)
+                    ?.takeIf(PushNotificationIdentity::isValidNotificationId)
+                    ?.let { id ->
+                        PushNotificationTap(
+                            id,
+                            state.getBoolean(STATE_NOTIFICATION_ACKNOWLEDGE, false),
+                        )
+                    }
+            }
         val container = (application as TacResqApp).container
         val themeModeFlow = observeThemeMode()
         setContent {
