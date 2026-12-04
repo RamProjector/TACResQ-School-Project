@@ -4,7 +4,7 @@ This document holds implementation details and operational caveats that do not b
 
 ## Admin navigation and authorization
 
-The Admin website's primary navigation is Overview, Users & roles, System logs, Security, and Settings. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
+The Admin website's primary navigation is Overview, Users & roles, System logs, Device security, and Settings. Personal account security is managed inside Settings → Sign-in & security; Device security is reserved for global device-registry investigation. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
 
 Authorization and audit requirements remain part of the application design:
 - Resolve the authenticated account and session.
@@ -24,7 +24,7 @@ The account-level TOTP switch is in Settings → Sign-in & security.
 4. Require a current six-digit code using challengeAndVerify.
 5. Confirm the resulting session is AAL2 and that TOTP appears in the authentication methods.
 6. Refresh the factor inventory and show the setting as On only when a verified TOTP factor exists.
-7. While TOTP is On, the administrator can add and verify a backup authenticator from Security → Account protection before relying on a single device.
+7. While TOTP is On, the administrator can add and verify a backup authenticator from the Backup authenticator section in Settings → Sign-in & security before relying on a single device.
 
 ### Disable
 1. Require a fresh code from an enrolled verified factor.
@@ -47,7 +47,7 @@ The website password-recovery flow uses Supabase Auth recovery email, a canonica
 
 ## Settings pages
 
-The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
+The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Sign-in & security contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, and current-account session revocation. The separate Device security page is for global device-registry investigation, not personal account settings. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
 
 ### Privacy request workflow
 
