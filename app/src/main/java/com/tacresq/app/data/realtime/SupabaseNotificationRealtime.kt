@@ -105,7 +105,7 @@ class SupabaseNotificationRealtime(
         _state.value = if (isReconnect) RealtimeConnectionState.RECONNECTING else RealtimeConnectionState.CONNECTING
         // Bind the socket to the profile identity used at connection time. A later
         // account switch must never retarget token refresh onto a different topic.
-        val channelTopic = "realtime:user:$profileId"
+        val channelTopic = "user:$profileId"
         val url = AppConfig.SUPABASE_URL.toHttpUrl().newBuilder()
             .addPathSegments("realtime/v1/websocket")
             .addQueryParameter("apikey", AppConfig.SUPABASE_PUBLISHABLE_KEY)

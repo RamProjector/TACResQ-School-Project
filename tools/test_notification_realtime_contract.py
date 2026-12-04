@@ -23,7 +23,7 @@ checks = [
     check("transport uses authenticated Supabase WebSocket", all(token in transport for token in (
         "realtime/v1/websocket", "SUPABASE_PUBLISHABLE_KEY", "access_token", "phx_join",
     ))),
-    check("transport joins a private profile topic", "addProperty(\"private\", true)" in transport and 'val channelTopic = "realtime:user:$profileId"' in transport and "topic = channelTopic" in transport),
+    check("transport joins a private profile topic", "addProperty(\"private\", true)" in transport and 'val channelTopic = "user:$profileId"' in transport and "topic = channelTopic" in transport),
     check("transport has explicit lifecycle and reconnect states", all(token in contract for token in (
         "UNAVAILABLE", "CONNECTING", "CONNECTED", "RECONNECTING", "FALLBACK_SYNC", "ERROR",
     )) and all(token in transport for token in ("fun start()", "fun stop()", "scheduleReconnect"))),
@@ -56,7 +56,7 @@ checks = [
         'topic = channelTopic',
         'event = "access_token"',
         "Listener(token, profileId, channelTopic)",
-        'val channelTopic = "realtime:user:$profileId"',
+        'val channelTopic = "user:$profileId"',
         "userIdProvider() != profileId",
         "private var activeProfileId: Long? = null",
         "val requestedProfileId = userIdProvider()",
@@ -75,9 +75,10 @@ checks = [
     check("database broadcast payload is minimized", all(token in migration for token in (
         "realtime.send", "notification_id", "event_type", "true",
     )) and "'title', NEW" not in migration and "'body', NEW" not in migration),
-    check("database topic authorization is profile scoped", all(token in migration for token in (
+    check("database topic authorization is profile scoped and matches the Android join topic", all(token in migration for token in (
         "realtime.topic()", "TO authenticated", "p.auth_user_id = auth.uid()",
-    ))),
+        "'user:' || NEW.recipient_user_id::text",
+    )) and 'val channelTopic = "user:$profileId"' in transport),
     check("migration does not require local realtime schema", "to_regclass('realtime.messages')" in migration and "to_regprocedure('realtime.send" in migration),
     check("app wires live and demo-safe transports", all(token in container for token in (
         "SupabaseNotificationRealtime", "NoopNotificationRealtime", "notificationRealtime",
