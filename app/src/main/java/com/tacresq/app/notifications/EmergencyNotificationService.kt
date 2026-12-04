@@ -45,6 +45,7 @@ class EmergencyNotificationService : Service() {
     private var monitorJob: Job? = null
     private var activeProfileId: Long? = null
     private val refreshMutex = Mutex()
+    private val emergencyAlarmTracker = EmergencyAlarmTracker()
     private var emergencyAlarmPlayer: MediaPlayer? = null
     @Volatile
     private var emergencyAlarmShouldPlay = false
@@ -235,13 +236,18 @@ class EmergencyNotificationService : Service() {
             processPage = { page -> activeEmergencyAlerts += page },
         )
         if (emergencyScanCompleted) {
+            emergencyAlarmTracker.replaceActive(activeEmergencyAlerts.map { it.id })
             val audible = NotificationAlertPublisher.reconcileEmergencyAlarms(this, activeEmergencyAlerts, role)
-            updateEmergencyAlarmSound(audible && activeEmergencyAlerts.isNotEmpty())
+            updateEmergencyAlarmSound(audible && emergencyAlarmTracker.hasActiveAlerts())
         } else if (activeEmergencyAlerts.isNotEmpty()) {
+            emergencyAlarmTracker.observe(activeEmergencyAlerts.map { it.id })
             activeEmergencyAlerts.forEach {
                 NotificationAlertPublisher.publishEmergencyAlarm(this, it, role)
             }
-            updateEmergencyAlarmSound(PushNotificationChannels.emergencyAlertsAudible(this))
+            updateEmergencyAlarmSound(
+                PushNotificationChannels.emergencyAlertsAudible(this) &&
+                    emergencyAlarmTracker.hasActiveAlerts(),
+            )
         }
     }
 
@@ -344,6 +350,7 @@ class EmergencyNotificationService : Service() {
     override fun onDestroy() {
         (application as? TacResqApp)?.container?.notificationRealtime?.stop()
         activeProfileId = null
+        emergencyAlarmTracker.replaceActive(emptyList())
         updateEmergencyAlarmSound(false)
         serviceScope.cancel()
         super.onDestroy()
