@@ -571,6 +571,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_notifications_contract.py
 
+      - name: Check unread notification keyset pagination contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_notification_pagination_contract.py
+
       - name: Check Kotlin and Compose compiler version alignment
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_kotlin_compose_alignment.py
