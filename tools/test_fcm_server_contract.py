@@ -154,7 +154,7 @@ for required in (
     "to_regprocedure('extensions.digest(bytea,text)')",
     "to_regprocedure('public.digest(bytea,text)')",
     "public.digest($1, $2)",
-    "pg_catalog.encode(v_token_digest, 'hex')",
+    "pg_catalog.encode(v_digest, 'hex')",
     "GRANT EXECUTE ON FUNCTION public.api_ack_notification_realtime(bigint, text)",
     "TO authenticated",
     "n.created_at <= statement_timestamp() - interval '20 seconds'",
