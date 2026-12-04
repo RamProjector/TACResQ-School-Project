@@ -40,9 +40,17 @@ assert "->timeout(10)" in dispatcher
 assert "$baseSeconds = $httpStatus === 429 ? 60 : 10;" in dispatcher
 assert "https://www.googleapis.com/auth/firebase.messaging" in transport
 assert "fcm.googleapis.com/v1/projects/" in transport
-assert "if (($data['event_type'] ?? null) === 'incident_assigned')" in transport
-assert "$message['android'] = ['priority' => 'HIGH']" in transport
-assert "normal priority" in transport
+priority_policy = read("backend/src/app/FcmMessagePriority.php")
+assert "FcmMessagePriority::androidPriority($data)" in transport
+assert "$message['android'] = ['priority' => $androidPriority]" in transport
+assert "incident_assigned" in priority_policy
+assert "['responder', 'driver']" in priority_policy
+assert "recipient_role" in dispatcher
+assert "recipientRolesForAssignments" in dispatcher
+assert "'select' => 'id,role'" in dispatcher
+assert "in_array($role, ['responder', 'driver'], true)" in dispatcher
+assert "optional lookup fails closed to normal FCM priority" in dispatcher
+assert "normal default priority" in transport
 assert "['message' => $message]" in transport
 assert "'status'" in error_classifier
 assert "FcmHttpV1ErrorClassifier::classify" in transport
@@ -204,6 +212,11 @@ assert "test_object_claim_payload_is_rejected_as_not_a_delivery_list" in dispatc
 assert "test_non_array_claim_row_is_counted_as_skipped_without_blocking_valid_rows" in dispatcher_tests
 assert "test_invalid_explicit_limit_is_rejected_before_queue_claim" in dispatcher_tests
 assert "test_successful_send_is_written_to_delivery_ledger" in dispatcher_tests
+assert "test_assignment_send_includes_only_the_trusted_field_unit_role" in dispatcher_tests
+priority_tests = read("backend/src/tests/Unit/FcmMessagePriorityTest.php")
+assert "test_responder_and_driver_assignment_alerts_are_high_priority" in priority_tests
+assert "test_dispatcher_admin_and_requester_assignments_use_normal_priority" in priority_tests
+assert "test_routine_events_and_unverified_roles_use_normal_priority" in priority_tests
 assert "test_ledger_failure_for_one_attempt_does_not_stop_later_recipients" in dispatcher_tests
 assert "test_invalid_token_cleanup_failure_is_recorded_as_retryable_cleanup_error" in dispatcher_tests
 assert "test_malformed_claimed_attempt_is_skipped_without_sending" in dispatcher_tests
