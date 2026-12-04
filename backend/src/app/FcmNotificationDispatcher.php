@@ -178,7 +178,7 @@ class FcmNotificationDispatcher
      * @param array<int, mixed> $claimedAttempts
      * @return array<int, string>
      */
-    private function recipientRolesForAssignments(array $claimedAttempts): array
+    private function recipientRolesForUrgentEvents(array $claimedAttempts): array
     {
         $profileIds = [];
         foreach ($claimedAttempts as $attempt) {
