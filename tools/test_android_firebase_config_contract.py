@@ -32,6 +32,8 @@ checks = {
     "Release Firebase resources have a dedicated verification task":
         'tasks.register("verifyReleaseFirebaseConfiguration")' in app_gradle
         and "processReleaseGoogleServices" in app_gradle
+        and 'tasks.register("verifySupabaseDebugFirebaseConfiguration")' in app_gradle
+        and "processDebugGoogleServices" in app_gradle
         and all(key in app_gradle for key in ("google_app_id", "project_id", "google_api_key", "gcm_defaultSenderId")),
     "Application startup requires the default Firebase app in production":
         "BuildConfig.FIREBASE_REQUIRED" in application
@@ -48,7 +50,8 @@ checks = {
         and '"com.tacresq.app.supabase"' in workflow
         and "project_info" in workflow,
     "CI verifies generated Firebase resources before release assembly":
-        "./gradlew --no-daemon verifyReleaseFirebaseConfiguration" in workflow,
+        "./gradlew --no-daemon verifyReleaseFirebaseConfiguration" in workflow
+        and "./gradlew --no-daemon verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true" in workflow,
     "CI removes both temporary Firebase source-set configs":
         "Remove Firebase Android release config" in workflow
         and "rm -f app/src/debug/google-services.json app/src/release/google-services.json" in workflow,
