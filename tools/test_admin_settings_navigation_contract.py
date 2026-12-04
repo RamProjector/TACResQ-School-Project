@@ -26,7 +26,7 @@ assert 'label: "Device security"' in CONSOLE
 assert '<AdminSecurityStatus />' not in CONSOLE and '<AdminPasskeys />' not in CONSOLE
 assert '<AdminDeviceSecurity' in CONSOLE
 password_settings = (ROOT / "backend/web/src/components/AdminPasswordSettings.tsx").read_text(encoding="utf-8")
-assert 'auth.updateUser({' in password_settings and 'currentPassword,' in password_settings
+assert 'auth.updateUser({' in password_settings and 'current_password: currentPassword' in password_settings
 assert 'setCurrentPassword("")' in password_settings and 'setNewPassword("")' in password_settings
 assert 'console.' not in password_settings and 'localStorage' not in password_settings
 assert 'settingsPage === "accessibility"' in WORKSPACE
