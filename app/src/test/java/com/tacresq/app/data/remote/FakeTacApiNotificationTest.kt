@@ -3,7 +3,6 @@ package com.tacresq.app.data.remote
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.IncidentStatus
 import com.tacresq.app.data.model.IncidentType
-import com.tacresq.app.data.remote.RegisterRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +13,7 @@ import java.util.UUID
 
 class FakeTacApiNotificationTest {
     @Test
-    fun assignmentAndStatusNotificationsAreRecipientScopedAndReadIsIdempotent() = runBlocking {
+    fun emergencyAlertAcknowledgementIsIndependentFromReadAndAssignmentState() = runBlocking {
         var currentToken: String? = null
         val api = FakeTacApi(tokenProvider = { currentToken })
 
