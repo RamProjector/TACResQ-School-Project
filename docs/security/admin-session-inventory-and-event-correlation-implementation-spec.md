@@ -9,7 +9,7 @@
 
 ## 1. Problem statement
 
-The current Admin Security workspace is not a session inventory or a security-alert engine. Its current-session MFA status is working against Supabase Auth's current browser session, while the global sign-out action revokes refreshable sessions for the current account. It does not list sessions belonging to other users, associate sessions with trusted devices, or correlate all security event sources.
+The Settings → Sign-in & security workspace is not a session inventory or a security-alert engine. Its current-session MFA status is working against Supabase Auth's current browser session, while the global sign-out action revokes refreshable sessions for the current account. It does not list sessions belonging to other users, associate sessions with trusted devices, or correlate all security event sources.
 
 The investigation RPC `public.api_admin_list_investigation_events` enforces `private.tacresq_require_admin_mfa()` but its source union does not include `auth.sessions`, `public.device_sessions`, `public.device_security_events`, or `public.api_operation_logs`. The current app-action audit `correlation_id` is generated per row and is not propagated from the request.
 
