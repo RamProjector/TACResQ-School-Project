@@ -167,3 +167,13 @@ assert 'aria-label={"Change role for " + user.name}' in SOURCE
 assert ".admin-table tbody tr:not(.admin-account-details-row):hover > td" in ADMIN_CSS
 assert ".admin-table tbody tr:not(.admin-account-details-row):focus-within > td" in ADMIN_CSS
 assert ".admin-table tbody tr.admin-account-row--expanded > td" in ADMIN_CSS
+
+
+# The notification dropdown must render above workspace content. Its panel's
+# local z-index only works when the sticky header itself is above page layers.
+assert ".admin-topbar { position:sticky; top:0; z-index:40;" in ADMIN_CSS
+assert ".admin-notification-panel {\n  position:absolute;\n  z-index:30;" in ADMIN_CSS
+# Dialogs and mobile navigation intentionally layer above the sticky header.
+assert ".admin-modal-scrim { position:fixed; z-index:60;" in ADMIN_CSS
+assert "    z-index:80;\n    inset:0 auto 0 0;" in ADMIN_CSS
+assert "    z-index:70;\n    inset:0;\n    display:block;" in ADMIN_CSS
