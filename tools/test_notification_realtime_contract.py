@@ -42,7 +42,7 @@ checks = [
     )),
     check("transport emits only allowlisted notification hints", all(token in transport for token in (
         "notification_id", "incident_assigned", "incident_status_changed", "incident_message",
-        "incident_request_updated", "incident_cancelled", "notification_created",
+        "incident_request_updated", "incident_cancelled", "incident_request_created", "notification_created",
     )) and "user_notifications" not in transport),
     check("initial join and reconnect trigger authoritative inbox reconciliation", (
         'if (status == "ok")' in transport
