@@ -142,6 +142,8 @@ fun AppRoot(
     }
     val logout: () -> Unit = {
         container.responderLocationTracking.stop("Location sharing stopped because you signed out.")
+        // Stop private notification monitoring immediately; token cleanup may need network time.
+        context.stopService(EmergencyNotificationService.stopIntent(context))
         scope.launch {
             container.pushTokenCoordinator.unregister(container.repository)
             container.repository.logout()
