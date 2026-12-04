@@ -212,6 +212,9 @@ assert "ContextCompat.startForegroundService(context, EmergencyNotificationServi
 assert "user.role == Role.DISPATCHER" in root, "Dispatchers need app-wide request-arrival monitoring."
 assert "AppConfig.USE_SUPABASE_API" in root
 assert "screenOwnsRealtime" in screen and "vm.startRealtime()" in screen and "vm.stopRealtime()" in screen
+assert "val screenOwnsRealtime = user.role == Role.REQUESTER" in screen, (
+    "Dispatcher Realtime ownership must stay with the app-wide emergency monitor."
+)
 
 # Client code must consume the protected RPCs, not read/write the private table directly.
 for path in (
