@@ -44,6 +44,39 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
 UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL
  WHERE auth_user_id = 'a1600000-1111-4111-8111-000000000160';
 
+-- Create a real pending incident as the second test account. The dispatcher
+-- notification trigger creates its normal alert; mark that generated inbox row
+-- read so the generic unread-pagination fixture remains isolated.
+SELECT set_config('request.jwt.claim.sub', 'a1610000-1111-4111-8111-000000000161', true);
+SET LOCAL ROLE authenticated;
+DO $seed_pending_incident$
+DECLARE
+  incident_result jsonb;
+BEGIN
+  incident_result := public.api_create_incident_v4(
+    'medical'::text,
+    'Notification acknowledgement active-page fixture'::text,
+    11.243::double precision,
+    125.004::double precision,
+    10.0::real,
+    'Park entrance'::text,
+    now(),
+    'gps'::text,
+    '00000000-0000-4000-8000-000000000161'::uuid
+  );
+  PERFORM set_config('tacresq.test_incident_id', incident_result->>'id', true);
+END;
+$seed_pending_incident$;
+RESET ROLE;
+UPDATE public.user_notifications
+   SET read_at = now()
+ WHERE recipient_user_id = (
+       SELECT id FROM public.profiles
+        WHERE auth_user_id = 'a1600000-1111-4111-8111-000000000160'
+     )
+   AND incident_id = current_setting('tacresq.test_incident_id')::bigint
+   AND event_type = 'incident_request_created';
+
 INSERT INTO public.user_notifications (
   recipient_user_id, incident_id, event_type, title, body
 )
@@ -78,7 +111,7 @@ SELECT set_config(
   true
 );
 INSERT INTO public.user_notifications (recipient_user_id, incident_id, event_type, title, body, read_at)
-SELECT p.id, NULL, 'incident_request_created', 'Emergency acknowledgement test', 'Human acknowledgement must be independent from read state.', now()
+SELECT p.id, current_setting('tacresq.test_incident_id')::bigint, 'incident_request_created', 'Emergency acknowledgement test', 'Human acknowledgement must be independent from read state.', now()
   FROM public.profiles p
  WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
 
@@ -103,6 +136,7 @@ DECLARE
   emergency_id bigint;
   emergency_payload jsonb;
   emergency_read_at timestamptz;
+  active_alerts jsonb;
 BEGIN
   notification_id := current_setting('tacresq.test_notification_id')::bigint;
   payload := public.api_my_notification(notification_id);
@@ -141,6 +175,14 @@ BEGIN
   IF emergency_read_at IS NULL THEN
     RAISE EXCEPTION 'The acknowledgement test must begin with a read-but-unacknowledged emergency alert';
   END IF;
+  active_alerts := public.api_my_unacknowledged_emergency_alerts_page(100, NULL, NULL);
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(active_alerts) AS alert(value)
+     WHERE alert.value->>'id' = emergency_id::text
+       AND alert.value->>'read_at' IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'A read-but-unacknowledged pending dispatcher alert must remain in the active alert page';
+  END IF;
   IF public.api_ack_emergency_notification(emergency_id) IS DISTINCT FROM true
      OR public.api_ack_emergency_notification(emergency_id) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Owner emergency acknowledgement must succeed and be idempotent';
@@ -149,6 +191,13 @@ BEGIN
   IF emergency_payload->>'acknowledged_at' IS NULL
      OR (emergency_payload->>'read_at')::timestamptz IS DISTINCT FROM emergency_read_at THEN
     RAISE EXCEPTION 'Human acknowledgement must preserve the existing notification read timestamp';
+  END IF;
+  active_alerts := public.api_my_unacknowledged_emergency_alerts_page(100, NULL, NULL);
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(active_alerts) AS alert(value)
+     WHERE alert.value->>'id' = emergency_id::text
+  ) THEN
+    RAISE EXCEPTION 'An explicitly acknowledged alert must leave the active emergency alert page';
   END IF;
 
   BEGIN
