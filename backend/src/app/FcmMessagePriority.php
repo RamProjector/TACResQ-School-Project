@@ -10,12 +10,14 @@ final class FcmMessagePriority
 {
     public static function androidPriority(array $data): ?string
     {
-        if (($data['event_type'] ?? null) !== 'incident_assigned') {
-            return null;
-        }
+        $eventType = $data['event_type'] ?? null;
+        $role = $data['recipient_role'] ?? null;
 
-        return in_array($data['recipient_role'] ?? null, ['responder', 'driver'], true)
-            ? 'HIGH'
-            : null;
+        $fieldUnitAssignment = $eventType === 'incident_assigned'
+            && in_array($role, ['responder', 'driver'], true);
+        $newRequestForDispatcher = $eventType === 'incident_request_created'
+            && $role === 'dispatcher';
+
+        return $fieldUnitAssignment || $newRequestForDispatcher ? 'HIGH' : null;
     }
 }
