@@ -907,7 +907,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Remove Firebase Android release config
+      - name: Remove temporary Firebase Android configs
         if: always()
         run: rm -f app/src/debug/google-services.json app/src/release/google-services.json /tmp/tacresq-google-services.json
 
