@@ -46,6 +46,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     var code by remember(accountId) { mutableStateOf("") }
     var error by remember(accountId) { mutableStateOf<String?>(null) }
     var info by remember(accountId) { mutableStateOf<String?>(null) }
+    var selectedVerifiedFactorId by remember(accountId) { mutableStateOf<String?>(null) }
 
     fun refreshFactors() {
         scope.launch {
@@ -60,7 +61,8 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
 
     LaunchedEffect(repository, accountId) { refreshFactors() }
 
-    val verified = factors.firstOrNull { it.status.equals("verified", ignoreCase = true) }
+    val verifiedFactors = factors.filter { it.status.equals("verified", ignoreCase = true) }
+    val verified = verifiedFactors.firstOrNull { it.id == selectedVerifiedFactorId } ?: verifiedFactors.firstOrNull()
     val pending = factors.firstOrNull { !it.status.equals("verified", ignoreCase = true) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -87,6 +89,14 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
             } else if (verified != null) {
                 Text("Enabled", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Text("A verified authenticator app is linked to this account.")
+                if (verifiedFactors.size > 1) {
+                    Text("Choose which authenticator to remove:")
+                    verifiedFactors.forEachIndexed { index, factor ->
+                        TextButton(onClick = { selectedVerifiedFactorId = factor.id }, enabled = !busy) {
+                            Text(if (factor.id == verified.id) "Selected authenticator" else "Authenticator")
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6); error = null; info = null },
@@ -103,7 +113,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                             repository.disableTotp(verified.id, code).fold(
                                 onSuccess = {
                                     code = ""
-                                    info = "Two-step verification has been disabled."
+                                    info = "The selected authenticator was removed."
                                     refreshFactors()
                                 },
                                 onFailure = { error = it.message ?: "The authenticator could not be disabled." },
@@ -211,6 +221,23 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (busy) "Starting…" else "Enable two-step verification") }
+            }
+
+            if (verifiedFactors.isNotEmpty() && pending != null) {
+                Text("An incomplete authenticator setup is also present.")
+                TextButton(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            repository.cancelPendingTotp(pending.id).fold(
+                                onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
+                                onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                ) { Text("Cancel incomplete setup") }
             }
 
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
