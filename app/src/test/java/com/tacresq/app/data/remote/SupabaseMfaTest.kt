@@ -184,7 +184,7 @@ class SupabaseMfaTest {
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"challenge-456"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"access_token":"aal2-session-token","expires_in":3600}"""
+                """{"access_token":"${jwtWithAal("aal2")}","expires_in":3600}"""
             ))
             server.enqueue(MockResponse().setResponseCode(204))
 
@@ -200,7 +200,7 @@ class SupabaseMfaTest {
             val deleteRequest = server.takeRequest()
             assertEquals("DELETE", deleteRequest.method)
             assertEquals("/auth/v1/factors/factor-22222222", deleteRequest.path)
-            assertEquals("Bearer aal2-session-token", deleteRequest.getHeader("Authorization"))
+            assertEquals("Bearer " + jwtWithAal("aal2"), deleteRequest.getHeader("Authorization"))
         } finally {
             server.shutdown()
         }
