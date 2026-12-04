@@ -322,7 +322,7 @@ export default function AdminTotpSettings() {
           </form>
         )}
         {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} aria-label="Enable administrator TOTP" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
-        {enabled && !disableRequested && <p>Backup authenticators are managed in Security → Account protection.</p>}
+        {enabled && !disableRequested && <p>Backup authenticators can be managed in the backup-authenticator section below.</p>}
         {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} aria-label="Disable administrator TOTP" onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
         {aalConfirmationPending && <div className="admin-totp-recovery"><p>The authenticator is enrolled and verified. Confirm the current session assurance level before using privileged Admin actions.</p><button className="button button--quiet" type="button" onClick={() => { void retryAalConfirmation(); }} disabled={busy}> {busy ? "Checking session…" : "Retry AAL2 confirmation"} </button></div>}
         {statusUnavailable && <button className="button button--quiet" type="button" onClick={() => { void refresh(); }} disabled={loading || busy}>Retry status check</button>}
