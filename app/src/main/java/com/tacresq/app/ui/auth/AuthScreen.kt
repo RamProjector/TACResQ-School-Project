@@ -51,6 +51,7 @@ import com.tacresq.app.BuildConfig
 import com.tacresq.app.R
 import com.tacresq.app.data.repo.ApiException
 import com.tacresq.app.data.repo.AuthRepository
+import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
@@ -87,6 +88,8 @@ data class AuthUiState(
     val recoveryError: String? = null,
     val recoveryRetryAfterSeconds: Int = 0,
     val mfaRequired: Boolean = false,
+    val mfaFactors: List<TotpFactor> = emptyList(),
+    val selectedMfaFactorId: String? = null,
     val mfaError: String? = null,
 )
 
@@ -373,15 +376,25 @@ class AuthViewModel internal constructor(
         }
     }
 
+    fun selectMfaFactor(factorId: String) {
+        if (_state.value.loading || _state.value.mfaFactors.none { it.id == factorId }) return
+        _state.value = _state.value.copy(selectedMfaFactorId = factorId, mfaError = null)
+    }
+
     fun completeMfaLogin(code: String) {
         if (_state.value.loading) return
         if (!code.matches(Regex("^[0-9]{6}$"))) {
             _state.value = _state.value.copy(mfaError = "Enter the six-digit code from your authenticator app.")
             return
         }
+        val selectedFactorId = _state.value.selectedMfaFactorId
+        if (selectedFactorId.isNullOrBlank() || _state.value.mfaFactors.none { it.id == selectedFactorId }) {
+            _state.value = _state.value.copy(mfaError = "Choose an authenticator linked to this account.")
+            return
+        }
         _state.value = _state.value.copy(loading = true, mfaError = null)
         viewModelScope.launch {
-            val result = repo.completeMfaLogin(code)
+            val result = repo.completeMfaLogin(code, selectedFactorId)
             val failure = result.exceptionOrNull()
             _state.value = if (failure == null) {
                 AuthUiState()
@@ -437,8 +450,11 @@ class AuthViewModel internal constructor(
             }
             val failure = result.exceptionOrNull()
             if (isLogin && failure == null && repo.hasPendingMfaLogin) {
+                val factors = repo.pendingMfaFactors
                 _state.value = AuthUiState(
                     mfaRequired = true,
+                    mfaFactors = factors,
+                    selectedMfaFactorId = factors.firstOrNull()?.id,
                     info = "Enter the current code from your authenticator app to finish signing in.",
                 )
                 return@launch
@@ -628,6 +644,20 @@ fun AuthScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (state.mfaFactors.size > 1) {
+                        Text("Choose an authenticator:")
+                        state.mfaFactors.forEachIndexed { index, factor ->
+                            val label = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
+                                ?: "Authenticator ${index + 1}"
+                            TextButton(
+                                onClick = { vm.selectMfaFactor(factor.id) },
+                                enabled = !state.loading,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(if (factor.id == state.selectedMfaFactorId) "Selected: $label" else label)
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = mfaCode,
                         onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
