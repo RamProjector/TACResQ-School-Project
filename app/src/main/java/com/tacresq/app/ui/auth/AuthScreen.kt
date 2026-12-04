@@ -50,7 +50,7 @@ import androidx.lifecycle.viewModelScope
 import com.tacresq.app.BuildConfig
 import com.tacresq.app.R
 import com.tacresq.app.data.repo.ApiException
-import com.tacresq.app.data.repo.TacRepository
+import com.tacresq.app.data.repo.AuthRepository
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
@@ -90,7 +90,10 @@ data class AuthUiState(
     val mfaError: String? = null,
 )
 
-class AuthViewModel(private val repo: TacRepository) : ViewModel() {
+class AuthViewModel(
+    private val repo: AuthRepository,
+    private val elapsedRealtime: () -> Long = { elapsedRealtime() },
+) : ViewModel() {
     private val loginCooldown = LoginRetryCooldown()
     private var loginCooldownJob: Job? = null
     private val recoveryCooldown = LoginRetryCooldown()
@@ -100,7 +103,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
     fun login(email: String, password: String) {
-        val remainingSeconds = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        val remainingSeconds = loginCooldown.remainingSeconds(elapsedRealtime())
         if (remainingSeconds > 0) {
             _state.value = _state.value.copy(
                 error = "Too many sign-in attempts. Wait before trying again.",
@@ -140,7 +143,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
             )
             return
         }
-        val remaining = recoveryCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+        val remaining = recoveryCooldown.remainingSeconds(elapsedRealtime())
         if (remaining > 0) {
             _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
             startRecoveryCooldownTicker()
@@ -164,7 +167,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     null
                 }
                 if (retryAfter != null) {
-                    recoveryCooldown.start(SystemClock.elapsedRealtime(), retryAfter * 1_000L)
+                    recoveryCooldown.start(elapsedRealtime(), retryAfter * 1_000L)
                     startRecoveryCooldownTicker()
                 }
                 _state.value = _state.value.copy(
@@ -176,7 +179,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     },
                 )
             } else {
-                recoveryCooldown.start(SystemClock.elapsedRealtime(), 60_000L)
+                recoveryCooldown.start(elapsedRealtime(), 60_000L)
                 startRecoveryCooldownTicker()
                 _state.value = _state.value.copy(
                     recoveryStage = PasswordRecoveryStage.EMAIL_SENT,
@@ -298,7 +301,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         recoveryCooldownJob?.cancel()
         recoveryCooldownJob = viewModelScope.launch {
             while (true) {
-                val remaining = recoveryCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                val remaining = recoveryCooldown.remainingSeconds(elapsedRealtime())
                 _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
                 if (remaining == 0) break
                 delay(250)
@@ -446,7 +449,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     ?.coerceIn(1, 900)
                     ?.times(1_000L)
                     ?: 60_000L
-                loginCooldown.start(SystemClock.elapsedRealtime(), retryAfterMillis)
+                loginCooldown.start(elapsedRealtime(), retryAfterMillis)
                 startLoginCooldownTicker()
             }
             _state.value = AuthUiState(
@@ -461,7 +464,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
                     "This password appears in known data breaches. Choose a different password."
                 } else null,
                 retryAfterSeconds = if (loginRateLimited) {
-                    loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                    loginCooldown.remainingSeconds(elapsedRealtime())
                 } else 0,
             )
         }
@@ -471,7 +474,7 @@ class AuthViewModel(private val repo: TacRepository) : ViewModel() {
         loginCooldownJob?.cancel()
         loginCooldownJob = viewModelScope.launch {
             while (true) {
-                val remaining = loginCooldown.remainingSeconds(SystemClock.elapsedRealtime())
+                val remaining = loginCooldown.remainingSeconds(elapsedRealtime())
                 _state.value = _state.value.copy(retryAfterSeconds = remaining)
                 if (remaining == 0) break
                 delay(250)
