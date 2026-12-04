@@ -85,10 +85,22 @@ BEGIN
     RETURN false;
   END IF;
 
-  v_token_hash := pg_catalog.encode(
-    extensions.digest(convert_to(p_token, 'UTF8'), 'sha256'),
-    'hex'
-  );
+  -- Supabase commonly installs pgcrypto in extensions, while a plain
+  -- PostgreSQL replay may install it in public. Resolve only these known
+  -- extension locations; do not put either schema on the function search_path.
+  IF pg_catalog.to_regprocedure('extensions.digest(bytea,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT extensions.digest($1, $2)'
+      INTO v_token_digest
+      USING pg_catalog.convert_to(p_token, 'UTF8'), 'sha256';
+  ELSIF pg_catalog.to_regprocedure('public.digest(bytea,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.digest($1, $2)'
+      INTO v_token_digest
+      USING pg_catalog.convert_to(p_token, 'UTF8'), 'sha256';
+  ELSE
+    RETURN false;
+  END IF;
+
+  v_token_hash := pg_catalog.encode(v_token_digest, 'hex');
 
   INSERT INTO public.notification_realtime_acknowledgements (
     notification_id, profile_id, token_hash, acknowledged_at
