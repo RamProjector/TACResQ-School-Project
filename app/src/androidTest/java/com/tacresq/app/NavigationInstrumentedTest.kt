@@ -161,6 +161,15 @@ class NavigationInstrumentedTest {
 
             override suspend fun markNotificationRead(notificationId: Long): Result<Boolean> =
                 Result.success(true)
+
+            override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Result<Boolean> =
+                Result.success(true)
+
+            override suspend fun myUnacknowledgedEmergencyAlertsPage(
+                limit: Int,
+                beforeCreatedAt: String?,
+                beforeId: Long?,
+            ): Result<List<UserNotification>> = Result.success(emptyList())
         })
 
         composeRule.setContent {
