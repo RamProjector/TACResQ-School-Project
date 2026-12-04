@@ -179,6 +179,8 @@ assert "qrCode" not in gate and "secret" not in gate
 assert "Do not silently enroll or delete factors during" in gate
 assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
+passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
+device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in admin
 assert "<AdminSecurityStatus />" in admin
 assert "getAuthenticatorAssuranceLevel()" in security_status
@@ -220,6 +222,17 @@ assert 'data.currentLevel !== "aal2" || !usedTotp' in global_sign_out
 assert "setConfirmGlobalSignOut(true)" in security_status
 assert "Confirm sign out everywhere" in security_status
 assert "already-issued access tokens may remain valid until they expire." in security_status.lower()
+assert "Sign out this admin account everywhere" in security_status
+assert "does not sign out other users’ accounts" in security_status
+assert "Confirm sign out this account everywhere" in security_status
+assert "account suspension/reactivation is not currently available from the Admin UI" in passkeys.lower(), "Passkey guidance must not imply unavailable account-suspension controls are live."
+assert "currently enabled protected Admin operations" in passkeys
+assert "not a replacement for Google Authenticator TOTP" in passkeys
+assert "Mark registration revoked" in device_security
+assert "invalidate already-issued access tokens" in device_security
+assert "not an immediate device lockout" in device_security
+assert "does not revoke Supabase Auth sessions" in device_security
+assert "admin-device-security__scope-note" in device_security
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
