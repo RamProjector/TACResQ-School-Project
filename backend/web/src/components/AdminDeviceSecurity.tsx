@@ -454,6 +454,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           <p className="admin-eyebrow">DEVICE REGISTRY</p>
           <h2 id="admin-device-security-title"><ShieldAlert size={19} /> Device security</h2>
           <p>Review device-registry records and mark registrations revoked with an audit reason.</p>
+          <p className="admin-device-security__scope-note" role="note">Registry-only control: marking a registration revoked updates device-registry records and associated bindings. It does not terminate Auth sessions, invalidate already-issued access tokens, or guarantee immediate blocking of existing API requests from that device.</p>
         </div>
         <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={loading}>
           <RefreshCw size={15} className={loading ? "admin-spin" : ""} /> Refresh
