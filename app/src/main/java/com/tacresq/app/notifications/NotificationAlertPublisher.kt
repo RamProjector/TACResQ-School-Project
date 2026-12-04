@@ -108,9 +108,9 @@ object NotificationAlertPublisher {
                 0,
             )
         }
-        notifications.forEach { publishEmergencyAlarm(appContext, it, role) }
+        val allAlertsPublished = notifications.all { publishEmergencyAlarm(appContext, it, role) }
         preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, activeIds).apply()
-        return PushNotificationChannels.emergencyAlertsAudible(appContext)
+        return allAlertsPublished && PushNotificationChannels.emergencyAlertsAudible(appContext)
     }
 
     fun publishFallbackPrompt(
