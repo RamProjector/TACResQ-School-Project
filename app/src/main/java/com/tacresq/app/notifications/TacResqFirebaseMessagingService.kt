@@ -38,12 +38,14 @@ class TacResqFirebaseMessagingService : FirebaseMessagingService() {
 
         val app = application as? TacResQApp ?: return
         val sessionState = app.container.repository.sessionState.value
-        if (PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)) {
+        if (!NotificationAlertPublisher.wasDisplayed(this, notificationId.toString()) &&
+            PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)
+        ) {
             val role = (sessionState as? SessionState.LoggedIn)?.session?.user?.role
             if (role != null) {
                 // If auth is already restored, display a generic prompt immediately so
-                // high-priority FCM remains user-visible. The worker later replaces its
-                // text with the caller-scoped inbox record without sounding a second time.
+                // high-priority FCM remains user-visible. The worker still verifies the
+                // inbox record; shared ID history prevents it from duplicating this prompt.
                 NotificationAlertPublisher.publishFallbackPrompt(
                     context = this,
                     notificationId = notificationId.toString(),
