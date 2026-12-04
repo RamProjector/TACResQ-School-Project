@@ -391,6 +391,20 @@ assert "remove(LEGACY_KEY_DISPLAYED_IDS)" in publisher
 assert "getStringSet(LEGACY_KEY_DISPLAYED_IDS" in publisher, "Legacy deduplication history must migrate without losing existing IDs."
 assert "container.notificationRealtime.start()" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "notificationHints.collect" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+
+realtime_transport = read("app/src/main/java/com/tacresq/app/data/realtime/SupabaseNotificationRealtime.kt")
+for required in (
+    'message("phoenix", "access_token", payload)',
+    "fun refreshAccessToken(webSocket: WebSocket)",
+    '"phx_error"',
+    '"phx_close"',
+    '"system"',
+    "scheduleReconnect(webSocket)",
+    "failedSocket.cancel()",
+    "socket !== webSocket",
+):
+    assert required in realtime_transport, f"Realtime auth/reconnect recovery contract missing: {required}"
+
 assert "ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))" in root
 manifest = read("app/src/main/AndroidManifest.xml")
 assert 'android:foregroundServiceType="specialUse"' in manifest
