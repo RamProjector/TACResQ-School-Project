@@ -28,7 +28,7 @@ for marker in (
     assert marker in (gate + totp_settings).lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
-assert '<AdminPasswordSettings />' in settings_workspace and '<AdminSecurityStatus />' in settings_workspace and '<AdminPasskeys />' in settings_workspace
+assert '<AdminPasswordSettings />' in settings_workspace and '<AdminTotpSettings />' in settings_workspace and '<AdminSecurityStatus />' in settings_workspace and '<AdminPasskeys />' in settings_workspace
 assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refreshes must reject out-of-order responses."
 assert "const requestId = ++refreshVersion.current" in totp_settings
 assert "if (requestId !== refreshVersion.current) return" in totp_settings
@@ -103,7 +103,7 @@ assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" 
 assert "Previously issued access tokens may remain valid until they expire" in totp_settings, "Disabling MFA must disclose the access-token expiry window before confirmation."
 assert "Privileged administrator actions will stay locked until TOTP is enabled again" in totp_settings, "The UI must explain the effect of disabling TOTP while server-side AAL2 remains enforced."
 assert "Add backup authenticator" not in totp_settings, "Backup enrollment must have one canonical location in Security → Account protection."
-assert "Backup authenticators are managed in Security → Account protection." in totp_settings, "The TOTP switch must direct administrators to the existing backup-factor manager."
+assert "Backup authenticators can be managed in the backup-authenticator section below." in totp_settings, "The TOTP switch must direct administrators to the existing backup-factor manager."
 assert "const actionInFlightRef = useRef(false)" in totp_settings
 for handler in ("startEnrollment", "verifyEnrollment", "cancelPendingEnrollment", "disableTotp"):
     body = totp_settings.split(f"async function {handler}", 1)[1].split("\n  }", 1)[0]
