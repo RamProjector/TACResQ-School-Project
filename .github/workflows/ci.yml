@@ -114,6 +114,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_portal_auth_recovery_contract.py
 
+      - name: Check Supabase Auth email templates and recovery wiring
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_supabase_auth_email_templates.py
+
       - name: Check GitHub Actions workflow security
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_workflow_security.py

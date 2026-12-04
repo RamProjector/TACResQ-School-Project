@@ -38,19 +38,37 @@ function ConfigurationScreen() {
 
 function clearRecoveryCallbackUrl() {
   const url = new URL(window.location.href);
-  ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => url.searchParams.delete(key));
+  ["auth", "code", "error", "error_code", "error_description", "type", "token_hash"].forEach((key) => url.searchParams.delete(key));
+  // Drop the fragment too: legacy PKCE callbacks can carry short-lived credentials there.
   window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
 }
 
 function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
-  // Supabase may emit SIGNED_IN while exchanging the recovery callback's PKCE code.
-  // Preserve recovery intent only for a real callback URL, then clear it on exit.
   const callbackParams = new URLSearchParams(window.location.search);
   const callbackHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-  const isRecoveryCallback = callbackParams.get("auth") === "recovery";
-  const hasRecoveryProof = callbackParams.has("code") || callbackHash.has("access_token") || callbackHash.has("token_hash");
-  const [passwordRecovery, setPasswordRecovery] = useState(isRecoveryCallback && hasRecoveryProof);
+  const hasTokenHashRecoveryIntent = callbackParams.get("type") === "recovery" || callbackParams.has("token_hash");
+  const recoveryTokenHash = callbackParams.get("token_hash");
+  const recoveryQueryKeys = Array.from(callbackParams.keys()).sort();
+  const isValidTokenHashRecoveryCallback =
+    callbackParams.getAll("type").length === 1 &&
+    callbackParams.get("type") === "recovery" &&
+    callbackParams.getAll("token_hash").length === 1 &&
+    typeof recoveryTokenHash === "string" &&
+    /^[A-Za-z0-9_-]{16,2048}$/.test(recoveryTokenHash) &&
+    recoveryQueryKeys.length === 2 &&
+    recoveryQueryKeys[0] === "token_hash" &&
+    recoveryQueryKeys[1] === "type";
+  // Keep the previous PKCE callback accepted during rollout, but new email templates
+  // use a one-time token_hash so Android and the Admin portal share one recovery proof.
+  const isLegacyPkceRecoveryCallback = callbackParams.get("auth") === "recovery";
+  const isRecoveryCallback = hasTokenHashRecoveryIntent || isLegacyPkceRecoveryCallback;
+  const hasLegacyRecoveryProof =
+    callbackParams.has("code") || callbackHash.has("access_token") || callbackHash.has("token_hash");
+  const [passwordRecovery, setPasswordRecovery] = useState(
+    (hasTokenHashRecoveryIntent && isValidTokenHashRecoveryCallback) ||
+    (isLegacyPkceRecoveryCallback && hasLegacyRecoveryProof),
+  );
   const [recoveryLinkInvalid, setRecoveryLinkInvalid] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -76,11 +94,49 @@ function AuthGate() {
       setChecking(false);
     });
 
+    if (hasTokenHashRecoveryIntent) {
+      if (!isValidTokenHashRecoveryCallback || !recoveryTokenHash) {
+        setPasswordRecovery(false);
+        setRecoveryLinkInvalid(true);
+        clearRecoveryCallbackUrl();
+        setChecking(false);
+      } else {
+        // Redeem the one-time proof before rendering the password form. Never log
+        // or retain the token hash in application state, analytics, or browser history.
+        void client.auth.verifyOtp({ token_hash: recoveryTokenHash, type: "recovery" }).then(({ data, error }) => {
+          if (!mounted) return;
+          if (error || !data.session) {
+            setSession(null);
+            setPasswordRecovery(false);
+            setRecoveryLinkInvalid(true);
+          } else {
+            setSession(data.session);
+            setPasswordRecovery(true);
+            setRecoveryLinkInvalid(false);
+          }
+          clearRecoveryCallbackUrl();
+          setChecking(false);
+        }).catch(() => {
+          if (!mounted) return;
+          setSession(null);
+          setPasswordRecovery(false);
+          setRecoveryLinkInvalid(true);
+          clearRecoveryCallbackUrl();
+          setChecking(false);
+        });
+      }
+
+      return () => {
+        mounted = false;
+        subscription.unsubscribe();
+      };
+    }
+
     void client.auth.getSession().then(({ data, error }) => {
       if (!mounted || authEventVersion !== initialAuthEventVersion) return;
       if (error) console.error("Unable to restore the Supabase session:", error.message);
       setSession(data.session);
-      if (isRecoveryCallback && !data.session) {
+      if (isLegacyPkceRecoveryCallback && !data.session) {
         setPasswordRecovery(false);
         setRecoveryLinkInvalid(true);
         clearRecoveryCallbackUrl();

@@ -9,7 +9,7 @@ import type { TacruProfile } from "@/lib/supabase";
 
 const AdminConsole = lazy(() => import("@/pages/AdminConsole"));
 
-const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onrender.com/?auth=recovery";
+const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onrender.com/admin/";
 
 interface HomeProps {
   session: Session | null;

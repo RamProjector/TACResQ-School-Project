@@ -43,7 +43,7 @@ The Admin sign-in gate must not silently enroll a factor. Administrators whose a
 
 The Admin browser currently signs in through Supabase Auth's password token endpoint. Supabase provider rate limits are endpoint/IP-oriented controls; they are not a separate per-account failed-password lockout. No additional per-account failed-password lockout is implemented by the browser portal in this release. Do not describe an IP limit or a local UI cooldown as an account lockout.
 
-The website password-recovery flow uses Supabase Auth recovery email and a canonical HTTPS portal redirect. Successful recovery still depends on the deployed redirect allowlist, email template, and SMTP configuration. Validate the full email-to-new-password flow against a fresh recovery email after deployment.
+The website password-recovery flow uses Supabase Auth recovery email, a canonical HTTPS portal redirect, and the shared one-time token-hash template in `supabase/templates/recovery.html`. The Admin portal redeems the proof with `verifyOtp` before accepting a password update. Successful recovery still depends on deploying the portal change and configuring the exact redirect allowlist, six email templates, and production SMTP. The repository contains six authentication templates and seven separate security-notification templates. No live Supabase Auth setting has been changed from this repository workflow.
 
 ## Settings pages
 

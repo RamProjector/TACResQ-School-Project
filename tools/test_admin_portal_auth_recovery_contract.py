@@ -9,16 +9,20 @@ TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding=
 LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
 assert 'event === "PASSWORD_RECOVERY"' in APP
 assert 'passwordRecovery={passwordRecovery}' in APP
-assert 'const isRecoveryCallback = callbackParams.get("auth") === "recovery"' in APP
-assert 'const hasRecoveryProof = callbackParams.has("code")' in APP
+assert 'const isLegacyPkceRecoveryCallback = callbackParams.get("auth") === "recovery"' in APP
+assert 'const hasTokenHashRecoveryIntent = callbackParams.get("type") === "recovery"' in APP
+assert 'client.auth.verifyOtp({ token_hash: recoveryTokenHash, type: "recovery" })' in APP
+assert "isValidTokenHashRecoveryCallback" in APP
+assert 'const hasLegacyRecoveryProof =' in APP
+assert 'callbackParams.has("code")' in APP
 assert 'event === "SIGNED_OUT"' in APP
 assert 'event === "SIGNED_IN" && !isRecoveryCallback' in APP
 assert 'recoveryLinkInvalid={recoveryLinkInvalid}' in APP
-assert 'if (isRecoveryCallback && !data.session)' in APP
+assert 'if (isLegacyPkceRecoveryCallback && !data.session)' in APP
 assert 'clearRecoveryCallbackUrl();' in APP
 assert 'event === "SIGNED_OUT" || event === "SIGNED_IN"' not in APP
 assert 'resetPasswordForEmail(email.trim(), { redirectTo })' in HOME
-assert 'const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onrender.com/?auth=recovery"' in HOME
+assert 'const ADMIN_PORTAL_RECOVERY_REDIRECT_URL = "https://tacresq-school-project.onrender.com/admin/"' in HOME
 assert 'const redirectTo = ADMIN_PORTAL_RECOVERY_REDIRECT_URL' in HOME
 assert 'window.location.origin' not in HOME
 assert 'updateUser({ password })' in HOME
