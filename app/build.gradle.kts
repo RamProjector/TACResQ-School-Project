@@ -35,7 +35,7 @@ tasks.matching { it.name == "preDebugBuild" }.configureEach {
         if (useSupabaseInDebug) {
             check(firebaseDebugConfig.isFile) {
                 "Supabase debug requires app/src/debug/google-services.json. " +
-                    "Provide FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 through the protected build environment."
+                    "Provide FIREBASE_ANDROID_CONFIG_BASE64 through the protected build environment."
             }
         }
     }
@@ -44,7 +44,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst {
         check(firebaseReleaseConfig.isFile) {
             "Production release requires app/src/release/google-services.json. " +
-                "Provide FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 through the protected build environment."
+                "Provide FIREBASE_ANDROID_CONFIG_BASE64 through the protected build environment."
         }
     }
 }
