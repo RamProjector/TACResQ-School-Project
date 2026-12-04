@@ -33,7 +33,14 @@ checks = {
     "DataStore read retries use bounded exponential backoff": "sessionStoreReadRetryDelayMillis(attempt)" in store and "(1_000L shl exponent).coerceAtMost(30_000L)" in store and "retryDelayUsesCappedExponentialBackoff" in retry_policy_test,
     "MFA restore cannot republish a session after a concurrent sign-out": "if (sessionRevision.get() != checkedRevision)" in session_gate and "sessionRevision.incrementAndGet()" in repository,
     "backup TOTP enrollment remains visible alongside an existing verified factor": "} else if (verified != null && enrollment == null) {" in totp_ui and "} else if (enrollment != null) {" in totp_ui,
-    "pending TOTP enrollment can be cancelled while a verified factor remains": "if (verifiedFactors.isNotEmpty() && pending != null)" in totp_ui and "repository.cancelPendingTotp(pending.id)" in totp_ui,
+    "pending TOTP enrollment can be cancelled while a verified factor remains": (
+        "if (verifiedFactors.isNotEmpty() && pending != null)" in totp_ui
+        and "val factorToCancel = pendingTotpFactorToCancel(factors, pending.id)" in totp_ui
+        and "repository.cancelPendingTotp(factorToCancel.id)" in totp_ui
+        and "it.id == pendingFactorId" in totp_ui
+        and 'it.type.equals("totp", ignoreCase = true)' in totp_ui
+        and 'it.status.equals("unverified", ignoreCase = true)' in totp_ui
+    ),
     "TOTP factor selector preserves the chosen verified factor": "selectedBackupFactorIsReturnedWithoutChangingPrimaryFactor" in totp_selection_test and "selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)" in totp_selection_test,
     "TOTP selector never treats a pending factor as verified": "pendingOrUnknownSelectionFallsBackOnlyToVerifiedFactor" in totp_selection_test and "noVerifiedFactorReturnsNullEvenWhenPendingFactorExists" in totp_selection_test,
         "logout clears local session before attempting remote revocation": logout_flow.index("val capturedToken = tokenHolder.value") < logout_flow.index("endSession()") < logout_flow.index("api.logout(capturedToken)"),
