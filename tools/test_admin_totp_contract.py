@@ -29,6 +29,74 @@ for marker in (
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
 assert '<AdminTotpSettings />' in settings_workspace
+assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refreshes must reject out-of-order responses."
+assert "const requestId = ++refreshVersion.current" in totp_settings
+assert "if (requestId !== refreshVersion.current) return" in totp_settings
+assert "if (requestId === refreshVersion.current) setLoading(false)" in totp_settings, "Only the newest TOTP status request may clear the loading state."
+assert "refreshVersion.current += 1;" in totp_settings and "mountedRef.current = false;" in totp_settings, "Pending TOTP status reads and actions must be invalidated when the Settings component unmounts."
+assert "const mountedRef = useRef(false)" in totp_settings, "TOTP actions must not update the Settings view after it unmounts."
+assert "mountedRef.current = true" in totp_settings and "mountedRef.current = false" in totp_settings
+assert "cleanupOwnedPendingEnrollment" not in totp_settings and "pendingEnrollmentId" not in totp_settings, (
+    "Navigation must not automatically unenroll a pending factor: Supabase has no atomic conditional unenroll, "
+    "so a second session could verify it between a status read and removal."
+)
+cleanup_effect = totp_settings.split("useEffect(() => {", 1)[1].split("}, [refresh]);", 1)[0]
+assert "refreshVersion.current += 1;" in cleanup_effect
+assert "Preserve pending factors on navigation" in cleanup_effect
+assert "auth.mfa.unenroll" not in cleanup_effect, "Unmount must never remove an authenticator factor."
+assert "if (!mountedRef.current) return;" in totp_settings, "An enrollment response arriving after navigation must not render a stale QR setup."
+cancel_body = totp_settings.split("async function cancelPendingEnrollment", 1)[1].split("async function disableTotp", 1)[0]
+pending_check = cancel_body.find('currentFactor.status !== "unverified"')
+unenroll_call = cancel_body.find("auth.mfa.unenroll({ factorId })")
+assert pending_check >= 0 and unenroll_call > pending_check, (
+    "Pending-factor removal must be an explicit user action and must recheck that the factor is still unverified."
+)
+verify_body = totp_settings.split("async function verifyEnrollment", 1)[1].split("async function cancelPendingEnrollment", 1)[0]
+assert "let factorVerified = false" in verify_body
+assert "pendingEnrollmentId" not in verify_body, "Verified enrollment must not depend on an unmount cleanup marker."
+assert "getAuthenticatorAssuranceLevel()" in verify_body, "Successful factor verification must perform a follow-up AAL check."
+assert "const [aalConfirmationPending, setAalConfirmationPending] = useState(false)" in totp_settings
+assert "async function retryAalConfirmation()" in totp_settings
+aal_retry_body = totp_settings.split("async function retryAalConfirmation()", 1)[1].split("async function verifyEnrollment", 1)[0]
+assert "getAuthenticatorAssuranceLevel()" in aal_retry_body, "AAL recovery must repeat the provider assurance-level check, not only refresh the factor inventory."
+assert 'setAalConfirmationPending(false)' in aal_retry_body and 'setAalConfirmationPending(false)' in verify_body, "AAL recovery state must clear only after a confirmed AAL2/TOTP session."
+assert "Retry AAL2 confirmation" in totp_settings, "AAL confirmation failures must expose a real retry control."
+assert "Use Retry AAL2 confirmation after re-authenticating with your authenticator." in aal_retry_body, "A failed AAL retry must direct administrators to the actual AAL2 retry control."
+assert "Use Retry AAL2 confirmation before continuing." in verify_body, "A successful factor verification followed by an AAL read failure must name the actual recovery control."
+assert "authenticator remains enrolled" in aal_retry_body.lower(), "Failed AAL recovery must explain that the verified factor remains enrolled."
+assert "The authenticator was verified, but the elevated session could not be confirmed" in verify_body, "A successful factor verification followed by an AAL read failure must not be reported as an invalid OTP."
+
+# Explicit TOTP disable may finish its provider-side operation after navigation,
+# but it must never update the unmounted Settings component.
+disable_body = totp_settings.split("async function disableTotp", 1)[1].split("\n  return (", 1)[0]
+assert "if (mountedRef.current) {" in disable_body, "TOTP disable success feedback must be guarded after asynchronous provider calls."
+assert re.search(
+    r'if \(mountedRef[.]current\) \{\s*'
+    r'setCode\(""\);\s*'
+    r'setDisableRequested\(false\);\s*'
+    r'setFactors\(\[\]\);\s*'
+    r'setNotice\("TOTP is off[.] Active refresh sessions were revoked\."\);\s*\}',
+    disable_body,
+), "All TOTP disable success-state updates must remain inside the mounted guard."
+for state_update in (
+    'setCode("");',
+    "setDisableRequested(false);",
+    "setFactors([]);",
+    'setNotice("TOTP is off. Active refresh sessions were revoked.");',
+):
+    assert state_update in disable_body, f"Missing expected TOTP disable success update: {state_update}"
+    assert disable_body.find("if (mountedRef.current) {") < disable_body.find(state_update), (
+        f"TOTP disable success update must be inside a mounted guard: {state_update}"
+    )
+assert "if (mountedRef.current) {\n        await refresh();" in disable_body, (
+    "TOTP disable failure must skip refresh after unmount."
+)
+assert 'if (mountedRef.current) {\n          setError("TOTP could not be disabled.' in disable_body, (
+    "TOTP disable failure feedback must be guarded after refresh."
+)
+assert "if (mountedRef.current) setBusy(false);" in disable_body, (
+    "TOTP disable finally must not update busy state after unmount."
+)
 assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
 assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
 assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings

@@ -40,6 +40,7 @@ export default function AdminTotpSettings() {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
+  const [aalConfirmationPending, setAalConfirmationPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,25 +50,41 @@ export default function AdminTotpSettings() {
   const [selectedFactor, setSelectedFactor] = useState("");
   const [disableRequested, setDisableRequested] = useState(false);
   const actionInFlightRef = useRef(false);
-
-  const refresh = useCallback(async () => {
+  const refreshVersion = useRef(0);
+  const mountedRef = useRef(false);
+    const refresh = useCallback(async () => {
+    if (!mountedRef.current) return;
+    const requestId = ++refreshVersion.current;
     setLoading(true);
     setError(null);
     try {
       const next = await fetchTotpFactors();
+      if (requestId !== refreshVersion.current) return;
       setFactors(next);
       setStatusUnavailable(false);
       setSelectedFactor((current) => next.some((factor) => factor.id === current && factor.status === "verified")
         ? current : next.find((factor) => factor.status === "verified")?.id ?? "");
     } catch {
+      if (requestId !== refreshVersion.current) return;
       setStatusUnavailable(true);
       setError("The authenticator status could not be loaded. Retry the status check before changing TOTP.");
     } finally {
-      setLoading(false);
+      if (requestId === refreshVersion.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    mountedRef.current = true;
+    void refresh();
+    return () => {
+      mountedRef.current = false;
+      refreshVersion.current += 1;
+      // Supabase does not offer an atomic "unenroll only if still unverified"
+      // operation. Preserve pending factors on navigation; the next Settings
+      // visit exposes an explicit, status-checked cancellation action.
+    };
+  }, [refresh]);
+
 
   const verified = factors.filter((factor) => factor.status === "verified");
   const pending = factors.filter((factor) => factor.status === "unverified");
@@ -80,26 +97,59 @@ export default function AdminTotpSettings() {
     setError(null);
     setNotice(null);
     try {
-      const { data, error: enrollError } = await getSupabase().auth.mfa.enroll({
+      const auth = getSupabase().auth;
+      const { data, error: enrollError } = await auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "TACResQ Administrator",
       });
       if (enrollError) throw enrollError;
-      if (typeof data?.id !== "string" || typeof data.totp?.qr_code !== "string"
+       if (typeof data?.id !== "string" || typeof data.totp?.qr_code !== "string"
           || !/^data:image\/(?:svg\+xml|png);/i.test(data.totp.qr_code)
           || data.totp.qr_code.length > 16384
           || typeof data.totp.secret !== "string" || data.totp.secret.length < 8 || data.totp.secret.length > 512) {
         throw new Error("Invalid TOTP enrollment response.");
       }
+      if (!mountedRef.current) return;
       setEnrollment({ id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
       setCode("");
       setShowSecret(false);
     } catch {
-      await refresh();
-      setError("TOTP setup could not be started. Check Supabase Auth's authenticator settings and try again.");
+      if (mountedRef.current) {
+        await refresh();
+        if (mountedRef.current) setError("TOTP setup could not be started. Check Supabase Auth's authenticator settings and try again.");
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
+    }
+  }
+
+
+
+  async function retryAalConfirmation() {
+    if (!aalConfirmationPending || busy || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { data: aal, error: aalError } = await getSupabase().auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError) throw aalError;
+      if (aal.currentLevel !== "aal2" || !hasTotpMethod(aal.currentAuthenticationMethods)) {
+        throw new Error("AAL2 is not active for this session yet.");
+      }
+      if (mountedRef.current) {
+        setAalConfirmationPending(false);
+        await refresh();
+        if (mountedRef.current) setNotice("Authenticator is verified and this session is confirmed at AAL2.");
+      }
+    } catch {
+      if (mountedRef.current) {
+        setError("The authenticator remains enrolled, but this session still cannot be confirmed at AAL2. Use Retry AAL2 confirmation after re-authenticating with your authenticator.");
+      }
+    } finally {
+      actionInFlightRef.current = false;
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -110,26 +160,44 @@ export default function AdminTotpSettings() {
     setBusy(true);
     setError(null);
     setNotice(null);
+    let factorVerified = false;
     try {
       const auth = getSupabase().auth;
       const { error: verifyError } = await auth.mfa.challengeAndVerify({ factorId: enrollment.id, code });
       if (verifyError) throw verifyError;
+      factorVerified = true;
+      // Supabase has activated this factor. The unmount path never removes
+      // pending factors, so a later AAL read cannot race automatic cleanup.
+      if (mountedRef.current) {
+        setAalConfirmationPending(true);
+        setEnrollment(null);
+        setCode("");
+      }
       const { data: aal, error: aalError } = await auth.mfa.getAuthenticatorAssuranceLevel();
       if (aalError) throw aalError;
       if (aal.currentLevel !== "aal2" || !hasTotpMethod(aal.currentAuthenticationMethods)) {
         throw new Error("TOTP verification did not establish AAL2.");
       }
-      setEnrollment(null);
-      setCode("");
-      setNotice("Authenticator enabled and verified. This session is now at AAL2.");
-      await refresh();
+      if (mountedRef.current) {
+        setAalConfirmationPending(false);
+        setNotice("Authenticator enabled and verified. This session is now at AAL2.");
+        await refresh();
+      }
     } catch {
-      setError("That code could not be verified. Enter the current six-digit code from your authenticator app.");
+      if (factorVerified) {
+        if (mountedRef.current) {
+          await refresh();
+          if (mountedRef.current) setError("The authenticator was verified, but the elevated session could not be confirmed. Use Retry AAL2 confirmation before continuing.");
+        }
+      } else if (mountedRef.current) {
+        setError("That code could not be verified. Enter the current six-digit code from your authenticator app.");
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
+
 
   async function cancelPendingEnrollment(factorId: string) {
     if (busy || actionInFlightRef.current) return;
@@ -142,7 +210,7 @@ export default function AdminTotpSettings() {
       const currentFactor = currentFactors.find((factor) => factor.id === factorId);
       if (!currentFactor) {
         await refresh();
-        setNotice("That unfinished setup was already removed.");
+        if (mountedRef.current) setNotice("That unfinished setup was already removed.");
         return;
       }
       if (currentFactor.status !== "unverified") {
@@ -150,20 +218,25 @@ export default function AdminTotpSettings() {
       }
       const { error: removeError } = await getSupabase().auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
-      if (enrollment?.id === factorId) {
-        setEnrollment(null);
-        setCode("");
+       if (enrollment?.id === factorId) {
+        if (mountedRef.current) {
+          setEnrollment(null);
+          setCode("");
+        }
       }
       await refresh();
-      setNotice("Unfinished authenticator setup was cancelled.");
+      if (mountedRef.current) setNotice("Unfinished authenticator setup was cancelled.");
     } catch {
-      await refresh();
-      setError("The unfinished setup could not be cancelled. Review the refreshed factor status and try again.");
+      if (mountedRef.current) {
+        await refresh();
+        if (mountedRef.current) setError("The unfinished setup could not be cancelled. Review the refreshed factor status and try again.");
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
+
 
   async function disableTotp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -197,16 +270,22 @@ export default function AdminTotpSettings() {
       if (remainingFactors.length > 0) throw new Error("One or more TOTP factors remain enrolled.");
       const { error: signOutError } = await auth.signOut({ scope: "global" });
       if (signOutError) throw signOutError;
-      setCode("");
-      setDisableRequested(false);
-      setFactors([]);
-      setNotice("TOTP is off. Active refresh sessions were revoked.");
+      if (mountedRef.current) {
+        setCode("");
+        setDisableRequested(false);
+        setFactors([]);
+        setNotice("TOTP is off. Active refresh sessions were revoked.");
+      }
     } catch {
-      await refresh();
-      setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
+      if (mountedRef.current) {
+        await refresh();
+        if (mountedRef.current) {
+          setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
+        }
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -245,6 +324,7 @@ export default function AdminTotpSettings() {
         {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} aria-label="Enable administrator TOTP" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
         {enabled && !disableRequested && <p>Backup authenticators are managed in Security → Account protection.</p>}
         {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} aria-label="Disable administrator TOTP" onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
+        {aalConfirmationPending && <div className="admin-totp-recovery"><p>The authenticator is enrolled and verified. Confirm the current session assurance level before using privileged Admin actions.</p><button className="button button--quiet" type="button" onClick={() => { void retryAalConfirmation(); }} disabled={busy}> {busy ? "Checking session…" : "Retry AAL2 confirmation"} </button></div>}
         {statusUnavailable && <button className="button button--quiet" type="button" onClick={() => { void refresh(); }} disabled={loading || busy}>Retry status check</button>}
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}
         {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={16} />{notice}</div>}
