@@ -32,6 +32,7 @@ DECLARE
     'public.api_admin_list_users_page(integer,integer,text,text)',
     'public.api_admin_set_user_role(bigint,text,text)',
     'public.api_admin_set_account_status(bigint,text,text,text)',
+    'public.api_ack_emergency_notification(bigint)',
     'public.api_ack_notification_realtime(bigint,text)',
     'public.api_cancel_my_incident(bigint)',
     'public.api_claim_incident(bigint)',
@@ -41,6 +42,7 @@ DECLARE
     'public.api_my_incident_messages(bigint,integer,bigint)',
     'public.api_my_notification(bigint)',
     'public.api_my_notifications(integer)',
+    'public.api_my_unacknowledged_emergency_alerts_page(integer,timestamp with time zone,bigint)',
     'public.api_my_unread_notifications_page(integer,timestamp with time zone,bigint)',
     'public.api_register_fcm_token(text)',
     'public.api_unregister_fcm_token(text)',
@@ -354,8 +356,44 @@ BEGIN
     RAISE EXCEPTION 'Unread notification paging must be a caller-scoped, active-profile, pinned SECURITY DEFINER RPC with stable composite keyset ordering';
   END IF;
 
-  IF cardinality(expected_signatures) <> 42 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 37 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_ack_emergency_notification(bigint)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
+      AND p.prosrc LIKE '%n.recipient_user_id = actor_profile_id%'
+      AND p.prosrc LIKE '%n.acknowledged_at = coalesce(n.acknowledged_at, now())%'
+      AND p.prosrc NOT LIKE '%read_at =%'
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'Human emergency acknowledgement must be owner-scoped, active-profile, idempotent, and independent from read_at';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_my_unacknowledged_emergency_alerts_page(integer,timestamp with time zone,bigint)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
+      AND p.prosrc LIKE '%n.recipient_user_id = actor_profile_id%'
+      AND p.prosrc LIKE '%n.acknowledged_at IS NULL%'
+      AND p.prosrc LIKE '%i.status = ''pending''%'
+      AND p.prosrc LIKE '%a.user_id = actor_profile_id%'
+      AND p.prosrc LIKE '%(n.created_at, n.id) < (p_before_created_at, p_before_id)%'
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'Active emergency alert recovery must be caller-scoped, role/actionability filtered, active-profile, and keyset paged';
+  END IF;
+
+  IF cardinality(expected_signatures) <> 44 OR cardinality(expected_invoker_signatures) <> 11 THEN
+    RAISE EXCEPTION 'Inventory contract must contain 39 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -371,14 +409,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 48
-     OR api_definer_count <> 37
+  IF api_callable_count <> 50
+     OR api_definer_count <> 39
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 48/37/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 50/39/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 37 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 39 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
