@@ -183,7 +183,9 @@ BEGIN
       AND p.prosrc LIKE '%p.duty_status <> ''off_duty''%'
       AND p.prosrc LIKE '%n.recipient_user_id = v_profile_id%'
       AND p.prosrc LIKE '%t.profile_id = v_profile_id%'
-      AND p.prosrc LIKE '%extensions.digest(convert_to(p_token, ''UTF8''), ''sha256'')%'
+      AND p.prosrc LIKE '%to_regprocedure(''extensions.digest(bytea,text)'')%'
+      AND p.prosrc LIKE '%to_regprocedure(''public.digest(bytea,text)'')%'
+      AND p.prosrc LIKE '%public.digest($1, $2)%'
   ) THEN
     RAISE EXCEPTION 'Realtime acknowledgement must enforce active on-duty field role, notification ownership, and registered token ownership';
   END IF;
