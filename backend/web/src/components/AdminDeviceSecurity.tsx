@@ -467,11 +467,12 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
             <p className="admin-eyebrow">GLOBAL EVENT STREAM</p>
             <h3 id="admin-device-security-events-title">Security events</h3>
             <p>This is a source-specific device-security event feed, not a unified alert engine. Severity reflects the recorded event classification, not a confirmed compromise.</p>
+            <p className="admin-device-security__events-export-note">CSV exports are capped at 2,000 records and include account, device, trace, and Auth-session identifiers. Treat downloaded files as sensitive and store them only in approved restricted locations.</p>
           </div>
           <div className="admin-device-security__events-actions">
             <span>{securityEventsObservedAt ? "Retrieved " + formatDate(securityEventsObservedAt) : "Not yet retrieved"}</span>
             <button type="button" onClick={() => { void exportSecurityEvents(null); }} disabled={exportingEvents || securityEventsLoading || securityEventsTotal === 0}>
-              <Download size={14} /> {exportingEvents ? "Exporting…" : "Export all"}
+              <Download size={14} /> {exportingEvents ? "Exporting…" : "Export events (max 2,000)"}
             </button>
             <button type="button" onClick={refreshLatestSecurityEvents} disabled={securityEventsLoading}>
               <RefreshCw size={14} className={securityEventsLoading ? "admin-spin" : ""} /> Refresh events
@@ -568,7 +569,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
           <div className="admin-device-security__device-head">
             <div><h3 id="admin-device-history-title">Verification history · {historyDevice.device_name}</h3><span>Server-recorded events for this device</span></div>
             <div className="admin-device-security__history-actions">
-              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export all history"}</button>
+              <button type="button" onClick={() => { void exportSecurityEvents(historyDevice); }} disabled={exportingEvents || historyLoading || historyTotal === 0}><Download size={14} /> {exportingEvents ? "Exporting…" : "Export history (max 2,000)"}</button>
               <button type="button" onClick={closeHistory}>Close history</button>
             </div>
           </div>
