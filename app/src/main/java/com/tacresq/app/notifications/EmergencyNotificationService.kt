@@ -78,10 +78,12 @@ class EmergencyNotificationService : Service() {
                     stopSelf()
                     return@launch
                 }
+                val isDispatcher = user.role == Role.DISPATCHER
+                val isFieldUnit = user.role == Role.RESPONDER || user.role == Role.DRIVER
                 val eligible = AppConfig.USE_SUPABASE_API &&
-                    (user.role == Role.RESPONDER || user.role == Role.DRIVER) &&
-                    user.dutyStatus != null &&
-                    user.dutyStatus != DutyStatus.OFF_DUTY
+                    (isDispatcher || (isFieldUnit &&
+                        user.dutyStatus != null &&
+                        user.dutyStatus != DutyStatus.OFF_DUTY))
                 if (!eligible) {
                     stopSelf()
                     return@launch
@@ -157,9 +159,12 @@ class EmergencyNotificationService : Service() {
             // may be the active incident that caused this field user to sign in, so
             // it still needs an immediate alert. Other history is marked as existing.
             notifications.forEach { notification ->
-                val isPendingAssignment =
-                    notification.eventType == "incident_assigned" && notification.readAt == null
-                if (isPendingAssignment) {
+                val isImmediateEmergencyAlert = notification.readAt == null && (
+                    (role == Role.DISPATCHER && notification.eventType == "incident_request_created") ||
+                        ((role == Role.RESPONDER || role == Role.DRIVER) &&
+                            notification.eventType == "incident_assigned")
+                    )
+                if (isImmediateEmergencyAlert) {
                     publishAndAcknowledge(container, notification, role)
                 } else {
                     NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
@@ -186,7 +191,7 @@ class EmergencyNotificationService : Service() {
         role: Role,
     ) {
         val displayed = NotificationAlertPublisher.publish(this, notification, role)
-        if (displayed) {
+        if (displayed && (role == Role.RESPONDER || role == Role.DRIVER)) {
             container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
                 container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
             }
