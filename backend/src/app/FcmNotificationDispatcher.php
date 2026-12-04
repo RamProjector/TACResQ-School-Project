@@ -92,10 +92,13 @@ class FcmNotificationDispatcher
             if (isset($attempt['incident_id']) && $attempt['incident_id'] !== null) {
                 $data['incident_id'] = (string) $attempt['incident_id'];
             }
-            if (($data['event_type'] ?? null) === 'incident_assigned'
-                && in_array($recipientRoles[$profileId] ?? null, ['responder', 'driver'], true)
-            ) {
-                $data['recipient_role'] = $recipientRoles[$profileId];
+            $recipientRole = $recipientRoles[$profileId] ?? null;
+            $isFieldUnitAssignment = $data['event_type'] === 'incident_assigned'
+                && in_array($recipientRole, ['responder', 'driver'], true);
+            $isNewRequestForDispatcher = $data['event_type'] === 'incident_request_created'
+                && $recipientRole === 'dispatcher';
+            if ($isFieldUnitAssignment || $isNewRequestForDispatcher) {
+                $data['recipient_role'] = $recipientRole;
             }
 
             try {
@@ -179,7 +182,11 @@ class FcmNotificationDispatcher
     {
         $profileIds = [];
         foreach ($claimedAttempts as $attempt) {
-            if (!is_array($attempt) || ($attempt['event_type'] ?? null) !== 'incident_assigned') {
+            if (!is_array($attempt) || !in_array(
+                $attempt['event_type'] ?? null,
+                ['incident_assigned', 'incident_request_created'],
+                true,
+            )) {
                 continue;
             }
             $profileId = (int) ($attempt['profile_id'] ?? 0);
