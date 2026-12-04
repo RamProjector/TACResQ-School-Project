@@ -16,12 +16,14 @@ migration = read("supabase/migrations/20261107234752_notification_realtime_broad
 container = read("app/src/main/java/com/tacresq/app/AppContainer.kt")
 factory = read("app/src/main/java/com/tacresq/app/ui/VmFactory.kt")
 screen = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
+monitor = read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
+root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 
 checks = [
     check("transport uses authenticated Supabase WebSocket", all(token in transport for token in (
         "realtime/v1/websocket", "SUPABASE_PUBLISHABLE_KEY", "access_token", "phx_join",
     ))),
-    check("transport joins a private profile topic", "addProperty(\"private\", true)" in transport and "realtime:$topic" in transport),
+    check("transport joins a private profile topic", "addProperty(\"private\", true)" in transport and 'val channelTopic = "realtime:user:$profileId"' in transport and "topic = channelTopic" in transport),
     check("transport has explicit lifecycle and reconnect states", all(token in contract for token in (
         "UNAVAILABLE", "CONNECTING", "CONNECTED", "RECONNECTING", "FALLBACK_SYNC", "ERROR",
     )) and all(token in transport for token in ("fun start()", "fun stop()", "scheduleReconnect"))),
@@ -40,7 +42,7 @@ checks = [
     )),
     check("transport emits only allowlisted notification hints", all(token in transport for token in (
         "notification_id", "incident_assigned", "incident_status_changed", "incident_message",
-        "incident_request_updated", "incident_cancelled", "notification_created",
+        "incident_request_updated", "incident_cancelled", "incident_request_created", "notification_created",
     )) and "user_notifications" not in transport),
     check("initial join and reconnect trigger authoritative inbox reconciliation", (
         'if (status == "ok")' in transport
@@ -48,6 +50,28 @@ checks = [
         and "_notificationHints.tryEmit(Unit)" in transport
         and "authenticated inbox RPC" in transport
     )),
+    check("Realtime v1 joins and refreshes tokens on the active private channel", all(token in transport for token in (
+        'addProperty("join_ref", joinRef)',
+        "messageRef = joinRef",
+        'topic = channelTopic',
+        'event = "access_token"',
+        "Listener(token, profileId, channelTopic)",
+        'val channelTopic = "realtime:user:$profileId"',
+        "userIdProvider() != profileId",
+        "private var activeProfileId: Long? = null",
+        "val requestedProfileId = userIdProvider()",
+        "activeProfileId = requestedProfileId",
+        "val profileId = activeProfileId",
+        "joinRef = activeJoinRef",
+        'message.get("ref")?.asString != activeJoinRef',
+        'message.get("join_ref")?.asString != activeJoinRef',
+        'message.getAsJsonObject("payload")?.get("status")?.asString',
+        "delay(20_000L)",
+    )) and 'message("phoenix", "heartbeat", JsonObject())' in transport),
+    check("Realtime channel errors and closes enter bounded reconnect handling", all(token in transport for token in (
+        '"phx_error" ->', '"phx_close" ->', '"system" ->',
+        'scheduleReconnect(webSocket)', 'retryCount = (retryCount + 1).coerceAtMost(6)',
+    ))),
     check("database broadcast payload is minimized", all(token in migration for token in (
         "realtime.send", "notification_id", "event_type", "true",
     )) and "'title', NEW" not in migration and "'body', NEW" not in migration),
@@ -58,8 +82,40 @@ checks = [
     check("app wires live and demo-safe transports", all(token in container for token in (
         "SupabaseNotificationRealtime", "NoopNotificationRealtime", "notificationRealtime",
     )) and "container.notificationRealtime" in factory),
-    check("notification screen reconciles hints through the existing refresh", all(token in screen for token in (
-        "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)", "vm.startRealtime()", "vm.stopRealtime()",
+    check("foreground service owns app-wide Realtime and reconciles inbox hints", all(token in monitor for token in (
+        "container.notificationRealtime.start()",
+        "notificationHints.collect",
+        "container.repository.myNotifications(limit = 100)",
+        "container.repository.acknowledgeRealtimeNotification", "delay(30_000)",
+    )) and "EmergencyNotificationService.startIntent(context, user.id)" in root),
+    check("foreground service retries initial Realtime unavailability", all(token in monitor for token in (
+        "container.notificationRealtime.state.value",
+        "RealtimeConnectionState.UNAVAILABLE",
+        "RealtimeConnectionState.FALLBACK_SYNC",
+        "container.notificationRealtime.start()",
+    ))),
+    check("foreground service stops when session or duty eligibility changes", all(token in monitor for token in (
+        "container.repository.sessionState.first",
+        "currentUser != null",
+        "currentUser.id == user.id",
+        "currentUser.role == user.role",
+        "currentUser.dutyStatus != DutyStatus.OFF_DUTY",
+        "stopSelf()",
+    ))),
+    check("dispatcher and on-duty field users use app-wide notification service", all(token in monitor for token in (
+        "val isDispatcher = user.role == Role.DISPATCHER",
+        "val isFieldUnit = user.role == Role.RESPONDER || user.role == Role.DRIVER",
+        "isDispatcher || (isFieldUnit",
+        "user.dutyStatus != DutyStatus.OFF_DUTY",
+    )) and all(token in root for token in (
+        "user.role == Role.DISPATCHER", "user.role == Role.RESPONDER", "user.role == Role.DRIVER",
+        "EmergencyNotificationService.startIntent(context, user.id)",
+    ))),
+    check("only requesters retain screen-scoped Realtime", all(token in screen for token in (
+        "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)",
+        "val screenOwnsRealtime = user.role == Role.REQUESTER",
+        "if (screenOwnsRealtime) vm.startRealtime()",
+        "if (screenOwnsRealtime) vm.stopRealtime()",
     ))),
 ]
 if not all(checks):

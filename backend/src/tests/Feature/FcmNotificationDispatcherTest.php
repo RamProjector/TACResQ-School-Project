@@ -104,6 +104,78 @@ final class FcmNotificationDispatcherTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_assignment_send_includes_only_the_trusted_field_unit_role(): void
+    {
+        $attempt = $this->attempt();
+        $attempt['event_type'] = 'incident_assigned';
+        Http::fake(function ($request) use ($attempt) {
+            if (str_contains($request->url(), '/rpc/api_claim_fcm_delivery_batch')) {
+                return Http::response([$attempt], 200);
+            }
+            if (str_contains($request->url(), '/rest/v1/profiles?')) {
+                return Http::response([['id' => 91, 'role' => 'responder']], 200);
+            }
+            if (str_contains($request->url(), '/fcm_delivery_attempts')) {
+                return Http::response([], 204);
+            }
+
+            return Http::response([], 500);
+        });
+
+        $fcm = Mockery::mock(FcmClientContract::class);
+        $fcm->shouldReceive('assertCredentialsAvailable')->once();
+        $fcm->shouldReceive('send')->once()->with('tacresq-test', 'device-token-a', [
+            'notification_id' => '701',
+            'recipient_profile_id' => '91',
+            'event_type' => 'incident_assigned',
+            'incident_id' => '44',
+            'recipient_role' => 'responder',
+        ])->andReturn($this->sentResult());
+
+        $stats = (new FcmNotificationDispatcher($fcm))->dispatch(1);
+
+        self::assertSame(1, $stats['sent']);
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && str_contains($request->url(), '/rest/v1/profiles?')
+            && str_contains($request->url(), 'select=id%2Crole'));
+    }
+
+    public function test_new_request_send_includes_only_the_trusted_dispatcher_role(): void
+    {
+        $attempt = $this->attempt();
+        $attempt['event_type'] = 'incident_request_created';
+        Http::fake(function ($request) use ($attempt) {
+            if (str_contains($request->url(), '/rpc/api_claim_fcm_delivery_batch')) {
+                return Http::response([$attempt], 200);
+            }
+            if (str_contains($request->url(), '/rest/v1/profiles?')) {
+                return Http::response([['id' => 91, 'role' => 'dispatcher']], 200);
+            }
+            if (str_contains($request->url(), '/fcm_delivery_attempts')) {
+                return Http::response([], 204);
+            }
+
+            return Http::response([], 500);
+        });
+
+        $fcm = Mockery::mock(FcmClientContract::class);
+        $fcm->shouldReceive('assertCredentialsAvailable')->once();
+        $fcm->shouldReceive('send')->once()->with('tacresq-test', 'device-token-a', [
+            'notification_id' => '701',
+            'recipient_profile_id' => '91',
+            'event_type' => 'incident_request_created',
+            'incident_id' => '44',
+            'recipient_role' => 'dispatcher',
+        ])->andReturn($this->sentResult());
+
+        $stats = (new FcmNotificationDispatcher($fcm))->dispatch(1);
+
+        self::assertSame(1, $stats['sent']);
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && str_contains($request->url(), '/rest/v1/profiles?')
+            && str_contains($request->url(), 'select=id%2Crole'));
+    }
+
     public function test_successful_send_is_written_to_delivery_ledger(): void
     {
         Http::fake([

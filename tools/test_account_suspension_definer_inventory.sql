@@ -32,6 +32,7 @@ DECLARE
     'public.api_admin_list_users_page(integer,integer,text,text)',
     'public.api_admin_set_user_role(bigint,text,text)',
     'public.api_admin_set_account_status(bigint,text,text,text)',
+    'public.api_ack_notification_realtime(bigint,text)',
     'public.api_cancel_my_incident(bigint)',
     'public.api_claim_incident(bigint)',
     'public.api_claimable_incidents()',
@@ -166,6 +167,44 @@ BEGIN
       unexpected_signature;
   END IF;
 
+  -- Realtime delivery acknowledgement is a responder/driver-only SECURITY
+  -- DEFINER RPC. It must reject suspended/off-duty profiles, cross-recipient
+  -- notification IDs, and FCM tokens not registered to the caller.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_ack_notification_realtime(bigint,text)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%auth.uid()%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%p.account_status=''active''%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%p.roleIN(''responder'',''driver'')%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%p.duty_status<>''off_duty''%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%n.recipient_user_id=v_profile_id%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%t.profile_id=v_profile_id%'
+      AND regexp_replace(p.prosrc, '\s+', '', 'g') LIKE '%private.tacresq_fcm_token_sha256(p_token)%'
+  ) THEN
+    RAISE EXCEPTION 'Realtime acknowledgement must enforce active on-duty field role, notification ownership, and registered token ownership';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('private.tacresq_fcm_token_sha256(text)')
+      AND NOT p.prosecdef
+      AND p.provolatile = 's'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%to_regprocedure(''extensions.digest(bytea,text)'')%'
+      AND p.prosrc LIKE '%to_regprocedure(''public.digest(bytea,text)'')%'
+      AND p.prosrc LIKE '%public.digest($1, $2)%'
+      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'Private FCM token hash helper must be invoker-only, schema-pinned, portable, and non-callable by clients or service role';
+  END IF;
+
   -- The Admin session inventory is a new callable definer. Its own body
   -- must reuse the current active-Admin/AAL2/TOTP guard and expose only the
   -- provider-owned Auth session reader behind that boundary.
@@ -295,8 +334,8 @@ BEGIN
     RAISE EXCEPTION 'Responder presence end must delete only the caller session derived from its JWT';
   END IF;
 
-  IF cardinality(expected_signatures) <> 40 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 35 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+  IF cardinality(expected_signatures) <> 41 OR cardinality(expected_invoker_signatures) <> 11 THEN
+    RAISE EXCEPTION 'Inventory contract must contain 36 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -312,14 +351,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 46
-     OR api_definer_count <> 35
+  IF api_callable_count <> 47
+     OR api_definer_count <> 36
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 46/35/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 47/36/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 35 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 36 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'

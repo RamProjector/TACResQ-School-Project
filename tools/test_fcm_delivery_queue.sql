@@ -10,7 +10,19 @@ DECLARE
   function_definer boolean;
   function_settings text[];
   function_source text;
+  ack_oid regprocedure := to_regprocedure('public.api_ack_notification_realtime(bigint,text)');
 BEGIN
+  IF ack_oid IS NULL THEN
+    RAISE EXCEPTION 'Realtime acknowledgement RPC is missing';
+  END IF;
+  IF NOT has_function_privilege('authenticated', ack_oid, 'EXECUTE')
+     OR has_function_privilege('anon', ack_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Realtime acknowledgement RPC must be authenticated-only';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.notification_realtime_acknowledgements', 'SELECT')
+     OR has_table_privilege('anon', 'public.notification_realtime_acknowledgements', 'SELECT') THEN
+    RAISE EXCEPTION 'Client roles must not read the Realtime acknowledgement ledger';
+  END IF;
   IF claim_oid IS NULL THEN
     RAISE EXCEPTION 'FCM delivery claim RPC is missing';
   END IF;
@@ -55,7 +67,10 @@ DECLARE
   old_notification_id bigint;
   new_notification_id bigint;
   permanent_notification_id bigint;
+  realtime_acked_notification_id bigint;
+  recent_routine_notification_id bigint;
   fixture_token text := 'fcm-test-token-queue-0000000000000100';
+  other_device_token text := 'fcm-test-token-queue-0000000000000200';
 BEGIN
   SELECT id INTO fixture_profile_id
     FROM public.profiles
@@ -63,9 +78,11 @@ BEGIN
   IF fixture_profile_id IS NULL THEN
     RAISE EXCEPTION 'FCM queue fixture profile was not created';
   END IF;
+  UPDATE public.profiles SET role = 'responder', duty_status = 'available'
+   WHERE id = fixture_profile_id;
 
   INSERT INTO public.fcm_tokens (profile_id, token)
-  VALUES (fixture_profile_id, fixture_token);
+  VALUES (fixture_profile_id, fixture_token), (fixture_profile_id, other_device_token);
 
   INSERT INTO public.user_notifications (
     recipient_user_id, incident_id, event_type, title, body
@@ -73,12 +90,16 @@ BEGIN
     fixture_profile_id, NULL, 'incident_status_changed',
     'Older delivered notification', 'Already sent and remains unread.'
   ) RETURNING id INTO old_notification_id;
+  UPDATE public.user_notifications SET created_at = statement_timestamp() - interval '1 minute'
+   WHERE id = old_notification_id;
 
   INSERT INTO public.fcm_delivery_attempts (
     notification_id, profile_id, token, status, attempt_count
   ) VALUES (
     old_notification_id, fixture_profile_id, fixture_token, 'sent', 1
   );
+  INSERT INTO public.fcm_delivery_attempts (notification_id, profile_id, token, status, attempt_count)
+  VALUES (old_notification_id, fixture_profile_id, other_device_token, 'sent', 1);
 
   INSERT INTO public.user_notifications (
     recipient_user_id, incident_id, event_type, title, body
@@ -86,6 +107,10 @@ BEGIN
     fixture_profile_id, NULL, 'incident_status_changed',
     'New due notification', 'Must be available to the delivery worker.'
   ) RETURNING id INTO new_notification_id;
+  UPDATE public.user_notifications SET created_at = statement_timestamp() - interval '1 minute'
+   WHERE id = new_notification_id;
+  INSERT INTO public.fcm_delivery_attempts (notification_id, profile_id, token, status, attempt_count)
+  VALUES (new_notification_id, fixture_profile_id, other_device_token, 'sent', 1);
 
   INSERT INTO public.user_notifications (
     recipient_user_id, incident_id, event_type, title, body
@@ -93,12 +118,16 @@ BEGIN
     fixture_profile_id, NULL, 'incident_status_changed',
     'Permanently failed notification', 'Must never be retried.'
   ) RETURNING id INTO permanent_notification_id;
+  UPDATE public.user_notifications SET created_at = statement_timestamp() - interval '1 minute'
+   WHERE id = permanent_notification_id;
 
   INSERT INTO public.fcm_delivery_attempts (
     notification_id, profile_id, token, status, attempt_count
   ) VALUES (
     permanent_notification_id, fixture_profile_id, fixture_token, 'permanent_failure', 1
   );
+  INSERT INTO public.fcm_delivery_attempts (notification_id, profile_id, token, status, attempt_count)
+  VALUES (permanent_notification_id, fixture_profile_id, other_device_token, 'sent', 1);
 
   -- A notification already opened in the app must not be sent later as a push.
   -- This also proves the claim query's read-state filter independently of the
@@ -110,31 +139,109 @@ BEGIN
     'Already read notification', 'Must not be claimed for push.', statement_timestamp()
   );
 
+
+  -- A fresh notification remains in the Realtime-first grace window and must
+  -- not be claimed by the FCM fallback worker yet.
+  INSERT INTO public.user_notifications (
+    recipient_user_id, incident_id, event_type, title, body
+  ) VALUES (
+    fixture_profile_id, NULL, 'incident_assigned',
+    'Recent Realtime-first notification', 'Wait for the primary transport.'
+  );
+
+  INSERT INTO public.user_notifications (
+    recipient_user_id, incident_id, event_type, title, body, created_at
+  ) VALUES (
+    fixture_profile_id, NULL, 'incident_assigned',
+    'Realtime acknowledged notification', 'This device already processed the event.',
+    statement_timestamp() - interval '1 minute'
+  ) RETURNING id INTO realtime_acked_notification_id;
+
+  -- Routine notifications retain their existing immediate FCM eligibility.
+  INSERT INTO public.user_notifications (
+    recipient_user_id, incident_id, event_type, title, body
+  ) VALUES (
+    fixture_profile_id, NULL, 'incident_status_changed',
+    'Recent routine notification', 'Do not apply the emergency Realtime grace period.'
+  ) RETURNING id INTO recent_routine_notification_id;
+
   PERFORM set_config('tacresq.test_fcm_notification_id', new_notification_id::text, true);
   PERFORM set_config('tacresq.test_fcm_token', fixture_token, true);
+  PERFORM set_config('tacresq.test_fcm_other_device_token', other_device_token, true);
+  PERFORM set_config('tacresq.test_fcm_auth_user_id', 'f1000000-1111-4111-8111-000000000100', true);
+  PERFORM set_config('tacresq.test_fcm_realtime_acked_id', realtime_acked_notification_id::text, true);
+  PERFORM set_config('tacresq.test_fcm_recent_routine_id', recent_routine_notification_id::text, true);
 END;
 $fcm_queue_seed$;
 
--- First worker claims only the unattempted, unread notification. A second worker cannot
--- claim it again while the lease is active.
+
+-- A signed-in responder can acknowledge only a notification and FCM token
+-- belonging to that same profile. The server stores only the token hash.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', current_setting('tacresq.test_fcm_auth_user_id'), true);
+DO $fcm_realtime_ack$
+DECLARE
+  notification_id bigint := current_setting('tacresq.test_fcm_realtime_acked_id')::bigint;
+  token text := current_setting('tacresq.test_fcm_token');
+  acked boolean;
+  token_hash text;
+BEGIN
+  acked := public.api_ack_notification_realtime(notification_id, token);
+  IF acked IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Authenticated owner should be able to acknowledge its Realtime notification';
+  END IF;
+  IF public.api_ack_notification_realtime(notification_id, token || '-wrong') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Realtime acknowledgement must reject a token not registered to the caller';
+  END IF;
+END;
+$fcm_realtime_ack$;
+RESET ROLE;
+
+DO $fcm_realtime_ack_hash$
+DECLARE
+  v_notification_id bigint := current_setting('tacresq.test_fcm_realtime_acked_id')::bigint;
+  v_token text := current_setting('tacresq.test_fcm_token');
+  v_token_hash text;
+BEGIN
+  SELECT realtime_ack.token_hash INTO v_token_hash
+    FROM public.notification_realtime_acknowledgements AS realtime_ack
+   WHERE realtime_ack.notification_id = v_notification_id;
+  IF v_token_hash IS NULL OR length(v_token_hash) <> 64 OR v_token_hash = v_token THEN
+    RAISE EXCEPTION 'Realtime acknowledgement must store only a one-way FCM token hash';
+  END IF;
+END;
+$fcm_realtime_ack_hash$;
+
+-- The first worker claims the due notification for its unacknowledged device and
+-- the same notification for a second device that did not acknowledge Realtime.
 SET LOCAL ROLE service_role;
 DO $fcm_first_claim$
 DECLARE
   expected_notification_id bigint := current_setting('tacresq.test_fcm_notification_id')::bigint;
   claimed_count integer;
-  claimed_id bigint;
-  claimed_attempt_count integer;
+  new_notification_claims integer;
+  other_device_fallbacks integer;
+  routine_notification_claims integer;
 BEGIN
-  SELECT count(*), min(notification_id), min(attempt_count)
-    INTO claimed_count, claimed_id, claimed_attempt_count
+  SELECT count(*),
+         count(*) FILTER (
+           WHERE notification_id = expected_notification_id
+             AND token = current_setting('tacresq.test_fcm_token')
+         ),
+         count(*) FILTER (
+           WHERE notification_id = current_setting('tacresq.test_fcm_realtime_acked_id')::bigint
+             AND token = current_setting('tacresq.test_fcm_other_device_token')
+         ),
+         count(*) FILTER (
+           WHERE notification_id = current_setting('tacresq.test_fcm_recent_routine_id')::bigint
+         )
+    INTO claimed_count, new_notification_claims, other_device_fallbacks, routine_notification_claims
     FROM public.api_claim_fcm_delivery_batch(50, 600);
 
-  IF claimed_count <> 1 OR claimed_id <> expected_notification_id THEN
-    RAISE EXCEPTION 'Expected only the new unread due notification to be claimed; count %, id %',
-      claimed_count, claimed_id;
-  END IF;
-  IF claimed_attempt_count <> 1 THEN
-    RAISE EXCEPTION 'First delivery claim must have attempt_count 1; found %', claimed_attempt_count;
+  IF claimed_count <> 4 OR new_notification_claims <> 1 OR other_device_fallbacks <> 1
+     OR routine_notification_claims <> 2 THEN
+    RAISE EXCEPTION 'Expected emergency per-device fallback plus immediate routine delivery; count %, emergency normal %, emergency other-device %, routine %',
+      claimed_count, new_notification_claims, other_device_fallbacks, routine_notification_claims;
   END IF;
 
   SELECT count(*) INTO claimed_count
@@ -234,6 +341,8 @@ BEGIN
     fixture_profile_id, NULL, 'incident_status_changed',
     'Expired delivery lease', 'A crashed worker lease can be recovered.'
   ) RETURNING id INTO stale_notification_id;
+  UPDATE public.user_notifications SET created_at = statement_timestamp() - interval '1 minute'
+   WHERE id = stale_notification_id;
 
   INSERT INTO public.fcm_delivery_attempts (
     notification_id, profile_id, token, status, attempted_at, updated_at, attempt_count
@@ -243,6 +352,8 @@ BEGIN
     statement_timestamp() - interval '20 minutes',
     1
   );
+  INSERT INTO public.fcm_delivery_attempts (notification_id, profile_id, token, status, attempt_count)
+  VALUES (stale_notification_id, fixture_profile_id, current_setting('tacresq.test_fcm_other_device_token'), 'sent', 1);
 
   INSERT INTO public.user_notifications (
     recipient_user_id, incident_id, event_type, title, body
@@ -250,6 +361,8 @@ BEGIN
     fixture_profile_id, NULL, 'incident_status_changed',
     'Expired attempt ceiling', 'This delivery has already exhausted retries.'
   ) RETURNING id INTO exhausted_notification_id;
+  UPDATE public.user_notifications SET created_at = statement_timestamp() - interval '1 minute'
+   WHERE id = exhausted_notification_id;
 
   INSERT INTO public.fcm_delivery_attempts (
     notification_id, profile_id, token, status, attempted_at, updated_at, attempt_count
@@ -259,6 +372,8 @@ BEGIN
     statement_timestamp() - interval '20 minutes',
     8
   );
+  INSERT INTO public.fcm_delivery_attempts (notification_id, profile_id, token, status, attempt_count)
+  VALUES (exhausted_notification_id, fixture_profile_id, current_setting('tacresq.test_fcm_other_device_token'), 'sent', 1);
 
   PERFORM set_config('tacresq.test_fcm_stale_notification_id', stale_notification_id::text, true);
 END;
@@ -294,4 +409,4 @@ $fcm_expired_lease$;
 RESET ROLE;
 
 ROLLBACK;
-SELECT 'PASS: FCM claims are service-role-only, due/leased, retry-aware, and skip read, delivered, or permanently failed notifications.' AS result;
+SELECT 'PASS: FCM claims are service-role-only, delayed, per-device Realtime-aware, lease-protected, retry-aware, and skip read or terminal deliveries.' AS result;

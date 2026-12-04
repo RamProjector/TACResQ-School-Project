@@ -40,13 +40,21 @@ final class FcmHttpV1Client implements FcmClientContract
             throw new RuntimeException('ADC did not provide an FCM access token.');
         }
 
+        $message = ['token' => $token, 'data' => $data];
+        // High priority is limited to assignment alerts for verified field-unit roles.
+        // Unknown roles and routine events retain FCM's normal default priority.
+        $androidPriority = FcmMessagePriority::androidPriority($data);
+        if ($androidPriority !== null) {
+            $message['android'] = ['priority' => $androidPriority];
+        }
+
         $response = Http::acceptJson()
             ->asJson()
             ->withToken($accessToken)
             ->timeout(10)
             ->post(
                 'https://fcm.googleapis.com/v1/projects/'.rawurlencode($projectId).'/messages:send',
-                ['message' => ['token' => $token, 'data' => $data]],
+                ['message' => $message],
             );
 
         if ($response->successful()) {

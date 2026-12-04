@@ -35,6 +35,7 @@ interface TacNotificationApi {
     /** Returns null when the notification is absent or is not owned by the current caller. */
     suspend fun myNotification(notificationId: Long): UserNotification?
     suspend fun markNotificationRead(notificationId: Long): Boolean
+    suspend fun acknowledgeRealtimeNotification(notificationId: Long, token: String): Boolean
 }
 
 /** Supabase-only session presence; identity and session ID are derived from the signed JWT. */

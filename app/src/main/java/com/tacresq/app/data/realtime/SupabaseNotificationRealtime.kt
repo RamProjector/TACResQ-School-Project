@@ -44,8 +44,15 @@ class SupabaseNotificationRealtime(
     private var reconnectJob: Job? = null
     private var stopped = true
     private var retryCount = 0
+    private var activeProfileId: Long? = null
 
     override fun start() {
+        val requestedProfileId = userIdProvider()
+        if (activeProfileId != null && activeProfileId != requestedProfileId) {
+            // A new authenticated account must get a new socket identity and join ref.
+            stop()
+        }
+        activeProfileId = requestedProfileId
         stopped = false
         reconnectJob?.cancel()
         connectSafely(isReconnect = false)
@@ -81,19 +88,24 @@ class SupabaseNotificationRealtime(
         heartbeatJob?.cancel()
         reconnectJob = null
         heartbeatJob = null
-        socket?.close(1000, "screen stopped")
+        socket?.close(1000, "monitor stopped")
         socket = null
+        activeProfileId = null
         _state.value = RealtimeConnectionState.FALLBACK_SYNC
     }
 
     private fun connect(isReconnect: Boolean) {
         if (stopped || socket != null) return
         val token = tokenHolder.value?.takeIf { it.isNotBlank() }
-        if (token == null || userIdProvider() == null) {
+        val profileId = activeProfileId
+        if (token == null || profileId == null || userIdProvider() != profileId) {
             _state.value = RealtimeConnectionState.UNAVAILABLE
             return
         }
         _state.value = if (isReconnect) RealtimeConnectionState.RECONNECTING else RealtimeConnectionState.CONNECTING
+        // Bind the socket to the profile identity used at connection time. A later
+        // account switch must never retarget token refresh onto a different topic.
+        val channelTopic = "realtime:user:$profileId"
         val url = AppConfig.SUPABASE_URL.toHttpUrl().newBuilder()
             .addPathSegments("realtime/v1/websocket")
             .addQueryParameter("apikey", AppConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -101,14 +113,21 @@ class SupabaseNotificationRealtime(
             .build()
         socket = client.newWebSocket(
             Request.Builder().url(url).build(),
-            Listener(token),
+            Listener(token, profileId, channelTopic),
         )
     }
 
-    private fun scheduleReconnect() {
-        if (stopped || reconnectJob?.isActive == true) return
+    private fun scheduleReconnect(failedSocket: WebSocket? = socket) {
+        if (stopped) return
+        // Detach and cancel the failed transport before scheduling its replacement.
+        // This prevents a rejected join or stale socket from overlapping a new one.
+        if (failedSocket != null) {
+            if (socket === failedSocket) socket = null
+            failedSocket.cancel()
+        }
         heartbeatJob?.cancel()
-        socket = null
+        heartbeatJob = null
+        if (reconnectJob?.isActive == true) return
         retryCount = (retryCount + 1).coerceAtMost(6)
         val delayMs = (1_000L shl (retryCount - 1)).coerceAtMost(30_000L)
         _state.value = RealtimeConnectionState.RECONNECTING
@@ -119,8 +138,11 @@ class SupabaseNotificationRealtime(
         }
     }
 
-    private fun sendJoin(webSocket: WebSocket, token: String) {
-        val topic = topic()
+    private fun sendJoin(webSocket: WebSocket, token: String, channelTopic: String): String {
+        // Supabase Realtime v1 requires the channel's join_ref on phx_join and
+        // subsequent channel-scoped messages. Reuse the join ref as the join
+        // request ref so its phx_reply can be correlated without heartbeat noise.
+        val joinRef = ref.incrementAndGet().toString()
         val config = JsonObject().apply {
             add("broadcast", JsonObject().apply {
                 addProperty("ack", false)
@@ -133,50 +155,109 @@ class SupabaseNotificationRealtime(
             add("config", config)
             addProperty("access_token", token)
         }
-        webSocket.send(message("realtime:$topic", "phx_join", payload))
+        webSocket.send(
+            message(
+                topic = channelTopic,
+                event = "phx_join",
+                payload = payload,
+                joinRef = joinRef,
+                messageRef = joinRef,
+            ),
+        )
+        return joinRef
     }
 
-    private fun startHeartbeat(webSocket: WebSocket) {
+    private fun startHeartbeat(webSocket: WebSocket, listener: Listener) {
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch(Dispatchers.IO) {
             try {
-                while (!stopped) {
-                    delay(25_000L)
+                while (!stopped && socket === webSocket) {
+                    // Leave scheduling/network margin under Supabase's 25-second limit.
+                    delay(20_000L)
+                    listener.refreshAccessToken(webSocket)
                     webSocket.send(message("phoenix", "heartbeat", JsonObject()))
                 }
             } catch (_: CancellationException) {
-                // Screen stop or socket replacement is expected.
+                // Service stop or socket replacement is expected.
             }
         }
     }
 
-    private fun message(topic: String, event: String, payload: JsonObject): String =
-        """{"topic":${quote(topic)},"event":${quote(event)},"payload":$payload,"ref":"${ref.incrementAndGet()}"}"""
+    private fun message(
+        topic: String,
+        event: String,
+        payload: JsonObject,
+        joinRef: String? = null,
+        messageRef: String = ref.incrementAndGet().toString(),
+    ): String = JsonObject().apply {
+        addProperty("topic", topic)
+        addProperty("event", event)
+        add("payload", payload)
+        addProperty("ref", messageRef)
+        // Heartbeats are connection-scoped and intentionally carry a JSON null join_ref.
+        addProperty("join_ref", joinRef)
+    }.toString()
 
     private fun quote(value: String): String =
         com.google.gson.Gson().toJson(value)
 
-    private fun topic(): String {
-        // The profile ID comes from the authenticated session. The server independently
-        // authorizes this topic with auth.uid(); the client never decodes JWT claims.
-        return "user:${userIdProvider() ?: 0L}"
-    }
+    private inner class Listener(
+        initialToken: String,
+        private val profileId: Long,
+        private val channelTopic: String,
+    ) : WebSocketListener() {
+        @Volatile
+        private var token: String = initialToken
 
-    private inner class Listener(private val token: String) : WebSocketListener() {
+        @Volatile
+        private var joinRef: String? = null
+
+        fun refreshAccessToken(webSocket: WebSocket) {
+            // Never send a newly authenticated account's JWT on a socket opened
+            // for the previous profile. The service will stop that listener.
+            if (userIdProvider() != profileId) return
+            val latestToken = tokenHolder.value?.takeIf { it.isNotBlank() } ?: return
+            if (latestToken == token) return
+            val activeJoinRef = joinRef ?: return
+            val payload = JsonObject().apply { addProperty("access_token", latestToken) }
+            if (webSocket.send(
+                    message(
+                        topic = channelTopic,
+                        event = "access_token",
+                        payload = payload,
+                        joinRef = activeJoinRef,
+                    ),
+                )
+            ) {
+                token = latestToken
+            }
+        }
+
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
-            if (stopped) {
-                webSocket.close(1000, "screen stopped")
+            if (stopped || socket !== webSocket || userIdProvider() != profileId) {
+                webSocket.close(1000, "monitor stopped, replaced, or account changed")
                 return
             }
-            sendJoin(webSocket, token)
-            startHeartbeat(webSocket)
+            tokenHolder.value?.takeIf { it.isNotBlank() }?.let { token = it }
+            joinRef = sendJoin(webSocket, token, channelTopic)
+            startHeartbeat(webSocket, this)
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (stopped || socket !== webSocket) return
             val message = runCatching { JsonParser.parseString(text).asJsonObject }.getOrNull() ?: return
             when (message.get("event")?.asString) {
                 "phx_reply" -> {
-                    val status = message.getAsJsonObject("payload")?.getAsJsonObject("response")?.get("status")?.asString
+                    // Only the correlated channel-join reply establishes subscription.
+                    // Heartbeat replies have their own refs and must not mark the
+                    // private channel connected or trigger a false inbox reconciliation.
+                    val activeJoinRef = joinRef ?: return
+                    if (
+                        message.get("ref")?.asString != activeJoinRef ||
+                        message.get("join_ref")?.asString != activeJoinRef ||
+                        message.get("topic")?.asString != channelTopic
+                    ) return
+                    val status = message.getAsJsonObject("payload")?.get("status")?.asString
                     if (status == "ok") {
                         retryCount = 0
                         _state.value = RealtimeConnectionState.CONNECTED
@@ -186,8 +267,20 @@ class SupabaseNotificationRealtime(
                         _notificationHints.tryEmit(Unit)
                     } else if (status == "error") {
                         _state.value = RealtimeConnectionState.ERROR
-                        scheduleReconnect()
+                        scheduleReconnect(webSocket)
                     }
+                }
+                "phx_error" -> {
+                    _state.value = RealtimeConnectionState.ERROR
+                    scheduleReconnect(webSocket)
+                }
+                "phx_close" -> {
+                    _state.value = RealtimeConnectionState.RECONNECTING
+                    scheduleReconnect(webSocket)
+                }
+                "system" -> {
+                    val status = message.getAsJsonObject("payload")?.get("status")?.asString
+                    if (status == "error") _state.value = RealtimeConnectionState.ERROR
                 }
                 "broadcast" -> {
                     val payload = message.getAsJsonObject("payload") ?: return
@@ -200,6 +293,7 @@ class SupabaseNotificationRealtime(
                             "incident_message",
                             "incident_request_updated",
                             "incident_cancelled",
+                            "incident_request_created",
                         )
                     ) {
                         _notificationHints.tryEmit(Unit)
@@ -209,13 +303,14 @@ class SupabaseNotificationRealtime(
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            webSocket.close(code, reason)
-            scheduleReconnect()
+            if (socket !== webSocket) return
+            scheduleReconnect(webSocket)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
+            if (socket !== webSocket) return
             _state.value = RealtimeConnectionState.ERROR
-            scheduleReconnect()
+            scheduleReconnect(webSocket)
         }
     }
 }

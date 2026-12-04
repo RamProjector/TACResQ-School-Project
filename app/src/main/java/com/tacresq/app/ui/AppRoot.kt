@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.Card
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -56,15 +57,18 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tacresq.app.AppContainer
+import com.tacresq.app.AppConfig
 import com.tacresq.app.data.routing.RoutingProvider
 import com.tacresq.app.location.LocationProvider
 import com.tacresq.app.location.ResponderLocationTrackingController
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.Role
+import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.ResponderLocation
 import com.tacresq.app.data.model.SessionState
 import com.tacresq.app.data.model.User
 import com.tacresq.app.notifications.PushTokenCoordinator
+import com.tacresq.app.notifications.EmergencyNotificationService
 import com.tacresq.app.notifications.PushNotificationTap
 import com.tacresq.app.ui.auth.AuthScreen
 import com.tacresq.app.ui.common.ScreenHeader
@@ -116,8 +120,31 @@ fun AppRoot(
             scope.launch { container.pushTokenCoordinator.sync(container.repository) }
         }
     }
+
+    // Realtime monitoring is app-wide and independent of the currently visible screen.
+    // Start the foreground service while this authenticated activity is visible; Android
+    // restricts starting long-running foreground services from the background.
+    LaunchedEffect(sessionState) {
+        val user = (sessionState as? SessionState.LoggedIn)?.session?.user
+        if (
+            AppConfig.USE_SUPABASE_API &&
+            user != null &&
+            (user.role == Role.DISPATCHER ||
+                ((user.role == Role.RESPONDER || user.role == Role.DRIVER) &&
+                    user.dutyStatus != null &&
+                    user.dutyStatus != DutyStatus.OFF_DUTY))
+        ) {
+            runCatching {
+                ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))
+            }
+        } else {
+            context.stopService(EmergencyNotificationService.stopIntent(context))
+        }
+    }
     val logout: () -> Unit = {
         container.responderLocationTracking.stop("Location sharing stopped because you signed out.")
+        // Stop private notification monitoring immediately; token cleanup may need network time.
+        context.stopService(EmergencyNotificationService.stopIntent(context))
         scope.launch {
             container.pushTokenCoordinator.unregister(container.repository)
             container.repository.logout()

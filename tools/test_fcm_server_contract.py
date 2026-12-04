@@ -21,6 +21,7 @@ env = read("backend/.env.example")
 base_migration = read("supabase/migrations/20261105235016_fcm_delivery_attempts.sql")
 queue_migration = read("supabase/migrations/20261114153546_fcm_delivery_queue_hardening.sql")
 claim_migration = read("supabase/migrations/20261125020853_fcm_delivery_claim_active_recipient_guard.sql")
+realtime_ack_migration = read("supabase/migrations/20261204110000_realtime_notification_delivery_ack.sql")
 queue_test = read("tools/test_fcm_delivery_queue.sql")
 docs = read("docs/FCM_SETUP.md")
 fcm_lifecycle = read("supabase/migrations/20261125020846_account_lifecycle_fcm_token_guards.sql")
@@ -39,7 +40,21 @@ assert "->timeout(10)" in dispatcher
 assert "$baseSeconds = $httpStatus === 429 ? 60 : 10;" in dispatcher
 assert "https://www.googleapis.com/auth/firebase.messaging" in transport
 assert "fcm.googleapis.com/v1/projects/" in transport
-assert "['message' => ['token' => $token, 'data' => $data]]" in transport
+priority_policy = read("backend/src/app/FcmMessagePriority.php")
+assert "FcmMessagePriority::androidPriority($data)" in transport
+assert "$message['android'] = ['priority' => $androidPriority]" in transport
+assert "incident_assigned" in priority_policy
+assert "incident_request_created" in priority_policy
+assert "['responder', 'driver']" in priority_policy
+assert "'dispatcher'" in priority_policy
+assert "recipient_role" in dispatcher
+assert "recipientRolesForUrgentEvents" in dispatcher
+assert "'select' => 'id,role'" in dispatcher
+assert "['incident_assigned', 'incident_request_created']" in dispatcher
+assert "['responder', 'driver', 'dispatcher']" in dispatcher
+assert "optional lookup is unavailable" in dispatcher
+assert "normal default priority" in transport
+assert "['message' => $message]" in transport
 assert "'status'" in error_classifier
 assert "FcmHttpV1ErrorClassifier::classify" in transport
 assert "type.googleapis.com/google.firebase.fcm.v1.FcmError" in error_classifier
@@ -127,6 +142,40 @@ assert "GRANT EXECUTE ON FUNCTION public.api_claim_fcm_delivery_batch(integer, i
 assert "TO service_role" in queue_migration
 assert "FROM PUBLIC, anon, authenticated" in queue_migration
 
+# Realtime acknowledgements suppress only the matching device's FCM fallback.
+for required in (
+    "CREATE TABLE IF NOT EXISTS public.notification_realtime_acknowledgements",
+    "REFERENCES public.user_notifications(id) ON DELETE CASCADE",
+    "token_hash text NOT NULL",
+    "ALTER TABLE public.notification_realtime_acknowledgements ENABLE ROW LEVEL SECURITY",
+    "CREATE TRIGGER tacresq_active_account_write_guard",
+    "EXECUTE FUNCTION private.tacresq_reject_suspended_account_write()",
+    "REVOKE ALL ON TABLE public.notification_realtime_acknowledgements",
+    "CREATE OR REPLACE FUNCTION private.tacresq_fcm_token_sha256",
+    "SECURITY INVOKER",
+    "REVOKE ALL ON FUNCTION private.tacresq_fcm_token_sha256(text)",
+    "private.tacresq_fcm_token_sha256(p_token)",
+    "private.tacresq_fcm_token_sha256(t.token)",
+    "CREATE OR REPLACE FUNCTION public.api_ack_notification_realtime",
+    "auth.uid()",
+    "p.role IN ('responder', 'driver')",
+    "p.duty_status <> 'off_duty'",
+    "n.recipient_user_id = v_profile_id",
+    "t.profile_id = v_profile_id",
+    "to_regprocedure('extensions.digest(bytea,text)')",
+    "to_regprocedure('public.digest(bytea,text)')",
+    "public.digest($1, $2)",
+    "pg_catalog.encode(v_digest, 'hex')",
+    "GRANT EXECUTE ON FUNCTION public.api_ack_notification_realtime(bigint, text)",
+    "TO authenticated",
+    "n.event_type IS DISTINCT FROM 'incident_assigned'",
+    "recipient_profile.role NOT IN ('responder', 'driver')",
+    "n.created_at <= statement_timestamp() - interval '20 seconds'",
+    "FROM public.notification_realtime_acknowledgements AS realtime_ack",
+    "realtime_ack.token_hash",
+):
+    assert required in realtime_ack_migration, f"Realtime-to-FCM fallback gate missing: {required}"
+
 unregister_body = fcm_lifecycle.split("CREATE OR REPLACE FUNCTION public.api_unregister_fcm_token", 1)[1].split("$function$;", 1)[0]
 assert "SECURITY DEFINER" in unregister_body
 assert "SET search_path = pg_catalog" in unregister_body
@@ -147,6 +196,8 @@ assert "Attempts at the retry ceiling must not be claimed again" in queue_test
 assert "Only an expired lease below the retry ceiling must be reclaimed" in queue_test
 assert "A reclaimed lease must be fresh and the exhausted lease must stay excluded" in queue_test
 assert "read_at" in queue_test and "Already read notification" in queue_test
+assert "Recent routine notification" in queue_test
+assert "routine_notification_claims <> 2" in queue_test
 assert "typed `google.firebase.fcm.v1.FcmError` detail" in docs
 assert "typed `google.rpc.BadRequest` field-violation detail" in docs
 assert "SUPABASE_SECRET_KEY" in docs
@@ -164,6 +215,22 @@ assert "test_object_claim_payload_is_rejected_as_not_a_delivery_list" in dispatc
 assert "test_non_array_claim_row_is_counted_as_skipped_without_blocking_valid_rows" in dispatcher_tests
 assert "test_invalid_explicit_limit_is_rejected_before_queue_claim" in dispatcher_tests
 assert "test_successful_send_is_written_to_delivery_ledger" in dispatcher_tests
+assert "test_assignment_send_includes_only_the_trusted_field_unit_role" in dispatcher_tests
+new_request_migration = read("supabase/migrations/20261204054848_notify_dispatchers_of_new_requests.sql")
+for required in (
+    "incident_request_created",
+    "CREATE OR REPLACE FUNCTION private.tacresq_notify_dispatcher_of_new_request()",
+    "AFTER INSERT ON public.incidents",
+    "dispatcher.role = 'dispatcher'",
+    "dispatcher.account_status = 'active'",
+    "NEW.status IS DISTINCT FROM 'pending'",
+    "user_notifications_one_request_created_alert_idx",
+):
+    assert required in new_request_migration, f"New-request dispatcher alarm migration missing: {required}"
+priority_tests = read("backend/src/tests/Unit/FcmMessagePriorityTest.php")
+assert "test_responder_and_driver_assignment_alerts_are_high_priority" in priority_tests
+assert "test_dispatcher_admin_and_requester_assignments_use_normal_priority" in priority_tests
+assert "test_routine_events_and_unverified_roles_use_normal_priority" in priority_tests
 assert "test_ledger_failure_for_one_attempt_does_not_stop_later_recipients" in dispatcher_tests
 assert "test_invalid_token_cleanup_failure_is_recorded_as_retryable_cleanup_error" in dispatcher_tests
 assert "test_malformed_claimed_attempt_is_skipped_without_sending" in dispatcher_tests

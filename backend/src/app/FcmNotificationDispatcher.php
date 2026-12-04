@@ -56,6 +56,10 @@ class FcmNotificationDispatcher
             }
         }
 
+        // Resolve assignment recipients' roles from trusted profile rows. If this
+        // optional lookup is unavailable, omit the role and let FCM use normal priority.
+        $recipientRoles = $this->recipientRolesForUrgentEvents($claimedAttempts);
+
         $stats = [
             'notifications' => count($notificationIds),
             'tokens' => count($claimedAttempts),
@@ -87,6 +91,14 @@ class FcmNotificationDispatcher
             ];
             if (isset($attempt['incident_id']) && $attempt['incident_id'] !== null) {
                 $data['incident_id'] = (string) $attempt['incident_id'];
+            }
+            $recipientRole = $recipientRoles[$profileId] ?? null;
+            $isFieldUnitAssignment = $data['event_type'] === 'incident_assigned'
+                && in_array($recipientRole, ['responder', 'driver'], true);
+            $isNewRequestForDispatcher = $data['event_type'] === 'incident_request_created'
+                && $recipientRole === 'dispatcher';
+            if ($isFieldUnitAssignment || $isNewRequestForDispatcher) {
+                $data['recipient_role'] = $recipientRole;
             }
 
             try {
@@ -157,6 +169,62 @@ class FcmNotificationDispatcher
         }
 
         return $stats;
+    }
+
+    /**
+     * Resolve urgent-event recipient roles using a service-role, ID-scoped projection.
+     * A failed lookup fails closed to normal FCM priority.
+     *
+     * @param array<int, mixed> $claimedAttempts
+     * @return array<int, string>
+     */
+    private function recipientRolesForUrgentEvents(array $claimedAttempts): array
+    {
+        $profileIds = [];
+        foreach ($claimedAttempts as $attempt) {
+            if (!is_array($attempt) || !in_array(
+                $attempt['event_type'] ?? null,
+                ['incident_assigned', 'incident_request_created'],
+                true,
+            )) {
+                continue;
+            }
+            $profileId = (int) ($attempt['profile_id'] ?? 0);
+            if ($profileId > 0) {
+                $profileIds[$profileId] = true;
+            }
+        }
+        if ($profileIds === []) {
+            return [];
+        }
+
+        $query = http_build_query([
+            'id' => 'in.('.implode(',', array_keys($profileIds)).')',
+            'select' => 'id,role',
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        try {
+            $response = $this->client()->get($this->tableUrl('profiles').'?'.$query);
+            $rows = $response->json();
+            if (!$response->successful() || !is_array($rows) || !array_is_list($rows)) {
+                return [];
+            }
+
+            $roles = [];
+            foreach ($rows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $profileId = (int) ($row['id'] ?? 0);
+                $role = $row['role'] ?? null;
+                if ($profileId > 0 && in_array($role, ['responder', 'driver', 'dispatcher'], true)) {
+                    $roles[$profileId] = $role;
+                }
+            }
+            return $roles;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
