@@ -105,7 +105,7 @@ class SupabaseNotificationRealtime(
             .build()
         socket = client.newWebSocket(
             Request.Builder().url(url).build(),
-            Listener(token, channelTopic),
+            Listener(token, profileId, channelTopic),
         )
     }
 
@@ -195,6 +195,7 @@ class SupabaseNotificationRealtime(
 
     private inner class Listener(
         initialToken: String,
+        private val profileId: Long,
         private val channelTopic: String,
     ) : WebSocketListener() {
         @Volatile
@@ -204,6 +205,9 @@ class SupabaseNotificationRealtime(
         private var joinRef: String? = null
 
         fun refreshAccessToken(webSocket: WebSocket) {
+            // Never send a newly authenticated account's JWT on a socket opened
+            // for the previous profile. The service will stop that listener.
+            if (userIdProvider() != profileId) return
             val latestToken = tokenHolder.value?.takeIf { it.isNotBlank() } ?: return
             if (latestToken == token) return
             val activeJoinRef = joinRef ?: return
@@ -222,10 +226,11 @@ class SupabaseNotificationRealtime(
         }
 
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
-            if (stopped || socket !== webSocket) {
-                webSocket.close(1000, "monitor stopped or replaced")
+            if (stopped || socket !== webSocket || userIdProvider() != profileId) {
+                webSocket.close(1000, "monitor stopped, replaced, or account changed")
                 return
             }
+            tokenHolder.value?.takeIf { it.isNotBlank() }?.let { token = it }
             joinRef = sendJoin(webSocket, token, channelTopic)
             startHeartbeat(webSocket, this)
         }
