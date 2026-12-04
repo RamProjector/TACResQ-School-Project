@@ -78,7 +78,12 @@ class SupabaseAuthLoginProxyTest {
             assertEquals("factor-12345678", login.mfaFactorId)
             assertEquals("challenge-12345678", login.mfaChallengeId)
 
+            val passwordRequest = server.takeRequest()
+            assertEquals("POST", passwordRequest.method)
+            assertEquals("/supabase/auth/login", passwordRequest.path)
+            assertNull(passwordRequest.getHeader("Authorization"))
             val factorsRequest = server.takeRequest()
+            assertEquals("GET", factorsRequest.method)
             assertEquals("/auth/v1/user", factorsRequest.path)
             assertEquals("Bearer aal1-token", factorsRequest.getHeader("Authorization"))
             val challengeRequest = server.takeRequest()
