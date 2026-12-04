@@ -28,7 +28,7 @@ for marker in (
     assert marker in (gate + totp_settings).lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
-assert '<AdminTotpSettings />' in settings_workspace
+assert '<AdminPasswordSettings />' in settings_workspace and '<AdminSecurityStatus />' in settings_workspace and '<AdminPasskeys />' in settings_workspace
 assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refreshes must reject out-of-order responses."
 assert "const requestId = ++refreshVersion.current" in totp_settings
 assert "if (requestId !== refreshVersion.current) return" in totp_settings
@@ -115,7 +115,7 @@ assert 'return { state: "ready" };' in gate, "An administrator with TOTP off mus
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
 assert 'className="admin-security-intro"' in admin
-assert "<AdminSecurityStatus />" in admin and "<AdminPasskeys />" in admin and "<AdminDeviceSecurity" in admin
+assert "<AdminDeviceSecurity" in admin and "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace
 assert "Administrator access requires Google Authenticator TOTP." not in admin
 assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-labelledby="admin-system-logs-title"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page with its visible heading as the accessible name."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
@@ -181,8 +181,8 @@ assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
 device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
-assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in admin
-assert "<AdminSecurityStatus />" in admin
+assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in settings_workspace
+assert "<AdminSecurityStatus />" in settings_workspace
 assert "getAuthenticatorAssuranceLevel()" in security_status
 assert "listFactors()" in security_status
 assert "const refreshVersion = useRef(0)" in security_status, "MFA status refreshes must reject out-of-order responses."
