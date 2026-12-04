@@ -220,7 +220,7 @@ global_sign_out = security_status.split("async function signOutAllDevices()", 1)
 assert "getAuthenticatorAssuranceLevel()" in global_sign_out
 assert 'data.currentLevel !== "aal2" || !usedTotp' in global_sign_out
 assert "setConfirmGlobalSignOut(true)" in security_status
-assert "Confirm sign out everywhere" in security_status
+assert "Confirm sign out this account everywhere" in security_status
 assert "already-issued access tokens may remain valid until they expire." in security_status.lower()
 assert "Sign out this admin account everywhere" in security_status
 assert "does not sign out other users’ accounts" in security_status
