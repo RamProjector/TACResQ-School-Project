@@ -35,17 +35,22 @@ assert "if (requestId !== refreshVersion.current) return" in totp_settings
 assert "if (requestId === refreshVersion.current) setLoading(false)" in totp_settings, "Only the newest TOTP status request may clear the loading state."
 assert "refreshVersion.current += 1;" in totp_settings and "mountedRef.current = false;" in totp_settings, "Pending TOTP status reads and actions must be invalidated when the Settings component unmounts."
 assert "const mountedRef = useRef(false)" in totp_settings, "TOTP actions must not update the Settings view after it unmounts."
-assert "const pendingEnrollmentId = useRef<string | null>(null)" in totp_settings, "Only an enrollment created by this Settings flow may be cleaned up on unmount."
 assert "mountedRef.current = true" in totp_settings and "mountedRef.current = false" in totp_settings
-assert "if (!factorId || actionInFlightRef.current) return" in totp_settings, "Unmount cleanup must not race an in-flight verification or cancellation."
-assert "const cleanupOwnedPendingEnrollment = useCallback(async () => {" in totp_settings
-assert "cleanupOwnedPendingEnrollment]" in totp_settings, "The unmount cleanup effect must use a stable cleanup callback dependency."
-cleanup_effect = totp_settings.split("useEffect(() => {", 1)[1].split("}, [refresh, cleanupOwnedPendingEnrollment]);", 1)[0]
-assert "void cleanupOwnedPendingEnrollment();" in cleanup_effect, "Unmount cleanup must re-read factor status before unenrolling."
-assert "auth.mfa.unenroll" not in cleanup_effect, "Unmount cleanup must not blindly remove a factor that another session may have verified."
-assert "currentFactor.status === \"verified\"" in totp_settings, "Cleanup must never unenroll a factor that has already been verified."
-assert "pendingEnrollmentId.current = data.id" in totp_settings, "The component must track the pending factor returned by its own enrollment request."
-assert "if (!mountedRef.current)" in totp_settings, "An enrollment response arriving after navigation must be reconciled without rendering a stale QR setup."
+assert "cleanupOwnedPendingEnrollment" not in totp_settings and "pendingEnrollmentId" not in totp_settings, (
+    "Navigation must not automatically unenroll a pending factor: Supabase has no atomic conditional unenroll, "
+    "so a second session could verify it between a status read and removal."
+)
+cleanup_effect = totp_settings.split("useEffect(() => {", 1)[1].split("}, [refresh]);", 1)[0]
+assert "refreshVersion.current += 1;" in cleanup_effect
+assert "Preserve pending factors on navigation" in cleanup_effect
+assert "auth.mfa.unenroll" not in cleanup_effect, "Unmount must never remove an authenticator factor."
+assert "if (!mountedRef.current) return;" in totp_settings, "An enrollment response arriving after navigation must not render a stale QR setup."
+cancel_body = totp_settings.split("async function cancelPendingEnrollment", 1)[1].split("async function disableTotp", 1)[0]
+pending_check = cancel_body.find('currentFactor.status !== "unverified"')
+unenroll_call = cancel_body.find("auth.mfa.unenroll({ factorId })")
+assert pending_check >= 0 and unenroll_call > pending_check, (
+    "Pending-factor removal must be an explicit user action and must recheck that the factor is still unverified."
+)
 verify_body = totp_settings.split("async function verifyEnrollment", 1)[1].split("async function cancelPendingEnrollment", 1)[0]
 assert "let factorVerified = false" in verify_body
 cleanup_marker_position = verify_body.find("pendingEnrollmentId.current = null")
