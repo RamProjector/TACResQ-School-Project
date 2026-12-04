@@ -219,6 +219,64 @@ class NotificationsViewModelTest {
     }
 
     @Test
+    fun acknowledgeEmergencyAlertDoesNotMarkItRead() = runTest {
+        val emergency = unreadNotification.copy(eventType = "incident_request_created")
+        val repository = FakeNotificationRepository(
+            load = { Result.success(listOf(emergency)) },
+            acknowledge = { requestedId -> requestedId == emergency.id },
+        )
+        val viewModel = NotificationsViewModel(repository)
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        viewModel.acknowledgeEmergencyAlert(emergency)
+        advanceUntilIdle()
+
+        val updated = viewModel.state.value.items.single()
+        assertNull(updated.readAt)
+        assertTrue(!updated.acknowledgedAt.isNullOrBlank())
+        assertEquals(emergency.id, repository.lastAcknowledgeId)
+        assertEquals(emergency.id, viewModel.state.value.lastAcknowledgedNotificationId)
+        assertTrue(viewModel.state.value.busyIds.isEmpty())
+    }
+
+    @Test
+    fun markingEmergencyAlertReadDoesNotAcknowledgeIt() = runTest {
+        val emergency = unreadNotification.copy(eventType = "incident_request_created")
+        val repository = FakeNotificationRepository(
+            load = { Result.success(listOf(emergency)) },
+            markRead = { Result.success(true) },
+        )
+        val viewModel = NotificationsViewModel(repository)
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        viewModel.markRead(emergency)
+        advanceUntilIdle()
+
+        val updated = viewModel.state.value.items.single()
+        assertTrue(!updated.readAt.isNullOrBlank())
+        assertNull(updated.acknowledgedAt)
+    }
+
+    @Test
+    fun notificationActionAcknowledgesOnlyWhenTheExplicitActionFlagIsSet() = runTest {
+        val emergency = unreadNotification.copy(eventType = "incident_request_created")
+        val repository = FakeNotificationRepository(
+            lookup = { Result.success(emergency) },
+            acknowledge = { requestedId -> requestedId == emergency.id },
+        )
+        val viewModel = NotificationsViewModel(repository)
+
+        viewModel.focusNotification(emergency.id, acknowledge = true)
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.focusedNotification?.readAt)
+        assertTrue(!viewModel.state.value.focusedNotification?.acknowledgedAt.isNullOrBlank())
+        assertEquals(emergency.id, repository.lastAcknowledgeId)
+    }
+
+    @Test
     fun markReadUpdatesFocusedNotificationOutsideInboxPage() = runTest {
         val recent = unreadNotification.copy(id = 900L, title = "Recent notification")
         val older = unreadNotification.copy(id = 42L, title = "Older notification")
@@ -348,11 +406,17 @@ class NotificationsViewModelTest {
         },
         private val markRead: suspend (Long) -> Result<Boolean> = { Result.success(true) },
         private val lookup: suspend (Long) -> Result<UserNotification?> = { Result.success(null) },
+        private val acknowledge: suspend (Long) -> Result<Boolean> = { Result.success(true) },
+        private val unacknowledgedPage: suspend (Int, String?, Long?) -> Result<List<UserNotification>> = {
+                _, _, _ -> Result.success(emptyList())
+            },
     ) : NotificationRepository {
         var lastLoadJob: Job? = null
         var lastMarkReadJob: Job? = null
         var lastLookupJob: Job? = null
         var lastLookupId: Long? = null
+        var lastAcknowledgeId: Long? = null
+        var lastAcknowledgeJob: Job? = null
         var lastRequestedLimit: Int = 0
 
         override suspend fun myNotifications(limit: Int): Result<List<UserNotification>> {
@@ -371,6 +435,18 @@ class NotificationsViewModelTest {
             lastMarkReadJob = currentCoroutineContext()[Job]
             return markRead(notificationId)
         }
+
+        override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Result<Boolean> {
+            lastAcknowledgeId = notificationId
+            lastAcknowledgeJob = currentCoroutineContext()[Job]
+            return acknowledge(notificationId)
+        }
+
+        override suspend fun myUnacknowledgedEmergencyAlertsPage(
+            limit: Int,
+            beforeCreatedAt: String?,
+            beforeId: Long?,
+        ): Result<List<UserNotification>> = unacknowledgedPage(limit, beforeCreatedAt, beforeId)
     }
 
     private class FakeNotificationRealtime(
