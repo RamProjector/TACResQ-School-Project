@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import com.tacresq.app.R
 import com.tacresq.app.AppConfig
 import com.tacresq.app.TacResqApp
+import com.tacresq.app.data.realtime.RealtimeConnectionState
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.SessionState
@@ -99,6 +100,15 @@ class EmergencyNotificationService : Service() {
                 val reconciliationJob = launch {
                     while (true) {
                         delay(30_000)
+                        if (container.notificationRealtime.state.value in setOf(
+                                RealtimeConnectionState.UNAVAILABLE,
+                                RealtimeConnectionState.FALLBACK_SYNC,
+                            )
+                        ) {
+                            // Initial token/config readiness may lag service startup. Retry
+                            // the socket without interrupting the authenticated inbox fallback.
+                            container.notificationRealtime.start()
+                        }
                         refreshAndPublish(container, user.id, user.role)
                     }
                 }
