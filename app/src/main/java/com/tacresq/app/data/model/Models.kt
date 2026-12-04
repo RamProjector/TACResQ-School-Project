@@ -155,6 +155,7 @@ data class UserNotification(
     val body: String,
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("read_at") val readAt: String?,
+    @SerializedName("acknowledged_at") val acknowledgedAt: String? = null,
 )
 
 data class IncidentMessage(
