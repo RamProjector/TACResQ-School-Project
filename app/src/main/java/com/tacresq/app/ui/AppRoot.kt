@@ -84,6 +84,7 @@ import com.tacresq.app.ui.notifications.NotificationsViewModel
 import com.tacresq.app.ui.notifications.NotificationsAndSafetyScreen
 import com.tacresq.app.ui.chat.IncidentChatViewModel
 import com.tacresq.app.ui.chat.IncidentChatScreen
+import com.tacresq.app.ui.profile.TotpSettingsSection
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -120,10 +121,6 @@ fun AppRoot(
             scope.launch { container.pushTokenCoordinator.sync(container.repository) }
         }
     }
-
-    // Realtime monitoring is app-wide and independent of the currently visible screen.
-    // Start the foreground service while this authenticated activity is visible; Android
-    // restricts starting long-running foreground services from the background.
     LaunchedEffect(sessionState) {
         val user = (sessionState as? SessionState.LoggedIn)?.session?.user
         if (
@@ -143,7 +140,6 @@ fun AppRoot(
     }
     val logout: () -> Unit = {
         container.responderLocationTracking.stop("Location sharing stopped because you signed out.")
-        // Stop private notification monitoring immediately; token cleanup may need network time.
         context.stopService(EmergencyNotificationService.stopIntent(context))
         scope.launch {
             container.pushTokenCoordinator.unregister(container.repository)
@@ -273,12 +269,12 @@ fun AppRoot(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "Couldn't restore your saved session",
+                            "Couldn't verify your saved session",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            "Your saved sign-in data has not been cleared. Check available device storage, then try again.",
+                            "TACResQ couldn't verify your saved session's security state. Check your connection and try again. Your session stays blocked until verification succeeds.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -287,6 +283,12 @@ fun AppRoot(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             Text("Retry")
+                        }
+                        androidx.compose.material3.TextButton(
+                            onClick = logout,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Sign out")
                         }
                     }
                 }
@@ -749,6 +751,10 @@ internal fun RoleSectionScreen(
 
                         // The identity header already contains name, email, and role.
                         user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        TotpSettingsSection(repository = repository, accountId = user.id)
 
                         androidx.compose.material3.HorizontalDivider()
 
