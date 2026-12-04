@@ -233,6 +233,7 @@ class SupabaseNotificationRealtime(
                             "incident_message",
                             "incident_request_updated",
                             "incident_cancelled",
+                            "incident_request_created",
                         )
                     ) {
                         _notificationHints.tryEmit(Unit)
