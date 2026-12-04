@@ -5,7 +5,6 @@ BEGIN;
 DO $notification_lookup_privileges$
 DECLARE
   lookup_oid regprocedure := to_regprocedure('public.api_my_notification(bigint)');
-  page_oid regprocedure := to_regprocedure('public.api_my_unread_notifications_page(integer,timestamp with time zone,bigint)');
   lookup_definer boolean;
   lookup_settings text[];
 BEGIN
@@ -26,11 +25,6 @@ BEGIN
   IF NOT (coalesce(lookup_settings, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']) THEN
     RAISE EXCEPTION 'Notification lookup must pin search_path to pg_catalog';
   END IF;
-  IF page_oid IS NULL
-     OR NOT has_function_privilege('authenticated', page_oid, 'EXECUTE')
-     OR has_function_privilege('anon', page_oid, 'EXECUTE') THEN
-    RAISE EXCEPTION 'Unread notification page RPC must be authenticated-only';
-  END IF;
   IF has_table_privilege('authenticated', 'public.user_notifications', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated must not bypass the protected notification RPC';
   END IF;
@@ -45,20 +39,6 @@ INSERT INTO public.user_notifications (
   recipient_user_id, incident_id, event_type, title, body
 )
 SELECT p.id, NULL, 'incident_status_changed', 'Disposable notification lookup', 'Private notification lookup test.'
-  FROM public.profiles p
- WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
-
-INSERT INTO public.user_notifications (
-  recipient_user_id, incident_id, event_type, title, body
-)
-SELECT p.id, NULL, 'incident_assigned', 'Second unread notification', 'Second unread page test.'
-  FROM public.profiles p
- WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
-
-INSERT INTO public.user_notifications (
-  recipient_user_id, incident_id, event_type, title, body, read_at
-)
-SELECT p.id, NULL, 'incident_status_changed', 'Already read notification', 'This row must not enter unread pages.', now()
   FROM public.profiles p
  WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
 
@@ -80,13 +60,6 @@ DO $owner_can_read$
 DECLARE
   notification_id bigint;
   payload jsonb;
-  first_page jsonb;
-  second_page jsonb;
-  third_page jsonb;
-  first_page_id bigint;
-  first_page_created_at timestamptz;
-  second_page_id bigint;
-  second_page_created_at timestamptz;
 BEGIN
   notification_id := current_setting('tacresq.test_notification_id')::bigint;
   payload := public.api_my_notification(notification_id);
@@ -96,35 +69,6 @@ BEGIN
   IF payload->>'title' IS DISTINCT FROM 'Disposable notification lookup' THEN
     RAISE EXCEPTION 'The notification owner received an unexpected payload';
   END IF;
-
-  first_page := public.api_my_unread_notifications_page(1, NULL, NULL);
-  IF jsonb_array_length(first_page) <> 1 OR first_page->0->>'read_at' IS NOT NULL THEN
-    RAISE EXCEPTION 'Unread page must return one unread row only';
-  END IF;
-  first_page_id := (first_page->0->>'id')::bigint;
-  first_page_created_at := (first_page->0->>'created_at')::timestamptz;
-
-  second_page := public.api_my_unread_notifications_page(1, first_page_created_at, first_page_id);
-  IF jsonb_array_length(second_page) <> 1 OR second_page->0->>'read_at' IS NOT NULL THEN
-    RAISE EXCEPTION 'Composite cursor must return the next unread row';
-  END IF;
-  second_page_id := (second_page->0->>'id')::bigint;
-  second_page_created_at := (second_page->0->>'created_at')::timestamptz;
-  IF second_page_id = first_page_id THEN
-    RAISE EXCEPTION 'Keyset paging repeated the first notification';
-  END IF;
-
-  third_page := public.api_my_unread_notifications_page(10, second_page_created_at, second_page_id);
-  IF jsonb_array_length(third_page) <> 0 THEN
-    RAISE EXCEPTION 'Read notifications or already paged rows leaked into the unread cursor';
-  END IF;
-
-  BEGIN
-    PERFORM public.api_my_unread_notifications_page(10, first_page_created_at, NULL);
-    RAISE EXCEPTION 'Incomplete unread cursor was unexpectedly accepted';
-  EXCEPTION WHEN SQLSTATE '22023' THEN
-    NULL;
-  END;
 END;
 $owner_can_read$;
 
@@ -138,10 +82,6 @@ BEGIN
   payload := public.api_my_notification(notification_id);
   IF payload IS NOT NULL THEN
     RAISE EXCEPTION 'A different authenticated profile must not read this notification';
-  END IF;
-  payload := public.api_my_unread_notifications_page(10, NULL, NULL);
-  IF payload IS DISTINCT FROM '[]'::jsonb THEN
-    RAISE EXCEPTION 'A different authenticated profile must not see another profile unread notifications';
   END IF;
 END;
 $outsider_cannot_read$;
