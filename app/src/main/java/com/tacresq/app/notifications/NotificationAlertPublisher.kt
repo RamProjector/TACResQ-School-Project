@@ -137,10 +137,9 @@ object NotificationAlertPublisher {
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         synchronized(this) {
             val displayed = readDisplayedIds(preferences)
-            // Re-publishing an existing ID updates the same Android notification.
-            // setOnlyAlertOnce below prevents a late authoritative refresh from
-            // sounding again after an immediate generic FCM fallback prompt.
-            val alreadyDisplayed = notificationId in displayed
+            // Realtime and FCM share one handled-ID history. Baseline history is
+            // intentionally suppressed too, so never re-display a known ID.
+            if (notificationId in displayed) return true
 
             PushNotificationChannels.ensure(context)
             val channelId = PushNotificationChannels.channelFor(eventType, role)
@@ -174,7 +173,6 @@ object NotificationAlertPublisher {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
-                .setOnlyAlertOnce(alreadyDisplayed)
                 .setPriority(if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .build()
 
