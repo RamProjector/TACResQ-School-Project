@@ -24,6 +24,7 @@ claim_migration = read("supabase/migrations/20261125020853_fcm_delivery_claim_ac
 realtime_ack_migration = read("supabase/migrations/20261204110000_realtime_notification_delivery_ack.sql")
 queue_test = read("tools/test_fcm_delivery_queue.sql")
 docs = read("docs/FCM_SETUP.md")
+cron_trigger = read("docs/FCM_SUPABASE_CRON_TRIGGER.md")
 fcm_lifecycle = read("supabase/migrations/20261125020846_account_lifecycle_fcm_token_guards.sql")
 account_write_guard = read("supabase/migrations/20261125020825_account_lifecycle_write_guard_triggers.sql")
 
@@ -177,6 +178,16 @@ for required in (
     "realtime_ack.token_hash",
 ):
     assert required in realtime_ack_migration, f"Realtime-to-FCM fallback gate missing: {required}"
+
+# The scheduler must apply the same per-device Realtime acknowledgement gate
+# as the atomic delivery claim RPC, otherwise acknowledged rows wake Render
+# every minute even though the worker has nothing to send.
+for required in (
+    "public.notification_realtime_acknowledgements as realtime_ack",
+    "realtime_ack.notification_id = n.id",
+    "realtime_ack.token_hash = private.tacresq_fcm_token_sha256(t.token)",
+):
+    assert required in cron_trigger, f"FCM Cron due-work predicate missing Realtime acknowledgement exclusion: {required}"
 
 unregister_body = fcm_lifecycle.split("CREATE OR REPLACE FUNCTION public.api_unregister_fcm_token", 1)[1].split("$function$;", 1)[0]
 assert "SECURITY DEFINER" in unregister_body
