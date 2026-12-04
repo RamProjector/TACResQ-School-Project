@@ -201,7 +201,6 @@ for required in (
     "if (notificationId in displayed) return true",
     "NotificationManagerCompat.from(context).notify(",
     "PushNotificationChannels.channelFor(eventType, role)",
-    "setOnlyAlertOnce(alreadyDisplayed)",
 ):
     assert required in publisher, f"Shared notification publisher contract missing: {required}"
 assert 'android:foregroundServiceType="specialUse"' in manifest
@@ -289,6 +288,7 @@ for required in (
     "setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)",
     "PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)",
     "NotificationAlertPublisher.publishFallbackPrompt(",
+    "!NotificationAlertPublisher.wasDisplayed(this, notificationId.toString())",
 ):
     assert required in push_service, f"Durable FCM callback contract missing: {required}"
 for forbidden in ("runBlocking", "withTimeoutOrNull", "SESSION_RESTORE_TIMEOUT_MILLIS"):
