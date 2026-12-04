@@ -89,11 +89,15 @@ class SupabaseNotificationRealtime(
     private fun connect(isReconnect: Boolean) {
         if (stopped || socket != null) return
         val token = tokenHolder.value?.takeIf { it.isNotBlank() }
-        if (token == null || userIdProvider() == null) {
+        val profileId = userIdProvider()
+        if (token == null || profileId == null) {
             _state.value = RealtimeConnectionState.UNAVAILABLE
             return
         }
         _state.value = if (isReconnect) RealtimeConnectionState.RECONNECTING else RealtimeConnectionState.CONNECTING
+        // Bind the socket to the profile identity used at connection time. A later
+        // account switch must never retarget token refresh onto a different topic.
+        val channelTopic = "realtime:user:$profileId"
         val url = AppConfig.SUPABASE_URL.toHttpUrl().newBuilder()
             .addPathSegments("realtime/v1/websocket")
             .addQueryParameter("apikey", AppConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -101,7 +105,7 @@ class SupabaseNotificationRealtime(
             .build()
         socket = client.newWebSocket(
             Request.Builder().url(url).build(),
-            Listener(token),
+            Listener(token, channelTopic),
         )
     }
 
@@ -126,8 +130,7 @@ class SupabaseNotificationRealtime(
         }
     }
 
-    private fun sendJoin(webSocket: WebSocket, token: String): String {
-        val topic = topic()
+    private fun sendJoin(webSocket: WebSocket, token: String, channelTopic: String): String {
         // Supabase Realtime v1 requires the channel's join_ref on phx_join and
         // subsequent channel-scoped messages. Reuse the join ref as the join
         // request ref so its phx_reply can be correlated without heartbeat noise.
@@ -146,7 +149,7 @@ class SupabaseNotificationRealtime(
         }
         webSocket.send(
             message(
-                topic = "realtime:$topic",
+                topic = channelTopic,
                 event = "phx_join",
                 payload = payload,
                 joinRef = joinRef,
@@ -190,13 +193,10 @@ class SupabaseNotificationRealtime(
     private fun quote(value: String): String =
         com.google.gson.Gson().toJson(value)
 
-    private fun topic(): String {
-        // The profile ID comes from the authenticated session. The server independently
-        // authorizes this topic with auth.uid(); the client never decodes JWT claims.
-        return "user:${userIdProvider() ?: 0L}"
-    }
-
-    private inner class Listener(initialToken: String) : WebSocketListener() {
+    private inner class Listener(
+        initialToken: String,
+        private val channelTopic: String,
+    ) : WebSocketListener() {
         @Volatile
         private var token: String = initialToken
 
@@ -210,7 +210,7 @@ class SupabaseNotificationRealtime(
             val payload = JsonObject().apply { addProperty("access_token", latestToken) }
             if (webSocket.send(
                     message(
-                        topic = "realtime:${topic()}",
+                        topic = channelTopic,
                         event = "access_token",
                         payload = payload,
                         joinRef = activeJoinRef,
@@ -226,7 +226,7 @@ class SupabaseNotificationRealtime(
                 webSocket.close(1000, "monitor stopped or replaced")
                 return
             }
-            joinRef = sendJoin(webSocket, token)
+            joinRef = sendJoin(webSocket, token, channelTopic)
             startHeartbeat(webSocket, this)
         }
 
@@ -241,7 +241,8 @@ class SupabaseNotificationRealtime(
                     val activeJoinRef = joinRef ?: return
                     if (
                         message.get("ref")?.asString != activeJoinRef ||
-                        message.get("join_ref")?.asString != activeJoinRef
+                        message.get("join_ref")?.asString != activeJoinRef ||
+                        message.get("topic")?.asString != channelTopic
                     ) return
                     val status = message.getAsJsonObject("payload")?.get("status")?.asString
                     if (status == "ok") {
