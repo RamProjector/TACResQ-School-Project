@@ -169,11 +169,14 @@ assert ".admin-table tbody tr:not(.admin-account-details-row):focus-within > td"
 assert ".admin-table tbody tr.admin-account-row--expanded > td" in ADMIN_CSS
 
 
-# The notification dropdown must render above workspace content. Its panel's
-# local z-index only works when the sticky header itself is above page layers.
-assert ".admin-topbar { position:sticky; top:0; z-index:40;" in ADMIN_CSS
-assert ".admin-notification-panel {\n  position:absolute;\n  z-index:30;" in ADMIN_CSS
-# Dialogs and mobile navigation intentionally layer above the sticky header.
-assert ".admin-modal-scrim { position:fixed; z-index:60;" in ADMIN_CSS
-assert "    z-index:80;\n    inset:0 auto 0 0;" in ADMIN_CSS
-assert "    z-index:70;\n    inset:0;\n    display:block;" in ADMIN_CSS
+# Notifications render through a body portal with viewport positioning so page
+# stacking contexts and clipping cannot cover the compact dropdown.
+NOTIFICATIONS = (ROOT / "backend/web/src/pages/AdminNotificationCenter.tsx").read_text(encoding="utf-8")
+assert 'import { createPortal } from "react-dom";' in NOTIFICATIONS
+assert "createPortal(" in NOTIFICATIONS and "document.body" in NOTIFICATIONS
+assert "panelRef.current?.contains(event.target)" in NOTIFICATIONS
+assert 'window.addEventListener("scroll", updatePosition, true)' in NOTIFICATIONS
+assert "position: fixed" in ADMIN_CSS and "z-index: 2147483000" in ADMIN_CSS
+assert "width: min(360px, calc(100vw - 24px))" in ADMIN_CSS
+assert "max-height: min(440px, calc(100dvh - 24px))" in ADMIN_CSS
+assert ".admin-notification-panel__header {\n  gap: 10px;\n  padding: 11px 13px 9px;" in ADMIN_CSS

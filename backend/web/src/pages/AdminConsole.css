@@ -3121,3 +3121,29 @@
 .admin-settings-security-grid > .admin-passkeys .admin-passkeys__list {
   padding-block: 0 12px;
 }
+
+
+/* Notifications are rendered in a body portal so no page stacking context can cover them. */
+.admin-notification-panel {
+  position: fixed;
+  z-index: 2147483000;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(440px, calc(100dvh - 24px));
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(22,43,43,.2), 0 2px 8px rgba(22,43,43,.07);
+}
+.admin-notification-panel__header {
+  gap: 10px;
+  padding: 11px 13px 9px;
+}
+.admin-notification-panel__header h2 { font-size: 13px; }
+.admin-notification-panel__header span { font-size: 10px; }
+.admin-notification-filters { gap: 4px; padding: 7px 12px; }
+.admin-notification-filters button { min-height: 26px; padding-inline: 8px; font-size: 9px; }
+.admin-notification-list li { gap: 8px; padding: 10px 12px; }
+.admin-notification-item__copy { gap: 3px; }
+.admin-notification-item__copy strong { font-size: 11px; }
+.admin-notification-item__copy p { font-size: 10px; }
+.admin-notification-item__copy time { font-size: 9px; }
+.admin-notification-mark-read { padding: 5px 7px; font-size: 9px; }
+.admin-notification-state { min-height: 86px; padding: 14px; font-size: 11px; }

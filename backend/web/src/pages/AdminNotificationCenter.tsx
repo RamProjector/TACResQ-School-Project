@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell, RefreshCw, X } from "lucide-react";
 import type { AdminInboxNotification } from "@/lib/supabase";
 
@@ -42,6 +43,8 @@ export default function AdminNotificationCenter({
   const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const [panelPosition, setPanelPosition] = useState({ top: 76, right: 16 });
   const visibleNotifications = useMemo(
     () => filter === "unread" ? notifications.filter((item) => item.read_at === null) : notifications,
     [filter, notifications],
@@ -49,6 +52,17 @@ export default function AdminNotificationCenter({
 
   useEffect(() => {
     if (!open) return;
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const panelHeight = Math.min(440, window.innerHeight - 24);
+      setPanelPosition({
+        top: Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - panelHeight - 12)),
+        right: Math.max(12, window.innerWidth - rect.right),
+      });
+    };
+    updatePosition();
     closeRef.current?.focus();
     const closePanel = (event: MouseEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent && event.key === "Escape") {
@@ -57,15 +71,20 @@ export default function AdminNotificationCenter({
         return;
       }
       if (event instanceof MouseEvent && event.target instanceof Node
-        && !anchorRef.current?.contains(event.target)) {
+        && !anchorRef.current?.contains(event.target)
+        && !panelRef.current?.contains(event.target)) {
         onOpenChange(false);
       }
     };
     document.addEventListener("mousedown", closePanel);
     document.addEventListener("keydown", closePanel);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
     return () => {
       document.removeEventListener("mousedown", closePanel);
       document.removeEventListener("keydown", closePanel);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
   }, [open, onOpenChange]);
 
@@ -84,8 +103,8 @@ export default function AdminNotificationCenter({
         <Bell size={19} aria-hidden="true" />
         {unreadCount > 0 && <span className="admin-notification-count" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
       </button>
-      {open && (
-        <section className="admin-notification-panel" id="admin-notification-panel" role="dialog" aria-label="Notifications" aria-modal="false">
+      {open && typeof document !== "undefined" && createPortal(
+        <section ref={panelRef} className="admin-notification-panel" id="admin-notification-panel" role="dialog" aria-label="Notifications" aria-modal="false" style={{ top: panelPosition.top, right: panelPosition.right }}>
           <div className="admin-notification-panel__header">
             <div><h2>Notifications</h2><span>{unreadCount ? `${unreadCount} unread` : "All caught up"}</span></div>
             <div className="admin-notification-panel__actions">
