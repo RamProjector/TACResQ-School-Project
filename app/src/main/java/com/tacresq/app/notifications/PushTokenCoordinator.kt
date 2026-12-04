@@ -221,6 +221,22 @@ object PushNotificationChannels {
     fun channelFor(eventType: String?, recipientRole: com.tacresq.app.data.model.Role?): String =
         if (isEmergencyEvent(eventType, recipientRole)) EMERGENCY_CHANNEL else ALERTS_CHANNEL
 
+    fun emergencyAlertsEnabled(context: Context): Boolean {
+        if (!PushTokenCoordinator.notificationsAllowed(context)) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val channel = context.getSystemService(android.app.NotificationManager::class.java)
+            .getNotificationChannel(EMERGENCY_CHANNEL) ?: return false
+        return channel.importance != android.app.NotificationManager.IMPORTANCE_NONE
+    }
+
+    fun emergencyAlertsAudible(context: Context): Boolean {
+        if (!emergencyAlertsEnabled(context)) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val channel = context.getSystemService(android.app.NotificationManager::class.java)
+            .getNotificationChannel(EMERGENCY_CHANNEL) ?: return false
+        return channel.importance >= android.app.NotificationManager.IMPORTANCE_DEFAULT && channel.sound != null
+    }
+
     fun ensure(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
