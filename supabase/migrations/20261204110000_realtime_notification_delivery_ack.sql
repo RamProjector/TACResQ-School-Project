@@ -95,9 +95,14 @@ BEGIN
     FROM public.profiles AS p
    WHERE p.auth_user_id = v_auth_uid
      AND p.account_status = 'active'
-     AND p.role IN ('responder', 'driver')
-     AND p.duty_status IS NOT NULL
-     AND p.duty_status <> 'off_duty';
+     AND (
+       p.role = 'dispatcher'
+       OR (
+         p.role IN ('responder', 'driver')
+         AND p.duty_status IS NOT NULL
+         AND p.duty_status <> 'off_duty'
+       )
+     );
 
   IF v_profile_id IS NULL THEN
     RETURN false;
@@ -189,8 +194,13 @@ BEGIN
       ON t.profile_id = recipient_profile.id
     WHERE n.read_at IS NULL
       AND (
-        n.event_type IS DISTINCT FROM 'incident_assigned'
-        OR recipient_profile.role NOT IN ('responder', 'driver')
+        NOT (
+          (n.event_type = 'incident_assigned'
+            AND recipient_profile.role IN ('responder', 'driver'))
+          OR
+          (n.event_type = 'incident_request_created'
+            AND recipient_profile.role = 'dispatcher')
+        )
         OR n.created_at <= statement_timestamp() - interval '20 seconds'
       )
       AND NOT EXISTS (
