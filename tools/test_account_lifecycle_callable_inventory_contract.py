@@ -40,7 +40,7 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "35 authenticated-callable public security definer functions" in crosswalk
+assert "36 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_admin_set_account_status" in crosswalk
@@ -49,15 +49,15 @@ assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 46 authenticated-callable public api functions: 35 definers and 11 invokers" in crosswalk
-assert "46 authenticated-callable public api functions" in crosswalk
+assert "targets 47 authenticated-callable public api functions: 36 definers and 11 invokers" in crosswalk
+assert "47 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 46" in callable_runtime_contract
+assert "api_callable_count <> 47" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 46/35/11" in callable_runtime_contract
+assert "expected 47/36/11" in callable_runtime_contract
 
-assert "branch target is now 46 authenticated-callable public api functions" in crosswalk
+assert "branch target is now 47 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
@@ -342,6 +342,7 @@ for required in (
     "api_my_incident_messages(bigint,integer,bigint)",
     "api_send_incident_message(bigint,text,uuid)",
     "api_register_fcm_token(text)",
+    "api_ack_notification_realtime(bigint,text)",
     "incident-chat-attachments",
     "zero provider calls",
 ):
