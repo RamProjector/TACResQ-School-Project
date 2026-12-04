@@ -47,12 +47,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -101,97 +101,121 @@ class TacRepository(
     private val sessionPublicationGate = SessionPublicationGate(tokenHolder)
 
     /** Loading until the saved session is read, with a recoverable state on persistent I/O failure. */
-    val sessionState: StateFlow<SessionState> = combine(
-        store.session,
-        store.sessionReadError,
-        store.sessionReadLoading,
-    ) { session, readError, readLoading ->
-        when {
-            readLoading -> SessionState.Loading
-            readError -> SessionState.RestoreFailed
-            session == null -> SessionState.LoggedOut
-            else -> SessionState.LoggedIn(session)
-        }
-    }
-        .mapLatest { state ->
-            if (state == SessionState.Loading) return@mapLatest state
+    private val mutableSessionState = MutableStateFlow<SessionState>(SessionState.Loading)
+    val sessionState: StateFlow<SessionState> = mutableSessionState.asStateFlow()
 
-            val loggedIn = state as? SessionState.LoggedIn
-            if (loggedIn == null) {
-                val checkedRevision = sessionPublicationGate.currentRevision()
-                return@mapLatest sessionPublicationGate.publishIfCurrent(checkedRevision) {
-                    // A delayed LoggedOut/RestoreFailed emission must not clear a newer
-                    // session that has already been persisted by startSession().
-                    val persisted = runCatching { store.session.first() }.getOrNull()
-                    if (persisted != null) {
-                        SessionState.Loading
-                    } else {
+    init {
+        appScope.launch {
+            combine(
+                store.session,
+                store.sessionReadError,
+                store.sessionReadLoading,
+            ) { session, readError, readLoading ->
+                when {
+                    readLoading -> SessionState.Loading
+                    readError -> SessionState.RestoreFailed
+                    session == null -> SessionState.LoggedOut
+                    else -> SessionState.LoggedIn(session)
+                }
+            }.collectLatest { state ->
+                if (state == SessionState.Loading) {
+                    val checkedRevision = sessionPublicationGate.currentRevision()
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
                         tokenHolder.value = null
-                        state
+                        mutableSessionState.value = SessionState.Loading
                     }
-                } ?: SessionState.Loading
-            }
+                    return@collectLatest
+                }
 
-            val checkedRevision = sessionPublicationGate.currentRevision()
-            val mfaApi = api as? TacMfaApi
-            if (mfaApi == null) {
-                return@mapLatest sessionPublicationGate.publishIfCurrent(checkedRevision) {
-                    if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
-                        SessionState.Loading
-                    } else {
-                        tokenHolder.value = loggedIn.session.token
-                        state
+                if (state == SessionState.RestoreFailed) {
+                    val checkedRevision = sessionPublicationGate.currentRevision()
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        tokenHolder.value = null
+                        mutableSessionState.value = SessionState.RestoreFailed
                     }
-                } ?: SessionState.Loading
-            }
+                    return@collectLatest
+                }
 
-            try {
-                val requiresMfa = mfaApi.requiresMfaForSession(loggedIn.session.token)
-                if (requiresMfa) {
-                    sessionPublicationGate.transitionIfCurrent(checkedRevision) {
-                        if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
-                            SessionState.Loading
+                val loggedIn = state as? SessionState.LoggedIn
+                if (loggedIn == null) {
+                    val checkedRevision = sessionPublicationGate.currentRevision()
+                    sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                        // A delayed LoggedOut emission must not clear a newer persisted session.
+                        val persisted = runCatching { store.session.first() }.getOrNull()
+                        if (persisted != null) {
+                            mutableSessionState.value = SessionState.Loading
                         } else {
                             tokenHolder.value = null
-                            withContext(NonCancellable) { store.clear() }
-                            SessionState.LoggedOut
+                            mutableSessionState.value = SessionState.LoggedOut
                         }
-                    } ?: SessionState.Loading
-                } else {
+                    }
+                    return@collectLatest
+                }
+
+                val checkedRevision = sessionPublicationGate.currentRevision()
+                val mfaApi = api as? TacMfaApi
+                if (mfaApi == null) {
                     sessionPublicationGate.publishIfCurrent(checkedRevision) {
                         if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
-                            SessionState.Loading
+                            mutableSessionState.value = SessionState.Loading
                         } else {
                             tokenHolder.value = loggedIn.session.token
-                            state
+                            mutableSessionState.value = state
                         }
-                    } ?: SessionState.Loading
+                    }
+                    return@collectLatest
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: HttpException) {
-                if (failure.code() == 401) {
-                    sessionPublicationGate.transitionIfCurrent(checkedRevision) {
-                        if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
-                            SessionState.Loading
-                        } else {
+
+                try {
+                    val requiresMfa = mfaApi.requiresMfaForSession(loggedIn.session.token)
+                    if (requiresMfa) {
+                        sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                            if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                                mutableSessionState.value = SessionState.Loading
+                            } else {
+                                tokenHolder.value = null
+                                withContext(NonCancellable) { store.clear() }
+                                mutableSessionState.value = SessionState.LoggedOut
+                            }
+                        }
+                    } else {
+                        sessionPublicationGate.publishIfCurrent(checkedRevision) {
+                            if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                                mutableSessionState.value = SessionState.Loading
+                            } else {
+                                tokenHolder.value = loggedIn.session.token
+                                mutableSessionState.value = state
+                            }
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: HttpException) {
+                    if (failure.code() == 401) {
+                        sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+                            if (runCatching { store.session.first() }.getOrNull() != loggedIn.session) {
+                                mutableSessionState.value = SessionState.Loading
+                            } else {
+                                tokenHolder.value = null
+                                withContext(NonCancellable) { store.clear() }
+                                mutableSessionState.value = SessionState.LoggedOut
+                            }
+                        }
+                    } else {
+                        sessionPublicationGate.publishIfCurrent(checkedRevision) {
                             tokenHolder.value = null
-                            withContext(NonCancellable) { store.clear() }
-                            SessionState.LoggedOut
+                            mutableSessionState.value = SessionState.RestoreFailed
                         }
-                    } ?: SessionState.Loading
-                } else {
+                    }
+                } catch (_: Exception) {
                     sessionPublicationGate.publishIfCurrent(checkedRevision) {
-                        SessionState.RestoreFailed
-                    } ?: SessionState.Loading
+                        tokenHolder.value = null
+                        mutableSessionState.value = SessionState.RestoreFailed
+                    }
                 }
-            } catch (_: Exception) {
-                sessionPublicationGate.publishIfCurrent(checkedRevision) {
-                    SessionState.RestoreFailed
-                } ?: SessionState.Loading
             }
         }
-        .stateIn(appScope, SharingStarted.Eagerly, SessionState.Loading)
+    }
 
     /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
     private var pendingMfaLogin: PendingMfaLogin? = null
@@ -353,12 +377,14 @@ class TacRepository(
                 try {
                     store.save(updated)
                     tokenHolder.value = accessToken
+                    mutableSessionState.value = SessionState.LoggedIn(updated)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
                     // Never leave the lower-assurance bearer active if elevation cannot be persisted.
                     tokenHolder.value = null
                     withContext(NonCancellable) { store.clear() }
+                    mutableSessionState.value = SessionState.LoggedOut
                     throw failure
                 }
             }
@@ -838,10 +864,11 @@ class TacRepository(
 
     private suspend fun startSession(response: AuthResponse) {
         sessionPublicationGate.transition {
-            // Persist first: if Keystore encryption/storage fails, don't leave a valid bearer
-            // token in memory while the UI correctly treats the user as signed out.
+            // Keep the previous bearer unavailable until the newly persisted session passes
+            // the restore/MFA gate and publishes state plus token together.
+            tokenHolder.value = null
+            mutableSessionState.value = SessionState.Loading
             store.save(Session(response.token, response.user))
-            tokenHolder.value = response.token
         }
     }
 
@@ -850,6 +877,7 @@ class TacRepository(
             tokenHolder.value = null
             pendingMfaLogin = null
             withContext(NonCancellable) { store.clear() }
+            mutableSessionState.value = SessionState.LoggedOut
         }
     }
 
@@ -859,6 +887,7 @@ class TacRepository(
                 tokenHolder.value = null
                 pendingMfaLogin = null
                 withContext(NonCancellable) { store.clear() }
+                mutableSessionState.value = SessionState.LoggedOut
             }
         }
     }
