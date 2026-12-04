@@ -188,7 +188,11 @@ BEGIN
     JOIN public.fcm_tokens AS t
       ON t.profile_id = recipient_profile.id
     WHERE n.read_at IS NULL
-      AND n.created_at <= statement_timestamp() - interval '20 seconds'
+      AND (
+        n.event_type IS DISTINCT FROM 'incident_assigned'
+        OR recipient_profile.role NOT IN ('responder', 'driver')
+        OR n.created_at <= statement_timestamp() - interval '20 seconds'
+      )
       AND NOT EXISTS (
         SELECT 1
           FROM public.notification_realtime_acknowledgements AS realtime_ack
