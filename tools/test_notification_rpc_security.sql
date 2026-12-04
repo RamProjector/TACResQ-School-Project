@@ -77,8 +77,8 @@ SELECT set_config(
   ),
   true
 );
-INSERT INTO public.user_notifications (recipient_user_id, incident_id, event_type, title, body)
-SELECT p.id, NULL, 'incident_request_created', 'Emergency acknowledgement test', 'Human acknowledgement must be independent from read state.'
+INSERT INTO public.user_notifications (recipient_user_id, incident_id, event_type, title, body, read_at)
+SELECT p.id, NULL, 'incident_request_created', 'Emergency acknowledgement test', 'Human acknowledgement must be independent from read state.', now()
   FROM public.profiles p
  WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
 
@@ -102,6 +102,7 @@ DECLARE
   second_page_created_at timestamptz;
   emergency_id bigint;
   emergency_payload jsonb;
+  emergency_read_at timestamptz;
 BEGIN
   notification_id := current_setting('tacresq.test_notification_id')::bigint;
   payload := public.api_my_notification(notification_id);
@@ -135,13 +136,19 @@ BEGIN
   END IF;
 
   emergency_id := current_setting('tacresq.test_emergency_notification_id')::bigint;
+  emergency_payload := public.api_my_notification(emergency_id);
+  emergency_read_at := (emergency_payload->>'read_at')::timestamptz;
+  IF emergency_read_at IS NULL THEN
+    RAISE EXCEPTION 'The acknowledgement test must begin with a read-but-unacknowledged emergency alert';
+  END IF;
   IF public.api_ack_emergency_notification(emergency_id) IS DISTINCT FROM true
      OR public.api_ack_emergency_notification(emergency_id) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Owner emergency acknowledgement must succeed and be idempotent';
   END IF;
   emergency_payload := public.api_my_notification(emergency_id);
-  IF emergency_payload->>'acknowledged_at' IS NULL OR emergency_payload->>'read_at' IS NOT NULL THEN
-    RAISE EXCEPTION 'Human acknowledgement must not mutate notification read state';
+  IF emergency_payload->>'acknowledged_at' IS NULL
+     OR (emergency_payload->>'read_at')::timestamptz IS DISTINCT FROM emergency_read_at THEN
+    RAISE EXCEPTION 'Human acknowledgement must preserve the existing notification read timestamp';
   END IF;
 
   BEGIN
