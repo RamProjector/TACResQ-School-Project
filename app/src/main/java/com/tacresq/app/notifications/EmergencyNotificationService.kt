@@ -118,43 +118,45 @@ class EmergencyNotificationService : Service() {
     ) {
         val notifications = container.repository.myNotifications(limit = 100).getOrNull() ?: return
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        val lastProcessedKey = "$KEY_LAST_PROCESSED_NOTIFICATION_ID:$profileId"
-        if (!preferences.contains(lastProcessedKey)) {
-            // Do not replay an entire historical inbox on first install. An unread
-            // assignment is different: it may be the active incident that caused
-            // this responder/driver to sign in, so it must still produce an alert.
+        val baselineKey = "$KEY_BASELINE_ESTABLISHED:$profileId"
+        if (!preferences.getBoolean(baselineKey, false)) {
+            // Do not replay a historical inbox on first install. An unread assignment
+            // may be the active incident that caused this field user to sign in, so
+            // it still needs an immediate alert. Other history is marked as existing.
             notifications.forEach { notification ->
                 val isPendingAssignment =
                     notification.eventType == "incident_assigned" && notification.readAt == null
                 if (isPendingAssignment) {
-                    val displayed = NotificationAlertPublisher.publish(this, notification, role)
-                    if (displayed) {
-                        container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
-                            container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
-                        }
-                    }
+                    publishAndAcknowledge(container, notification, role)
                 } else {
                     NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
                 }
             }
-            val baselineId = notifications.maxOfOrNull { it.id } ?: 0L
-            preferences.edit().putLong(lastProcessedKey, baselineId).apply()
+            preferences.edit().putBoolean(baselineKey, true).apply()
             return
         }
 
-        val lastProcessedId = preferences.getLong(lastProcessedKey, 0L)
-        val newNotifications = notifications.filter { it.id > lastProcessedId }.sortedBy { it.id }
-        newNotifications.filter { it.readAt == null }.forEach { notification ->
-            val displayed = NotificationAlertPublisher.publish(this, notification, role)
-            if (displayed) {
-                container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
-                    container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
-                }
-            }
+        // Use notification IDs for deduplication instead of a monotonic ID cursor:
+        // concurrent DB transactions can commit out of sequence, and a cursor could
+        // permanently skip a lower ID that becomes visible after a higher one.
+        notifications.filter { notification ->
+            notification.readAt == null &&
+                !NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())
+        }.forEach { notification ->
+            publishAndAcknowledge(container, notification, role)
         }
-        val highestProcessedId = newNotifications.maxOfOrNull { it.id } ?: lastProcessedId
-        if (highestProcessedId > lastProcessedId) {
-            preferences.edit().putLong(lastProcessedKey, highestProcessedId).apply()
+    }
+
+    private suspend fun publishAndAcknowledge(
+        container: com.tacresq.app.AppContainer,
+        notification: com.tacresq.app.data.model.UserNotification,
+        role: Role,
+    ) {
+        val displayed = NotificationAlertPublisher.publish(this, notification, role)
+        if (displayed) {
+            container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
+                container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
+            }
         }
     }
 
@@ -212,7 +214,7 @@ class EmergencyNotificationService : Service() {
         private const val MONITORING_CHANNEL = "tacresq_emergency_monitoring"
         private const val FOREGROUND_NOTIFICATION_ID = 7301
         private const val PREFERENCES = "tacresq_notification_delivery"
-        private const val KEY_LAST_PROCESSED_NOTIFICATION_ID = "realtime_last_processed_notification_id"
+        private const val KEY_BASELINE_ESTABLISHED = "realtime_baseline_established"
 
         fun startIntent(context: android.content.Context, profileId: Long): Intent =
             Intent(context, EmergencyNotificationService::class.java)
