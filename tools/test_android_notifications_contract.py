@@ -256,7 +256,7 @@ focused_notifications = read("app/src/main/java/com/tacresq/app/ui/notifications
 focused_tests = read("app/src/test/java/com/tacresq/app/ui/notifications/NotificationsViewModelTest.kt")
 for required in (
     "val focusedNotificationId: Long? = null",
-    "fun focusNotification(notificationId: Long)",
+    "fun focusNotification(notificationId: Long, acknowledge: Boolean = false)",
     "refreshNotifications(limit = 50, force = true)",
     "repo.myNotification(notificationId)",
     "val focusedNotification: UserNotification? = null",
@@ -359,7 +359,7 @@ for required in (
     assert required in tap_model, f"Notification tap parser validation missing: {required}"
 for required in (
     "notificationTap = PushNotificationTap.from(intent)",
-    "savedInstanceState?.getString(STATE_NOTIFICATION_ID)",
+    "state.getString(STATE_NOTIFICATION_ID)",
     "onNotificationTapConsumed = { consumeNotificationTap() }",
 ):
     assert required in activity, f"Activity notification lifecycle handoff missing: {required}"
@@ -373,7 +373,7 @@ for required in (
     "LaunchedEffect(notificationTap?.notificationId)",
     "openNotifications()",
     "onNotificationTapConsumed()",
-    "notificationsVm::focusNotification",
+    "notificationsVm.focusNotification(",
     "notificationTap = notificationTap",
 ):
     assert required in root, f"Authenticated notification inbox routing missing: {required}"
