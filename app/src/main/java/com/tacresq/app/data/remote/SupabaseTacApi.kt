@@ -388,6 +388,21 @@ class SupabaseTacApi private constructor(
         return rpc.myNotifications(NotificationsLimitRpc(limit))
     }
 
+    override suspend fun myUnreadNotificationsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification> {
+        require(limit in 1..100) { "Notification page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Notification cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Notification cursor is invalid."
+        }
+        return rpc.myUnreadNotificationsPage(
+            UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)
+        )
+    }
+
     override suspend fun myNotification(notificationId: Long): UserNotification? {
         require(notificationId > 0) { "Notification ID must be positive." }
         return rpc.myNotification(NotificationByIdRpc(notificationId))
@@ -808,6 +823,9 @@ private interface SupabaseRpcWire {
     @POST("rest/v1/rpc/api_my_notifications")
     suspend fun myNotifications(@Body body: NotificationsLimitRpc): List<UserNotification>
 
+    @POST("rest/v1/rpc/api_my_unread_notifications_page")
+    suspend fun myUnreadNotificationsPage(@Body body: UnreadNotificationsPageRpc): List<UserNotification>
+
     @POST("rest/v1/rpc/api_my_notification")
     suspend fun myNotification(@Body body: NotificationByIdRpc): UserNotification?
 
@@ -948,6 +966,11 @@ private data class RevokeDeviceRpc(
 )
 private data class RecoverDevicesRpc(@SerializedName("p_reason") val reason: String)
 private data class NotificationsLimitRpc(@SerializedName("p_limit") val limit: Int)
+private data class UnreadNotificationsPageRpc(
+    @SerializedName("p_limit") val limit: Int,
+    @SerializedName("p_before_created_at") val beforeCreatedAt: String?,
+    @SerializedName("p_before_id") val beforeId: Long?,
+)
 private data class NotificationByIdRpc(@SerializedName("p_notification_id") val notificationId: Long)
 private data class MarkNotificationReadRpc(@SerializedName("p_notification_id") val notificationId: Long)
 private data class RealtimeNotificationAckRpc(
