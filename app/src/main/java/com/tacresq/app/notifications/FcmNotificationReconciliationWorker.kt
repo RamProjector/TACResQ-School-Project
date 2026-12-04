@@ -34,8 +34,9 @@ class FcmNotificationReconciliationWorker(
             is SessionState.LoggedIn -> Unit
         }
         if (!PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)) {
-            // A different account is signed in. Never defer this push for another account.
-            return Result.success()
+            // A different account is signed in. Keep only the minimal routing hint
+            // until the intended account returns or the six-hour expiry is reached.
+            return Result.retry()
         }
 
         return try {
@@ -47,7 +48,17 @@ class FcmNotificationReconciliationWorker(
             if (notification.id != notificationId || notification.readAt != null) {
                 return Result.success()
             }
-            val role = (sessionState as? SessionState.LoggedIn)?.session?.user?.role
+            // Re-check identity after the network request: the account can change while
+            // the RPC is in flight, and the response must never cross that boundary.
+            val verifiedSessionState = app.container.repository.sessionState.value
+            if (!PushNotificationRecipientPolicy.shouldDisplay(
+                    recipientProfileId.toString(),
+                    verifiedSessionState,
+                )
+            ) {
+                return Result.retry()
+            }
+            val role = (verifiedSessionState as? SessionState.LoggedIn)?.session?.user?.role
                 ?: return Result.retry()
             if (NotificationAlertPublisher.publish(applicationContext, notification, role)) {
                 Result.success()
