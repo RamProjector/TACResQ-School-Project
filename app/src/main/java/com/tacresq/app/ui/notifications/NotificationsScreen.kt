@@ -48,6 +48,7 @@ import com.tacresq.app.data.model.UserNotification
 import com.tacresq.app.data.repo.NotificationRepository
 import com.tacresq.app.notifications.EmergencyNotificationService
 import com.tacresq.app.notifications.NotificationAlertPublisher
+import com.tacresq.app.notifications.PushNotificationChannels
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.ScreenHeader
 import kotlinx.coroutines.delay
@@ -301,7 +302,6 @@ class NotificationsViewModel(
                                     lastAcknowledgedNotificationId = notification.id,
                                 )
                             }
-                            refresh()
                         } else {
                             _state.update {
                                 it.copy(
@@ -603,11 +603,7 @@ fun NotificationsAndSafetyScreen(
 }
 
 private fun isEmergencyAlertForRole(notification: UserNotification, role: Role): Boolean =
-    when (role) {
-        Role.DISPATCHER -> notification.eventType == "incident_request_created"
-        Role.RESPONDER, Role.DRIVER -> notification.eventType == "incident_assigned"
-        else -> false
-    }
+    PushNotificationChannels.isEmergencyEvent(notification.eventType, role)
 
 @Composable
 private fun NotificationCard(
