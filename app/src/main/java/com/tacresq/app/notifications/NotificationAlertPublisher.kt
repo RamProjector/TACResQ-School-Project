@@ -22,6 +22,14 @@ object NotificationAlertPublisher {
     private const val KEY_DISPLAYED_IDS = "displayed_notification_ids"
     private const val MAX_REMEMBERED_IDS = 200
 
+    fun wasDisplayed(context: Context, notificationId: String): Boolean {
+        if (notificationId.isBlank()) return false
+        val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        synchronized(this) {
+            return notificationId in preferences.getStringSet(KEY_DISPLAYED_IDS, emptySet()).orEmpty()
+        }
+    }
+
     fun rememberAsExisting(context: Context, notificationId: String) {
         if (notificationId.isBlank()) return
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
