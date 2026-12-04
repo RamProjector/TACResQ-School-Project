@@ -86,7 +86,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 Text("Authenticator status unavailable", color = MaterialTheme.colorScheme.error)
                 Text("The app could not confirm whether two-step verification is enabled. Retry before changing this setting.")
                 TextButton(onClick = { refreshFactors() }, enabled = !busy) { Text("Retry") }
-            } else if (verified != null) {
+            } else if (verified != null && enrollment == null) {
                 Text("Enabled", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Text("A verified authenticator app is linked to this account.")
                 if (verifiedFactors.size > 1) {
