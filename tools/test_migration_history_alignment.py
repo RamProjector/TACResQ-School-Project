@@ -114,6 +114,7 @@ EXPECTED = {
     "20261202200246_revoke_client_execute_on_internal_team_assignment.sql",
     "20261202200630_align_claimable_presence_lifecycle_contract_format.sql",
     "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql",
+    "20261204054848_notify_dispatchers_of_new_requests.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -179,8 +180,6 @@ PENDING = {
     "20261201090000_restrict_public_client_sequence_privileges.sql",
     # PR #387: Realtime-first per-device FCM fallback gate; repository-only until deployment approval.
     "20261204110000_realtime_notification_delivery_ack.sql",
-    # PR #387: dispatcher new-request alarm event; repository-only until deployment approval.
-    "20261204130000_notify_dispatchers_of_new_requests.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -252,7 +251,6 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # PR #387: Realtime-first per-device FCM fallback gate; not deployed to hosted Supabase.
     "20261204110000_realtime_notification_delivery_ack.sql",
     # PR #387: dispatcher request-arrival alarm; not deployed to hosted Supabase.
-    "20261204130000_notify_dispatchers_of_new_requests.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
