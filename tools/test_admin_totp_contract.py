@@ -67,6 +67,14 @@ assert "The authenticator was verified, but the elevated session could not be co
 # but it must never update the unmounted Settings component.
 disable_body = totp_settings.split("async function disableTotp", 1)[1].split("\n  return (", 1)[0]
 assert "if (mountedRef.current) {" in disable_body, "TOTP disable success feedback must be guarded after asynchronous provider calls."
+assert re.search(
+    r'if \(mountedRef[.]current\) \{\s*'
+    r'setCode\("\");\s*'
+    r'setDisableRequested\(false\);\s*'
+    r'setFactors\(\[\]\);\s*'
+    r'setNotice\("TOTP is off[.] Active refresh sessions were revoked\."\);\s*\}',
+    disable_body,
+), "All TOTP disable success-state updates must remain inside the mounted guard."
 for state_update in (
     'setCode("");',
     "setDisableRequested(false);",
