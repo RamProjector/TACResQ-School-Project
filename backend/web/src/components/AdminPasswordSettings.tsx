@@ -20,7 +20,7 @@ function passwordErrorMessage(code: string | undefined) {
 }
 
 export default function AdminPasswordSettings() {
-  const [current_password: currentPassword, setCurrentPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export default function AdminPasswordSettings() {
     try {
       const { error: updateError } = await getSupabase().auth.updateUser({
         password: newPassword,
-        currentPassword,
+        current_password: currentPassword,
       });
       if (updateError) {
         setError(passwordErrorMessage(updateError.code));
