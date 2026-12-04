@@ -734,6 +734,8 @@ jobs:
 
       - name: Check demo and Supabase build-mode separation
         run: python3 tools/test_android_build_modes.py
+      - name: Check Android Firebase release configuration contract
+        run: python3 tools/test_android_firebase_config_contract.py
 
       - name: Check Admin role isolation in Android navigation
         run: python3 tools/test_android_admin_role_safety.py
@@ -826,6 +828,43 @@ jobs:
           ./gradlew --no-daemon assembleDebug -PuseSupabase=true
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/android/tacresq-supabase-debug.apk
 
+      - name: Materialize protected Firebase Android release config
+        if: hashFiles('gradlew') != ''
+        env:
+          FIREBASE_ANDROID_RELEASE_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_ANDROID_RELEASE_CONFIG_BASE64:-}" ]; then
+            echo "::error::Set FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 to the Base64-encoded production google-services.json."
+            exit 1
+          fi
+          mkdir -p app/src/release
+          printf '%s' "$FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" | base64 --decode > app/src/release/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("app/src/release/google-services.json").read_text())
+          assert config.get("project_info", {}).get("project_id"), "Firebase project_id is missing"
+          clients = config.get("client", [])
+          production_client = next(
+              (
+                  client for client in clients
+                  if client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+                  == "com.tacresq.app"
+              ),
+              None,
+          )
+          assert production_client, "Firebase config has no Android client for com.tacresq.app"
+          assert production_client.get("client_info", {}).get("mobilesdk_app_id"), "Firebase app ID is missing"
+          assert production_client.get("api_key", [{}])[0].get("current_key"), "Firebase API key is missing"
+          print("Validated protected Firebase config for the TACResQ production application ID.")
+          PY
+
+      - name: Verify generated production Firebase resources
+        if: hashFiles('gradlew') != ''
+        run: ./gradlew --no-daemon verifyReleaseFirebaseConfiguration
+
       - name: Build release APK
         if: hashFiles('gradlew') != ''
         run: ./gradlew --no-daemon assembleRelease
@@ -855,6 +894,10 @@ jobs:
           path: artifacts/android/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Remove Firebase Android release config
+        if: always()
+        run: rm -f app/src/release/google-services.json
 
       - name: Explain missing Gradle build
         if: hashFiles('gradlew') == ''
