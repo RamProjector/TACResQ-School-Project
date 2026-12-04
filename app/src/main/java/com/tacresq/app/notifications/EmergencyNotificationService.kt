@@ -109,8 +109,9 @@ class EmergencyNotificationService : Service() {
                         val stillEligible = currentUser != null &&
                             currentUser.id == user.id &&
                             currentUser.role == user.role &&
-                            currentUser.dutyStatus != null &&
-                            currentUser.dutyStatus != DutyStatus.OFF_DUTY
+                            (currentUser.role == Role.DISPATCHER ||
+                                (currentUser.dutyStatus != null &&
+                                    currentUser.dutyStatus != DutyStatus.OFF_DUTY))
                         if (!stillEligible) {
                             // Do not keep a private listener alive after sign-out,
                             // account switching, role changes, or going off duty.
