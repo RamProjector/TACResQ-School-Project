@@ -708,7 +708,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
     expect(page.get_by_role("heading", name="Change password")).to_be_visible()
     expect(page.get_by_label("Current password")).to_be_visible()
-    expect(page.get_by_label("New password")).to_be_visible()
+    expect(page.get_by_label("New password", exact=True)).to_be_visible()
     expect(page.get_by_label("Confirm new password")).to_be_visible()
     expect(page.get_by_role("heading", name="WebAuthn passkeys")).to_be_visible()
     page.get_by_role("switch", name="Disable administrator TOTP").click()
