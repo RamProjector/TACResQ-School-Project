@@ -216,7 +216,7 @@ assert "test_non_array_claim_row_is_counted_as_skipped_without_blocking_valid_ro
 assert "test_invalid_explicit_limit_is_rejected_before_queue_claim" in dispatcher_tests
 assert "test_successful_send_is_written_to_delivery_ledger" in dispatcher_tests
 assert "test_assignment_send_includes_only_the_trusted_field_unit_role" in dispatcher_tests
-new_request_migration = read("supabase/migrations/20261204130000_notify_dispatchers_of_new_requests.sql")
+new_request_migration = read("supabase/migrations/20261204054848_notify_dispatchers_of_new_requests.sql")
 for required in (
     "incident_request_created",
     "CREATE OR REPLACE FUNCTION private.tacresq_notify_dispatcher_of_new_request()",
