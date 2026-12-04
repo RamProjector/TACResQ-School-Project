@@ -1,0 +1,31 @@
+package com.tacresq.app.ui.profile
+
+import com.tacresq.app.data.remote.TotpFactor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TotpSettingsSectionTest {
+    private val primary = TotpFactor("factor-primary1", "verified", "totp", "Primary")
+    private val backup = TotpFactor("factor-backup1", "verified", "totp", "Backup")
+    private val pending = TotpFactor("factor-pending1", "unverified", "totp", "Pending")
+
+    @Test
+    fun selectedBackupFactorIsReturnedWithoutChangingPrimaryFactor() {
+        val selected = selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)
+
+        assertEquals(backup, selected)
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, backup), primary.id))
+    }
+
+    @Test
+    fun pendingOrUnknownSelectionFallsBackOnlyToVerifiedFactor() {
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, pending), pending.id))
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, backup), "missing-factor"))
+    }
+
+    @Test
+    fun noVerifiedFactorReturnsNullEvenWhenPendingFactorExists() {
+        assertNull(selectedVerifiedTotpFactor(listOf(pending), pending.id))
+    }
+}
