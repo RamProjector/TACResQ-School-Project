@@ -76,3 +76,5 @@
 .admin-device-security__history-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .admin-device-security__history-actions button{display:inline-flex;align-items:center;gap:6px}
 .admin-device-security__events-export-note{margin:0;color:var(--admin-muted,#667085);font-size:.72rem;line-height:1.45}
+
+.admin-device-security__scope-note{margin:10px 0 14px;padding:10px 12px;border-left:3px solid #b7791f;background:#fff8e8;color:var(--admin-muted,#667085);font-size:.78rem;line-height:1.55}
