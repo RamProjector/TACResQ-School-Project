@@ -190,9 +190,11 @@ for required in (
     "KEY_BASELINE_ESTABLISHED",
     "NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())",
     "notifications.filter { notification ->",
-    "val isPendingAssignment =",
-    'notification.eventType == "incident_assigned" && notification.readAt == null',
-    "if (isPendingAssignment)",
+    "val isImmediateEmergencyAlert =",
+    'role == Role.DISPATCHER && notification.eventType == "incident_request_created"',
+    'notification.eventType == "incident_assigned"',
+    "if (isImmediateEmergencyAlert)",
+    "currentUser.role == Role.DISPATCHER",
     "registeredTokensForRealtimeAck()",
 ):
     assert required in monitor, f"App-wide Realtime service contract missing: {required}"
@@ -207,6 +209,7 @@ assert 'android:foregroundServiceType="specialUse"' in manifest
 assert "FOREGROUND_SERVICE_SPECIAL_USE" in manifest
 assert "PROPERTY_SPECIAL_USE_FGS_SUBTYPE" in manifest
 assert "ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))" in root
+assert "user.role == Role.DISPATCHER" in root, "Dispatchers need app-wide request-arrival monitoring."
 assert "AppConfig.USE_SUPABASE_API" in root
 assert "screenOwnsRealtime" in screen and "vm.startRealtime()" in screen and "vm.stopRealtime()" in screen
 
