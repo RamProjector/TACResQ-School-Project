@@ -28,6 +28,42 @@ ALTER TABLE public.notification_realtime_acknowledgements ENABLE ROW LEVEL SECUR
 REVOKE ALL ON TABLE public.notification_realtime_acknowledgements
   FROM PUBLIC, anon, authenticated;
 
+-- Keep pgcrypto schema placement portable without adding public/extensions to
+-- a SECURITY DEFINER search_path. The helper is private and invoker-only;
+-- callers below execute it under their own SECURITY DEFINER owner.
+CREATE OR REPLACE FUNCTION private.tacresq_fcm_token_sha256(p_token text)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_digest bytea;
+BEGIN
+  IF p_token IS NULL OR length(p_token) < 20 OR length(p_token) > 4096 THEN
+    RETURN NULL;
+  END IF;
+
+  IF pg_catalog.to_regprocedure('extensions.digest(bytea,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT extensions.digest($1, $2)'
+      INTO v_digest
+      USING pg_catalog.convert_to(p_token, 'UTF8'), 'sha256';
+  ELSIF pg_catalog.to_regprocedure('public.digest(bytea,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.digest($1, $2)'
+      INTO v_digest
+      USING pg_catalog.convert_to(p_token, 'UTF8'), 'sha256';
+  ELSE
+    RETURN NULL;
+  END IF;
+
+  RETURN pg_catalog.encode(v_digest, 'hex');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.tacresq_fcm_token_sha256(text)
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- The authenticated client may acknowledge only its own durable notification
 -- and only for an FCM token already registered to that same profile.
 CREATE OR REPLACE FUNCTION public.api_ack_notification_realtime(
@@ -85,22 +121,10 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- Supabase commonly installs pgcrypto in extensions, while a plain
-  -- PostgreSQL replay may install it in public. Resolve only these known
-  -- extension locations; do not put either schema on the function search_path.
-  IF pg_catalog.to_regprocedure('extensions.digest(bytea,text)') IS NOT NULL THEN
-    EXECUTE 'SELECT extensions.digest($1, $2)'
-      INTO v_token_digest
-      USING pg_catalog.convert_to(p_token, 'UTF8'), 'sha256';
-  ELSIF pg_catalog.to_regprocedure('public.digest(bytea,text)') IS NOT NULL THEN
-    EXECUTE 'SELECT public.digest($1, $2)'
-      INTO v_token_digest
-      USING pg_catalog.convert_to(p_token, 'UTF8'), 'sha256';
-  ELSE
+  v_token_hash := private.tacresq_fcm_token_sha256(p_token);
+  IF v_token_hash IS NULL THEN
     RETURN false;
   END IF;
-
-  v_token_hash := pg_catalog.encode(v_token_digest, 'hex');
 
   INSERT INTO public.notification_realtime_acknowledgements (
     notification_id, profile_id, token_hash, acknowledged_at
@@ -169,10 +193,7 @@ BEGIN
         SELECT 1
           FROM public.notification_realtime_acknowledgements AS realtime_ack
          WHERE realtime_ack.notification_id = n.id
-           AND realtime_ack.token_hash = pg_catalog.encode(
-             extensions.digest(convert_to(t.token, 'UTF8'), 'sha256'),
-             'hex'
-           )
+           AND realtime_ack.token_hash = private.tacresq_fcm_token_sha256(t.token)
       )
       AND NOT EXISTS (
         SELECT 1 FROM public.fcm_delivery_attempts AS existing
