@@ -39,7 +39,7 @@ class FakeTacApiNotificationTest {
             ),
         )
         currentToken = secondRequesterSession.token
-        api.createIncident(
+        val secondIncident = api.createIncident(
             CreateIncidentRequest(
                 type = IncidentType.FIRE,
                 description = "Second synthetic notification test",
@@ -54,10 +54,11 @@ class FakeTacApiNotificationTest {
         currentToken = dispatcherSession.token
         val dispatcherAlerts = api.myUnacknowledgedEmergencyAlertsPage(100, null, null)
         assertEquals(2, dispatcherAlerts.size)
-        val acknowledgedRequestId = dispatcherAlerts.first().id
+        val acknowledgedRequestId = dispatcherAlerts.single { it.incidentId == secondIncident.id }.id
         assertTrue(api.acknowledgeEmergencyNotification(acknowledgedRequestId))
         val remainingDispatcherAlerts = api.myUnacknowledgedEmergencyAlertsPage(100, null, null)
         assertEquals(1, remainingDispatcherAlerts.size)
+        assertEquals(incident.id, remainingDispatcherAlerts.single().incidentId)
         assertFalse(remainingDispatcherAlerts.any { it.id == acknowledgedRequestId })
         val acknowledgedRequest = api.myNotification(acknowledgedRequestId)
         assertNotNull(acknowledgedRequest?.acknowledgedAt)
