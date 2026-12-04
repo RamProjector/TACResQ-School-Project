@@ -67,7 +67,13 @@ class EmergencyNotificationService : Service() {
                     val container = (application as? TacResqApp)?.container ?: return@launch
                     val sessionState = container.repository.sessionState.first { it !is SessionState.Loading }
                     val user = (sessionState as? SessionState.LoggedIn)?.session?.user
-                    if (user != null && user.id == profileId && user.role in setOf(Role.DISPATCHER, Role.RESPONDER, Role.DRIVER)) {
+                    if (
+                        user != null &&
+                        user.id == profileId &&
+                        (user.role == Role.DISPATCHER ||
+                            (user.role in setOf(Role.RESPONDER, Role.DRIVER) &&
+                                user.dutyStatus != null && user.dutyStatus != DutyStatus.OFF_DUTY))
+                    ) {
                         refreshAndPublish(container, user.id, user.role)
                     }
                 }
@@ -249,7 +255,7 @@ class EmergencyNotificationService : Service() {
             emergencyAlarmPlayer = null
             return
         }
-        if (emergencyAlarmPlayer?.isPlaying == true) return
+        if (emergencyAlarmPlayer != null) return
         runCatching {
             val player = MediaPlayer()
             player.setAudioAttributes(
@@ -264,7 +270,12 @@ class EmergencyNotificationService : Service() {
             }
             player.isLooping = true
             player.setOnPreparedListener { prepared ->
-                if (emergencyAlarmShouldPlay) prepared.start() else prepared.release()
+                if (emergencyAlarmShouldPlay) {
+                    prepared.start()
+                } else {
+                    prepared.release()
+                    if (emergencyAlarmPlayer === prepared) emergencyAlarmPlayer = null
+                }
             }
             player.setOnErrorListener { failed, _, _ ->
                 runCatching { failed.release() }
