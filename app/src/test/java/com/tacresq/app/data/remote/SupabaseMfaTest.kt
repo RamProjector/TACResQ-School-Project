@@ -17,7 +17,7 @@ class SupabaseMfaTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"all":[],"totp":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}]}"""
+                """{"factors":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}]}"""
             ))
             val token = jwtWithAal("aal1")
             val api = SupabaseTacApi.createForTesting(
@@ -28,7 +28,7 @@ class SupabaseMfaTest {
             assertTrue(api.requiresMfaForSession(token))
             val request = server.takeRequest()
             assertEquals("GET", request.method)
-            assertEquals("/auth/v1/factors", request.path)
+            assertEquals("/auth/v1/user", request.path)
             assertEquals("Bearer $token", request.getHeader("Authorization"))
         } finally {
             server.shutdown()
@@ -42,7 +42,7 @@ class SupabaseMfaTest {
         val server = MockWebServer()
         server.start()
         try {
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"all":[],"totp":[],"phone":[]}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"factors":[]}"""))
             val token = jwtWithAal("aal1")
             val api = SupabaseTacApi.createForTesting(
                 tokenProvider = { null },
@@ -104,7 +104,7 @@ class SupabaseMfaTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"all":[],"totp":[{"id":"factor-12345678","factor_type":"totp","status":"verified","friendly_name":"Phone"}]}"""
+                """{"factors":[{"id":"factor-12345678","factor_type":"totp","status":"verified","friendly_name":"Phone"}]}"""
             ))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
                 """{"id":"factor-12345678","totp":{"secret":"JBSWY3DPEHPK3PXP","uri":"otpauth://totp/TACResQ:user?secret=JBSWY3DPEHPK3PXP","qr_code":"data:image/svg+xml;base64,AA=="}}"""
@@ -124,7 +124,7 @@ class SupabaseMfaTest {
             assertEquals("verified", factors.single().status)
             val listRequest = server.takeRequest()
             assertEquals("GET", listRequest.method)
-            assertEquals("/auth/v1/factors", listRequest.path)
+            assertEquals("/auth/v1/user", listRequest.path)
             assertEquals("Bearer current-session-token", listRequest.getHeader("Authorization"))
 
             val enrollment = api.enrollTotp()
