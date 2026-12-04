@@ -50,7 +50,7 @@ def test_primary_navigation_includes_core_and_settings_workspaces():
         assert f'label: "{label}"' in nav
     for label in ("Analytics & reports", "Data & continuity"):
         assert label not in nav
-    assert 'label: "Security"' in nav
+    assert 'label: "Device security"' in nav
     assert 'label: "Settings"' in nav
     resolver = source.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
     assert '["overview", "users", "audit", "security", "settings"]' in resolver
