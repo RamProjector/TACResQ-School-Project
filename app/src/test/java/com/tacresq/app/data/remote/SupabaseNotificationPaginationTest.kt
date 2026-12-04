@@ -3,7 +3,6 @@ package com.tacresq.app.data.remote
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,10 +39,10 @@ class SupabaseNotificationPaginationTest {
             assertEquals("POST", request.method)
             assertEquals("/rest/v1/rpc/api_my_unread_notifications_page", request.path)
             assertEquals("Bearer current-session-token", request.getHeader("Authorization"))
-            val body = JSONObject(request.body.readUtf8())
-            assertEquals(100, body.getInt("p_limit"))
-            assertEquals("2026-12-05T10:00:00Z", body.getString("p_before_created_at"))
-            assertEquals(10L, body.getLong("p_before_id"))
+            val body = request.body.readUtf8()
+            assertTrue(body.contains("\"p_limit\":100"))
+            assertTrue(body.contains("\"p_before_created_at\":\"2026-12-05T10:00:00Z\""))
+            assertTrue(body.contains("\"p_before_id\":10"))
         } finally {
             server.shutdown()
         }
