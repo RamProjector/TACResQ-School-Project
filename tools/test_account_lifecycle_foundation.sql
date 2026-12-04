@@ -345,6 +345,12 @@ BEGIN
     NULL;
   END;
   BEGIN
+    PERFORM public.api_my_unread_notifications_page(10, NULL, NULL);
+    RAISE EXCEPTION 'Suspended caller unexpectedly read paginated unread notifications';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
     PERFORM public.api_my_notification(1);
     RAISE EXCEPTION 'Suspended caller unexpectedly read a notification detail';
   EXCEPTION WHEN insufficient_privilege THEN
