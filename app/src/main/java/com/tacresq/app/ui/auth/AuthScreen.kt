@@ -476,7 +476,7 @@ class AuthViewModel internal constructor(
                         ?: "Something went wrong. Please try again."
                     else -> null
                 },
-                info = if (emailConfirmationRequired) failure?.message else null,
+                info = if (emailConfirmationRequired) failure.message else null,
                 passwordError = if (failure is CompromisedPasswordException) {
                     "This password appears in known data breaches. Choose a different password."
                 } else null,
