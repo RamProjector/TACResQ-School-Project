@@ -18,7 +18,7 @@ checks = {
         and 'apply(plugin = "com.google.gms.google-services")' in app_gradle,
     "Firebase-free debug variants remain supported":
         'buildConfigField("boolean", "FIREBASE_REQUIRED", "false")' in app_gradle
-        and "PushTokenCoordinator" in setup and "safely becomes a no-op" in setup,
+        and "PushTokenCoordinator" in setup and "Firebase-free demo and Supabase debug builds safely no-op" in setup,
     "Production release requires Firebase config before packaging":
         'it.name == "preReleaseBuild"' in app_gradle
         and "Production release requires app/src/release/google-services.json" in app_gradle
@@ -46,7 +46,7 @@ checks = {
     "Setup docs distinguish Android config from server credentials":
         "FIREBASE_ANDROID_RELEASE_CONFIG_BASE64" in setup
         and "GOOGLE_APPLICATION_CREDENTIALS" in setup
-        and "not the Render service-account credential" in setup,
+        and "not the Firebase service-account JSON used by Render's" in setup,
 }
 
 failed = [name for name, passed in checks.items() if not passed]
