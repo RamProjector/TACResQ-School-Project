@@ -258,6 +258,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261204110000_realtime_notification_delivery_ack.sql",
     # PR #386: unread emergency keyset recovery; not deployed to hosted Supabase.
     "20261205130000_notification_unread_keyset_pagination.sql",
+    # PR #386: human acknowledgement and active emergency alert recovery; not deployed to hosted Supabase.
+    "20261205140000_notification_human_acknowledgement.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
