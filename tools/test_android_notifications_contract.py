@@ -441,6 +441,9 @@ assert "displayed_notification_ids_ordered" in publisher
 assert "org.json.JSONArray(ordered)" in publisher
 assert "trimOldest(displayed)" in publisher
 assert "remove(LEGACY_KEY_DISPLAYED_IDS)" in publisher
+assert "allAlertsPublished && PushNotificationChannels.emergencyAlertsAudible(appContext)" in publisher
+assert "notification.addAction(0, \"Acknowledge\", acknowledgePendingIntent)" in publisher
+assert "PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true" in publisher
 assert "getStringSet(LEGACY_KEY_DISPLAYED_IDS" in publisher, "Legacy deduplication history must migrate without losing existing IDs."
 assert "container.notificationRealtime.start()" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "notificationHints.collect" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
