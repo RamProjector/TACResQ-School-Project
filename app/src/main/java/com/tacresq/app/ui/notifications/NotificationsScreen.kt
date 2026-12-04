@@ -346,11 +346,11 @@ fun NotificationsAndSafetyScreen(
         prioritizeFocusedNotification(state.items, state.focusedNotification)
     }
 
-    // Field users are monitored by the app-level foreground service. Other roles
-    // retain the original screen-scoped Realtime listener while the inbox is visible.
+    // Dispatchers and field units are monitored by the app-level foreground service.
+    // Requesters retain the screen-scoped Realtime listener while the inbox is visible.
     LaunchedEffect(vm, lifecycleOwner, user.role) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER
+            val screenOwnsRealtime = user.role == Role.REQUESTER
             try {
                 if (screenOwnsRealtime) vm.startRealtime()
                 vm.refresh()
