@@ -1,6 +1,5 @@
 package com.tacresq.app.ui.auth
 
-import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.tacresq.app.data.repo.AuthRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
