@@ -31,7 +31,7 @@
 | Claim incident / claimable queue | `api_claim_incident`, `api_claimable_incidents` | Deliberately direct | Claim RPCs and active responder/driver checks |
 | Toggle claimability | `api_set_incident_claimable` | Deliberately direct | Active dispatcher authorization |
 | Record field GPS | `api_record_location_v2` | Bridge route exists | Private location writer and active assigned field-unit check |
-| Notifications list/detail/read | `api_my_notifications`, `api_my_notification`, `api_mark_notification_read` | Deliberately direct | Notification RPCs and recipient account state |
+| Notifications list/detail/read | `api_my_notifications`, `api_my_notification`, `api_mark_notification_read`, `api_my_unread_notifications_page` | Deliberately direct | Notification RPCs and recipient account state |
 | FCM token register/unregister | `api_register_fcm_token`, `api_unregister_fcm_token` | Deliberately direct | Register requires active account; unregister may be a narrow self-cleanup exception |
 | Assignment history | Direct RLS-protected PostgREST table read | Deliberately direct | Table RLS must deny suspended readers |
 | Incident chat history/send | `api_my_incident_messages`, `api_send_incident_message` | Deliberately direct | Chat membership helper must also check active account |
