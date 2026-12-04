@@ -31,7 +31,12 @@ checks = {
     "legacy plaintext session keys are removed on save": 'prefs.remove(stringPreferencesKey("token"))' in store and 'prefs.remove(stringPreferencesKey("user_json"))' in store,
     "legacy plaintext session keys are removed on first session-store read": 'dataStore.edit { current ->' in legacy_cleanup and 'current.remove(stringPreferencesKey("token"))' in legacy_cleanup and 'current.remove(stringPreferencesKey("user_json"))' in legacy_cleanup,
     "decryption failure does not fall back to plaintext": "runCatching { decrypt(encrypted) }.getOrNull()" in store and "prefs[tokenKey]" not in store,
-    "bearer token is not retained before encrypted persistence succeeds": start_session.index("store.save(Session(response.token, response.user))") < start_session.index("tokenHolder.value = response.token"),
+    "new bearer token is published only after the persisted session passes MFA restore": (
+        "store.save(Session(response.token, response.user))" in start_session
+        and "tokenHolder.value = response.token" not in start_session
+        and "tokenHolder.value = loggedIn.session.token" in session_gate
+        and "mutableSessionState.value = state" in session_gate
+    ),
     "elevated MFA token is persisted before replacing the in-memory bearer token": elevated_session.index("store.save(updated)") < elevated_session.index("tokenHolder.value = accessToken"),
     "restored sessions are MFA-checked before app access": "mfaApi.requiresMfaForSession" in session_gate and "store.clear()" in session_gate and "SessionState.RestoreFailed" in session_gate,
     "transient DataStore read failures retry through the explicit policy helper": ".retryWhen { cause, attempt ->" in store and "shouldRetrySessionStoreRead(cause)" in store and "internal fun shouldRetrySessionStoreRead(cause: Throwable)" in store and "emit(emptyPreferences())" not in store,
@@ -43,6 +48,7 @@ checks = {
         and "sessionPublicationGate.transitionIfCurrent(checkedRevision)" in session_gate
         and "sessionPublicationGate.transition {" in start_session
         and "sessionPublicationGate.transition {" in repository.split("private suspend fun endSession()", 1)[1].split("private suspend fun endSessionIfCurrent", 1)[0]
+        and "mutableSessionState.value = SessionState.LoggedOut" in repository.split("private suspend fun endSession()", 1)[1].split("private suspend fun endSessionIfCurrent", 1)[0]
         and "endSessionIfCurrent(checkedRevision, tokenAtStart)" in repository
         and ".onEach { state ->" not in session_gate
     ),
@@ -50,6 +56,11 @@ checks = {
         "store.session.first()" in session_gate
         and "persisted != null" in session_gate
         and "!= loggedIn.session" in session_gate
+    ),
+    "session state and bearer token are committed inside the same gate action": (
+        "mutableSessionState.value = state" in session_gate
+        and "tokenHolder.value = loggedIn.session.token" in session_gate
+        and "mutableSessionState.value = SessionState.LoggedOut" in repository
     ),
     "session gate has deterministic race regression coverage": (
         "signOutWaitsForInFlightPublicationAndClearsAfterward" in read("app/src/test/java/com/tacresq/app/data/repo/SessionPublicationGateTest.kt")
