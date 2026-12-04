@@ -36,7 +36,7 @@ interface TacMfaApi {
     suspend fun totpFactors(): List<TotpFactor>
     suspend fun enrollTotp(): TotpEnrollment
     suspend fun verifyTotpEnrollment(factorId: String, code: String): String
-    suspend fun verifyLoginTotp(accessToken: String, factorId: String, challengeId: String, code: String): AuthResponse
+    suspend fun verifyLoginTotp(accessToken: String, factorId: String, code: String): AuthResponse
     suspend fun disableTotp(factorId: String, code: String): String
     suspend fun cancelPendingTotp(factorId: String)
 }
@@ -260,10 +260,9 @@ data class RegisterRequest(
 data class AuthResponse(
     val token: String,
     val user: User,
-    @SerializedName("mfa_factor_id") val mfaFactorId: String? = null,
-    @SerializedName("mfa_challenge_id") val mfaChallengeId: String? = null,
+    val mfaFactors: List<TotpFactor> = emptyList(),
 ) {
-    val requiresMfa: Boolean get() = !mfaFactorId.isNullOrBlank() && !mfaChallengeId.isNullOrBlank()
+    val requiresMfa: Boolean get() = mfaFactors.isNotEmpty()
 }
 data class PasswordRecoverySession(
     val accessToken: String,
