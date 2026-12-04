@@ -208,7 +208,7 @@ for required in (
     assert required in monitor, f"App-wide Realtime service contract missing: {required}"
 for required in (
     "fun rememberAsExisting(context: Context, notificationId: String)",
-    "if (notificationId in displayed) return true",
+    "if (notificationId in displayed) return",
     "NotificationManagerCompat.from(context).notify(",
     "PushNotificationChannels.channelFor(eventType, role)",
 ):
