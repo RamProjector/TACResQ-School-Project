@@ -8,10 +8,13 @@ plugins {
 // dependencies are used instead of a separately resolved plugin marker classpath.
 apply(plugin = "com.android.application")
 
-// Firebase is release-only: demo and Supabase QA debug variants intentionally remain
-// usable without a Firebase project. The private release config is materialized by CI.
+val useSupabaseInDebug = providers.gradleProperty("useSupabase").orNull == "true"
+val firebaseDebugConfig = file("src/debug/google-services.json")
 val firebaseReleaseConfig = file("src/release/google-services.json")
-if (firebaseReleaseConfig.isFile) {
+
+// Demo debug builds remain Firebase-free. Supabase QA debug and production release
+// use the same private Firebase project, with package-specific clients in each source set.
+if (firebaseDebugConfig.isFile || firebaseReleaseConfig.isFile) {
     apply(plugin = "com.google.gms.google-services")
     extensions.configure<com.google.gms.googleservices.GoogleServicesPlugin.GoogleServicesPluginConfig>(
         "googleServices",
@@ -21,7 +24,22 @@ if (firebaseReleaseConfig.isFile) {
     }
 }
 
-// Production release must never silently ship without generated Firebase resources.
+// Do not process a Firebase client for the demo package; it intentionally has no FCM.
+tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {
+    if (!useSupabaseInDebug) enabled = false
+}
+
+// Supabase QA and production builds must never silently omit Firebase initialization.
+tasks.matching { it.name == "preDebugBuild" }.configureEach {
+    doFirst {
+        if (useSupabaseInDebug) {
+            check(firebaseDebugConfig.isFile) {
+                "Supabase debug requires app/src/debug/google-services.json. " +
+                    "Provide FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 through the protected build environment."
+            }
+        }
+    }
+}
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst {
         check(firebaseReleaseConfig.isFile) {
@@ -76,7 +94,6 @@ extensions.configure<ApplicationExtension>("android") {
         }
     }
 
-    val useSupabaseInDebug = providers.gradleProperty("useSupabase").orNull == "true"
     val useRenderBridgeInDebug = providers.gradleProperty("useRenderBridge").orNull == "true"
     val routePreviewRequested = providers.gradleProperty("tacresqRoutePreviewEnabled").orNull == "true"
     if (useRenderBridgeInDebug && !useSupabaseInDebug) {
@@ -91,7 +108,7 @@ extensions.configure<ApplicationExtension>("android") {
             manifestPlaceholders["authRedirectScheme"] =
                 if (useSupabaseInDebug) "tacresq" else "tacresq-demo"
             buildConfigField("boolean", "USE_FAKE_API", (!useSupabaseInDebug).toString())
-            buildConfigField("boolean", "FIREBASE_REQUIRED", "false")
+            buildConfigField("boolean", "FIREBASE_REQUIRED", useSupabaseInDebug.toString())
             buildConfigField("boolean", "USE_RENDER_BRIDGE", useRenderBridgeInDebug.toString())
             buildConfigField("boolean", "ROUTE_PREVIEW_ENABLED", (routePreviewRequested && useSupabaseInDebug).toString())
         }
