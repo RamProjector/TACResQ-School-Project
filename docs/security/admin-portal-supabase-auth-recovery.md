@@ -4,10 +4,24 @@
 
 - The sign-in form calls Supabase Auth directly with `signInWithPassword`.
 - HTTP 429 / rate-limit responses are rendered as a clear wait-and-retry message. Other credential failures use a generic message rather than echoing Auth internals.
-- The Forgot password form calls `resetPasswordForEmail` and redirects to the portal origin with `?auth=recovery`.
-- The app listens for Supabase's `PASSWORD_RECOVERY` auth event and presents a dedicated password-update form.
+- The Forgot password form calls `resetPasswordForEmail` and redirects to the canonical Admin portal origin: `https://tacresq-school-project.onrender.com/admin/`.
+- The shared TACResQ recovery template passes `type=recovery` and the one-time `token_hash` to the requested redirect URL.
+- The Admin portal validates the callback shape and redeems the proof with `auth.verifyOtp({ token_hash, type: "recovery" })` before presenting the password-update form.
+- The portal clears recovery query parameters and URL fragments from browser history after redemption. Invalid, expired, malformed, and replayed proofs fail closed.
+- The portal retains compatibility with the previous `?auth=recovery` PKCE callback during rollout; newly generated recovery messages use the shared token-hash template.
 - New passwords are checked in the client for 12–72 characters and matching confirmation; Supabase Auth remains authoritative for password policy and update acceptance.
 - The recovery request success message does not reveal whether an account exists.
+
+## Shared Android and Admin recovery contract
+
+The recovery template in `supabase/templates/recovery.html` uses `{{ .RedirectTo }}?type=recovery&amp;token_hash={{ .TokenHash }}`. This is intentional:
+
+- Android requests `tacresq://auth/callback` and accepts only that exact URI with `type=recovery` and one `token_hash`.
+- The Admin portal requests `https://tacresq-school-project.onrender.com/admin/` and redeems the same proof through Supabase Auth JavaScript `verifyOtp`.
+- Neither client treats the token hash as an access token or accepts it for a different Auth purpose.
+- Supabase remains responsible for one-time proof validation, expiry, and session issuance.
+
+Do not deploy the recovery template until the Admin portal token-hash callback is deployed and both redirect URLs are allowlisted. See [the template rollout guide](../../supabase/templates/README.md).
 
 ## Throttling boundary
 
@@ -19,11 +33,13 @@ No project-level Auth configuration was changed by this repository commit. The a
 
 ## Required deployment checks
 
-1. Add the deployed Admin portal origin / recovery URL to Supabase Auth's allowed redirect URLs.
-2. Verify the recovery email template uses the correct confirmation link and that the configured SMTP provider can deliver it.
-3. Request a reset email on a real test account, open the link in a fresh browser session, update the password, and confirm that the new password signs in.
-4. Confirm repeated password sign-in requests eventually return 429 at the configured Auth threshold and that the portal displays the wait message.
-5. Verify expired / reused recovery links fail safely and that no user is told an email was sent when the request was rejected by a rate limit.
+1. Set the Supabase Site URL to `https://tacresq-school-project.onrender.com/admin/` and allowlist that exact Admin route plus `tacresq://auth/callback`; do not use broad wildcards.
+2. Configure a verified production SMTP sender domain, paste the six authentication templates into their matching Supabase Auth slots, and install the seven security notification templates. Enable only notification types approved by the organization.
+3. Deploy the Admin portal token-hash callback before enabling the shared recovery template.
+4. Request a reset email from a real Android test account and a real Admin portal test account. Confirm both links reach their intended client.
+5. Verify valid, expired, reused, malformed, and wrong-purpose recovery proofs. Update the password and confirm normal sign-in with the new password.
+6. Confirm repeated password sign-in requests eventually return 429 at the configured Auth threshold and that the portal displays the wait message.
+7. Test signup confirmation, invitation, magic link, email change, and reauthentication separately. A successful Auth API response is not proof of SMTP delivery.
 
 ## Separation from local Laravel Admin authentication
 

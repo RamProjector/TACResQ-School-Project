@@ -1,6 +1,6 @@
 # TACResQ Supabase Auth Recovery — Research and Implementation Plan
 
-**Status:** Android client implementation and automated source/API tests are in the feature branch. The app-side flow is implemented, but production email delivery and callback acceptance remain unverified because the Supabase Auth email template, redirect allowlist, and SMTP configuration have not been changed.
+**Status:** Android token-hash recovery is implemented and Admin web now redeems the same Supabase token-hash proof. Six branded Auth templates and a deployment guide are committed under `supabase/templates/`. Production email delivery and callback acceptance remain unverified because the live Supabase Auth templates, redirect allowlist, and SMTP configuration have not been changed.
 **Scope:** Android Supabase Auth account recovery. This is separate from Laravel Sanctum password change and token revocation.
 
 ## 1. Current implementation
@@ -30,7 +30,7 @@ The default Supabase email sender is best-effort and rate-limited. An HTTP succe
 
 ## 3. Required Supabase configuration
 
-The Supabase Auth recovery email template must link directly to the one-time token hash and the requested redirect URL. The expected template body is:
+The shared Supabase Auth recovery template at `supabase/templates/recovery.html` links directly to the one-time token hash and requested redirect URL. Its critical link is:
 
 ```html
 <h2>Reset your TACResQ password</h2>
@@ -40,7 +40,7 @@ The Supabase Auth recovery email template must link directly to the one-time tok
 
 The Android request sends `redirect_to=tacresq://auth/callback`. Add that exact URI to the Supabase Auth redirect allowlist. Do not use broad wildcard redirects.
 
-**Configuration status:** The connected Supabase tools available in this workspace do not expose Auth email-template or redirect-allowlist mutation. No Auth settings, email templates, SMTP settings, or production allowlists have been changed. These settings must be verified in the Supabase project before production rollout.
+**Configuration status:** The template files are committed in the repository, but the connected Supabase tools do not expose Auth email-template or redirect-allowlist mutation. No live Auth settings, email templates, SMTP settings, or production allowlists have been changed. Apply the steps in `supabase/templates/README.md` before production rollout.
 
 ## 4. Security and rollout gates
 
