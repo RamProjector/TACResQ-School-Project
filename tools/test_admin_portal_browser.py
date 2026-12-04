@@ -647,7 +647,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, Device security, and Settings")
 
     navigation.get_by_role("button", name="Device security", exact=True).click()
-    expect(page.get_by_role("heading", name="Device security")).to_be_visible()
+    expect(page.get_by_role("heading", name="Device security", level=1)).to_be_visible()
     expect(page.locator(".admin-device-security")).to_be_visible()
     completed.append("Device security exposes the global device-registry investigation workspace")
 
