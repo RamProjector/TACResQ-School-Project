@@ -4,11 +4,12 @@
 
 - **Overview** remains the operational entry point for account summaries and on-demand dependency reachability.
 - **User management** remains separate because role and account-lifecycle changes are privileged, reasoned actions.
-- **Security** is the only home for authenticator enrollment, AAL2/session assurance, and security review. Remove the duplicate, informational Security & sessions entry from Settings.
+- **Settings → Sign-in & security** is the home for personal account security: password changes, primary TOTP enable/disable, backup authenticators, WebAuthn factors, and current-account session revocation.
+- **Device security** remains a separate top-level operational view for global device-registry investigation; it must not duplicate personal account controls.
 - **Reports** remains aggregate, date-bounded incident metrics and CSV export.
 - **Activity log** remains the searchable, source-bounded event investigation feed. Do not merge it into Reports: aggregate reporting and event-level investigation answer different questions and have different data boundaries.
 - **Data & continuity** combines Backup & recovery and Attachment safeguards as two internal views. Both are evidence/readiness workspaces; neither is a live backup controller or media browser.
-- **Settings** remains browser-local display/accessibility preferences plus informational notification and privacy guidance.
+- **Settings** contains browser-local display/accessibility preferences and functional personal account-security controls. Do not present notification or privacy settings as configurable until controlled workflows exist.
 - **Help & about** remains searchable operator guidance.
 
 ## Consolidation rules
