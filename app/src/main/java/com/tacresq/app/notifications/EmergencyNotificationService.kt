@@ -266,7 +266,7 @@ class EmergencyNotificationService : Service() {
             val player = MediaPlayer()
             player.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build(),
             )
@@ -279,7 +279,7 @@ class EmergencyNotificationService : Service() {
                 if (emergencyAlarmShouldPlay) {
                     prepared.start()
                 } else {
-                    prepared.release()
+                    runCatching { prepared.release() }
                     if (emergencyAlarmPlayer === prepared) emergencyAlarmPlayer = null
                 }
             }
