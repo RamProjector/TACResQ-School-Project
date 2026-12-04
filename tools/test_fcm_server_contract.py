@@ -157,6 +157,8 @@ for required in (
     "pg_catalog.encode(v_digest, 'hex')",
     "GRANT EXECUTE ON FUNCTION public.api_ack_notification_realtime(bigint, text)",
     "TO authenticated",
+    "n.event_type IS DISTINCT FROM 'incident_assigned'",
+    "recipient_profile.role NOT IN ('responder', 'driver')",
     "n.created_at <= statement_timestamp() - interval '20 seconds'",
     "FROM public.notification_realtime_acknowledgements AS realtime_ack",
     "realtime_ack.token_hash",
@@ -183,6 +185,8 @@ assert "Attempts at the retry ceiling must not be claimed again" in queue_test
 assert "Only an expired lease below the retry ceiling must be reclaimed" in queue_test
 assert "A reclaimed lease must be fresh and the exhausted lease must stay excluded" in queue_test
 assert "read_at" in queue_test and "Already read notification" in queue_test
+assert "Recent routine notification" in queue_test
+assert "routine_notification_claims <> 2" in queue_test
 assert "typed `google.firebase.fcm.v1.FcmError` detail" in docs
 assert "typed `google.rpc.BadRequest` field-violation detail" in docs
 assert "SUPABASE_SECRET_KEY" in docs
