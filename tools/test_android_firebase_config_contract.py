@@ -13,6 +13,8 @@ setup = (ROOT / "docs/FCM_SETUP.md").read_text(encoding="utf-8")
 checks = {
     "Google Services plugin is pinned in the root build classpath":
         'classpath("com.google.gms:google-services:4.6.0")' in root_gradle,
+    "Firebase JSON config cannot be committed accidentally":
+        "**/google-services.json" in (ROOT / ".gitignore").read_text(encoding="utf-8"),
     "Google Services plugin is applied when the release-only config exists":
         'file("src/release/google-services.json")' in app_gradle
         and 'apply(plugin = "com.google.gms.google-services")' in app_gradle,
