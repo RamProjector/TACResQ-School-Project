@@ -137,6 +137,8 @@ for required in (
     "REFERENCES public.user_notifications(id) ON DELETE CASCADE",
     "token_hash text NOT NULL",
     "ALTER TABLE public.notification_realtime_acknowledgements ENABLE ROW LEVEL SECURITY",
+    "CREATE TRIGGER tacresq_active_account_write_guard",
+    "EXECUTE FUNCTION private.tacresq_reject_suspended_account_write()",
     "REVOKE ALL ON TABLE public.notification_realtime_acknowledgements",
     "CREATE OR REPLACE FUNCTION public.api_ack_notification_realtime",
     "auth.uid()",
