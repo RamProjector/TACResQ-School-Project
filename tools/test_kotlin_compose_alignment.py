@@ -5,11 +5,11 @@ root = Path(__file__).resolve().parents[1]
 build = (root / "build.gradle.kts").read_text()
 
 kgp = re.search(
-    r'classpath\\("org\\.jetbrains\\.kotlin:kotlin-gradle-plugin:([^"]+)"\\)',
+    r'classpath\("org\.jetbrains\.kotlin:kotlin-gradle-plugin:([^"]+)"\)',
     build,
 )
 compose = re.search(
-    r'classpath\\("org\\.jetbrains\\.kotlin:compose-compiler-gradle-plugin:([^"]+)"\\)',
+    r'classpath\("org\.jetbrains\.kotlin:compose-compiler-gradle-plugin:([^"]+)"\)',
     build,
 )
 
