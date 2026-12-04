@@ -108,11 +108,18 @@ class SupabaseTacApi private constructor(
     override suspend fun requiresMfaForSession(accessToken: String): Boolean {
         require(accessToken.isNotBlank())
         val assuranceLevel = jwtAssuranceLevel(accessToken) ?: return true
-        if (assuranceLevel == "aal2") return false
         val response = auth.factors("Bearer $accessToken")
-        return (response.totp.orEmpty() + response.phone.orEmpty() + response.all.orEmpty())
+        val hasVerifiedFactor = (response.totp.orEmpty() + response.phone.orEmpty() + response.all.orEmpty())
             .distinctBy { it.id }
             .any { it.status.equals("verified", ignoreCase = true) }
+        // Supabase documents aal2 -> aal1 as a stale JWT after MFA is disabled.
+        // Without a refresh token in this app's persisted session, fail closed and
+        // require a fresh sign-in when the last verified factor has disappeared.
+        return when (assuranceLevel) {
+            "aal1" -> hasVerifiedFactor
+            "aal2" -> !hasVerifiedFactor
+            else -> true
+        }
     }
 
     private fun jwtAssuranceLevel(accessToken: String): String? {
