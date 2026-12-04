@@ -61,9 +61,9 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
 
     LaunchedEffect(repository, accountId) { refreshFactors() }
 
-    val verifiedFactors = factors.filter { it.status.equals("verified", ignoreCase = true) }
+    val verifiedFactors = factors.filter { it.type.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true) }
     val verified = selectedVerifiedTotpFactor(factors, selectedVerifiedFactorId)
-    val pending = factors.firstOrNull { !it.status.equals("verified", ignoreCase = true) }
+    val pending = factors.firstOrNull { it.type.equals("totp", ignoreCase = true) && it.status.equals("unverified", ignoreCase = true) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -201,13 +201,18 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 Text("A previous setup was not verified. Cancel it before starting again.")
                 TextButton(
                     onClick = {
-                        busy = true
-                        scope.launch {
-                            repository.cancelPendingTotp(pending.id).fold(
-                                onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
-                                onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
-                            )
-                            busy = false
+                        val factorToCancel = pendingTotpFactorToCancel(factors, pending.id)
+                        if (factorToCancel == null) {
+                            error = "This setup is no longer pending. Refresh authenticator status before retrying."
+                        } else {
+                            busy = true
+                            scope.launch {
+                                repository.cancelPendingTotp(factorToCancel.id).fold(
+                                    onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
+                                    onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
+                                )
+                                busy = false
+                            }
                         }
                     },
                     enabled = !busy,
@@ -235,13 +240,18 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 Text("An incomplete authenticator setup is also present.")
                 TextButton(
                     onClick = {
-                        busy = true
-                        scope.launch {
-                            repository.cancelPendingTotp(pending.id).fold(
-                                onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
-                                onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
-                            )
-                            busy = false
+                        val factorToCancel = pendingTotpFactorToCancel(factors, pending.id)
+                        if (factorToCancel == null) {
+                            error = "This setup is no longer pending. Refresh authenticator status before retrying."
+                        } else {
+                            busy = true
+                            scope.launch {
+                                repository.cancelPendingTotp(factorToCancel.id).fold(
+                                    onSuccess = { info = "Incomplete setup cancelled."; refreshFactors() },
+                                    onFailure = { error = it.message ?: "The pending setup could not be cancelled." },
+                                )
+                                busy = false
+                            }
                         }
                     },
                     enabled = !busy,
@@ -254,6 +264,16 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     }
 }
 
+
+/** Returns only the exact unverified TOTP factor eligible for explicit cancellation. */
+internal fun pendingTotpFactorToCancel(
+    factors: List<TotpFactor>,
+    pendingFactorId: String,
+): TotpFactor? = factors.firstOrNull {
+    it.id == pendingFactorId &&
+        it.type.equals("totp", ignoreCase = true) &&
+        it.status.equals("unverified", ignoreCase = true)
+}
 
 /** Selects only the requested verified factor; pending factors are never removable through this path. */
 internal fun selectedVerifiedTotpFactor(
