@@ -157,7 +157,7 @@ app_root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 assert 'Text("Sign out")' in app_root and 'Text("Cancel")' in app_root
 assert 'Text("Your emergency requests will remain active.' in app_root, "logout confirmation must explain active-request behavior"
 logout_start = app_root.index("val logout: () -> Unit = {")
-logout_end = app_root.index("\\n    // Reconcile notification permission", logout_start)
+logout_end = app_root.index("\n    // Reconcile notification permission", logout_start)
 logout_block = app_root[logout_start:logout_end]
 assert "context.stopService(EmergencyNotificationService.stopIntent(context))" in logout_block
 assert logout_block.index("stopService") < logout_block.index("scope.launch"), "Emergency monitoring must stop before network-dependent token cleanup"
