@@ -92,7 +92,7 @@ data class AuthUiState(
 
 class AuthViewModel(
     private val repo: AuthRepository,
-    private val elapsedRealtime: () -> Long = { elapsedRealtime() },
+    private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
 ) : ViewModel() {
     private val loginCooldown = LoginRetryCooldown()
     private var loginCooldownJob: Job? = null
