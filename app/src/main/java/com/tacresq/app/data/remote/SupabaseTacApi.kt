@@ -403,6 +403,26 @@ class SupabaseTacApi private constructor(
         )
     }
 
+    override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Boolean {
+        require(notificationId > 0) { "Notification ID must be positive." }
+        return rpc.acknowledgeEmergencyNotification(NotificationByIdRpc(notificationId))
+    }
+
+    override suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification> {
+        require(limit in 1..100) { "Emergency alert page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Emergency alert cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Emergency alert cursor is invalid."
+        }
+        return rpc.myUnacknowledgedEmergencyAlertsPage(
+            UnreadNotificationsPageRpc(limit, beforeCreatedAt, beforeId)
+        )
+    }
+
     override suspend fun myNotification(notificationId: Long): UserNotification? {
         require(notificationId > 0) { "Notification ID must be positive." }
         return rpc.myNotification(NotificationByIdRpc(notificationId))
@@ -825,6 +845,12 @@ private interface SupabaseRpcWire {
 
     @POST("rest/v1/rpc/api_my_unread_notifications_page")
     suspend fun myUnreadNotificationsPage(@Body body: UnreadNotificationsPageRpc): List<UserNotification>
+
+    @POST("rest/v1/rpc/api_ack_emergency_notification")
+    suspend fun acknowledgeEmergencyNotification(@Body body: NotificationByIdRpc): Boolean
+
+    @POST("rest/v1/rpc/api_my_unacknowledged_emergency_alerts_page")
+    suspend fun myUnacknowledgedEmergencyAlertsPage(@Body body: UnreadNotificationsPageRpc): List<UserNotification>
 
     @POST("rest/v1/rpc/api_my_notification")
     suspend fun myNotification(@Body body: NotificationByIdRpc): UserNotification?
