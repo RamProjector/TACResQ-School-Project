@@ -193,16 +193,49 @@ class SupabaseMfaTest {
                 baseUrl = server.url("/").toString(),
             ) as TacMfaApi
 
-            val token = api.disableTotp("factor-12345678", "654321")
+            val token = api.disableTotp("factor-22222222", "654321")
             assertEquals("aal2-session-token", token)
             server.takeRequest()
             server.takeRequest()
             val deleteRequest = server.takeRequest()
             assertEquals("DELETE", deleteRequest.method)
-            assertEquals("/auth/v1/factors/factor-12345678", deleteRequest.path)
+            assertEquals("/auth/v1/factors/factor-22222222", deleteRequest.path)
             assertEquals("Bearer aal2-session-token", deleteRequest.getHeader("Authorization"))
         } finally {
             server.shutdown()
         }
     }
+    @Test
+    fun pendingFactorCanBeCancelledWithoutChallengingExistingVerifiedFactor() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody(
+                """{"factors":[
+                    {"id":"factor-verified1","factor_type":"totp","status":"verified"},
+                    {"id":"factor-pending1","factor_type":"totp","status":"unverified"}
+                ]}"""
+            ))
+            server.enqueue(MockResponse().setResponseCode(204))
+
+            val api = SupabaseTacApi.createForTesting(
+                tokenProvider = { "current-session-token" },
+                baseUrl = server.url("/").toString(),
+            ) as TacMfaApi
+
+            api.cancelPendingTotp("factor-pending1")
+
+            val listRequest = server.takeRequest()
+            assertEquals("GET", listRequest.method)
+            assertEquals("/auth/v1/user", listRequest.path)
+            val deleteRequest = server.takeRequest()
+            assertEquals("DELETE", deleteRequest.method)
+            assertEquals("/auth/v1/factors/factor-pending1", deleteRequest.path)
+            assertEquals("Bearer current-session-token", deleteRequest.getHeader("Authorization"))
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
 }
