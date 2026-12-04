@@ -182,6 +182,10 @@ PENDING = {
     "20261204110000_realtime_notification_delivery_ack.sql",
     # PR #386: unread emergency keyset recovery; repository-only until deployment approval.
     "20261205130000_notification_unread_keyset_pagination.sql",
+    # PR #386: human acknowledgement and actionable emergency-alert recovery; repository-only until deployment approval.
+    "20261205140000_notification_human_acknowledgement.sql",
+    # PR #386: human acknowledgement and actionable emergency-alert recovery; repository-only until approval.
+    "20261205140000_notification_human_acknowledgement.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
