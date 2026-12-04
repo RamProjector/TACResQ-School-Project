@@ -264,7 +264,7 @@ class NotificationsViewModelTest {
         val emergency = unreadNotification.copy(eventType = "incident_request_created")
         val repository = FakeNotificationRepository(
             lookup = { Result.success(emergency) },
-            acknowledge = { requestedId -> requestedId == emergency.id },
+            acknowledge = { requestedId -> Result.success(requestedId == emergency.id) },
         )
         val viewModel = NotificationsViewModel(repository)
 
