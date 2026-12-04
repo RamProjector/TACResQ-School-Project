@@ -61,9 +61,9 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
 
     LaunchedEffect(repository, accountId) { refreshFactors() }
 
-    val verifiedFactors = factors.filter { it.type.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true) }
+    val verifiedFactors = factors.filter { it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true) }
     val verified = selectedVerifiedTotpFactor(factors, selectedVerifiedFactorId)
-    val pending = factors.firstOrNull { it.type.equals("totp", ignoreCase = true) && it.status.equals("unverified", ignoreCase = true) }
+    val pending = factors.firstOrNull { it.factorType.equals("totp", ignoreCase = true) && it.status.equals("unverified", ignoreCase = true) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -271,7 +271,7 @@ internal fun pendingTotpFactorToCancel(
     pendingFactorId: String,
 ): TotpFactor? = factors.firstOrNull {
     it.id == pendingFactorId &&
-        it.type.equals("totp", ignoreCase = true) &&
+        it.factorType.equals("totp", ignoreCase = true) &&
         it.status.equals("unverified", ignoreCase = true)
 }
 
@@ -281,7 +281,7 @@ internal fun selectedVerifiedTotpFactor(
     selectedFactorId: String?,
 ): TotpFactor? {
     val verified = factors.filter {
-        it.type.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
+        it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
     }
     return verified.firstOrNull { it.id == selectedFactorId } ?: verified.firstOrNull()
 }
