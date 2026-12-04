@@ -49,19 +49,16 @@ class SupabaseTacApi private constructor(
         val factors = auth.factors("Bearer $token")
         val availableFactors = (factors.totp.orEmpty() + factors.phone.orEmpty() + factors.all.orEmpty())
             .distinctBy { it.id }
-        val verifiedTotp = availableFactors.firstOrNull {
+        val verifiedTotpFactors = availableFactors.filter {
             it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
         }
         val hasUnsupportedVerifiedFactor = availableFactors.any {
             it.status.equals("verified", ignoreCase = true) && !it.factorType.equals("totp", ignoreCase = true)
         }
-        if (verifiedTotp == null && hasUnsupportedVerifiedFactor) {
+        if (verifiedTotpFactors.isEmpty() && hasUnsupportedVerifiedFactor) {
             throw UnsupportedMfaFactorException("This account has a verified authenticator type that TACResQ Android cannot verify yet. Contact support before signing in.")
         }
-        if (verifiedTotp != null) {
-            val challenge = auth.challengeFactor(verifiedTotp.id, EmptyRpcBody(), "Bearer $token")
-            val challengeId = challenge.id?.takeIf(String::isNotBlank)
-                ?: throw IOException("The authenticator challenge could not be created.")
+        if (verifiedTotpFactors.isNotEmpty()) {
             val profile = if (bridgeRpc != null) {
                 bridgeRpc.me(EmptyRpcBody(), "Bearer $token")
             } else {
@@ -70,8 +67,9 @@ class SupabaseTacApi private constructor(
             return AuthResponse(
                 token = token,
                 user = profile,
-                mfaFactorId = verifiedTotp.id,
-                mfaChallengeId = challengeId,
+                mfaFactors = verifiedTotpFactors.map {
+                    TotpFactor(it.id, it.status, it.factorType, it.friendlyName)
+                },
             )
         }
         val profile = if (bridgeRpc != null) {
@@ -165,15 +163,16 @@ class SupabaseTacApi private constructor(
     override suspend fun verifyLoginTotp(
         accessToken: String,
         factorId: String,
-        challengeId: String,
         code: String,
     ): AuthResponse {
         require(accessToken.isNotBlank())
         require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
-        require(challengeId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
         require(code.matches(Regex("^[0-9]{6}$"))) {
             "Enter the six-digit code from your authenticator app."
         }
+        val challenge = auth.challengeFactor(factorId, EmptyRpcBody(), "Bearer $accessToken")
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
         val session = auth.verifyFactor(
             factorId,
             VerifyTotpRequest(challengeId, code),
@@ -181,6 +180,9 @@ class SupabaseTacApi private constructor(
         )
         val elevatedToken = session.accessToken?.takeIf(String::isNotBlank)
             ?: throw IOException("Authenticator verification did not return an updated session.")
+        if (jwtAssuranceLevel(elevatedToken) != "aal2") {
+            throw IOException("Authenticator verification did not elevate the session to AAL2.")
+        }
         val profile = if (bridgeRpc != null) {
             bridgeRpc.me(EmptyRpcBody(), "Bearer $elevatedToken")
         } else {
