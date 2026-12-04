@@ -14,6 +14,13 @@ CREATE TABLE IF NOT EXISTS public.notification_realtime_acknowledgements (
   PRIMARY KEY (notification_id, token_hash)
 );
 
+DROP TRIGGER IF EXISTS tacresq_active_account_write_guard
+  ON public.notification_realtime_acknowledgements;
+CREATE TRIGGER tacresq_active_account_write_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.notification_realtime_acknowledgements
+  FOR EACH ROW
+  EXECUTE FUNCTION private.tacresq_reject_suspended_account_write();
+
 CREATE INDEX IF NOT EXISTS notification_realtime_ack_profile_idx
   ON public.notification_realtime_acknowledgements (profile_id, acknowledged_at DESC);
 
