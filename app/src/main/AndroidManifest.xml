@@ -48,7 +48,7 @@
             android:stopWithTask="false">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Continuous emergency assignment monitoring for authenticated on-duty responders and drivers." />
+                android:value="Continuous emergency notification monitoring for authenticated dispatchers and on-duty responders and drivers." />
         </service>
         <service
             android:name=".notifications.TacResqFirebaseMessagingService"
