@@ -48,7 +48,7 @@ assert "incident_request_created" in priority_policy
 assert "['responder', 'driver']" in priority_policy
 assert "'dispatcher'" in priority_policy
 assert "recipient_role" in dispatcher
-assert "recipientRolesForAssignments" in dispatcher
+assert "recipientRolesForUrgentEvents" in dispatcher
 assert "'select' => 'id,role'" in dispatcher
 assert "['incident_assigned', 'incident_request_created']" in dispatcher
 assert "['responder', 'driver', 'dispatcher']" in dispatcher
