@@ -44,8 +44,15 @@ class SupabaseNotificationRealtime(
     private var reconnectJob: Job? = null
     private var stopped = true
     private var retryCount = 0
+    private var activeProfileId: Long? = null
 
     override fun start() {
+        val requestedProfileId = userIdProvider()
+        if (activeProfileId != null && activeProfileId != requestedProfileId) {
+            // A new authenticated account must get a new socket identity and join ref.
+            stop()
+        }
+        activeProfileId = requestedProfileId
         stopped = false
         reconnectJob?.cancel()
         connectSafely(isReconnect = false)
@@ -83,14 +90,15 @@ class SupabaseNotificationRealtime(
         heartbeatJob = null
         socket?.close(1000, "monitor stopped")
         socket = null
+        activeProfileId = null
         _state.value = RealtimeConnectionState.FALLBACK_SYNC
     }
 
     private fun connect(isReconnect: Boolean) {
         if (stopped || socket != null) return
         val token = tokenHolder.value?.takeIf { it.isNotBlank() }
-        val profileId = userIdProvider()
-        if (token == null || profileId == null) {
+        val profileId = activeProfileId
+        if (token == null || profileId == null || userIdProvider() != profileId) {
             _state.value = RealtimeConnectionState.UNAVAILABLE
             return
         }
