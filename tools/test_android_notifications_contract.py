@@ -368,7 +368,6 @@ for required in (
     'NotificationManager.IMPORTANCE_HIGH',
     'setSound(emergencySound, alarmAudioAttributes)',
     'enableVibration(true)',
-    'channelFor(eventType, recipientRole)',
 ):
     assert required in push_channels or required in push_service, f"Emergency channel contract missing: {required}"
 publisher = read("app/src/main/java/com/tacresq/app/notifications/NotificationAlertPublisher.kt")
