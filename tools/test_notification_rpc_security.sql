@@ -110,10 +110,16 @@ SELECT set_config(
   ),
   true
 );
-INSERT INTO public.user_notifications (recipient_user_id, incident_id, event_type, title, body, read_at)
-SELECT p.id, current_setting('tacresq.test_incident_id')::bigint, 'incident_request_created', 'Emergency acknowledgement test', 'Human acknowledgement must be independent from read state.', now()
-  FROM public.profiles p
- WHERE p.auth_user_id = 'a1600000-1111-4111-8111-000000000160';
+UPDATE public.user_notifications
+   SET read_at = now(),
+       title = 'Emergency acknowledgement test',
+       body = 'Human acknowledgement must be independent from read state.'
+ WHERE recipient_user_id = (
+       SELECT id FROM public.profiles
+        WHERE auth_user_id = 'a1600000-1111-4111-8111-000000000160'
+     )
+   AND incident_id = current_setting('tacresq.test_incident_id')::bigint
+   AND event_type = 'incident_request_created';
 
 SELECT set_config(
   'tacresq.test_emergency_notification_id',
