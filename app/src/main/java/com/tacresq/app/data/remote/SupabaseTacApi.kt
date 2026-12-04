@@ -874,7 +874,7 @@ private data class SupabaseMfaFactors(
 }
 
 /** A verified authentication policy the current Android client cannot satisfy. */
-class UnsupportedMfaFactorException(message: String) : IOException(message)
+class UnsupportedMfaFactorException(message: String) : Exception(message)
 private data class SupabaseMfaFactor(
     val id: String,
     val status: String,
