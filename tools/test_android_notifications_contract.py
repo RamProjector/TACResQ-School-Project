@@ -98,7 +98,7 @@ for required in (
 # Follow LifeLink's isolated full-screen feed presentation while preserving
 # TACResQ's authenticated Realtime hints and HTTP refresh fallback.
 assert "Surface(" in screen and "Modifier.fillMaxSize()" in screen
-assert "val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER" in screen
+assert "val screenOwnsRealtime = user.role == Role.REQUESTER" in screen
 assert "if (screenOwnsRealtime) vm.startRealtime()" in screen
 assert "if (screenOwnsRealtime) vm.stopRealtime()" in screen
 assert "animateScrollToItem" not in screen and "rememberLazyListState" not in screen
