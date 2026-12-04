@@ -23,7 +23,7 @@ checks = [
     check("transport uses authenticated Supabase WebSocket", all(token in transport for token in (
         "realtime/v1/websocket", "SUPABASE_PUBLISHABLE_KEY", "access_token", "phx_join",
     ))),
-    check("transport joins a private profile topic", "addProperty(\"private\", true)" in transport and "realtime:$topic" in transport),
+    check("transport joins a private profile topic", "addProperty(\"private\", true)" in transport and 'val channelTopic = "realtime:user:$profileId"' in transport and "topic = channelTopic" in transport),
     check("transport has explicit lifecycle and reconnect states", all(token in contract for token in (
         "UNAVAILABLE", "CONNECTING", "CONNECTED", "RECONNECTING", "FALLBACK_SYNC", "ERROR",
     )) and all(token in transport for token in ("fun start()", "fun stop()", "scheduleReconnect"))),
