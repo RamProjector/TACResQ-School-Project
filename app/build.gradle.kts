@@ -8,6 +8,29 @@ plugins {
 // dependencies are used instead of a separately resolved plugin marker classpath.
 apply(plugin = "com.android.application")
 
+// Firebase is release-only: demo and Supabase QA debug variants intentionally remain
+// usable without a Firebase project. The private release config is materialized by CI.
+val firebaseReleaseConfig = file("src/release/google-services.json")
+if (firebaseReleaseConfig.isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    extensions.configure<com.google.gms.googleservices.GoogleServicesPlugin.GoogleServicesPluginConfig>(
+        "googleServices",
+    ) {
+        missingGoogleServicesStrategy =
+            com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.WARN
+    }
+}
+
+// Production release must never silently ship without generated Firebase resources.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(firebaseReleaseConfig.isFile) {
+            "Production release requires app/src/release/google-services.json. " +
+                "Provide FIREBASE_ANDROID_RELEASE_CONFIG_BASE64 through the protected build environment."
+        }
+    }
+}
+
 val releaseSigningConfigured = listOf(
     System.getenv("ANDROID_SIGNING_STORE_FILE"),
     System.getenv("ANDROID_SIGNING_STORE_PASSWORD"),
@@ -68,12 +91,14 @@ extensions.configure<ApplicationExtension>("android") {
             manifestPlaceholders["authRedirectScheme"] =
                 if (useSupabaseInDebug) "tacresq" else "tacresq-demo"
             buildConfigField("boolean", "USE_FAKE_API", (!useSupabaseInDebug).toString())
+            buildConfigField("boolean", "FIREBASE_REQUIRED", "false")
             buildConfigField("boolean", "USE_RENDER_BRIDGE", useRenderBridgeInDebug.toString())
             buildConfigField("boolean", "ROUTE_PREVIEW_ENABLED", (routePreviewRequested && useSupabaseInDebug).toString())
         }
         release {
             manifestPlaceholders["authRedirectScheme"] = "tacresq"
             buildConfigField("boolean", "USE_FAKE_API", "false")
+            buildConfigField("boolean", "FIREBASE_REQUIRED", "true")
             // Keep production on the existing direct-Supabase route until canary QA is signed off.
             buildConfigField("boolean", "USE_RENDER_BRIDGE", "false")
             // A release must explicitly opt in after the private OSRM service is configured.
@@ -81,6 +106,27 @@ extensions.configure<ApplicationExtension>("android") {
             isMinifyEnabled = false
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+}
+
+
+// Confirms that the Google Services plugin generated the resources FirebaseInitProvider
+// uses to create the default FirebaseApp before the production APK is packaged.
+tasks.register("verifyReleaseFirebaseConfiguration") {
+    group = "verification"
+    description = "Verifies required Firebase resources for the production release variant."
+    dependsOn("processReleaseGoogleServices")
+    doLast {
+        val generatedValues = file("$buildDir/generated/res/processReleaseGoogleServices/values/values.xml")
+        check(generatedValues.isFile) {
+            "Google Services did not generate release Firebase resources."
+        }
+        val xml = generatedValues.readText()
+        listOf("google_app_id", "project_id", "google_api_key", "gcm_defaultSenderId").forEach { key ->
+            check(Regex("<string\\s+name=\\\"$key\\\"").containsMatchIn(xml)) {
+                "Release Firebase resources are missing required value: $key"
             }
         }
     }
