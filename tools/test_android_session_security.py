@@ -6,6 +6,12 @@ These checks complement, but do not replace, Android Keystore instrumentation te
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
 store = (ROOT / "app/src/main/java/com/tacresq/app/data/local/SessionStore.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 session_gate = repository.split("val sessionState", 1)[1].split("Temporary first-factor credentials", 1)[0]
