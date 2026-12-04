@@ -226,6 +226,70 @@ class FakeTacApi(
         }
     }
 
+    override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Boolean {
+        delay(100)
+        if (notificationId < 1) throw httpError(422, "Notification ID must be positive.")
+        return synchronized(lock) {
+            val me = current()
+            val index = notifications.indexOfFirst { stored ->
+                stored.recipientId == me.id && stored.value.id == notificationId &&
+                    ((me.role == Role.DISPATCHER && stored.value.eventType == "incident_request_created") ||
+                        (me.role in setOf(Role.RESPONDER, Role.DRIVER) && stored.value.eventType == "incident_assigned"))
+            }
+            if (index < 0) return@synchronized false
+            val stored = notifications[index]
+            notifications[index] = stored.copy(
+                value = stored.value.copy(acknowledgedAt = stored.value.acknowledgedAt ?: Instant.now().toString()),
+            )
+            true
+        }
+    }
+
+    override suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): List<UserNotification> {
+        delay(120)
+        if (limit !in 1..100) throw httpError(422, "Emergency alert page size must be between 1 and 100.")
+        if ((beforeCreatedAt == null) != (beforeId == null) ||
+            beforeCreatedAt?.isBlank() == true || beforeId != null && beforeId < 1
+        ) throw httpError(422, "Emergency alert cursor is invalid.")
+        val cursorInstant = beforeCreatedAt?.let {
+            runCatching { Instant.parse(it) }.getOrElse {
+                throw httpError(422, "Emergency alert cursor timestamp is invalid.")
+            }
+        }
+        return synchronized(lock) {
+            val me = current()
+            notifications.asSequence()
+                .filter { it.recipientId == me.id }
+                .map { it.value }
+                .filter { it.acknowledgedAt == null }
+                .filter { notification ->
+                    val incident = incidents.firstOrNull { it.id == notification.incidentId } ?: return@filter false
+                    when (me.role) {
+                        Role.DISPATCHER -> notification.eventType == "incident_request_created" && incident.status == IncidentStatus.PENDING
+                        Role.RESPONDER, Role.DRIVER -> notification.eventType == "incident_assigned" &&
+                            incident.status in setOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE, IncidentStatus.ON_SCENE, IncidentStatus.TRANSPORTING) &&
+                            (incident.assignedTo == me.id || me.id in incident.assignedUserIds)
+                        else -> false
+                    }
+                }
+                .filter { notification ->
+                    if (cursorInstant == null) true else {
+                        val createdAt = notification.createdAt?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.EPOCH
+                        createdAt.isBefore(cursorInstant) || (createdAt == cursorInstant && notification.id < beforeId!!)
+                    }
+                }
+                .sortedWith(compareByDescending<UserNotification> {
+                    it.createdAt?.let { value -> runCatching { Instant.parse(value) }.getOrNull() } ?: Instant.EPOCH
+                }.thenByDescending { it.id })
+                .take(limit)
+                .toList()
+        }
+    }
+
     override suspend fun myNotification(notificationId: Long): UserNotification? {
         delay(80)
         if (notificationId < 1) throw httpError(422, "Notification ID must be positive.")
