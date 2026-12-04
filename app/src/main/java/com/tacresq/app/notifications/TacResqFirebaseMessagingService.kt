@@ -11,7 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import com.tacresq.app.TacResQApp
+import com.tacresq.app.TacResqApp
 import com.tacresq.app.data.model.SessionState
 import java.util.concurrent.TimeUnit
 
@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  */
 class TacResqFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        val app = application as? TacResQApp ?: return
+        val app = application as? TacResqApp ?: return
         app.container.pushTokenCoordinator.onTokenRefreshed(token, app.container.repository)
     }
 
@@ -36,7 +36,7 @@ class TacResqFirebaseMessagingService : FirebaseMessagingService() {
             ?.toLongOrNull()
             ?.takeIf { it > 0L } ?: return
 
-        val app = application as? TacResQApp ?: return
+        val app = application as? TacResqApp ?: return
         val sessionState = app.container.repository.sessionState.value
         if (!NotificationAlertPublisher.wasDisplayed(this, notificationId.toString()) &&
             PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)
