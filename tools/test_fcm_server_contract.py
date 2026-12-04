@@ -49,7 +49,7 @@ assert "recipient_role" in dispatcher
 assert "recipientRolesForAssignments" in dispatcher
 assert "'select' => 'id,role'" in dispatcher
 assert "in_array($role, ['responder', 'driver'], true)" in dispatcher
-assert "optional lookup fails closed to normal FCM priority" in dispatcher
+assert "optional lookup is unavailable" in dispatcher
 assert "normal default priority" in transport
 assert "['message' => $message]" in transport
 assert "'status'" in error_classifier
