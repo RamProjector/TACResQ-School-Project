@@ -14,6 +14,8 @@ elevated_session = repository.split("private suspend fun saveElevatedSession", 1
 logout_flow = repository.split("suspend fun logout()", 1)[1].split("private suspend fun startSession", 1)[0]
 legacy_cleanup = store.split(".onEach { prefs ->", 1)[1].split(".map { prefs ->", 1)[0]
 retry_policy_test = (ROOT / "app/src/test/java/com/tacresq/app/data/local/SessionStoreRetryPolicyTest.kt").read_text()
+totp_ui = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/TotpSettingsSection.kt").read_text()
+totp_selection_test = (ROOT / "app/src/test/java/com/tacresq/app/ui/profile/TotpSettingsSectionTest.kt").read_text()
 
 checks = {
     "session encryption uses Android Keystore": 'const val ANDROID_KEYSTORE = "AndroidKeyStore"' in store and 'KeyStore.getInstance(ANDROID_KEYSTORE)' in store,
@@ -29,7 +31,12 @@ checks = {
     "transient DataStore read failures retry through the explicit policy helper": ".retryWhen { cause, attempt ->" in store and "shouldRetrySessionStoreRead(cause)" in store and "internal fun shouldRetrySessionStoreRead(cause: Throwable)" in store and "emit(emptyPreferences())" not in store,
     "DataStore retries only recoverable IO failures": "cause is IOException && cause !is kotlinx.coroutines.CancellationException" in store and "onlyRecoverableIoFailuresAreRetried" in retry_policy_test and "IOException(" in retry_policy_test and "IllegalStateException(" in retry_policy_test and "SecurityException(" in retry_policy_test and "CancellationException(" in retry_policy_test,
     "DataStore read retries use bounded exponential backoff": "sessionStoreReadRetryDelayMillis(attempt)" in store and "(1_000L shl exponent).coerceAtMost(30_000L)" in store and "retryDelayUsesCappedExponentialBackoff" in retry_policy_test,
-    "logout clears local session before attempting remote revocation": logout_flow.index("val capturedToken = tokenHolder.value") < logout_flow.index("endSession()") < logout_flow.index("api.logout(capturedToken)"),
+    "MFA restore cannot republish a session after a concurrent sign-out": "if (sessionRevision.get() != checkedRevision)" in session_gate and "sessionRevision.incrementAndGet()" in repository,
+    "backup TOTP enrollment remains visible alongside an existing verified factor": "} else if (verified != null && enrollment == null) {" in totp_ui and "} else if (enrollment != null) {" in totp_ui,
+    "pending TOTP enrollment can be cancelled while a verified factor remains": "if (verifiedFactors.isNotEmpty() && pending != null)" in totp_ui and "repository.cancelPendingTotp(pending.id)" in totp_ui,
+    "TOTP factor selector preserves the chosen verified factor": "selectedBackupFactorIsReturnedWithoutChangingPrimaryFactor" in totp_selection_test and "selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)" in totp_selection_test,
+    "TOTP selector never treats a pending factor as verified": "pendingOrUnknownSelectionFallsBackOnlyToVerifiedFactor" in totp_selection_test and "noVerifiedFactorReturnsNullEvenWhenPendingFactorExists" in totp_selection_test,
+        "logout clears local session before attempting remote revocation": logout_flow.index("val capturedToken = tokenHolder.value") < logout_flow.index("endSession()") < logout_flow.index("api.logout(capturedToken)"),
     "remote logout uses the captured token after token holder is cleared": "suspend fun logout(token: String?)" in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text() and 'auth.logout("Bearer $token")' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
     "Supabase logout explicitly revokes only the current device session": '@Query("scope") scope: String = "local"' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
     "logout schedules remote revocation in application scope after local cleanup": logout_flow.index("val capturedToken") < logout_flow.index("endSession()") < logout_flow.index("appScope.launch(Dispatchers.IO)") < logout_flow.index("api.logout(capturedToken)"),
