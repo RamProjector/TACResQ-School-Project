@@ -53,7 +53,7 @@ MFA_GATE = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text(enco
 TOTP_SETTINGS = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text(encoding="utf-8")
 assert "Do not silently enroll or delete factors during" in MFA_GATE
 assert "return { state: \"ready\" };" in MFA_GATE
-assert "AdminSecurityStatus" in SETTINGS and "AdminPasskeys" in SETTINGS and "AdminPasswordSettings" in SETTINGS
+assert "AdminTotpSettings" in SETTINGS and "AdminSecurityStatus" in SETTINGS and "AdminPasskeys" in SETTINGS and "AdminPasswordSettings" in SETTINGS
 assert 'role="switch"' in TOTP_SETTINGS
 assert 'auth.mfa.enroll({' in TOTP_SETTINGS
 assert 'factorType: "totp"' in TOTP_SETTINGS
