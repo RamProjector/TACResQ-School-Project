@@ -53,8 +53,10 @@ checks = [
     check("Realtime v1 joins and refreshes tokens on the active private channel", all(token in transport for token in (
         'addProperty("join_ref", joinRef)',
         "messageRef = joinRef",
-        'topic = "realtime:${topic()}"',
+        'topic = channelTopic',
         'event = "access_token"',
+        "Listener(token, channelTopic)",
+        'val channelTopic = "realtime:user:$profileId"',
         "joinRef = activeJoinRef",
         'message.get("ref")?.asString != activeJoinRef',
         'message.get("join_ref")?.asString != activeJoinRef',
