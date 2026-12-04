@@ -52,11 +52,7 @@ export default function AdminTotpSettings() {
   const actionInFlightRef = useRef(false);
   const refreshVersion = useRef(0);
   const mountedRef = useRef(false);
-  // Only factors created by this mounted Settings flow may be cleaned up here.
-  // Never remove a pending factor created by another browser or device.
-  const pendingEnrollmentId = useRef<string | null>(null);
-
-  const refresh = useCallback(async () => {
+    const refresh = useCallback(async () => {
     if (!mountedRef.current) return;
     const requestId = ++refreshVersion.current;
     setLoading(true);
@@ -77,40 +73,17 @@ export default function AdminTotpSettings() {
     }
   }, []);
 
-  const cleanupOwnedPendingEnrollment = useCallback(async () => {
-    const factorId = pendingEnrollmentId.current;
-    if (!factorId) return;
-    try {
-      const currentFactors = await fetchTotpFactors();
-      const currentFactor = currentFactors.find((factor) => factor.id === factorId);
-      // A successful verification must never be undone by unmount cleanup.
-      if (!currentFactor || currentFactor.status === "verified") {
-        pendingEnrollmentId.current = null;
-        return;
-      }
-      const { error: removeError } = await getSupabase().auth.mfa.unenroll({ factorId });
-      if (!removeError) pendingEnrollmentId.current = null;
-    } catch {
-      // Cleanup is intentionally best-effort; a later Settings visit can show
-      // and cancel any still-pending factor without touching other devices.
-    }
-  }, []);
-
   useEffect(() => {
     mountedRef.current = true;
     void refresh();
     return () => {
       mountedRef.current = false;
       refreshVersion.current += 1;
-      const factorId = pendingEnrollmentId.current;
-      // An in-flight action owns its completion path and will reconcile the
-      // factor after its request settles. Avoid racing verification/cancellation.
-      if (!factorId || actionInFlightRef.current) return;
-      // Re-read the provider inventory before cleanup: another session may
-      // have verified this factor since the current Settings view was rendered.
-      void cleanupOwnedPendingEnrollment();
+      // Supabase does not offer an atomic "unenroll only if still unverified"
+      // operation. Preserve pending factors on navigation; the next Settings
+      // visit exposes an explicit, status-checked cancellation action.
     };
-  }, [refresh, cleanupOwnedPendingEnrollment]);
+  }, [refresh]);
 
 
   const verified = factors.filter((factor) => factor.status === "verified");
@@ -130,35 +103,24 @@ export default function AdminTotpSettings() {
         friendlyName: "TACResQ Administrator",
       });
       if (enrollError) throw enrollError;
-      if (typeof data?.id === "string"
-          && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.id)) {
-        pendingEnrollmentId.current = data.id;
-      }
-      if (typeof data?.id !== "string" || typeof data.totp?.qr_code !== "string"
+       if (typeof data?.id !== "string" || typeof data.totp?.qr_code !== "string"
           || !/^data:image\/(?:svg\+xml|png);/i.test(data.totp.qr_code)
           || data.totp.qr_code.length > 16384
           || typeof data.totp.secret !== "string" || data.totp.secret.length < 8 || data.totp.secret.length > 512) {
         throw new Error("Invalid TOTP enrollment response.");
       }
-      if (!mountedRef.current) {
-        await cleanupOwnedPendingEnrollment();
-        return;
-      }
+      if (!mountedRef.current) return;
       setEnrollment({ id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
       setCode("");
       setShowSecret(false);
     } catch {
       if (mountedRef.current) {
-        await cleanupOwnedPendingEnrollment();
         await refresh();
         if (mountedRef.current) setError("TOTP setup could not be started. Check Supabase Auth's authenticator settings and try again.");
-      } else {
-        await cleanupOwnedPendingEnrollment();
       }
     } finally {
       actionInFlightRef.current = false;
       if (mountedRef.current) setBusy(false);
-      else await cleanupOwnedPendingEnrollment();
     }
   }
 
@@ -204,9 +166,8 @@ export default function AdminTotpSettings() {
       const { error: verifyError } = await auth.mfa.challengeAndVerify({ factorId: enrollment.id, code });
       if (verifyError) throw verifyError;
       factorVerified = true;
-      // Supabase has activated this factor. Clear the cleanup marker before
-      // the follow-up AAL read so an unmount cannot remove a verified factor.
-      pendingEnrollmentId.current = null;
+      // Supabase has activated this factor. The unmount path never removes
+      // pending factors, so a later AAL read cannot race automatic cleanup.
       if (mountedRef.current) {
         setAalConfirmationPending(true);
         setEnrollment(null);
@@ -234,7 +195,6 @@ export default function AdminTotpSettings() {
     } finally {
       actionInFlightRef.current = false;
       if (mountedRef.current) setBusy(false);
-      else await cleanupOwnedPendingEnrollment();
     }
   }
 
@@ -258,8 +218,7 @@ export default function AdminTotpSettings() {
       }
       const { error: removeError } = await getSupabase().auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
-      if (pendingEnrollmentId.current === factorId) pendingEnrollmentId.current = null;
-      if (enrollment?.id === factorId) {
+       if (enrollment?.id === factorId) {
         if (mountedRef.current) {
           setEnrollment(null);
           setCode("");
@@ -275,7 +234,6 @@ export default function AdminTotpSettings() {
     } finally {
       actionInFlightRef.current = false;
       if (mountedRef.current) setBusy(false);
-      else await cleanupOwnedPendingEnrollment();
     }
   }
 
