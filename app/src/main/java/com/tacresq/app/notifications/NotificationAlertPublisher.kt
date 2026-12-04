@@ -87,6 +87,7 @@ object NotificationAlertPublisher {
         role: Role,
     ): Boolean {
         val appContext = context.applicationContext
+        PushNotificationChannels.ensure(appContext)
         val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         val previousIds = preferences.getStringSet(KEY_ACTIVE_EMERGENCY_IDS, emptySet()).orEmpty()
         if (!PushNotificationChannels.emergencyAlertsEnabled(appContext)) {
