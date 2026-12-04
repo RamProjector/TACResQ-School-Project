@@ -19,14 +19,15 @@ import com.tacresq.app.data.model.UserNotification
  */
 object NotificationAlertPublisher {
     private const val PREFERENCES = "tacresq_notification_delivery"
-    private const val KEY_DISPLAYED_IDS = "displayed_notification_ids"
+    private const val KEY_DISPLAYED_IDS = "displayed_notification_ids_ordered"
+    private const val LEGACY_KEY_DISPLAYED_IDS = "displayed_notification_ids"
     private const val MAX_REMEMBERED_IDS = 200
 
     fun wasDisplayed(context: Context, notificationId: String): Boolean {
         if (notificationId.isBlank()) return false
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         synchronized(this) {
-            return notificationId in preferences.getStringSet(KEY_DISPLAYED_IDS, emptySet()).orEmpty()
+            return notificationId in readDisplayedIds(preferences)
         }
     }
 
@@ -34,12 +35,11 @@ object NotificationAlertPublisher {
         if (notificationId.isBlank()) return
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         synchronized(this) {
-            val displayed = preferences.getStringSet(KEY_DISPLAYED_IDS, emptySet()).orEmpty()
+            val displayed = readDisplayedIds(preferences)
             if (notificationId in displayed) return
-            preferences.edit().putStringSet(
-                KEY_DISPLAYED_IDS,
-                (displayed + notificationId).toList().takeLast(MAX_REMEMBERED_IDS).toSet(),
-            ).apply()
+            displayed.add(notificationId)
+            trimOldest(displayed)
+            persistDisplayedIds(preferences, displayed)
         }
     }
 
@@ -80,6 +80,50 @@ object NotificationAlertPublisher {
         )
     }
 
+    /**
+     * SharedPreferences StringSet does not promise iteration order. Persist the
+     * bounded history as a JSON array so eviction is genuinely oldest-first.
+     * Migrate the legacy set on first read; IDs remain local to this installation.
+     */
+    private fun readDisplayedIds(preferences: android.content.SharedPreferences): LinkedHashSet<String> {
+        val ordered = preferences.getString(KEY_DISPLAYED_IDS, null)
+        if (!ordered.isNullOrBlank()) {
+            return try {
+                val array = org.json.JSONArray(ordered)
+                LinkedHashSet<String>(array.length()).apply {
+                    for (index in 0 until array.length()) {
+                        array.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                    }
+                }
+            } catch (_: Exception) {
+                linkedSetOf()
+            }
+        }
+        return LinkedHashSet(preferences.getStringSet(LEGACY_KEY_DISPLAYED_IDS, emptySet()).orEmpty())
+    }
+
+    private fun trimOldest(ids: LinkedHashSet<String>) {
+        while (ids.size > MAX_REMEMBERED_IDS) {
+            val iterator = ids.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            }
+        }
+    }
+
+    private fun persistDisplayedIds(
+        preferences: android.content.SharedPreferences,
+        ids: LinkedHashSet<String>,
+    ) {
+        val array = org.json.JSONArray()
+        ids.forEach(array::put)
+        preferences.edit()
+            .putString(KEY_DISPLAYED_IDS, array.toString())
+            .remove(LEGACY_KEY_DISPLAYED_IDS)
+            .apply()
+    }
+
     private fun publish(
         context: Context,
         notificationId: String,
@@ -92,7 +136,7 @@ object NotificationAlertPublisher {
         if (notificationId.isBlank() || !PushTokenCoordinator.notificationsAllowed(context)) return false
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         synchronized(this) {
-            val displayed = preferences.getStringSet(KEY_DISPLAYED_IDS, emptySet()).orEmpty()
+            val displayed = readDisplayedIds(preferences)
             // Already displayed by either transport: safe to acknowledge it to the server.
             if (notificationId in displayed) return true
 
@@ -137,8 +181,9 @@ object NotificationAlertPublisher {
                     0,
                     notification,
                 )
-                val updated = (displayed + notificationId).toList().takeLast(MAX_REMEMBERED_IDS).toSet()
-                preferences.edit().putStringSet(KEY_DISPLAYED_IDS, updated).apply()
+                displayed.add(notificationId)
+                trimOldest(displayed)
+                persistDisplayedIds(preferences, displayed)
                 true
             } catch (_: SecurityException) {
                 false
