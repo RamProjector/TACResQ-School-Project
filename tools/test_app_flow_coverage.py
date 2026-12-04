@@ -69,7 +69,7 @@ required = {
     ),
     "Notification recipient scoping": (
         push_tests,
-        "emergencyAlertAcknowledgementIsIndependentFromReadAndAssignmentState",
+        "assignmentAndStatusNotificationsAreRecipientScopedAndReadIsIdempotent",
     ),
     "Authenticated Supabase transport/session behavior": (
         auth_transport,
