@@ -6,8 +6,12 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -47,8 +51,35 @@ class EmergencyNotificationService : Service() {
     private val refreshMutex = Mutex()
     private val emergencyAlarmTracker = EmergencyAlarmTracker()
     private var emergencyAlarmPlayer: MediaPlayer? = null
+    private var emergencyAudioManager: AudioManager? = null
+    private var emergencyAudioFocusRequest: AudioFocusRequest? = null
     @Volatile
     private var emergencyAlarmShouldPlay = false
+    @Volatile
+    private var hasEmergencyAudioFocus = false
+    private val emergencyAudioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasEmergencyAudioFocus = true
+                if (emergencyAlarmShouldPlay) {
+                    runCatching { emergencyAlarmPlayer?.start() }
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                hasEmergencyAudioFocus = false
+                emergencyAlarmPlayer?.let { player ->
+                    runCatching { player.release() }
+                }
+                emergencyAlarmPlayer = null
+                abandonEmergencyAudioFocus()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                hasEmergencyAudioFocus = false
+                runCatching { emergencyAlarmPlayer?.pause() }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -251,6 +282,39 @@ class EmergencyNotificationService : Service() {
         }
     }
 
+    private fun requestEmergencyAudioFocus(): Boolean {
+        val manager = getSystemService(AudioManager::class.java) ?: return false
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attributes)
+            .setAcceptsDelayedFocusGain(false)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(
+                emergencyAudioFocusListener,
+                Handler(Looper.getMainLooper()),
+            )
+            .build()
+        emergencyAudioManager = manager
+        emergencyAudioFocusRequest = request
+        hasEmergencyAudioFocus =
+            manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        return hasEmergencyAudioFocus
+    }
+
+    private fun abandonEmergencyAudioFocus() {
+        val manager = emergencyAudioManager
+        val request = emergencyAudioFocusRequest
+        if (manager != null && request != null) {
+            runCatching { manager.abandonAudioFocusRequest(request) }
+        }
+        emergencyAudioManager = null
+        emergencyAudioFocusRequest = null
+        hasEmergencyAudioFocus = false
+    }
+
     private fun updateEmergencyAlarmSound(shouldPlay: Boolean) {
         emergencyAlarmShouldPlay = shouldPlay
         if (!shouldPlay) {
@@ -259,26 +323,26 @@ class EmergencyNotificationService : Service() {
                 runCatching { player.release() }
             }
             emergencyAlarmPlayer = null
+            abandonEmergencyAudioFocus()
             return
         }
-        if (emergencyAlarmPlayer != null) return
+        if (emergencyAlarmPlayer != null || !requestEmergencyAudioFocus()) return
         runCatching {
             val player = MediaPlayer()
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
+            val alarmAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            player.setAudioAttributes(alarmAttributes)
             val descriptor = resources.openRawResourceFd(R.raw.tacresq_emergency_alarm)
             descriptor.use {
                 player.setDataSource(it.fileDescriptor, it.startOffset, it.length)
             }
             player.isLooping = true
             player.setOnPreparedListener { prepared ->
-                if (emergencyAlarmShouldPlay) {
-                    prepared.start()
-                } else {
+                if (emergencyAlarmShouldPlay && hasEmergencyAudioFocus) {
+                    runCatching { prepared.start() }
+                } else if (!emergencyAlarmShouldPlay) {
                     runCatching { prepared.release() }
                     if (emergencyAlarmPlayer === prepared) emergencyAlarmPlayer = null
                 }
@@ -286,6 +350,7 @@ class EmergencyNotificationService : Service() {
             player.setOnErrorListener { failed, _, _ ->
                 runCatching { failed.release() }
                 if (emergencyAlarmPlayer === failed) emergencyAlarmPlayer = null
+                abandonEmergencyAudioFocus()
                 true
             }
             emergencyAlarmPlayer = player
@@ -293,6 +358,7 @@ class EmergencyNotificationService : Service() {
         }.onFailure {
             emergencyAlarmPlayer?.let { player -> runCatching { player.release() } }
             emergencyAlarmPlayer = null
+            abandonEmergencyAudioFocus()
         }
     }
 
