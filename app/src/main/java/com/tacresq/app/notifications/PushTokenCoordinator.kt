@@ -201,7 +201,7 @@ class PushTokenCoordinator(
 
 object PushNotificationChannels {
     const val ALERTS_CHANNEL = "tacresq_alerts"
-    const val EMERGENCY_CHANNEL = "tacresq_emergency_v1"
+    const val EMERGENCY_CHANNEL = "tacresq_emergency_v2"
     private const val EVENT_INCIDENT_ASSIGNED = "incident_assigned"
     private const val EVENT_INCIDENT_REQUEST_CREATED = "incident_request_created"
 
@@ -253,7 +253,7 @@ object PushNotificationChannels {
             "android.resource://${context.packageName}/raw/tacresq_emergency_alarm",
         )
         val alarmAudioAttributes = android.media.AudioAttributes.Builder()
-            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         manager.createNotificationChannel(
