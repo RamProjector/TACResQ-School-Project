@@ -19,6 +19,22 @@ class PushNotificationChannelsTest {
     }
 
     @Test
+    fun newEmergencyRequestsUseEmergencyChannelForDispatchersOnly() {
+        assertTrue(PushNotificationChannels.isEmergencyEvent("incident_request_created", Role.DISPATCHER))
+        assertEquals(
+            PushNotificationChannels.EMERGENCY_CHANNEL,
+            PushNotificationChannels.channelFor("incident_request_created", Role.DISPATCHER),
+        )
+        listOf(Role.REQUESTER, Role.RESPONDER, Role.DRIVER, Role.ADMIN).forEach { role ->
+            assertFalse(PushNotificationChannels.isEmergencyEvent("incident_request_created", role))
+            assertEquals(
+                PushNotificationChannels.ALERTS_CHANNEL,
+                PushNotificationChannels.channelFor("incident_request_created", role),
+            )
+        }
+    }
+
+    @Test
     fun requesterDispatcherAndAdminAssignmentsStayOnOrdinaryChannel() {
         listOf(Role.REQUESTER, Role.DISPATCHER, Role.ADMIN).forEach { role ->
             assertFalse(PushNotificationChannels.isEmergencyEvent("incident_assigned", role))
