@@ -12,6 +12,7 @@ import androidx.work.workDataOf
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.tacresq.app.TacResQApp
+import com.tacresq.app.data.model.SessionState
 import java.util.concurrent.TimeUnit
 
 /**
@@ -34,6 +35,24 @@ class TacResqFirebaseMessagingService : FirebaseMessagingService() {
         val notificationId = message.data["notification_id"]
             ?.toLongOrNull()
             ?.takeIf { it > 0L } ?: return
+
+        val app = application as? TacResQApp ?: return
+        val sessionState = app.container.repository.sessionState.value
+        if (PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)) {
+            val role = (sessionState as? SessionState.LoggedIn)?.session?.user?.role
+            if (role != null) {
+                // If auth is already restored, display a generic prompt immediately so
+                // high-priority FCM remains user-visible. The worker later replaces its
+                // text with the caller-scoped inbox record without sounding a second time.
+                NotificationAlertPublisher.publishFallbackPrompt(
+                    context = this,
+                    notificationId = notificationId.toString(),
+                    eventType = message.data["event_type"],
+                    role = role,
+                    incidentId = message.data["incident_id"],
+                )
+            }
+        }
 
         // Do not block this short-lived FCM callback waiting for DataStore restore
         // or a network request. WorkManager persists the hint across process death.
