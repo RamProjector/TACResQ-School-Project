@@ -20,7 +20,7 @@ function passwordErrorMessage(code: string | undefined) {
 }
 
 export default function AdminPasswordSettings() {
-  const [currentPassword, setCurrentPassword] = useState("");
+  const [current_password: currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
