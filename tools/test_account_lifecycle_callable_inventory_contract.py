@@ -95,6 +95,28 @@ for required in (
 ):
     assert required in notification_page_migration, f"Unread notification page RPC is missing: {required}"
 
+human_ack_migration = (ROOT / "supabase/migrations/20261205140000_notification_human_acknowledgement.sql").read_text(encoding="utf-8").lower()
+for required in (
+    "create or replace function public.api_ack_emergency_notification",
+    "set acknowledged_at = coalesce(n.acknowledged_at, now())",
+    "n.recipient_user_id = actor_profile_id",
+    "create or replace function public.api_my_unacknowledged_emergency_alerts_page",
+    "n.acknowledged_at is null",
+    "i.status = 'pending'",
+    "a.user_id = actor_profile_id",
+    "(n.created_at, n.id) < (p_before_created_at, p_before_id)",
+    "security definer",
+    "set search_path = pg_catalog",
+    "revoke all on function public.api_ack_emergency_notification",
+    "revoke all on function public.api_my_unacknowledged_emergency_alerts_page",
+    "to authenticated",
+):
+    assert required in human_ack_migration, f"Human emergency acknowledgement contract is missing: {required}"
+active_alert_body = human_ack_migration.split(
+    "create or replace function public.api_my_unacknowledged_emergency_alerts_page", 1
+)[1].split("$function$;", 1)[0]
+assert "n.read_at is null" not in active_alert_body, "Read state must not silence an unacknowledged emergency alert"
+
 print("Account-lifecycle callable inventory contract passed.")
 
 
