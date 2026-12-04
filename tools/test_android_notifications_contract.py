@@ -184,6 +184,9 @@ for required in (
     "container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)",
     "KEY_LAST_PROCESSED_NOTIFICATION_ID",
     "notifications.filter { it.id > lastProcessedId }",
+    "val isPendingAssignment =",
+    'notification.eventType == "incident_assigned" && notification.readAt == null',
+    "if (isPendingAssignment)",
     "registeredTokensForRealtimeAck()",
 ):
     assert required in monitor, f"App-wide Realtime service contract missing: {required}"
