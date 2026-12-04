@@ -201,6 +201,7 @@ for required in (
     "if (notificationId in displayed) return true",
     "NotificationManagerCompat.from(context).notify(",
     "PushNotificationChannels.channelFor(eventType, role)",
+    "setOnlyAlertOnce(alreadyDisplayed)",
 ):
     assert required in publisher, f"Shared notification publisher contract missing: {required}"
 assert 'android:foregroundServiceType="specialUse"' in manifest
@@ -286,9 +287,11 @@ for required in (
     "WorkManager.getInstance(applicationContext).enqueueUniqueWork(",
     "ExistingWorkPolicy.KEEP",
     "setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)",
+    "PushNotificationRecipientPolicy.shouldDisplay(recipientProfileId.toString(), sessionState)",
+    "NotificationAlertPublisher.publishFallbackPrompt(",
 ):
     assert required in push_service, f"Durable FCM callback contract missing: {required}"
-for forbidden in ("runBlocking", "withTimeoutOrNull", "SESSION_RESTORE_TIMEOUT_MILLIS", "publishFallbackPrompt"):
+for forbidden in ("runBlocking", "withTimeoutOrNull", "SESSION_RESTORE_TIMEOUT_MILLIS"):
     assert forbidden not in push_service, f"FCM callback must not block or display unverified content: {forbidden}"
 
 fcm_worker = read("app/src/main/java/com/tacresq/app/notifications/FcmNotificationReconciliationWorker.kt")
