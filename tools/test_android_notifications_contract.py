@@ -370,7 +370,7 @@ assert incoming_tap_index < restored_tap_index, (
 )
 for required in (
     "notificationTap: PushNotificationTap? = null",
-    "LaunchedEffect(notificationTap?.notificationId)",
+    "LaunchedEffect(notificationTap)",
     "openNotifications()",
     "onNotificationTapConsumed()",
     "notificationsVm.focusNotification(",
