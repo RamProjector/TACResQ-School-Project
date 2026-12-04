@@ -69,7 +69,7 @@ disable_body = totp_settings.split("async function disableTotp", 1)[1].split("\n
 assert "if (mountedRef.current) {" in disable_body, "TOTP disable success feedback must be guarded after asynchronous provider calls."
 assert re.search(
     r'if \(mountedRef[.]current\) \{\s*'
-    r'setCode\("\");\s*'
+    r'setCode\(""\);\s*'
     r'setDisableRequested\(false\);\s*'
     r'setFactors\(\[\]\);\s*'
     r'setNotice\("TOTP is off[.] Active refresh sessions were revoked\."\);\s*\}',
