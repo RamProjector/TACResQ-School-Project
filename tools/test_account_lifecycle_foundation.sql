@@ -357,6 +357,18 @@ BEGIN
     NULL;
   END;
   BEGIN
+    PERFORM public.api_ack_emergency_notification(1);
+    RAISE EXCEPTION 'Suspended caller unexpectedly acknowledged an emergency notification';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_my_unacknowledged_emergency_alerts_page(10, NULL, NULL);
+    RAISE EXCEPTION 'Suspended caller unexpectedly read unacknowledged emergency alerts';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
     PERFORM public.api_my_incident_messages(1, 10, NULL);
     RAISE EXCEPTION 'Suspended caller unexpectedly read incident chat history';
   EXCEPTION WHEN insufficient_privilege THEN
