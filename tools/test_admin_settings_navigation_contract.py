@@ -17,10 +17,11 @@ assert '["general", "accessibility", "security"]' in CONSOLE
 assert '"notifications"' not in CONSOLE and '"privacy"' not in CONSOLE
 assert 'settingsPage === "security"' in WORKSPACE
 
+assert 'import AdminTotpSettings from "@/components/AdminTotpSettings"' in WORKSPACE
 assert 'import AdminPasswordSettings from "@/components/AdminPasswordSettings"' in WORKSPACE
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in WORKSPACE
 assert 'import AdminPasskeys from "@/components/AdminPasskeys"' in WORKSPACE
-assert '<AdminPasswordSettings />' in WORKSPACE and '<AdminSecurityStatus />' in WORKSPACE and '<AdminPasskeys />' in WORKSPACE
+assert '<AdminPasswordSettings />' in WORKSPACE and '<AdminTotpSettings />' in WORKSPACE and '<AdminSecurityStatus />' in WORKSPACE and '<AdminPasskeys />' in WORKSPACE
 assert 'label: "Device security"' in CONSOLE
 assert '<AdminSecurityStatus />' not in CONSOLE and '<AdminPasskeys />' not in CONSOLE
 assert '<AdminDeviceSecurity' in CONSOLE
