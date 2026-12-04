@@ -64,7 +64,7 @@ checks = [
         "container.notificationRealtime.start()",
         "notificationHints.collect",
         "container.repository.myNotifications(limit = 100)",
-        "container.repository.acknowledgeRealtimeNotification",
+        "container.repository.acknowledgeRealtimeNotification", "delay(30_000)",
     )) and "EmergencyNotificationService.startIntent(context, user.id)" in root),
     check("field roles use service while other roles retain screen-scoped Realtime", all(token in screen for token in (
         "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)",
