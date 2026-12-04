@@ -205,12 +205,18 @@ object PushNotificationChannels {
     private const val EVENT_INCIDENT_ASSIGNED = "incident_assigned"
     private const val EVENT_INCIDENT_REQUEST_CREATED = "incident_request_created"
 
+    fun isNewRequestForDispatcher(
+        eventType: String?,
+        recipientRole: com.tacresq.app.data.model.Role?,
+    ): Boolean =
+        eventType == EVENT_INCIDENT_REQUEST_CREATED &&
+            recipientRole == com.tacresq.app.data.model.Role.DISPATCHER
+
     fun isEmergencyEvent(eventType: String?, recipientRole: com.tacresq.app.data.model.Role?): Boolean =
         (eventType == EVENT_INCIDENT_ASSIGNED &&
             (recipientRole == com.tacresq.app.data.model.Role.RESPONDER ||
                 recipientRole == com.tacresq.app.data.model.Role.DRIVER)) ||
-            (eventType == EVENT_INCIDENT_REQUEST_CREATED &&
-                recipientRole == com.tacresq.app.data.model.Role.DISPATCHER)
+            isNewRequestForDispatcher(eventType, recipientRole)
 
     fun channelFor(eventType: String?, recipientRole: com.tacresq.app.data.model.Role?): String =
         if (isEmergencyEvent(eventType, recipientRole)) EMERGENCY_CHANNEL else ALERTS_CHANNEL
