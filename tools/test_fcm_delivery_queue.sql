@@ -253,6 +253,10 @@ END;
 $fcm_first_claim$;
 RESET ROLE;
 
+-- Clear the prior authenticated fixture JWT before trusted fixture provisioning;
+-- profile role changes must never be performed under an ordinary end-user claim.
+SELECT set_config('request.jwt.claim.sub', '', true);
+
 -- Dispatcher new-request alerts use the same Realtime-first grace window and
 -- per-device acknowledgement as field-unit assignments.
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
