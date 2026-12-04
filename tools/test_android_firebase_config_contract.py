@@ -53,7 +53,7 @@ checks = {
         "./gradlew --no-daemon verifyReleaseFirebaseConfiguration" in workflow
         and "./gradlew --no-daemon verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true" in workflow,
     "CI removes both temporary Firebase source-set configs":
-        "Remove Firebase Android release config" in workflow
+        "Remove temporary Firebase Android configs" in workflow
         and "rm -f app/src/debug/google-services.json app/src/release/google-services.json" in workflow,
     "Setup docs distinguish Android config from server credentials":
         "FIREBASE_ANDROID_CONFIG_BASE64" in setup
