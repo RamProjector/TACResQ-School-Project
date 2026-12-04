@@ -44,11 +44,14 @@ priority_policy = read("backend/src/app/FcmMessagePriority.php")
 assert "FcmMessagePriority::androidPriority($data)" in transport
 assert "$message['android'] = ['priority' => $androidPriority]" in transport
 assert "incident_assigned" in priority_policy
+assert "incident_request_created" in priority_policy
 assert "['responder', 'driver']" in priority_policy
+assert "'dispatcher'" in priority_policy
 assert "recipient_role" in dispatcher
 assert "recipientRolesForAssignments" in dispatcher
 assert "'select' => 'id,role'" in dispatcher
-assert "in_array($role, ['responder', 'driver'], true)" in dispatcher
+assert "['incident_assigned', 'incident_request_created']" in dispatcher
+assert "['responder', 'driver', 'dispatcher']" in dispatcher
 assert "optional lookup is unavailable" in dispatcher
 assert "normal default priority" in transport
 assert "['message' => $message]" in transport
@@ -213,6 +216,17 @@ assert "test_non_array_claim_row_is_counted_as_skipped_without_blocking_valid_ro
 assert "test_invalid_explicit_limit_is_rejected_before_queue_claim" in dispatcher_tests
 assert "test_successful_send_is_written_to_delivery_ledger" in dispatcher_tests
 assert "test_assignment_send_includes_only_the_trusted_field_unit_role" in dispatcher_tests
+new_request_migration = read("supabase/migrations/20261204130000_notify_dispatchers_of_new_requests.sql")
+for required in (
+    "incident_request_created",
+    "CREATE OR REPLACE FUNCTION private.tacresq_notify_dispatcher_of_new_request()",
+    "AFTER INSERT ON public.incidents",
+    "dispatcher.role = 'dispatcher'",
+    "dispatcher.account_status = 'active'",
+    "NEW.status IS DISTINCT FROM 'pending'",
+    "user_notifications_one_request_created_alert_idx",
+):
+    assert required in new_request_migration, f"New-request dispatcher alarm migration missing: {required}"
 priority_tests = read("backend/src/tests/Unit/FcmMessagePriorityTest.php")
 assert "test_responder_and_driver_assignment_alerts_are_high_priority" in priority_tests
 assert "test_dispatcher_admin_and_requester_assignments_use_normal_priority" in priority_tests
