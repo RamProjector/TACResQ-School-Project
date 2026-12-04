@@ -14,17 +14,14 @@ CREATE INDEX IF NOT EXISTS user_notifications_unacknowledged_emergency_page_idx
 CREATE OR REPLACE FUNCTION public.api_my_notifications(p_limit integer DEFAULT 50)
 RETURNS jsonb
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
 DECLARE
   actor_profile_id bigint;
 BEGIN
-  SELECT p.id
-    INTO actor_profile_id
-    FROM public.profiles p
-   WHERE p.auth_user_id = auth.uid();
+  actor_profile_id := private.tacresq_auth_profile_id();
 
   IF actor_profile_id IS NULL THEN
     RAISE EXCEPTION 'Authenticated profile is required'
@@ -62,11 +59,13 @@ BEGIN
   );
 END;
 $function$;
+REVOKE ALL ON FUNCTION public.api_my_notifications(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.api_my_notifications(integer) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.api_my_notification(p_notification_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
@@ -74,10 +73,7 @@ DECLARE
   actor_profile_id bigint;
   notification_payload jsonb;
 BEGIN
-  SELECT p.id
-    INTO actor_profile_id
-    FROM public.profiles p
-   WHERE p.auth_user_id = auth.uid();
+  actor_profile_id := private.tacresq_auth_profile_id();
 
   IF actor_profile_id IS NULL THEN
     RAISE EXCEPTION 'Authenticated profile is required'
@@ -104,9 +100,12 @@ BEGIN
    WHERE n.id = p_notification_id
      AND n.recipient_user_id = actor_profile_id;
 
+  -- A missing row and a row owned by another profile are indistinguishable.
   RETURN notification_payload;
 END;
 $function$;
+REVOKE ALL ON FUNCTION public.api_my_notification(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.api_my_notification(bigint) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.api_my_unread_notifications_page(
   p_limit integer DEFAULT 100,
