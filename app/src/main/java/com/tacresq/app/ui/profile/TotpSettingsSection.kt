@@ -92,8 +92,10 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 if (verifiedFactors.size > 1) {
                     Text("Choose which authenticator to remove:")
                     verifiedFactors.forEachIndexed { index, factor ->
+                        val factorLabel = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
+                            ?: "Authenticator ${index + 1}"
                         TextButton(onClick = { selectedVerifiedFactorId = factor.id }, enabled = !busy) {
-                            Text(if (factor.id == verified.id) "Selected authenticator" else "Authenticator")
+                            Text(if (factor.id == verified.id) "Selected: $factorLabel" else factorLabel)
                         }
                     }
                 }
@@ -124,7 +126,13 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     enabled = !busy && code.length == 6,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (busy) "Verifying…" else "Disable two-step verification")
+                    Text(
+                        when {
+                            busy -> "Verifying…"
+                            verifiedFactors.size > 1 -> "Remove selected authenticator"
+                            else -> "Disable two-step verification"
+                        },
+                    )
                 }
             } else if (enrollment != null) {
                 Text("Add TACResQ to your authenticator app", style = MaterialTheme.typography.titleSmall)
