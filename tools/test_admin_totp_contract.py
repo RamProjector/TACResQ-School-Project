@@ -53,10 +53,8 @@ assert pending_check >= 0 and unenroll_call > pending_check, (
 )
 verify_body = totp_settings.split("async function verifyEnrollment", 1)[1].split("async function cancelPendingEnrollment", 1)[0]
 assert "let factorVerified = false" in verify_body
-cleanup_marker_position = verify_body.find("pendingEnrollmentId.current = null")
-aal_check_position = verify_body.find("getAuthenticatorAssuranceLevel()")
-assert cleanup_marker_position >= 0 and aal_check_position >= 0, "Verification must clear pending cleanup tracking and perform a follow-up AAL check."
-assert cleanup_marker_position < aal_check_position, "A verified factor must be removed from pending-cleanup tracking before the follow-up AAL read."
+assert "pendingEnrollmentId" not in verify_body, "Verified enrollment must not depend on an unmount cleanup marker."
+assert "getAuthenticatorAssuranceLevel()" in verify_body, "Successful factor verification must perform a follow-up AAL check."
 assert "const [aalConfirmationPending, setAalConfirmationPending] = useState(false)" in totp_settings
 assert "async function retryAalConfirmation()" in totp_settings
 aal_retry_body = totp_settings.split("async function retryAalConfirmation()", 1)[1].split("async function verifyEnrollment", 1)[0]
