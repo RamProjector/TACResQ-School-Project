@@ -277,22 +277,42 @@ for required in (
 
 
 
-# FCM tap identity must be per inbox notification, not per incident.
+# FCM callbacks persist only routing IDs and defer authenticated lookup to WorkManager.
 push_service = read("app/src/main/java/com/tacresq/app/notifications/TacResqFirebaseMessagingService.kt")
-identity = read("app/src/main/java/com/tacresq/app/notifications/PushNotificationIdentity.kt")
 for required in (
-    'message.data, message.messageId',
-    'PushNotificationIdentity.resolveNotificationId',
-    'NotificationAlertPublisher.publishFallbackPrompt',
+    'message.data["notification_id"]',
+    'message.data["recipient_profile_id"]',
+    "enqueueReconciliation(notificationId, recipientProfileId, message.priority)",
+    "WorkManager.getInstance(applicationContext).enqueueUniqueWork(",
+    "ExistingWorkPolicy.KEEP",
+    "setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)",
 ):
-    assert required in push_service, f"Push notification fallback identity missing: {required}"
+    assert required in push_service, f"Durable FCM callback contract missing: {required}"
+for forbidden in ("runBlocking", "withTimeoutOrNull", "SESSION_RESTORE_TIMEOUT_MILLIS", "publishFallbackPrompt"):
+    assert forbidden not in push_service, f"FCM callback must not block or display unverified content: {forbidden}"
+
+fcm_worker = read("app/src/main/java/com/tacresq/app/notifications/FcmNotificationReconciliationWorker.kt")
+for required in (
+    "class FcmNotificationReconciliationWorker",
+    "MAX_PENDING_AGE_MILLIS",
+    "SessionState.Loading, SessionState.RestoreFailed, SessionState.LoggedOut -> return Result.retry()",
+    "PushNotificationRecipientPolicy.shouldDisplay",
+    "repository.myNotification(notificationId)",
+    "notification.id != notificationId || notification.readAt != null",
+    "NotificationAlertPublisher.publish(applicationContext, notification, role)",
+    "Result.retry()",
+):
+    assert required in fcm_worker, f"Authenticated FCM reconciliation contract missing: {required}"
+for forbidden in ("access_token", "fcm_token", "notification.title", "notification.body"):
+    assert forbidden not in push_service, f"FCM WorkManager input must not persist credentials or content: {forbidden}"
+
+identity = read("app/src/main/java/com/tacresq/app/notifications/PushNotificationIdentity.kt")
 for required in (
     'data["notification_id"]',
     'fun notificationManagerTag(notificationId: String): String',
     'UUID.randomUUID()',
 ):
     assert required in identity, f"Stable notification identity contract missing: {required}"
-assert 'message.data["incident_id"]?.hashCode()' not in push_service, "PendingIntent identity must not be scoped only to incident ID"
 
 identity_tests = read("app/src/test/java/com/tacresq/app/notifications/PushNotificationIdentityTest.kt")
 for required in (
