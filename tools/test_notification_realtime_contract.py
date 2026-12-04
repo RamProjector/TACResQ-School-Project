@@ -66,6 +66,12 @@ checks = [
         "container.repository.myNotifications(limit = 100)",
         "container.repository.acknowledgeRealtimeNotification", "delay(30_000)",
     )) and "EmergencyNotificationService.startIntent(context, user.id)" in root),
+    check("foreground service retries initial Realtime unavailability", all(token in monitor for token in (
+        "container.notificationRealtime.state.value",
+        "RealtimeConnectionState.UNAVAILABLE",
+        "RealtimeConnectionState.FALLBACK_SYNC",
+        "container.notificationRealtime.start()",
+    ))),
     check("field roles use service while other roles retain screen-scoped Realtime", all(token in screen for token in (
         "notificationHints.collectLatest", "vm.refresh()", "delay(30_000)",
         "val screenOwnsRealtime = user.role != Role.RESPONDER && user.role != Role.DRIVER",
