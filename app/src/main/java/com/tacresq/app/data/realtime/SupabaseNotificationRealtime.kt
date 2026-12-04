@@ -126,8 +126,12 @@ class SupabaseNotificationRealtime(
         }
     }
 
-    private fun sendJoin(webSocket: WebSocket, token: String) {
+    private fun sendJoin(webSocket: WebSocket, token: String): String {
         val topic = topic()
+        // Supabase Realtime v1 requires the channel's join_ref on phx_join and
+        // subsequent channel-scoped messages. Reuse the join ref as the join
+        // request ref so its phx_reply can be correlated without heartbeat noise.
+        val joinRef = ref.incrementAndGet().toString()
         val config = JsonObject().apply {
             add("broadcast", JsonObject().apply {
                 addProperty("ack", false)
@@ -140,7 +144,16 @@ class SupabaseNotificationRealtime(
             add("config", config)
             addProperty("access_token", token)
         }
-        webSocket.send(message("realtime:$topic", "phx_join", payload))
+        webSocket.send(
+            message(
+                topic = "realtime:$topic",
+                event = "phx_join",
+                payload = payload,
+                joinRef = joinRef,
+                messageRef = joinRef,
+            ),
+        )
+        return joinRef
     }
 
     private fun startHeartbeat(webSocket: WebSocket, listener: Listener) {
@@ -148,7 +161,8 @@ class SupabaseNotificationRealtime(
         heartbeatJob = scope.launch(Dispatchers.IO) {
             try {
                 while (!stopped && socket === webSocket) {
-                    delay(25_000L)
+                    // Leave scheduling/network margin under Supabase's 25-second limit.
+                    delay(20_000L)
                     listener.refreshAccessToken(webSocket)
                     webSocket.send(message("phoenix", "heartbeat", JsonObject()))
                 }
@@ -158,8 +172,20 @@ class SupabaseNotificationRealtime(
         }
     }
 
-    private fun message(topic: String, event: String, payload: JsonObject): String =
-        """{"topic":${quote(topic)},"event":${quote(event)},"payload":$payload,"ref":"${ref.incrementAndGet()}"}"""
+    private fun message(
+        topic: String,
+        event: String,
+        payload: JsonObject,
+        joinRef: String? = null,
+        messageRef: String = ref.incrementAndGet().toString(),
+    ): String = JsonObject().apply {
+        addProperty("topic", topic)
+        addProperty("event", event)
+        add("payload", payload)
+        addProperty("ref", messageRef)
+        // Heartbeats are connection-scoped and intentionally carry a JSON null join_ref.
+        addProperty("join_ref", joinRef)
+    }.toString()
 
     private fun quote(value: String): String =
         com.google.gson.Gson().toJson(value)
@@ -174,11 +200,23 @@ class SupabaseNotificationRealtime(
         @Volatile
         private var token: String = initialToken
 
+        @Volatile
+        private var joinRef: String? = null
+
         fun refreshAccessToken(webSocket: WebSocket) {
             val latestToken = tokenHolder.value?.takeIf { it.isNotBlank() } ?: return
             if (latestToken == token) return
+            val activeJoinRef = joinRef ?: return
             val payload = JsonObject().apply { addProperty("access_token", latestToken) }
-            if (webSocket.send(message("phoenix", "access_token", payload))) {
+            if (webSocket.send(
+                    message(
+                        topic = "realtime:${topic()}",
+                        event = "access_token",
+                        payload = payload,
+                        joinRef = activeJoinRef,
+                    ),
+                )
+            ) {
                 token = latestToken
             }
         }
@@ -188,7 +226,7 @@ class SupabaseNotificationRealtime(
                 webSocket.close(1000, "monitor stopped or replaced")
                 return
             }
-            sendJoin(webSocket, token)
+            joinRef = sendJoin(webSocket, token)
             startHeartbeat(webSocket, this)
         }
 
@@ -197,7 +235,15 @@ class SupabaseNotificationRealtime(
             val message = runCatching { JsonParser.parseString(text).asJsonObject }.getOrNull() ?: return
             when (message.get("event")?.asString) {
                 "phx_reply" -> {
-                    val status = message.getAsJsonObject("payload")?.getAsJsonObject("response")?.get("status")?.asString
+                    // Only the correlated channel-join reply establishes subscription.
+                    // Heartbeat replies have their own refs and must not mark the
+                    // private channel connected or trigger a false inbox reconciliation.
+                    val activeJoinRef = joinRef ?: return
+                    if (
+                        message.get("ref")?.asString != activeJoinRef ||
+                        message.get("join_ref")?.asString != activeJoinRef
+                    ) return
+                    val status = message.getAsJsonObject("payload")?.get("status")?.asString
                     if (status == "ok") {
                         retryCount = 0
                         _state.value = RealtimeConnectionState.CONNECTED
