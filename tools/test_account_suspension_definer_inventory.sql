@@ -32,6 +32,7 @@ DECLARE
     'public.api_admin_list_users_page(integer,integer,text,text)',
     'public.api_admin_set_user_role(bigint,text,text)',
     'public.api_admin_set_account_status(bigint,text,text,text)',
+    'public.api_ack_notification_realtime(bigint,text)',
     'public.api_cancel_my_incident(bigint)',
     'public.api_claim_incident(bigint)',
     'public.api_claimable_incidents()',
@@ -164,6 +165,27 @@ BEGIN
   IF unexpected_signature IS NOT NULL THEN
     RAISE EXCEPTION 'New authenticated-callable public application invoker needs explicit authorization review: %',
       unexpected_signature;
+  END IF;
+
+  -- Realtime delivery acknowledgement is a responder/driver-only SECURITY
+  -- DEFINER RPC. It must reject suspended/off-duty profiles, cross-recipient
+  -- notification IDs, and FCM tokens not registered to the caller.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_ack_notification_realtime(bigint,text)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%auth.uid()%'
+      AND p.prosrc LIKE '%p.account_status = ''active''%'
+      AND p.prosrc LIKE '%p.role IN (''responder'', ''driver'')%'
+      AND p.prosrc LIKE '%p.duty_status <> ''off_duty''%'
+      AND p.prosrc LIKE '%n.recipient_user_id = v_profile_id%'
+      AND p.prosrc LIKE '%t.profile_id = v_profile_id%'
+      AND p.prosrc LIKE '%extensions.digest(convert_to(p_token, ''UTF8''), ''sha256'')%'
+  ) THEN
+    RAISE EXCEPTION 'Realtime acknowledgement must enforce active on-duty field role, notification ownership, and registered token ownership';
   END IF;
 
   -- The Admin session inventory is a new callable definer. Its own body
@@ -312,14 +334,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 46
-     OR api_definer_count <> 35
+  IF api_callable_count <> 47
+     OR api_definer_count <> 36
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 46/35/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 47/36/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 35 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 36 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
