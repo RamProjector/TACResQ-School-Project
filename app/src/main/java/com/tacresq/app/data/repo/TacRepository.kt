@@ -174,8 +174,8 @@ class TacRepository(
                                 mutableSessionState.value = SessionState.Loading
                             } else {
                                 tokenHolder.value = null
-                                withContext(NonCancellable) { store.clear() }
                                 mutableSessionState.value = SessionState.LoggedOut
+                                withContext(NonCancellable) { store.clear() }
                             }
                         }
                     } else {
@@ -383,8 +383,8 @@ class TacRepository(
                 } catch (failure: Exception) {
                     // Never leave the lower-assurance bearer active if elevation cannot be persisted.
                     tokenHolder.value = null
-                    withContext(NonCancellable) { store.clear() }
                     mutableSessionState.value = SessionState.LoggedOut
+                    withContext(NonCancellable) { store.clear() }
                     throw failure
                 }
             }
@@ -868,7 +868,15 @@ class TacRepository(
             // the restore/MFA gate and publishes state plus token together.
             tokenHolder.value = null
             mutableSessionState.value = SessionState.Loading
-            store.save(Session(response.token, response.user))
+            try {
+                store.save(Session(response.token, response.user))
+            } catch (cancelled: CancellationException) {
+                mutableSessionState.value = SessionState.LoggedOut
+                throw cancelled
+            } catch (failure: Exception) {
+                mutableSessionState.value = SessionState.LoggedOut
+                throw failure
+            }
         }
     }
 
@@ -876,8 +884,8 @@ class TacRepository(
         sessionPublicationGate.transition {
             tokenHolder.value = null
             pendingMfaLogin = null
-            withContext(NonCancellable) { store.clear() }
             mutableSessionState.value = SessionState.LoggedOut
+            withContext(NonCancellable) { store.clear() }
         }
     }
 
@@ -886,8 +894,8 @@ class TacRepository(
             if (tokenHolder.value == expectedToken) {
                 tokenHolder.value = null
                 pendingMfaLogin = null
-                withContext(NonCancellable) { store.clear() }
                 mutableSessionState.value = SessionState.LoggedOut
+                withContext(NonCancellable) { store.clear() }
             }
         }
     }
