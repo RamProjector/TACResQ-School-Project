@@ -7,6 +7,9 @@ buildscript {
         // Keep the Android build plugin and Kotlin compiler aligned with this toolchain.
         classpath("com.android.tools.build:gradle:9.5.2")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        // Resolve the Compose compiler plugin implementation directly from Maven Central.
+        // This avoids relying on the Gradle Plugin Portal marker during GitHub dependency submission.
+        classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.4.21")
         classpath("com.google.gms:google-services:4.6.0")
 
         // Pin vulnerable AGP transitive build-time libraries to patched, compatible releases.
@@ -22,11 +25,6 @@ buildscript {
     }
 }
 
-plugins {
-    // AGP is supplied by the root buildscript classpath so its transitive
-    // dependencies can be resolved to the patched versions declared above.
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
-}
 
 tasks.register("verifyBuildToolDependencySecurity") {
     group = "verification"
