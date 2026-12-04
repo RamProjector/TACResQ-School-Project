@@ -381,4 +381,4 @@ BEGIN
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 36 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 37 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
