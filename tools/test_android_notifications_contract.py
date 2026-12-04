@@ -310,8 +310,9 @@ for forbidden in ("access_token", "fcm_token", "notification.title", "notificati
     assert forbidden not in push_service, f"FCM WorkManager input must not persist credentials or content: {forbidden}"
 fcm_lookup_index = fcm_worker.index("repository.myNotification(notificationId)")
 fcm_identity_recheck_index = fcm_worker.index("val verifiedSessionState")
-assert fcm_lookup_index < fcm_identity_recheck_index, (
-    "The intended account must be re-verified after the inbox RPC before displaying content."
+fcm_empty_result_index = fcm_worker.index("lookup.getOrNull() ?: return Result.success()")
+assert fcm_lookup_index < fcm_identity_recheck_index < fcm_empty_result_index, (
+    "The intended account must be re-verified after the inbox RPC, including empty results."
 )
 
 identity = read("app/src/main/java/com/tacresq/app/notifications/PushNotificationIdentity.kt")
