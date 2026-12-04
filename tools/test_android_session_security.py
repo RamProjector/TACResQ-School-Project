@@ -31,7 +31,24 @@ checks = {
     "transient DataStore read failures retry through the explicit policy helper": ".retryWhen { cause, attempt ->" in store and "shouldRetrySessionStoreRead(cause)" in store and "internal fun shouldRetrySessionStoreRead(cause: Throwable)" in store and "emit(emptyPreferences())" not in store,
     "DataStore retries only recoverable IO failures": "cause is IOException && cause !is kotlinx.coroutines.CancellationException" in store and "onlyRecoverableIoFailuresAreRetried" in retry_policy_test and "IOException(" in retry_policy_test and "IllegalStateException(" in retry_policy_test and "SecurityException(" in retry_policy_test and "CancellationException(" in retry_policy_test,
     "DataStore read retries use bounded exponential backoff": "sessionStoreReadRetryDelayMillis(attempt)" in store and "(1_000L shl exponent).coerceAtMost(30_000L)" in store and "retryDelayUsesCappedExponentialBackoff" in retry_policy_test,
-    "MFA restore cannot republish a session after a concurrent sign-out": "if (sessionRevision.get() != checkedRevision)" in session_gate and "sessionRevision.incrementAndGet()" in repository,
+    "MFA restore publication and sign-out invalidation share a serialized session gate": (
+        "SessionPublicationGate(tokenHolder)" in repository
+        and "sessionPublicationGate.publishIfCurrent(checkedRevision)" in session_gate
+        and "sessionPublicationGate.transitionIfCurrent(checkedRevision)" in session_gate
+        and "sessionPublicationGate.transition {" in start_session
+        and "sessionPublicationGate.transition {" in logout_flow
+        and "endSessionIfCurrent(checkedRevision, tokenAtStart)" in repository
+        and ".onEach { state ->" not in session_gate
+    ),
+    "session restore rejects delayed emissions that no longer match persisted state": (
+        "store.session.first()" in session_gate
+        and "persisted != null" in session_gate
+        and "!= loggedIn.session" in session_gate
+    ),
+    "session gate has deterministic race regression coverage": (
+        "signOutWaitsForInFlightPublicationAndClearsAfterward" in read("app/src/test/java/com/tacresq/app/data/repo/SessionPublicationGateTest.kt")
+        and "stalePublicationIsRejectedAfterSignOut" in read("app/src/test/java/com/tacresq/app/data/repo/SessionPublicationGateTest.kt")
+    ),
     "backup TOTP enrollment remains visible alongside an existing verified factor": "} else if (verified != null && enrollment == null) {" in totp_ui and "} else if (enrollment != null) {" in totp_ui,
     "pending TOTP enrollment can be cancelled while a verified factor remains": (
         "if (verifiedFactors.isNotEmpty() && pending != null)" in totp_ui
