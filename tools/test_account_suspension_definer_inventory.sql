@@ -317,8 +317,8 @@ BEGIN
     RAISE EXCEPTION 'Responder presence end must delete only the caller session derived from its JWT';
   END IF;
 
-  IF cardinality(expected_signatures) <> 40 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 35 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+  IF cardinality(expected_signatures) <> 41 OR cardinality(expected_invoker_signatures) <> 11 THEN
+    RAISE EXCEPTION 'Inventory contract must contain 36 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
