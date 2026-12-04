@@ -68,6 +68,7 @@ DECLARE
   new_notification_id bigint;
   permanent_notification_id bigint;
   realtime_acked_notification_id bigint;
+  recent_routine_notification_id bigint;
   fixture_token text := 'fcm-test-token-queue-0000000000000100';
   other_device_token text := 'fcm-test-token-queue-0000000000000200';
 BEGIN
@@ -156,11 +157,20 @@ BEGIN
     statement_timestamp() - interval '1 minute'
   ) RETURNING id INTO realtime_acked_notification_id;
 
+  -- Routine notifications retain their existing immediate FCM eligibility.
+  INSERT INTO public.user_notifications (
+    recipient_user_id, incident_id, event_type, title, body
+  ) VALUES (
+    fixture_profile_id, NULL, 'incident_status_changed',
+    'Recent routine notification', 'Do not apply the emergency Realtime grace period.'
+  ) RETURNING id INTO recent_routine_notification_id;
+
   PERFORM set_config('tacresq.test_fcm_notification_id', new_notification_id::text, true);
   PERFORM set_config('tacresq.test_fcm_token', fixture_token, true);
   PERFORM set_config('tacresq.test_fcm_other_device_token', other_device_token, true);
   PERFORM set_config('tacresq.test_fcm_auth_user_id', 'f1000000-1111-4111-8111-000000000100', true);
   PERFORM set_config('tacresq.test_fcm_realtime_acked_id', realtime_acked_notification_id::text, true);
+  PERFORM set_config('tacresq.test_fcm_recent_routine_id', recent_routine_notification_id::text, true);
 END;
 $fcm_queue_seed$;
 
@@ -211,6 +221,7 @@ DECLARE
   claimed_count integer;
   new_notification_claims integer;
   other_device_fallbacks integer;
+  routine_notification_claims integer;
 BEGIN
   SELECT count(*),
          count(*) FILTER (
@@ -220,13 +231,17 @@ BEGIN
          count(*) FILTER (
            WHERE notification_id = current_setting('tacresq.test_fcm_realtime_acked_id')::bigint
              AND token = current_setting('tacresq.test_fcm_other_device_token')
+         ),
+         count(*) FILTER (
+           WHERE notification_id = current_setting('tacresq.test_fcm_recent_routine_id')::bigint
          )
-    INTO claimed_count, new_notification_claims, other_device_fallbacks
+    INTO claimed_count, new_notification_claims, other_device_fallbacks, routine_notification_claims
     FROM public.api_claim_fcm_delivery_batch(50, 600);
 
-  IF claimed_count <> 2 OR new_notification_claims <> 1 OR other_device_fallbacks <> 1 THEN
-    RAISE EXCEPTION 'Expected normal fallback for unacknowledged device and no fallback for acknowledged device; count %, normal %, other-device %',
-      claimed_count, new_notification_claims, other_device_fallbacks;
+  IF claimed_count <> 4 OR new_notification_claims <> 1 OR other_device_fallbacks <> 1
+     OR routine_notification_claims <> 2 THEN
+    RAISE EXCEPTION 'Expected emergency per-device fallback plus immediate routine delivery; count %, emergency normal %, emergency other-device %, routine %',
+      claimed_count, new_notification_claims, other_device_fallbacks, routine_notification_claims;
   END IF;
 
   SELECT count(*) INTO claimed_count
