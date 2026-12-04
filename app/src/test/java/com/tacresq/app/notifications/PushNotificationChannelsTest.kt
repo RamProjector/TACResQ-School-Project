@@ -35,6 +35,13 @@ class PushNotificationChannelsTest {
     }
 
     @Test
+    fun dispatcherNewRequestIsClassifiedSeparatelyFromFieldUnitAssignment() {
+        assertTrue(PushNotificationChannels.isNewRequestForDispatcher("incident_request_created", Role.DISPATCHER))
+        assertFalse(PushNotificationChannels.isNewRequestForDispatcher("incident_request_created", Role.RESPONDER))
+        assertFalse(PushNotificationChannels.isNewRequestForDispatcher("incident_assigned", Role.DISPATCHER))
+    }
+
+    @Test
     fun requesterDispatcherAndAdminAssignmentsStayOnOrdinaryChannel() {
         listOf(Role.REQUESTER, Role.DISPATCHER, Role.ADMIN).forEach { role ->
             assertFalse(PushNotificationChannels.isEmergencyEvent("incident_assigned", role))
