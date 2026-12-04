@@ -56,7 +56,7 @@ class SupabaseTacApi private constructor(
             it.status.equals("verified", ignoreCase = true) && !it.factorType.equals("totp", ignoreCase = true)
         }
         if (verifiedTotp == null && hasUnsupportedVerifiedFactor) {
-            throw IOException("This account has a verified authenticator type that TACResQ Android cannot verify yet. Contact support before signing in.")
+            throw UnsupportedMfaFactorException("This account has a verified authenticator type that TACResQ Android cannot verify yet. Contact support before signing in.")
         }
         if (verifiedTotp != null) {
             val challenge = auth.challengeFactor(verifiedTotp.id, EmptyRpcBody(), "Bearer $token")
@@ -600,7 +600,7 @@ private interface RenderAuthWire {
 }
 
 private interface SupabaseAuthWire {
-    @GET("auth/v1/factors")
+    @GET("auth/v1/user")
     suspend fun factors(@Header("Authorization") authorization: String? = null): SupabaseMfaFactors
 
     @POST("auth/v1/factors")
@@ -844,10 +844,15 @@ private data class SupabaseSession(
     @SerializedName("expires_in") val expiresInSeconds: Long?,
 )
 private data class SupabaseMfaFactors(
-    val all: List<SupabaseMfaFactor>?,
-    val totp: List<SupabaseMfaFactor>?,
-    val phone: List<SupabaseMfaFactor>?,
-)
+    val factors: List<SupabaseMfaFactor>?,
+) {
+    val all: List<SupabaseMfaFactor>? get() = factors
+    val totp: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("totp", ignoreCase = true) }
+    val phone: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("phone", ignoreCase = true) }
+}
+
+/** A verified authentication policy the current Android client cannot satisfy. */
+class UnsupportedMfaFactorException(message: String) : IOException(message)
 private data class SupabaseMfaFactor(
     val id: String,
     val status: String,
