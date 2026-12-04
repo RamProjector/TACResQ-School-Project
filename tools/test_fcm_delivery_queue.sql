@@ -253,6 +253,117 @@ END;
 $fcm_first_claim$;
 RESET ROLE;
 
+-- Dispatcher new-request alerts use the same Realtime-first grace window and
+-- per-device acknowledgement as field-unit assignments.
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('f2000000-2222-4222-8222-000000000200', 'fcm-dispatcher-fixture@example.test',
+   '{"name":"FCM Dispatcher Fixture","phone":"+63917000200"}');
+
+DO $fcm_dispatcher_seed$
+DECLARE
+  dispatcher_profile_id bigint;
+  dispatcher_token text := 'fcm-test-token-dispatcher-0000000000200';
+  recent_request_id bigint;
+  acknowledged_request_id bigint;
+BEGIN
+  SELECT id INTO dispatcher_profile_id
+    FROM public.profiles
+   WHERE auth_user_id = 'f2000000-2222-4222-8222-000000000200';
+  IF dispatcher_profile_id IS NULL THEN
+    RAISE EXCEPTION 'FCM dispatcher fixture profile was not created';
+  END IF;
+  UPDATE public.profiles
+     SET role = 'dispatcher', duty_status = NULL
+   WHERE id = dispatcher_profile_id;
+
+  INSERT INTO public.fcm_tokens (profile_id, token)
+  VALUES (dispatcher_profile_id, dispatcher_token);
+
+  INSERT INTO public.user_notifications (
+    recipient_user_id, incident_id, event_type, title, body
+  ) VALUES (
+    dispatcher_profile_id, NULL, 'incident_request_created',
+    'Recent dispatcher request', 'Must wait for Realtime.'
+  ) RETURNING id INTO recent_request_id;
+
+  INSERT INTO public.user_notifications (
+    recipient_user_id, incident_id, event_type, title, body, created_at
+  ) VALUES (
+    dispatcher_profile_id, NULL, 'incident_request_created',
+    'Acknowledged dispatcher request', 'This dispatcher device received Realtime.',
+    statement_timestamp() - interval '1 minute'
+  ) RETURNING id INTO acknowledged_request_id;
+
+  PERFORM set_config('tacresq.test_dispatcher_auth_user_id',
+    'f2000000-2222-4222-8222-000000000200', true);
+  PERFORM set_config('tacresq.test_dispatcher_token', dispatcher_token, true);
+  PERFORM set_config('tacresq.test_dispatcher_recent_request_id',
+    recent_request_id::text, true);
+  PERFORM set_config('tacresq.test_dispatcher_acked_request_id',
+    acknowledged_request_id::text, true);
+END;
+$fcm_dispatcher_seed$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  current_setting('tacresq.test_dispatcher_auth_user_id'),
+  true
+);
+DO $fcm_dispatcher_ack$
+BEGIN
+  IF public.api_ack_notification_realtime(
+    current_setting('tacresq.test_dispatcher_acked_request_id')::bigint,
+    current_setting('tacresq.test_dispatcher_token')
+  ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'An active dispatcher must be able to acknowledge its own Realtime request alert';
+  END IF;
+END;
+$fcm_dispatcher_ack$;
+RESET ROLE;
+
+SET LOCAL ROLE service_role;
+DO $fcm_dispatcher_grace$
+DECLARE
+  recent_id bigint := current_setting('tacresq.test_dispatcher_recent_request_id')::bigint;
+  acknowledged_id bigint := current_setting('tacresq.test_dispatcher_acked_request_id')::bigint;
+  claimed_recent integer;
+  claimed_acknowledged integer;
+BEGIN
+  SELECT count(*) FILTER (WHERE notification_id = recent_id),
+         count(*) FILTER (WHERE notification_id = acknowledged_id)
+    INTO claimed_recent, claimed_acknowledged
+    FROM public.api_claim_fcm_delivery_batch(50, 600);
+  IF claimed_recent <> 0 OR claimed_acknowledged <> 0 THEN
+    RAISE EXCEPTION 'Recent dispatcher alerts must wait 20 seconds and acknowledged dispatcher alerts must skip FCM; recent %, acknowledged %',
+      claimed_recent, claimed_acknowledged;
+  END IF;
+END;
+$fcm_dispatcher_grace$;
+RESET ROLE;
+
+UPDATE public.user_notifications
+   SET created_at = statement_timestamp() - interval '1 minute'
+ WHERE id = current_setting('tacresq.test_dispatcher_recent_request_id')::bigint;
+
+SET LOCAL ROLE service_role;
+DO $fcm_dispatcher_fallback$
+DECLARE
+  expected_id bigint := current_setting('tacresq.test_dispatcher_recent_request_id')::bigint;
+  claimed_count integer;
+  claimed_id bigint;
+BEGIN
+  SELECT count(*), min(notification_id)
+    INTO claimed_count, claimed_id
+    FROM public.api_claim_fcm_delivery_batch(50, 600);
+  IF claimed_count <> 1 OR claimed_id <> expected_id THEN
+    RAISE EXCEPTION 'An unacknowledged dispatcher alert must become FCM-eligible after the grace window; count %, id %',
+      claimed_count, claimed_id;
+  END IF;
+END;
+$fcm_dispatcher_fallback$;
+RESET ROLE;
+
 -- Failed work is excluded until its backoff expires, then is atomically re-claimed.
 UPDATE public.fcm_delivery_attempts
    SET status = 'failed',
