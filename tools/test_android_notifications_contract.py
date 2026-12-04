@@ -391,7 +391,7 @@ for required in (
 
 
 for required in (
-    "savedInstanceState?.getString(STATE_NOTIFICATION_ID)",
+    "state.getString(STATE_NOTIFICATION_ID)",
     "onSaveInstanceState(outState: Bundle)",
     "outState.putString(STATE_NOTIFICATION_ID, it.notificationId)",
     "private fun consumeNotificationTap()",
