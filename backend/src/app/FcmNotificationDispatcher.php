@@ -217,7 +217,7 @@ class FcmNotificationDispatcher
                 }
                 $profileId = (int) ($row['id'] ?? 0);
                 $role = $row['role'] ?? null;
-                if ($profileId > 0 && in_array($role, ['responder', 'driver'], true)) {
+                if ($profileId > 0 && in_array($role, ['responder', 'driver', 'dispatcher'], true)) {
                     $roles[$profileId] = $role;
                 }
             }
