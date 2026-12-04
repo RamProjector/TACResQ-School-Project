@@ -90,16 +90,17 @@ data class AuthUiState(
     val mfaError: String? = null,
 )
 
-class AuthViewModel(
+class AuthViewModel internal constructor(
     private val repo: AuthRepository,
     private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+    initialState: AuthUiState = AuthUiState(),
 ) : ViewModel() {
     private val loginCooldown = LoginRetryCooldown()
     private var loginCooldownJob: Job? = null
     private val recoveryCooldown = LoginRetryCooldown()
     private var recoveryCooldownJob: Job? = null
     private var recoveryJob: Job? = null
-    private val _state = MutableStateFlow(AuthUiState())
+    private val _state = MutableStateFlow(initialState)
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
     fun login(email: String, password: String) {
