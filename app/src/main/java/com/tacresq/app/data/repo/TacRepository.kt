@@ -549,6 +549,28 @@ class TacRepository(
         notificationApi.myUnreadNotificationsPage(limit, beforeCreatedAt, beforeId)
     }
 
+    override suspend fun acknowledgeEmergencyNotification(notificationId: Long): Result<Boolean> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(notificationId > 0) { "Notification ID must be positive." }
+        notificationApi.acknowledgeEmergencyNotification(notificationId)
+    }
+
+    override suspend fun myUnacknowledgedEmergencyAlertsPage(
+        limit: Int,
+        beforeCreatedAt: String?,
+        beforeId: Long?,
+    ): Result<List<UserNotification>> = call {
+        val notificationApi = api as? TacNotificationApi
+            ?: throw ApiException("Notifications are not available with the configured backend.")
+        require(limit in 1..100) { "Emergency alert page size must be between 1 and 100." }
+        require((beforeCreatedAt == null) == (beforeId == null)) { "Emergency alert cursor is incomplete." }
+        require(beforeCreatedAt?.isNotBlank() != false && (beforeId == null || beforeId > 0)) {
+            "Emergency alert cursor is invalid."
+        }
+        notificationApi.myUnacknowledgedEmergencyAlertsPage(limit, beforeCreatedAt, beforeId)
+    }
+
     override suspend fun myNotification(notificationId: Long): Result<UserNotification?> = call {
         val notificationApi = api as? TacNotificationApi
             ?: throw ApiException("Notifications are not available with the configured backend.")
