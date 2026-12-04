@@ -1,8 +1,8 @@
 package com.tacresq.app
 
 import android.app.Application
-import com.tacresq.app.data.sync.OfflineSyncScheduler
 import com.google.firebase.FirebaseApp
+import com.tacresq.app.data.sync.OfflineSyncScheduler
 import com.tacresq.app.notifications.PushNotificationChannels
 
 class TacResqApp : Application() {
