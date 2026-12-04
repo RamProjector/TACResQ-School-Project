@@ -22,6 +22,7 @@ object NotificationAlertPublisher {
     private const val KEY_DISPLAYED_IDS = "displayed_notification_ids_ordered"
     private const val LEGACY_KEY_DISPLAYED_IDS = "displayed_notification_ids"
     private const val MAX_REMEMBERED_IDS = 200
+    private const val KEY_ACTIVE_EMERGENCY_IDS = "active_emergency_notification_ids"
 
     fun wasDisplayed(context: Context, notificationId: String): Boolean {
         if (notificationId.isBlank()) return false
@@ -56,6 +57,60 @@ object NotificationAlertPublisher {
         body = notification.body.orEmpty(),
         incidentId = notification.incidentId?.toString(),
     )
+
+    fun publishEmergencyAlarm(
+        context: Context,
+        notification: UserNotification,
+        role: Role,
+    ): Boolean = publish(
+        context = context,
+        notificationId = notification.id.toString(),
+        eventType = notification.eventType,
+        role = role,
+        title = notification.title.orEmpty(),
+        body = notification.body.orEmpty(),
+        incidentId = notification.incidentId?.toString(),
+        ongoing = true,
+    )
+
+    fun cancelEmergencyAlarm(context: Context, notificationId: Long) {
+        if (notificationId < 1) return
+        NotificationManagerCompat.from(context).cancel(
+            PushNotificationIdentity.notificationManagerTag(notificationId.toString()),
+            0,
+        )
+    }
+
+    fun reconcileEmergencyAlarms(
+        context: Context,
+        notifications: List<UserNotification>,
+        role: Role,
+    ): Boolean {
+        val appContext = context.applicationContext
+        val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val previousIds = preferences.getStringSet(KEY_ACTIVE_EMERGENCY_IDS, emptySet()).orEmpty()
+        if (!PushNotificationChannels.emergencyAlertsEnabled(appContext)) {
+            previousIds.forEach { id ->
+                NotificationManagerCompat.from(appContext).cancel(
+                    PushNotificationIdentity.notificationManagerTag(id),
+                    0,
+                )
+            }
+            preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, emptySet()).apply()
+            return false
+        }
+
+        val activeIds = notifications.map { it.id.toString() }.toSet()
+        (previousIds - activeIds).forEach { id ->
+            NotificationManagerCompat.from(appContext).cancel(
+                PushNotificationIdentity.notificationManagerTag(id),
+                0,
+            )
+        }
+        notifications.forEach { publishEmergencyAlarm(appContext, it, role) }
+        preferences.edit().putStringSet(KEY_ACTIVE_EMERGENCY_IDS, activeIds).apply()
+        return PushNotificationChannels.emergencyAlertsAudible(appContext)
+    }
 
     fun publishFallbackPrompt(
         context: Context,
@@ -137,14 +192,15 @@ object NotificationAlertPublisher {
         title: String,
         body: String,
         incidentId: String?,
+        ongoing: Boolean = false,
     ): Boolean {
-        if (notificationId.isBlank() || !PushTokenCoordinator.notificationsAllowed(context)) return false
+        if (notificationId.isBlank() || !PushNotificationChannels.emergencyAlertsEnabled(context)) return false
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         synchronized(this) {
             val displayed = readDisplayedIds(preferences)
             // Realtime and FCM share one handled-ID history. Baseline history is
             // intentionally suppressed too, so never re-display a known ID.
-            if (notificationId in displayed) return true
+            if (notificationId in displayed && !ongoing) return true
 
             PushNotificationChannels.ensure(context)
             val channelId = PushNotificationChannels.channelFor(eventType, role)
@@ -187,15 +243,40 @@ object NotificationAlertPublisher {
                         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                         .build(),
                 )
-                .setAutoCancel(true)
+                .setAutoCancel(!ongoing)
+                .setOngoing(ongoing)
+                .setOnlyAlertOnce(ongoing)
+                .setCategory(if (ongoing) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_EVENT)
                 .setPriority(if (emergency) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-                .build()
+            if (ongoing) {
+                notification.addAction(
+                    0,
+                    "Acknowledge",
+                    PendingIntent.getActivity(
+                        context,
+                        "ack:$notificationId".hashCode(),
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            data = Uri.parse("tacresq://notifications/$notificationId/acknowledge")
+                            putExtra(TacResqFirebaseMessagingService.EXTRA_NOTIFICATION_ID, notificationId)
+                            putExtra(PushNotificationTap.EXTRA_ACKNOWLEDGE_ALERT, true)
+                        }.let { intent ->
+                            PendingIntent.getActivity(
+                                context,
+                                "ack:$notificationId".hashCode(),
+                                intent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                            )
+                        },
+                )
+            }
+            val builtNotification = notification.build()
 
             return try {
                 NotificationManagerCompat.from(context).notify(
                     PushNotificationIdentity.notificationManagerTag(notificationId),
                     0,
-                    notification,
+                    builtNotification,
                 )
                 displayed.add(notificationId)
                 trimOldest(displayed)
