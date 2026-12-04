@@ -365,7 +365,7 @@ BEGIN
       AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
       AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
       AND p.prosrc LIKE '%n.recipient_user_id = actor_profile_id%'
-      AND p.prosrc LIKE '%n.acknowledged_at = coalesce(n.acknowledged_at, now())%'
+      AND p.prosrc LIKE '%SET acknowledged_at = coalesce(n.acknowledged_at, now())%'
       AND p.prosrc NOT LIKE '%read_at =%'
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
       AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
@@ -383,6 +383,7 @@ BEGIN
       AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
       AND p.prosrc LIKE '%n.recipient_user_id = actor_profile_id%'
       AND p.prosrc LIKE '%n.acknowledged_at IS NULL%'
+      AND p.prosrc NOT LIKE '%n.read_at IS NULL%'
       AND p.prosrc LIKE '%i.status = ''pending''%'
       AND p.prosrc LIKE '%a.user_id = actor_profile_id%'
       AND p.prosrc LIKE '%(n.created_at, n.id) < (p_before_created_at, p_before_id)%'
