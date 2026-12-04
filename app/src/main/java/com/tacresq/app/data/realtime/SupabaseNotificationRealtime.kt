@@ -242,6 +242,7 @@ class SupabaseNotificationRealtime(
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            if (socket !== webSocket) return
             scheduleReconnect(webSocket)
         }
 
