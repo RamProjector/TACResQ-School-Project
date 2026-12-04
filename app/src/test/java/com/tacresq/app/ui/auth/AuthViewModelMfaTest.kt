@@ -1,6 +1,7 @@
 package com.tacresq.app.ui.auth
 
 import com.tacresq.app.data.repo.AuthRepository
+import com.tacresq.app.data.remote.TotpFactor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,10 +41,16 @@ class AuthViewModelMfaTest {
 
     private class FakeAuthRepository : AuthRepository {
         override var hasPendingMfaLogin: Boolean = true
+        override val pendingMfaFactors = listOf(
+            TotpFactor("factor-11111111", "verified", "totp", "Primary phone"),
+            TotpFactor("factor-22222222", "verified", "totp", "Backup phone"),
+        )
         var completeCalls = 0
         var cancelCalls = 0
-        var complete: suspend (String) -> Result<Unit> = {
+        var lastFactorId: String? = null
+        var complete: suspend (String, String) -> Result<Unit> = { _, factorId ->
             completeCalls++
+            lastFactorId = factorId
             Result.success(Unit)
         }
 
@@ -51,7 +58,7 @@ class AuthViewModelMfaTest {
         override suspend fun register(name: String, email: String, phone: String, password: String): Result<Unit> =
             Result.success(Unit)
         override suspend fun resendSignupConfirmation(email: String): Result<Unit> = Result.success(Unit)
-        override suspend fun completeMfaLogin(code: String): Result<Unit> = complete(code)
+        override suspend fun completeMfaLogin(code: String, factorId: String): Result<Unit> = complete(code, factorId)
         override fun cancelMfaLogin() {
             cancelCalls++
             hasPendingMfaLogin = false
@@ -66,7 +73,11 @@ class AuthViewModelMfaTest {
     private fun viewModel(repository: FakeAuthRepository) = AuthViewModel(
         repo = repository,
         elapsedRealtime = { 1L },
-        initialState = AuthUiState(mfaRequired = true),
+        initialState = AuthUiState(
+            mfaRequired = true,
+            mfaFactors = repository.pendingMfaFactors,
+            selectedMfaFactorId = repository.pendingMfaFactors.first().id,
+        ),
     )
 
     @Test
@@ -89,8 +100,9 @@ class AuthViewModelMfaTest {
     fun secondSubmissionWhileLoadingDoesNotStartAnotherRequest() = runTest {
         val repository = FakeAuthRepository()
         val response = CompletableDeferred<Result<Unit>>()
-        repository.complete = {
+        repository.complete = { _, factorId ->
             repository.completeCalls++
+            repository.lastFactorId = factorId
             response.await()
         }
         val vm = viewModel(repository)
@@ -110,8 +122,9 @@ class AuthViewModelMfaTest {
     @Test
     fun failedVerificationClearsLoadingAndKeepsMfaPrompt() = runTest {
         val repository = FakeAuthRepository()
-        repository.complete = {
+        repository.complete = { _, factorId ->
             repository.completeCalls++
+            repository.lastFactorId = factorId
             Result.failure(IllegalStateException("The code is invalid."))
         }
         val vm = viewModel(repository)
@@ -123,6 +136,19 @@ class AuthViewModelMfaTest {
         assertFalse(vm.state.value.loading)
         assertTrue(vm.state.value.mfaRequired)
         assertEquals("The code is invalid.", vm.state.value.mfaError)
+    }
+
+    @Test
+    fun selectedBackupAuthenticatorIsPassedToRepository() = runTest {
+        val repository = FakeAuthRepository()
+        val vm = viewModel(repository)
+
+        vm.selectMfaFactor("factor-22222222")
+        vm.completeMfaLogin("123456")
+        advanceUntilIdle()
+
+        assertEquals(1, repository.completeCalls)
+        assertEquals("factor-22222222", repository.lastFactorId)
     }
 
     @Test
