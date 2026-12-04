@@ -55,6 +55,14 @@ class SupabaseAuthLoginProxyTest {
     }
 
 
+    private fun jwtWithAal(aal: String): String {
+        val header = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"alg":"HS256","typ":"JWT"}""".toByteArray())
+        val payload = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"sub":"user-123","aal":"$aal"}""".toByteArray())
+        return "$header.$payload.signature"
+    }
+
     @Test
     fun passwordSignInRequiresTotpChallengeWhenVerifiedFactorExists() = runBlocking {
         val server = MockWebServer()
@@ -62,11 +70,14 @@ class SupabaseAuthLoginProxyTest {
         try {
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"aal1-token"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody(
-                """{"factors":[{"id":"factor-12345678","factor_type":"totp","status":"verified"}]}"""
+                """{"factors":[
+                    {"id":"factor-12345678","factor_type":"totp","status":"verified","friendly_name":"Primary phone"},
+                    {"id":"factor-87654321","factor_type":"totp","status":"verified","friendly_name":"Backup phone"}
+                ]}"""
             ))
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"challenge-12345678"}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":7,"name":"Test Requester","email":"test@example.com","role":"requester"}"""))
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"aal2-token","expires_in":3600}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"challenge-87654321"}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"access_token":"${jwtWithAal("aal2")}","expires_in":3600}"""))
             server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":7,"name":"Test Requester","email":"test@example.com","role":"requester"}"""))
 
             val api = SupabaseTacApi.createForTesting(
@@ -75,8 +86,9 @@ class SupabaseAuthLoginProxyTest {
             ) as TacMfaApi
             val login = (api as TacApi).login(LoginRequest("test@example.com", "test-password"))
             assertTrue(login.requiresMfa)
-            assertEquals("factor-12345678", login.mfaFactorId)
-            assertEquals("challenge-12345678", login.mfaChallengeId)
+            assertEquals(2, login.mfaFactors.size)
+            assertEquals("factor-12345678", login.mfaFactors[0].id)
+            assertEquals("factor-87654321", login.mfaFactors[1].id)
 
             val passwordRequest = server.takeRequest()
             assertEquals("POST", passwordRequest.method)
@@ -86,25 +98,25 @@ class SupabaseAuthLoginProxyTest {
             assertEquals("GET", factorsRequest.method)
             assertEquals("/auth/v1/user", factorsRequest.path)
             assertEquals("Bearer aal1-token", factorsRequest.getHeader("Authorization"))
-            val challengeRequest = server.takeRequest()
-            assertEquals("/auth/v1/factors/factor-12345678/challenge", challengeRequest.path)
-            assertEquals("Bearer aal1-token", challengeRequest.getHeader("Authorization"))
             val firstProfile = server.takeRequest()
             assertEquals("/rest/v1/rpc/api_me", firstProfile.path)
             assertEquals("Bearer aal1-token", firstProfile.getHeader("Authorization"))
+            assertEquals(3, server.requestCount)
 
             val verified = api.verifyLoginTotp(
                 login.token,
-                login.mfaFactorId!!,
-                login.mfaChallengeId!!,
+                login.mfaFactors[1].id,
                 "123456",
             )
-            assertEquals("aal2-token", verified.token)
+            assertEquals("${jwtWithAal("aal2")}", verified.token)
             assertTrue(!verified.requiresMfa)
+            val challengeRequest = server.takeRequest()
+            assertEquals("/auth/v1/factors/factor-87654321/challenge", challengeRequest.path)
+            assertEquals("Bearer aal1-token", challengeRequest.getHeader("Authorization"))
             val verifyRequest = server.takeRequest()
-            assertEquals("/auth/v1/factors/factor-12345678/verify", verifyRequest.path)
+            assertEquals("/auth/v1/factors/factor-87654321/verify", verifyRequest.path)
             assertEquals("Bearer aal1-token", verifyRequest.getHeader("Authorization"))
-            assertTrue(verifyRequest.body.readUtf8().contains("\"code\":\"123456\""))
+            assertTrue(verifyRequest.body.readUtf8().contains("\\\"code\\\":\\\"123456\\\""))
             val elevatedProfile = server.takeRequest()
             assertEquals("Bearer aal2-token", elevatedProfile.getHeader("Authorization"))
         } finally {
