@@ -193,7 +193,7 @@ class EmergencyNotificationService : Service() {
         role: Role,
     ) {
         val displayed = NotificationAlertPublisher.publish(this, notification, role)
-        if (displayed && (role == Role.RESPONDER || role == Role.DRIVER)) {
+        if (displayed && role in setOf(Role.DISPATCHER, Role.RESPONDER, Role.DRIVER)) {
             container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
                 container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
             }
