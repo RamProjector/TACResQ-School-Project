@@ -120,8 +120,22 @@ class EmergencyNotificationService : Service() {
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
         val lastProcessedKey = "$KEY_LAST_PROCESSED_NOTIFICATION_ID:$profileId"
         if (!preferences.contains(lastProcessedKey)) {
+            // Do not replay an entire historical inbox on first install. An unread
+            // assignment is different: it may be the active incident that caused
+            // this responder/driver to sign in, so it must still produce an alert.
             notifications.forEach { notification ->
-                NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
+                val isPendingAssignment =
+                    notification.eventType == "incident_assigned" && notification.readAt == null
+                if (isPendingAssignment) {
+                    val displayed = NotificationAlertPublisher.publish(this, notification, role)
+                    if (displayed) {
+                        container.pushTokenCoordinator.registeredTokensForRealtimeAck().forEach { fcmToken ->
+                            container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)
+                        }
+                    }
+                } else {
+                    NotificationAlertPublisher.rememberAsExisting(this, notification.id.toString())
+                }
             }
             val baselineId = notifications.maxOfOrNull { it.id } ?: 0L
             preferences.edit().putLong(lastProcessedKey, baselineId).apply()
