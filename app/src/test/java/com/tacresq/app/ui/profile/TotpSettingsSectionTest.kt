@@ -28,4 +28,21 @@ class TotpSettingsSectionTest {
     fun noVerifiedFactorReturnsNullEvenWhenPendingFactorExists() {
         assertNull(selectedVerifiedTotpFactor(listOf(pending), pending.id))
     }
+
+    @Test
+    fun cancellingPendingFactorPreservesExistingVerifiedAuthenticator() {
+        val mixedFactors = listOf(primary, pending)
+
+        val factorToCancel = pendingTotpFactorToCancel(mixedFactors, pending.id)
+
+        assertEquals(pending, factorToCancel)
+        val remainingFactors = mixedFactors.filterNot { it.id == factorToCancel?.id }
+        assertEquals(listOf(primary), remainingFactors)
+        assertEquals(primary, selectedVerifiedTotpFactor(remainingFactors, primary.id))
+    }
+
+    @Test
+    fun verifiedFactorCannotBeSelectedForPendingCancellation() {
+        assertNull(pendingTotpFactorToCancel(listOf(primary, pending), primary.id))
+    }
 }
