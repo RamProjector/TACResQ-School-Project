@@ -42,14 +42,9 @@ class FcmNotificationReconciliationWorker(
         return try {
             val lookup = app.container.repository.myNotification(notificationId)
             if (lookup.isFailure) return Result.retry()
-            val notification = lookup.getOrNull() ?: return Result.success()
-            // The inbox RPC is caller-scoped. Still require the exact requested record
-            // and unread state before showing anything derived from server content.
-            if (notification.id != notificationId || notification.readAt != null) {
-                return Result.success()
-            }
-            // Re-check identity after the network request: the account can change while
-            // the RPC is in flight, and the response must never cross that boundary.
+            // Re-check identity immediately after the network request, even when the
+            // caller-scoped lookup returns no row. The account may have switched while
+            // the RPC was in flight; keep the hint for the intended account to retry.
             val verifiedSessionState = app.container.repository.sessionState.value
             if (!PushNotificationRecipientPolicy.shouldDisplay(
                     recipientProfileId.toString(),
@@ -57,6 +52,12 @@ class FcmNotificationReconciliationWorker(
                 )
             ) {
                 return Result.retry()
+            }
+            val notification = lookup.getOrNull() ?: return Result.success()
+            // The inbox RPC is caller-scoped. Still require the exact requested record
+            // and unread state before showing anything derived from server content.
+            if (notification.id != notificationId || notification.readAt != null) {
+                return Result.success()
             }
             val role = (verifiedSessionState as? SessionState.LoggedIn)?.session?.user?.role
                 ?: return Result.retry()
