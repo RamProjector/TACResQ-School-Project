@@ -196,7 +196,7 @@ for required in (
     "container.repository.acknowledgeRealtimeNotification(notification.id, fcmToken)",
     "KEY_BASELINE_ESTABLISHED",
     "NotificationAlertPublisher.wasDisplayed(this, notification.id.toString())",
-    "notifications.filter { notification ->",
+    "notifications.forEach notificationLoop@ { notification ->",
     "val isImmediateEmergencyAlert =",
     'role == Role.DISPATCHER && notification.eventType == "incident_request_created"',
     'notification.eventType == "incident_assigned"',
