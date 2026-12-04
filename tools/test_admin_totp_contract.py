@@ -232,6 +232,9 @@ assert "invalidate already-issued access tokens" in device_security
 assert "not an immediate device lockout" in device_security
 assert "does not revoke Supabase Auth sessions" in device_security
 assert "admin-device-security__scope-note" in device_security
+assert "Android device registration is paused" in device_security
+assert "browser registry enrollment is not implemented" in device_security
+assert "not a complete device inventory" in device_security
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
