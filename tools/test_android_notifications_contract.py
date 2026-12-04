@@ -384,6 +384,11 @@ assert "val emergency = PushNotificationChannels.isEmergencyEvent(eventType, rol
 assert "val recipientRole = (sessionState as? SessionState.LoggedIn)?.session?.user?.role ?: return" in push_service
 assert "NotificationAlertPublisher.publish(" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "KEY_DISPLAYED_IDS" in publisher and "notificationId in displayed" in publisher
+assert "displayed_notification_ids_ordered" in publisher
+assert "org.json.JSONArray(ordered)" in publisher
+assert "trimOldest(displayed)" in publisher
+assert "remove(LEGACY_KEY_DISPLAYED_IDS)" in publisher
+assert "getStringSet(LEGACY_KEY_DISPLAYED_IDS" in publisher, "Legacy deduplication history must migrate without losing existing IDs."
 assert "container.notificationRealtime.start()" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "notificationHints.collect" in read("app/src/main/java/com/tacresq/app/notifications/EmergencyNotificationService.kt")
 assert "ContextCompat.startForegroundService(context, EmergencyNotificationService.startIntent(context, user.id))" in root
