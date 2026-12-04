@@ -3,7 +3,7 @@ package com.tacresq.app.notifications
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.tacresq.app.TacResQApp
+import com.tacresq.app.TacResqApp
 import com.tacresq.app.data.model.SessionState
 import kotlinx.coroutines.CancellationException
 
@@ -27,7 +27,7 @@ class FcmNotificationReconciliationWorker(
             return Result.success()
         }
 
-        val app = applicationContext as? TacResQApp ?: return Result.retry()
+        val app = applicationContext as? TacResqApp ?: return Result.retry()
         val sessionState = app.container.repository.sessionState.value
         when (sessionState) {
             SessionState.Loading, SessionState.RestoreFailed, SessionState.LoggedOut -> return Result.retry()
