@@ -525,7 +525,8 @@ class SessionStore(
         val evidenceDirectory = File(context.filesDir, "requester-evidence").canonicalFile
         record.attachments.forEach { attachment ->
             require(attachment.mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"))
-            require(attachment.sizeBytes in 1..(if (attachment.mimeType.startsWith("video/")) 50L else 10L) * 1024L * 1024L)
+            val maxBytes = (if (attachment.mimeType.startsWith("video/")) 50L else 10L) * 1024L * 1024L
+            require(attachment.sizeBytes in 1..maxBytes)
             UUID.fromString(attachment.clientUploadId)
             val file = File(attachment.filePath).canonicalFile
             require(file.path.startsWith(evidenceDirectory.path + File.separator)) {
