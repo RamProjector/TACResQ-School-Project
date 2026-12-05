@@ -1134,8 +1134,16 @@ fun RequesterScreen(
     var showEditEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
     var pendingEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
-    fun uploadEditMediaUris(picked: List<Uri>, replacementId: String?) {
-        val editing = incidentToEdit ?: return
+    fun uploadEditMediaUris(
+        picked: List<Uri>,
+        replacementId: String?,
+        captureFilePath: String? = null,
+    ) {
+        val editing = incidentToEdit
+        if (editing == null) {
+            captureFilePath?.let { File(it).delete() }
+            return
+        }
         val availableSlots = if (replacementId != null) 1
             else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
         editMediaSelectionError = when {
@@ -1154,37 +1162,41 @@ fun RequesterScreen(
             }
         }
         scope.launch {
-            for (uri in selected) {
-                val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
-                val sizeBytes = runCatching {
-                    context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
-                }.getOrNull() ?: -1L
-                val maxBytes = when (mimeType) {
-                    "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
-                    "video/mp4", "video/webm" -> 50L * 1024L * 1024L
-                    else -> 0L
-                }
-                if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
-                    editMediaSelectionError = when {
-                        mimeType == null -> "The selected file type could not be verified."
-                        maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
-                        mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
-                        else -> "Videos must be 50 MiB or smaller."
+            try {
+                for (uri in selected) {
+                    val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
+                    val sizeBytes = runCatching {
+                        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                    }.getOrNull() ?: -1L
+                    val maxBytes = when (mimeType) {
+                        "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
+                        "video/mp4", "video/webm" -> 50L * 1024L * 1024L
+                        else -> 0L
                     }
-                    continue
+                    if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
+                        editMediaSelectionError = when {
+                            mimeType == null -> "The selected file type could not be verified."
+                            maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
+                            mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
+                            else -> "Videos must be 50 MiB or smaller."
+                        }
+                        continue
+                    }
+                    val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
+                    val result = vm.uploadIncidentMediaEdit(
+                        editing.id,
+                        java.util.UUID.randomUUID().toString(),
+                        mimeType,
+                        sizeBytes,
+                        body,
+                        replacementId,
+                    )
+                    if (result.isFailure) break
                 }
-                val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
-                val result = vm.uploadIncidentMediaEdit(
-                    editing.id,
-                    java.util.UUID.randomUUID().toString(),
-                    mimeType,
-                    sizeBytes,
-                    body,
-                    replacementId,
-                )
-                if (result.isFailure) break
+            } finally {
+                captureFilePath?.let { path -> runCatching { File(path).delete() } }
+                editReplacementAttachmentId = null
             }
-            editReplacementAttachmentId = null
         }
     }
     val editPhotoCaptureLauncher = rememberLauncherForActivityResult(
@@ -1192,7 +1204,7 @@ fun RequesterScreen(
     ) { captured ->
         val uri = pendingEditCaptureUriString?.let(Uri::parse)
         if (captured && uri != null) {
-            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)
+            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)
         } else {
             pendingEditCaptureFilePath?.let { File(it).delete() }
             editMediaSelectionError = "Photo capture was cancelled or did not complete."
@@ -1206,7 +1218,7 @@ fun RequesterScreen(
     ) { captured ->
         val uri = pendingEditCaptureUriString?.let(Uri::parse)
         if (captured && uri != null) {
-            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)
+            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)
         } else {
             pendingEditCaptureFilePath?.let { File(it).delete() }
             editMediaSelectionError = "Video recording was cancelled or did not complete."
