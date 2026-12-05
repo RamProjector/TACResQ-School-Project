@@ -37,7 +37,7 @@ assert "android.permission.CAMERA" not in manifest, (
 )
 
 paths = read("app/src/main/res/xml/file_paths.xml")
-assert '<cache-path' in paths and 'path="."' in paths
+assert '<cache-path' in paths and 'path="requester-evidence/"' in paths
 
 unit_test = read("app/src/test/java/com/tacresq/app/ui/requester/RequesterMediaSelectionTest.kt")
 assert "galleryAndCameraUrisShareOneFiveFileLimit" in unit_test
