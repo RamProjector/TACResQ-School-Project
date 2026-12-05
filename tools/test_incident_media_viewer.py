@@ -35,6 +35,11 @@ if "while (bounds.outWidth / sample > 2200" not in viewer:
     missing.append("photo decoding bounds memory before touch zoom")
 if "onSwipePrevious =" not in requester or "onSwipeNext =" not in requester:
     missing.append("requester media preview wires previous/next swipe navigation")
+for surface, source in (("dispatcher", dispatcher), ("requester", requester)):
+    if "setMediaController(controls)" not in source or "setOnPreparedListener" not in source:
+        missing.append(f"{surface} video preview must use native playback controls")
+if "setOnErrorListener" not in requester:
+    missing.append("requester video preview reports playback failures")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
 print(f"Incident media viewer touch contract passed: {len(required) + 2} checks.")
