@@ -8,6 +8,9 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
    '{"name":"Media Dispatcher","phone":"+63917000172","role":"requester"}'::jsonb),
   ('00000000-0000-4000-8000-000000000283', 'request-media-unrelated-173@example.test',
    '{"name":"Media Unrelated","phone":"+63917000173","role":"requester"}'::jsonb);
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-4000-8000-000000000285', 'request-media-edit-requester-175@example.test',
+   '{"name":"Media Edit Requester","phone":"+63917000175","role":"requester"}'::jsonb);
 
 DO $request_media_fixture$
 DECLARE
@@ -16,6 +19,7 @@ DECLARE
   dispatcher_id bigint;
   incident_id bigint;
   edit_incident_id bigint;
+  edit_requester_id bigint;
 BEGIN
   SELECT id INTO requester_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000280';
@@ -23,8 +27,11 @@ BEGIN
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000281';
   SELECT id INTO dispatcher_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000282';
+  SELECT id INTO edit_requester_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000285';
 
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = requester_id;
+  UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = edit_requester_id;
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
   UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL WHERE id = dispatcher_id;
 
@@ -43,7 +50,7 @@ BEGIN
     requester_id, type, description, latitude, longitude,
     location_recorded_at, location_source
   ) VALUES (
-    requester_id, 'medical', 'Synthetic pending requester media edit test',
+    edit_requester_id, 'medical', 'Synthetic pending requester media edit test',
     11.245, 125.004, now(), 'manual'
   ) RETURNING id INTO edit_incident_id;
 
@@ -53,6 +60,7 @@ BEGIN
   PERFORM set_config('test.media_incident_id', incident_id::text, false);
   PERFORM set_config('test.media_requester_profile_id', requester_id::text, false);
   PERFORM set_config('test.media_edit_incident_id', edit_incident_id::text, false);
+  PERFORM set_config('test.media_edit_requester_profile_id', edit_requester_id::text, false);
   PERFORM set_config('test.media_responder_profile_id', responder_id::text, false);
 END;
 $request_media_fixture$;
@@ -212,6 +220,8 @@ BEGIN
   END IF;
 END;
 $request_media_authorization$;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000285', false);
 
 DO $request_media_edit_authorization$
 DECLARE
