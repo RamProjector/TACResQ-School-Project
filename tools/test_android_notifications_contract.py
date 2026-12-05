@@ -95,7 +95,7 @@ for required in (
     "Today",
     "Yesterday",
     "Earlier",
-    "Mark as read",
+    "Mark read",
     "Open incident",
     "Open conversation",
     "Notifications unavailable",
