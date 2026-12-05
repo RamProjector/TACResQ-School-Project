@@ -48,6 +48,12 @@ assert 'Text("Retry saved upload")' in requester, (
 assert "failedEditCaptureClientUploadId = stableCaptureClientUploadId" in requester, (
     "Edit camera retries must reuse the same idempotency key after an ambiguous upload result."
 )
+assert "pendingEditCaptureIncidentId = incidentToEdit?.id" in requester, (
+    "Camera output must remain bound to the incident that opened the capture flow."
+)
+assert "incidentToEdit?.id == failedEditCaptureIncidentId" in requester, (
+    "A failed capture must only be retried while editing its original incident."
+)
 assert "The saved capture is no longer readable. Please record it again." in requester, (
     "A missing retry source must be reported instead of silently losing the attachment."
 )
