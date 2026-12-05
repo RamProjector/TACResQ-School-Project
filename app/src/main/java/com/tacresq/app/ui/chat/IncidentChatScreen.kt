@@ -134,6 +134,7 @@ class IncidentChatViewModel(private val repo: TacRepository) : ViewModel() {
     private fun isCurrentConversation(incidentId: Long, generation: Long): Boolean =
         activeIncidentId == incidentId && conversationGeneration == generation
     private var refreshJob: Job? = null
+    private var refreshRequested = false
     private var olderJob: Job? = null
     private var sendJob: Job? = null
     private var pendingRestoreJob: Job? = null
@@ -147,6 +148,7 @@ class IncidentChatViewModel(private val repo: TacRepository) : ViewModel() {
         if (activeIncidentId != incidentId) {
             conversationGeneration += 1
             refreshJob?.cancel()
+            refreshRequested = false
             olderJob?.cancel()
             sendJob?.cancel()
             refreshJob = null
@@ -205,40 +207,57 @@ class IncidentChatViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun refresh(incidentId: Long) {
-        if (activeIncidentId != incidentId || refreshJob?.isActive == true) return
+        if (activeIncidentId != incidentId) return
+        if (refreshJob?.isActive == true) {
+            // A lifecycle resume, send recovery, or polling tick can arrive while
+            // the current read is still in flight. Keep one trailing authoritative
+            // read rather than silently dropping the newest refresh request.
+            refreshRequested = true
+            return
+        }
         val generation = conversationGeneration
         refreshJob = viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    loading = it.items.isEmpty(),
-                    refreshing = it.items.isNotEmpty(),
-                    error = null,
-                )
+            try {
+                _state.update {
+                    it.copy(
+                        loading = it.items.isEmpty(),
+                        refreshing = it.items.isNotEmpty(),
+                        error = null,
+                    )
+                }
+                repositoryCallOrFailure { repo.myIncidentMessages(incidentId, limit = 50) }
+                    .onSuccess { latest ->
+                        if (!isCurrentConversation(incidentId, generation)) return@onSuccess
+                        _state.update { current ->
+                            val merged = (current.items + latest).distinctBy { it.id }.sortedBy { it.id }
+                            current.copy(
+                                items = merged,
+                                loading = false,
+                                refreshing = false,
+                                hasOlder = current.hasOlder && latest.size >= 50,
+                                error = null,
+                            )
+                        }
+                    }
+                    .onFailure { failure ->
+                        if (!isCurrentConversation(incidentId, generation)) return@onFailure
+                        _state.update {
+                            it.copy(
+                                loading = false,
+                                refreshing = false,
+                                error = failure.message ?: "Could not load this incident conversation.",
+                            )
+                        }
+                    }
+            } finally {
+                if (isCurrentConversation(incidentId, generation)) {
+                    refreshJob = null
+                    if (refreshRequested) {
+                        refreshRequested = false
+                        refresh(incidentId)
+                    }
+                }
             }
-            repositoryCallOrFailure { repo.myIncidentMessages(incidentId, limit = 50) }
-                .onSuccess { latest ->
-                    if (!isCurrentConversation(incidentId, generation)) return@onSuccess
-                    _state.update { current ->
-                        val merged = (current.items + latest).distinctBy { it.id }.sortedBy { it.id }
-                        current.copy(
-                            items = merged,
-                            loading = false,
-                            refreshing = false,
-                            hasOlder = current.hasOlder && latest.size >= 50,
-                            error = null,
-                        )
-                    }
-                }
-                .onFailure { failure ->
-                    if (!isCurrentConversation(incidentId, generation)) return@onFailure
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            refreshing = false,
-                            error = failure.message ?: "Could not load this incident conversation.",
-                        )
-                    }
-                }
         }
     }
 
@@ -461,6 +480,7 @@ class IncidentChatViewModel(private val repo: TacRepository) : ViewModel() {
     fun closeConversation() {
         conversationGeneration += 1
         refreshJob?.cancel()
+        refreshRequested = false
         olderJob?.cancel()
         sendJob?.cancel()
         refreshJob = null
