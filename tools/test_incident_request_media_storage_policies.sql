@@ -200,7 +200,8 @@ BEGIN
       image_path,
       '{"mimetype":"image/jpeg","size":"4"}'::jsonb
     );
-  EXCEPTION WHEN unique_violation THEN
+  EXCEPTION WHEN insufficient_privilege OR unique_violation THEN
+    -- Storage RLS can reject the duplicate before the unique index is reached.
     denied := true;
   END;
   IF NOT denied THEN
