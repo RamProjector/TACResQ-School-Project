@@ -2,6 +2,7 @@ package com.tacresq.app.ui.dispatcher
 
 import android.graphics.BitmapFactory
 import android.widget.VideoView
+import android.widget.MediaController
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1211,6 +1212,9 @@ private fun IncidentReviewScreen(
                                 AndroidView(
                                     factory = { viewContext ->
                                         VideoView(viewContext).apply {
+                                            val controls = MediaController(viewContext)
+                                            controls.setAnchorView(this)
+                                            setMediaController(controls)
                                             setVideoPath(videoPath)
                                             setOnPreparedListener { player -> player.start() }
                                         }
