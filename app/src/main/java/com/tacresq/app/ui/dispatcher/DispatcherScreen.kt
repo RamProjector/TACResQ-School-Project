@@ -259,7 +259,12 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun setIncidentClaimable(incidentId: Long, claimable: Boolean) {
-        if (_state.value.busy) return
+        val snapshot = _state.value
+        // Match the disabled UI state at the ViewModel boundary too: stale callbacks
+        // must not mutate claimability after the queue refresh has failed or gone stale.
+        if (snapshot.busy || !snapshot.assignmentDataFresh ||
+            snapshot.incidents.none { it.id == incidentId }
+        ) return
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null, notice = null) }
             repo.setIncidentClaimable(incidentId, claimable)
@@ -275,7 +280,15 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     // Let an in-flight refresh finish; refresh() coalesces a follow-up pass.
                     refresh()
                 }
-                .onFailure { e -> _state.update { it.copy(busy = false, error = e.message) } }
+                .onFailure { failure ->
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            error = failure.message ?: "Claimability could not be confirmed. Refresh the dispatch queue before retrying.",
+                            assignmentDataFresh = false,
+                        )
+                    }
+                }
         }
     }
 
