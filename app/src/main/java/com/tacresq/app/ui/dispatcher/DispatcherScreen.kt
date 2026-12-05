@@ -634,25 +634,28 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     Button(
                         onClick = {
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = !state.busy && availableUnits.isNotEmpty() && state.assignmentDataFresh,
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                     ) {
-                        Text("Respond")
+                        Text("Assign team")
                     }
-                    OutlinedButton(
+                    androidx.compose.material3.FilledTonalIconButton(
                         onClick = { onShowLocation(incident.id) },
                         enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
                             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
-                        Text("Show location")
+                        Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = "Show incident location",
+                            modifier = Modifier.size(19.dp))
                     }
                 }
                 if (availableUnits.isEmpty()) {
@@ -662,10 +665,20 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(
-                    onClick = { vm.openIncidentReview(incident.id) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                ) { Text("Review incident and attachments") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { vm.openIncidentReview(incident.id) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) { Text("Review evidence") }
+                    TextButton(
+                        onClick = { onOpenChat(incident.id) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) { Text("Message") }
+                }
                 if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
                     incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
                 ) {
@@ -675,14 +688,25 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(
-                    onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
-                    enabled = !state.busy && state.assignmentDataFresh,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("Field claiming", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            if (incident.isClaimable) "Open to eligible units" else "Dispatcher assignment only",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = incident.isClaimable,
+                        onCheckedChange = { vm.setIncidentClaimable(incident.id, it) },
+                        enabled = !state.busy && state.assignmentDataFresh,
+                    )
                 }
-                TextButton(onClick = { onOpenChat(incident.id) }) { Text("Open conversation") }
             }
         }
 
