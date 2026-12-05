@@ -11,6 +11,9 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-4000-8000-000000000285', 'request-media-edit-requester-175@example.test',
    '{"name":"Media Edit Requester","phone":"+63917000175","role":"requester"}'::jsonb);
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-4000-8000-000000000286', 'request-media-race-responder-176@example.test',
+   '{"name":"Media Race Responder","phone":"+63917000176","role":"responder"}'::jsonb);
 
 DO $request_media_fixture$
 DECLARE
@@ -20,6 +23,7 @@ DECLARE
   incident_id bigint;
   edit_incident_id bigint;
   edit_requester_id bigint;
+  race_responder_id bigint;
 BEGIN
   SELECT id INTO requester_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000280';
@@ -29,14 +33,19 @@ BEGIN
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000282';
   SELECT id INTO edit_requester_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000285';
+  SELECT id INTO race_responder_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000286';
 
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = requester_id;
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = edit_requester_id;
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
+  UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = race_responder_id;
   UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL WHERE id = dispatcher_id;
 
   INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
   VALUES (responder_id, '10000000-0000-4000-8000-000000000281', statement_timestamp());
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (race_responder_id, '10000000-0000-4000-8000-000000000286', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
@@ -61,6 +70,7 @@ BEGIN
   PERFORM set_config('test.media_requester_profile_id', requester_id::text, false);
   PERFORM set_config('test.media_edit_incident_id', edit_incident_id::text, false);
   PERFORM set_config('test.media_edit_requester_profile_id', edit_requester_id::text, false);
+  PERFORM set_config('test.media_edit_race_responder_profile_id', race_responder_id::text, false);
   PERFORM set_config('test.media_responder_profile_id', responder_id::text, false);
 END;
 $request_media_fixture$;
@@ -232,10 +242,12 @@ DECLARE
   v_replacement_id uuid := '00000000-0000-4000-8000-000000000289';
   v_first_reservation jsonb;
   v_replacement_reservation jsonb;
+  v_race_reservation jsonb;
   v_first_attachment jsonb;
   v_replacement_attachment jsonb;
   v_first_path text;
   v_replacement_path text;
+  v_race_path text;
   v_visible_count integer;
   v_denied boolean;
   v_index integer;
@@ -315,8 +327,25 @@ BEGIN
     RAISE EXCEPTION 'Soft removal must retain the private Storage object';
   END IF;
 
+  -- Simulate assignment after upload but before finalization. The object remains
+  -- private/orphaned and must never become an attachment after dispatch takes over.
+  v_race_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, '00000000-0000-4000-8000-000000000297'::uuid,
+    'image/jpeg', 4, NULL
+  );
+  v_race_path := v_race_reservation->>'object_path';
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES ('incident-request-media', v_race_path, '{"mimetype":"image/jpeg","size":"4"}'::jsonb);
+  PERFORM set_config(
+    'test.media_edit_race_reservation_id',
+    v_race_reservation->>'reservation_id',
+    false
+  );
+  PERFORM set_config('test.media_edit_race_path', v_race_path, false);
+
   -- Reservation locking serializes the five-item quota, including parallel adds.
-  FOR v_index IN 1..5 LOOP
+  -- The pre-existing race reservation counts as one of the five.
+  FOR v_index IN 1..4 LOOP
     v_client_id := ('00000000-0000-4000-8000-' || lpad((290 + v_index)::text, 12, '0'))::uuid;
     PERFORM public.api_reserve_incident_media_edit_upload(
       v_incident_id, v_client_id, 'image/jpeg', 4, NULL
@@ -337,6 +366,51 @@ BEGIN
 END;
 $request_media_edit_authorization$;
 
+RESET ROLE;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', false);
+SET ROLE authenticated;
+DO $request_media_assignment_race$
+DECLARE
+  v_incident_id bigint := current_setting('test.media_edit_incident_id')::bigint;
+  v_responder_id bigint := current_setting('test.media_edit_race_responder_profile_id')::bigint;
+BEGIN
+  PERFORM public.api_assign_incident_team(v_incident_id, ARRAY[v_responder_id]);
+END;
+$request_media_assignment_race$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000285', false);
+SET ROLE authenticated;
+DO $request_media_finalize_after_assignment$
+DECLARE
+  v_incident_id bigint := current_setting('test.media_edit_incident_id')::bigint;
+  v_reservation_id uuid := current_setting('test.media_edit_race_reservation_id')::uuid;
+  v_path text := current_setting('test.media_edit_race_path');
+  v_denied boolean := false;
+  v_visible_count integer;
+BEGIN
+  BEGIN
+    PERFORM public.api_finalize_incident_media_edit_upload(v_reservation_id);
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Media edit finalization must be rejected if dispatch assigns the incident during upload';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM public.incident_media_attachments WHERE incident_id = v_incident_id;
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'A media upload racing with assignment must not become a visible attachment';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM storage.objects
+   WHERE bucket_id = 'incident-request-media' AND name = v_path;
+  IF v_visible_count <> 1 THEN
+    RAISE EXCEPTION 'A rejected assignment-race upload must remain retained in private Storage';
+  END IF;
+END;
+$request_media_finalize_after_assignment$;
 RESET ROLE;
 
 -- Dispatcher and assigned responder may read the incident media. An unrelated
