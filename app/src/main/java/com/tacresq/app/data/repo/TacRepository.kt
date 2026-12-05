@@ -853,6 +853,29 @@ class TacRepository(
         store.clearPendingIncidentRequestId(pending.requestId, ownerUserId)
     }
 
+    suspend fun pendingRequesterMedia(): Result<SessionStore.PendingRequesterMedia?> = call {
+        val ownerUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+            ?: throw ApiException("Sign in with the original requester account to restore pending request evidence.")
+        store.getPendingRequesterMedia(ownerUserId)
+    }
+
+    suspend fun persistPendingRequesterMedia(
+        incidentId: Long,
+        attachments: List<SessionStore.PendingRequesterMediaFile>,
+    ): Result<Unit> = call {
+        val ownerUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+            ?: throw ApiException("Sign in as the original requester account before saving request evidence.")
+        store.savePendingRequesterMedia(
+            SessionStore.PendingRequesterMedia(incidentId, ownerUserId, attachments)
+        )
+    }
+
+    suspend fun clearPendingRequesterMedia(incidentId: Long): Result<Unit> = call {
+        val ownerUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+            ?: throw ApiException("Sign in with the original requester account to clear pending request evidence.")
+        store.clearPendingRequesterMedia(incidentId, ownerUserId)
+    }
+
     suspend fun saveRequesterDraft(
         type: IncidentType?,
         description: String,
