@@ -816,23 +816,32 @@ class RequesterViewModel(
             return Result.failure(IllegalStateException("Wait for the current attachment edit to finish."))
         }
         _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
-        val result = repo.uploadIncidentMediaEdit(
-            incidentId, clientUploadId, mimeType, sizeBytes, body, replacesAttachmentId,
-        )
-        result.onSuccess { attachment ->
-            _state.update { current ->
-                if (current.editMediaIncidentId != incidentId) current
-                else current.copy(
-                    editMediaAttachments = (current.editMediaAttachments.filterNot {
-                        it.attachmentId == replacesAttachmentId || it.attachmentId == attachment.attachmentId
-                    } + attachment).sortedBy { it.uploadedAt },
+        try {
+            val result = try {
+                repo.uploadIncidentMediaEdit(
+                    incidentId, clientUploadId, mimeType, sizeBytes, body, replacesAttachmentId,
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                Result.failure(failure)
             }
-        }.onFailure { failure ->
-            _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be uploaded.") }
+            result.onSuccess { attachment ->
+                _state.update { current ->
+                    if (current.editMediaIncidentId != incidentId) current
+                    else current.copy(
+                        editMediaAttachments = (current.editMediaAttachments.filterNot {
+                            it.attachmentId == replacesAttachmentId || it.attachmentId == attachment.attachmentId
+                        } + attachment).sortedBy { it.uploadedAt },
+                    )
+                }
+            }.onFailure { failure ->
+                _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be uploaded.") }
+            }
+            return result
+        } finally {
+            _state.update { it.copy(editMediaBusy = false) }
         }
-        _state.update { it.copy(editMediaBusy = false) }
-        return result
     }
 
     fun removeIncidentMediaForEdit(incidentId: Long, attachmentId: String) {
@@ -843,22 +852,32 @@ class RequesterViewModel(
         if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) return
         _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
         viewModelScope.launch {
-            repo.removeIncidentMediaAttachment(attachmentId)
-                .onSuccess { removed ->
-                    _state.update { current ->
-                        if (current.editMediaIncidentId != incidentId) current
-                        else current.copy(
-                            editMediaAttachments = if (removed) current.editMediaAttachments.filterNot {
-                                it.attachmentId == attachmentId
-                            } else current.editMediaAttachments,
-                            editMediaError = if (removed) null else "The server did not confirm attachment removal.",
-                        )
+            try {
+                val result = try {
+                    repo.removeIncidentMediaAttachment(attachmentId)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    Result.failure(failure)
+                }
+                result
+                    .onSuccess { removed ->
+                        _state.update { current ->
+                            if (current.editMediaIncidentId != incidentId) current
+                            else current.copy(
+                                editMediaAttachments = if (removed) current.editMediaAttachments.filterNot {
+                                    it.attachmentId == attachmentId
+                                } else current.editMediaAttachments,
+                                editMediaError = if (removed) null else "The server did not confirm attachment removal.",
+                            )
+                        }
                     }
-                }
-                .onFailure { failure ->
-                    _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be removed.") }
-                }
-            _state.update { it.copy(editMediaBusy = false) }
+                    .onFailure { failure ->
+                        _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be removed.") }
+                    }
+            } finally {
+                _state.update { it.copy(editMediaBusy = false) }
+            }
         }
     }
 
@@ -2031,7 +2050,7 @@ fun RequesterScreen(
     if (incidentToEdit != null && !confirmingEdit) {
         val editing = incidentToEdit!!
         AlertDialog(
-            onDismissRequest = { if (!state.sending) { incidentToEdit = null; confirmingEdit = false } },
+            onDismissRequest = { if (!state.sending && !state.editMediaBusy) { incidentToEdit = null; confirmingEdit = false } },
             title = { Text("Edit " + requesterRequestLabel(editing.id, state.incidents)) },
             text = {
                 Column(
@@ -2183,7 +2202,7 @@ fun RequesterScreen(
                     },
                 ) { Text(if (editing.requesterEditCount == 0) "Save correction" else "Review changes") }
             },
-            dismissButton = { TextButton(onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Keep current request") } },
+            dismissButton = { TextButton(enabled = !state.editMediaBusy && !state.editMediaLoading, onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Keep current request") } },
         )
     }
 
