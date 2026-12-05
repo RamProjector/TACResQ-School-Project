@@ -83,6 +83,7 @@ A second read-only inspection of the connected TACResQ Supabase project and Rend
 - Three FCM tokens are registered.
 - There are 84 durable inbox notifications from the last seven days, of which 77 are unread.
 - The live database currently has 19 eligible unread notification/token pairs across two recipient profiles after applying the existing active-account, 20-second emergency grace-period, and per-device Realtime-acknowledgement rules.
+- The eligible snapshot includes 6 `incident_message` pairs, 8 `incident_status_changed` pairs, and 5 `incident_cancelled` pairs. Thus incident-message notifications are being persisted and are eligible for FCM fallback, but no worker has claimed them.
 - `public.fcm_delivery_attempts` currently contains zero rows. This is consistent with the queue claim RPC never having been invoked: the RPC creates/claims ledger rows when a worker runs; notification insertion alone does not populate this ledger.
 - The installed-extension catalog contains neither `pg_cron` nor `pg_net`; `pg_extension` has no installed rows for either extension. The `cron.job`, `cron.job_run_details`, and `net._http_response` relations are absent.
 
