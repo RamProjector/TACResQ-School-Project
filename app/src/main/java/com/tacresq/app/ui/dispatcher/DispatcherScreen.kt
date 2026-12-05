@@ -1301,7 +1301,7 @@ private fun IncidentReviewScreen(
                         val videoPath = videoPaths[attachment.attachmentId]
                         when {
                             image != null && attachment.mediaKind == "image" -> {
-                                val bitmap = remember(image) { decodeIncidentReviewBitmap(image) }
+                                val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
                                 if (bitmap != null) {
                                     Image(
                                         bitmap = bitmap,
