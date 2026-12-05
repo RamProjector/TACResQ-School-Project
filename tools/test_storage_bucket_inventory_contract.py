@@ -12,7 +12,8 @@ policy_migration = (ROOT / "supabase/migrations/20261125020840_account_lifecycle
 assert "from storage.buckets" in inventory
 assert "where id <> 'incident-chat-attachments'" in inventory
 assert "unreviewed storage bucket(s) detected" in inventory
-assert "expected the reviewed private incident-chat bucket" in inventory
+assert "expected the reviewed private incident media buckets" in inventory
+assert "incident-request-media" in inventory
 
 # The reviewed bucket is private and bounded to the MIME types/size the app
 # currently supports. Do not weaken the check to a bucket-name-only assertion.
@@ -25,6 +26,8 @@ assert "image/jpeg" in inventory and "image/png" in inventory and "image/webp" i
 for policy in (
     "tacresq_incident_chat_attachment_insert",
     "tacresq_incident_chat_attachment_read",
+    "tacresq_incident_request_media_insert",
+    "tacresq_incident_request_media_read",
 ):
     assert policy in inventory, f"Missing reviewed Storage object policy: {policy}"
 assert "tacresq_auth_profile_id" in inventory
@@ -41,6 +44,9 @@ for marker in (
     "incident-chat-attachments",
 ):
     assert marker in storage_test, f"Storage replay test lacks {marker!r} coverage"
+media_test = (ROOT / "tools/test_incident_request_media_storage_policies.sql").read_text(encoding="utf-8").lower()
+for marker in ("suspended", "upload", "download", "incident-request-media", "api_finalize_incident_media_upload"):
+    assert marker in media_test, f"Requester media replay test lacks {marker!r} coverage"
 
 # Active-aware chat helpers are part of the effective Storage policy boundary.
 assert "tacresq_auth_profile_id" in policy_migration
@@ -76,4 +82,4 @@ assert "0 = any(pol.polroles)" in inventory
 assert "'authenticated'::regrole::oid = any(pol.polroles)" in inventory
 assert "unreviewed permissive storage client policy(ies) detected" in inventory
 
-print("Supabase Storage bucket inventory contract passed.")
+print("Supabase Storage bucket and requester media inventory contract passed.")
