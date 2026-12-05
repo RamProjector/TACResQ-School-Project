@@ -40,6 +40,7 @@ for item in (
     "Requester media replacement did not finalize",
     "Soft removal must retain the private Storage object",
     "Requester media edit reservations must enforce a five-attachment ceiling",
+    "Media edit finalization must be rejected if dispatch assigns the incident during upload",
 ):
     if item not in runtime:
         missing.append("runtime SQL coverage missing: " + item)
