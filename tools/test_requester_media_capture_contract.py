@@ -57,6 +57,9 @@ assert "incidentToEdit?.id == failedEditCaptureIncidentId" in requester, (
 assert requester.count("failedEditCaptureFilePath == null && !state.editMediaBusy") == 2, (
     "New edit captures must be paused while an earlier captured upload remains unresolved."
 )
+assert 'Text("Discard saved capture")' in requester and "File(path).delete()" in requester, (
+    "An invalid or unuploadable private capture must have an explicit, confirmed local cleanup path."
+)
 assert "The saved capture is no longer readable. Please record it again." in requester, (
     "A missing retry source must be reported instead of silently losing the attachment."
 )
