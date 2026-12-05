@@ -7,7 +7,9 @@ DECLARE
   bucket_ids text[];
   expected_policies text[] := ARRAY[
     'tacresq_incident_chat_attachment_insert',
-    'tacresq_incident_chat_attachment_read'
+    'tacresq_incident_chat_attachment_read',
+    'tacresq_incident_request_media_insert',
+    'tacresq_incident_request_media_read'
   ]::text[];
   actual_policies text[];
   unknown_bucket_ids text[];
@@ -24,7 +26,7 @@ BEGIN
   SELECT coalesce(array_agg(id ORDER BY id), ARRAY[]::text[])
     INTO unknown_bucket_ids
     FROM storage.buckets
-   WHERE id <> 'incident-chat-attachments';
+   WHERE id NOT IN ('incident-chat-attachments', 'incident-request-media');
 
   IF cardinality(unknown_bucket_ids) > 0 THEN
     RAISE EXCEPTION
@@ -32,9 +34,9 @@ BEGIN
       unknown_bucket_ids;
   END IF;
 
-  IF bucket_ids IS DISTINCT FROM ARRAY['incident-chat-attachments']::text[] THEN
+  IF bucket_ids IS DISTINCT FROM ARRAY['incident-chat-attachments', 'incident-request-media']::text[] THEN
     RAISE EXCEPTION
-      'Expected the reviewed private incident-chat bucket; discovered bucket inventory: %',
+      'Expected the reviewed private incident media buckets; discovered bucket inventory: %',
       bucket_ids;
   END IF;
 
@@ -108,6 +110,45 @@ BEGIN
            LIKE '%tacresq_auth_can_access_incident_chat%'
   ) THEN
     RAISE EXCEPTION 'Storage SELECT policy must bind current incident-chat membership';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM storage.buckets
+     WHERE id = 'incident-request-media'
+       AND public IS FALSE
+       AND file_size_limit = 52428800
+       AND allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']::text[]
+  ) THEN
+    RAISE EXCEPTION 'Requester media bucket privacy, size, or MIME configuration differs from reviewed contract';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_policy pol
+     WHERE pol.polrelid = 'storage.objects'::regclass
+       AND pol.polname = 'tacresq_incident_request_media_insert'
+       AND pol.polcmd = 'a'
+       AND pol.polpermissive IS TRUE
+       AND pol.polroles = ARRAY['authenticated'::regrole::oid]
+       AND pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid)
+           LIKE '%tacresq_incident_media_upload_allows_insert%'
+  ) THEN
+    RAISE EXCEPTION 'Requester media Storage INSERT policy must require a valid unconsumed reservation';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_policy pol
+     WHERE pol.polrelid = 'storage.objects'::regclass
+       AND pol.polname = 'tacresq_incident_request_media_read'
+       AND pol.polcmd = 'r'
+       AND pol.polpermissive IS TRUE
+       AND pol.polroles = ARRAY['authenticated'::regrole::oid]
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%tacresq_auth_can_access_incident_media%'
+  ) THEN
+    RAISE EXCEPTION 'Requester media Storage SELECT policy must require current incident access';
   END IF;
 END;
 $storage_bucket_inventory_contract$;
