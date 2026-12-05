@@ -1,6 +1,7 @@
 -- Allow an already authenticated requester to complete or add initial
 -- incident media while the incident remains active. This avoids losing a
 -- valid upload when dispatch assigns a team between reservation and upload.
+-- Terminal resolved/cancelled incidents remain closed to new reservations and uploads.
 
 CREATE OR REPLACE FUNCTION private.tacresq_incident_media_upload_allows_insert(
   p_object_path text,
