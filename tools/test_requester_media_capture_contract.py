@@ -17,7 +17,7 @@ for required in (
     'Text("Record a video")',
     "FileProvider.getUriForFile(",
     'File(context.cacheDir, "requester-evidence")',
-    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)",
+    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)",
     "PendingRequesterMedia(",
 ):
     assert required in requester, f"Requester camera evidence flow missing: {required}"
@@ -31,5 +31,11 @@ assert '<cache-path' in paths and 'path="requester-evidence/"' in paths, (
 )
 assert "<external-path" not in paths and "<root-path" not in paths, (
     "Camera capture must not expose broad filesystem paths."
+)
+assert requester.count(
+    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)"
+) == 2, "Both edit camera callbacks must pass the temporary capture path to upload cleanup."
+assert "captureFilePath?.let { path -> runCatching { File(path).delete() } }" in requester, (
+    "Temporary edit evidence must be deleted after upload completion or failure."
 )
 print("PASS: requester evidence capture is camera-only and FileProvider access is scoped to its private cache directory.")
