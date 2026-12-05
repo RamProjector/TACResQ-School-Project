@@ -531,21 +531,26 @@ class SupabaseTacApi private constructor(
         incidentId: Long,
         clientUploadId: String,
         mimeType: String,
-        bytes: ByteArray,
+        sizeBytes: Long,
+        body: RequestBody,
     ): IncidentMediaAttachment {
         require(incidentId > 0) { "A valid incident is required." }
         val uploadId = java.util.UUID.fromString(clientUploadId).toString()
         val maxBytes = when (mimeType) {
-            "image/jpeg", "image/png", "image/webp" -> 10 * 1024 * 1024
-            "video/mp4", "video/webm" -> 50 * 1024 * 1024
+            "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
+            "video/mp4", "video/webm" -> 50L * 1024L * 1024L
             else -> throw IllegalArgumentException("Only JPEG, PNG, WebP, MP4, and WebM files are supported.")
         }
-        require(bytes.isNotEmpty() && bytes.size <= maxBytes) {
+        require(sizeBytes in 1..maxBytes) {
             if (mimeType.startsWith("image/")) "Images must be 10 MiB or smaller."
             else "Videos must be 50 MiB or smaller."
         }
+        val bodyLength = body.contentLength()
+        require(bodyLength < 0L || bodyLength == sizeBytes) {
+            "Selected media size changed before upload. Select the file again."
+        }
         val reservation = rpc.reserveIncidentMediaUpload(
-            ReserveIncidentMediaUploadRpc(incidentId, uploadId, mimeType, bytes.size.toLong()),
+            ReserveIncidentMediaUploadRpc(incidentId, uploadId, mimeType, sizeBytes),
         )
         val extension = when (mimeType) {
             "image/jpeg" -> "jpg"
@@ -554,8 +559,8 @@ class SupabaseTacApi private constructor(
             "video/mp4" -> "mp4"
             else -> "webm"
         }
-        val expectedPath = "$incidentId/${reservation.objectPath.substringBefore('/').let { it }}/$uploadId.$extension"
-        require(reservation.objectPath.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F-]{36}\\.(jpg|png|webp|mp4|webm)$")) &&
+        require(reservation.objectPath.substringBefore('/') == incidentId.toString() &&
+            reservation.objectPath.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F-]{36}\\.(jpg|png|webp|mp4|webm)$")) &&
             reservation.objectPath.endsWith("/$uploadId.$extension")) {
             "Server returned an invalid incident media object path."
         }
@@ -565,7 +570,7 @@ class SupabaseTacApi private constructor(
                     bucket = "incident-request-media",
                     path = reservation.objectPath,
                     contentType = mimeType,
-                    body = bytes.toRequestBody(mimeType.toMediaType()),
+                    body = body,
                 ).close()
             } catch (failure: retrofit2.HttpException) {
                 // A conflict is ambiguous: finalization verifies the stored object
