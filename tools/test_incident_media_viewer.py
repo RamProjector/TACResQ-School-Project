@@ -48,6 +48,16 @@ if "ZoomableIncidentImage(" not in responder or "decodeIncidentMediaBitmap(bytes
     missing.append("responder photos use the bounded shared image decoder and zoomable viewer")
 if "setMediaController(controls)" not in responder or "setOnPreparedListener" not in responder or "setOnErrorListener" not in responder:
     missing.append("responder video evidence uses native playback controls and reports playback failures")
+if "var previewDownloadJob by remember { mutableStateOf<Job?>(null) }" not in responder:
+    missing.append("responder evidence preview tracks its cancellable download job")
+if "previewDownloadJob?.cancel()" not in responder or "fun dismissEvidencePreview()" not in responder:
+    missing.append("closing or replacing a responder preview cancels its in-flight download")
+if "DisposableEffect(Unit)" not in responder or "onDispose { previewDownloadJob?.cancel() }" not in responder:
+    missing.append("leaving the responder screen cancels outstanding evidence downloads")
+if "preparedVideoFile?.delete()" not in responder or "preparedVideoFile = file" not in responder:
+    missing.append("partial responder video files are removed when preparation fails or is cancelled")
+if "if (!isActive) return@launch" not in responder:
+    missing.append("cancelled responder previews cannot publish stale media into a closed viewer")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
 print(f"Incident media viewer touch contract passed: {len(required) + 6} checks.")
