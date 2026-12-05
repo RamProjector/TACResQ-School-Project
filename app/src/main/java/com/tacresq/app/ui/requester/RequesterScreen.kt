@@ -1171,6 +1171,7 @@ fun RequesterScreen(
     var failedEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     var failedEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
     var failedEditCaptureClientUploadId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDiscardFailedEditCaptureConfirmation by rememberSaveable { mutableStateOf(false) }
     fun uploadEditMediaUris(
         picked: List<Uri>,
         replacementId: String?,
@@ -1198,7 +1199,18 @@ fun RequesterScreen(
         }
         val selected = picked.take(availableSlots)
         if (selected.isEmpty()) {
-            editReplacementAttachmentId = null
+            if (captureFilePath != null) {
+                failedEditCaptureUriString = picked.singleOrNull()?.toString()
+                failedEditCaptureFilePath = captureFilePath
+                failedEditCaptureReplacementId = replacementId
+                failedEditCaptureIncidentId = targetIncidentId
+                failedEditCaptureClientUploadId = if (failedEditCaptureFilePath == captureFilePath) {
+                    failedEditCaptureClientUploadId ?: java.util.UUID.randomUUID().toString()
+                } else {
+                    java.util.UUID.randomUUID().toString()
+                }
+                editMediaSelectionError = "The attachment limit changed while the camera was open. Remove an attachment, then retry this saved capture."
+            }
             return
         }
         selected.forEach { uri ->
@@ -2671,6 +2683,35 @@ fun RequesterScreen(
         )
     }
 
+    if (showDiscardFailedEditCaptureConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardFailedEditCaptureConfirmation = false },
+            title = { Text("Discard saved camera capture?") },
+            text = {
+                Text("This permanently deletes the unuploaded private capture from this phone. The request and any already-uploaded evidence remain unchanged.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !state.editMediaBusy && !state.editMediaLoading,
+                    onClick = {
+                        showDiscardFailedEditCaptureConfirmation = false
+                        failedEditCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+                        failedEditCaptureUriString = null
+                        failedEditCaptureFilePath = null
+                        failedEditCaptureReplacementId = null
+                        failedEditCaptureIncidentId = null
+                        failedEditCaptureClientUploadId = null
+                        editReplacementAttachmentId = null
+                        editMediaSelectionError = null
+                    },
+                ) { Text("Delete saved capture") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardFailedEditCaptureConfirmation = false }) { Text("Keep capture") }
+            },
+        )
+    }
+
     if (showEditEvidenceSourceDialog) {
         AlertDialog(
             onDismissRequest = { showEditEvidenceSourceDialog = false; editReplacementAttachmentId = null },
@@ -2712,6 +2753,11 @@ fun RequesterScreen(
                             enabled = !state.editMediaBusy && !state.editMediaLoading,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text("Retry saved upload") }
+                        TextButton(
+                            onClick = { showDiscardFailedEditCaptureConfirmation = true },
+                            enabled = !state.editMediaBusy && !state.editMediaLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Discard saved capture") }
                     }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = false) },
