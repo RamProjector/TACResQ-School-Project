@@ -811,10 +811,14 @@ class RequesterViewModel(
         replacesAttachmentId: String? = null,
     ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> {
         if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
-            return Result.failure(IllegalStateException("Refresh the current request status before editing attachments."))
+            val message = "Refresh the current request status before editing attachments."
+            _state.update { it.copy(editMediaError = message) }
+            return Result.failure(IllegalStateException(message))
         }
         if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) {
-            return Result.failure(IllegalStateException("Wait for the current attachment edit to finish."))
+            val message = "Wait for the current attachment edit to finish."
+            _state.update { it.copy(editMediaError = message) }
+            return Result.failure(IllegalStateException(message))
         }
         _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
         try {
@@ -1113,11 +1117,7 @@ fun RequesterScreen(
                     body,
                     replacementId,
                 )
-                if (result.isFailure) {
-                    editMediaSelectionError = result.exceptionOrNull()?.message
-                        ?: "The attachment could not be uploaded. Try again."
-                    break
-                }
+                if (result.isFailure) break
             }
             editReplacementAttachmentId = null
         }
@@ -1163,6 +1163,8 @@ fun RequesterScreen(
         }
     }
     LaunchedEffect(incidentToEdit?.id) {
+        editMediaSelectionError = null
+        editReplacementAttachmentId = null
         incidentToEdit?.id?.let(vm::loadIncidentMediaForEdit)
     }
     LaunchedEffect(previewingEditMedia?.attachmentId) {
