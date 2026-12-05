@@ -581,9 +581,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     onClick = { vm.openIncidentReview(incident.id) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) { Text("Review incident and attachments") }
-                if (incident.latitude == null || incident.longitude == null) {
+                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
+                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
+                ) {
                     Text(
-                        "Incident location is unavailable. No default or dispatcher location will be used.",
+                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -691,6 +693,15 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) { Text("Show location") }
+                }
+                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
+                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
+                ) {
+                    Text(
+                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 incident.status.nextSteps().forEach { next ->
                     OutlinedButton(
