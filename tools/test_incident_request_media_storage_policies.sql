@@ -242,6 +242,7 @@ DECLARE
   v_replacement_id uuid := '00000000-0000-4000-8000-000000000289';
   v_first_reservation jsonb;
   v_replacement_reservation jsonb;
+  v_retry_replacement_reservation jsonb;
   v_race_reservation jsonb;
   v_first_attachment jsonb;
   v_replacement_attachment jsonb;
@@ -301,6 +302,15 @@ BEGIN
   IF v_replacement_attachment->>'storage_path' IS DISTINCT FROM v_replacement_path THEN
     RAISE EXCEPTION 'Requester media replacement did not finalize to the reserved object';
   END IF;
+  v_retry_replacement_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, v_replacement_id, 'image/jpeg', 4,
+    (v_first_attachment->>'attachment_id')::uuid
+  );
+  IF v_retry_replacement_reservation->>'reservation_id'
+       IS DISTINCT FROM v_replacement_reservation->>'reservation_id'
+     OR v_retry_replacement_reservation->'consumed' IS DISTINCT FROM 'true'::jsonb THEN
+    RAISE EXCEPTION 'Replacement reservation retry must remain idempotent after finalization';
+  END IF;
 
   SELECT count(*) INTO v_visible_count
     FROM public.incident_media_attachments
@@ -347,8 +357,8 @@ BEGIN
   -- The pre-existing race reservation counts as one of the five.
   FOR v_index IN 1..4 LOOP
     v_client_id := ('00000000-0000-4000-8000-' || lpad((290 + v_index)::text, 12, '0'))::uuid;
-    PERFORM public.api_reserve_incident_media_edit_upload(
-      v_incident_id, v_client_id, 'image/jpeg', 4, NULL
+    PERFORM public.api_reserve_incident_media_upload(
+      v_incident_id, v_client_id, 'image/jpeg', 4
     );
   END LOOP;
   v_denied := false;
@@ -361,7 +371,19 @@ BEGIN
     v_denied := true;
   END;
   IF NOT v_denied THEN
-    RAISE EXCEPTION 'Requester media edit reservations must enforce a five-attachment ceiling';
+    RAISE EXCEPTION 'Requester edit reservations must count in-flight initial uploads against the shared five-file ceiling';
+  END IF;
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000298'::uuid,
+      'image/jpeg', 4
+    );
+  EXCEPTION WHEN program_limit_exceeded THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Initial reservations must count in-flight edit uploads against the shared five-file ceiling';
   END IF;
 END;
 $request_media_edit_authorization$;
