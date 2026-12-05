@@ -32,7 +32,7 @@ for required in (
 assert "GpsMapFilterButtons(" not in source, "Named filter chips must not appear on the map."
 # Expanded details must not hide the former incident/unit focus actions. The sheet
 # collapses before camera framing so fit bounds use the restored map viewport.
-expanded_controls = source.split("if (sheetExpanded) {", 1)[1].split("if (selectedMarkerChoices.isNotEmpty())", 1)[0]
+expanded_controls = source.split("// Keep camera actions reachable while the details sheet is expanded.", 1)[1].split("if (selectedMarkerChoices.isNotEmpty())", 1)[0]
 for required in (
     'contentDescription = "Center map on active incidents"',
     'contentDescription = "Center map on responder field units"',
