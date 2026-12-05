@@ -1,12 +1,12 @@
 -- End-to-end requester SOS media authorization against the Storage schema shim.
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
-  ('00000000-0000-4000-8000-000000000170', 'request-media-requester-170@example.test',
+  ('00000000-0000-4000-8000-000000000280', 'request-media-requester-170@example.test',
    '{"name":"Media Requester","phone":"+63917000170","role":"requester"}'::jsonb),
-  ('00000000-0000-4000-8000-000000000171', 'request-media-responder-171@example.test',
+  ('00000000-0000-4000-8000-000000000281', 'request-media-responder-171@example.test',
    '{"name":"Media Responder","phone":"+63917000171","role":"requester"}'::jsonb),
-  ('00000000-0000-4000-8000-000000000172', 'request-media-dispatcher-172@example.test',
+  ('00000000-0000-4000-8000-000000000282', 'request-media-dispatcher-172@example.test',
    '{"name":"Media Dispatcher","phone":"+63917000172","role":"requester"}'::jsonb),
-  ('00000000-0000-4000-8000-000000000173', 'request-media-unrelated-173@example.test',
+  ('00000000-0000-4000-8000-000000000283', 'request-media-unrelated-173@example.test',
    '{"name":"Media Unrelated","phone":"+63917000173","role":"requester"}'::jsonb);
 
 DO $request_media_fixture$
@@ -17,18 +17,18 @@ DECLARE
   incident_id bigint;
 BEGIN
   SELECT id INTO requester_id FROM public.profiles
-   WHERE auth_user_id = '00000000-0000-4000-8000-000000000170';
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000280';
   SELECT id INTO responder_id FROM public.profiles
-   WHERE auth_user_id = '00000000-0000-4000-8000-000000000171';
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000281';
   SELECT id INTO dispatcher_id FROM public.profiles
-   WHERE auth_user_id = '00000000-0000-4000-8000-000000000172';
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000282';
 
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = requester_id;
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
   UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL WHERE id = dispatcher_id;
 
   INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
-  VALUES (responder_id, '10000000-0000-4000-8000-000000000171', statement_timestamp());
+  VALUES (responder_id, '10000000-0000-4000-8000-000000000281', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
@@ -38,7 +38,7 @@ BEGIN
     11.244, 125.003, now(), 'manual'
   ) RETURNING id INTO incident_id;
 
-  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000172', true);
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', true);
   PERFORM public.api_assign_incident_team(incident_id, ARRAY[responder_id]);
 
   PERFORM set_config('test.media_incident_id', incident_id::text, false);
@@ -70,14 +70,14 @@ BEGIN
 END;
 $request_media_bucket_contract$;
 
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000170', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000280', false);
 SET ROLE authenticated;
 
 DO $request_media_authorization$
 DECLARE
   v_incident_id bigint := current_setting('test.media_incident_id')::bigint;
   requester_id bigint := private.tacresq_auth_profile_id();
-  upload_id uuid := '00000000-0000-4000-8000-000000000174';
+  upload_id uuid := '00000000-0000-4000-8000-000000000284';
   reservation jsonb;
   retry_reservation jsonb;
   finalized jsonb;
@@ -109,7 +109,7 @@ BEGIN
   denied := false;
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      v_incident_id, '00000000-0000-4000-8000-000000000175'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000285'::uuid,
       'application/pdf', 4
     );
   EXCEPTION WHEN invalid_parameter_value THEN
@@ -122,7 +122,7 @@ BEGIN
   denied := false;
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      v_incident_id, '00000000-0000-4000-8000-000000000176'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000286'::uuid,
       'video/mp4', 52428801
     );
   EXCEPTION WHEN invalid_parameter_value THEN
@@ -214,7 +214,7 @@ RESET ROLE;
 
 -- Dispatcher and assigned responder may read the incident media. An unrelated
 -- account cannot read either the object or its metadata.
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000172', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', false);
 SET ROLE authenticated;
 DO $request_media_dispatcher_read$
 DECLARE
@@ -223,7 +223,7 @@ DECLARE
   visible_count integer;
 BEGIN
   object_path := format(
-    '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
+    '%s/%s/00000000-0000-4000-8000-000000000284.jpg',
     v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
@@ -235,7 +235,7 @@ END;
 $request_media_dispatcher_read$;
 RESET ROLE;
 
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000171', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000281', false);
 SET ROLE authenticated;
 DO $request_media_assignee_read$
 DECLARE
@@ -244,7 +244,7 @@ DECLARE
   visible_count integer;
 BEGIN
   object_path := format(
-    '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
+    '%s/%s/00000000-0000-4000-8000-000000000284.jpg',
     v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
@@ -256,7 +256,7 @@ END;
 $request_media_assignee_read$;
 RESET ROLE;
 
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000173', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000283', false);
 SET ROLE authenticated;
 DO $request_media_unrelated_denial$
 DECLARE
@@ -266,7 +266,7 @@ DECLARE
   denied boolean := false;
 BEGIN
   object_path := format(
-    '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
+    '%s/%s/00000000-0000-4000-8000-000000000284.jpg',
     v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
@@ -283,7 +283,7 @@ BEGIN
 
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      v_incident_id, '00000000-0000-4000-8000-000000000177'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000287'::uuid,
       'image/jpeg', 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
@@ -302,11 +302,11 @@ SELECT set_config('request.jwt.claim.sub', '', false);
 UPDATE public.profiles
    SET account_status = 'suspended',
        suspended_at = now(),
-       suspended_by = (SELECT id FROM public.profiles WHERE auth_user_id = '00000000-0000-4000-8000-000000000172'),
+       suspended_by = (SELECT id FROM public.profiles WHERE auth_user_id = '00000000-0000-4000-8000-000000000282'),
        suspension_reason = 'Synthetic requester media authorization test'
- WHERE auth_user_id = '00000000-0000-4000-8000-000000000170';
+ WHERE auth_user_id = '00000000-0000-4000-8000-000000000280';
 
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000170', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000280', false);
 SET ROLE authenticated;
 DO $request_media_suspended_denial$
 DECLARE
@@ -316,7 +316,7 @@ DECLARE
   denied boolean := false;
 BEGIN
   object_path := format(
-    '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
+    '%s/%s/00000000-0000-4000-8000-000000000284.jpg',
     v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
@@ -333,7 +333,7 @@ BEGIN
 
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      v_incident_id, '00000000-0000-4000-8000-000000000178'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000288'::uuid,
       'image/jpeg', 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
