@@ -75,6 +75,7 @@ import com.tacresq.app.ui.common.ScreenHeader
 import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
+import com.tacresq.app.ui.common.ZoomableIncidentImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -1436,11 +1437,10 @@ private fun IncidentReviewScreen(
                                 val bytes = imageBytes[selectedAttachment.attachmentId]
                                 val bitmap = bytes?.let { remember(it) { decodeIncidentReviewBitmap(it) } }
                                 if (bitmap != null) {
-                                    Image(
+                                    ZoomableIncidentImage(
                                         bitmap = bitmap,
-                                        contentDescription = "Full-screen incident photo",
+                                        contentDescription = "Full-screen incident photo. Pinch to zoom, drag to pan, double tap to toggle zoom.",
                                         modifier = Modifier.fillMaxWidth().weight(1f),
-                                        contentScale = ContentScale.Fit,
                                     )
                                 } else {
                                     Text("Photo is not available yet.", color = Color.White)
