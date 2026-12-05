@@ -58,6 +58,8 @@ if "preparedVideoFile?.delete()" not in responder or "preparedVideoFile = file" 
     missing.append("partial responder video files are removed when preparation fails or is cancelled")
 if "if (!isActive) return@launch" not in responder:
     missing.append("cancelled responder previews cannot publish stale media into a closed viewer")
+if "if (!isActive || previewingEvidence != attachment) return@launch" not in responder:
+    missing.append("superseded responder downloads cannot overwrite a newer preview")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
 print(f"Incident media viewer touch contract passed: {len(required) + 6} checks.")
