@@ -997,6 +997,7 @@ fun RequesterScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var capturedEvidencePaths by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     val selectedMediaUris = selectedMediaUriStrings.map(Uri::parse)
     var mediaSubmissionBaseline by rememberSaveable { mutableStateOf<List<Long>?>(null) }
     LaunchedEffect(state.incidents, state.sending, state.error) {
@@ -1004,6 +1005,8 @@ fun RequesterScreen(
         val acceptedIncident = state.incidents.firstOrNull { it.id !in baseline }
         when {
             acceptedIncident != null && !state.sending -> {
+                capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }
+                capturedEvidencePaths = emptyMap()
                 selectedMediaUriStrings = emptyList()
                 mediaSubmissionBaseline = null
             }
@@ -1023,6 +1026,9 @@ fun RequesterScreen(
             pendingCaptureFilePath?.let { File(it).delete() }
         } else {
             selectedMediaUriStrings = (current + uriString).distinct().take(5)
+            pendingCaptureFilePath?.let { path ->
+                capturedEvidencePaths = capturedEvidencePaths + (uriString to path)
+            }
             mediaSelectionError = null
         }
         pendingCaptureUriString = null
@@ -2003,7 +2009,14 @@ fun RequesterScreen(
                                         )
                                     }
                                     TextButton(
-                                        onClick = { selectedMediaUriStrings = selectedMediaUriStrings - uri.toString() },
+                                        onClick = {
+                                            val uriString = uri.toString()
+                                            capturedEvidencePaths[uriString]?.let { path ->
+                                                runCatching { File(path).delete() }
+                                            }
+                                            capturedEvidencePaths = capturedEvidencePaths - uriString
+                                            selectedMediaUriStrings = selectedMediaUriStrings - uriString
+                                        },
                                         enabled = !state.sending && !preparingMedia,
                                     ) { Text("Remove") }
                                 }
