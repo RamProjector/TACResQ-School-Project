@@ -4,6 +4,7 @@ from pathlib import Path
 viewer = Path("app/src/main/java/com/tacresq/app/ui/common/ZoomableIncidentImage.kt").read_text()
 dispatcher = Path("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 requester = Path("app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text()
+responder = Path("app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen.kt").read_text()
 
 required = (
     "rememberTransformableState",
@@ -39,6 +40,26 @@ for surface, source in (("dispatcher", dispatcher), ("requester", requester)):
         missing.append(f"{surface} video preview must use native playback controls")
 if "setOnErrorListener" not in requester:
     missing.append("requester video preview reports playback failures")
+if "View request evidence" not in responder or "loadIncidentEvidence(incident.id)" not in responder:
+    missing.append("assigned responders can load request evidence from their incident card")
+if "downloadIncidentMedia(attachment.storagePath)" not in responder:
+    missing.append("responder evidence is downloaded from the private request-media bucket")
+if "ZoomableIncidentImage(" not in responder or "decodeIncidentMediaBitmap(bytes)" not in responder:
+    missing.append("responder photos use the bounded shared image decoder and zoomable viewer")
+if "setMediaController(controls)" not in responder or "setOnPreparedListener" not in responder or "setOnErrorListener" not in responder:
+    missing.append("responder video evidence uses native playback controls and reports playback failures")
+if "var previewDownloadJob by remember { mutableStateOf<Job?>(null) }" not in responder:
+    missing.append("responder evidence preview tracks its cancellable download job")
+if "previewDownloadJob?.cancel()" not in responder or "fun dismissEvidencePreview()" not in responder:
+    missing.append("closing or replacing a responder preview cancels its in-flight download")
+if "DisposableEffect(Unit)" not in responder or "onDispose { previewDownloadJob?.cancel() }" not in responder:
+    missing.append("leaving the responder screen cancels outstanding evidence downloads")
+if "preparedVideoFile?.delete()" not in responder or "preparedVideoFile = file" not in responder:
+    missing.append("partial responder video files are removed when preparation fails or is cancelled")
+if "if (!isActive) return@launch" not in responder:
+    missing.append("cancelled responder previews cannot publish stale media into a closed viewer")
+if "if (!isActive || previewingEvidence != attachment) return@launch" not in responder:
+    missing.append("superseded responder downloads cannot overwrite a newer preview")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
-print(f"Incident media viewer touch contract passed: {len(required) + 2} checks.")
+print("PASS: incident media viewer contract.")

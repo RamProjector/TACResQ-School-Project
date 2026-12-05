@@ -162,8 +162,37 @@ data class PendingRequesterMedia(
     val displayName: String,
     val mimeType: String,
     val sizeBytes: Long,
-    val body: RequestBody,
-)
+    val filePath: String,
+) {
+    fun requestBody(): RequestBody = RequesterFileRequestBody(File(filePath), mimeType, sizeBytes)
+}
+
+private class RequesterFileRequestBody(
+    private val file: File,
+    private val mimeType: String,
+    private val expectedSize: Long,
+) : RequestBody() {
+    override fun contentType(): MediaType = mimeType.toMediaType()
+    override fun contentLength(): Long = expectedSize
+
+    override fun writeTo(sink: BufferedSink) {
+        if (!file.isFile || file.length() != expectedSize) {
+            throw IOException("The saved camera evidence is missing or has changed. Keep the request open and record the evidence again.")
+        }
+        file.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > expectedSize) throw IOException("The saved evidence changed during upload.")
+                sink.write(buffer, 0, count)
+            }
+            if (total != expectedSize) throw IOException("The saved evidence could not be read completely.")
+        }
+    }
+}
 
 private class UriContentRequestBody(
     private val resolver: ContentResolver,
@@ -282,6 +311,45 @@ class RequesterViewModel(
     val state: StateFlow<RequesterUiState> = _state.asStateFlow()
     private var refreshJob: Job? = null
     private var pendingSosCheckJob: Job? = null
+    private var pendingMediaRestoreJob: Job? = null
+
+    fun restorePendingRequesterMedia() {
+        pendingMediaRestoreJob?.cancel()
+        pendingMediaRestoreJob = viewModelScope.launch {
+            repo.pendingRequesterMedia()
+                .onSuccess { record ->
+                    val restored = record?.attachments.orEmpty().map { item ->
+                        PendingRequesterMedia(
+                            clientUploadId = item.clientUploadId,
+                            displayName = item.displayName,
+                            mimeType = item.mimeType,
+                            sizeBytes = item.sizeBytes,
+                            filePath = item.filePath,
+                        )
+                    }
+                    val missing = restored.filterNot { media ->
+                        val file = File(media.filePath)
+                        file.isFile && file.length() == media.sizeBytes
+                    }
+                    _state.update {
+                        it.copy(
+                            mediaUploadIncidentId = record?.incidentId,
+                            failedMediaUploads = restored,
+                            error = if (missing.isNotEmpty()) {
+                                "Some saved request evidence files are missing or changed. Do not resend the SOS; recapture the missing evidence and contact dispatch if needed."
+                            } else it.error,
+                        )
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update {
+                        it.copy(
+                            error = failure.message ?: "Saved request evidence could not be restored safely.",
+                        )
+                    }
+                }
+        }
+    }
 
     fun restoreRequesterDraft() {
         if (_state.value.draftRestoreComplete) return
@@ -661,22 +729,66 @@ class RequesterViewModel(
                             else -> "SOS sent without a device location pin. Dispatch received your request; any landmark note is included."
                         }
                         val failed = mutableListOf<PendingRequesterMedia>()
-                        attachments.forEachIndexed { index, media ->
-                            _state.update {
-                                it.copy(mediaUploadProgress = "Uploading attachment ${index + 1} of ${attachments.size}…")
+                        val queueSaved = attachments.isEmpty() || repo.persistPendingRequesterMedia(
+                            created.id,
+                            attachments.map { media ->
+                                SessionStore.PendingRequesterMediaFile(
+                                    clientUploadId = media.clientUploadId,
+                                    displayName = media.displayName,
+                                    mimeType = media.mimeType,
+                                    sizeBytes = media.sizeBytes,
+                                    filePath = media.filePath,
+                                )
+                            },
+                        ).isSuccess
+                        if (!queueSaved) {
+                            failed += attachments
+                        } else {
+                            attachments.forEachIndexed { index, media ->
+                                _state.update {
+                                    it.copy(mediaUploadProgress = "Uploading attachment ${index + 1} of ${attachments.size}…")
+                                }
+                                val result = repo.uploadIncidentMedia(
+                                    created.id,
+                                    media.clientUploadId,
+                                    media.mimeType,
+                                    media.sizeBytes,
+                                    media.requestBody(),
+                                )
+                                if (result.isFailure) failed += media
                             }
-                            val result = repo.uploadIncidentMedia(
-                                created.id,
-                                media.clientUploadId,
-                                media.mimeType,
-                                media.sizeBytes,
-                                media.body,
-                            )
-                            if (result.isFailure) failed += media
                         }
-                        val mediaError = if (failed.isNotEmpty()) {
-                            "SOS #${created.id} was sent, but ${failed.size} attachment(s) failed to upload. Retry the remaining attachments; do not send another SOS."
-                        } else null
+                        val queueFinalized = when {
+                            attachments.isEmpty() -> true
+                            failed.isEmpty() -> repo.clearPendingRequesterMedia(created.id).isSuccess
+                            queueSaved -> repo.persistPendingRequesterMedia(
+                                created.id,
+                                failed.map { media ->
+                                    SessionStore.PendingRequesterMediaFile(
+                                        clientUploadId = media.clientUploadId,
+                                        displayName = media.displayName,
+                                        mimeType = media.mimeType,
+                                        sizeBytes = media.sizeBytes,
+                                        filePath = media.filePath,
+                                    )
+                                },
+                            ).isSuccess
+                            else -> false
+                        }
+                        val retained = when {
+                            failed.isNotEmpty() -> if (queueFinalized || !queueSaved) failed else attachments
+                            !queueFinalized -> attachments
+                            else -> emptyList()
+                        }
+                        if (queueFinalized && failed.isEmpty()) {
+                            attachments.forEach { media -> runCatching { File(media.filePath).delete() } }
+                        }
+                        val mediaError = when {
+                            !queueSaved -> "SOS #${created.id} was sent, but the private retry queue could not be saved. Evidence remains on this phone; do not resend the SOS."
+                            failed.isNotEmpty() -> "SOS #${created.id} was sent, but ${failed.size} attachment(s) still need uploading. Retry the remaining evidence; do not send another SOS."
+                            !queueFinalized -> "SOS #${created.id} was sent and its evidence uploaded, but local retry metadata could not be cleared. Keep the app data intact until it can be reconciled."
+                            else -> null
+                        }
                         val locationError = if (!locationConfirmed) {
                             "Do not resend this SOS. The server accepted the request, but the device location pin or location note did not match what you approved. Contact dispatch to verify the location."
                         } else null
@@ -692,9 +804,9 @@ class RequesterViewModel(
                                 notice = baseStatus + uploadSummary,
                                 error = listOfNotNull(locationError, mediaError).joinToString(" ").takeIf { it.isNotBlank() },
                                 incidents = listOf(created) + it.incidents,
-                                mediaUploadIncidentId = created.id.takeIf { failed.isNotEmpty() },
+                                mediaUploadIncidentId = created.id.takeIf { retained.isNotEmpty() },
                                 mediaUploadProgress = null,
-                                failedMediaUploads = failed,
+                                failedMediaUploads = retained,
                             )
                         }
                     }
@@ -718,7 +830,20 @@ class RequesterViewModel(
             try {
                 val failed = mutableListOf<PendingRequesterMedia>()
                 val pending = _state.value.failedMediaUploads
-                pending.forEachIndexed { index, media ->
+                val queueSaved = repo.persistPendingRequesterMedia(
+                    incidentId,
+                    pending.map { media ->
+                        SessionStore.PendingRequesterMediaFile(
+                            clientUploadId = media.clientUploadId,
+                            displayName = media.displayName,
+                            mimeType = media.mimeType,
+                            sizeBytes = media.sizeBytes,
+                            filePath = media.filePath,
+                        )
+                    },
+                ).isSuccess
+                if (!queueSaved) failed += pending
+                if (queueSaved) pending.forEachIndexed { index, media ->
                     _state.update {
                         it.copy(mediaUploadProgress = "Retrying attachment ${index + 1} of ${pending.size}…")
                     }
@@ -727,20 +852,47 @@ class RequesterViewModel(
                         media.clientUploadId,
                         media.mimeType,
                         media.sizeBytes,
-                        media.body,
+                        media.requestBody(),
                     )
                     if (result.isFailure) failed += media
+                }
+                val queueFinalized = when {
+                    !queueSaved -> false
+                    failed.isEmpty() -> repo.clearPendingRequesterMedia(incidentId).isSuccess
+                    else -> repo.persistPendingRequesterMedia(
+                        incidentId,
+                        failed.map { media ->
+                            SessionStore.PendingRequesterMediaFile(
+                                clientUploadId = media.clientUploadId,
+                                displayName = media.displayName,
+                                mimeType = media.mimeType,
+                                sizeBytes = media.sizeBytes,
+                                filePath = media.filePath,
+                            )
+                        },
+                    ).isSuccess
+                }
+                val retained = when {
+                    !queueSaved || (failed.isEmpty() && !queueFinalized) -> pending
+                    failed.isNotEmpty() && !queueFinalized -> pending
+                    else -> failed
+                }
+                if (queueFinalized && failed.isEmpty()) {
+                    pending.forEach { media -> runCatching { File(media.filePath).delete() } }
                 }
                 _state.update {
                     it.copy(
                         sending = false,
-                        mediaUploadIncidentId = incidentId.takeIf { failed.isNotEmpty() },
-                        failedMediaUploads = failed,
+                        mediaUploadIncidentId = incidentId.takeIf { retained.isNotEmpty() },
+                        failedMediaUploads = retained,
                         mediaUploadProgress = null,
-                        error = if (failed.isNotEmpty()) {
-                            "${failed.size} attachment(s) still need retrying. The SOS itself remains sent."
-                        } else null,
-                        notice = if (failed.isEmpty()) "All remaining SOS attachments were uploaded." else it.notice,
+                        error = when {
+                            !queueSaved -> "The private retry queue could not be updated. Keep the app data intact and retry again."
+                            retained.isNotEmpty() -> "${retained.size} attachment(s) still need retrying. The SOS itself remains sent."
+                            !queueFinalized -> "Uploads succeeded, but the local retry record could not be cleared."
+                            else -> null
+                        },
+                        notice = if (retained.isEmpty()) "All remaining SOS attachments were uploaded." else it.notice,
                     )
                 }
             } finally {
@@ -994,23 +1146,36 @@ fun RequesterScreen(
     onOpenNotifications: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(user.id) { vm.restorePendingRequesterMedia() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var capturedEvidencePaths by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     val selectedMediaUris = selectedMediaUriStrings.map(Uri::parse)
     var mediaSubmissionBaseline by rememberSaveable { mutableStateOf<List<Long>?>(null) }
-    LaunchedEffect(state.incidents, state.sending, state.error) {
+    LaunchedEffect(
+        state.incidents,
+        state.sending,
+        state.error,
+        state.failedMediaUploads,
+        state.mediaUploadIncidentId,
+    ) {
         val baseline = mediaSubmissionBaseline?.toSet() ?: return@LaunchedEffect
         val acceptedIncident = state.incidents.firstOrNull { it.id !in baseline }
         when {
-            acceptedIncident != null && !state.sending -> {
+            acceptedIncident != null && !state.sending &&
+                state.failedMediaUploads.isEmpty() && state.mediaUploadIncidentId == null -> {
+                // Keep the original private file until every upload has succeeded.
+                // Failed uploads retain their source URI so the retry action can read it.
                 capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }
                 capturedEvidencePaths = emptyMap()
                 selectedMediaUriStrings = emptyList()
                 mediaSubmissionBaseline = null
             }
-            !state.sending && state.error != null -> mediaSubmissionBaseline = null
+            !state.sending && state.error != null && state.mediaUploadIncidentId == null -> {
+                // The SOS itself was not accepted; preserve staged evidence for a safe retry.
+                mediaSubmissionBaseline = null
+            }
         }
     }
     var preparingMedia by remember { mutableStateOf(false) }
@@ -1019,11 +1184,17 @@ fun RequesterScreen(
     var pendingCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     fun addCapturedEvidence(uriString: String?) {
-        if (uriString == null) {
-            pendingCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+        val captureFile = pendingCaptureFilePath?.let(::File)
+        if (
+            uriString == null ||
+            captureFile == null ||
+            !captureFile.isFile ||
+            captureFile.length() <= 0L
+        ) {
+            captureFile?.let { file -> runCatching { file.delete() } }
             pendingCaptureUriString = null
             pendingCaptureFilePath = null
-            mediaSelectionError = "Captured evidence could not be attached. Please try again."
+            mediaSelectionError = "The camera did not save a readable file. Please capture it again."
             return
         }
         val current = selectedMediaUriStrings
@@ -1069,7 +1240,7 @@ fun RequesterScreen(
         }
         try {
             val extension = if (video) "mp4" else "jpg"
-            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+            val captureDirectory = File(context.filesDir, "requester-evidence").apply {
                 check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
             }
             val file = File.createTempFile("tacresq-evidence-", ".$extension", captureDirectory)
@@ -1146,14 +1317,29 @@ fun RequesterScreen(
     var showEditEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
     var pendingEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingEditCaptureIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var failedEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureClientUploadId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDiscardFailedEditCaptureConfirmation by rememberSaveable { mutableStateOf(false) }
     fun uploadEditMediaUris(
         picked: List<Uri>,
         replacementId: String?,
         captureFilePath: String? = null,
+        targetIncidentId: Long? = incidentToEdit?.id,
     ) {
-        val editing = incidentToEdit
+        val editing = incidentToEdit?.takeIf { it.id == targetIncidentId }
         if (editing == null) {
-            captureFilePath?.let { File(it).delete() }
+            // Keep a captured file if the edit screen was closed before upload began.
+            if (captureFilePath != null) {
+                failedEditCaptureUriString = picked.singleOrNull()?.toString()
+                failedEditCaptureFilePath = captureFilePath
+                failedEditCaptureReplacementId = replacementId
+                failedEditCaptureIncidentId = targetIncidentId
+            }
             return
         }
         val availableSlots = if (replacementId != null) 1
@@ -1165,6 +1351,18 @@ fun RequesterScreen(
             else -> null
         }
         val selected = picked.take(availableSlots)
+        if (selected.isEmpty()) {
+            if (captureFilePath != null) {
+                val reusableUploadId = if (failedEditCaptureFilePath == captureFilePath) failedEditCaptureClientUploadId else null
+                failedEditCaptureUriString = picked.singleOrNull()?.toString()
+                failedEditCaptureFilePath = captureFilePath
+                failedEditCaptureReplacementId = replacementId
+                failedEditCaptureIncidentId = targetIncidentId
+                failedEditCaptureClientUploadId = reusableUploadId ?: java.util.UUID.randomUUID().toString()
+                editMediaSelectionError = "The attachment limit changed while the camera was open. Remove an attachment, then retry this saved capture."
+            }
+            return
+        }
         selected.forEach { uri ->
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
@@ -1173,7 +1371,12 @@ fun RequesterScreen(
                 )
             }
         }
+        val captureClientUploadId = if (captureFilePath != null && failedEditCaptureFilePath == captureFilePath) {
+            failedEditCaptureClientUploadId
+        } else null
+        val stableCaptureClientUploadId = captureClientUploadId ?: java.util.UUID.randomUUID().toString()
         scope.launch {
+            var allUploaded = true
             try {
                 for (uri in selected) {
                     val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
@@ -1186,28 +1389,61 @@ fun RequesterScreen(
                         else -> 0L
                     }
                     if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
+                        allUploaded = false
                         editMediaSelectionError = when {
-                            mimeType == null -> "The selected file type could not be verified."
+                            mimeType == null -> "The captured file type could not be verified. Discard this capture and record it again."
                             maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
+                            sizeBytes <= 0L -> "The camera did not save a readable file. Discard this capture and record it again."
                             mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
                             else -> "Videos must be 50 MiB or smaller."
                         }
-                        continue
+                        break
                     }
                     val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
                     val result = vm.uploadIncidentMediaEdit(
                         editing.id,
-                        java.util.UUID.randomUUID().toString(),
+                        if (captureFilePath != null) stableCaptureClientUploadId else java.util.UUID.randomUUID().toString(),
                         mimeType,
                         sizeBytes,
                         body,
                         replacementId,
                     )
-                    if (result.isFailure) break
+                    if (result.isFailure) {
+                        allUploaded = false
+                        editMediaSelectionError = result.exceptionOrNull()?.message
+                            ?: "The attachment upload failed. Retry without recapturing."
+                        break
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                allUploaded = false
+                throw cancelled
+            } catch (failure: Exception) {
+                allUploaded = false
+                editMediaSelectionError = failure.message ?: "The attachment could not be uploaded. Retry without recapturing."
             } finally {
-                captureFilePath?.let { path -> runCatching { File(path).delete() } }
-                editReplacementAttachmentId = null
+                if (captureFilePath != null) {
+                    if (allUploaded) {
+                        runCatching { File(captureFilePath).delete() }
+                        failedEditCaptureUriString = null
+                        failedEditCaptureFilePath = null
+                        failedEditCaptureReplacementId = null
+                        failedEditCaptureClientUploadId = null
+                        failedEditCaptureIncidentId = null
+                        editReplacementAttachmentId = null
+                    } else {
+                        // Keep the private source and expose an explicit retry action.
+                        failedEditCaptureUriString = selected.singleOrNull()?.toString()
+                        failedEditCaptureFilePath = captureFilePath
+                        failedEditCaptureReplacementId = replacementId
+                        failedEditCaptureClientUploadId = stableCaptureClientUploadId
+                        failedEditCaptureIncidentId = targetIncidentId
+                        editMediaSelectionError = editMediaSelectionError
+                            ?: "Upload failed. Your captured file is saved privately; retry it without recording again."
+                    }
+                } else if (allUploaded) {
+                    editReplacementAttachmentId = null
+                }
             }
         }
     }
@@ -1215,8 +1451,13 @@ fun RequesterScreen(
         ActivityResultContracts.TakePicture(),
     ) { captured ->
         val uri = pendingEditCaptureUriString?.let(Uri::parse)
-        if (captured && uri != null) {
-            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)
+        if (captured && uri != null && pendingEditCaptureIncidentId != null) {
+            uploadEditMediaUris(
+                listOf(uri),
+                pendingEditCaptureReplacementId,
+                pendingEditCaptureFilePath,
+                pendingEditCaptureIncidentId,
+            )
         } else {
             pendingEditCaptureFilePath?.let { File(it).delete() }
             editMediaSelectionError = "Photo capture was cancelled or did not complete."
@@ -1224,13 +1465,20 @@ fun RequesterScreen(
         }
         pendingEditCaptureUriString = null
         pendingEditCaptureFilePath = null
+        pendingEditCaptureIncidentId = null
+        pendingEditCaptureReplacementId = null
     }
     val editVideoCaptureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CaptureVideo(),
     ) { captured ->
         val uri = pendingEditCaptureUriString?.let(Uri::parse)
-        if (captured && uri != null) {
-            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)
+        if (captured && uri != null && pendingEditCaptureIncidentId != null) {
+            uploadEditMediaUris(
+                listOf(uri),
+                pendingEditCaptureReplacementId,
+                pendingEditCaptureFilePath,
+                pendingEditCaptureIncidentId,
+            )
         } else {
             pendingEditCaptureFilePath?.let { File(it).delete() }
             editMediaSelectionError = "Video recording was cancelled or did not complete."
@@ -1238,6 +1486,8 @@ fun RequesterScreen(
         }
         pendingEditCaptureUriString = null
         pendingEditCaptureFilePath = null
+        pendingEditCaptureIncidentId = null
+        pendingEditCaptureReplacementId = null
     }
     fun launchEditEvidenceCapture(video: Boolean) {
         val availableSlots = if (editReplacementAttachmentId != null) 1
@@ -1248,7 +1498,7 @@ fun RequesterScreen(
         }
         try {
             val extension = if (video) "mp4" else "jpg"
-            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+            val captureDirectory = File(context.filesDir, "requester-evidence").apply {
                 check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
             }
             val file = File.createTempFile("tacresq-edit-evidence-", ".$extension", captureDirectory)
@@ -1259,6 +1509,8 @@ fun RequesterScreen(
             )
             pendingEditCaptureUriString = uri.toString()
             pendingEditCaptureFilePath = file.absolutePath
+            pendingEditCaptureIncidentId = incidentToEdit?.id
+            pendingEditCaptureReplacementId = editReplacementAttachmentId
             if (video) editVideoCaptureLauncher.launch(uri) else editPhotoCaptureLauncher.launch(uri)
             showEditEvidenceSourceDialog = false
             editMediaSelectionError = null
@@ -1266,6 +1518,8 @@ fun RequesterScreen(
             pendingEditCaptureFilePath?.let { File(it).delete() }
             pendingEditCaptureUriString = null
             pendingEditCaptureFilePath = null
+            pendingEditCaptureIncidentId = null
+            pendingEditCaptureReplacementId = null
             editMediaSelectionError = failure.message ?: "The camera could not be opened on this device."
         }
     }
@@ -2046,8 +2300,10 @@ fun RequesterScreen(
                                             preparingMedia = true
                                             mediaSelectionError = null
                                             try {
+                                                val stagedCapturePaths = capturedEvidencePaths
+                                                val mediaUrisToStage = selectedMediaUris
                                                 val payloads = withContext(Dispatchers.IO) {
-                                                    selectedMediaUris.map { uri ->
+                                                    mediaUrisToStage.map { uri ->
                                                         val mimeType = context.contentResolver.getType(uri)?.lowercase()
                                                             ?: throw IllegalArgumentException("A selected file type could not be identified. Remove it and select it again.")
                                                         val maxBytes = when (mimeType) {
@@ -2061,12 +2317,39 @@ fun RequesterScreen(
                                                             if (mimeType.startsWith("image/")) "Each image must be 10 MiB or smaller."
                                                             else "Each video must be 50 MiB or smaller."
                                                         }
+                                                        val extension = when (mimeType) {
+                                                            "image/jpeg" -> "jpg"
+                                                            "image/png" -> "png"
+                                                            "image/webp" -> "webp"
+                                                            "video/mp4" -> "mp4"
+                                                            else -> "webm"
+                                                        }
+                                                        val evidenceDirectory = File(context.filesDir, "requester-evidence").apply {
+                                                            if (!exists() && !mkdirs()) throw IOException("Private evidence storage could not be prepared.")
+                                                        }
+                                                        val existingCapture = stagedCapturePaths[uri.toString()]?.let(::File)
+                                                        val stagedFile = existingCapture?.takeIf {
+                                                            it.isFile && it.length() == sizeBytes &&
+                                                                it.canonicalPath.startsWith(evidenceDirectory.canonicalPath + File.separator)
+                                                        } ?: File.createTempFile("sos-", ".$extension", evidenceDirectory).also { target ->
+                                                            try {
+                                                                val input = context.contentResolver.openInputStream(uri)
+                                                                    ?: throw IOException("The selected camera output is no longer readable.")
+                                                                input.use { source -> target.outputStream().use { output -> source.copyTo(output) } }
+                                                                if (target.length() != sizeBytes) {
+                                                                    throw IOException("The saved camera evidence size changed while preparing the upload.")
+                                                                }
+                                                            } catch (failure: Exception) {
+                                                                target.delete()
+                                                                throw failure
+                                                            }
+                                                        }
                                                         PendingRequesterMedia(
                                                             clientUploadId = java.util.UUID.randomUUID().toString(),
-                                                            displayName = uri.lastPathSegment ?: "Selected attachment",
+                                                            displayName = uri.lastPathSegment ?: "Camera attachment",
                                                             mimeType = mimeType,
                                                             sizeBytes = sizeBytes,
-                                                            body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes),
+                                                            filePath = stagedFile.absolutePath,
                                                         )
                                                     }
                                                 }
@@ -2305,7 +2588,8 @@ fun RequesterScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             TextButton(
-                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                                incidentToEdit?.id == failedEditCaptureIncidentId,
                                 onClick = { vm.loadIncidentMediaForEdit(editing.id) },
                             ) { Text("Reload") }
                         }
@@ -2579,6 +2863,35 @@ fun RequesterScreen(
         )
     }
 
+    if (showDiscardFailedEditCaptureConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardFailedEditCaptureConfirmation = false },
+            title = { Text("Discard saved camera capture?") },
+            text = {
+                Text("This permanently deletes the unuploaded private capture from this phone. The request and any already-uploaded evidence remain unchanged.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !state.editMediaBusy && !state.editMediaLoading,
+                    onClick = {
+                        showDiscardFailedEditCaptureConfirmation = false
+                        failedEditCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+                        failedEditCaptureUriString = null
+                        failedEditCaptureFilePath = null
+                        failedEditCaptureReplacementId = null
+                        failedEditCaptureIncidentId = null
+                        failedEditCaptureClientUploadId = null
+                        editReplacementAttachmentId = null
+                        editMediaSelectionError = null
+                    },
+                ) { Text("Delete saved capture") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardFailedEditCaptureConfirmation = false }) { Text("Keep capture") }
+            },
+        )
+    }
+
     if (showEditEvidenceSourceDialog) {
         AlertDialog(
             onDismissRequest = { showEditEvidenceSourceDialog = false; editReplacementAttachmentId = null },
@@ -2586,15 +2899,55 @@ fun RequesterScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Capture new evidence using the camera. Gallery and existing device files are not selectable.")
+                    if (failedEditCaptureUriString != null && failedEditCaptureFilePath != null) {
+                        Text(
+                            if (incidentToEdit?.id == failedEditCaptureIncidentId) {
+                                "A previous capture is still saved on this phone and has not uploaded."
+                            } else {
+                                "A previous capture for request #$failedEditCaptureIncidentId is still pending. Open that request to retry before capturing more evidence."
+                            },
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val retryUri = failedEditCaptureUriString?.let(Uri::parse)
+                                val retryPath = failedEditCaptureFilePath
+                                if (retryUri != null && retryPath != null && File(retryPath).isFile && File(retryPath).length() > 0L) {
+                                    uploadEditMediaUris(
+                                        listOf(retryUri),
+                                        failedEditCaptureReplacementId,
+                                        retryPath,
+                                        failedEditCaptureIncidentId,
+                                    )
+                                } else {
+                                    editMediaSelectionError = "The saved capture is no longer readable. Please record it again."
+                                    failedEditCaptureUriString = null
+                                    failedEditCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+                                    failedEditCaptureFilePath = null
+                                    failedEditCaptureReplacementId = null
+                                    failedEditCaptureClientUploadId = null
+                                    failedEditCaptureIncidentId = null
+                                }
+                            },
+                            enabled = !state.editMediaBusy && !state.editMediaLoading,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text("Retry saved upload") }
+                        TextButton(
+                            onClick = { showDiscardFailedEditCaptureConfirmation = true },
+                            enabled = !state.editMediaBusy && !state.editMediaLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Discard saved capture") }
+                    }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = false) },
-                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = failedEditCaptureFilePath == null && !state.editMediaBusy && !state.editMediaLoading &&
                             (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Take a photo") }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = true) },
-                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = failedEditCaptureFilePath == null && !state.editMediaBusy && !state.editMediaLoading &&
                             (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Record a video") }
@@ -2629,7 +2982,7 @@ fun RequesterScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Record a video") }
                     Text(
-                        "Camera opens only after you choose a capture option. Captured files are staged in the app's private cache before upload. Up to five attachments total.",
+                        "Camera opens only after you choose a capture option. Captured files are staged in private app storage until upload is confirmed. Up to five attachments total.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -95,12 +95,12 @@ for required in (
     "Today",
     "Yesterday",
     "Earlier",
-    "Mark as read",
+    "Mark read",
     "Open incident",
-    "Open conversation",
+    "Conversation",
     "Notifications unavailable",
     "All caught up",
-    "Loading your notifications",
+    "Loading notifications",
     "$unreadCount unread",
     "Try again",
 ):
@@ -267,7 +267,7 @@ for required in (
     "focusedNotificationMissing",
     "displayedNotifications",
     "focused = notification.id == state.focusedNotificationId",
-    '"Opened from alert"',
+    '"Selected alert"',
 ):
     assert required in focused_notifications, f"Push-tap inbox focus contract missing: {required}"
 for required in (
@@ -414,7 +414,7 @@ for required in (
     'onRequestNotificationPermission()',
 ):
     assert required in profile_screen, f"Profile notification settings entry missing: {required}"
-assert "Push alerts are optional. This inbox remains available if notifications are disabled." in inbox_screen
+# The inbox no longer repeats the optional-push explanation; notification settings live under Profile > App settings.
 assert "Manage Android notification settings" not in inbox_screen, "Settings shortcut must not remain in the notification inbox"
 profile_start = profile_screen.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile_screen[profile_start:]

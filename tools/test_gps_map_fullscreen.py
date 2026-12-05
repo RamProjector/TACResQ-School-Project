@@ -24,13 +24,19 @@ assert 'add("implementation", "org.maplibre.gl:android-sdk-opengl:13.7.1")' in (
 assert 'OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"' in map_screen
 assert "CameraUpdateFactory.newLatLngZoom" in map_screen
 
-# The map uses one compact toolbar, a small set of map filters, and a collapsible
-# information sheet rather than several competing floating control stacks.
-assert "GpsMapFilterButtons(" in map_screen
+# The map keeps the full-window viewport, compact header, role-aware icon rail,
+# native compass, and collapsible details sheet without named filter chips.
+assert "GpsMapActionControls(" in map_screen
 assert "heightIn(min = 60.dp)" in map_screen
-assert "AssistChip(" in map_screen
-assert 'Text("Incidents", maxLines = 1)' in map_screen
-assert 'Text("Field units", maxLines = 1)' in map_screen
+assert 'contentDescription = "Center map on active incidents"' in map_screen
+assert 'contentDescription = "Center map on responder field units"' in map_screen
+assert 'contentDescription = "Fit all visible map locations"' in map_screen
+assert "showFieldUnits = role == Role.DISPATCHER" in map_screen
+assert ".align(Alignment.BottomEnd)" in map_screen
+assert "map.uiSettings.setCompassEnabled(true)" in map_screen
+assert "GpsMapFilterButtons(" not in map_screen
+assert 'Text("Incidents", maxLines = 1)' not in map_screen
+assert 'Text("Field units", maxLines = 1)' not in map_screen
 assert 'contentDescription = if (deviceFix == null) "Locate me" else "Refresh location"' in map_screen
 assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" in map_screen
 assert "enabled = false" in map_screen

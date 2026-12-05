@@ -659,17 +659,38 @@ class SupabaseTacApi private constructor(
     }
 
     override suspend fun downloadIncidentMedia(path: String): ByteArray {
-        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F-]{36}\\.(jpg|png|webp|mp4|webm)$"))) {
+        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(jpg|png|webp|mp4|webm)$"))) {
             "Incident media path is invalid."
         }
+        val maxDownloadBytes = 50L * 1024L * 1024L
         val body = storage.download("incident-request-media", path)
-        return body.use {
-            if (it.contentLength() > 50L * 1024L * 1024L) {
+        return body.use { response ->
+            val declaredLength = response.contentLength()
+            if (declaredLength > maxDownloadBytes) {
                 throw IOException("Incident media exceeds the supported download size.")
             }
-            it.bytes().also { bytes ->
-                if (bytes.isEmpty() || bytes.size > 50 * 1024 * 1024) {
-                    throw IOException("Incident media download was empty or exceeded its size limit.")
+            response.byteStream().use { input ->
+                val initialCapacity = if (declaredLength in 1..maxDownloadBytes) {
+                    declaredLength.toInt()
+                } else {
+                    32 * 1024
+                }
+                java.io.ByteArrayOutputStream(initialCapacity).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    var totalBytes = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        totalBytes += count
+                        if (totalBytes > maxDownloadBytes) {
+                            throw IOException("Incident media exceeds the supported download size.")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    if (totalBytes == 0L) {
+                        throw IOException("Incident media download was empty.")
+                    }
+                    output.toByteArray()
                 }
             }
         }
@@ -734,6 +755,18 @@ class SupabaseTacApi private constructor(
                 .client(common)
                 .addConverterFactory(GsonConverterFactory.create(gson))
                 .build()
+            // Media can be up to 50 MiB. Keep ordinary RPC deadlines short, but give
+            // private Storage uploads/downloads enough time on slower mobile networks.
+            val storageClient = common.newBuilder()
+                .readTimeout(5, TimeUnit.MINUTES)
+                .writeTimeout(5, TimeUnit.MINUTES)
+                .callTimeout(10, TimeUnit.MINUTES)
+                .build()
+            val storageRetrofit = Retrofit.Builder()
+                .baseUrl(baseUrl.trimEnd('/') + "/")
+                .client(storageClient)
+                .addConverterFactory(GsonConverterFactory.create(gson))
+                .build()
             val renderAuthClient = OkHttpClient.Builder()
                 .addInterceptor(TraceparentInterceptor())
                 .addInterceptor(logging)
@@ -774,7 +807,7 @@ class SupabaseTacApi private constructor(
                 renderAuth,
                 retrofit.create(SupabaseAuthWire::class.java),
                 retrofit.create(SupabaseRpcWire::class.java),
-                retrofit.create(SupabaseStorageWire::class.java),
+                storageRetrofit.create(SupabaseStorageWire::class.java),
                 bridgeRpc,
             )
         }

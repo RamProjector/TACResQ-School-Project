@@ -47,7 +47,14 @@ map_contract = {
         "insets.top,",
         "insets.right,",
         "insets.bottom,",
-        "Text(\"Incidents\", maxLines = 1)",
+        "private fun GpsMapActionControls(",
+        'contentDescription = "Center map on active incidents"',
+        'contentDescription = "Center map on responder field units"',
+        'contentDescription = "Fit all visible map locations"',
+        "showFieldUnits = role == Role.DISPATCHER",
+        "GpsMapActionControls(",
+        ".align(Alignment.BottomEnd)",
+        "FilledTonalIconButton(",
         "There are no valid incident coordinates to center on yet.",
         "var hasAutoFramedInitialMapPoints by remember { mutableStateOf(false) }",
         "var hasAutoFramedIncidentPoints by remember { mutableStateOf(false) }",
@@ -70,13 +77,12 @@ map_contract = {
         "age <= 120L -> MapLocationFreshness.AGING",
         "else -> MapLocationFreshness.STALE",
         "Last known position, not live",
-        "Text(\"Field units\", maxLines = 1)",
-        "GpsMapFilterButtons(",
+
         "Role.REQUESTER -> if (deviceFix != null) \"Your location\" else \"Your map\"",
         "Role.RESPONDER, Role.DRIVER -> \"Response map\"",
         "Role.DISPATCHER -> \"Dispatch overview\"",
         "Role.ADMIN -> \"Map\"",
-        "AssistChip(",
+
         "sheetPeekHeight = 120.dp",
         "Location access is off",
         "contentDescription = \"Back from GPS map\"",
@@ -90,6 +96,10 @@ for relative_path, required_text in map_contract.items():
     missing = [snippet for snippet in required_text if snippet not in source]
     if missing:
         raise SystemExit(f"GPS map coordinate contract failed for {relative_path}: missing " + ", ".join(missing))
+source = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
+for forbidden in ('GpsMapFilterButtons(', 'Text("Incidents"', 'Text("Field units"'):
+    if forbidden in source:
+        raise SystemExit(f"GPS map icon-only controller contract failed: unexpected {forbidden}")
 print("GPS map coordinate contract OK: marker rendering and pin status share geographic validation.")
 
 demo_mode_contract = {
