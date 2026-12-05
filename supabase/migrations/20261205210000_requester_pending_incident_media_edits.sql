@@ -85,6 +85,7 @@ BEGIN
 
   IF p_incident_id IS NULL OR p_incident_id < 1
      OR p_client_upload_id IS NULL
+     OR p_mime_type IS NULL
      OR p_mime_type NOT IN (
        'image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'
      )
@@ -323,6 +324,7 @@ BEGIN
   END IF;
 
   IF p_incident_id IS NULL OR p_incident_id < 1 OR p_client_upload_id IS NULL
+     OR p_mime_type IS NULL
      OR p_mime_type NOT IN ('image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm')
      OR p_size_bytes IS NULL OR p_size_bytes < 1 THEN
     RAISE EXCEPTION 'Invalid incident media edit upload request' USING ERRCODE = '22023';
