@@ -47,6 +47,8 @@ DECLARE
     'public.api_register_fcm_token(text)',
     'public.api_unregister_fcm_token(text)',
     'public.api_reserve_incident_image_upload(bigint,text,bigint,uuid)',
+    'public.api_reserve_incident_media_upload(bigint,uuid,text,bigint)',
+    'public.api_finalize_incident_media_upload(uuid)',
     'public.api_responder_presence_end()',
     'public.api_responder_presence_heartbeat()',
     'public.api_send_incident_image_message(bigint,text,text,text,bigint,uuid)',
@@ -168,6 +170,35 @@ BEGIN
   IF unexpected_signature IS NOT NULL THEN
     RAISE EXCEPTION 'New authenticated-callable public application invoker needs explicit authorization review: %',
       unexpected_signature;
+  END IF;
+
+  -- Initial SOS media upload RPCs must derive the active profile from auth.uid().
+  -- Reservation is requester/incident-owner scoped; finalization is bound to
+  -- the caller-owned reservation and cannot publish a different object's path.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.oid = to_regprocedure('public.api_reserve_incident_media_upload(bigint,uuid,text,bigint)')
+      AND p.prosecdef
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
+      AND p.prosrc LIKE '%private.tacresq_actor_role()%'
+      AND p.prosrc LIKE '%i.requester_id = v_profile_id%'
+      AND p.prosrc LIKE '%i.status = ''pending''%'
+  ) THEN
+    RAISE EXCEPTION 'Initial media reservation must require an active requester and the owner of a pending incident';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.oid = to_regprocedure('public.api_finalize_incident_media_upload(uuid)')
+      AND p.prosecdef
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
+      AND p.prosrc LIKE '%r.profile_id = v_profile_id%'
+      AND p.prosrc LIKE '%r.reservation_id = p_reservation_id%'
+      AND p.prosrc LIKE '%FROM storage.objects%'
+  ) THEN
+    RAISE EXCEPTION 'Initial media finalization must require the active reservation owner and an uploaded object matching its reservation';
   END IF;
 
   -- Realtime delivery acknowledgement is a responder/driver-only SECURITY
@@ -393,7 +424,7 @@ BEGIN
     RAISE EXCEPTION 'Active emergency alert recovery must be caller-scoped, role/actionability filtered, active-profile, and keyset paged';
   END IF;
 
-  IF cardinality(expected_signatures) <> 44 OR cardinality(expected_invoker_signatures) <> 11 THEN
+  IF cardinality(expected_signatures) <> 46 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain 39 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
@@ -410,11 +441,11 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 50
-     OR api_definer_count <> 39
+  IF api_callable_count <> 52
+     OR api_definer_count <> 41
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 50/39/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 52/41/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
