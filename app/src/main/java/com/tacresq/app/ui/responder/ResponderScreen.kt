@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,7 @@ import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -393,6 +395,13 @@ fun ResponderScreen(
     onOpenMap: (Long) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    var trackingNowEpochMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.trackingIncidentId, state.lastLocationSentAt) {
+        while (state.trackingIncidentId != null && isActive) {
+            trackingNowEpochMillis = System.currentTimeMillis()
+            delay(15_000L)
+        }
+    }
     PollWhileStarted { vm.refresh() }
     val context = LocalContext.current
     val mediaScope = rememberCoroutineScope()
@@ -784,11 +793,20 @@ fun ResponderScreen(
                 if (ownStatus == IncidentStatus.ASSIGNED || ownStatus == IncidentStatus.EN_ROUTE) {
                     val sharing = state.trackingIncidentId == incident.id
                     val trackingMessage = state.trackingError.takeIf { sharing }
-                    val trackingNeedsAttention = sharing && trackingMessage != null && state.lastLocationSentAt != null && !state.trackingStarting
+                    val deliveryFreshness = responderLocationDeliveryFreshness(
+                        state.lastLocationSentAt,
+                        trackingNowEpochMillis,
+                    )
+                    val deliveryDelayed = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.DELAYED
+                    val deliveryTimestampInvalid = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP
+                    val trackingNeedsAttention = sharing && !state.trackingStarting &&
+                        (trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid)
                     val trackingStatusLabel = when {
-                        trackingNeedsAttention -> "Needs attention"
-                        sharing && (state.trackingStarting || state.lastLocationSentAt == null) -> "Starting"
-                        sharing -> "Enabled"
+                        trackingMessage != null && !state.trackingStarting -> "Needs attention"
+                        deliveryDelayed -> "Location delayed"
+                        deliveryTimestampInvalid -> "Check device time"
+                        sharing && (state.trackingStarting || deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING) -> "Starting"
+                        sharing -> "Updating"
                         else -> "Off"
                     }
                     val trackingTint = when {
@@ -840,20 +858,30 @@ fun ResponderScreen(
                                         "Waiting for the first confirmed location update."
                                     lastLocationSentAt == null ->
                                         "Waiting for location…"
+                                    deliveryDelayed ->
+                                        "No confirmed location update for over 60 seconds. Dispatch may be seeing an outdated position; check connectivity and location access."
+                                    deliveryTimestampInvalid ->
+                                        "The last location-send time is invalid. Verify the device clock and confirm your position with dispatch."
                                     trackingMessage != null ->
                                         trackingMessage
                                     else ->
-                                        "Sharing approximate location for this en-route response, including when TACResQ is in the background."
+                                        "Approximate location updates are reaching the server for this en-route response."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            if (sharing && lastLocationSentAt != null) {
+                            if (sharing && lastLocationSentAt != null && !deliveryTimestampInvalid) {
                                 val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                                     .format(java.util.Date(lastLocationSentAt))
+                                val ageSeconds = ((trackingNowEpochMillis - lastLocationSentAt) / 1_000L).coerceAtLeast(0L)
+                                val ageLabel = when {
+                                    ageSeconds < 60L -> "${ageSeconds}s ago"
+                                    ageSeconds < 3_600L -> "${ageSeconds / 60L}m ago"
+                                    else -> "${ageSeconds / 3_600L}h ago"
+                                }
                                 Text(
-                                    "Last sent $time${state.lastLocationAccuracyM?.let { " · reported accuracy ±${it.toInt()} m" } ?: " · accuracy unavailable"}",
+                                    "Last confirmed send $time · $ageLabel${state.lastLocationAccuracyM?.let { " · reported accuracy ±${it.toInt()} m" } ?: " · accuracy unavailable"}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (deliveryDelayed || deliveryTimestampInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             trackingMessage?.let {

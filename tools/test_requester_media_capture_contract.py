@@ -135,7 +135,10 @@ assert "requester-evidence" in store and "file.length() == attachment.sizeBytes"
 assert "repo.persistPendingRequesterMedia(" in requester and "repo.clearPendingRequesterMedia(created.id)" in requester, (
     "SOS media must be queued before upload and cleared only after confirmed upload completion."
 )
-assert "fun restorePendingRequesterMedia()" in requester and "LaunchedEffect(user.id) { vm.restorePendingRequesterMedia() }" in requester, (
+restore_effect = requester.split("LaunchedEffect(user.id) {", 1)[1].split(
+    "val context = LocalContext.current", 1
+)[0]
+assert "fun restorePendingRequesterMedia()" in requester and "vm.restorePendingRequesterMedia()" in restore_effect, (
     "Pending request evidence must be restored when the original requester signs in again."
 )
 assert "RequesterFileRequestBody(File(filePath), mimeType, sizeBytes)" in requester, (

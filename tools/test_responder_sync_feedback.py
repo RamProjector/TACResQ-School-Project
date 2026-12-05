@@ -16,13 +16,17 @@ assert 'Text("Refresh before assuming there are no active calls.")' not in empty
 
 assert '"Location sharing",' in source
 assert "val trackingMessage = state.trackingError.takeIf { sharing }" in source
-assert "val trackingNeedsAttention = sharing && trackingMessage != null && state.lastLocationSentAt != null && !state.trackingStarting" in source
-assert 'trackingNeedsAttention -> "Needs attention"' in source
-assert 'sharing && (state.trackingStarting || state.lastLocationSentAt == null) -> "Starting"' in source
-assert 'sharing -> "Enabled"' in source
+assert "trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid" in source
+assert "trackingMessage != null && !state.trackingStarting -> \"Needs attention\"" in source
+assert 'deliveryDelayed -> "Location delayed"' in source
+assert 'deliveryTimestampInvalid -> "Check device time"' in source
+assert "deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING" in source
+assert 'sharing -> "Updating"' in source
 assert 'else -> "Off"' in source
 assert "GPS sharing reports your location; it does not confirm arrival" in source
-assert '"Last sent $time' in source
+assert '"Last confirmed send $time' in source
+assert "over 60 seconds" in source
+assert "delay(15_000L)" in source
 assert 'Text("Stop location sharing")' in source
 
 print("Responder sync feedback hierarchy contract passed.")

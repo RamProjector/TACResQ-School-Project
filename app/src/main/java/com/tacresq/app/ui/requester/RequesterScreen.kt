@@ -310,7 +310,9 @@ class RequesterViewModel(
     private val _state = MutableStateFlow(RequesterUiState())
     val state: StateFlow<RequesterUiState> = _state.asStateFlow()
     private var refreshJob: Job? = null
+    private var refreshRequested = false
     private var pendingSosCheckJob: Job? = null
+    private var pendingSosCheckRequested = false
     private var pendingMediaRestoreJob: Job? = null
 
     fun restorePendingRequesterMedia() {
@@ -393,7 +395,12 @@ class RequesterViewModel(
     }
 
     fun refreshPendingSos() {
-        if (pendingSosCheckJob?.isActive == true) return
+        if (pendingSosCheckJob?.isActive == true) {
+            // A resume can happen while the previous account-scoped check is still
+            // finishing. Queue one authoritative follow-up instead of dropping it.
+            pendingSosCheckRequested = true
+            return
+        }
         _state.update {
             it.copy(pendingSosCheckInProgress = true, pendingSosCheckError = null)
         }
@@ -417,6 +424,12 @@ class RequesterViewModel(
                         pendingSosCheckError = e.message?.takeIf { message -> message.isNotBlank() }
                             ?: "TACResQ couldn't verify whether an earlier SOS is still awaiting confirmation. Check again before creating another request.",
                     )
+                }
+            } finally {
+                pendingSosCheckJob = null
+                if (pendingSosCheckRequested) {
+                    pendingSosCheckRequested = false
+                    refreshPendingSos()
                 }
             }
         }
@@ -490,7 +503,12 @@ class RequesterViewModel(
     suspend fun checkLocationSettings() = location.checkLocationSettings()
 
     fun refresh() {
-        if (refreshJob?.isActive == true) return
+        if (refreshJob?.isActive == true) {
+            // Keep the latest resume/manual refresh request. Repeated polling is
+            // coalesced into a single follow-up instead of overlapping network reads.
+            refreshRequested = true
+            return
+        }
         _state.update { it.copy(refreshInProgress = true) }
         refreshJob = viewModelScope.launch {
             try {
@@ -555,6 +573,10 @@ class RequesterViewModel(
                 }
             } finally {
                 refreshJob = null
+                if (refreshRequested) {
+                    refreshRequested = false
+                    refresh()
+                }
             }
         }
     }
@@ -1146,7 +1168,25 @@ fun RequesterScreen(
     onOpenNotifications: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(user.id) { vm.restorePendingRequesterMedia() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm, user.id) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                // Reconcile the durable uncertain-SOS envelope and the live status
+                // whenever the requester returns to the foreground. This never
+                // submits or retries an SOS automatically.
+                vm.refreshPendingSos()
+                vm.refresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(user.id) {
+        vm.restorePendingRequesterMedia()
+        vm.refreshPendingSos()
+        vm.restoreRequesterDraft()
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -1293,10 +1333,6 @@ fun RequesterScreen(
         }
     }
     PollWhileStarted { vm.refresh() }
-    LaunchedEffect(Unit) {
-        vm.refreshPendingSos()
-        vm.restoreRequesterDraft()
-    }
 
     var selectedType by rememberSaveable { mutableStateOf<IncidentType?>(null) }
     var emergencyTypeError by rememberSaveable { mutableStateOf(false) }

@@ -171,11 +171,42 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun assign(incident: Incident, userIds: List<Long>) {
-        if (_state.value.busy || !_state.value.assignmentDataFresh || userIds.isEmpty() || userIds.size > 5) return
+        val snapshot = _state.value
+        if (snapshot.busy || !snapshot.assignmentDataFresh ||
+            userIds.isEmpty() || userIds.size > 5 || userIds.distinct().size != userIds.size
+        ) return
+        val currentIncident = snapshot.incidents.firstOrNull { current ->
+            current.id == incident.id && current.status in listOf(
+                IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE,
+            )
+        } ?: return
+        val activeAssignmentStatuses = setOf(
+            IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE,
+            IncidentStatus.ON_SCENE, IncidentStatus.TRANSPORTING,
+        )
+        val assignedUnitIds = snapshot.incidents
+            .filter { current ->
+                current.status in activeAssignmentStatuses ||
+                    (current.status == IncidentStatus.PENDING &&
+                        (current.assignedTo != null || current.assignedUserIds.isNotEmpty()))
+            }
+            .flatMap { current -> current.assignedUserIds + listOfNotNull(current.assignedTo) }
+            .toSet()
+        val currentlyAvailableIds = snapshot.units.filter { unit ->
+            unit.dutyStatus == DutyStatus.AVAILABLE &&
+                unit.isOnline == true &&
+                unit.id !in assignedUnitIds
+        }.map { it.id }.toSet()
+        val existingTeamCount = if (currentIncident.status == IncidentStatus.PENDING) 0 else {
+            currentIncident.assignedUserIds.ifEmpty { listOfNotNull(currentIncident.assignedTo) }.distinct().size
+        }
+        if (userIds.any { it !in currentlyAvailableIds } ||
+            userIds.size > (5 - existingTeamCount).coerceAtLeast(0)
+        ) return
         // Claim synchronously so two rapid taps cannot start duplicate assignment calls.
         _state.update { it.copy(busy = true, error = null, notice = null) }
         viewModelScope.launch {
-            val result = repositoryCallOrFailure { repo.assignIncident(incident.id, userIds) }
+            val result = repositoryCallOrFailure { repo.assignIncident(currentIncident.id, userIds) }
             result.onSuccess { updated ->
                 val names = _state.value.units.filter { it.id in userIds }.joinToString(", ") { it.name }
                 _state.update { state ->
@@ -199,14 +230,16 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun releaseAssignment(incident: Incident, userId: Long) {
-        if (_state.value.busy || !_state.value.assignmentDataFresh) return
-        val team = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
-        if (incident.status !in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) ||
+        val snapshot = _state.value
+        if (snapshot.busy || !snapshot.assignmentDataFresh) return
+        val currentIncident = snapshot.incidents.firstOrNull { it.id == incident.id } ?: return
+        val team = currentIncident.assignedUserIds.ifEmpty { listOfNotNull(currentIncident.assignedTo) }.distinct()
+        if (currentIncident.status !in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) ||
             userId !in team || team.size <= 1
         ) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
         viewModelScope.launch {
-            repo.releaseIncidentAssignment(incident.id, userId)
+            repo.releaseIncidentAssignment(currentIncident.id, userId)
                 .onSuccess { updated ->
                     val releasedName = _state.value.units.firstOrNull { it.id == userId }?.name ?: "Selected unit"
                     _state.update { current ->
@@ -231,11 +264,13 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun advanceIncident(incident: Incident, to: IncidentStatus) {
-        if (_state.value.busy || !_state.value.assignmentDataFresh) return
-        if (to !in incident.status.nextSteps()) return
+        val snapshot = _state.value
+        if (snapshot.busy || !snapshot.assignmentDataFresh) return
+        val currentIncident = snapshot.incidents.firstOrNull { it.id == incident.id } ?: return
+        if (to !in currentIncident.status.nextSteps()) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
         viewModelScope.launch {
-            repo.updateIncidentStatus(incident.id, to)
+            repo.updateIncidentStatus(currentIncident.id, to)
                 .onSuccess { updated ->
                     _state.update { current ->
                         current.copy(
@@ -259,7 +294,12 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     }
 
     fun setIncidentClaimable(incidentId: Long, claimable: Boolean) {
-        if (_state.value.busy) return
+        val snapshot = _state.value
+        // Match the disabled UI state at the ViewModel boundary too: stale callbacks
+        // must not mutate claimability after the queue refresh has failed or gone stale.
+        if (snapshot.busy || !snapshot.assignmentDataFresh ||
+            snapshot.incidents.none { it.id == incidentId }
+        ) return
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null, notice = null) }
             repo.setIncidentClaimable(incidentId, claimable)
@@ -275,7 +315,15 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     // Let an in-flight refresh finish; refresh() coalesces a follow-up pass.
                     refresh()
                 }
-                .onFailure { e -> _state.update { it.copy(busy = false, error = e.message) } }
+                .onFailure { failure ->
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            error = failure.message ?: "Claimability could not be confirmed. Refresh the dispatch queue before retrying.",
+                            assignmentDataFresh = false,
+                        )
+                    }
+                }
         }
     }
 
