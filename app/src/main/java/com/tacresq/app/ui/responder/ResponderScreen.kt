@@ -897,6 +897,7 @@ fun ResponderScreen(
                             previewEvidenceError = null
                         }) { Text("Close", color = Color.White) }
                     }
+                    val videoPath = previewEvidenceVideoPath
                     when {
                         previewEvidenceLoading -> Box(
                             modifier = Modifier.fillMaxSize(),
@@ -907,13 +908,13 @@ fun ResponderScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentDescription = "Request photo evidence",
                         )
-                        previewEvidenceVideoPath != null -> AndroidView(
+                        videoPath != null -> AndroidView(
                             factory = { viewContext ->
                                 VideoView(viewContext).apply {
                                     val controls = MediaController(viewContext)
                                     controls.setAnchorView(this)
                                     setMediaController(controls)
-                                    setVideoPath(previewEvidenceVideoPath)
+                                    setVideoPath(videoPath)
                                     setOnPreparedListener { player -> player.start() }
                                     setOnErrorListener { _, _, _ ->
                                         previewEvidenceError = "This video format could not be played on this device."
