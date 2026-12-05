@@ -2191,12 +2191,39 @@ fun RequesterScreen(
                                                             if (mimeType.startsWith("image/")) "Each image must be 10 MiB or smaller."
                                                             else "Each video must be 50 MiB or smaller."
                                                         }
+                                                        val extension = when (mimeType) {
+                                                            "image/jpeg" -> "jpg"
+                                                            "image/png" -> "png"
+                                                            "image/webp" -> "webp"
+                                                            "video/mp4" -> "mp4"
+                                                            else -> "webm"
+                                                        }
+                                                        val evidenceDirectory = File(context.filesDir, "requester-evidence").apply {
+                                                            if (!exists() && !mkdirs()) throw IOException("Private evidence storage could not be prepared.")
+                                                        }
+                                                        val existingCapture = capturedEvidencePaths[uri.toString()]?.let(::File)
+                                                        val stagedFile = existingCapture?.takeIf {
+                                                            it.isFile && it.length() == sizeBytes &&
+                                                                it.canonicalPath.startsWith(evidenceDirectory.canonicalPath + File.separator)
+                                                        } ?: File.createTempFile("sos-", ".$extension", evidenceDirectory).also { target ->
+                                                            try {
+                                                                val input = context.contentResolver.openInputStream(uri)
+                                                                    ?: throw IOException("The selected camera output is no longer readable.")
+                                                                input.use { source -> target.outputStream().use(source::copyTo) }
+                                                                if (target.length() != sizeBytes) {
+                                                                    throw IOException("The saved camera evidence size changed while preparing the upload.")
+                                                                }
+                                                            } catch (failure: Exception) {
+                                                                target.delete()
+                                                                throw failure
+                                                            }
+                                                        }
                                                         PendingRequesterMedia(
                                                             clientUploadId = java.util.UUID.randomUUID().toString(),
-                                                            displayName = uri.lastPathSegment ?: "Selected attachment",
+                                                            displayName = uri.lastPathSegment ?: "Camera attachment",
                                                             mimeType = mimeType,
                                                             sizeBytes = sizeBytes,
-                                                            body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes),
+                                                            filePath = stagedFile.absolutePath,
                                                         )
                                                     }
                                                 }
