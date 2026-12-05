@@ -40,6 +40,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.tacresq.app.R
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -714,7 +717,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
                             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text("Show location") }
+                    ) {
+                        Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null,
+                            modifier = Modifier.size(18.dp))
+                        Text("Location")
+                    }
                 }
                 if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
                     incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
