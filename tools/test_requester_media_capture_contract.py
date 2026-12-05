@@ -18,7 +18,7 @@ for required in (
     'Text("Record a video")',
     "FileProvider.getUriForFile(",
     'File(context.filesDir, "requester-evidence")',
-    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)",
+    "pendingEditCaptureIncidentId",
     "PendingRequesterMedia(",
 ):
     assert required in requester, f"Requester camera evidence flow missing: {required}"
