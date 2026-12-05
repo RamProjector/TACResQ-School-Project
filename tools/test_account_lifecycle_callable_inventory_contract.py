@@ -53,12 +53,12 @@ assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 50 authenticated-callable public api functions: 39 definers and 11 invokers" in crosswalk
-assert "50 authenticated-callable public api functions" in crosswalk
+assert "targets 53 authenticated-callable public api functions: 42 definers and 11 invokers" in crosswalk
+assert "53 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
-assert "cardinality(expected_signatures) <> 46" in callable_runtime_contract
+assert "cardinality(expected_signatures) <> 49" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 52" in callable_runtime_contract
+assert "api_callable_count <> 55" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 52/41/11" in callable_runtime_contract
 
@@ -542,6 +542,9 @@ for required in (
     "public.api_dependency_health()",
     "public.api_set_duty_status(text)",
     "public.api_ack_notification_realtime(bigint,text)",
+    "public.api_reserve_incident_media_edit_upload(bigint,uuid,text,bigint,uuid)",
+    "public.api_finalize_incident_media_edit_upload(uuid)",
+    "public.api_remove_incident_media_attachment(uuid)",
     "left(p.proname, 4) = 'api_'",
     "api_callable_count <> 52",
     "api_invoker_count <> 11",
