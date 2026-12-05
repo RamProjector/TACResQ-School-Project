@@ -267,7 +267,7 @@ for required in (
     "focusedNotificationMissing",
     "displayedNotifications",
     "focused = notification.id == state.focusedNotificationId",
-    '"Opened from alert"',
+    '"Selected alert"',
 ):
     assert required in focused_notifications, f"Push-tap inbox focus contract missing: {required}"
 for required in (
