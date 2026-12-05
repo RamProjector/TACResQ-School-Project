@@ -839,7 +839,14 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             )
                             Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
                                 Text(unit.name, fontWeight = FontWeight.SemiBold)
-                                Text("${unit.role.label} · ${unit.dutyStatus?.label ?: "Status unavailable"}", style = MaterialTheme.typography.bodySmall)
+                                Text("${unit.role.label} · ${unit.dutyStatus?.label ?: "Status unavailable"} · Online", style = MaterialTheme.typography.bodySmall)
+                                unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { seenAt ->
+                                    Text(
+                                        "Presence updated ${formatTime(seenAt)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
