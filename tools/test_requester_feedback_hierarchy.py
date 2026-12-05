@@ -7,7 +7,7 @@ source = Path("app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt
 assert 'val locationError = if (!locationConfirmed) {' in source
 assert '"Do not resend this SOS. The server accepted the request' in source
 assert 'error = listOfNotNull(locationError, mediaError).joinToString(" ").takeIf { it.isNotBlank() }' in source
-assert 'notice = status,' in source
+assert 'notice = baseStatus + uploadSummary,' in source
 assert 'message?.startsWith("SOS request was accepted") == true' in source
 
 start = source.index("// Show one primary operation message.")
