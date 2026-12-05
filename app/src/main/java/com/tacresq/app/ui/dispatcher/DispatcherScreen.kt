@@ -511,6 +511,25 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (incident.status == IncidentStatus.PENDING) {
+                    OutlinedButton(
+                        onClick = {
+                            selectedUnitIds = emptySet()
+                            assignmentCandidate = incident
+                        },
+                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text("Respond")
+                    }
+                    if (availableUnits.isEmpty()) {
+                        Text(
+                            "A response team cannot be assigned until an eligible field unit is available.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.distinct().size > 1) {
                     teamIds.distinct().forEach { memberId ->
                         val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
