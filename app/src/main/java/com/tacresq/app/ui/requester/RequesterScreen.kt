@@ -1238,8 +1238,9 @@ fun RequesterScreen(
                     if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
                         allUploaded = false
                         editMediaSelectionError = when {
-                            mimeType == null -> "The captured file type could not be verified. Keep this screen open and retry the capture."
+                            mimeType == null -> "The captured file type could not be verified. Discard this capture and record it again."
                             maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
+                            sizeBytes <= 0L -> "The camera did not save a readable file. Discard this capture and record it again."
                             mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
                             else -> "Videos must be 50 MiB or smaller."
                         }
