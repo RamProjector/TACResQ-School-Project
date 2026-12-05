@@ -9,7 +9,7 @@ checks = {
     "freshness state defaults closed": "val assignmentDataFresh: Boolean = false" in screen,
     "freshness is invalidated while refresh is in flight": "_state.update { it.copy(loading = true, assignmentDataFresh = false) }" in screen,
     "freshness requires successful incident and unit reads": "assignmentDataFresh = incidents.isSuccess && units.isSuccess" in screen,
-    "view-model rejects assignment with stale data": "_state.value.busy || !_state.value.assignmentDataFresh || userIds.isEmpty()" in screen,
+    "view-model rejects assignment with stale data": "snapshot.busy || !snapshot.assignmentDataFresh" in screen.split("fun assign(incident", 1)[1].split("fun releaseAssignment", 1)[0],
     "assignment mutation re-resolves the incident from the fresh queue": "currentIncident = snapshot.incidents.firstOrNull" in screen and "current.id == incident.id && current.status in listOf(" in screen,
     "assignment mutation rejects duplicate or unavailable units": "userIds.distinct().size != userIds.size" in screen and "userIds.any { it !in currentlyAvailableIds }" in screen,
     "assignment mutation respects the five-unit team limit": "userIds.size > (5 - existingTeamCount).coerceAtLeast(0)" in screen,
