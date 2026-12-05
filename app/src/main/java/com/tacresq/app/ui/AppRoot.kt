@@ -529,6 +529,7 @@ private fun RoleApp(
             if (it == AppDestination.MAP && destination != AppDestination.MAP) {
                 destinationBeforeMap = destination
             }
+            if (it != AppDestination.MAP) selectedIncidentId = null
             destination = it
         },
         content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident) },
