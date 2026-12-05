@@ -471,75 +471,68 @@ private fun Incident.locationAgeStatus(now: Instant = Instant.now()): Pair<Strin
 }
 
 @Composable
-private fun GpsMapFilterButtons(
-    role: Role,
+private fun GpsMapActionControls(
+    modifier: Modifier = Modifier,
     hasIncidents: Boolean,
     hasActiveUnits: Boolean,
+    hasLocations: Boolean,
+    showFieldUnits: Boolean,
+    enabled: Boolean,
     onShowIncidents: () -> Unit,
     onShowActiveUnits: () -> Unit,
-) {
-    if (!hasIncidents && !(role == Role.DISPATCHER && hasActiveUnits)) return
-
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (hasIncidents) {
-            androidx.compose.material3.AssistChip(
-                onClick = onShowIncidents,
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    contentDescription = "Center map on active incidents"
-                },
-                label = { Text("Incidents", maxLines = 1) },
-                leadingIcon = {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-        }
-        if (role == Role.DISPATCHER && hasActiveUnits) {
-            androidx.compose.material3.AssistChip(
-                onClick = onShowActiveUnits,
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    contentDescription = "Center map on responder field units"
-                },
-                label = { Text("Field units", maxLines = 1) },
-                leadingIcon = {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Groups,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun GpsMapCameraControls(
-    modifier: Modifier = Modifier,
-    enabled: Boolean,
     onShowAll: () -> Unit,
 ) {
-    androidx.compose.material3.FilledTonalIconButton(
-        onClick = onShowAll,
-        enabled = enabled,
-        modifier = modifier
-            .size(56.dp)
-            .semantics {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (hasIncidents) {
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = onShowIncidents,
+                enabled = enabled,
+                modifier = Modifier.size(52.dp).semantics {
+                    contentDescription = "Center map on active incidents"
+                },
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
+                    contentDescription = null,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
+        }
+        if (showFieldUnits && hasActiveUnits) {
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = onShowActiveUnits,
+                enabled = enabled,
+                modifier = Modifier.size(52.dp).semantics {
+                    contentDescription = "Center map on responder field units"
+                },
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.Groups,
+                    contentDescription = null,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
+        }
+        androidx.compose.material3.FilledTonalIconButton(
+            onClick = onShowAll,
+            enabled = enabled && hasLocations,
+            modifier = Modifier.size(52.dp).semantics {
                 contentDescription = "Fit all visible map locations"
             },
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        androidx.compose.material3.Icon(
-            imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-        )
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                contentDescription = null,
+                modifier = Modifier.size(23.dp),
+            )
+        }
     }
 }
 
@@ -2835,26 +2828,25 @@ fun GpsMapScreen(
                         )
                     }
 
-            GpsMapFilterButtons(
-                role = role,
-                hasIncidents = validIncidentPoints.isNotEmpty(),
-                hasActiveUnits = validResponderLocations.isNotEmpty(),
-                onShowIncidents = ::showIncidentPins,
-                onShowActiveUnits = ::showActiveUnits,
-            )
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (mapSheetState.bottomSheetState.currentValue != SheetValue.Expanded) {
-                GpsMapCameraControls(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .navigationBarsPadding()
-                        .padding(start = 12.dp, bottom = 136.dp),
-                    enabled = mapStyleLoaded,
-                    onShowAll = ::showAllVisiblePoints,
-                )
-            }
+        if (mapSheetState.bottomSheetState.currentValue != SheetValue.Expanded) {
+            GpsMapActionControls(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = 144.dp),
+                hasIncidents = validIncidentPoints.isNotEmpty(),
+                hasActiveUnits = validResponderLocations.isNotEmpty(),
+                hasLocations = validIncidentPoints.isNotEmpty() ||
+                    (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
+                    deviceFix != null,
+                showFieldUnits = role == Role.DISPATCHER,
+                enabled = mapStyleLoaded,
+                onShowIncidents = ::showIncidentPins,
+                onShowActiveUnits = ::showActiveUnits,
+                onShowAll = ::showAllVisiblePoints,
+            )
         }
 
       }
