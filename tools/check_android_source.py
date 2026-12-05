@@ -78,10 +78,9 @@ map_contract = {
         "else -> MapLocationFreshness.STALE",
         "Last known position, not live",
 
-        "Role.REQUESTER -> if (deviceFix != null) \"Your location\" else \"Your map\"",
-        "Role.RESPONDER, Role.DRIVER -> \"Response map\"",
-        "Role.DISPATCHER -> \"Dispatch overview\"",
-        "Role.ADMIN -> \"Map\"",
+        'selectedIncident?.let { "Incident #${it.id} · ${it.type.label}" } ?: "Map"',
+        "val collapsedMapSummary = locationStatus",
+        'item(key = "role-map-summary", contentType = "map-info")',
 
         "sheetPeekHeight = 104.dp",
         "Location access is off",
