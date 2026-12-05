@@ -30,6 +30,20 @@ for required in (
     assert required in source, f"Missing map control behavior: {required}"
 
 assert "GpsMapFilterButtons(" not in source, "Named filter chips must not appear on the map."
+# Expanded details must not hide the former incident/unit focus actions. The sheet
+# collapses before camera framing so fit bounds use the restored map viewport.
+expanded_controls = source.split("if (sheetExpanded) {", 1)[1].split("if (selectedMarkerChoices.isNotEmpty())", 1)[0]
+for required in (
+    'contentDescription = "Center map on active incidents"',
+    'contentDescription = "Center map on responder field units"',
+    'contentDescription = "Fit all visible map locations"',
+    "mapSheetState.bottomSheetState.partialExpand()",
+    "showIncidentPins()",
+    "showActiveUnits()",
+    "showAllVisiblePoints()",
+    "role == Role.DISPATCHER && validResponderLocations.isNotEmpty()",
+):
+    assert required in expanded_controls, f"Expanded-sheet camera action missing: {required}"
 assert 'Text("Incidents"' not in source, "Incident controls must be icon-only."
 assert 'Text("Field units"' not in source, "Field-unit controls must be icon-only."
 assert "LocationButton" in source, "The secure one-time location flow must remain available."
