@@ -100,7 +100,7 @@ for required in (
     "Open conversation",
     "Notifications unavailable",
     "All caught up",
-    "Loading your notifications",
+    "Loading notifications",
     "$unreadCount unread",
     "Try again",
 ):
