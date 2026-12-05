@@ -63,13 +63,6 @@ ALTER TABLE public.incident_media_attachments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.incident_media_attachments FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.incident_media_attachments TO authenticated;
 
-DROP POLICY IF EXISTS incident_media_attachments_read_authorized
-  ON public.incident_media_attachments;
-CREATE POLICY incident_media_attachments_read_authorized
-  ON public.incident_media_attachments
-  FOR SELECT TO authenticated
-  USING (private.tacresq_auth_can_access_incident_media(incident_id));
-
 CREATE OR REPLACE FUNCTION private.tacresq_auth_can_access_incident_media(
   p_incident_id bigint
 )
@@ -115,6 +108,13 @@ REVOKE ALL ON FUNCTION private.tacresq_auth_can_access_incident_media(bigint)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.tacresq_auth_can_access_incident_media(bigint)
   TO authenticated;
+
+DROP POLICY IF EXISTS incident_media_attachments_read_authorized
+  ON public.incident_media_attachments;
+CREATE POLICY incident_media_attachments_read_authorized
+  ON public.incident_media_attachments
+  FOR SELECT TO authenticated
+  USING (private.tacresq_auth_can_access_incident_media(incident_id));
 
 CREATE OR REPLACE FUNCTION private.tacresq_incident_media_upload_allows_insert(
   p_object_path text,
