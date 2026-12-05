@@ -2,6 +2,7 @@
 from pathlib import Path
 
 source = Path("app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text()
+app_root_source = Path("app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
 
 required = (
     "var locationStatus by remember { mutableStateOf<String?>(null) }",
@@ -40,7 +41,6 @@ required = (
     "LaunchedEffect(pendingInitialFocusId, mapStyleLoaded, incidents)",
     "if (!mapStyleLoaded) return@LaunchedEffect",
     "focusIncidentOnMap(incident)",
-    "selectedIncidentId = null",
     'locationStatus = "Centered on incident #${incident.id}. Check the recorded location time before navigating."',
     "onFocusOnMap = ::focusIncidentOnMap",
     "private fun Float?.validAccuracyLabel(prefix: String): String?",
@@ -90,6 +90,8 @@ required = (
     'contentType = { _, _ -> "field-unit" }',
 )
 missing = [snippet for snippet in required if snippet not in source]
+if "selectedIncidentId = null" not in app_root_source:
+    missing.append("AppRoot clears one-shot map target when leaving map")
 if missing:
     raise SystemExit("GPS map empty-state contract failed: " + ", ".join(missing))
 print(f"GPS map concise empty-state contract passed: {len(required)} checks.")
