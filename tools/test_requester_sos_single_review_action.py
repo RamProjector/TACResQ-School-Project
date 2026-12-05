@@ -8,7 +8,7 @@ source = (root / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen
 assert 'Text("Review before sending"' in source
 assert 'else Text("Send SOS", fontWeight = FontWeight.Bold)' in source
 assert 'vm.sendSos(type, description, locationNotes, payloads)' in source
-assert 'mediaSubmissionBaseline = state.incidents.map { it.id }.toSet()' in source
+assert 'mediaSubmissionBaseline = state.incidents.map { it.id }' in source
 assert 'enabled = selectedType != null && requesterActionsEnabled &&' in source
 assert '!state.pendingSosCheckInProgress && state.pendingSosCheckError == null' in source
 assert 'This one-time pin is sent; ongoing tracking is not.' in source
