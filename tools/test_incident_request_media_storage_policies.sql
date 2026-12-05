@@ -75,7 +75,7 @@ SET ROLE authenticated;
 
 DO $request_media_authorization$
 DECLARE
-  incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_incident_id bigint := current_setting('test.media_incident_id')::bigint;
   requester_id bigint := private.tacresq_auth_profile_id();
   upload_id uuid := '00000000-0000-4000-8000-000000000174';
   reservation jsonb;
@@ -87,11 +87,11 @@ DECLARE
   denied boolean;
 BEGIN
   image_path := format(
-    '%s/%s/%s.jpg', incident_id, requester_id, upload_id
+    '%s/%s/%s.jpg', v_incident_id, requester_id, upload_id
   );
 
   reservation := public.api_reserve_incident_media_upload(
-    incident_id, upload_id, 'image/jpeg', 4
+    v_incident_id, upload_id, 'image/jpeg', 4
   );
   IF reservation->>'object_path' IS DISTINCT FROM image_path
      OR reservation->'consumed' IS DISTINCT FROM 'false'::jsonb
@@ -100,7 +100,7 @@ BEGIN
   END IF;
 
   retry_reservation := public.api_reserve_incident_media_upload(
-    incident_id, upload_id, 'image/jpeg', 4
+    v_incident_id, upload_id, 'image/jpeg', 4
   );
   IF retry_reservation->>'reservation_id' IS DISTINCT FROM reservation->>'reservation_id' THEN
     RAISE EXCEPTION 'Requester media reservation retry must preserve its operation identity';
@@ -168,7 +168,7 @@ BEGIN
 
   SELECT count(*) INTO visible_count
     FROM public.incident_media_attachments
-   WHERE incident_id = incident_id;
+   WHERE a.incident_id = v_incident_id;
   IF visible_count <> 1 THEN
     RAISE EXCEPTION 'Requester must be able to read authorized media metadata';
   END IF;
@@ -199,13 +199,13 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000172
 SET ROLE authenticated;
 DO $request_media_dispatcher_read$
 DECLARE
-  incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_incident_id bigint := current_setting('test.media_incident_id')::bigint;
   object_path text;
   visible_count integer;
 BEGIN
   object_path := format(
     '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
-    incident_id, current_setting('test.media_requester_profile_id')
+    v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
    WHERE bucket_id = 'incident-request-media' AND name = object_path;
@@ -220,13 +220,13 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000171
 SET ROLE authenticated;
 DO $request_media_assignee_read$
 DECLARE
-  incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_incident_id bigint := current_setting('test.media_incident_id')::bigint;
   object_path text;
   visible_count integer;
 BEGIN
   object_path := format(
     '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
-    incident_id, current_setting('test.media_requester_profile_id')
+    v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
    WHERE bucket_id = 'incident-request-media' AND name = object_path;
@@ -241,14 +241,14 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000173
 SET ROLE authenticated;
 DO $request_media_unrelated_denial$
 DECLARE
-  incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_incident_id bigint := current_setting('test.media_incident_id')::bigint;
   object_path text;
   visible_count integer;
   denied boolean := false;
 BEGIN
   object_path := format(
     '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
-    incident_id, current_setting('test.media_requester_profile_id')
+    v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
    WHERE bucket_id = 'incident-request-media' AND name = object_path;
@@ -257,7 +257,7 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO visible_count FROM public.incident_media_attachments
-   WHERE incident_id = incident_id;
+   WHERE a.incident_id = v_incident_id;
   IF visible_count <> 0 THEN
     RAISE EXCEPTION 'Unrelated requester must not read incident media metadata';
   END IF;
@@ -279,6 +279,7 @@ RESET ROLE;
 
 -- Suspended accounts with a still-valid JWT must lose both metadata/object read
 -- access and the ability to create new upload reservations.
+SELECT set_config('request.jwt.claim.sub', '', false);
 UPDATE public.profiles
    SET account_status = 'suspended',
        suspended_at = now(),
@@ -289,14 +290,14 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000170
 SET ROLE authenticated;
 DO $request_media_suspended_denial$
 DECLARE
-  incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_incident_id bigint := current_setting('test.media_incident_id')::bigint;
   object_path text;
   visible_count integer;
   denied boolean := false;
 BEGIN
   object_path := format(
     '%s/%s/00000000-0000-4000-8000-000000000174.jpg',
-    incident_id, current_setting('test.media_requester_profile_id')
+    v_incident_id, current_setting('test.media_requester_profile_id')
   );
   SELECT count(*) INTO visible_count FROM storage.objects
    WHERE bucket_id = 'incident-request-media' AND name = object_path;
@@ -305,7 +306,7 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO visible_count FROM public.incident_media_attachments
-   WHERE incident_id = incident_id;
+   WHERE a.incident_id = v_incident_id;
   IF visible_count <> 0 THEN
     RAISE EXCEPTION 'Suspended requester must not read incident media metadata';
   END IF;
