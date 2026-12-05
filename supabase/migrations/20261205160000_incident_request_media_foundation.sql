@@ -75,7 +75,6 @@ CREATE OR REPLACE FUNCTION private.tacresq_auth_can_access_incident_media(
 )
 RETURNS boolean
 LANGUAGE plpgsql
-STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
@@ -124,7 +123,6 @@ CREATE OR REPLACE FUNCTION private.tacresq_incident_media_upload_allows_insert(
 )
 RETURNS boolean
 LANGUAGE plpgsql
-STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
@@ -489,7 +487,11 @@ CREATE POLICY tacresq_incident_request_media_read
     bucket_id = 'incident-request-media'
     AND name ~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$'
     AND private.tacresq_auth_can_access_incident_media(
-      split_part(name, '/', 1)::bigint
+      CASE
+        WHEN name ~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$'
+        THEN split_part(name, '/', 1)::bigint
+        ELSE NULL
+      END
     )
   );
 
