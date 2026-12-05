@@ -2680,7 +2680,11 @@ fun RequesterScreen(
                     Text("Capture new evidence using the camera. Gallery and existing device files are not selectable.")
                     if (failedEditCaptureUriString != null && failedEditCaptureFilePath != null) {
                         Text(
-                            "A previous capture is still saved on this phone and has not uploaded.",
+                            if (incidentToEdit?.id == failedEditCaptureIncidentId) {
+                                "A previous capture is still saved on this phone and has not uploaded."
+                            } else {
+                                "A previous capture for request #$failedEditCaptureIncidentId is still pending. Open that request to retry before capturing more evidence."
+                            },
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -2711,13 +2715,13 @@ fun RequesterScreen(
                     }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = false) },
-                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = failedEditCaptureFilePath == null && !state.editMediaBusy && !state.editMediaLoading &&
                             (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Take a photo") }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = true) },
-                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = failedEditCaptureFilePath == null && !state.editMediaBusy && !state.editMediaLoading &&
                             (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Record a video") }
