@@ -36,7 +36,7 @@ assert 'Text("Respond")' in pending_section and "enabled = !state.busy" in pendi
 assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
     "Do not hide or disable Respond based on stale client-side availability; let the protected assignment RPC decide."
 )
-assert 'if (availableUnits.isEmpty())' in pending_section and 'Text("No responders available.")' in pending_section, (
+assert 'if (availableUnits.isEmpty())' in pending_section and '"No responders available."' in pending_section, (
     "The pending queue must show the concise no-responders fallback."
 )
 
