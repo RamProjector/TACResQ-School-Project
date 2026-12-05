@@ -19,10 +19,14 @@ assert "val compactMapPane = maxWidth < 360.dp" in SOURCE
 assert 'showAppSettingsAction -> "Location access is off · incident pins remain visible."' in SOURCE
 assert '"Location access is off"' in SOURCE
 assert 'Text("Open settings")' in SOURCE
-assert "AssistChip(" in SOURCE
+assert "private fun GpsMapActionControls(" in SOURCE
+assert "FilledTonalIconButton(" in SOURCE[SOURCE.index("private fun GpsMapActionControls"):SOURCE.index("@OptIn(ExperimentalMaterial3Api::class)")]
 assert "hasIncidents = validIncidentPoints.isNotEmpty()" in SOURCE
 assert "hasActiveUnits = validResponderLocations.isNotEmpty()" in SOURCE
-assert "FilledTonalButton(" not in SOURCE[SOURCE.index("private fun GpsMapFilterButtons"):SOURCE.index("@OptIn(ExperimentalMaterial3Api::class)")]
+assert "showFieldUnits = role == Role.DISPATCHER" in SOURCE
+assert 'Text("Incidents"' not in SOURCE
+assert 'Text("Field units"' not in SOURCE
+assert "GpsMapFilterButtons(" not in SOURCE
 assert "emptyMapMessage" in SOURCE
 assert 'Role.ADMIN -> "No incident locations are available right now."' in SOURCE
 assert "© OpenStreetMap contributors" in SOURCE
