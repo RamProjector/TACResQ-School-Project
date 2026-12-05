@@ -1355,6 +1355,8 @@ fun RequesterScreen(
             pendingEditCaptureFilePath?.let { File(it).delete() }
             pendingEditCaptureUriString = null
             pendingEditCaptureFilePath = null
+            pendingEditCaptureIncidentId = null
+            pendingEditCaptureReplacementId = null
             editMediaSelectionError = failure.message ?: "The camera could not be opened on this device."
         }
     }
