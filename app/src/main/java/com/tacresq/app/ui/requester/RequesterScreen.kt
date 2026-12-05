@@ -2097,7 +2097,7 @@ fun RequesterScreen(
                     OutlinedButton(onClick = { showEditMapPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Correct map pin") }
                     SectionHeading("Photos and videos")
                     Text(
-                        "Add, replace, or remove up to five attachments while this request is pending and unassigned.",
+                        "Attachment changes save immediately. Add, replace, or remove up to five files while this request is pending and unassigned.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -2205,7 +2205,7 @@ fun RequesterScreen(
                     },
                 ) { Text(if (editing.requesterEditCount == 0) "Save correction" else "Review changes") }
             },
-            dismissButton = { TextButton(enabled = !state.editMediaBusy && !state.editMediaLoading, onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Keep current request") } },
+            dismissButton = { TextButton(enabled = !state.editMediaBusy && !state.editMediaLoading, onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Close editor") } },
         )
     }
 
