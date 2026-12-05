@@ -755,6 +755,18 @@ class SupabaseTacApi private constructor(
                 .client(common)
                 .addConverterFactory(GsonConverterFactory.create(gson))
                 .build()
+            // Media can be up to 50 MiB. Keep ordinary RPC deadlines short, but give
+            // private Storage uploads/downloads enough time on slower mobile networks.
+            val storageClient = common.newBuilder()
+                .readTimeout(5, TimeUnit.MINUTES)
+                .writeTimeout(5, TimeUnit.MINUTES)
+                .callTimeout(10, TimeUnit.MINUTES)
+                .build()
+            val storageRetrofit = Retrofit.Builder()
+                .baseUrl(baseUrl.trimEnd('/') + "/")
+                .client(storageClient)
+                .addConverterFactory(GsonConverterFactory.create(gson))
+                .build()
             val renderAuthClient = OkHttpClient.Builder()
                 .addInterceptor(TraceparentInterceptor())
                 .addInterceptor(logging)
@@ -795,7 +807,7 @@ class SupabaseTacApi private constructor(
                 renderAuth,
                 retrofit.create(SupabaseAuthWire::class.java),
                 retrofit.create(SupabaseRpcWire::class.java),
-                retrofit.create(SupabaseStorageWire::class.java),
+                storageRetrofit.create(SupabaseStorageWire::class.java),
                 bridgeRpc,
             )
         }
