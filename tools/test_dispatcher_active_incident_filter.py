@@ -21,6 +21,19 @@ assert "val active = activeIncidents.size" in screen, (
     "The overview active count must derive from the same active collection as the list."
 )
 
+active_start = screen.index('SectionHeading(\n                "Active incidents"')
+active_end = screen.index('if (recentClosedIncidents.isNotEmpty())', active_start)
+active_section = screen[active_start:active_end]
+assert 'if (incident.status == IncidentStatus.PENDING)' in active_section, (
+    "Pending incidents shown in the active list must retain a direct dispatcher response action."
+)
+assert 'Text("Respond")' in active_section and "assignmentCandidate = incident" in active_section, (
+    "The active pending-incident Respond action must open the existing response-team assignment flow."
+)
+assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" in active_section, (
+    "Respond must remain gated on fresh queue data and an available field unit."
+)
+
 print("PASS: terminal incidents are excluded from the active dispatcher list and handled as closed history.")
 
 
