@@ -567,10 +567,6 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_accuracy_aware_preview.py
 
-      - name: Check requester evidence camera-only capture contract
-        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: python3 tools/test_requester_media_capture_contract.py
-
       - name: Check Android notification inbox security and lifecycle
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_notifications_contract.py

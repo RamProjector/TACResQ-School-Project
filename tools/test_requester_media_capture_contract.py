@@ -16,7 +16,7 @@ for required in (
     'Text("Take a photo")',
     'Text("Record a video")',
     "FileProvider.getUriForFile(",
-    "context.cacheDir",
+    'File(context.cacheDir, "requester-evidence")',
     "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)",
     "PendingRequesterMedia(",
 ):
@@ -26,7 +26,10 @@ provider = manifest.split('<provider\n            android:name="androidx.core.co
 assert 'android:exported="false"' in provider, "Evidence FileProvider must not be exported."
 assert 'android:grantUriPermissions="true"' in provider, "Camera capture must use scoped URI grants."
 assert 'android:resource="@xml/file_paths"' in provider, "FileProvider must use the constrained paths resource."
-assert "<cache-path" in paths and "<external-path" not in paths and "<root-path" not in paths, (
-    "Camera capture must be staged only in the app cache, not exposed through broad filesystem paths."
+assert '<cache-path' in paths and 'path="requester-evidence/"' in paths, (
+    "FileProvider must expose only the dedicated requester-evidence cache directory."
 )
-print("PASS: requester evidence capture is camera-only and FileProvider access is scoped to app cache.")
+assert "<external-path" not in paths and "<root-path" not in paths, (
+    "Camera capture must not expose broad filesystem paths."
+)
+print("PASS: requester evidence capture is camera-only and FileProvider access is scoped to its private cache directory.")
