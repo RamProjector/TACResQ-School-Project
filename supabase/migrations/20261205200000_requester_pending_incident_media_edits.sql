@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS private.incident_media_edit_upload_reservations (
   expires_at timestamptz NOT NULL,
   consumed_at timestamptz,
   CONSTRAINT incident_media_edit_reservation_path_shape CHECK (
-    object_path ~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\\.(jpg|png|webp|mp4|webm)$'
+    object_path ~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$'
   ),
   CONSTRAINT incident_media_edit_reservation_client_key UNIQUE (profile_id, client_upload_id)
 );
@@ -84,7 +84,7 @@ BEGIN
     RETURN false;
   END IF;
 
-  IF p_object_path !~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\\.(jpg|png|webp|mp4|webm)$'
+  IF p_object_path !~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$'
      OR split_part(p_object_path, '/', 2) <> v_profile_id::text THEN
     RETURN false;
   END IF;
