@@ -670,6 +670,21 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     Text("Incident progress", style = MaterialTheme.typography.labelLarge)
                     StatusPill(incident.status)
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { vm.openIncidentReview(incident.id) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text("Review") }
+                    OutlinedButton(
+                        onClick = { onShowLocation(incident.id) },
+                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text("Show location") }
+                }
                 incident.status.nextSteps().forEach { next ->
                     OutlinedButton(
                         onClick = { vm.advanceIncident(incident, next) },
