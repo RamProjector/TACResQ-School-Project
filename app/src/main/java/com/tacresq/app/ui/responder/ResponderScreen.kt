@@ -802,7 +802,7 @@ fun ResponderScreen(
                     val trackingNeedsAttention = sharing && !state.trackingStarting &&
                         (trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid)
                     val trackingStatusLabel = when {
-                        trackingMessage != null && state.lastLocationSentAt != null && !state.trackingStarting -> "Needs attention"
+                        trackingMessage != null && !state.trackingStarting -> "Needs attention"
                         deliveryDelayed -> "Location delayed"
                         deliveryTimestampInvalid -> "Check device time"
                         sharing && (state.trackingStarting || deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING) -> "Starting"
