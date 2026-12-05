@@ -276,7 +276,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
 }
 
 @Composable
-fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, focusedIncidentId: Long? = null, onOpenChat: (Long) -> Unit = {}, onOpenNotifications: () -> Unit = {}) {
+fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, focusedIncidentId: Long? = null, onOpenChat: (Long) -> Unit = {}, onOpenNotifications: () -> Unit = {}, onShowLocation: (Long) -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val syncStatusError = state.syncError?.let { message ->
         if (!state.loading && !state.assignmentDataFresh) {
@@ -315,7 +315,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         .take(5)
     val active = activeIncidents.size
     val availableUnits = state.units.filter {
-        it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline != false
+        it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline == true
     }
     val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
     // The dialog must use the latest queue snapshot, not the Incident object captured
@@ -453,17 +453,39 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (availableUnits.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedButton(
-                        onClick = {
-                            selectedUnitIds = emptySet()
-                            assignmentCandidate = incident
-                        },
-                        enabled = !state.busy && state.assignmentDataFresh,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        onClick = { onShowLocation(incident.id) },
+                        enabled = incident.latitude?.isFinite() == true &&
+                            incident.longitude?.isFinite() == true &&
+                            incident.latitude in -90.0..90.0 &&
+                            incident.longitude in -180.0..180.0,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
-                        Text("Select response team")
+                        Text("Show location")
                     }
+                    if (availableUnits.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedUnitIds = emptySet()
+                                assignmentCandidate = incident
+                            },
+                            enabled = !state.busy && state.assignmentDataFresh,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                            Text("Respond")
+                        }
+                    }
+                }
+                if (incident.latitude == null || incident.longitude == null) {
+                    Text(
+                        "Incident location is unavailable. No default or dispatcher location will be used.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 TextButton(
                     onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
