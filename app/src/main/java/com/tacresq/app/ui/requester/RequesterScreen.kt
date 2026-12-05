@@ -2150,6 +2150,9 @@ fun RequesterScreen(
     }
 
     previewingEditMedia?.let { attachment ->
+        val previewIndex = state.editMediaAttachments.indexOfFirst {
+            it.attachmentId == attachment.attachmentId
+        }
         Dialog(
             onDismissRequest = {
                 previewingEditMedia = null
@@ -2195,6 +2198,16 @@ fun RequesterScreen(
                                     bitmap = bitmap,
                                     contentDescription = "Requester incident photo. Pinch to zoom, drag to pan, double tap to toggle zoom.",
                                     modifier = Modifier.fillMaxWidth().weight(1f),
+                                    onSwipePrevious = {
+                                        if (previewIndex > 0) {
+                                            previewingEditMedia = state.editMediaAttachments[previewIndex - 1]
+                                        }
+                                    },
+                                    onSwipeNext = {
+                                        if (previewIndex in 0 until state.editMediaAttachments.lastIndex) {
+                                            previewingEditMedia = state.editMediaAttachments[previewIndex + 1]
+                                        }
+                                    },
                                 )
                             } else if (previewEditMediaError == null) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
