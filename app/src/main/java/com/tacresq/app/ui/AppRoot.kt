@@ -384,7 +384,6 @@ fun AppRoot(
                                     themeMode = themeMode,
                                     onThemeModeChanged = onThemeModeChanged,
                                     onRequestNotificationPermission = requestNotificationPermission,
-                                    onRequestNotificationPermission = requestNotificationPermission,
                                     historyLoading = vmState.loading && vmState.incidents.isEmpty(),
                                     historyStatusMessage = when {
                                         vmState.isShowingCachedIncidentStatuses ->
@@ -425,6 +424,7 @@ fun AppRoot(
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
                                     onThemeModeChanged = onThemeModeChanged,
+                                    onRequestNotificationPermission = requestNotificationPermission,
                                     historyLoading = vmState.loading && vmState.incidents.isEmpty(),
                                     historyStatusMessage = if (vmState.syncError != null)
                                         "The latest response history could not be confirmed. This list may be out of date; refresh before relying on it."
@@ -461,6 +461,7 @@ fun AppRoot(
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
                                     onThemeModeChanged = onThemeModeChanged,
+                                    onRequestNotificationPermission = requestNotificationPermission,
                                     historyLoading = vmState.loading && vmState.incidents.isEmpty(),
                                     historyStatusMessage = if (vmState.syncError != null)
                                         "The latest dispatch history could not be confirmed. This list may be out of date; refresh before relying on it."
