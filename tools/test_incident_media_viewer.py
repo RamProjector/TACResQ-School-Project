@@ -62,4 +62,4 @@ if "if (!isActive || previewingEvidence != attachment) return@launch" not in res
     missing.append("superseded responder downloads cannot overwrite a newer preview")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
-print(f"Incident media viewer touch contract passed: {len(required) + 6} checks.")
+print("PASS: incident media viewer contract.")
