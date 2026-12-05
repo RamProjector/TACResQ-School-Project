@@ -479,6 +479,28 @@ class TacRepository(
         mediaApi.uploadIncidentMedia(incidentId, clientUploadId, mimeType, sizeBytes, body)
     }
 
+    suspend fun uploadIncidentMediaEdit(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        sizeBytes: Long,
+        body: okhttp3.RequestBody,
+        replacesAttachmentId: String? = null,
+    ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> = call {
+        val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
+            ?: throw ApiException("Incident media editing is unavailable with the configured backend.")
+        mediaApi.uploadIncidentMediaEdit(
+            incidentId, clientUploadId, mimeType, sizeBytes, body, replacesAttachmentId,
+        )
+    }
+
+    suspend fun removeIncidentMediaAttachment(attachmentId: String): Result<Boolean> = call {
+        require(attachmentId.isNotBlank()) { "An attachment identifier is required." }
+        val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
+            ?: throw ApiException("Incident media editing is unavailable with the configured backend.")
+        mediaApi.removeIncidentMediaAttachment(attachmentId)
+    }
+
     suspend fun incidentMedia(incidentId: Long): Result<List<com.tacresq.app.data.remote.IncidentMediaAttachment>> = call {
         require(incidentId > 0) { "Incident ID must be positive." }
         val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
