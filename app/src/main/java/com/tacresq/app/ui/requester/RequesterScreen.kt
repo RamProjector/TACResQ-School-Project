@@ -2,7 +2,6 @@ package com.tacresq.app.ui.requester
 
 import android.content.ContentResolver
 import android.net.Uri
-import androidx.activity.result.PickVisualMediaRequest
 import okhttp3.MediaType
 import okhttp3.RequestBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -95,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.core.locationbutton.compose.LocationButton
 import androidx.core.locationbutton.compose.LocationButtonTextType
 import androidx.lifecycle.Lifecycle
@@ -135,6 +135,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.Instant
 import java.util.Locale
 import org.maplibre.android.MapLibre
@@ -146,6 +147,15 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 private const val REQUESTER_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+
+internal fun mergeRequesterEvidenceUris(
+    existing: List<String>,
+    incoming: List<String>,
+    maxFiles: Int = 5,
+): List<String> {
+    require(maxFiles > 0) { "The attachment limit must be positive." }
+    return (existing + incoming).distinct().take(maxFiles)
+}
 
 data class PendingRequesterMedia(
     val clientUploadId: String,
@@ -1002,16 +1012,71 @@ fun RequesterScreen(
     }
     var preparingMedia by remember { mutableStateOf(false) }
     var mediaSelectionError by remember { mutableStateOf<String?>(null) }
-    val mediaPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
-    ) { picked ->
-        picked.take(5).forEach { uri ->
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+    var showEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    fun addCapturedEvidence(uriString: String?) {
+        if (uriString == null) return
+        val current = selectedMediaUriStrings
+        if (current.size >= 5) {
+            mediaSelectionError = "You can attach up to five files."
+            pendingCaptureFilePath?.let { File(it).delete() }
+        } else {
+            selectedMediaUriStrings = (current + uriString).distinct().take(5)
+            mediaSelectionError = null
         }
-        selectedMediaUriStrings = picked.take(5).map(Uri::toString)
-        mediaSelectionError = null
+        pendingCaptureUriString = null
+        pendingCaptureFilePath = null
+    }
+    val photoCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { captured ->
+        if (captured) addCapturedEvidence(pendingCaptureUriString)
+        else {
+            pendingCaptureFilePath?.let { File(it).delete() }
+            pendingCaptureUriString = null
+            pendingCaptureFilePath = null
+            mediaSelectionError = "Photo capture was cancelled or did not complete."
+        }
+    }
+    val videoCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CaptureVideo(),
+    ) { captured ->
+        if (captured) addCapturedEvidence(pendingCaptureUriString)
+        else {
+            pendingCaptureFilePath?.let { File(it).delete() }
+            pendingCaptureUriString = null
+            pendingCaptureFilePath = null
+            mediaSelectionError = "Video recording was cancelled or did not complete."
+        }
+    }
+    fun launchEvidenceCapture(video: Boolean) {
+        if (selectedMediaUriStrings.size >= 5) {
+            mediaSelectionError = "You can attach up to five files. Remove one before adding another."
+            return
+        }
+        try {
+            val extension = if (video) "mp4" else "jpg"
+            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+                check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
+            }
+            val file = File.createTempFile("tacresq-evidence-", ".$extension", captureDirectory)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            pendingCaptureUriString = uri.toString()
+            pendingCaptureFilePath = file.absolutePath
+            if (video) videoCaptureLauncher.launch(uri) else photoCaptureLauncher.launch(uri)
+            showEvidenceSourceDialog = false
+            mediaSelectionError = null
+        } catch (failure: Exception) {
+            pendingCaptureFilePath?.let { File(it).delete() }
+            pendingCaptureUriString = null
+            pendingCaptureFilePath = null
+            mediaSelectionError = failure.message ?: "The camera could not be opened on this device."
+        }
     }
     var retryCaptureAfterSettings by rememberSaveable { mutableStateOf(false) }
     val locationSettingsLauncher = rememberLauncherForActivityResult(
@@ -1066,11 +1131,11 @@ fun RequesterScreen(
     var previewEditMediaError by remember { mutableStateOf<String?>(null) }
     var editReplacementAttachmentId by remember { mutableStateOf<String?>(null) }
     var editMediaSelectionError by remember { mutableStateOf<String?>(null) }
-    val editMediaPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
-    ) { picked ->
-        val editing = incidentToEdit ?: return@rememberLauncherForActivityResult
-        val replacementId = editReplacementAttachmentId
+    var showEditEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    fun uploadEditMediaUris(picked: List<Uri>, replacementId: String?) {
+        val editing = incidentToEdit ?: return
         val availableSlots = if (replacementId != null) 1
             else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
         editMediaSelectionError = when {
@@ -1120,6 +1185,64 @@ fun RequesterScreen(
                 if (result.isFailure) break
             }
             editReplacementAttachmentId = null
+        }
+    }
+    val editPhotoCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { captured ->
+        val uri = pendingEditCaptureUriString?.let(Uri::parse)
+        if (captured && uri != null) {
+            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)
+        } else {
+            pendingEditCaptureFilePath?.let { File(it).delete() }
+            editMediaSelectionError = "Photo capture was cancelled or did not complete."
+            editReplacementAttachmentId = null
+        }
+        pendingEditCaptureUriString = null
+        pendingEditCaptureFilePath = null
+    }
+    val editVideoCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CaptureVideo(),
+    ) { captured ->
+        val uri = pendingEditCaptureUriString?.let(Uri::parse)
+        if (captured && uri != null) {
+            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)
+        } else {
+            pendingEditCaptureFilePath?.let { File(it).delete() }
+            editMediaSelectionError = "Video recording was cancelled or did not complete."
+            editReplacementAttachmentId = null
+        }
+        pendingEditCaptureUriString = null
+        pendingEditCaptureFilePath = null
+    }
+    fun launchEditEvidenceCapture(video: Boolean) {
+        val availableSlots = if (editReplacementAttachmentId != null) 1
+            else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
+        if (availableSlots == 0) {
+            editMediaSelectionError = "This request already has five attachments. Remove one before adding another."
+            return
+        }
+        try {
+            val extension = if (video) "mp4" else "jpg"
+            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+                check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
+            }
+            val file = File.createTempFile("tacresq-edit-evidence-", ".$extension", captureDirectory)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            pendingEditCaptureUriString = uri.toString()
+            pendingEditCaptureFilePath = file.absolutePath
+            if (video) editVideoCaptureLauncher.launch(uri) else editPhotoCaptureLauncher.launch(uri)
+            showEditEvidenceSourceDialog = false
+            editMediaSelectionError = null
+        } catch (failure: Exception) {
+            pendingEditCaptureFilePath?.let { File(it).delete() }
+            pendingEditCaptureUriString = null
+            pendingEditCaptureFilePath = null
+            editMediaSelectionError = failure.message ?: "The camera could not be opened on this device."
         }
     }
     var editType by rememberSaveable { mutableStateOf(IncidentType.MEDICAL) }
@@ -1845,15 +1968,11 @@ fun RequesterScreen(
                             locationNotes.trim().takeIf { it.isNotEmpty() }?.let { Text("Landmark/access detail: $it") }
                             Text("Optional evidence · up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).")
                             OutlinedButton(
-                                onClick = {
-                                    mediaPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                                    )
-                                },
+                                onClick = { showEvidenceSourceDialog = true },
                                 enabled = !state.sending && !preparingMedia,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) {
-                                Text("Add photos or videos (${selectedMediaUris.size}/5)")
+                                Text("Add evidence (${selectedMediaUris.size}/5)")
                             }
                             selectedMediaUris.forEach { uri ->
                                 Row(
@@ -2133,9 +2252,7 @@ fun RequesterScreen(
                                 onClick = {
                                     editMediaSelectionError = null
                                     editReplacementAttachmentId = attachment.attachmentId
-                                    editMediaPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                                    )
+                                    showEditEvidenceSourceDialog = true
                                 },
                             ) { Text("Replace") }
                             TextButton(
@@ -2147,9 +2264,7 @@ fun RequesterScreen(
                     OutlinedButton(
                         onClick = {
                             editReplacementAttachmentId = null
-                            editMediaPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                            )
+                            showEditEvidenceSourceDialog = true
                         },
                         enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading &&
                             state.editMediaAttachments.size < 5,
@@ -2429,6 +2544,68 @@ fun RequesterScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPendingSosDiscardConfirmation = false }) { Text("Keep saved SOS") }
+            },
+        )
+    }
+
+    if (showEditEvidenceSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditEvidenceSourceDialog = false; editReplacementAttachmentId = null },
+            title = { Text(if (editReplacementAttachmentId != null) "Replace evidence" else "Add evidence") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Capture new evidence using the camera. Gallery and existing device files are not selectable.")
+                    OutlinedButton(
+                        onClick = { launchEditEvidenceCapture(video = false) },
+                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                            (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Take a photo") }
+                    OutlinedButton(
+                        onClick = { launchEditEvidenceCapture(video = true) },
+                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                            (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Record a video") }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showEditEvidenceSourceDialog = false
+                        editReplacementAttachmentId = null
+                    },
+                ) { Text("Close") }
+            },
+        )
+    }
+
+    if (showEvidenceSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showEvidenceSourceDialog = false },
+            title = { Text("Add evidence") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Capture new evidence using the camera. Gallery and existing device files are not selectable.")
+                    OutlinedButton(
+                        onClick = { launchEvidenceCapture(video = false) },
+                        enabled = selectedMediaUris.size < 5,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Take a photo") }
+                    OutlinedButton(
+                        onClick = { launchEvidenceCapture(video = true) },
+                        enabled = selectedMediaUris.size < 5,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Record a video") }
+                    Text(
+                        "Camera opens only after you choose a capture option. Captured files are staged in the app's private cache before upload. Up to five attachments total.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showEvidenceSourceDialog = false }) { Text("Close") }
             },
         )
     }
