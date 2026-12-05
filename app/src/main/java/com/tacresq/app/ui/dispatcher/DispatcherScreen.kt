@@ -1,5 +1,16 @@
 package com.tacresq.app.ui.dispatcher
 
+import android.graphics.BitmapFactory
+import android.widget.VideoView
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -1065,5 +1076,172 @@ private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
         seconds < 3_600L -> "Waiting ${seconds / 60L}m"
         seconds < 86_400L -> "Waiting ${seconds / 3_600L}h ${seconds % 3_600L / 60L}m"
         else -> "Waiting ${seconds / 86_400L}d ${seconds % 86_400L / 3_600L}h"
+    }
+}
+
+
+@Composable
+private fun IncidentReviewScreen(
+    incident: Incident,
+    units: List<User>,
+    attachments: List<IncidentMediaAttachment>,
+    loading: Boolean,
+    error: String?,
+    onDownload: suspend (String) -> Result<ByteArray>,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    onShowLocation: (Long) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var imageBytes by remember(incident.id) { mutableStateOf<Map<String, ByteArray>>(emptyMap()) }
+    var videoPaths by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var downloadErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var downloading by remember(incident.id) { mutableStateOf<Set<String>>(emptySet()) }
+    val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
+    val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TextButton(onClick = onBack) { Text("Back to queue") }
+            Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Text("Incident #${incident.id}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("${incident.type.label} · ${incident.status.label}", style = MaterialTheme.typography.titleMedium)
+        Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}", style = MaterialTheme.typography.bodySmall)
+        SectionHeading("Emergency report")
+        Text(incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.")
+        SectionHeading("Location")
+        Text(
+            incident.locationNotes?.takeIf { it.isNotBlank() }
+                ?: "No landmark or access detail was provided.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
+        if (coordinatesValid) {
+            Text("Coordinates: ${incident.latitude}, ${incident.longitude}", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { onShowLocation(incident.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Show on GPS map")
+            }
+        } else {
+            Text("No valid incident coordinates are available.", color = MaterialTheme.colorScheme.error)
+        }
+        SectionHeading("Response team")
+        Text(
+            when {
+                teamNames.isNotEmpty() -> teamNames.joinToString(", ")
+                teamIds.isNotEmpty() -> "Assigned field-unit details are unavailable."
+                else -> "No response team assigned."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        SectionHeading("Photos and videos")
+        when {
+            loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text("Loading attachments…", modifier = Modifier.padding(start = 10.dp))
+            }
+            error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(error, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = onRetry) { Text("Retry loading attachments") }
+            }
+            attachments.isEmpty() -> Text("No photos or videos were attached to this SOS.")
+            else -> attachments.forEach { attachment ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            if (attachment.mediaKind == "video") "Video attachment" else "Photo attachment",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "${attachment.mimeType} · ${"%.1f".format(attachment.sizeBytes / 1_048_576.0)} MiB · ${formatTime(attachment.uploadedAt)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val image = imageBytes[attachment.attachmentId]
+                        val videoPath = videoPaths[attachment.attachmentId]
+                        when {
+                            image != null && attachment.mediaKind == "image" -> {
+                                val bitmap = remember(image) { BitmapFactory.decodeByteArray(image, 0, image.size)?.asImageBitmap() }
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = "Incident photo attachment",
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                                    )
+                                } else {
+                                    Text("This image could not be displayed.", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                            videoPath != null && attachment.mediaKind == "video" -> {
+                                AndroidView(
+                                    factory = { viewContext ->
+                                        VideoView(viewContext).apply {
+                                            setVideoPath(videoPath)
+                                            setOnPreparedListener { player -> player.start() }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp),
+                                )
+                            }
+                            else -> {
+                                OutlinedButton(
+                                    enabled = attachment.attachmentId !in downloading,
+                                    onClick = {
+                                        downloading = downloading + attachment.attachmentId
+                                        downloadErrors = downloadErrors - attachment.attachmentId
+                                        scope.launch {
+                                            onDownload(attachment.storagePath)
+                                                .onSuccess { bytes ->
+                                                    if (attachment.mediaKind == "image") {
+                                                        imageBytes = imageBytes + (attachment.attachmentId to bytes)
+                                                    } else {
+                                                        val path = withContext(Dispatchers.IO) {
+                                                            val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                                                            File(context.cacheDir, "tacresq-${attachment.attachmentId}.$extension")
+                                                                .apply { writeBytes(bytes) }
+                                                                .absolutePath
+                                                        }
+                                                        videoPaths = videoPaths + (attachment.attachmentId to path)
+                                                    }
+                                                }
+                                                .onFailure { failure ->
+                                                    downloadErrors = downloadErrors + (
+                                                        attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
+                                                    )
+                                                }
+                                            downloading = downloading - attachment.attachmentId
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        when {
+                                            attachment.attachmentId in downloading -> "Loading…"
+                                            attachment.mediaKind == "video" -> "Load and play video"
+                                            else -> "Load photo"
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        downloadErrors[attachment.attachmentId]?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
