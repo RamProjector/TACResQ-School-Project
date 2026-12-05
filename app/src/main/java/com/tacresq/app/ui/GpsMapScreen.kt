@@ -2151,13 +2151,13 @@ fun GpsMapScreen(
     BottomSheetScaffold(
         modifier = Modifier.fillMaxSize().semantics { paneTitle = "GPS Map" },
         scaffoldState = mapSheetState,
-        sheetPeekHeight = 120.dp,
+        sheetPeekHeight = 104.dp,
         sheetMaxWidth = 680.dp,
-        sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        sheetShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
         sheetContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
         sheetContentColor = MaterialTheme.colorScheme.onSurface,
-        sheetTonalElevation = 2.dp,
-        sheetShadowElevation = 8.dp,
+        sheetTonalElevation = 0.dp,
+        sheetShadowElevation = 4.dp,
         sheetDragHandle = { BottomSheetDefaults.DragHandle() },
         sheetSwipeEnabled = true,
         sheetContent = {
@@ -2167,7 +2167,7 @@ fun GpsMapScreen(
                 val sheetExpanded = mapSheetState.bottomSheetState.currentValue == SheetValue.Expanded
                 Column(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2228,82 +2228,6 @@ fun GpsMapScreen(
                                 onClick = { selectedIncidentId = null },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Clear") }
-                        }
-                    }
-
-                    // Keep camera actions reachable while the details sheet is expanded.
-                    // Collapse first so camera bounds are calculated against the restored map viewport.
-                    if (sheetExpanded) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (validIncidentPoints.isNotEmpty()) {
-                                androidx.compose.material3.FilledTonalIconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            mapSheetState.bottomSheetState.partialExpand()
-                                            showIncidentPins()
-                                        }
-                                    },
-                                    enabled = mapStyleLoaded,
-                                    modifier = Modifier.size(52.dp).semantics {
-                                        contentDescription = "Center map on active incidents"
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                }
-                            }
-                            if (role == Role.DISPATCHER && validResponderLocations.isNotEmpty()) {
-                                androidx.compose.material3.FilledTonalIconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            mapSheetState.bottomSheetState.partialExpand()
-                                            showActiveUnits()
-                                        }
-                                    },
-                                    enabled = mapStyleLoaded,
-                                    modifier = Modifier.size(52.dp).semantics {
-                                        contentDescription = "Center map on responder field units"
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.Groups,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                }
-                            }
-                            androidx.compose.material3.FilledTonalIconButton(
-                                onClick = {
-                                    scope.launch {
-                                        mapSheetState.bottomSheetState.partialExpand()
-                                        showAllVisiblePoints()
-                                    }
-                                },
-                                enabled = mapStyleLoaded && (
-                                    validIncidentPoints.isNotEmpty() ||
-                                        (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
-                                        deviceFix != null
-                                    ),
-                                modifier = Modifier.size(52.dp).semantics {
-                                    contentDescription = "Fit all visible map locations"
-                                },
-                                shape = RoundedCornerShape(18.dp),
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(23.dp),
-                                )
-                            }
                         }
                     }
 
@@ -2415,9 +2339,8 @@ fun GpsMapScreen(
                     }
 
                     if (isRouteLoading || routeResult != null || routeStatus != null || liveNavigationForSelection) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
@@ -2468,7 +2391,6 @@ fun GpsMapScreen(
                                         ) { Text("Clear route preview") }
                                     }
                                 }
-                        }
                     }
 
                     if (selectedIncident != null) {
@@ -2572,9 +2494,9 @@ fun GpsMapScreen(
                         item(key = "map-key", contentType = "map-info") {
                             Text(
                                 if (role == Role.DISPATCHER) {
-                                    "Map key · Incident pin: active emergency · Field-unit pin: responder location"
+                                    "Incidents · Field units"
                                 } else {
-                                    "Map key · Incident pin: active emergency"
+                                    "Incident locations"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2583,7 +2505,7 @@ fun GpsMapScreen(
                         if (role == Role.DISPATCHER) {
                             item(key = "unit-freshness-help", contentType = "map-info") {
                                 Text(
-                                    "Fresh under 30s · Aging 30–120s · Stale over 120s. Stale markers are last-known positions, not live.",
+                                    "Location age: fresh under 30s · aging to 2m · older positions are marked stale.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -2823,72 +2745,6 @@ fun GpsMapScreen(
                             )
                         }
                     }
-                    if (role != Role.REQUESTER && isLocationRequestInProgress) {
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = {},
-                            enabled = false,
-                            modifier = Modifier.size(48.dp).semantics {
-                                contentDescription = "Getting your location"
-                            },
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .semantics {
-                                        contentDescription = "Getting your location"
-                                    },
-                                strokeWidth = 2.dp,
-                            )
-                        }
-                    } else if (role != Role.REQUESTER && locationProvider.hasPrecisePermission()) {
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = ::locateOnce,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
-                            )
-                        }
-                    } else if (role != Role.REQUESTER && !locationProvider.hasApproximatePermission()) {
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = onLocateClick,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
-                            )
-                        }
-                    } else if (role != Role.REQUESTER) {
-                        LocationButton(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = "Use precise location for a one-time map preview"
-                                },
-                            backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
-                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            textType = LocationButtonTextType.None,
-                            cornerRadius = 24.dp,
-                            onPermissionResult = { granted ->
-                                if (granted) {
-                                    locateOnce()
-                                } else if (locationProvider.hasApproximatePermission()) {
-                                    locateOnce()
-                                } else {
-                                    deviceFix = null
-                                    showAppSettingsAction = true
-                                    locationStatus = "Location permission not granted. Incident pins remain available; choose a map location manually or allow Location in app settings."
-                                }
-                            },
-                            onError = {
-                                locationStatus = "The secure location button could not start. Incident pins remain available; try again."
-                            },
-                        )
-                    }
-
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
