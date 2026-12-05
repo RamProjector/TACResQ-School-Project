@@ -438,9 +438,12 @@ fun ResponderScreen(
                         else previewEvidenceBitmap = bitmap
                     } else {
                         val extension = if (attachment.mimeType == "video/webm") "webm" else "mp4"
-                        preparedVideoFile = withContext(Dispatchers.IO) {
-                            File.createTempFile("tacresq-responder-evidence-", ".$extension", context.cacheDir).apply {
-                                writeBytes(bytes)
+                        withContext(Dispatchers.IO) {
+                            File.createTempFile("tacresq-responder-evidence-", ".$extension", context.cacheDir).also { file ->
+                                // Track the file before writing so cancellation or an I/O
+                                // failure cannot orphan a partially written cache file.
+                                preparedVideoFile = file
+                                file.writeBytes(bytes)
                             }
                         }
                         if (!isActive) return@launch
@@ -460,9 +463,7 @@ fun ResponderScreen(
                         ?: "Request evidence could not be prepared."
                 }
             } finally {
-                preparedVideoFile?.let { file ->
-                    withContext(Dispatchers.IO) { file.delete() }
-                }
+                preparedVideoFile?.delete()
                 if (previewingEvidence == attachment) previewEvidenceLoading = false
             }
         }
