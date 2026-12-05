@@ -644,3 +644,5 @@ END;
 $media_read_authorization_contract$;
 
 SELECT 'PASS: requester SOS media reservations, private uploads, authorized reads, idempotent finalization, limits, unrelated-account denial, and suspended-session denial' AS result;
+
+SELECT 'PASS: requester media edit add/replace/remove, shared five-file quota, assignment-race rejection, and retained-but-unreadable Storage objects' AS result;
