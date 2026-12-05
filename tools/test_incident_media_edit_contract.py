@@ -24,6 +24,8 @@ required = (
     "consumed_at = now()",
     "incident_media_edit_events",
     "removed_at IS NULL",
+    "a.storage_path = name",
+    "private.tacresq_auth_can_access_incident_media(a.incident_id)",
 )
 missing = [item for item in required if item not in migration]
 if "i.status IN ('pending', 'assigned', 'en_route', 'on_scene', 'transporting')" not in active_upload:
@@ -41,7 +43,9 @@ for item in (
     "api_remove_incident_media_attachment",
     "Requester media edits must be rejected after assignment",
     "Requester media replacement did not finalize",
-    "Soft removal must retain the private Storage object",
+    "Soft-removed media must no longer be readable through Storage",
+    "Soft-removed and unfinalized media objects must be retained privately for controlled retention",
+    "An unfinalized assignment-race upload must not be readable through Storage",
     "Media edit finalization must be rejected if dispatch assigns the incident during upload",
     "Replacement reservation retry must remain idempotent after finalization",
     "Initial reservations must count in-flight edit uploads against the shared five-file ceiling",
