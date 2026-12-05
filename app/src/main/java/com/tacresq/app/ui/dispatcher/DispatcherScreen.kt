@@ -4,6 +4,13 @@ import android.graphics.BitmapFactory
 import android.widget.VideoView
 import android.widget.MediaController
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.onDispose
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1087,6 +1094,42 @@ private fun UnitCard(unit: User) {
             }
         }
     }
+
+    selectedImage?.let { bitmap ->
+        Dialog(onDismissRequest = { selectedImage = null }) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "Enlarged incident photo",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { selectedImage = null }) { Text("Close") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun decodeIncidentReviewBitmap(bytes: ByteArray): ImageBitmap? {
+    if (bytes.isEmpty()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > 2200 || bounds.outHeight / sample > 2200) sample *= 2
+    return BitmapFactory.decodeByteArray(
+        bytes,
+        0,
+        bytes.size,
+        BitmapFactory.Options().apply { inSampleSize = sample },
+    )?.asImageBitmap()
 }
 
 private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
@@ -1121,6 +1164,12 @@ private fun IncidentReviewScreen(
     var videoPaths by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloadErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloading by remember(incident.id) { mutableStateOf<Set<String>>(emptySet()) }
+    var videoPlaybackErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var selectedImage by remember(incident.id) { mutableStateOf<ImageBitmap?>(null) }
+    val temporaryVideoFiles = remember(incident.id) { mutableListOf<File>() }
+    DisposableEffect(incident.id) {
+        onDispose { temporaryVideoFiles.forEach { it.delete() } }
+    }
     val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
     val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
 
@@ -1197,15 +1246,20 @@ private fun IncidentReviewScreen(
                         val videoPath = videoPaths[attachment.attachmentId]
                         when {
                             image != null && attachment.mediaKind == "image" -> {
-                                val bitmap = remember(image) { BitmapFactory.decodeByteArray(image, 0, image.size)?.asImageBitmap() }
+                                val bitmap = remember(image) { decodeIncidentReviewBitmap(image) }
                                 if (bitmap != null) {
                                     Image(
                                         bitmap = bitmap,
-                                        contentDescription = "Incident photo attachment",
-                                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                                        contentDescription = "Incident photo attachment · tap to enlarge",
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
+                                            .clickable { selectedImage = bitmap },
+                                        contentScale = ContentScale.Fit,
                                     )
                                 } else {
                                     Text("This image could not be displayed.", color = MaterialTheme.colorScheme.error)
+                                    TextButton(onClick = { imageBytes = imageBytes - attachment.attachmentId }) {
+                                        Text("Reload photo")
+                                    }
                                 }
                             }
                             videoPath != null && attachment.mediaKind == "video" -> {
@@ -1217,10 +1271,26 @@ private fun IncidentReviewScreen(
                                             setMediaController(controls)
                                             setVideoPath(videoPath)
                                             setOnPreparedListener { player -> player.start() }
+                                            setOnErrorListener { _, _, _ ->
+                                                videoPlaybackErrors = videoPlaybackErrors + (
+                                                    attachment.attachmentId to "This video could not be played on this device. Reload it to retry."
+                                                )
+                                                true
+                                            }
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp),
                                 )
+                                videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
+                                    Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(
+                                        onClick = {
+                                            videoPaths[attachment.attachmentId]?.let { File(it).delete() }
+                                            videoPaths = videoPaths - attachment.attachmentId
+                                            videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
+                                        },
+                                    ) { Text("Reload video") }
+                                }
                             }
                             else -> {
                                 OutlinedButton(
@@ -1234,13 +1304,16 @@ private fun IncidentReviewScreen(
                                                     if (attachment.mediaKind == "image") {
                                                         imageBytes = imageBytes + (attachment.attachmentId to bytes)
                                                     } else {
-                                                        val path = withContext(Dispatchers.IO) {
+                                                        val file = withContext(Dispatchers.IO) {
                                                             val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                                            File(context.cacheDir, "tacresq-${attachment.attachmentId}.$extension")
-                                                                .apply { writeBytes(bytes) }
-                                                                .absolutePath
+                                                            File.createTempFile(
+                                                                "tacresq-${attachment.attachmentId}-",
+                                                                ".$extension",
+                                                                context.cacheDir,
+                                                            ).apply { writeBytes(bytes) }
                                                         }
-                                                        videoPaths = videoPaths + (attachment.attachmentId to path)
+                                                        temporaryVideoFiles += file
+                                                        videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
                                                     }
                                                 }
                                                 .onFailure { failure ->
