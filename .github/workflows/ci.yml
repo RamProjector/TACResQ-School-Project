@@ -574,6 +574,9 @@ jobs:
       - name: Check requester evidence camera-only capture contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_media_capture_contract.py
+      - name: Check requester, dispatcher, and responder incident media viewers
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_incident_media_viewer.py
 
       - name: Check Android notification inbox security and lifecycle
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
