@@ -182,11 +182,13 @@ checks = {
             "Stop location sharing",
             "Location sharing becomes available after dispatch records the team as en route.",
         )
-    ) and "Sharing approximate location for this en-route response" in responder,
-    "responder opens in-app route guidance while location tracking remains consented and trip-scoped": (
+    ) and "Approximate location updates are reaching the server for this en-route response." in responder,
+    "responder route preview is available for valid incident pins and location sharing remains explicit and stoppable": (
         'Text("Open in-app route preview")' in responder
-        and "including when TACResQ is in the background" in responder
-        and "Location sharing is allowed only for your own en-route unit status." in responder
+        and "Resume location sharing" in responder
+        and "Stop location sharing" in responder
+        and "val sharing = state.trackingIncidentId == incident.id" in responder
+        and "Route previews send your approximate current location and the incident's location to the configured routing service." in responder
     ),
     "SOS submission lock is set before launching asynchronous work": (
         "Claim the submission synchronously before launching the coroutine." in requester
