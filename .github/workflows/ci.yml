@@ -283,6 +283,9 @@ jobs:
       - name: Check pending SOS verification state
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_pending_sos_verification_state.py
+      - name: Check requester resume reconciliation and refresh coalescing
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_requester_resume_reconciliation.py
 
       - name: Check requester SOS progress accessibility
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
