@@ -4,6 +4,7 @@ from pathlib import Path
 viewer = Path("app/src/main/java/com/tacresq/app/ui/common/ZoomableIncidentImage.kt").read_text()
 dispatcher = Path("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 requester = Path("app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text()
+dispatcher = Path("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 
 required = (
     "rememberTransformableState",
@@ -28,6 +29,10 @@ if "onSwipePrevious =" not in dispatcher or "onSwipeNext =" not in dispatcher:
     missing.append("dispatcher incident review wires previous/next swipe navigation")
 if "ZoomableIncidentImage(" not in requester:
     missing.append("requester media preview uses the shared zoomable image")
+if "decodeIncidentMediaBitmap(bytes)" not in requester or "decodeIncidentMediaBitmap(bytes)" not in dispatcher:
+    missing.append("requester and dispatcher use the bounded shared photo decoder")
+if "while (bounds.outWidth / sample > 2200" not in viewer:
+    missing.append("photo decoding bounds memory before touch zoom")
 if "onSwipePrevious =" not in requester or "onSwipeNext =" not in requester:
     missing.append("requester media preview wires previous/next swipe navigation")
 if missing:
