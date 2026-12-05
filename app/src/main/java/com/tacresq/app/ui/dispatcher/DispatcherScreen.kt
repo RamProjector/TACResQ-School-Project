@@ -582,10 +582,10 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
-                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                        enabled = !state.busy,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
-                        Text("Assign response")
+                        Text("Respond")
                     }
                     OutlinedButton(
                         onClick = { onShowLocation(incident.id) },
@@ -668,10 +668,10 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
-                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                        enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Text("Assign response")
+                        Text("Respond")
                     }
                     if (availableUnits.isEmpty()) {
                         Text(
