@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.onEach
 import java.io.IOException
+import java.io.File
 import kotlinx.coroutines.delay
 import java.security.KeyStore
 import java.util.UUID
@@ -61,10 +62,12 @@ class SessionStore(
     private val pendingChatImageKey = stringPreferencesKey("pending_chat_image_v1")
     private val encryptedRequesterDraftKey = stringPreferencesKey("requester_draft_v1")
     private val encryptedRequesterIncidentsKey = stringPreferencesKey("requester_incidents_v1")
+    private val encryptedPendingRequesterMediaKey = stringPreferencesKey("pending_requester_media_v1")
     private val pendingIncidentMutex = Mutex()
     private val pendingChatMessageMutex = Mutex()
     private val requesterDraftMutex = Mutex()
     private val requesterIncidentsMutex = Mutex()
+    private val pendingRequesterMediaMutex = Mutex()
     // Fake/test API mode must never write pending SOS state into the real app's DataStore.
     private var inMemoryRecoverySession: RecoverySession? = null
     private var inMemoryPendingIncident: PendingIncidentSubmission? = null
@@ -72,6 +75,7 @@ class SessionStore(
     private var inMemoryPendingChatImage: PendingChatImage? = null
     private var inMemoryRequesterDraft: RequesterDraft? = null
     private var inMemoryRequesterIncidents: CachedRequesterIncidents? = null
+    private var inMemoryPendingRequesterMedia: PendingRequesterMedia? = null
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val session: Flow<Session?> = if (persistSessions) {
@@ -225,6 +229,21 @@ class SessionStore(
         val ownerUserId: Long,
         val statusesJson: String?,
         val cachedAtEpochMillis: Long = System.currentTimeMillis(),
+    )
+
+    data class PendingRequesterMediaFile(
+        val clientUploadId: String,
+        val displayName: String,
+        val mimeType: String,
+        val sizeBytes: Long,
+        val filePath: String,
+    )
+
+    data class PendingRequesterMedia(
+        val incidentId: Long,
+        val ownerUserId: Long,
+        val attachments: List<PendingRequesterMediaFile>,
+        val savedAtEpochMillis: Long = System.currentTimeMillis(),
     )
 
     class PendingIncidentConflictException(
@@ -495,6 +514,83 @@ class SessionStore(
                 .getOrElse { throw PendingIncidentConflictException("The saved request draft could not be cleared safely.") }
             requireDraftOwner(draft, ownerUserId)
             prefs.remove(encryptedRequesterDraftKey)
+        }
+    }
+
+
+    /** Persist local SOS evidence metadata encrypted so retries survive process death and logout. */
+    suspend fun savePendingRequesterMedia(record: PendingRequesterMedia) = pendingRequesterMediaMutex.withLock {
+        require(record.incidentId > 0L && record.ownerUserId > 0L)
+        require(record.attachments.size in 1..5)
+        val evidenceDirectory = File(context.filesDir, "requester-evidence").canonicalFile
+        record.attachments.forEach { attachment ->
+            require(attachment.mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"))
+            require(attachment.sizeBytes in 1..(if (attachment.mimeType.startsWith("video/")) 50L else 10L) * 1024L * 1024L)
+            UUID.fromString(attachment.clientUploadId)
+            val file = File(attachment.filePath).canonicalFile
+            require(file.path.startsWith(evidenceDirectory.path + File.separator)) {
+                "Pending request evidence must remain inside the private requester-evidence directory."
+            }
+            require(file.isFile && file.length() == attachment.sizeBytes) {
+                "A saved request evidence file is missing or has changed size."
+            }
+        }
+        if (!persistSessions) {
+            val existing = inMemoryPendingRequesterMedia
+            if (existing != null && (existing.ownerUserId != record.ownerUserId || existing.incidentId != record.incidentId)) {
+                throw PendingIncidentConflictException("Resolve the earlier request evidence uploads before replacing their retry queue.")
+            }
+            inMemoryPendingRequesterMedia = record
+            return@withLock
+        }
+        dataStore.edit { prefs ->
+            val encoded = prefs[encryptedPendingRequesterMediaKey]
+            if (encoded != null) {
+                val existing = runCatching { gson.fromJson(decrypt(encoded), PendingRequesterMedia::class.java) }
+                    .getOrElse { throw PendingIncidentConflictException("The saved request evidence retry could not be restored safely.") }
+                    ?: throw PendingIncidentConflictException("The saved request evidence retry could not be restored safely.")
+                if (existing.ownerUserId != record.ownerUserId || existing.incidentId != record.incidentId) {
+                    throw PendingIncidentConflictException("Resolve the earlier request evidence uploads in their original request before replacing them.")
+                }
+            }
+            prefs[encryptedPendingRequesterMediaKey] = encrypt(gson.toJson(record))
+        }
+    }
+
+    suspend fun getPendingRequesterMedia(ownerUserId: Long): PendingRequesterMedia? = pendingRequesterMediaMutex.withLock {
+        require(ownerUserId > 0L)
+        val record = if (!persistSessions) {
+            inMemoryPendingRequesterMedia
+        } else {
+            val encoded = dataStore.data.first()[encryptedPendingRequesterMediaKey] ?: return@withLock null
+            runCatching { gson.fromJson(decrypt(encoded), PendingRequesterMedia::class.java) }
+                .getOrElse { throw PendingIncidentConflictException("The saved request evidence retry could not be restored safely.") }
+        } ?: return@withLock null
+        if (record.ownerUserId != ownerUserId) {
+            throw PendingIncidentConflictException("Saved request evidence belongs to another account. Sign in with the original account to resolve it.")
+        }
+        record
+    }
+
+    suspend fun clearPendingRequesterMedia(incidentId: Long, ownerUserId: Long) = pendingRequesterMediaMutex.withLock {
+        require(incidentId > 0L && ownerUserId > 0L)
+        if (!persistSessions) {
+            val existing = inMemoryPendingRequesterMedia ?: return@withLock
+            if (existing.ownerUserId != ownerUserId || existing.incidentId != incidentId) {
+                throw PendingIncidentConflictException("This request evidence retry belongs to a different account or request.")
+            }
+            inMemoryPendingRequesterMedia = null
+            return@withLock
+        }
+        dataStore.edit { prefs ->
+            val encoded = prefs[encryptedPendingRequesterMediaKey] ?: return@edit
+            val existing = runCatching { gson.fromJson(decrypt(encoded), PendingRequesterMedia::class.java) }
+                .getOrElse { throw PendingIncidentConflictException("The saved request evidence retry could not be cleared safely.") }
+                ?: throw PendingIncidentConflictException("The saved request evidence retry could not be cleared safely.")
+            if (existing.ownerUserId != ownerUserId || existing.incidentId != incidentId) {
+                throw PendingIncidentConflictException("This request evidence retry belongs to a different account or request.")
+            }
+            prefs.remove(encryptedPendingRequesterMediaKey)
         }
     }
 
