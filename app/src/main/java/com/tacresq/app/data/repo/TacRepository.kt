@@ -467,6 +467,30 @@ class TacRepository(
         }
     }
 
+    suspend fun uploadIncidentMedia(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> = call {
+        val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
+            ?: throw ApiException("SOS media uploads are unavailable with the configured backend.")
+        mediaApi.uploadIncidentMedia(incidentId, clientUploadId, mimeType, bytes)
+    }
+
+    suspend fun incidentMedia(incidentId: Long): Result<List<com.tacresq.app.data.remote.IncidentMediaAttachment>> = call {
+        require(incidentId > 0) { "Incident ID must be positive." }
+        val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
+            ?: throw ApiException("Incident media review is unavailable with the configured backend.")
+        mediaApi.listIncidentMedia(incidentId)
+    }
+
+    suspend fun downloadIncidentMedia(path: String): Result<ByteArray> = call {
+        val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
+            ?: throw ApiException("Incident media retrieval is unavailable with the configured backend.")
+        mediaApi.downloadIncidentMedia(path)
+    }
+
     suspend fun allIncidents(): Result<List<Incident>> = call { api.allIncidents() }
 
     suspend fun units(): Result<List<User>> = call { api.units() }
