@@ -1,6 +1,5 @@
 package com.tacresq.app.ui.dispatcher
 
-import android.graphics.BitmapFactory
 import android.widget.VideoView
 import android.widget.MediaController
 import androidx.compose.foundation.Image
@@ -8,12 +7,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
