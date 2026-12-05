@@ -41,6 +41,9 @@ for item in (
     "Soft removal must retain the private Storage object",
     "Requester media edit reservations must enforce a five-attachment ceiling",
     "Media edit finalization must be rejected if dispatch assigns the incident during upload",
+    "Replacement reservation retry must remain idempotent after finalization",
+    "Initial reservations must count in-flight edit uploads against the shared five-file ceiling",
+    "Requester edit reservations must count in-flight initial uploads against the shared five-file ceiling",
 ):
     if item not in runtime:
         missing.append("runtime SQL coverage missing: " + item)
