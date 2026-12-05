@@ -2398,6 +2398,8 @@ fun GpsMapScreen(
                             incident = selectedIncident,
                             context = context,
                             now = mapNow,
+                            compact = true,
+                            showFocusAction = false,
                             showNavigationActions = role != Role.REQUESTER,
                             onFocusOnMap = ::focusIncidentOnMap,
                             onNavigate = requestRoute,
@@ -2779,6 +2781,7 @@ private fun IncidentMapActions(
     needsConfirmation: Boolean,
     stacked: Boolean,
     showNavigation: Boolean = true,
+    showFocusAction: Boolean = true,
     onFocus: () -> Unit,
     onNavigate: () -> Unit,
 ) {
@@ -2786,7 +2789,7 @@ private fun IncidentMapActions(
     val navigatePadding = focusPadding
     if (stacked) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
+            if (showFocusAction) IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
             if (showNavigation) {
                 IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.fillMaxWidth(), navigatePadding)
             }
@@ -2796,11 +2799,13 @@ private fun IncidentMapActions(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (showNavigation) {
-                IncidentMapFocusButton(incidentId, onFocus, Modifier.weight(1f), focusPadding)
-                IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.weight(1f), navigatePadding)
-            } else {
-                IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
+            when {
+                showNavigation && showFocusAction -> {
+                    IncidentMapFocusButton(incidentId, onFocus, Modifier.weight(1f), focusPadding)
+                    IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.weight(1f), navigatePadding)
+                }
+                showNavigation -> IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.fillMaxWidth(), navigatePadding)
+                showFocusAction -> IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
             }
         }
     }
@@ -2853,6 +2858,8 @@ private fun MapIncidentCard(
     context: Context,
     now: Instant,
     showNavigationActions: Boolean = true,
+    compact: Boolean = false,
+    showFocusAction: Boolean = true,
     onFocusOnMap: (Incident) -> Unit,
     onNavigate: (Incident) -> Unit,
     onStartNavigation: ((Incident) -> Unit)? = null,
@@ -2872,11 +2879,17 @@ private fun MapIncidentCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = if (compact) Color.Transparent else MaterialTheme.colorScheme.surface,
+        ),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = if (compact) 0.dp else 1.dp),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compact) 2.dp else 12.dp,
+                vertical = if (compact) 2.dp else 10.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
         ) {
             // Keep the incident title readable beside its status on compact cards.
             // Wider layouts retain the single-line information hierarchy.
@@ -2958,6 +2971,7 @@ private fun MapIncidentCard(
                         needsConfirmation = needsConfirmation,
                         stacked = maxWidth < 320.dp,
                         showNavigation = showNavigationActions,
+                        showFocusAction = showFocusAction,
                         onFocus = { onFocusOnMap(incident) },
                         onNavigate = { navigateToIncident(false) },
                     )
