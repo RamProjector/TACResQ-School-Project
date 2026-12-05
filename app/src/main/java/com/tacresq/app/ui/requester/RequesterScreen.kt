@@ -1200,15 +1200,12 @@ fun RequesterScreen(
         val selected = picked.take(availableSlots)
         if (selected.isEmpty()) {
             if (captureFilePath != null) {
+                val reusableUploadId = if (failedEditCaptureFilePath == captureFilePath) failedEditCaptureClientUploadId else null
                 failedEditCaptureUriString = picked.singleOrNull()?.toString()
                 failedEditCaptureFilePath = captureFilePath
                 failedEditCaptureReplacementId = replacementId
                 failedEditCaptureIncidentId = targetIncidentId
-                failedEditCaptureClientUploadId = if (failedEditCaptureFilePath == captureFilePath) {
-                    failedEditCaptureClientUploadId ?: java.util.UUID.randomUUID().toString()
-                } else {
-                    java.util.UUID.randomUUID().toString()
-                }
+                failedEditCaptureClientUploadId = reusableUploadId ?: java.util.UUID.randomUUID().toString()
                 editMediaSelectionError = "The attachment limit changed while the camera was open. Remove an attachment, then retry this saved capture."
             }
             return
