@@ -474,7 +474,6 @@ class RequesterViewModel(
             _state.update {
                 it.copy(
                     capturingLocation = true,
-                    locationFix = null,
                     locationError = null,
                     error = null,
                 )
@@ -560,7 +559,7 @@ class RequesterViewModel(
     }
 
     private fun showLocationError(message: String) {
-        _state.update { it.copy(capturingLocation = false, locationFix = null, locationError = message) }
+        _state.update { it.copy(capturingLocation = false, locationError = message) }
     }
 
     fun sendSos(
@@ -622,6 +621,7 @@ class RequesterViewModel(
             _state.update { it.copy(error = "An SOS can include up to five photos or videos.") }
             return
         }
+        // Claim the submission synchronously before launching the coroutine.
         _state.update { it.copy(sending = true, notice = null, error = null, mediaUploadProgress = null) }
         viewModelScope.launch {
             try {
