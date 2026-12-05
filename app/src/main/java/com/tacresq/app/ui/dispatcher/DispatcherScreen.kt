@@ -9,6 +9,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RectangleShape
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1185,7 +1188,7 @@ private fun IncidentReviewScreen(
     var downloadErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloading by remember(incident.id) { mutableStateOf<Set<String>>(emptySet()) }
     var videoPlaybackErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var selectedImage by remember(incident.id) { mutableStateOf<ImageBitmap?>(null) }
+    var selectedAttachmentIndex by remember(incident.id) { mutableStateOf<Int?>(null) }
     val temporaryVideoFiles = remember(incident.id) { mutableListOf<File>() }
     DisposableEffect(incident.id) {
         onDispose { temporaryVideoFiles.forEach { it.delete() } }
@@ -1281,6 +1284,9 @@ private fun IncidentReviewScreen(
             style = MaterialTheme.typography.bodyMedium,
         )
         SectionHeading("Photos and videos")
+        if (!loading && error == null && attachments.isNotEmpty()) {
+            Text("${attachments.size} attachment${if (attachments.size == 1) "" else "s"} submitted", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        }
         when {
             loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -1298,7 +1304,7 @@ private fun IncidentReviewScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            if (attachment.mediaKind == "video") "Video attachment" else "Photo attachment",
+                            "Attachment ${attachments.indexOf(attachment) + 1} of ${attachments.size} · ${if (attachment.mediaKind == "video") "Video" else "Photo"}",
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
@@ -1316,7 +1322,7 @@ private fun IncidentReviewScreen(
                                         bitmap = bitmap,
                                         contentDescription = "Incident photo attachment · tap to enlarge",
                                         modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
-                                            .clickable { selectedImage = bitmap },
+                                            .clickable { selectedAttachmentIndex = attachments.indexOf(attachment) },
                                         contentScale = ContentScale.Fit,
                                     )
                                 } else {
@@ -1327,24 +1333,10 @@ private fun IncidentReviewScreen(
                                 }
                             }
                             videoPath != null && attachment.mediaKind == "video" -> {
-                                AndroidView(
-                                    factory = { viewContext ->
-                                        VideoView(viewContext).apply {
-                                            val controls = MediaController(viewContext)
-                                            controls.setAnchorView(this)
-                                            setMediaController(controls)
-                                            setVideoPath(videoPath)
-                                            setOnPreparedListener { player -> player.start() }
-                                            setOnErrorListener { _, _, _ ->
-                                                videoPlaybackErrors = videoPlaybackErrors + (
-                                                    attachment.attachmentId to "This video could not be played on this device. Reload it to retry."
-                                                )
-                                                true
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp),
-                                )
+                                OutlinedButton(
+                                    onClick = { selectedAttachmentIndex = attachments.indexOf(attachment) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Play video full screen") }
                                 videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
                                     Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                     TextButton(
@@ -1408,21 +1400,94 @@ private fun IncidentReviewScreen(
         }
     }
 
-    selectedImage?.let { bitmap ->
-        Dialog(onDismissRequest = { selectedImage = null }) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+    selectedAttachmentIndex?.let { selectedIndex ->
+        val selectedAttachment = attachments.getOrNull(selectedIndex)
+        if (selectedAttachment != null) {
+            Dialog(
+                onDismissRequest = { selectedAttachmentIndex = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Black,
+                    shape = RectangleShape,
                 ) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = "Enlarged incident photo",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { selectedImage = null }) { Text("Close") }
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                "${selectedIndex + 1} of ${attachments.size}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            TextButton(onClick = { selectedAttachmentIndex = null }) {
+                                Text("Close", color = Color.White)
+                            }
+                        }
+                        when (selectedAttachment.mediaKind) {
+                            "image" -> {
+                                val bytes = imageBytes[selectedAttachment.attachmentId]
+                                val bitmap = bytes?.let { remember(it) { decodeIncidentReviewBitmap(it) } }
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = "Full-screen incident photo",
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                        contentScale = ContentScale.Fit,
+                                    )
+                                } else {
+                                    Text("Photo is not available yet.", color = Color.White)
+                                }
+                            }
+                            "video" -> {
+                                val path = videoPaths[selectedAttachment.attachmentId]
+                                if (path != null) {
+                                    AndroidView(
+                                        factory = { viewContext ->
+                                            VideoView(viewContext).apply {
+                                                val controls = MediaController(viewContext)
+                                                controls.setAnchorView(this)
+                                                setMediaController(controls)
+                                                setVideoPath(path)
+                                                setOnPreparedListener { player -> player.start() }
+                                                setOnErrorListener { _, _, _ ->
+                                                    videoPlaybackErrors = videoPlaybackErrors + (
+                                                        selectedAttachment.attachmentId to "This video format could not be played on this device."
+                                                    )
+                                                    true
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                    )
+                                } else {
+                                    Text("Video is not available yet.", color = Color.White)
+                                }
+                                videoPlaybackErrors[selectedAttachment.attachmentId]?.let {
+                                    Text(it, color = Color.White)
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            TextButton(
+                                enabled = selectedIndex > 0,
+                                onClick = { selectedAttachmentIndex = selectedIndex - 1 },
+                            ) { Text("Previous", color = Color.White) }
+                            TextButton(
+                                enabled = selectedIndex < attachments.lastIndex,
+                                onClick = { selectedAttachmentIndex = selectedIndex + 1 },
+                            ) { Text("Next", color = Color.White) }
+                        }
                     }
                 }
             }
