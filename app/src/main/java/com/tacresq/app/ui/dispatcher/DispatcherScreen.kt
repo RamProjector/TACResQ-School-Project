@@ -459,10 +459,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 ) {
                     OutlinedButton(
                         onClick = { onShowLocation(incident.id) },
-                        enabled = incident.latitude?.isFinite() == true &&
-                            incident.longitude?.isFinite() == true &&
-                            incident.latitude in -90.0..90.0 &&
-                            incident.longitude in -180.0..180.0,
+                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Text("Show location")
