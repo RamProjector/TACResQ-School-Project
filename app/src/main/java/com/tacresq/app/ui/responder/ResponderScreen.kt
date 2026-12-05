@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class ResponderUiState(
     val incidents: List<Incident> = emptyList(),
@@ -552,6 +553,7 @@ fun ResponderScreen(
         }
 
         items(active, key = { it.id }) { incident ->
+            var requestDetailsExpanded by remember(incident.id) { mutableStateOf(false) }
             IncidentCard(incident) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -563,20 +565,14 @@ fun ResponderScreen(
                     val ownStatus = incident.statusFor(user.id)
                     StatusPill(ownStatus.label, ownStatus)
                 }
-                if (incident.requesterName != null || incident.requesterPhone != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            "Requester contact",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        incident.requesterName?.let { name ->
-                            Text(name, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        incident.requesterPhone?.let { phone ->
-                            Text(phone, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                OutlinedButton(
+                    onClick = { requestDetailsExpanded = !requestDetailsExpanded },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(if (requestDetailsExpanded) "Hide request details" else "View request details")
+                }
+                if (requestDetailsExpanded) {
+                    ResponderRequestDetails(incident)
                 }
 
                 val latitude = incident.latitude
@@ -710,6 +706,86 @@ fun ResponderScreen(
 
 
 }
+
+
+@Composable
+private fun ResponderRequestDetails(incident: Incident) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Text(
+            "Request details",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            "Incident #${incident.id}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "Requester contact",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (incident.requesterName.isNullOrBlank() && incident.requesterPhone.isNullOrBlank()) {
+                Text("No requester contact details were provided.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                incident.requesterName?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
+                incident.requesterPhone?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        val latitude = incident.latitude
+        val longitude = incident.longitude
+        if (
+            latitude != null && longitude != null &&
+            latitude.isFinite() && longitude.isFinite() &&
+            latitude in -90.0..90.0 && longitude in -180.0..180.0
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Incident coordinates",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    String.format(Locale.US, "%.6f, %.6f", latitude, longitude),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        incident.accuracyM?.takeIf { it.isFinite() && it >= 0f }?.let { accuracy ->
+            Text("Reported location accuracy: ±${accuracy.toInt()} m", style = MaterialTheme.typography.bodySmall)
+        }
+        incident.locationRecordedAt?.takeIf { it.isNotBlank() }?.let { recordedAt ->
+            Text("Location captured: $recordedAt", style = MaterialTheme.typography.bodySmall)
+        }
+        incident.locationSource?.takeIf { it.isNotBlank() }?.let { source ->
+            val label = when (source.lowercase()) {
+                "gps" -> "GPS location"
+                "manual" -> "Manually selected map pin"
+                "none" -> "No location source recorded"
+                else -> "Location source: $source"
+            }
+            Text(label, style = MaterialTheme.typography.bodySmall)
+        }
+        if (incident.requesterEditCount > 0) {
+            Text(
+                "Requester updated this report ${incident.requesterEditCount} time${if (incident.requesterEditCount == 1) "" else "s"}" +
+                    (incident.requesterLastEditedAt?.takeIf { it.isNotBlank() }?.let { " · last updated $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 
 @Composable
 private fun DutyCard(

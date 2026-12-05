@@ -91,6 +91,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_responder_session_presence_contract.py
 
+      - name: Check assigned responder request details visibility contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_responder_assigned_request_details_contract.py
+
       - name: Check Admin HCI layout and form contracts
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_hci_layout_contract.py
