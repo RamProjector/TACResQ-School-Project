@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Static contract checks for requester camera-only evidence capture."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text(encoding="utf-8")
+manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+paths = (ROOT / "app/src/main/res/xml/file_paths.xml").read_text(encoding="utf-8")
+
+for forbidden in ("PickMultipleVisualMedia", "PickVisualMediaRequest", "Choose from gallery"):
+    assert forbidden not in requester, f"Gallery media selection must remain disabled: {forbidden}"
+
+for required in (
+    "ActivityResultContracts.TakePicture()",
+    "ActivityResultContracts.CaptureVideo()",
+    'Text("Take a photo")',
+    'Text("Record a video")',
+    "FileProvider.getUriForFile(",
+    'File(context.cacheDir, "requester-evidence")',
+    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)",
+    "PendingRequesterMedia(",
+):
+    assert required in requester, f"Requester camera evidence flow missing: {required}"
+
+provider = manifest.split('<provider\n            android:name="androidx.core.content.FileProvider"', 1)[1].split("</provider>", 1)[0]
+assert 'android:exported="false"' in provider, "Evidence FileProvider must not be exported."
+assert 'android:grantUriPermissions="true"' in provider, "Camera capture must use scoped URI grants."
+assert 'android:resource="@xml/file_paths"' in provider, "FileProvider must use the constrained paths resource."
+assert '<cache-path' in paths and 'path="requester-evidence/"' in paths, (
+    "FileProvider must expose only the dedicated requester-evidence cache directory."
+)
+assert "<external-path" not in paths and "<root-path" not in paths, (
+    "Camera capture must not expose broad filesystem paths."
+)
+assert requester.count(
+    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)"
+) == 2, "Both edit camera callbacks must pass the temporary capture path to upload cleanup."
+assert "captureFilePath?.let { path -> runCatching { File(path).delete() } }" in requester, (
+    "Temporary edit evidence must be deleted after upload completion or failure."
+)
+assert "var capturedEvidencePaths by rememberSaveable" in requester, (
+    "New-SOS camera files must be tracked until the server accepts the request."
+)
+assert "capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }" in requester, (
+    "New-SOS camera files must be deleted after server acceptance."
+)
+assert "capturedEvidencePaths[uriString]?.let { path ->" in requester, (
+    "Removing a captured attachment must delete its temporary cache file."
+)
+assert "selectedMediaUriStrings = mergeRequesterEvidenceUris(current, listOf(uriString))" in requester, (
+    "Camera capture must use the tested deduplication and five-attachment merge helper."
+)
+assert "Captured evidence could not be attached. Please try again." in requester, (
+    "A successful camera callback without a restored URI must report the failure and clean up."
+)
+discard = requester.split('if (showDiscardConfirmation)', 1)[1].split('if (showEditEvidenceSourceDialog)', 1)[0]
+for required in (
+    "capturedEvidencePaths.values.forEach",
+    "pendingCaptureFilePath?.let",
+    "capturedEvidencePaths = emptyMap()",
+    "selectedMediaUriStrings = emptyList()",
+    "pendingCaptureUriString = null",
+    "pendingCaptureFilePath = null",
+):
+    assert required in discard, f"Discarding an SOS draft must reset camera evidence state: {required}"
+print("PASS: requester evidence capture is camera-only, scoped to private cache, and cleans up discarded or invalid captures.")

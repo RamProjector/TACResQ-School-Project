@@ -121,7 +121,6 @@ EXPECTED = {
     "20261205170000_incident_media_active_account_guard.sql",
     "20261205180000_incident_media_suspended_write_guard.sql",
     "20261205190000_allow_incident_media_uploads_during_active_incidents.sql",
-    # PR #391: private media edit table RLS/revokes were applied and verified on hosted Supabase.
     "20261205230000_lock_down_private_media_edit_tables.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
