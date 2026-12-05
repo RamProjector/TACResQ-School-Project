@@ -387,9 +387,27 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
         .take(5)
     val active = activeIncidents.size
-    val availableUnits = state.units.filter {
-        it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline == true
-    }
+    val activeAssignmentStatuses = setOf(
+        IncidentStatus.ASSIGNED,
+        IncidentStatus.EN_ROUTE,
+        IncidentStatus.ON_SCENE,
+        IncidentStatus.TRANSPORTING,
+    )
+    val activelyAssignedUnitIds = state.incidents
+        .filter { incident ->
+            incident.status in activeAssignmentStatuses ||
+                (incident.status == IncidentStatus.PENDING &&
+                    (incident.assignedTo != null || incident.assignedUserIds.isNotEmpty()))
+        }
+        .flatMap { incident -> incident.assignedUserIds + listOfNotNull(incident.assignedTo) }
+        .toSet()
+    val availableUnits = if (state.assignmentDataFresh) {
+        state.units.filter {
+            it.dutyStatus == DutyStatus.AVAILABLE &&
+                it.isOnline == true &&
+                it.id !in activelyAssignedUnitIds
+        }
+    } else emptyList()
     val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
     val reviewIncident = state.reviewIncidentId?.let { id -> state.incidents.firstOrNull { it.id == id } }
     if (state.reviewIncidentId != null) {
