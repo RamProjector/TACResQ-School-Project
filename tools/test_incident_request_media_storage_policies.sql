@@ -15,6 +15,7 @@ DECLARE
   responder_id bigint;
   dispatcher_id bigint;
   incident_id bigint;
+  edit_incident_id bigint;
 BEGIN
   SELECT id INTO requester_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000280';
@@ -38,11 +39,20 @@ BEGIN
     11.244, 125.003, now(), 'manual'
   ) RETURNING id INTO incident_id;
 
+  INSERT INTO public.incidents (
+    requester_id, type, description, latitude, longitude,
+    location_recorded_at, location_source
+  ) VALUES (
+    requester_id, 'medical', 'Synthetic pending requester media edit test',
+    11.245, 125.004, now(), 'manual'
+  ) RETURNING id INTO edit_incident_id;
+
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', true);
   PERFORM public.api_assign_incident_team(incident_id, ARRAY[responder_id]);
 
   PERFORM set_config('test.media_incident_id', incident_id::text, false);
   PERFORM set_config('test.media_requester_profile_id', requester_id::text, false);
+  PERFORM set_config('test.media_edit_incident_id', edit_incident_id::text, false);
   PERFORM set_config('test.media_responder_profile_id', responder_id::text, false);
 END;
 $request_media_fixture$;
@@ -202,6 +212,120 @@ BEGIN
   END IF;
 END;
 $request_media_authorization$;
+
+DO $request_media_edit_authorization$
+DECLARE
+  v_incident_id bigint := current_setting('test.media_edit_incident_id')::bigint;
+  v_assigned_incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_requester_id bigint := private.tacresq_auth_profile_id();
+  v_first_id uuid := '00000000-0000-4000-8000-000000000288';
+  v_replacement_id uuid := '00000000-0000-4000-8000-000000000289';
+  v_first_reservation jsonb;
+  v_replacement_reservation jsonb;
+  v_first_attachment jsonb;
+  v_replacement_attachment jsonb;
+  v_first_path text;
+  v_replacement_path text;
+  v_visible_count integer;
+  v_denied boolean;
+  v_index integer;
+  v_client_id uuid;
+BEGIN
+  -- An assigned incident remains eligible for initial-upload continuity, not edits.
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_assigned_incident_id, '00000000-0000-4000-8000-000000000287'::uuid,
+      'image/jpeg', 4, NULL
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Requester media edits must be rejected after assignment';
+  END IF;
+
+  v_first_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, v_first_id, 'image/jpeg', 4, NULL
+  );
+  v_first_path := v_first_reservation->>'object_path';
+  IF v_first_path IS DISTINCT FROM format('%s/%s/%s.jpg', v_incident_id, v_requester_id, v_first_id)
+     OR v_first_reservation->>'reservation_id' IS NULL
+     OR v_first_reservation->'consumed' IS DISTINCT FROM 'false'::jsonb THEN
+    RAISE EXCEPTION 'Pending requester media add reservation returned unexpected data: %', v_first_reservation;
+  END IF;
+  IF NOT private.tacresq_incident_media_upload_allows_insert(v_first_path, 'image/jpeg', 4) THEN
+    RAISE EXCEPTION 'Storage INSERT helper rejected a valid pending media edit reservation';
+  END IF;
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES ('incident-request-media', v_first_path, '{"mimetype":"image/jpeg","size":"4"}'::jsonb);
+  v_first_attachment := public.api_finalize_incident_media_edit_upload(
+    (v_first_reservation->>'reservation_id')::uuid
+  );
+  IF v_first_attachment->>'storage_path' IS DISTINCT FROM v_first_path THEN
+    RAISE EXCEPTION 'Pending requester media add did not finalize to the reserved object';
+  END IF;
+
+  v_replacement_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, v_replacement_id, 'image/jpeg', 4,
+    (v_first_attachment->>'attachment_id')::uuid
+  );
+  v_replacement_path := v_replacement_reservation->>'object_path';
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES ('incident-request-media', v_replacement_path, '{"mimetype":"image/jpeg","size":"4"}'::jsonb);
+  v_replacement_attachment := public.api_finalize_incident_media_edit_upload(
+    (v_replacement_reservation->>'reservation_id')::uuid
+  );
+  IF v_replacement_attachment->>'storage_path' IS DISTINCT FROM v_replacement_path THEN
+    RAISE EXCEPTION 'Requester media replacement did not finalize to the reserved object';
+  END IF;
+
+  SELECT count(*) INTO v_visible_count
+    FROM public.incident_media_attachments
+   WHERE incident_id = v_incident_id;
+  IF v_visible_count <> 1 THEN
+    RAISE EXCEPTION 'Replacement must expose exactly one active attachment, found %', v_visible_count;
+  END IF;
+
+  IF public.api_remove_incident_media_attachment(
+    (v_replacement_attachment->>'attachment_id')::uuid
+  ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Requester media soft removal was not acknowledged';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM public.incident_media_attachments
+   WHERE incident_id = v_incident_id;
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'Soft-removed requester media must disappear from the active attachment view';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM storage.objects
+   WHERE bucket_id = 'incident-request-media' AND name = v_replacement_path;
+  IF v_visible_count <> 1 THEN
+    RAISE EXCEPTION 'Soft removal must retain the private Storage object';
+  END IF;
+
+  -- Reservation locking serializes the five-item quota, including parallel adds.
+  FOR v_index IN 1..5 LOOP
+    v_client_id := ('00000000-0000-4000-8000-' || lpad((290 + v_index)::text, 12, '0'))::uuid;
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_incident_id, v_client_id, 'image/jpeg', 4, NULL
+    );
+  END LOOP;
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000296'::uuid,
+      'image/jpeg', 4, NULL
+    );
+  EXCEPTION WHEN program_limit_exceeded THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Requester media edit reservations must enforce a five-attachment ceiling';
+  END IF;
+END;
+$request_media_edit_authorization$;
 
 RESET ROLE;
 
