@@ -1418,7 +1418,7 @@ private fun IncidentReviewScreen(
                         when (selectedAttachment.mediaKind) {
                             "image" -> {
                                 val bytes = imageBytes[selectedAttachment.attachmentId]
-                                val bitmap = bytes?.let { remember(it) { decodeIncidentReviewBitmap(it) } }
+                                val bitmap = bytes?.let { remember(it) { decodeIncidentMediaBitmap(it) } }
                                 if (bitmap != null) {
                                     ZoomableIncidentImage(
                                         bitmap = bitmap,
