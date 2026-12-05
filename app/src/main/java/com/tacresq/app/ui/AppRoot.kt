@@ -423,11 +423,11 @@ fun AppRoot(
                                 onMapRefresh = vm::refresh,
                                 notificationTap = notificationTap,
                                 onNotificationTapConsumed = consumePushNotificationTap,
-                            ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, _ ->
+                            ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident ->
                                 if (selectedChatIncidentId != null) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
                                 } else if (destination == AppDestination.PRIMARY) {
-                                    DispatcherScreen(vm, user, logout, focusedIncidentId = selectedIncidentId, onOpenChat = openChat, onOpenNotifications = openNotifications)
+                                    DispatcherScreen(vm, user, logout, focusedIncidentId = selectedIncidentId, onOpenChat = openChat, onOpenNotifications = openNotifications, onShowLocation = openMapIncident)
                                 } else RoleSectionScreen(
                                     destination, user, logout, vmState.incidents, vmState.units, notificationsVm,
                                     repository = container.repository,
