@@ -855,7 +855,7 @@ class RequesterViewModel(
                         media.clientUploadId,
                         media.mimeType,
                         media.sizeBytes,
-                        media.body,
+                        media.requestBody(),
                     )
                     if (result.isFailure) failed += media
                 }
