@@ -13,6 +13,7 @@ required = (
     "public.api_remove_incident_media_attachment",
     "CREATE OR REPLACE FUNCTION public.api_reserve_incident_media_upload",
     "v_used_count >= 5",
+    "p_mime_type IS NULL",
     "i.status = 'pending'",
     "NOT EXISTS (",
     "FROM public.incident_assignments a",
