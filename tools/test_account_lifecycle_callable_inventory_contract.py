@@ -543,7 +543,7 @@ for required in (
     "public.api_set_duty_status(text)",
     "public.api_ack_notification_realtime(bigint,text)",
     "left(p.proname, 4) = 'api_'",
-    "api_callable_count <> 50",
+    "api_callable_count <> 52",
     "api_invoker_count <> 11",
 ):
     assert required in definer_inventory, f"Application callable inventory is incomplete: {required}"
