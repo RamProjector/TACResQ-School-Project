@@ -190,6 +190,21 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.oid = to_regprocedure('private.tacresq_incident_media_upload_allows_insert(text,text,bigint)')
+      AND p.prosecdef
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
+      AND p.prosrc LIKE '%private.tacresq_actor_role()%'
+      AND p.prosrc LIKE '%r.object_path = p_object_path%'
+      AND p.prosrc LIKE '%r.profile_id = v_profile_id%'
+      AND p.prosrc LIKE '%i.requester_id = v_profile_id%'
+      AND p.prosrc LIKE '%i.status IN (''pending'', ''assigned'', ''en_route'', ''on_scene'', ''transporting'')%'
+  ) THEN
+    RAISE EXCEPTION 'Requester media Storage INSERT helper must bind the active requester, exact reservation, incident owner, and active lifecycle';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
     WHERE p.oid = to_regprocedure('public.api_finalize_incident_media_upload(uuid)')
       AND p.prosecdef
       AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
