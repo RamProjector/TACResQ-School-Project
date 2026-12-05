@@ -23,7 +23,7 @@ assert "repositoryCallOrFailure { repo.activeResponderLocations() }" in DISPATCH
 assert "assignmentDataFresh = false" in DISPATCHER
 assert "finally {" in DISPATCHER and "refreshJob = null" in DISPATCHER
 assert "runQueuedRefresh" in DISPATCHER
-assert "repositoryCallOrFailure { repo.assignIncident(incident.id, userIds) }" in DISPATCHER
+assert "repositoryCallOrFailure { repo.assignIncident(currentIncident.id, userIds) }" in DISPATCHER
 
 requester_refresh = REQUESTER[REQUESTER.index("    fun refresh() {"):REQUESTER.index("    /** Called only after the user activates the Android LocationButton. */")]
 assert "repositoryCallOrFailure { repo.myIncidents() }" in requester_refresh
