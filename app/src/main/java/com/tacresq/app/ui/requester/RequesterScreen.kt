@@ -848,13 +848,31 @@ fun RequesterScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val selectedMediaUris = selectedMediaUriStrings.map(Uri::parse)
+    var mediaSubmissionBaseline by remember { mutableStateOf<Set<Long>?>(null) }
+    LaunchedEffect(state.incidents, state.sending, state.error) {
+        val baseline = mediaSubmissionBaseline ?: return@LaunchedEffect
+        val acceptedIncident = state.incidents.firstOrNull { it.id !in baseline }
+        when {
+            acceptedIncident != null && !state.sending -> {
+                selectedMediaUriStrings = emptyList()
+                mediaSubmissionBaseline = null
+            }
+            !state.sending && state.error != null -> mediaSubmissionBaseline = null
+        }
+    }
     var preparingMedia by remember { mutableStateOf(false) }
     var mediaSelectionError by remember { mutableStateOf<String?>(null) }
     val mediaPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
     ) { picked ->
-        selectedMediaUris = picked.take(5)
+        picked.take(5).forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        selectedMediaUriStrings = picked.take(5).map(Uri::toString)
         mediaSelectionError = null
     }
     var retryCaptureAfterSettings by rememberSaveable { mutableStateOf(false) }
@@ -1637,7 +1655,7 @@ fun RequesterScreen(
                                         )
                                     }
                                     TextButton(
-                                        onClick = { selectedMediaUris = selectedMediaUris - uri },
+                                        onClick = { selectedMediaUriStrings = selectedMediaUriStrings - uri.toString() },
                                         enabled = !state.sending && !preparingMedia,
                                     ) { Text("Remove") }
                                 }
@@ -1685,8 +1703,8 @@ fun RequesterScreen(
                                                         )
                                                     }
                                                 }
+                                                mediaSubmissionBaseline = state.incidents.map { it.id }.toSet()
                                                 vm.sendSos(type, description, locationNotes, payloads)
-                                                selectedMediaUris = emptyList()
                                             } catch (failure: Exception) {
                                                 mediaSelectionError = failure.message ?: "Selected media could not be prepared. Try selecting it again."
                                             } finally {
