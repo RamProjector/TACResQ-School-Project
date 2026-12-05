@@ -142,14 +142,7 @@ BEGIN
       current_user,
       requester_id,
       v_incident_id,
-      image_path,
-      (SELECT count(*)
-         FROM private.incident_media_upload_reservations r
-        WHERE r.object_path = image_path
-          AND r.profile_id = requester_id
-          AND r.incident_id = v_incident_id
-          AND r.consumed_at IS NULL
-          AND r.expires_at > now());
+      image_path);
   END IF;
 
   INSERT INTO storage.objects (bucket_id, name, metadata)
