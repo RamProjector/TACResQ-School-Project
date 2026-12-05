@@ -760,6 +760,9 @@ class RequesterViewModel(
 
     private var editMediaLoadJob: Job? = null
 
+    suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
+        repo.downloadIncidentMedia(path)
+
     fun loadIncidentMediaForEdit(incidentId: Long) {
         if (incidentId <= 0) return
         editMediaLoadJob?.cancel()
@@ -1019,6 +1022,10 @@ fun RequesterScreen(
     var showPendingSosDiscardConfirmation by remember { mutableStateOf(false) }
     var incidentToCancel by rememberSaveable { mutableStateOf<Long?>(null) }
     var incidentToEdit by remember { mutableStateOf<Incident?>(null) }
+    var previewingEditMedia by remember { mutableStateOf<com.tacresq.app.data.remote.IncidentMediaAttachment?>(null) }
+    var previewEditMediaBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var previewEditMediaVideoPath by remember { mutableStateOf<String?>(null) }
+    var previewEditMediaError by remember { mutableStateOf<String?>(null) }
     var editReplacementAttachmentId by remember { mutableStateOf<String?>(null) }
     val editMediaPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
@@ -1104,6 +1111,33 @@ fun RequesterScreen(
     }
     LaunchedEffect(incidentToEdit?.id) {
         incidentToEdit?.id?.let(vm::loadIncidentMediaForEdit)
+    }
+    LaunchedEffect(previewingEditMedia?.attachmentId) {
+        val attachment = previewingEditMedia ?: return@LaunchedEffect
+        previewEditMediaBitmap = null
+        previewEditMediaVideoPath = null
+        previewEditMediaError = null
+        vm.downloadIncidentMedia(attachment.storagePath)
+            .onSuccess { bytes ->
+                if (attachment.mediaKind == "image") {
+                    previewEditMediaBitmap = withContext(Dispatchers.IO) {
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    }
+                    if (previewEditMediaBitmap == null) {
+                        previewEditMediaError = "This photo could not be decoded on this device."
+                    }
+                } else {
+                    val file = withContext(Dispatchers.IO) {
+                        val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                        java.io.File.createTempFile("tacresq-edit-preview-", ".$extension", context.cacheDir)
+                            .apply { writeBytes(bytes) }
+                    }
+                    previewEditMediaVideoPath = file.absolutePath
+                }
+            }
+            .onFailure { failure ->
+                previewEditMediaError = failure.message ?: "The attachment could not be downloaded."
+            }
     }
     LaunchedEffect(incidentToEdit?.id, incidentToEdit?.requesterLastEditedAt) {
         while (incidentToEdit != null) {
