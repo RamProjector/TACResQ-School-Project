@@ -40,7 +40,7 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "39 authenticated-callable public security definer functions" in crosswalk
+assert "44 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_ack_notification_realtime(bigint,text)" in crosswalk
@@ -62,7 +62,7 @@ assert "api_callable_count <> 55" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 55/44/11" in callable_runtime_contract
 
-assert "branch target is now 50 authenticated-callable public api functions" in crosswalk
+assert "branch target is now 55 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
