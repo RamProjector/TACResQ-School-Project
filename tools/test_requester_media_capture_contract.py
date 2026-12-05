@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text(encoding="utf-8")
+supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(encoding="utf-8")
 manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 paths = (ROOT / "app/src/main/res/xml/file_paths.xml").read_text(encoding="utf-8")
 
@@ -84,4 +85,16 @@ for required in (
     "pendingCaptureFilePath = null",
 ):
     assert required in discard, f"Discarding an SOS draft must reset camera evidence state: {required}"
+assert "response.byteStream().use { input ->" in supabase, (
+    "Request media downloads must stream instead of eagerly loading an unbounded response body."
+)
+assert "totalBytes > maxDownloadBytes" in supabase, (
+    "Request media downloads must enforce the 50 MiB limit while streaming, including unknown-length responses."
+)
+assert "java.io.ByteArrayOutputStream(initialCapacity)" in supabase, (
+    "Request media must be buffered only after the streamed size limit is enforced."
+)
+assert '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}' in supabase, (
+    "Request media retrieval must reject malformed object identifiers."
+)
 print("PASS: requester evidence capture is camera-only, stored in private app files, retained for retry, and cleans up discarded or invalid captures.")
