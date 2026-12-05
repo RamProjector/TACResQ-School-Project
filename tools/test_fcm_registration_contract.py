@@ -68,8 +68,9 @@ permission_effect = app_root[permission_effect_start:permission_effect_end]
 assert "notificationPermissionLauncher.launch" not in permission_effect, "Explain the optional permission before opening Android's prompt."
 assert "pushTokenCoordinator.sync(container.repository)" in permission_effect
 assert permission_effect.index("pushTokenCoordinator.sync(container.repository)") < permission_effect.index("showNotificationPermissionRationale = true")
-assert "Settings.ACTION_APP_NOTIFICATION_SETTINGS" in notifications_screen
-assert "Manage Android notification settings" in notifications_screen
+assert "Settings.ACTION_APP_NOTIFICATION_SETTINGS" in app_root
+assert "androidx.compose.material3.Switch(" in app_root
+assert "onRequestNotificationPermission()" in app_root
 
 # Push delivery is account-scoped. The service waits for session restoration and
 # fails closed when the intended profile does not match the active session.

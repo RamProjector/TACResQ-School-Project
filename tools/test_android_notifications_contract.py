@@ -405,8 +405,9 @@ profile_screen = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 inbox_screen = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
 for required in (
     "Settings.ACTION_APP_NOTIFICATION_SETTINGS",
-    "Notification settings",
-    'onClick = { openAppNotificationSettings(context) }',
+    '"Notifications"',
+    'androidx.compose.material3.Switch(',
+    'onRequestNotificationPermission()',
 ):
     assert required in profile_screen, f"Profile notification settings entry missing: {required}"
 assert "Push alerts are optional. This inbox remains available if notifications are disabled." in inbox_screen
@@ -414,6 +415,7 @@ assert "Manage Android notification settings" not in inbox_screen, "Settings sho
 profile_start = profile_screen.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile_screen[profile_start:]
 assert '"App settings"' in profile_section, "Profile must group preferences under App settings"
+assert "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)" in profile_screen, "Notification switch must refresh after returning from Android settings"
 
 
 # Dedicated emergency notification channel: field-unit assignments and new dispatcher requests are urgent.

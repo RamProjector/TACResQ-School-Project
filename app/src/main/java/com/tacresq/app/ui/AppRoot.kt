@@ -371,6 +371,17 @@ fun AppRoot(
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
                                     onThemeModeChanged = onThemeModeChanged,
+                                    onRequestNotificationPermission = {
+                                        if (
+                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            openAppNotificationSettings(context)
+                                        }
+                                    },
                                     historyLoading = vmState.loading && vmState.incidents.isEmpty(),
                                     historyStatusMessage = when {
                                         vmState.isShowingCachedIncidentStatuses ->
@@ -550,11 +561,18 @@ internal fun RoleSectionScreen(
     selectedIncidentId: Long? = null,
     themeMode: com.tacresq.app.ui.theme.ThemeMode = com.tacresq.app.ui.theme.ThemeMode.SYSTEM,
     onThemeModeChanged: (com.tacresq.app.ui.theme.ThemeMode) -> Unit = {},
+    onRequestNotificationPermission: () -> Unit = {},
     historyLoading: Boolean = false,
     historyStatusMessage: String? = null,
 ) {
     if (user.role == Role.ADMIN) return
     val context = LocalContext.current
+    var notificationsEnabled by remember(user.id) {
+        mutableStateOf(PushTokenCoordinator.notificationsAllowed(context))
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsEnabled = PushTokenCoordinator.notificationsAllowed(context)
+    }
     if (destination == AppDestination.ALERTS) {
         NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat)
         return
@@ -793,17 +811,32 @@ internal fun RoleSectionScreen(
                             }
                         }
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Notifications", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (notificationsEnabled) "Enabled on this device" else "Disabled on this device",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = notificationsEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) onRequestNotificationPermission()
+                                    else openAppNotificationSettings(context)
+                                },
+                            )
+                        }
                         Text(
-                            "Control whether TACResQ can send push alerts on this device.",
+                            "Android controls notification permission. Changes made in system settings are reflected here when you return.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { openAppNotificationSettings(context) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            Text("Notification settings")
-                        }
 
                         androidx.compose.material3.HorizontalDivider()
 
