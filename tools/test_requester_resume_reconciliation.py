@@ -6,7 +6,8 @@ workflow = Path(".github/workflows/ci.yml").read_text()
 # Returning to the requester screen must reconcile both durable uncertain-SOS
 # state and server-confirmed incident status.
 assert "DisposableEffect(lifecycleOwner, vm, user.id)" in source
-resume = source.split("val observer = LifecycleEventObserver", 1)[1].split(
+resume_effect = source.split("DisposableEffect(lifecycleOwner, vm, user.id)", 1)[1]
+resume = resume_effect.split("val observer = LifecycleEventObserver", 1)[1].split(
     "lifecycleOwner.lifecycle.addObserver(observer)", 1
 )[0]
 assert "Lifecycle.Event.ON_RESUME" in resume
