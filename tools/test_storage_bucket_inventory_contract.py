@@ -10,7 +10,7 @@ policy_migration = (ROOT / "supabase/migrations/20261125020840_account_lifecycle
 # A new bucket must fail the release contract until its ownership, policy,
 # retention, and suspended-session behavior are explicitly reviewed.
 assert "from storage.buckets" in inventory
-assert "where id <> 'incident-chat-attachments'" in inventory
+assert "where id not in ('incident-chat-attachments', 'incident-request-media')" in inventory
 assert "unreviewed storage bucket(s) detected" in inventory
 assert "expected the reviewed private incident media buckets" in inventory
 assert "incident-request-media" in inventory
