@@ -17,7 +17,7 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- Read the active profile without FOR SHARE/FOR UPDATE: Storage SELECT and
+  -- Read the active profile without acquiring a row lock: Storage SELECT and
   -- PostgREST read transactions must remain genuinely read-only.
   SELECT p.id
     INTO v_profile_id

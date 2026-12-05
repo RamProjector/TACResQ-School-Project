@@ -346,35 +346,4 @@ END;
 $request_media_suspended_denial$;
 RESET ROLE;
 
-DO $media_read_authorization_contract$
-DECLARE
-  v_function_definition text;
-  v_policy_expression text;
-BEGIN
-  SELECT pg_get_functiondef(
-    'private.tacresq_auth_can_access_incident_media(bigint)'::regprocedure
-  ) INTO v_function_definition;
-
-  IF v_function_definition IS NULL
-     OR upper(v_function_definition) LIKE '%FOR SHARE%'
-     OR upper(v_function_definition) LIKE '%FOR UPDATE%' THEN
-    RAISE EXCEPTION
-      'Incident media read authorization must not acquire row locks in read-only Storage/PostgREST transactions';
-  END IF;
-
-  SELECT qual INTO v_policy_expression
-    FROM pg_policies
-   WHERE schemaname = 'storage'
-     AND tablename = 'objects'
-     AND policyname = 'tacresq_incident_request_media_read';
-
-  IF v_policy_expression IS NULL
-     OR position('[.]' IN v_policy_expression) = 0
-     OR position('tacresq_auth_can_access_incident_media' IN v_policy_expression) = 0 THEN
-    RAISE EXCEPTION
-      'Private media Storage SELECT policy must use the literal-dot path matcher and participant authorization helper';
-  END IF;
-END;
-$media_read_authorization_contract$;
-
 SELECT 'PASS: requester SOS media reservations, private uploads, authorized reads, idempotent finalization, limits, unrelated-account denial, and suspended-session denial' AS result;

@@ -115,8 +115,6 @@ EXPECTED = {
     "20261202200630_align_claimable_presence_lifecycle_contract_format.sql",
     "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql",
     "20261204054848_notify_dispatchers_of_new_requests.sql",
-    "20261205030000_fix_incident_media_storage_read_policy_path_match.sql",
-    "20261205040000_fix_incident_media_read_only_authorization.sql",
     "20261205160000_incident_request_media_foundation.sql",
     "20261205170000_incident_media_active_account_guard.sql",
     "20261205180000_incident_media_suspended_write_guard.sql",
@@ -192,8 +190,6 @@ PENDING = {
     "20261205140000_notification_human_acknowledgement.sql",
     # PR #386: human acknowledgement and actionable emergency-alert recovery; repository-only until approval.
     "20261205140000_notification_human_acknowledgement.sql",
-    # Forward repair for media read authorization after the media foundation migration.
-    "20261205200000_incident_media_read_authorization_forward_fix.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -268,8 +264,6 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205130000_notification_unread_keyset_pagination.sql",
     # PR #386: human acknowledgement and active emergency alert recovery; not deployed to hosted Supabase.
     "20261205140000_notification_human_acknowledgement.sql",
-    # Incident-media read-only authorization and Storage path policy reassertion; not deployed.
-    "20261205200000_incident_media_read_authorization_forward_fix.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.

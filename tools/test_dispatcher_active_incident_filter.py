@@ -24,30 +24,14 @@ assert "val active = activeIncidents.size" in screen, (
 active_start = screen.index('SectionHeading(\n                "Active incidents"')
 active_end = screen.index('if (recentClosedIncidents.isNotEmpty())', active_start)
 active_section = screen[active_start:active_end]
-pending_start = screen.index('items(pending, key = { "pending-" + it.id })')
-pending_end = screen.index('SectionHeading(\n                "Active incidents"', pending_start)
-pending_section = screen[pending_start:pending_end]
-assert 'assignmentCandidate = incident' in pending_section, (
-    "Every pending incident must retain the direct dispatcher response-team assignment action."
+assert 'if (incident.status == IncidentStatus.PENDING)' in active_section, (
+    "Pending incidents shown in the active list must retain a direct dispatcher response action."
 )
-assert 'Text("Respond")' in pending_section and "enabled = !state.busy" in pending_section, (
-    "Respond must remain visible and usable when the UI is idle; backend eligibility remains authoritative."
+assert 'Text("Respond")' in active_section and "assignmentCandidate = incident" in active_section, (
+    "The active pending-incident Respond action must open the existing response-team assignment flow."
 )
-assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
-    "Do not hide or disable Respond based on stale client-side availability; let the protected assignment RPC decide."
-)
-assert 'if (availableUnits.isEmpty())' in pending_section and 'Text("No responders available.")' in pending_section, (
-    "The pending queue must show the concise no-responders fallback."
-)
-
-dialog_start = screen.index("currentAssignmentCandidate?.let")
-dialog_end = screen.index("releaseCandidate?.let", dialog_start)
-assignment_dialog = screen[dialog_start:dialog_end]
-assert "enabled = !state.busy && state.assignmentDataFresh && selectedUnitIds.isNotEmpty()" in assignment_dialog, (
-    "Team submission must still require fresh assignment data and a non-empty selection."
-)
-assert "vm.assign(incident, ids)" in assignment_dialog, (
-    "Respond must continue through the existing repository/backend assignment path."
+assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" in active_section, (
+    "Respond must remain gated on fresh queue data and an available field unit."
 )
 
 print("PASS: terminal incidents are excluded from the active dispatcher list and handled as closed history.")
