@@ -543,7 +543,12 @@ private fun RoleApp(
                 initialSelectedIncidentId = selectedIncidentId,
                 responderLocations = responderLocations,
                 onRefreshResponderLocations = onMapRefresh,
-                onBack = { destination = destinationBeforeMap },
+                onBack = {
+                    // Clear the one-shot incident target so reopening the same queue item
+                    // produces a fresh focus request instead of being suppressed as a duplicate.
+                    selectedIncidentId = null
+                    destination = destinationBeforeMap
+                },
             )
         },
     )
