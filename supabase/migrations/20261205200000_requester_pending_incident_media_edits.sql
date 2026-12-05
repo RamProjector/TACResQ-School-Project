@@ -37,9 +37,9 @@ CREATE INDEX IF NOT EXISTS incident_media_edit_reservations_active_idx
   ON private.incident_media_edit_upload_reservations (incident_id, expires_at)
   WHERE consumed_at IS NULL;
 
-CREATE UNIQUE INDEX IF NOT EXISTS incident_media_edit_reservations_replace_once_idx
-  ON private.incident_media_edit_upload_reservations (replaces_attachment_id)
-  WHERE replaces_attachment_id IS NOT NULL AND consumed_at IS NULL;
+-- Multiple short-lived retries may target the same source attachment. The
+-- incident row lock serializes finalization; only the first valid replacement
+-- can consume the source, and later reservations fail closed after that change.
 
 CREATE TABLE IF NOT EXISTS private.incident_media_edit_events (
   event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
