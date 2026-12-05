@@ -401,7 +401,6 @@ BEGIN
          SET expires_at = now() + interval '15 minutes', created_at = now()
        WHERE reservation_id = v_existing.reservation_id
       RETURNING * INTO v_existing;
-    END IF;
     RETURN jsonb_build_object(
       'reservation_id', v_existing.reservation_id,
       'object_path', v_existing.object_path,
