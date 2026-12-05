@@ -1178,6 +1178,50 @@ private fun IncidentReviewScreen(
     DisposableEffect(incident.id) {
         onDispose { temporaryVideoFiles.forEach { it.delete() } }
     }
+
+    // Load every attachment when the review opens. Keep downloads sequential to
+    // avoid allocating several large image/video payloads at the same time.
+    LaunchedEffect(incident.id, attachments) {
+        attachments.forEach { attachment ->
+            val id = attachment.attachmentId
+            val alreadyLoaded = if (attachment.mediaKind == "image") {
+                id in imageBytes
+            } else {
+                id in videoPaths
+            }
+            if (alreadyLoaded || id in downloading) return@forEach
+
+            downloading = downloading + id
+            downloadErrors = downloadErrors - id
+            try {
+                onDownload(attachment.storagePath)
+                    .onSuccess { bytes ->
+                        if (attachment.mediaKind == "image") {
+                            imageBytes = imageBytes + (id to bytes)
+                        } else {
+                            val file = withContext(Dispatchers.IO) {
+                                val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                                File.createTempFile(
+                                    "tacresq-$id-",
+                                    ".$extension",
+                                    context.cacheDir,
+                                ).apply { writeBytes(bytes) }
+                            }
+                            temporaryVideoFiles += file
+                            videoPaths = videoPaths + (id to file.absolutePath)
+                        }
+                    }
+                    .onFailure { failure ->
+                        downloadErrors = downloadErrors + (
+                            id to (failure.message ?: "Attachment download failed. Tap to retry.")
+                        )
+                    }
+            } finally {
+                downloading = downloading - id
+            }
+        }
+    }
+
     val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
     val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
 
