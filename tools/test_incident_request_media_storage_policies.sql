@@ -358,8 +358,8 @@ BEGIN
   SELECT count(*) INTO v_visible_count
     FROM storage.objects
    WHERE bucket_id = 'incident-request-media' AND name = v_replacement_path;
-  IF v_visible_count <> 1 THEN
-    RAISE EXCEPTION 'Soft removal must retain the private Storage object';
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'Soft-removed media must no longer be readable through Storage';
   END IF;
 
   -- Simulate assignment after upload but before finalization. The object remains
@@ -377,6 +377,7 @@ BEGIN
     false
   );
   PERFORM set_config('test.media_edit_race_path', v_race_path, false);
+  PERFORM set_config('test.media_edit_replacement_path', v_replacement_path, false);
 
   -- Reservation locking serializes the five-item quota, including parallel adds.
   -- The pre-existing race reservation counts as one of the five.
@@ -414,6 +415,23 @@ END;
 $request_media_edit_authorization$;
 
 RESET ROLE;
+
+DO $media_storage_retention$
+DECLARE
+  v_visible_count integer;
+BEGIN
+  SELECT count(*) INTO v_visible_count
+    FROM storage.objects
+   WHERE bucket_id = 'incident-request-media'
+     AND name IN (
+       current_setting('test.media_edit_race_path'),
+       current_setting('test.media_edit_replacement_path')
+     );
+  IF v_visible_count <> 2 THEN
+    RAISE EXCEPTION 'Soft-removed and unfinalized media objects must be retained privately for controlled retention';
+  END IF;
+END;
+$media_storage_retention$;
 
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', false);
 SET ROLE authenticated;
@@ -453,8 +471,8 @@ BEGIN
   SELECT count(*) INTO v_visible_count
     FROM storage.objects
    WHERE bucket_id = 'incident-request-media' AND name = v_path;
-  IF v_visible_count <> 1 THEN
-    RAISE EXCEPTION 'A rejected assignment-race upload must remain retained in private Storage';
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'An unfinalized assignment-race upload must not be readable through Storage';
   END IF;
 END;
 $request_media_finalize_after_assignment$;
