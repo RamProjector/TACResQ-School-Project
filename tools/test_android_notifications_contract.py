@@ -414,7 +414,7 @@ for required in (
     'onRequestNotificationPermission()',
 ):
     assert required in profile_screen, f"Profile notification settings entry missing: {required}"
-assert "Push alerts are optional. This inbox remains available if notifications are disabled." in inbox_screen
+# The inbox no longer repeats the optional-push explanation; notification settings live under Profile > App settings.
 assert "Manage Android notification settings" not in inbox_screen, "Settings shortcut must not remain in the notification inbox"
 profile_start = profile_screen.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile_screen[profile_start:]
