@@ -467,16 +467,14 @@ fun NotificationsAndSafetyScreen(
                 )
             }
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
                             when {
@@ -486,39 +484,29 @@ fun NotificationsAndSafetyScreen(
                                 unreadCount == 0 -> "All caught up"
                                 else -> "$unreadCount unread"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        Text(
-                            when {
-                                state.realtimeStartError -> "Realtime unavailable; the inbox remains available through server refresh."
-                                realtimeState == RealtimeConnectionState.CONNECTED -> "Realtime connected; last server refresh ${state.lastSyncAt?.let(::formatNotificationTime) ?: "not yet recorded"}."
-                                realtimeState == RealtimeConnectionState.CONNECTING ||
-                                    realtimeState == RealtimeConnectionState.RECONNECTING -> "Realtime reconnecting; the inbox is using server refresh fallback."
-                                else -> "Realtime unavailable; the inbox remains available through server refresh."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "Push alerts are optional. This inbox remains available if notifications are disabled.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
+                        OutlinedButton(
+                            onClick = vm::refresh,
+                            enabled = !state.loading && !state.refreshing,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) {
-                            if (state.refreshing) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.size(8.dp))
-                            }
-                            OutlinedButton(onClick = vm::refresh, enabled = !state.loading && !state.refreshing) {
-                                Text("Refresh")
-                            }
+                            if (state.refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Refresh")
                         }
                     }
+                    Text(
+                        when {
+                            state.realtimeStartError -> "Live updates unavailable · inbox refresh is active"
+                            realtimeState == RealtimeConnectionState.CONNECTED -> "Live updates connected"
+                            realtimeState == RealtimeConnectionState.CONNECTING ||
+                                realtimeState == RealtimeConnectionState.RECONNECTING -> "Reconnecting · inbox refresh remains active"
+                            else -> "Live updates unavailable · inbox refresh remains active"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -653,83 +641,61 @@ private fun NotificationCard(
     val title = notification.title.orEmpty().ifBlank { "Notification" }
     val body = notification.body.orEmpty().ifBlank { "Open TACResQ to view this update." }
     val eventType = notification.eventType.orEmpty()
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(
-            1.dp,
-            if (focused) MaterialTheme.colorScheme.primary
-            else if (unread) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.outlineVariant,
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = if (unread) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = if (unread) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (unread) Surface(
+                    modifier = Modifier.size(7.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                ) {}
                 Text(
                     title,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
                 )
-                Text(
-                    if (unread) "Unread" else "Read",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (unread) Text("Unread", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary)
             }
             Text(body, style = MaterialTheme.typography.bodyMedium)
-            if (focused) {
-                Text(
-                    "Opened from alert",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            val incidentLabel = incidentId?.let { "Request reference #$it · " }.orEmpty()
+            val incidentLabel = incidentId?.let { "Request #$it · " }.orEmpty()
             Text(
                 incidentLabel + formatNotificationTime(notification.createdAt),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (unread || incidentId != null || canAcknowledge) {
-                Row(
+                androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    if (incidentId != null) {
-                        TextButton(
-                            onClick = { onOpenIncident(incidentId) },
-                            enabled = !busy,
-                        ) { Text(if (eventType == "incident_message") "Open conversation" else "Open incident") }
-                    }
+                    if (incidentId != null) TextButton(
+                        onClick = { onOpenIncident(incidentId) }, enabled = !busy,
+                    ) { Text(if (eventType == "incident_message") "Conversation" else "Open incident") }
                     if (canAcknowledge) {
-                        if (notification.acknowledgedAt == null) {
-                            TextButton(onClick = onAcknowledge, enabled = !busy) {
-                                if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                else Text("Acknowledge alert")
-                            }
-                        } else {
-                            Text(
-                                "Alert acknowledged",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        if (notification.acknowledgedAt == null) TextButton(onClick = onAcknowledge, enabled = !busy) {
+                            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Acknowledge")
+                        } else Text(
+                            "Acknowledged",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    if (unread) {
-                        TextButton(onClick = onMarkRead, enabled = !busy) {
-                            if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            else Text("Mark as read")
-                        }
+                    if (unread) TextButton(onClick = onMarkRead, enabled = !busy) {
+                        if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        else Text("Mark read")
                     }
                 }
             }
