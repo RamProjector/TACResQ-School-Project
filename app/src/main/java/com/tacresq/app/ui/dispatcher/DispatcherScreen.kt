@@ -593,6 +593,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         Text("Respond")
                     }
                 }
+                if (availableUnits.isEmpty()) {
+                    Text(
+                        "No responders available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 TextButton(
                     onClick = { vm.openIncidentReview(incident.id) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
@@ -860,15 +867,9 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (!state.assignmentDataFresh) {
+                    if (availableUnits.isEmpty()) {
                         Text(
-                            "Field-unit availability has not been verified. Refresh the dispatch queue before assigning a response team.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    } else if (availableUnits.isEmpty()) {
-                        Text(
-                            "No responders or drivers are currently eligible. The incident remains pending; no assignment has been made. Refresh after a field unit comes online and becomes available.",
+                            "No responders available.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
