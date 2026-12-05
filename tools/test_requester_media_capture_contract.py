@@ -16,7 +16,7 @@ for required in (
     'Text("Take a photo")',
     'Text("Record a video")',
     "FileProvider.getUriForFile(",
-    'File(context.cacheDir, "requester-evidence")',
+    'File(context.filesDir, "requester-evidence")',
     "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)",
     "PendingRequesterMedia(",
 ):
