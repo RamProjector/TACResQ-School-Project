@@ -7,6 +7,8 @@ requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScr
 supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(encoding="utf-8")
 manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 paths = (ROOT / "app/src/main/res/xml/file_paths.xml").read_text(encoding="utf-8")
+store = (ROOT / "app/src/main/java/com/tacresq/app/data/local/SessionStore.kt").read_text(encoding="utf-8")
+repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text(encoding="utf-8")
 
 for forbidden in ("PickMultipleVisualMedia", "PickVisualMediaRequest", "Choose from gallery"):
     assert forbidden not in requester, f"Gallery media selection must remain disabled: {forbidden}"
@@ -117,5 +119,29 @@ assert "java.io.ByteArrayOutputStream(initialCapacity)" in supabase, (
 )
 assert '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}' in supabase, (
     "Request media retrieval must reject malformed object identifiers."
+)
+assert "data class PendingRequesterMediaFile(" in store and "encryptedPendingRequesterMediaKey" in store, (
+    "The pending request media queue must have an encrypted persistent record."
+)
+assert "savePendingRequesterMedia(record: PendingRequesterMedia)" in store, (
+    "Request media retry metadata must be persisted atomically in encrypted DataStore."
+)
+assert "getPendingRequesterMedia(ownerUserId: Long)" in store and "record.ownerUserId != ownerUserId" in store, (
+    "A pending evidence retry must be isolated to the account that created it."
+)
+assert "requester-evidence" in store and "file.length() == attachment.sizeBytes" in store, (
+    "The persistent queue must validate private evidence paths and file sizes before saving."
+)
+assert "repo.persistPendingRequesterMedia(" in requester and "repo.clearPendingRequesterMedia(created.id)" in requester, (
+    "SOS media must be queued before upload and cleared only after confirmed upload completion."
+)
+assert "fun restorePendingRequesterMedia()" in requester and "LaunchedEffect(user.id) { vm.restorePendingRequesterMedia() }" in requester, (
+    "Pending request evidence must be restored when the original requester signs in again."
+)
+assert "RequesterFileRequestBody(File(filePath), mimeType, sizeBytes)" in requester, (
+    "Retry uploads must reconstruct a streaming request body from the durable private file path."
+)
+assert "suspend fun persistPendingRequesterMedia(" in repository and "store.savePendingRequesterMedia(" in repository, (
+    "The repository must enforce the current signed-in owner when persisting media retries."
 )
 print("PASS: requester evidence capture is camera-only, stored in private app files, retained for retry, and cleans up discarded or invalid captures.")
