@@ -343,20 +343,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF p_replaces_attachment_id IS NOT NULL THEN
-    SELECT * INTO v_attachment
-      FROM public.incident_media_attachments a
-     WHERE a.attachment_id = p_replaces_attachment_id
-       AND a.incident_id = p_incident_id
-       AND a.uploaded_by = v_profile_id
-       AND a.removed_at IS NULL
-     FOR UPDATE;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'The attachment selected for replacement is no longer available'
-        USING ERRCODE = '42501';
-    END IF;
-  END IF;
-
   SELECT * INTO v_existing
     FROM private.incident_media_edit_upload_reservations r
    WHERE r.profile_id = v_profile_id AND r.client_upload_id = p_client_upload_id
@@ -369,8 +355,28 @@ BEGIN
       RAISE EXCEPTION 'Upload retry key was reused with different media details'
         USING ERRCODE = '23505';
     END IF;
-    IF v_existing.consumed_at IS NULL THEN
-      IF v_existing.expires_at <= now() AND v_existing.replaces_attachment_id IS NULL THEN
+    IF v_existing.consumed_at IS NOT NULL THEN
+      RETURN jsonb_build_object(
+        'reservation_id', v_existing.reservation_id,
+        'object_path', v_existing.object_path,
+        'expires_at', v_existing.expires_at,
+        'consumed', true
+      );
+    END IF;
+    IF p_replaces_attachment_id IS NOT NULL THEN
+      SELECT * INTO v_attachment
+        FROM public.incident_media_attachments a
+       WHERE a.attachment_id = p_replaces_attachment_id
+         AND a.incident_id = p_incident_id
+         AND a.uploaded_by = v_profile_id
+         AND a.removed_at IS NULL
+       FOR UPDATE;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'The attachment selected for replacement is no longer available'
+          USING ERRCODE = '42501';
+      END IF;
+    END IF;
+    IF v_existing.expires_at <= now() AND v_existing.replaces_attachment_id IS NULL THEN
         SELECT
           (SELECT count(*) FROM public.incident_media_attachments a
             WHERE a.incident_id = p_incident_id AND a.removed_at IS NULL)
@@ -398,8 +404,22 @@ BEGIN
       'reservation_id', v_existing.reservation_id,
       'object_path', v_existing.object_path,
       'expires_at', v_existing.expires_at,
-      'consumed', v_existing.consumed_at IS NOT NULL
+      'consumed', false
     );
+  END IF;
+
+  IF p_replaces_attachment_id IS NOT NULL THEN
+    SELECT * INTO v_attachment
+      FROM public.incident_media_attachments a
+     WHERE a.attachment_id = p_replaces_attachment_id
+       AND a.incident_id = p_incident_id
+       AND a.uploaded_by = v_profile_id
+       AND a.removed_at IS NULL
+     FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'The attachment selected for replacement is no longer available'
+        USING ERRCODE = '42501';
+    END IF;
   END IF;
 
   SELECT
