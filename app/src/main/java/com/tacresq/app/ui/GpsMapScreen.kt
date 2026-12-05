@@ -2880,7 +2880,7 @@ private fun MapIncidentCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = if (compact) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = if (compact) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,
         ),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = if (compact) 0.dp else 1.dp),
     ) {
