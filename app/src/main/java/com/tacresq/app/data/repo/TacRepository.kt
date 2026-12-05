@@ -471,11 +471,12 @@ class TacRepository(
         incidentId: Long,
         clientUploadId: String,
         mimeType: String,
-        bytes: ByteArray,
+        sizeBytes: Long,
+        body: okhttp3.RequestBody,
     ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> = call {
         val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
             ?: throw ApiException("SOS media uploads are unavailable with the configured backend.")
-        mediaApi.uploadIncidentMedia(incidentId, clientUploadId, mimeType, bytes)
+        mediaApi.uploadIncidentMedia(incidentId, clientUploadId, mimeType, sizeBytes, body)
     }
 
     suspend fun incidentMedia(incidentId: Long): Result<List<com.tacresq.app.data.remote.IncidentMediaAttachment>> = call {
