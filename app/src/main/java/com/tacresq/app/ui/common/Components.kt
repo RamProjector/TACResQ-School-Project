@@ -291,6 +291,7 @@ fun IncidentCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     statusLabel: String? = null,
+    compact: Boolean = false,
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
     Surface(
@@ -300,13 +301,13 @@ fun IncidentCard(
         contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 14.dp, vertical = if (compact) 10.dp else 13.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     incident.type.label,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
@@ -323,7 +324,7 @@ fun IncidentCard(
             // Emergency descriptions may contain critical context. Keep the full text
             // available in the incident card instead of silently truncating it.
             incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let { note ->
-                Text(note, style = MaterialTheme.typography.bodyMedium)
+                Text(note, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
             }
             // Landmark/access details are operational information, not decorative
             // metadata. Keep the complete note visible instead of silently truncating it.
