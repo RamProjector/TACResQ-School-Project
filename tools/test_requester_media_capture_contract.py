@@ -35,8 +35,17 @@ assert "<external-path" not in paths and "<root-path" not in paths, (
 assert requester.count(
     "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)"
 ) == 2, "Both edit camera callbacks must pass the temporary capture path to upload cleanup."
-assert "captureFilePath?.let { path -> runCatching { File(path).delete() } }" in requester, (
-    "Temporary edit evidence must be deleted after upload completion or failure."
+assert "if (allUploaded)" in requester and "File(captureFilePath).delete()" in requester, (
+    "Edit camera evidence must be deleted only after the upload is confirmed successful."
+)
+assert "failedEditCaptureFilePath = captureFilePath" in requester, (
+    "Failed edit camera uploads must retain their private source file for retry."
+)
+assert 'Text("Retry saved upload")' in requester, (
+    "The requester must be able to retry an edit camera upload without recording again."
+)
+assert "The saved capture is no longer readable. Please record it again." in requester, (
+    "A missing retry source must be reported instead of silently losing the attachment."
 )
 assert "var capturedEvidencePaths by rememberSaveable" in requester, (
     "New-SOS camera files must be tracked until the server accepts the request."
