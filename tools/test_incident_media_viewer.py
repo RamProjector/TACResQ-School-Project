@@ -40,6 +40,14 @@ for surface, source in (("dispatcher", dispatcher), ("requester", requester)):
         missing.append(f"{surface} video preview must use native playback controls")
 if "setOnErrorListener" not in requester:
     missing.append("requester video preview reports playback failures")
+if "onStream(attachment.storagePath)" not in dispatcher or "videoStreams" not in dispatcher:
+    missing.append("dispatcher videos are streamed on demand rather than downloaded into cache files")
+if "setVideoURI(Uri.parse(stream.url), stream.headers)" not in dispatcher:
+    missing.append("dispatcher uses authenticated range-capable private Storage video playback")
+if "temporaryVideoFiles" in dispatcher or "File.createTempFile" in dispatcher:
+    missing.append("dispatcher video playback does not create a local full-file copy")
+if "StatusPill(incident.status)" in dispatcher[dispatcher.index('if (recentClosedIncidents.isNotEmpty())'):dispatcher.index('SectionHeading(\n                "Field units"')]:
+    missing.append("closed incident card renders its status exactly once")
 if "View request evidence" not in responder or "loadIncidentEvidence(incident.id)" not in responder:
     missing.append("assigned responders can load request evidence from their incident card")
 if "downloadIncidentMedia(attachment.storagePath)" not in responder:
