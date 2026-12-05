@@ -115,6 +115,10 @@ EXPECTED = {
     "20261202200630_align_claimable_presence_lifecycle_contract_format.sql",
     "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql",
     "20261204054848_notify_dispatchers_of_new_requests.sql",
+    "20261205160000_incident_request_media_foundation.sql",
+    "20261205170000_incident_media_active_account_guard.sql",
+    "20261205180000_incident_media_suspended_write_guard.sql",
+    "20261205190000_allow_incident_media_uploads_during_active_incidents.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
