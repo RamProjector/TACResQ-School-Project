@@ -2300,8 +2300,10 @@ fun RequesterScreen(
                                             preparingMedia = true
                                             mediaSelectionError = null
                                             try {
+                                                val stagedCapturePaths = capturedEvidencePaths
+                                                val mediaUrisToStage = selectedMediaUris
                                                 val payloads = withContext(Dispatchers.IO) {
-                                                    selectedMediaUris.map { uri ->
+                                                    mediaUrisToStage.map { uri ->
                                                         val mimeType = context.contentResolver.getType(uri)?.lowercase()
                                                             ?: throw IllegalArgumentException("A selected file type could not be identified. Remove it and select it again.")
                                                         val maxBytes = when (mimeType) {
@@ -2325,7 +2327,7 @@ fun RequesterScreen(
                                                         val evidenceDirectory = File(context.filesDir, "requester-evidence").apply {
                                                             if (!exists() && !mkdirs()) throw IOException("Private evidence storage could not be prepared.")
                                                         }
-                                                        val existingCapture = capturedEvidencePaths[uri.toString()]?.let(::File)
+                                                        val existingCapture = stagedCapturePaths[uri.toString()]?.let(::File)
                                                         val stagedFile = existingCapture?.takeIf {
                                                             it.isFile && it.length() == sizeBytes &&
                                                                 it.canonicalPath.startsWith(evidenceDirectory.canonicalPath + File.separator)
