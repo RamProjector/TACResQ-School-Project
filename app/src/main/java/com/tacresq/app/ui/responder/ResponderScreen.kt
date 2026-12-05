@@ -3,7 +3,10 @@ package com.tacresq.app.ui.responder
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.VideoView
+import android.widget.MediaController
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,14 +28,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -44,6 +55,7 @@ import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
 import com.tacresq.app.data.model.User
+import com.tacresq.app.data.remote.IncidentMediaAttachment
 import com.tacresq.app.data.model.nextSteps
 import com.tacresq.app.data.model.statusFor
 import com.tacresq.app.data.repo.TacRepository
@@ -58,7 +70,11 @@ import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.actionLabel
+import com.tacresq.app.ui.common.ZoomableIncidentImage
+import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +82,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.io.File
 
 data class ResponderUiState(
     val incidents: List<Incident> = emptyList(),
@@ -84,6 +101,10 @@ data class ResponderUiState(
     val lastLocationAccuracyM: Float? = null,
     val syncError: String? = null,
     val lastSyncedAtEpochMs: Long? = null,
+    val evidenceIncidentId: Long? = null,
+    val evidenceAttachments: List<IncidentMediaAttachment> = emptyList(),
+    val evidenceLoading: Boolean = false,
+    val evidenceError: String? = null,
 )
 
 /** Used for both the Field Responder and Driver roles. */
@@ -326,6 +347,40 @@ class ResponderViewModel(
             }
         }
     }
+    private var evidenceJob: Job? = null
+
+    fun loadIncidentEvidence(incidentId: Long) {
+        if (incidentId <= 0) return
+        if (_state.value.incidents.none { it.id == incidentId }) {
+            _state.update { it.copy(evidenceIncidentId = incidentId, evidenceLoading = false,
+                evidenceAttachments = emptyList(), evidenceError = "This request is no longer in your assigned incident list. Refresh before opening its evidence.") }
+            return
+        }
+        if (_state.value.evidenceIncidentId == incidentId && _state.value.evidenceLoading) return
+        evidenceJob?.cancel()
+        _state.update { it.copy(evidenceIncidentId = incidentId, evidenceAttachments = emptyList(),
+            evidenceLoading = true, evidenceError = null) }
+        evidenceJob = viewModelScope.launch {
+            repo.incidentMedia(incidentId)
+                .onSuccess { attachments ->
+                    _state.update { current ->
+                        if (current.evidenceIncidentId != incidentId) current
+                        else current.copy(evidenceAttachments = attachments, evidenceLoading = false, evidenceError = null)
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update { current ->
+                        if (current.evidenceIncidentId != incidentId) current
+                        else current.copy(evidenceLoading = false,
+                            evidenceError = failure.message ?: "Request evidence could not be loaded.")
+                    }
+                }
+        }
+    }
+
+    suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
+        repo.downloadIncidentMedia(path)
+
 }
 
 @Composable
@@ -339,6 +394,48 @@ fun ResponderScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     PollWhileStarted { vm.refresh() }
     val context = LocalContext.current
+    val mediaScope = rememberCoroutineScope()
+    var expandedEvidenceIncidentId by remember { mutableStateOf<Long?>(null) }
+    var previewingEvidence by remember { mutableStateOf<IncidentMediaAttachment?>(null) }
+    var previewEvidenceBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var previewEvidenceVideoPath by remember { mutableStateOf<String?>(null) }
+    var previewEvidenceLoading by remember { mutableStateOf(false) }
+    var previewEvidenceError by remember { mutableStateOf<String?>(null) }
+
+    fun openEvidence(attachment: IncidentMediaAttachment) {
+        previewingEvidence = attachment
+        previewEvidenceBitmap = null
+        previewEvidenceVideoPath = null
+        previewEvidenceError = null
+        previewEvidenceLoading = true
+        mediaScope.launch {
+            val result = vm.downloadIncidentMedia(attachment.storagePath)
+            if (result.isSuccess) {
+                val bytes = result.getOrThrow()
+                if (attachment.mediaKind == "image") {
+                    val bitmap = withContext(Dispatchers.IO) { decodeIncidentMediaBitmap(bytes) }
+                    if (bitmap == null) previewEvidenceError = "This image could not be decoded."
+                    else previewEvidenceBitmap = bitmap
+                } else {
+                    try {
+                        val extension = if (attachment.mimeType == "video/webm") "webm" else "mp4"
+                        val file = withContext(Dispatchers.IO) {
+                            File.createTempFile("tacresq-responder-evidence-", ".$extension", context.cacheDir).apply {
+                                writeBytes(bytes)
+                            }
+                        }
+                        previewEvidenceVideoPath = file.absolutePath
+                    } catch (failure: Exception) {
+                        previewEvidenceError = failure.message ?: "This video could not be prepared for playback."
+                    }
+                }
+            } else {
+                previewEvidenceError = result.exceptionOrNull()?.message ?: "Request evidence could not be downloaded."
+            }
+            previewEvidenceLoading = false
+        }
+    }
+
     var permissionActionIncident by remember { mutableStateOf<Incident?>(null) }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -574,6 +671,59 @@ fun ResponderScreen(
                 if (requestDetailsExpanded) {
                     ResponderRequestDetails(incident)
                 }
+                OutlinedButton(
+                    onClick = {
+                        if (expandedEvidenceIncidentId == incident.id) {
+                            expandedEvidenceIncidentId = null
+                        } else {
+                            expandedEvidenceIncidentId = incident.id
+                            vm.loadIncidentEvidence(incident.id)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(if (expandedEvidenceIncidentId == incident.id) "Hide request evidence" else "View request evidence")
+                }
+                if (expandedEvidenceIncidentId == incident.id) {
+                    when {
+                        state.evidenceIncidentId != incident.id || state.evidenceLoading -> {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Loading request evidence…", modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                        state.evidenceError != null -> {
+                            Text(state.evidenceError.orEmpty(), color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { vm.loadIncidentEvidence(incident.id) }) { Text("Retry") }
+                        }
+                        state.evidenceAttachments.isEmpty() -> {
+                            Text("No photos or videos are attached to this request.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        else -> {
+                            state.evidenceAttachments.forEach { attachment ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(if (attachment.mediaKind == "image") "Photo evidence" else "Video evidence",
+                                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            (attachment.sizeBytes / 1024).toString() + " KiB · " + attachment.mimeType,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    TextButton(onClick = { openEvidence(attachment) }) { Text("Open") }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 val latitude = incident.latitude
                 val longitude = incident.longitude
@@ -704,6 +854,85 @@ fun ResponderScreen(
         }
     }
 
+
+
+    DisposableEffect(previewEvidenceVideoPath) {
+        val path = previewEvidenceVideoPath
+        onDispose { path?.let { File(it).delete() } }
+    }
+
+    previewingEvidence?.let { attachment ->
+        Dialog(
+            onDismissRequest = {
+                previewingEvidence = null
+                previewEvidenceBitmap = null
+                previewEvidenceVideoPath = null
+                previewEvidenceError = null
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Black,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (attachment.mediaKind == "image") "Request photo evidence" else "Request video evidence",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        TextButton(onClick = {
+                            previewingEvidence = null
+                            previewEvidenceBitmap = null
+                            previewEvidenceVideoPath = null
+                            previewEvidenceError = null
+                        }) { Text("Close", color = Color.White) }
+                    }
+                    when {
+                        previewEvidenceLoading -> Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) { CircularProgressIndicator() }
+                        previewEvidenceBitmap != null -> ZoomableIncidentImage(
+                            bitmap = previewEvidenceBitmap!!,
+                            modifier = Modifier.fillMaxSize(),
+                            contentDescription = "Request photo evidence",
+                        )
+                        previewEvidenceVideoPath != null -> AndroidView(
+                            factory = { viewContext ->
+                                VideoView(viewContext).apply {
+                                    val controls = MediaController(viewContext)
+                                    controls.setAnchorView(this)
+                                    setMediaController(controls)
+                                    setVideoPath(previewEvidenceVideoPath)
+                                    setOnPreparedListener { player -> player.start() }
+                                    setOnErrorListener { _, _, _ ->
+                                        previewEvidenceError = "This video format could not be played on this device."
+                                        true
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        previewEvidenceError != null -> Text(
+                            previewEvidenceError.orEmpty(),
+                            color = Color.White,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 
 }
 
