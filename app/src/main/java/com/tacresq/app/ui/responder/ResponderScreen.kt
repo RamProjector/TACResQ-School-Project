@@ -923,11 +923,9 @@ fun ResponderScreen(
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        previewEvidenceError != null -> Text(
-                            previewEvidenceError.orEmpty(),
-                            color = Color.White,
-                            modifier = Modifier.padding(16.dp),
-                        )
+                    }
+                    previewEvidenceError?.let { message ->
+                        Text(message, color = Color.White, modifier = Modifier.padding(16.dp))
                     }
                 }
             }
