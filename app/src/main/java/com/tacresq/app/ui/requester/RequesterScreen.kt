@@ -848,6 +848,15 @@ fun RequesterScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var preparingMedia by remember { mutableStateOf(false) }
+    var mediaSelectionError by remember { mutableStateOf<String?>(null) }
+    val mediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+    ) { picked ->
+        selectedMediaUris = picked.take(5)
+        mediaSelectionError = null
+    }
     var retryCaptureAfterSettings by rememberSaveable { mutableStateOf(false) }
     val locationSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -1584,13 +1593,92 @@ fun RequesterScreen(
                             if (freshFix != null) Text("This one-time pin is sent; ongoing tracking is not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             else LocationNoticeCard("Sending without a device location pin", "Dispatch may need to call you to confirm the exact location.")
                             locationNotes.trim().takeIf { it.isNotEmpty() }?.let { Text("Landmark/access detail: $it") }
+                            Text("Optional evidence · up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).")
+                            OutlinedButton(
+                                onClick = {
+                                    mediaPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                    )
+                                },
+                                enabled = !state.sending && !preparingMedia,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                Text("Add photos or videos (${selectedMediaUris.size}/5)")
+                            }
+                            selectedMediaUris.forEach { uri ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(uri.lastPathSegment ?: "Selected attachment", style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            context.contentResolver.getType(uri) ?: "File type unavailable",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { selectedMediaUris = selectedMediaUris - uri },
+                                        enabled = !state.sending && !preparingMedia,
+                                    ) { Text("Remove") }
+                                }
+                            }
+                            mediaSelectionError?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            state.mediaUploadProgress?.let {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Text(it, modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             Text("Only send if help is needed now.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { requestStep = 2 }, enabled = !state.sending, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
                                 Button(
-                                    onClick = { selectedType?.let { vm.sendSos(it, description, locationNotes) } },
+                                    onClick = {
+                                        val type = selectedType ?: return@Button
+                                        scope.launch {
+                                            preparingMedia = true
+                                            mediaSelectionError = null
+                                            try {
+                                                val payloads = withContext(Dispatchers.IO) {
+                                                    selectedMediaUris.map { uri ->
+                                                        val mimeType = context.contentResolver.getType(uri)?.lowercase()
+                                                            ?: throw IllegalArgumentException("A selected file type could not be identified. Remove it and select it again.")
+                                                        val maxBytes = when (mimeType) {
+                                                            "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
+                                                            "video/mp4", "video/webm" -> 50L * 1024L * 1024L
+                                                            else -> throw IllegalArgumentException("Unsupported file type: $mimeType. Choose JPEG, PNG, WebP, MP4, or WebM.")
+                                                        }
+                                                        val sizeBytes = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                                                            ?: -1L
+                                                        require(sizeBytes in 1..maxBytes) {
+                                                            if (mimeType.startsWith("image/")) "Each image must be 10 MiB or smaller."
+                                                            else "Each video must be 50 MiB or smaller."
+                                                        }
+                                                        PendingRequesterMedia(
+                                                            clientUploadId = java.util.UUID.randomUUID().toString(),
+                                                            displayName = uri.lastPathSegment ?: "Selected attachment",
+                                                            mimeType = mimeType,
+                                                            sizeBytes = sizeBytes,
+                                                            body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes),
+                                                        )
+                                                    }
+                                                }
+                                                vm.sendSos(type, description, locationNotes, payloads)
+                                                selectedMediaUris = emptyList()
+                                            } catch (failure: Exception) {
+                                                mediaSelectionError = failure.message ?: "Selected media could not be prepared. Try selecting it again."
+                                            } finally {
+                                                preparingMedia = false
+                                            }
+                                        }
+                                    },
                                     enabled = selectedType != null && requesterActionsEnabled &&
-                                        !state.sending && !state.capturingLocation &&
+                                        !state.sending && !preparingMedia && !state.capturingLocation &&
                                         !state.pendingSosCheckInProgress && state.pendingSosCheckError == null,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                                     modifier = Modifier.weight(1f).height(52.dp),
@@ -1613,6 +1701,28 @@ fun RequesterScreen(
         } else {
             state.notice?.let { message ->
                 item { Banner(message, isError = false, onDismiss = vm::dismissMessages, isSuccess = true) }
+            }
+        }
+
+        if (state.failedMediaUploads.isNotEmpty() && state.mediaUploadIncidentId != null) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("SOS #${state.mediaUploadIncidentId} was already sent.", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${state.failedMediaUploads.size} attachment(s) still need uploading. Retrying will reuse their original upload IDs and will not create another SOS.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Button(
+                            onClick = vm::retryFailedMediaUploads,
+                            enabled = !state.sending,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (state.sending) "Uploading…" else "Retry failed attachments") }
+                    }
+                }
             }
         }
 
