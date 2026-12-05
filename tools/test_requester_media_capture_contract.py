@@ -100,6 +100,12 @@ for required in (
     "pendingCaptureFilePath = null",
 ):
     assert required in discard, f"Discarding an SOS draft must reset camera evidence state: {required}"
+assert "val storageClient = common.newBuilder()" in supabase and "storageRetrofit.create(SupabaseStorageWire::class.java)" in supabase, (
+    "Large request media transfers must use a dedicated Storage HTTP client without slowing ordinary RPC calls."
+)
+assert ".writeTimeout(5, TimeUnit.MINUTES)" in supabase and ".readTimeout(5, TimeUnit.MINUTES)" in supabase, (
+    "50 MiB camera videos must not inherit the short default RPC upload/download deadlines."
+)
 assert "response.byteStream().use { input ->" in supabase, (
     "Request media downloads must stream instead of eagerly loading an unbounded response body."
 )
