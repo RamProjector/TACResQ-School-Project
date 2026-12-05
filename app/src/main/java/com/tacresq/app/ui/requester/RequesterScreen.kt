@@ -2,8 +2,6 @@ package com.tacresq.app.ui.requester
 
 import android.content.ContentResolver
 import android.net.Uri
-import android.database.Cursor
-import android.provider.OpenableColumns
 import androidx.activity.result.PickVisualMediaRequest
 import okhttp3.MediaType
 import okhttp3.RequestBody
@@ -662,7 +660,7 @@ class RequesterViewModel(
                                 locationFix = null,
                                 locationError = null,
                                 notice = baseStatus + uploadSummary,
-                                error = listOfNotNull(locationError, mediaError).joinToString(" ").ifBlank { null },
+                                error = listOfNotNull(locationError, mediaError).joinToString(" ").takeIf { it.isNotBlank() },
                                 incidents = listOf(created) + it.incidents,
                                 mediaUploadIncidentId = created.id.takeIf { failed.isNotEmpty() },
                                 mediaUploadProgress = null,
