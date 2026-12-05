@@ -1,6 +1,7 @@
 package com.tacresq.app.ui.requester
 
 import android.content.ContentResolver
+import android.widget.ImageView
 import android.net.Uri
 import androidx.activity.result.PickVisualMediaRequest
 import okhttp3.MediaType
@@ -21,6 +22,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -1607,12 +1609,29 @@ fun RequesterScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
+                                    val selectedMime = context.contentResolver.getType(uri).orEmpty()
+                                    if (selectedMime.startsWith("image/")) {
+                                        AndroidView(
+                                            factory = { viewContext ->
+                                                ImageView(viewContext).apply {
+                                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                                    setImageURI(uri)
+                                                }
+                                            },
+                                            modifier = Modifier.size(64.dp),
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier.size(64.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) { Text("VIDEO", style = MaterialTheme.typography.labelSmall) }
+                                    }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(uri.lastPathSegment ?: "Selected attachment", style = MaterialTheme.typography.bodySmall)
                                         Text(
-                                            context.contentResolver.getType(uri) ?: "File type unavailable",
+                                            selectedMime.ifBlank { "File type unavailable" },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
