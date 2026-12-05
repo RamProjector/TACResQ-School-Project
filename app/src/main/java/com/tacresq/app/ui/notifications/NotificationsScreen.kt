@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -414,6 +415,14 @@ fun NotificationsAndSafetyScreen(
     val displayedNotifications = remember(state.items, state.focusedNotification) {
         prioritizeFocusedNotification(state.items, state.focusedNotification)
     }
+    val pinnedNotification = displayedNotifications.firstOrNull { it.id == state.focusedNotificationId }
+    val notificationGroups = remember(displayedNotifications, state.focusedNotificationId) {
+        val pinnedId = state.focusedNotificationId
+        val today = LocalDate.now()
+        displayedNotifications
+            .filterNot { it.id == pinnedId }
+            .groupBy { notificationDateGroup(it.createdAt, today) }
+    }
 
     LaunchedEffect(state.lastAcknowledgedNotificationId) {
         val notificationId = state.lastAcknowledgedNotificationId ?: return@LaunchedEffect
@@ -567,20 +576,55 @@ fun NotificationsAndSafetyScreen(
                     }
                 }
             } else if (displayedNotifications.isNotEmpty()) {
-                items(displayedNotifications, key = { it.id }) { notification ->
-                    NotificationCard(
-                        notification = notification,
-                        focused = notification.id == state.focusedNotificationId,
-                        busy = notification.id in state.busyIds,
-                        canAcknowledge = isEmergencyAlertForRole(notification, user.role),
-                        onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
-                        onMarkRead = { vm.markRead(notification) },
-                        onOpenIncident = { incidentId ->
-                            if (notification.readAt == null) vm.markRead(notification)
-                            if (notification.eventType == "incident_message") onOpenChat(incidentId)
-                            else onOpenIncident(incidentId)
-                        },
-                    )
+                pinnedNotification?.let { notification ->
+                    item(key = "notification-selected-${notification.id}") {
+                        Text(
+                            "Selected alert",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        NotificationCard(
+                            notification = notification,
+                            focused = true,
+                            busy = notification.id in state.busyIds,
+                            canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                            onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
+                            onMarkRead = { vm.markRead(notification) },
+                            onOpenIncident = { incidentId ->
+                                if (notification.readAt == null) vm.markRead(notification)
+                                if (notification.eventType == "incident_message") onOpenChat(incidentId)
+                                else onOpenIncident(incidentId)
+                            },
+                        )
+                    }
+                }
+                listOf("Today", "Yesterday", "Earlier").forEach { group ->
+                    val groupItems = notificationGroups[group].orEmpty()
+                    if (groupItems.isNotEmpty()) {
+                        item(key = "notification-group-$group") {
+                            Text(
+                                group,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        items(groupItems, key = { it.id }) { notification ->
+                            NotificationCard(
+                                notification = notification,
+                                focused = false,
+                                busy = notification.id in state.busyIds,
+                                canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                                onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
+                                onMarkRead = { vm.markRead(notification) },
+                                onOpenIncident = { incidentId ->
+                                    if (notification.readAt == null) vm.markRead(notification)
+                                    if (notification.eventType == "incident_message") onOpenChat(incidentId)
+                                    else onOpenIncident(incidentId)
+                                },
+                            )
+                        }
+                    }
                 }
             }
 
@@ -705,6 +749,17 @@ private fun GuidanceCard(title: String, body: String) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+private fun notificationDateGroup(raw: String?, today: LocalDate): String {
+    val date = raw?.let { value ->
+        runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+    } ?: return "Earlier"
+    return when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> "Earlier"
     }
 }
 

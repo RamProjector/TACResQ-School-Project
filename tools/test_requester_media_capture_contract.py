@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Static contract checks for requester camera-only evidence capture."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text(encoding="utf-8")
+manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+paths = (ROOT / "app/src/main/res/xml/file_paths.xml").read_text(encoding="utf-8")
+
+for forbidden in ("PickMultipleVisualMedia", "PickVisualMediaRequest", "Choose from gallery"):
+    assert forbidden not in requester, f"Gallery media selection must remain disabled: {forbidden}"
+
+for required in (
+    "ActivityResultContracts.TakePicture()",
+    "ActivityResultContracts.CaptureVideo()",
+    'Text("Take a photo")',
+    'Text("Record a video")',
+    "FileProvider.getUriForFile(",
+    "context.cacheDir",
+    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)",
+    "PendingRequesterMedia(",
+):
+    assert required in requester, f"Requester camera evidence flow missing: {required}"
+
+provider = manifest.split('<provider\n            android:name="androidx.core.content.FileProvider"', 1)[1].split("</provider>", 1)[0]
+assert 'android:exported="false"' in provider, "Evidence FileProvider must not be exported."
+assert 'android:grantUriPermissions="true"' in provider, "Camera capture must use scoped URI grants."
+assert 'android:resource="@xml/file_paths"' in provider, "FileProvider must use the constrained paths resource."
+assert "<cache-path" in paths and "<external-path" not in paths and "<root-path" not in paths, (
+    "Camera capture must be staged only in the app cache, not exposed through broad filesystem paths."
+)
+print("PASS: requester evidence capture is camera-only and FileProvider access is scoped to app cache.")
