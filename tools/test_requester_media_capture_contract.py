@@ -34,7 +34,7 @@ assert "<external-path" not in paths and "<root-path" not in paths, (
     "Camera capture must not expose broad filesystem paths."
 )
 assert requester.count(
-    "pendingEditCaptureReplacementId,\\n                pendingEditCaptureFilePath,\\n                pendingEditCaptureIncidentId,"
+    "pendingEditCaptureReplacementId,\n                pendingEditCaptureFilePath,\n                pendingEditCaptureIncidentId,"
 ) == 2, "Both edit camera callbacks must preserve the incident and replacement target captured before launching the camera."
 assert "if (allUploaded)" in requester and "File(captureFilePath).delete()" in requester, (
     "Edit camera evidence must be deleted only after the upload is confirmed successful."
