@@ -18,6 +18,8 @@ import android.graphics.BitmapFactory
 import android.provider.Settings
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -89,6 +92,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.locationbutton.compose.LocationButton
 import androidx.core.locationbutton.compose.LocationButtonTextType
 import androidx.lifecycle.Lifecycle
@@ -119,6 +124,7 @@ import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
+import com.tacresq.app.ui.common.ZoomableIncidentImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -2071,6 +2077,10 @@ fun RequesterScreen(
                             }
                             TextButton(
                                 enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = { previewingEditMedia = attachment },
+                            ) { Text("Preview") }
+                            TextButton(
+                                enabled = !state.editMediaBusy && !state.editMediaLoading,
                                 onClick = {
                                     editReplacementAttachmentId = attachment.attachmentId
                                     editMediaPicker.launch(
@@ -2131,6 +2141,117 @@ fun RequesterScreen(
             },
             dismissButton = { TextButton(onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Keep current request") } },
         )
+    }
+
+    DisposableEffect(previewEditMediaVideoPath) {
+        val path = previewEditMediaVideoPath
+        onDispose { path?.let { java.io.File(it).delete() } }
+    }
+
+    previewingEditMedia?.let { attachment ->
+        Dialog(
+            onDismissRequest = {
+                previewingEditMedia = null
+                previewEditMediaBitmap = null
+                previewEditMediaVideoPath = null
+                previewEditMediaError = null
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = androidx.compose.ui.graphics.Color.Black,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            if (attachment.mediaKind == "video") "Video attachment" else "Photo attachment",
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        TextButton(
+                            onClick = {
+                                previewingEditMedia = null
+                                previewEditMediaBitmap = null
+                                previewEditMediaVideoPath = null
+                                previewEditMediaError = null
+                            },
+                        ) { Text("Close", color = androidx.compose.ui.graphics.Color.White) }
+                    }
+                    when (attachment.mediaKind) {
+                        "image" -> {
+                            val bitmap = previewEditMediaBitmap
+                            if (bitmap != null) {
+                                ZoomableIncidentImage(
+                                    bitmap = bitmap,
+                                    contentDescription = "Requester incident photo. Pinch to zoom, drag to pan, double tap to toggle zoom.",
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                )
+                            } else if (previewEditMediaError == null) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+                        "video" -> {
+                            val path = previewEditMediaVideoPath
+                            if (path != null) {
+                                key(attachment.attachmentId) {
+                                    AndroidView(
+                                        factory = { viewContext ->
+                                            VideoView(viewContext).apply {
+                                                val controls = MediaController(viewContext)
+                                                controls.setAnchorView(this)
+                                                setMediaController(controls)
+                                                setVideoPath(path)
+                                                setOnPreparedListener { player -> player.start() }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                    )
+                                }
+                            } else if (previewEditMediaError == null) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+                    }
+                    previewEditMediaError?.let {
+                        Text(it, color = androidx.compose.ui.graphics.Color.White)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val currentIndex = state.editMediaAttachments.indexOfFirst {
+                            it.attachmentId == attachment.attachmentId
+                        }
+                        TextButton(
+                            enabled = currentIndex > 0,
+                            onClick = {
+                                previewingEditMedia = state.editMediaAttachments.getOrNull(currentIndex - 1)
+                            },
+                        ) { Text("Previous", color = androidx.compose.ui.graphics.Color.White) }
+                        TextButton(
+                            enabled = currentIndex >= 0 && currentIndex < state.editMediaAttachments.lastIndex,
+                            onClick = {
+                                previewingEditMedia = state.editMediaAttachments.getOrNull(currentIndex + 1)
+                            },
+                        ) { Text("Next", color = androidx.compose.ui.graphics.Color.White) }
+                    }
+                }
+            }
+        }
     }
 
     if (showEditMapPicker) {
