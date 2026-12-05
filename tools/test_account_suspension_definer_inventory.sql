@@ -183,9 +183,9 @@ BEGIN
       AND p.prosrc LIKE '%private.tacresq_auth_profile_id()%'
       AND p.prosrc LIKE '%private.tacresq_actor_role()%'
       AND p.prosrc LIKE '%i.requester_id = v_profile_id%'
-      AND p.prosrc LIKE '%i.status = ''pending''%'
+      AND p.prosrc LIKE '%i.status IN (''pending'', ''assigned'', ''en_route'', ''on_scene'', ''transporting'')%'
   ) THEN
-    RAISE EXCEPTION 'Initial media reservation must require an active requester and the owner of a pending incident';
+    RAISE EXCEPTION 'Initial media reservation must require an active requester and the owner of an active incident';
   END IF;
 
   IF NOT EXISTS (
