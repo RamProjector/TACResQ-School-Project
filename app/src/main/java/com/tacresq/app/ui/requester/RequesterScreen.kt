@@ -249,6 +249,7 @@ data class RequesterUiState(
     val mediaUploadIncidentId: Long? = null,
     val mediaUploadProgress: String? = null,
     val failedMediaUploads: List<PendingRequesterMedia> = emptyList(),
+    val pendingMediaRestoreComplete: Boolean = false,
     val editMediaIncidentId: Long? = null,
     val editMediaAttachments: List<com.tacresq.app.data.remote.IncidentMediaAttachment> = emptyList(),
     val editMediaLoading: Boolean = false,
@@ -311,6 +312,47 @@ class RequesterViewModel(
     val state: StateFlow<RequesterUiState> = _state.asStateFlow()
     private var refreshJob: Job? = null
     private var pendingSosCheckJob: Job? = null
+    private var pendingMediaRestoreJob: Job? = null
+
+    fun restorePendingRequesterMedia() {
+        if (_state.value.pendingMediaRestoreComplete || pendingMediaRestoreJob?.isActive == true) return
+        pendingMediaRestoreJob = viewModelScope.launch {
+            repo.pendingRequesterMedia()
+                .onSuccess { record ->
+                    val restored = record?.attachments.orEmpty().map { item ->
+                        PendingRequesterMedia(
+                            clientUploadId = item.clientUploadId,
+                            displayName = item.displayName,
+                            mimeType = item.mimeType,
+                            sizeBytes = item.sizeBytes,
+                            filePath = item.filePath,
+                        )
+                    }
+                    val missing = restored.filterNot { media ->
+                        val file = File(media.filePath)
+                        file.isFile && file.length() == media.sizeBytes
+                    }
+                    _state.update {
+                        it.copy(
+                            pendingMediaRestoreComplete = true,
+                            mediaUploadIncidentId = record?.incidentId,
+                            failedMediaUploads = restored,
+                            error = if (missing.isNotEmpty()) {
+                                "Some saved request evidence files are missing or changed. Do not resend the SOS; recapture the missing evidence and contact dispatch if needed."
+                            } else it.error,
+                        )
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update {
+                        it.copy(
+                            pendingMediaRestoreComplete = true,
+                            error = failure.message ?: "Saved request evidence could not be restored safely.",
+                        )
+                    }
+                }
+        }
+    }
 
     fun restoreRequesterDraft() {
         if (_state.value.draftRestoreComplete) return
@@ -690,22 +732,66 @@ class RequesterViewModel(
                             else -> "SOS sent without a device location pin. Dispatch received your request; any landmark note is included."
                         }
                         val failed = mutableListOf<PendingRequesterMedia>()
-                        attachments.forEachIndexed { index, media ->
-                            _state.update {
-                                it.copy(mediaUploadProgress = "Uploading attachment ${index + 1} of ${attachments.size}…")
+                        val queueSaved = attachments.isEmpty() || repo.persistPendingRequesterMedia(
+                            created.id,
+                            attachments.map { media ->
+                                SessionStore.PendingRequesterMediaFile(
+                                    clientUploadId = media.clientUploadId,
+                                    displayName = media.displayName,
+                                    mimeType = media.mimeType,
+                                    sizeBytes = media.sizeBytes,
+                                    filePath = media.filePath,
+                                )
+                            },
+                        ).isSuccess
+                        if (!queueSaved) {
+                            failed += attachments
+                        } else {
+                            attachments.forEachIndexed { index, media ->
+                                _state.update {
+                                    it.copy(mediaUploadProgress = "Uploading attachment ${index + 1} of ${attachments.size}…")
+                                }
+                                val result = repo.uploadIncidentMedia(
+                                    created.id,
+                                    media.clientUploadId,
+                                    media.mimeType,
+                                    media.sizeBytes,
+                                    media.requestBody(),
+                                )
+                                if (result.isFailure) failed += media
                             }
-                            val result = repo.uploadIncidentMedia(
-                                created.id,
-                                media.clientUploadId,
-                                media.mimeType,
-                                media.sizeBytes,
-                                media.requestBody(),
-                            )
-                            if (result.isFailure) failed += media
                         }
-                        val mediaError = if (failed.isNotEmpty()) {
-                            "SOS #${created.id} was sent, but ${failed.size} attachment(s) failed to upload. Retry the remaining attachments; do not send another SOS."
-                        } else null
+                        val queueFinalized = when {
+                            attachments.isEmpty() -> true
+                            failed.isEmpty() -> repo.clearPendingRequesterMedia(created.id).isSuccess
+                            queueSaved -> repo.persistPendingRequesterMedia(
+                                created.id,
+                                failed.map { media ->
+                                    SessionStore.PendingRequesterMediaFile(
+                                        clientUploadId = media.clientUploadId,
+                                        displayName = media.displayName,
+                                        mimeType = media.mimeType,
+                                        sizeBytes = media.sizeBytes,
+                                        filePath = media.filePath,
+                                    )
+                                },
+                            ).isSuccess
+                            else -> false
+                        }
+                        val retained = when {
+                            failed.isNotEmpty() -> if (queueFinalized || !queueSaved) failed else attachments
+                            !queueFinalized -> attachments
+                            else -> emptyList()
+                        }
+                        if (queueFinalized && failed.isEmpty()) {
+                            attachments.forEach { media -> runCatching { File(media.filePath).delete() } }
+                        }
+                        val mediaError = when {
+                            !queueSaved -> "SOS #${created.id} was sent, but the private retry queue could not be saved. Evidence remains on this phone; do not resend the SOS."
+                            failed.isNotEmpty() -> "SOS #${created.id} was sent, but ${failed.size} attachment(s) still need uploading. Retry the remaining evidence; do not send another SOS."
+                            !queueFinalized -> "SOS #${created.id} was sent and its evidence uploaded, but local retry metadata could not be cleared. Keep the app data intact until it can be reconciled."
+                            else -> null
+                        }
                         val locationError = if (!locationConfirmed) {
                             "Do not resend this SOS. The server accepted the request, but the device location pin or location note did not match what you approved. Contact dispatch to verify the location."
                         } else null
@@ -721,9 +807,9 @@ class RequesterViewModel(
                                 notice = baseStatus + uploadSummary,
                                 error = listOfNotNull(locationError, mediaError).joinToString(" ").takeIf { it.isNotBlank() },
                                 incidents = listOf(created) + it.incidents,
-                                mediaUploadIncidentId = created.id.takeIf { failed.isNotEmpty() },
+                                mediaUploadIncidentId = created.id.takeIf { retained.isNotEmpty() },
                                 mediaUploadProgress = null,
-                                failedMediaUploads = failed,
+                                failedMediaUploads = retained,
                             )
                         }
                     }
@@ -747,7 +833,20 @@ class RequesterViewModel(
             try {
                 val failed = mutableListOf<PendingRequesterMedia>()
                 val pending = _state.value.failedMediaUploads
-                pending.forEachIndexed { index, media ->
+                val queueSaved = repo.persistPendingRequesterMedia(
+                    incidentId,
+                    pending.map { media ->
+                        SessionStore.PendingRequesterMediaFile(
+                            clientUploadId = media.clientUploadId,
+                            displayName = media.displayName,
+                            mimeType = media.mimeType,
+                            sizeBytes = media.sizeBytes,
+                            filePath = media.filePath,
+                        )
+                    },
+                ).isSuccess
+                if (!queueSaved) failed += pending
+                if (queueSaved) pending.forEachIndexed { index, media ->
                     _state.update {
                         it.copy(mediaUploadProgress = "Retrying attachment ${index + 1} of ${pending.size}…")
                     }
@@ -760,16 +859,43 @@ class RequesterViewModel(
                     )
                     if (result.isFailure) failed += media
                 }
+                val queueFinalized = when {
+                    !queueSaved -> false
+                    failed.isEmpty() -> repo.clearPendingRequesterMedia(incidentId).isSuccess
+                    else -> repo.persistPendingRequesterMedia(
+                        incidentId,
+                        failed.map { media ->
+                            SessionStore.PendingRequesterMediaFile(
+                                clientUploadId = media.clientUploadId,
+                                displayName = media.displayName,
+                                mimeType = media.mimeType,
+                                sizeBytes = media.sizeBytes,
+                                filePath = media.filePath,
+                            )
+                        },
+                    ).isSuccess
+                }
+                val retained = when {
+                    !queueSaved || (failed.isEmpty() && !queueFinalized) -> pending
+                    failed.isNotEmpty() && !queueFinalized -> pending
+                    else -> failed
+                }
+                if (queueFinalized && failed.isEmpty()) {
+                    pending.forEach { media -> runCatching { File(media.filePath).delete() } }
+                }
                 _state.update {
                     it.copy(
                         sending = false,
-                        mediaUploadIncidentId = incidentId.takeIf { failed.isNotEmpty() },
-                        failedMediaUploads = failed,
+                        mediaUploadIncidentId = incidentId.takeIf { retained.isNotEmpty() },
+                        failedMediaUploads = retained,
                         mediaUploadProgress = null,
-                        error = if (failed.isNotEmpty()) {
-                            "${failed.size} attachment(s) still need retrying. The SOS itself remains sent."
-                        } else null,
-                        notice = if (failed.isEmpty()) "All remaining SOS attachments were uploaded." else it.notice,
+                        error = when {
+                            !queueSaved -> "The private retry queue could not be updated. Keep the app data intact and retry again."
+                            retained.isNotEmpty() -> "${retained.size} attachment(s) still need retrying. The SOS itself remains sent."
+                            !queueFinalized -> "Uploads succeeded, but the local retry record could not be cleared."
+                            else -> null
+                        },
+                        notice = if (retained.isEmpty()) "All remaining SOS attachments were uploaded." else it.notice,
                     )
                 }
             } finally {
@@ -1023,6 +1149,7 @@ fun RequesterScreen(
     onOpenNotifications: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(user.id) { vm.restorePendingRequesterMedia() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -2209,7 +2336,7 @@ fun RequesterScreen(
                                                             try {
                                                                 val input = context.contentResolver.openInputStream(uri)
                                                                     ?: throw IOException("The selected camera output is no longer readable.")
-                                                                input.use { source -> target.outputStream().use(source::copyTo) }
+                                                                input.use { source -> target.outputStream().use { output -> source.copyTo(output) } }
                                                                 if (target.length() != sizeBytes) {
                                                                     throw IOException("The saved camera evidence size changed while preparing the upload.")
                                                                 }
