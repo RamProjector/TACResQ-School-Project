@@ -1441,6 +1441,8 @@ private fun IncidentReviewScreen(
                                         bitmap = bitmap,
                                         contentDescription = "Full-screen incident photo. Pinch to zoom, drag to pan, double tap to toggle zoom.",
                                         modifier = Modifier.fillMaxWidth().weight(1f),
+                                        onSwipePrevious = { if (selectedIndex > 0) selectedAttachmentIndex = selectedIndex - 1 },
+                                        onSwipeNext = { if (selectedIndex < attachments.lastIndex) selectedAttachmentIndex = selectedIndex + 1 },
                                     )
                                 } else {
                                     Text("Photo is not available yet.", color = Color.White)
