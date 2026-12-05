@@ -92,6 +92,7 @@ A second read-only inspection of the connected TACResQ Supabase project and Rend
 - The workspace contains the `TACResQ-Admin` Free web service on the repository's `main` branch.
 - No TACResQ FCM Cron Job or Background Worker is present in the workspace service inventory.
 - A read-only search of the TACResQ web-service application logs from 2026-12-04 through 2026-12-05 found no FCM dispatch log entries.
+- The Render service's direct environment-key inventory includes `FCM_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `GOOGLE_APPLICATION_CREDENTIALS`, but does not list `FCM_DISPATCH_WEBHOOK_SECRET`. The inventory omits variables inherited from linked environment groups, so the webhook secret's effective presence remains unverified; no environment values were read.
 - The web service remains a web-only process; its startup configuration does not invoke `php artisan tacresq:dispatch-fcm`.
 
 ### Diagnosis
