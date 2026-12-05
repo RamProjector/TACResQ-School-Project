@@ -44,6 +44,9 @@ assert "failedEditCaptureFilePath = captureFilePath" in requester, (
 assert 'Text("Retry saved upload")' in requester, (
     "The requester must be able to retry an edit camera upload without recording again."
 )
+assert "failedEditCaptureClientUploadId = stableCaptureClientUploadId" in requester, (
+    "Edit camera retries must reuse the same idempotency key after an ambiguous upload result."
+)
 assert "The saved capture is no longer readable. Please record it again." in requester, (
     "A missing retry source must be reported instead of silently losing the attachment."
 )
