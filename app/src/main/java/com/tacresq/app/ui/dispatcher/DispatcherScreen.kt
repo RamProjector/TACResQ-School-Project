@@ -577,6 +577,16 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Button(
+                        onClick = {
+                            selectedUnitIds = emptySet()
+                            assignmentCandidate = incident
+                        },
+                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text("Assign response")
+                    }
                     OutlinedButton(
                         onClick = { onShowLocation(incident.id) },
                         enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
@@ -584,16 +594,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Text("Show location")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            selectedUnitIds = emptySet()
-                            assignmentCandidate = incident
-                        },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Text("Respond")
                     }
                 }
                 if (availableUnits.isEmpty()) {
@@ -663,15 +663,15 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (incident.status == IncidentStatus.PENDING) {
-                    OutlinedButton(
+                    Button(
                         onClick = {
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
-                        enabled = !state.busy,
+                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Text("Respond")
+                        Text("Assign response")
                     }
                     if (availableUnits.isEmpty()) {
                         Text(
