@@ -558,7 +558,12 @@ class RequesterViewModel(
         _state.update { it.copy(capturingLocation = false, locationFix = null, locationError = message) }
     }
 
-    fun sendSos(type: IncidentType, description: String, locationNotes: String) {
+    fun sendSos(
+        type: IncidentType,
+        description: String,
+        locationNotes: String,
+        attachments: List<PendingRequesterMedia> = emptyList(),
+    ) {
         if (_state.value.sending) return
         val current = _state.value
         if (!canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress)) {
@@ -608,9 +613,11 @@ class RequesterViewModel(
             }
             return
         }
-        // Claim the submission synchronously before launching the coroutine. This closes
-        // the small double-tap window where two taps could both observe sending == false.
-        _state.update { it.copy(sending = true, notice = null, error = null) }
+        if (attachments.size > 5) {
+            _state.update { it.copy(error = "An SOS can include up to five photos or videos.") }
+            return
+        }
+        _state.update { it.copy(sending = true, notice = null, error = null, mediaUploadProgress = null) }
         viewModelScope.launch {
             try {
                 val report = description.trim().ifBlank { null }
@@ -619,21 +626,47 @@ class RequesterViewModel(
                     .onSuccess { created ->
                         viewModelScope.launch { repo.clearRequesterDraft() }
                         val locationConfirmed = locationResponseMatches(fix, landmark, created)
-                        val status = when {
+                        val baseStatus = when {
                             !locationConfirmed -> "SOS request was accepted by the server, but its location response could not be verified."
                             fix?.manuallySelected == true -> "SOS sent. Dispatch confirmed the map pin you selected."
                             fix != null -> "SOS sent. Dispatch confirmed the one-time device location pin you submitted."
                             else -> "SOS sent without a device location pin. Dispatch received your request; any landmark note is included."
                         }
+                        val failed = mutableListOf<PendingRequesterMedia>()
+                        attachments.forEachIndexed { index, media ->
+                            _state.update {
+                                it.copy(mediaUploadProgress = "Uploading attachment ${index + 1} of ${attachments.size}…")
+                            }
+                            val result = repo.uploadIncidentMedia(
+                                created.id,
+                                media.clientUploadId,
+                                media.mimeType,
+                                media.sizeBytes,
+                                media.body,
+                            )
+                            if (result.isFailure) failed += media
+                        }
+                        val mediaError = if (failed.isNotEmpty()) {
+                            "SOS #${created.id} was sent, but ${failed.size} attachment(s) failed to upload. Retry the remaining attachments; do not send another SOS."
+                        } else null
+                        val locationError = if (!locationConfirmed) {
+                            "Do not resend this SOS. The server accepted the request, but the device location pin or location note did not match what you approved. Contact dispatch to verify the location."
+                        } else null
+                        val uploadSummary = if (attachments.isNotEmpty()) {
+                            " Uploaded ${attachments.size - failed.size} of ${attachments.size} attachments."
+                        } else ""
                         _state.update {
                             it.copy(
                                 sending = false,
                                 pendingSosAvailable = false,
                                 locationFix = null,
                                 locationError = null,
-                                notice = status,
-                                error = if (locationConfirmed) null else "Do not resend this SOS. The server accepted the request, but the device location pin or location note did not match what you approved. Contact dispatch to verify the location.",
+                                notice = baseStatus + uploadSummary,
+                                error = listOfNotNull(locationError, mediaError).joinToString(" ").ifBlank { null },
                                 incidents = listOf(created) + it.incidents,
+                                mediaUploadIncidentId = created.id.takeIf { failed.isNotEmpty() },
+                                mediaUploadProgress = null,
+                                failedMediaUploads = failed,
                             )
                         }
                     }
@@ -643,7 +676,47 @@ class RequesterViewModel(
                         refreshPendingSos()
                     }
             } finally {
-                _state.update { if (it.sending) it.copy(sending = false) else it }
+                _state.update { if (it.sending) it.copy(sending = false, mediaUploadProgress = null) else it }
+            }
+        }
+    }
+
+    fun retryFailedMediaUploads() {
+        val current = _state.value
+        val incidentId = current.mediaUploadIncidentId ?: return
+        if (current.sending || current.failedMediaUploads.isEmpty()) return
+        _state.update { it.copy(sending = true, error = null, mediaUploadProgress = null) }
+        viewModelScope.launch {
+            try {
+                val failed = mutableListOf<PendingRequesterMedia>()
+                val pending = _state.value.failedMediaUploads
+                pending.forEachIndexed { index, media ->
+                    _state.update {
+                        it.copy(mediaUploadProgress = "Retrying attachment ${index + 1} of ${pending.size}…")
+                    }
+                    val result = repo.uploadIncidentMedia(
+                        incidentId,
+                        media.clientUploadId,
+                        media.mimeType,
+                        media.sizeBytes,
+                        media.body,
+                    )
+                    if (result.isFailure) failed += media
+                }
+                _state.update {
+                    it.copy(
+                        sending = false,
+                        mediaUploadIncidentId = incidentId.takeIf { failed.isNotEmpty() },
+                        failedMediaUploads = failed,
+                        mediaUploadProgress = null,
+                        error = if (failed.isNotEmpty()) {
+                            "${failed.size} attachment(s) still need retrying. The SOS itself remains sent."
+                        } else null,
+                        notice = if (failed.isEmpty()) "All remaining SOS attachments were uploaded." else it.notice,
+                    )
+                }
+            } finally {
+                _state.update { if (it.sending) it.copy(sending = false, mediaUploadProgress = null) else it }
             }
         }
     }
