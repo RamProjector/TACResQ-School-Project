@@ -54,6 +54,9 @@ assert "pendingEditCaptureIncidentId = incidentToEdit?.id" in requester, (
 assert "incidentToEdit?.id == failedEditCaptureIncidentId" in requester, (
     "A failed capture must only be retried while editing its original incident."
 )
+assert requester.count("failedEditCaptureFilePath == null && !state.editMediaBusy") == 2, (
+    "New edit captures must be paused while an earlier captured upload remains unresolved."
+)
 assert "The saved capture is no longer readable. Please record it again." in requester, (
     "A missing retry source must be reported instead of silently losing the attachment."
 )
