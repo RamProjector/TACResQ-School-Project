@@ -586,7 +586,7 @@ fun NotificationsAndSafetyScreen(
                         )
                         NotificationCard(
                             notification = notification,
-                            focused = true,
+                            focused = notification.id == state.focusedNotificationId,
                             busy = notification.id in state.busyIds,
                             canAcknowledge = isEmergencyAlertForRole(notification, user.role),
                             onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
@@ -612,7 +612,7 @@ fun NotificationsAndSafetyScreen(
                         items(groupItems, key = { it.id }) { notification ->
                             NotificationCard(
                                 notification = notification,
-                                focused = false,
+                                focused = notification.id == state.focusedNotificationId,
                                 busy = notification.id in state.busyIds,
                                 canAcknowledge = isEmergencyAlertForRole(notification, user.role),
                                 onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
