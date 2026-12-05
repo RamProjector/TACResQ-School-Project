@@ -38,4 +38,13 @@ assert requester.count(
 assert "captureFilePath?.let { path -> runCatching { File(path).delete() } }" in requester, (
     "Temporary edit evidence must be deleted after upload completion or failure."
 )
+assert "var capturedEvidencePaths by rememberSaveable" in requester, (
+    "New-SOS camera files must be tracked until the server accepts the request."
+)
+assert "capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }" in requester, (
+    "New-SOS camera files must be deleted after server acceptance."
+)
+assert "capturedEvidencePaths[uriString]?.let { path ->" in requester, (
+    "Removing a captured attachment must delete its temporary cache file."
+)
 print("PASS: requester evidence capture is camera-only and FileProvider access is scoped to its private cache directory.")
