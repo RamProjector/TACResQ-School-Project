@@ -752,7 +752,7 @@ private fun GuidanceCard(title: String, body: String) {
     }
 }
 
-private fun notificationDateGroup(raw: String?, today: LocalDate): String {
+internal fun notificationDateGroup(raw: String?, today: LocalDate): String {
     val date = raw?.let { value ->
         runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
     } ?: return "Earlier"
