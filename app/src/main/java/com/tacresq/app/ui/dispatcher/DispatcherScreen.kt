@@ -582,17 +582,15 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     ) {
                         Text("Show location")
                     }
-                    if (availableUnits.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = {
-                                selectedUnitIds = emptySet()
-                                assignmentCandidate = incident
-                            },
-                            enabled = !state.busy && state.assignmentDataFresh,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        ) {
-                            Text("Respond")
-                        }
+                    OutlinedButton(
+                        onClick = {
+                            selectedUnitIds = emptySet()
+                            assignmentCandidate = incident
+                        },
+                        enabled = !state.busy,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text("Respond")
                     }
                 }
                 TextButton(
@@ -660,7 +658,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
-                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                        enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text("Respond")
@@ -862,6 +860,19 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (!state.assignmentDataFresh) {
+                        Text(
+                            "Field-unit availability has not been verified. Refresh the dispatch queue before assigning a response team.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else if (availableUnits.isEmpty()) {
+                        Text(
+                            "No responders or drivers are currently eligible. The incident remains pending; no assignment has been made. Refresh after a field unit comes online and becomes available.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     availableUnits.forEach { unit ->
                         Row(modifier = Modifier.fillMaxWidth()) {
                             Checkbox(
