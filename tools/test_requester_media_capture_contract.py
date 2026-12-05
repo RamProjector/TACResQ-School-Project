@@ -26,8 +26,8 @@ provider = manifest.split('<provider\n            android:name="androidx.core.co
 assert 'android:exported="false"' in provider, "Evidence FileProvider must not be exported."
 assert 'android:grantUriPermissions="true"' in provider, "Camera capture must use scoped URI grants."
 assert 'android:resource="@xml/file_paths"' in provider, "FileProvider must use the constrained paths resource."
-assert '<cache-path' in paths and 'path="requester-evidence/"' in paths, (
-    "FileProvider must expose only the dedicated requester-evidence cache directory."
+assert '<files-path' in paths and 'path="requester-evidence/"' in paths, (
+    "FileProvider must expose only the dedicated persistent private requester-evidence directory."
 )
 assert "<external-path" not in paths and "<root-path" not in paths, (
     "Camera capture must not expose broad filesystem paths."
@@ -42,7 +42,16 @@ assert "var capturedEvidencePaths by rememberSaveable" in requester, (
     "New-SOS camera files must be tracked until the server accepts the request."
 )
 assert "capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }" in requester, (
-    "New-SOS camera files must be deleted after server acceptance."
+    "New-SOS camera files must be deleted after all uploads are confirmed."
+)
+assert "state.failedMediaUploads.isEmpty() && state.mediaUploadIncidentId == null" in requester, (
+    "Captured source files must remain available while any attachment upload is retryable."
+)
+assert "captureFile.length() <= 0L" in requester, (
+    "Camera callbacks must reject empty output files instead of treating a result code as saved media."
+)
+assert 'File(context.filesDir, "requester-evidence")' in requester, (
+    "Requester evidence must survive cache eviction while waiting for upload/retry."
 )
 assert "capturedEvidencePaths[uriString]?.let { path ->" in requester, (
     "Removing a captured attachment must delete its temporary cache file."
