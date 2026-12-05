@@ -2828,23 +2828,25 @@ fun GpsMapScreen(
 
         }
 
-        if (mapSheetState.bottomSheetState.currentValue != SheetValue.Expanded) {
-            GpsMapActionControls(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = 144.dp),
-                hasIncidents = validIncidentPoints.isNotEmpty(),
-                hasActiveUnits = validResponderLocations.isNotEmpty(),
-                hasLocations = validIncidentPoints.isNotEmpty() ||
-                    (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
-                    deviceFix != null,
-                showFieldUnits = role == Role.DISPATCHER,
-                enabled = mapStyleLoaded,
-                onShowIncidents = ::showIncidentPins,
-                onShowActiveUnits = ::showActiveUnits,
-                onShowAll = ::showAllVisiblePoints,
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (mapSheetState.bottomSheetState.currentValue != SheetValue.Expanded) {
+                GpsMapActionControls(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 144.dp),
+                    hasIncidents = validIncidentPoints.isNotEmpty(),
+                    hasActiveUnits = validResponderLocations.isNotEmpty(),
+                    hasLocations = validIncidentPoints.isNotEmpty() ||
+                        (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
+                        deviceFix != null,
+                    showFieldUnits = role == Role.DISPATCHER,
+                    enabled = mapStyleLoaded,
+                    onShowIncidents = ::showIncidentPins,
+                    onShowActiveUnits = ::showActiveUnits,
+                    onShowAll = ::showAllVisiblePoints,
+                )
+            }
         }
 
       }
