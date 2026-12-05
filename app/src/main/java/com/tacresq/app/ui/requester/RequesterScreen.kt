@@ -249,7 +249,6 @@ data class RequesterUiState(
     val mediaUploadIncidentId: Long? = null,
     val mediaUploadProgress: String? = null,
     val failedMediaUploads: List<PendingRequesterMedia> = emptyList(),
-    val pendingMediaRestoreComplete: Boolean = false,
     val editMediaIncidentId: Long? = null,
     val editMediaAttachments: List<com.tacresq.app.data.remote.IncidentMediaAttachment> = emptyList(),
     val editMediaLoading: Boolean = false,
@@ -315,7 +314,7 @@ class RequesterViewModel(
     private var pendingMediaRestoreJob: Job? = null
 
     fun restorePendingRequesterMedia() {
-        if (_state.value.pendingMediaRestoreComplete || pendingMediaRestoreJob?.isActive == true) return
+        pendingMediaRestoreJob?.cancel()
         pendingMediaRestoreJob = viewModelScope.launch {
             repo.pendingRequesterMedia()
                 .onSuccess { record ->
@@ -334,7 +333,6 @@ class RequesterViewModel(
                     }
                     _state.update {
                         it.copy(
-                            pendingMediaRestoreComplete = true,
                             mediaUploadIncidentId = record?.incidentId,
                             failedMediaUploads = restored,
                             error = if (missing.isNotEmpty()) {
@@ -346,7 +344,6 @@ class RequesterViewModel(
                 .onFailure { failure ->
                     _state.update {
                         it.copy(
-                            pendingMediaRestoreComplete = true,
                             error = failure.message ?: "Saved request evidence could not be restored safely.",
                         )
                     }
