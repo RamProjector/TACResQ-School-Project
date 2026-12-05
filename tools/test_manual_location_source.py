@@ -182,7 +182,7 @@ checks = {
     ),
     "SOS submission lock is set before launching asynchronous work": (
         "Claim the submission synchronously before launching the coroutine." in requester
-        and requester.index("_state.update { it.copy(sending = true, notice = null, error = null) }")
+        and requester.index("_state.update { it.copy(sending = true, notice = null, error = null, mediaUploadProgress = null) }")
         < requester.index("viewModelScope.launch {", requester.index("fun sendSos("))
     ),
     "Laravel adapter persists and returns location source without breaking older clients": all(
