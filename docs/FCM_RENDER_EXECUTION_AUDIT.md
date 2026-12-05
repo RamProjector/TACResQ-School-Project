@@ -73,3 +73,38 @@ A fresh read-only check of the connected Supabase project (`kttguamhznoflzagfutr
 
 The legacy Edge Function is therefore classified as **active but with no caller identified in the inspected repository/database**. The signed Render endpoint is implemented and documented, but the required pg_cron/pg_net schedule is not configured in this project. No secrets, functions, extensions, cron jobs, deployments, or production data were changed.
 
+## 2026-12-05 follow-up: live queue and execution recheck
+
+A second read-only inspection of the connected TACResQ Supabase project and Render workspace was performed while investigating reports that incident messages and other notifications were not reaching devices. No notification was sent, no delivery claim was executed, no secrets were read, and no production configuration was changed.
+
+### Live Supabase evidence
+
+- Project status: `ACTIVE_HEALTHY`; PostgreSQL 17.11.
+- Three FCM tokens are registered.
+- There are 84 durable inbox notifications from the last seven days, of which 77 are unread.
+- The live database currently has 19 eligible unread notification/token pairs across two recipient profiles after applying the existing active-account, 20-second emergency grace-period, and per-device Realtime-acknowledgement rules.
+- `public.fcm_delivery_attempts` currently contains zero rows. This is consistent with the queue claim RPC never having been invoked: the RPC creates/claims ledger rows when a worker runs; notification insertion alone does not populate this ledger.
+- The installed-extension catalog contains neither `pg_cron` nor `pg_net`; `pg_extension` has no installed rows for either extension. The `cron.job`, `cron.job_run_details`, and `net._http_response` relations are absent.
+
+### Live Render evidence
+
+- The workspace contains the `TACResQ-Admin` Free web service on the repository's `main` branch.
+- No TACResQ FCM Cron Job or Background Worker is present in the workspace service inventory.
+- A read-only search of the TACResQ web-service application logs from 2026-12-04 through 2026-12-05 found no FCM dispatch log entries.
+- The web service remains a web-only process; its startup configuration does not invoke `php artisan tacresq:dispatch-fcm`.
+
+### Diagnosis
+
+The app is persisting notifications and the backend has registered FCM tokens, but the automatic worker/trigger that claims eligible delivery pairs and calls Firebase is not configured in the inspected production topology. This explains why messages can appear in the in-app inbox while no corresponding FCM delivery attempts or device pushes are observed.
+
+This is an execution/configuration gap, not evidence that the notification-insert path failed. The 19 eligible pairs are a read-only snapshot and may change as notifications are read, tokens rotate, profiles change, or devices acknowledge Realtime delivery.
+
+### Remaining production activation gates
+
+1. Confirm the existing Render webhook endpoint deployment is live and its protected HMAC environment value is present without exposing the value.
+2. Obtain explicit authorization before enabling `pg_cron`/`pg_net`, creating Vault secrets, or scheduling the production job.
+3. After approval, configure the documented due-work-only Supabase Cron trigger; do not add a second sender or a polling loop to the Free web service.
+4. Run a non-sensitive synthetic notification through the scheduled path and verify the Render aggregate dispatch result, FCM provider acceptance, and receipt on a dedicated test device.
+5. Verify the same test across foreground/background states, notification permission granted/denied, token refresh, sign-out, and account switching.
+
+Until those gates pass, FCM remains unverified in production and the persistent in-app inbox remains authoritative.
