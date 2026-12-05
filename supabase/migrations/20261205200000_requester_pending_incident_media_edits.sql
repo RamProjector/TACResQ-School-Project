@@ -292,10 +292,12 @@ BEGIN
     RAISE EXCEPTION 'Active requester authentication is required' USING ERRCODE = '42501';
   END IF;
 
+  -- Read first without a row lock so the incident can be locked before the
+  -- reservation. All edit operations use incident -> attachment/reservation
+  -- lock order, avoiding a reserve/finalize/remove deadlock.
   SELECT * INTO v_reservation
     FROM private.incident_media_edit_upload_reservations r
-   WHERE r.reservation_id = p_reservation_id AND r.profile_id = v_profile_id
-   FOR UPDATE;
+   WHERE r.reservation_id = p_reservation_id AND r.profile_id = v_profile_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Media edit reservation was not found' USING ERRCODE = 'P0002';
   END IF;
@@ -313,9 +315,6 @@ BEGIN
     END IF;
     RAISE EXCEPTION 'Consumed media edit reservation has no attachment record' USING ERRCODE = '55000';
   END IF;
-  IF v_reservation.expires_at <= now() THEN
-    RAISE EXCEPTION 'Media edit reservation expired; reserve the upload again' USING ERRCODE = '57014';
-  END IF;
 
   SELECT * INTO v_incident FROM public.incidents i
    WHERE i.id = v_reservation.incident_id AND i.requester_id = v_profile_id
@@ -326,6 +325,30 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'The incident is no longer pending and unassigned; media edits are blocked'
       USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_reservation
+    FROM private.incident_media_edit_upload_reservations r
+   WHERE r.reservation_id = p_reservation_id AND r.profile_id = v_profile_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Media edit reservation was not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_reservation.consumed_at IS NOT NULL THEN
+    SELECT * INTO v_attachment FROM public.incident_media_attachments a
+     WHERE a.storage_path = v_reservation.object_path;
+    IF FOUND THEN
+      RETURN jsonb_build_object(
+        'attachment_id', v_attachment.attachment_id, 'incident_id', v_attachment.incident_id,
+        'uploaded_by', v_attachment.uploaded_by, 'storage_path', v_attachment.storage_path,
+        'media_kind', v_attachment.media_kind, 'mime_type', v_attachment.mime_type,
+        'size_bytes', v_attachment.size_bytes, 'uploaded_at', v_attachment.uploaded_at
+      );
+    END IF;
+    RAISE EXCEPTION 'Consumed media edit reservation has no attachment record' USING ERRCODE = '55000';
+  END IF;
+  IF v_reservation.expires_at <= now() THEN
+    RAISE EXCEPTION 'Media edit reservation expired; reserve the upload again' USING ERRCODE = '57014';
   END IF;
 
   IF v_reservation.replaces_attachment_id IS NOT NULL THEN
@@ -399,6 +422,7 @@ SET search_path = pg_catalog
 AS $function$
 DECLARE
   v_profile_id bigint;
+  v_incident_id bigint;
   v_attachment public.incident_media_attachments%ROWTYPE;
 BEGIN
   v_profile_id := private.tacresq_auth_profile_id();
@@ -407,25 +431,42 @@ BEGIN
     RAISE EXCEPTION 'Active requester authentication is required' USING ERRCODE = '42501';
   END IF;
 
+  SELECT a.incident_id INTO v_incident_id
+    FROM public.incident_media_attachments a
+   WHERE a.attachment_id = p_attachment_id AND a.uploaded_by = v_profile_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Attachment was not found for this requester' USING ERRCODE = 'P0002';
+  END IF;
+
+  -- Keep the same lock order as reserve/finalize: incident first, attachment second.
+  PERFORM 1 FROM public.incidents i
+   WHERE i.id = v_incident_id AND i.requester_id = v_profile_id
+     AND i.status = 'pending'
+   FOR UPDATE;
+  IF NOT FOUND OR EXISTS (
+    SELECT 1 FROM public.incident_assignments a WHERE a.incident_id = v_incident_id
+  ) THEN
+    -- An already removed attachment is idempotently acknowledged even after
+    -- assignment; no new mutation is made in that case.
+    SELECT * INTO v_attachment FROM public.incident_media_attachments a
+     WHERE a.attachment_id = p_attachment_id AND a.uploaded_by = v_profile_id;
+    IF FOUND AND v_attachment.removed_at IS NOT NULL THEN
+      RETURN true;
+    END IF;
+    RAISE EXCEPTION 'Only attachments on a pending, unassigned incident may be removed'
+      USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_attachment FROM public.incident_media_attachments a
-   WHERE a.attachment_id = p_attachment_id AND a.uploaded_by = v_profile_id
+   WHERE a.attachment_id = p_attachment_id
+     AND a.incident_id = v_incident_id
+     AND a.uploaded_by = v_profile_id
    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Attachment was not found for this requester' USING ERRCODE = 'P0002';
   END IF;
   IF v_attachment.removed_at IS NOT NULL THEN
     RETURN true;
-  END IF;
-
-  PERFORM 1 FROM public.incidents i
-   WHERE i.id = v_attachment.incident_id AND i.requester_id = v_profile_id
-     AND i.status = 'pending'
-   FOR UPDATE;
-  IF NOT FOUND OR EXISTS (
-    SELECT 1 FROM public.incident_assignments a WHERE a.incident_id = v_attachment.incident_id
-  ) THEN
-    RAISE EXCEPTION 'Only attachments on a pending, unassigned incident may be removed'
-      USING ERRCODE = '42501';
   END IF;
 
   UPDATE public.incident_media_attachments
@@ -435,7 +476,7 @@ BEGIN
   INSERT INTO private.incident_media_edit_events (
     incident_id, actor_profile_id, action, attachment_id
   ) VALUES (
-    v_attachment.incident_id, v_profile_id, 'remove', p_attachment_id
+    v_incident_id, v_profile_id, 'remove', p_attachment_id
   );
   RETURN true;
 END;
