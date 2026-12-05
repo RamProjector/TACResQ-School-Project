@@ -2,6 +2,8 @@ package com.tacresq.app.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,6 +90,13 @@ import com.tacresq.app.ui.profile.TotpSettingsSection
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private fun openAppNotificationSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+    )
+}
 
 private const val NOTIFICATION_PERMISSION_PREFERENCES = "tacresq_notification_settings"
 private const val NOTIFICATION_PERMISSION_PROMPT_SHOWN = "notification_permission_prompt_shown"
@@ -545,6 +554,7 @@ internal fun RoleSectionScreen(
     historyStatusMessage: String? = null,
 ) {
     if (user.role == Role.ADMIN) return
+    val context = LocalContext.current
     if (destination == AppDestination.ALERTS) {
         NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat)
         return
@@ -763,9 +773,9 @@ internal fun RoleSectionScreen(
 
                         androidx.compose.material3.HorizontalDivider()
 
-                        // App Settings & Theme Selection
+                        // Appearance and notification preferences belong with app settings, not account identity.
                         Text(
-                            "App Settings & Theme",
+                            "App settings",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -781,6 +791,18 @@ internal fun RoleSectionScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                             }
+                        }
+
+                        Text(
+                            "Control whether TACResQ can send push alerts on this device.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { openAppNotificationSettings(context) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text("Notification settings")
                         }
 
                         androidx.compose.material3.HorizontalDivider()

@@ -401,13 +401,13 @@ for required in (
 
 
 # Notification permission stays optional and can be managed from the in-app inbox.
-permission_screen = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
+permission_screen = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 for required in (
     "Push alerts are optional. This inbox remains available if notifications are disabled.",
     "Settings.ACTION_APP_NOTIFICATION_SETTINGS",
-    "Manage Android notification settings",
+    "Notification settings",
 ):
-    assert required in permission_screen, f"Notification permission recovery path missing: {required}"
+    assert required in permission_screen, f"Profile notification settings entry missing: {required}"
 
 
 # Dedicated emergency notification channel: field-unit assignments and new dispatcher requests are urgent.
@@ -507,3 +507,10 @@ assert 'android:fillType="evenOdd"' in notification_icon
 assert 'android:fillColor="#0B2035"' not in notification_icon, (
     "Notification small icon must remain a transparent monochrome silhouette, not a launcher-style background."
 )
+
+profile_start = permission_screen.index("destination == AppDestination.PROFILE -> {")
+profile_section = permission_screen[profile_start:]
+assert '"App settings"' in profile_section, "Profile must group preferences under App settings"
+assert 'onClick = { openAppNotificationSettings(context) }' in profile_section, "Profile must open Android notification settings"
+inbox = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
+assert "Manage Android notification settings" not in inbox, "Notification settings shortcut must not remain in the inbox"
