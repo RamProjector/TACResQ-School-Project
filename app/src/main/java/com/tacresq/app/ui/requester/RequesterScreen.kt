@@ -809,6 +809,9 @@ class RequesterViewModel(
         body: RequestBody,
         replacesAttachmentId: String? = null,
     ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> {
+        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
+            return Result.failure(IllegalStateException("Refresh the current request status before editing attachments."))
+        }
         if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) {
             return Result.failure(IllegalStateException("Wait for the current attachment edit to finish."))
         }
@@ -833,6 +836,10 @@ class RequesterViewModel(
     }
 
     fun removeIncidentMediaForEdit(incidentId: Long, attachmentId: String) {
+        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
+            _state.update { it.copy(editMediaError = "Refresh the current request status before editing attachments.") }
+            return
+        }
         if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) return
         _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
         viewModelScope.launch {
@@ -1034,6 +1041,7 @@ fun RequesterScreen(
     var previewEditMediaVideoPath by remember { mutableStateOf<String?>(null) }
     var previewEditMediaError by remember { mutableStateOf<String?>(null) }
     var editReplacementAttachmentId by remember { mutableStateOf<String?>(null) }
+    var editMediaSelectionError by remember { mutableStateOf<String?>(null) }
     val editMediaPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
     ) { picked ->
@@ -1041,6 +1049,12 @@ fun RequesterScreen(
         val replacementId = editReplacementAttachmentId
         val availableSlots = if (replacementId != null) 1
             else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
+        editMediaSelectionError = when {
+            picked.isEmpty() -> null
+            availableSlots == 0 -> "This request already has five attachments. Remove one before adding another."
+            picked.size > availableSlots -> "Only $availableSlots additional attachment(s) fit within the five-file limit."
+            else -> null
+        }
         val selected = picked.take(availableSlots)
         selected.forEach { uri ->
             runCatching {
@@ -1061,7 +1075,15 @@ fun RequesterScreen(
                     "video/mp4", "video/webm" -> 50L * 1024L * 1024L
                     else -> 0L
                 }
-                if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) continue
+                if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
+                    editMediaSelectionError = when {
+                        mimeType == null -> "The selected file type could not be verified."
+                        maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
+                        mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
+                        else -> "Videos must be 50 MiB or smaller."
+                    }
+                    continue
+                }
                 val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
                 val result = vm.uploadIncidentMediaEdit(
                     editing.id,
@@ -2077,12 +2099,13 @@ fun RequesterScreen(
                                 )
                             }
                             TextButton(
-                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
                                 onClick = { previewingEditMedia = attachment },
                             ) { Text("Preview") }
                             TextButton(
-                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
                                 onClick = {
+                                    editMediaSelectionError = null
                                     editReplacementAttachmentId = attachment.attachmentId
                                     editMediaPicker.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
@@ -2090,7 +2113,7 @@ fun RequesterScreen(
                                 },
                             ) { Text("Replace") }
                             TextButton(
-                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
                                 onClick = { vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId) },
                             ) { Text("Remove") }
                         }
@@ -2102,12 +2125,28 @@ fun RequesterScreen(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
                             )
                         },
-                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading &&
                             state.editMediaAttachments.size < 5,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Add photos or videos (${state.editMediaAttachments.size}/5)") }
                     state.editMediaError?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(
+                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = { vm.loadIncidentMediaForEdit(editing.id) },
+                            ) { Text("Reload") }
+                        }
+                    }
+                    editMediaSelectionError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (!requesterActionsEnabled) {
+                        Text(
+                            "Attachment changes are paused until the latest request status is confirmed.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     if (state.editMediaBusy) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
