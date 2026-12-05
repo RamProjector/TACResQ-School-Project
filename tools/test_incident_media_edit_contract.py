@@ -29,6 +29,31 @@ if "api_reserve_incident_media_upload" not in foundation:
     missing.append("existing initial upload reservation remains present")
 if "DELETE FROM storage.objects" in migration.upper():
     missing.append("migration must not introduce storage object deletion")
+if r"\\." in migration:
+    missing.append("SQL media object-path regex must use a single escaped literal dot")
+runtime = Path("tools/test_incident_request_media_storage_policies.sql").read_text()
+for item in (
+    "api_reserve_incident_media_edit_upload",
+    "api_finalize_incident_media_edit_upload",
+    "api_remove_incident_media_attachment",
+    "Requester media edits must be rejected after assignment",
+    "Requester media replacement did not finalize",
+    "Soft removal must retain the private Storage object",
+    "Requester media edit reservations must enforce a five-attachment ceiling",
+):
+    if item not in runtime:
+        missing.append("runtime SQL coverage missing: " + item)
+lifecycle = Path("tools/test_account_lifecycle_foundation.sql").read_text()
+for item in (
+    "api_reserve_incident_media_edit_upload",
+    "api_finalize_incident_media_edit_upload",
+    "api_remove_incident_media_attachment",
+    "Suspended requester unexpectedly reserved an incident media edit upload",
+    "Suspended requester unexpectedly finalized an incident media edit upload",
+    "Suspended requester unexpectedly removed an incident media attachment",
+):
+    if item not in lifecycle:
+        missing.append("suspended-account runtime coverage missing: " + item)
 if missing:
     raise SystemExit("Incident media edit security contract failed: " + ", ".join(missing))
 print(f"Incident media edit security contract passed: {len(required) + 3} checks.")
