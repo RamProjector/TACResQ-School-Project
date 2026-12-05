@@ -855,9 +855,9 @@ fun RequesterScreen(
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val selectedMediaUris = selectedMediaUriStrings.map(Uri::parse)
-    var mediaSubmissionBaseline by remember { mutableStateOf<Set<Long>?>(null) }
+    var mediaSubmissionBaseline by rememberSaveable { mutableStateOf<List<Long>?>(null) }
     LaunchedEffect(state.incidents, state.sending, state.error) {
-        val baseline = mediaSubmissionBaseline ?: return@LaunchedEffect
+        val baseline = mediaSubmissionBaseline?.toSet() ?: return@LaunchedEffect
         val acceptedIncident = state.incidents.firstOrNull { it.id !in baseline }
         when {
             acceptedIncident != null && !state.sending -> {
@@ -1693,7 +1693,7 @@ fun RequesterScreen(
                                                         )
                                                     }
                                                 }
-                                                mediaSubmissionBaseline = state.incidents.map { it.id }.toSet()
+                                                mediaSubmissionBaseline = state.incidents.map { it.id }
                                                 vm.sendSos(type, description, locationNotes, payloads)
                                             } catch (failure: Exception) {
                                                 mediaSelectionError = failure.message ?: "Selected media could not be prepared. Try selecting it again."
