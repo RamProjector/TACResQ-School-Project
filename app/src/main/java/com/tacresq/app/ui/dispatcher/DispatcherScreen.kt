@@ -1105,26 +1105,6 @@ private fun UnitCard(unit: User) {
         }
     }
 
-    selectedImage?.let { bitmap ->
-        Dialog(onDismissRequest = { selectedImage = null }) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = "Enlarged incident photo",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { selectedImage = null }) { Text("Close") }
-                    }
-                }
-            }
-        }
-    }
 }
 
 private fun decodeIncidentReviewBitmap(bytes: ByteArray): ImageBitmap? {
@@ -1348,6 +1328,27 @@ private fun IncidentReviewScreen(
                         downloadErrors[attachment.attachmentId]?.let {
                             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedImage?.let { bitmap ->
+        Dialog(onDismissRequest = { selectedImage = null }) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "Enlarged incident photo",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { selectedImage = null }) { Text("Close") }
                     }
                 }
             }
