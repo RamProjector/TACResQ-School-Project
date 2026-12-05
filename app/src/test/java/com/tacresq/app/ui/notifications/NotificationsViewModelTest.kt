@@ -24,6 +24,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 
 class NotificationsViewModelTest {
     private val mainDispatcher = UnconfinedTestDispatcher()
@@ -36,6 +38,18 @@ class NotificationsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun notificationDateGroupsUseTodayYesterdayAndEarlier() {
+        val today = LocalDate.of(2026, 12, 5)
+        fun timestamp(date: LocalDate): String =
+            date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toString()
+
+        assertEquals("Today", notificationDateGroup(timestamp(today), today))
+        assertEquals("Yesterday", notificationDateGroup(timestamp(today.minusDays(1)), today))
+        assertEquals("Earlier", notificationDateGroup(timestamp(today.minusDays(2)), today))
+        assertEquals("Earlier", notificationDateGroup("not-a-timestamp", today))
     }
 
     @Test
