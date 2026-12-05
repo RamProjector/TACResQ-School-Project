@@ -1019,13 +1019,19 @@ fun RequesterScreen(
     var pendingCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     fun addCapturedEvidence(uriString: String?) {
-        if (uriString == null) return
+        if (uriString == null) {
+            pendingCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+            pendingCaptureUriString = null
+            pendingCaptureFilePath = null
+            mediaSelectionError = "Captured evidence could not be attached. Please try again."
+            return
+        }
         val current = selectedMediaUriStrings
         if (current.size >= 5) {
             mediaSelectionError = "You can attach up to five files."
-            pendingCaptureFilePath?.let { File(it).delete() }
+            pendingCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
         } else {
-            selectedMediaUriStrings = (current + uriString).distinct().take(5)
+            selectedMediaUriStrings = mergeRequesterEvidenceUris(current, listOf(uriString))
             pendingCaptureFilePath?.let { path ->
                 capturedEvidencePaths = capturedEvidencePaths + (uriString to path)
             }
@@ -2646,6 +2652,14 @@ fun RequesterScreen(
                 TextButton(onClick = {
                     showDiscardConfirmation = false
                     showManualPinPicker = false
+                    capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }
+                    pendingCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+                    capturedEvidencePaths = emptyMap()
+                    selectedMediaUriStrings = emptyList()
+                    pendingCaptureUriString = null
+                    pendingCaptureFilePath = null
+                    mediaSelectionError = null
+                    mediaSubmissionBaseline = null
                     selectedType = null
                     emergencyTypeError = false
                     descriptionError = false

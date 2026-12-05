@@ -47,4 +47,20 @@ assert "capturedEvidencePaths.values.forEach { path -> runCatching { File(path).
 assert "capturedEvidencePaths[uriString]?.let { path ->" in requester, (
     "Removing a captured attachment must delete its temporary cache file."
 )
-print("PASS: requester evidence capture is camera-only and FileProvider access is scoped to its private cache directory.")
+assert "selectedMediaUriStrings = mergeRequesterEvidenceUris(current, listOf(uriString))" in requester, (
+    "Camera capture must use the tested deduplication and five-attachment merge helper."
+)
+assert "Captured evidence could not be attached. Please try again." in requester, (
+    "A successful camera callback without a restored URI must report the failure and clean up."
+)
+discard = requester.split('if (showDiscardConfirmation)', 1)[1].split('if (showEditEvidenceSourceDialog)', 1)[0]
+for required in (
+    "capturedEvidencePaths.values.forEach",
+    "pendingCaptureFilePath?.let",
+    "capturedEvidencePaths = emptyMap()",
+    "selectedMediaUriStrings = emptyList()",
+    "pendingCaptureUriString = null",
+    "pendingCaptureFilePath = null",
+):
+    assert required in discard, f"Discarding an SOS draft must reset camera evidence state: {required}"
+print("PASS: requester evidence capture is camera-only, scoped to private cache, and cleans up discarded or invalid captures.")
