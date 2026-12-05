@@ -427,6 +427,31 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      1, '00000000-0000-4000-8000-000000000985'::uuid,
+      'image/jpeg', 4, NULL
+    );
+    RAISE EXCEPTION 'Suspended requester unexpectedly reserved an incident media edit upload';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_finalize_incident_media_edit_upload(
+      '00000000-0000-4000-8000-000000000986'::uuid
+    );
+    RAISE EXCEPTION 'Suspended requester unexpectedly finalized an incident media edit upload';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_remove_incident_media_attachment(
+      '00000000-0000-4000-8000-000000000987'::uuid
+    );
+    RAISE EXCEPTION 'Suspended requester unexpectedly removed an incident media attachment';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
   IF public.api_claim_incident(1)->>'code' IS DISTINCT FROM 'UNAUTHORIZED' THEN
     RAISE EXCEPTION 'Suspended caller must not enter the incident claim workflow';
   END IF;

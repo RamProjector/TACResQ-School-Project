@@ -18,6 +18,8 @@ import android.graphics.BitmapFactory
 import android.provider.Settings
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,8 +68,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +93,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.locationbutton.compose.LocationButton
 import androidx.core.locationbutton.compose.LocationButtonTextType
 import androidx.lifecycle.Lifecycle
@@ -119,6 +125,8 @@ import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
+import com.tacresq.app.ui.common.ZoomableIncidentImage
+import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -202,6 +210,11 @@ data class RequesterUiState(
     val mediaUploadIncidentId: Long? = null,
     val mediaUploadProgress: String? = null,
     val failedMediaUploads: List<PendingRequesterMedia> = emptyList(),
+    val editMediaIncidentId: Long? = null,
+    val editMediaAttachments: List<com.tacresq.app.data.remote.IncidentMediaAttachment> = emptyList(),
+    val editMediaLoading: Boolean = false,
+    val editMediaBusy: Boolean = false,
+    val editMediaError: String? = null,
 )
 
 internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int? {
@@ -753,6 +766,126 @@ class RequesterViewModel(
         return abs(returnedAt - fix.capturedAtEpochMillis) <= 2_000L
     }
 
+    private var editMediaLoadJob: Job? = null
+
+    suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
+        repo.downloadIncidentMedia(path)
+
+    fun loadIncidentMediaForEdit(incidentId: Long) {
+        if (incidentId <= 0) return
+        editMediaLoadJob?.cancel()
+        _state.update {
+            it.copy(
+                editMediaIncidentId = incidentId,
+                editMediaAttachments = emptyList(),
+                editMediaLoading = true,
+                editMediaError = null,
+            )
+        }
+        editMediaLoadJob = viewModelScope.launch {
+            repo.incidentMedia(incidentId)
+                .onSuccess { attachments ->
+                    _state.update { current ->
+                        if (current.editMediaIncidentId != incidentId) current
+                        else current.copy(editMediaAttachments = attachments, editMediaLoading = false)
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update { current ->
+                        if (current.editMediaIncidentId != incidentId) current
+                        else current.copy(
+                            editMediaLoading = false,
+                            editMediaError = failure.message ?: "Request attachments could not be loaded.",
+                        )
+                    }
+                }
+        }
+    }
+
+    suspend fun uploadIncidentMediaEdit(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        sizeBytes: Long,
+        body: RequestBody,
+        replacesAttachmentId: String? = null,
+    ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> {
+        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
+            val message = "Refresh the current request status before editing attachments."
+            _state.update { it.copy(editMediaError = message) }
+            return Result.failure(IllegalStateException(message))
+        }
+        if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) {
+            val message = "Wait for the current attachment edit to finish."
+            _state.update { it.copy(editMediaError = message) }
+            return Result.failure(IllegalStateException(message))
+        }
+        _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
+        try {
+            val result = try {
+                repo.uploadIncidentMediaEdit(
+                    incidentId, clientUploadId, mimeType, sizeBytes, body, replacesAttachmentId,
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                Result.failure(failure)
+            }
+            result.onSuccess { attachment ->
+                _state.update { current ->
+                    if (current.editMediaIncidentId != incidentId) current
+                    else current.copy(
+                        editMediaAttachments = (current.editMediaAttachments.filterNot {
+                            it.attachmentId == replacesAttachmentId || it.attachmentId == attachment.attachmentId
+                        } + attachment).sortedBy { it.uploadedAt },
+                    )
+                }
+            }.onFailure { failure ->
+                _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be uploaded.") }
+            }
+            return result
+        } finally {
+            _state.update { it.copy(editMediaBusy = false) }
+        }
+    }
+
+    fun removeIncidentMediaForEdit(incidentId: Long, attachmentId: String) {
+        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
+            _state.update { it.copy(editMediaError = "Refresh the current request status before editing attachments.") }
+            return
+        }
+        if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) return
+        _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
+        viewModelScope.launch {
+            try {
+                val result = try {
+                    repo.removeIncidentMediaAttachment(attachmentId)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    Result.failure(failure)
+                }
+                result
+                    .onSuccess { removed ->
+                        _state.update { current ->
+                            if (current.editMediaIncidentId != incidentId) current
+                            else current.copy(
+                                editMediaAttachments = if (removed) current.editMediaAttachments.filterNot {
+                                    it.attachmentId == attachmentId
+                                } else current.editMediaAttachments,
+                                editMediaError = if (removed) null else "The server did not confirm attachment removal.",
+                            )
+                        }
+                    }
+                    .onFailure { failure ->
+                        _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be removed.") }
+                    }
+            } finally {
+                _state.update { it.copy(editMediaBusy = false) }
+            }
+        }
+    }
+
     fun updateMyIncident(
         incident: Incident,
         type: IncidentType,
@@ -927,6 +1060,68 @@ fun RequesterScreen(
     var showPendingSosDiscardConfirmation by remember { mutableStateOf(false) }
     var incidentToCancel by rememberSaveable { mutableStateOf<Long?>(null) }
     var incidentToEdit by remember { mutableStateOf<Incident?>(null) }
+    var previewingEditMedia by remember { mutableStateOf<com.tacresq.app.data.remote.IncidentMediaAttachment?>(null) }
+    var previewEditMediaBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var previewEditMediaVideoPath by remember { mutableStateOf<String?>(null) }
+    var previewEditMediaError by remember { mutableStateOf<String?>(null) }
+    var editReplacementAttachmentId by remember { mutableStateOf<String?>(null) }
+    var editMediaSelectionError by remember { mutableStateOf<String?>(null) }
+    val editMediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+    ) { picked ->
+        val editing = incidentToEdit ?: return@rememberLauncherForActivityResult
+        val replacementId = editReplacementAttachmentId
+        val availableSlots = if (replacementId != null) 1
+            else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
+        editMediaSelectionError = when {
+            picked.isEmpty() -> null
+            availableSlots == 0 -> "This request already has five attachments. Remove one before adding another."
+            picked.size > availableSlots -> "Only $availableSlots additional attachment(s) fit within the five-file limit."
+            else -> null
+        }
+        val selected = picked.take(availableSlots)
+        selected.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+        scope.launch {
+            for (uri in selected) {
+                val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
+                val sizeBytes = runCatching {
+                    context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                }.getOrNull() ?: -1L
+                val maxBytes = when (mimeType) {
+                    "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
+                    "video/mp4", "video/webm" -> 50L * 1024L * 1024L
+                    else -> 0L
+                }
+                if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
+                    editMediaSelectionError = when {
+                        mimeType == null -> "The selected file type could not be verified."
+                        maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
+                        mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
+                        else -> "Videos must be 50 MiB or smaller."
+                    }
+                    continue
+                }
+                val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
+                val result = vm.uploadIncidentMediaEdit(
+                    editing.id,
+                    java.util.UUID.randomUUID().toString(),
+                    mimeType,
+                    sizeBytes,
+                    body,
+                    replacementId,
+                )
+                if (result.isFailure) break
+            }
+            editReplacementAttachmentId = null
+        }
+    }
     var editType by rememberSaveable { mutableStateOf(IncidentType.MEDICAL) }
     var editDescription by rememberSaveable { mutableStateOf("") }
     var editLocationNotes by rememberSaveable { mutableStateOf("") }
@@ -966,6 +1161,38 @@ fun RequesterScreen(
             delay(500)
             vm.saveRequesterDraft(selectedType, description, locationNotes)
         }
+    }
+    LaunchedEffect(incidentToEdit?.id) {
+        editMediaSelectionError = null
+        editReplacementAttachmentId = null
+        incidentToEdit?.id?.let(vm::loadIncidentMediaForEdit)
+    }
+    LaunchedEffect(previewingEditMedia?.attachmentId) {
+        val attachment = previewingEditMedia ?: return@LaunchedEffect
+        previewEditMediaBitmap = null
+        previewEditMediaVideoPath = null
+        previewEditMediaError = null
+        vm.downloadIncidentMedia(attachment.storagePath)
+            .onSuccess { bytes ->
+                if (attachment.mediaKind == "image") {
+                    previewEditMediaBitmap = withContext(Dispatchers.IO) {
+                        decodeIncidentMediaBitmap(bytes)
+                    }
+                    if (previewEditMediaBitmap == null) {
+                        previewEditMediaError = "This photo could not be decoded on this device."
+                    }
+                } else {
+                    val file = withContext(Dispatchers.IO) {
+                        val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                        java.io.File.createTempFile("tacresq-edit-preview-", ".$extension", context.cacheDir)
+                            .apply { writeBytes(bytes) }
+                    }
+                    previewEditMediaVideoPath = file.absolutePath
+                }
+            }
+            .onFailure { failure ->
+                previewEditMediaError = failure.message ?: "The attachment could not be downloaded."
+            }
     }
     LaunchedEffect(incidentToEdit?.id, incidentToEdit?.requesterLastEditedAt) {
         while (incidentToEdit != null) {
@@ -1826,7 +2053,7 @@ fun RequesterScreen(
     if (incidentToEdit != null && !confirmingEdit) {
         val editing = incidentToEdit!!
         AlertDialog(
-            onDismissRequest = { if (!state.sending) { incidentToEdit = null; confirmingEdit = false } },
+            onDismissRequest = { if (!state.sending && !state.editMediaBusy) { incidentToEdit = null; confirmingEdit = false } },
             title = { Text("Edit " + requesterRequestLabel(editing.id, state.incidents)) },
             text = {
                 Column(
@@ -1868,6 +2095,91 @@ fun RequesterScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedButton(onClick = { showEditMapPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Correct map pin") }
+                    SectionHeading("Photos and videos")
+                    Text(
+                        "Attachment changes save immediately. Add, replace, or remove up to five files while this request is pending and unassigned.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.editMediaLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Loading request attachments…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    state.editMediaAttachments.forEach { attachment ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    if (attachment.mediaKind == "video") "Video attachment" else "Photo attachment",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    "${attachment.mimeType} · %.1f MiB".format(Locale.US, attachment.sizeBytes / 1_048_576.0),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = { previewingEditMedia = attachment },
+                            ) { Text("Preview") }
+                            TextButton(
+                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = {
+                                    editMediaSelectionError = null
+                                    editReplacementAttachmentId = attachment.attachmentId
+                                    editMediaPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                    )
+                                },
+                            ) { Text("Replace") }
+                            TextButton(
+                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = { vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId) },
+                            ) { Text("Remove") }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            editReplacementAttachmentId = null
+                            editMediaPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                            )
+                        },
+                        enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading &&
+                            state.editMediaAttachments.size < 5,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Add photos or videos (${state.editMediaAttachments.size}/5)") }
+                    state.editMediaError?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(
+                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = { vm.loadIncidentMediaForEdit(editing.id) },
+                            ) { Text("Reload") }
+                        }
+                    }
+                    editMediaSelectionError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (!requesterActionsEnabled) {
+                        Text(
+                            "Attachment changes are paused until the latest request status is confirmed.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (state.editMediaBusy) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Saving attachment changes…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     if (editing.requesterEditCount > 0 && editCooldownSeconds > 0 && !urgentLocationCorrection) {
                         Text("You can make another edit in " + editCooldownSeconds + "s.", color = MaterialTheme.colorScheme.error)
                     } else if (editing.requesterEditCount > 0 && editCooldownSeconds > 0 && urgentLocationCorrection) {
@@ -1877,7 +2189,8 @@ fun RequesterScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !state.sending && (editCooldownSeconds == 0L || urgentLocationCorrection),
+                    enabled = !state.sending && !state.editMediaBusy && !state.editMediaLoading &&
+                        (editCooldownSeconds == 0L || urgentLocationCorrection),
                     onClick = {
                         if (editing.requesterEditCount == 0) {
                             incidentToEdit = null
@@ -1892,8 +2205,136 @@ fun RequesterScreen(
                     },
                 ) { Text(if (editing.requesterEditCount == 0) "Save correction" else "Review changes") }
             },
-            dismissButton = { TextButton(onClick = { incidentToEdit = null; confirmingEdit = false }) { Text("Keep current request") } },
+            dismissButton = { TextButton(enabled = !state.editMediaBusy && !state.editMediaLoading, onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Close editor") } },
         )
+    }
+
+    DisposableEffect(previewEditMediaVideoPath) {
+        val path = previewEditMediaVideoPath
+        onDispose { path?.let { java.io.File(it).delete() } }
+    }
+
+    previewingEditMedia?.let { attachment ->
+        val previewIndex = state.editMediaAttachments.indexOfFirst {
+            it.attachmentId == attachment.attachmentId
+        }
+        Dialog(
+            onDismissRequest = {
+                previewingEditMedia = null
+                previewEditMediaBitmap = null
+                previewEditMediaVideoPath = null
+                previewEditMediaError = null
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = androidx.compose.ui.graphics.Color.Black,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            if (attachment.mediaKind == "video") "Video attachment" else "Photo attachment",
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        TextButton(
+                            onClick = {
+                                previewingEditMedia = null
+                                previewEditMediaBitmap = null
+                                previewEditMediaVideoPath = null
+                                previewEditMediaError = null
+                            },
+                        ) { Text("Close", color = androidx.compose.ui.graphics.Color.White) }
+                    }
+                    when (attachment.mediaKind) {
+                        "image" -> {
+                            val bitmap = previewEditMediaBitmap
+                            if (bitmap != null) {
+                                ZoomableIncidentImage(
+                                    bitmap = bitmap,
+                                    contentDescription = "Requester incident photo. Pinch to zoom, drag to pan, double tap to toggle zoom.",
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    onSwipePrevious = {
+                                        if (previewIndex > 0) {
+                                            previewingEditMedia = state.editMediaAttachments[previewIndex - 1]
+                                        }
+                                    },
+                                    onSwipeNext = {
+                                        if (previewIndex in 0 until state.editMediaAttachments.lastIndex) {
+                                            previewingEditMedia = state.editMediaAttachments[previewIndex + 1]
+                                        }
+                                    },
+                                )
+                            } else if (previewEditMediaError == null) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+                        "video" -> {
+                            val path = previewEditMediaVideoPath
+                            if (path != null) {
+                                key(attachment.attachmentId) {
+                                    AndroidView(
+                                        factory = { viewContext ->
+                                            VideoView(viewContext).apply {
+                                                val controls = MediaController(viewContext)
+                                                controls.setAnchorView(this)
+                                                setMediaController(controls)
+                                                setVideoPath(path)
+                                                setOnPreparedListener { player -> player.start() }
+                                                setOnErrorListener { _, _, _ ->
+                                                    previewEditMediaError = "This video format could not be played on this device."
+                                                    true
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                    )
+                                }
+                            } else if (previewEditMediaError == null) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+                    }
+                    previewEditMediaError?.let {
+                        Text(it, color = androidx.compose.ui.graphics.Color.White)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val currentIndex = state.editMediaAttachments.indexOfFirst {
+                            it.attachmentId == attachment.attachmentId
+                        }
+                        TextButton(
+                            enabled = currentIndex > 0,
+                            onClick = {
+                                previewingEditMedia = state.editMediaAttachments.getOrNull(currentIndex - 1)
+                            },
+                        ) { Text("Previous", color = androidx.compose.ui.graphics.Color.White) }
+                        TextButton(
+                            enabled = currentIndex >= 0 && currentIndex < state.editMediaAttachments.lastIndex,
+                            onClick = {
+                                previewingEditMedia = state.editMediaAttachments.getOrNull(currentIndex + 1)
+                            },
+                        ) { Text("Next", color = androidx.compose.ui.graphics.Color.White) }
+                    }
+                }
+            }
+        }
     }
 
     if (showEditMapPicker) {

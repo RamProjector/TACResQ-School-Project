@@ -8,6 +8,12 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
    '{"name":"Media Dispatcher","phone":"+63917000172","role":"requester"}'::jsonb),
   ('00000000-0000-4000-8000-000000000283', 'request-media-unrelated-173@example.test',
    '{"name":"Media Unrelated","phone":"+63917000173","role":"requester"}'::jsonb);
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-4000-8000-000000000285', 'request-media-edit-requester-175@example.test',
+   '{"name":"Media Edit Requester","phone":"+63917000175","role":"requester"}'::jsonb);
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-4000-8000-000000000286', 'request-media-race-responder-176@example.test',
+   '{"name":"Media Race Responder","phone":"+63917000176","role":"responder"}'::jsonb);
 
 DO $request_media_fixture$
 DECLARE
@@ -15,6 +21,9 @@ DECLARE
   responder_id bigint;
   dispatcher_id bigint;
   incident_id bigint;
+  edit_incident_id bigint;
+  edit_requester_id bigint;
+  race_responder_id bigint;
 BEGIN
   SELECT id INTO requester_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000280';
@@ -22,13 +31,21 @@ BEGIN
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000281';
   SELECT id INTO dispatcher_id FROM public.profiles
    WHERE auth_user_id = '00000000-0000-4000-8000-000000000282';
+  SELECT id INTO edit_requester_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000285';
+  SELECT id INTO race_responder_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000286';
 
   UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = requester_id;
+  UPDATE public.profiles SET role = 'requester', duty_status = NULL WHERE id = edit_requester_id;
   UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = responder_id;
+  UPDATE public.profiles SET role = 'responder', duty_status = 'available' WHERE id = race_responder_id;
   UPDATE public.profiles SET role = 'dispatcher', duty_status = NULL WHERE id = dispatcher_id;
 
   INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
   VALUES (responder_id, '10000000-0000-4000-8000-000000000281', statement_timestamp());
+  INSERT INTO private.responder_presence (profile_id, session_id, last_seen_at)
+  VALUES (race_responder_id, '10000000-0000-4000-8000-000000000286', statement_timestamp());
 
   INSERT INTO public.incidents (
     requester_id, type, description, latitude, longitude,
@@ -38,11 +55,22 @@ BEGIN
     11.244, 125.003, now(), 'manual'
   ) RETURNING id INTO incident_id;
 
+  INSERT INTO public.incidents (
+    requester_id, type, description, latitude, longitude,
+    location_recorded_at, location_source
+  ) VALUES (
+    edit_requester_id, 'medical', 'Synthetic pending requester media edit test',
+    11.245, 125.004, now(), 'manual'
+  ) RETURNING id INTO edit_incident_id;
+
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', true);
   PERFORM public.api_assign_incident_team(incident_id, ARRAY[responder_id]);
 
   PERFORM set_config('test.media_incident_id', incident_id::text, false);
   PERFORM set_config('test.media_requester_profile_id', requester_id::text, false);
+  PERFORM set_config('test.media_edit_incident_id', edit_incident_id::text, false);
+  PERFORM set_config('test.media_edit_requester_profile_id', edit_requester_id::text, false);
+  PERFORM set_config('test.media_edit_race_responder_profile_id', race_responder_id::text, false);
   PERFORM set_config('test.media_responder_profile_id', responder_id::text, false);
 END;
 $request_media_fixture$;
@@ -118,6 +146,18 @@ BEGIN
   IF NOT denied THEN
     RAISE EXCEPTION 'Unsupported requester media MIME type must be rejected';
   END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000299'::uuid,
+      NULL, 4
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Null initial media MIME type must be rejected';
+  END IF;
 
   denied := false;
   BEGIN
@@ -138,18 +178,11 @@ BEGIN
     image_path, 'image/jpeg', 4
   ) THEN
     RAISE EXCEPTION
-      'Requester media Storage authorization helper rejected reserved upload (role %, profile %, incident %, path %, reservation count %)',
+      'Requester media Storage authorization helper rejected reserved upload (role %, profile %, incident %, path %)',
       current_user,
       requester_id,
       v_incident_id,
-      image_path,
-      (SELECT count(*)
-         FROM private.incident_media_upload_reservations r
-        WHERE r.object_path = image_path
-          AND r.profile_id = requester_id
-          AND r.incident_id = v_incident_id
-          AND r.consumed_at IS NULL
-          AND r.expires_at > now());
+      image_path;
   END IF;
 
   INSERT INTO storage.objects (bucket_id, name, metadata)
@@ -210,6 +243,239 @@ BEGIN
 END;
 $request_media_authorization$;
 
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000285', false);
+
+DO $request_media_edit_authorization$
+DECLARE
+  v_incident_id bigint := current_setting('test.media_edit_incident_id')::bigint;
+  v_assigned_incident_id bigint := current_setting('test.media_incident_id')::bigint;
+  v_requester_id bigint := private.tacresq_auth_profile_id();
+  v_first_id uuid := '00000000-0000-4000-8000-000000000288';
+  v_replacement_id uuid := '00000000-0000-4000-8000-000000000289';
+  v_first_reservation jsonb;
+  v_replacement_reservation jsonb;
+  v_retry_replacement_reservation jsonb;
+  v_race_reservation jsonb;
+  v_first_attachment jsonb;
+  v_replacement_attachment jsonb;
+  v_first_path text;
+  v_replacement_path text;
+  v_race_path text;
+  v_visible_count integer;
+  v_denied boolean;
+  v_index integer;
+  v_client_id uuid;
+BEGIN
+  -- An assigned incident remains eligible for initial-upload continuity, not edits.
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_assigned_incident_id, '00000000-0000-4000-8000-000000000287'::uuid,
+      'image/jpeg', 4, NULL
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Requester media edits must be rejected after assignment';
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000300'::uuid,
+      NULL, 4, NULL
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Null media edit MIME type must be rejected';
+  END IF;
+
+  v_first_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, v_first_id, 'image/jpeg', 4, NULL
+  );
+  v_first_path := v_first_reservation->>'object_path';
+  IF v_first_path IS DISTINCT FROM format('%s/%s/%s.jpg', v_incident_id, v_requester_id, v_first_id)
+     OR v_first_reservation->>'reservation_id' IS NULL
+     OR v_first_reservation->'consumed' IS DISTINCT FROM 'false'::jsonb THEN
+    RAISE EXCEPTION 'Pending requester media add reservation returned unexpected data: %', v_first_reservation;
+  END IF;
+  IF NOT private.tacresq_incident_media_upload_allows_insert(v_first_path, 'image/jpeg', 4) THEN
+    RAISE EXCEPTION 'Storage INSERT helper rejected a valid pending media edit reservation';
+  END IF;
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES ('incident-request-media', v_first_path, '{"mimetype":"image/jpeg","size":"4"}'::jsonb);
+  v_first_attachment := public.api_finalize_incident_media_edit_upload(
+    (v_first_reservation->>'reservation_id')::uuid
+  );
+  IF v_first_attachment->>'storage_path' IS DISTINCT FROM v_first_path THEN
+    RAISE EXCEPTION 'Pending requester media add did not finalize to the reserved object';
+  END IF;
+
+  v_replacement_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, v_replacement_id, 'image/jpeg', 4,
+    (v_first_attachment->>'attachment_id')::uuid
+  );
+  v_replacement_path := v_replacement_reservation->>'object_path';
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES ('incident-request-media', v_replacement_path, '{"mimetype":"image/jpeg","size":"4"}'::jsonb);
+  v_replacement_attachment := public.api_finalize_incident_media_edit_upload(
+    (v_replacement_reservation->>'reservation_id')::uuid
+  );
+  IF v_replacement_attachment->>'storage_path' IS DISTINCT FROM v_replacement_path THEN
+    RAISE EXCEPTION 'Requester media replacement did not finalize to the reserved object';
+  END IF;
+  v_retry_replacement_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, v_replacement_id, 'image/jpeg', 4,
+    (v_first_attachment->>'attachment_id')::uuid
+  );
+  IF v_retry_replacement_reservation->>'reservation_id'
+       IS DISTINCT FROM v_replacement_reservation->>'reservation_id'
+     OR v_retry_replacement_reservation->'consumed' IS DISTINCT FROM 'true'::jsonb THEN
+    RAISE EXCEPTION 'Replacement reservation retry must remain idempotent after finalization';
+  END IF;
+
+  SELECT count(*) INTO v_visible_count
+    FROM public.incident_media_attachments
+   WHERE incident_id = v_incident_id;
+  IF v_visible_count <> 1 THEN
+    RAISE EXCEPTION 'Replacement must expose exactly one active attachment, found %', v_visible_count;
+  END IF;
+
+  IF public.api_remove_incident_media_attachment(
+    (v_replacement_attachment->>'attachment_id')::uuid
+  ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Requester media soft removal was not acknowledged';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM public.incident_media_attachments
+   WHERE incident_id = v_incident_id;
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'Soft-removed requester media must disappear from the active attachment view';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM storage.objects
+   WHERE bucket_id = 'incident-request-media' AND name = v_replacement_path;
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'Soft-removed media must no longer be readable through Storage';
+  END IF;
+
+  -- Simulate assignment after upload but before finalization. The object remains
+  -- private/orphaned and must never become an attachment after dispatch takes over.
+  v_race_reservation := public.api_reserve_incident_media_edit_upload(
+    v_incident_id, '00000000-0000-4000-8000-000000000297'::uuid,
+    'image/jpeg', 4, NULL
+  );
+  v_race_path := v_race_reservation->>'object_path';
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES ('incident-request-media', v_race_path, '{"mimetype":"image/jpeg","size":"4"}'::jsonb);
+  PERFORM set_config(
+    'test.media_edit_race_reservation_id',
+    v_race_reservation->>'reservation_id',
+    false
+  );
+  PERFORM set_config('test.media_edit_race_path', v_race_path, false);
+  PERFORM set_config('test.media_edit_replacement_path', v_replacement_path, false);
+
+  -- Reservation locking serializes the five-item quota, including parallel adds.
+  -- The pre-existing race reservation counts as one of the five.
+  FOR v_index IN 1..4 LOOP
+    v_client_id := ('00000000-0000-4000-8000-' || lpad((290 + v_index)::text, 12, '0'))::uuid;
+    PERFORM public.api_reserve_incident_media_upload(
+      v_incident_id, v_client_id, 'image/jpeg', 4
+    );
+  END LOOP;
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000296'::uuid,
+      'image/jpeg', 4, NULL
+    );
+  EXCEPTION WHEN program_limit_exceeded THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Requester edit reservations must count in-flight initial uploads against the shared five-file ceiling';
+  END IF;
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000298'::uuid,
+      'image/jpeg', 4
+    );
+  EXCEPTION WHEN program_limit_exceeded THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Initial reservations must count in-flight edit uploads against the shared five-file ceiling';
+  END IF;
+END;
+$request_media_edit_authorization$;
+
+RESET ROLE;
+
+DO $media_storage_retention$
+DECLARE
+  v_visible_count integer;
+BEGIN
+  SELECT count(*) INTO v_visible_count
+    FROM storage.objects
+   WHERE bucket_id = 'incident-request-media'
+     AND name IN (
+       current_setting('test.media_edit_race_path'),
+       current_setting('test.media_edit_replacement_path')
+     );
+  IF v_visible_count <> 2 THEN
+    RAISE EXCEPTION 'Soft-removed and unfinalized media objects must be retained privately for controlled retention';
+  END IF;
+END;
+$media_storage_retention$;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000282', false);
+SET ROLE authenticated;
+DO $request_media_assignment_race$
+DECLARE
+  v_incident_id bigint := current_setting('test.media_edit_incident_id')::bigint;
+  v_responder_id bigint := current_setting('test.media_edit_race_responder_profile_id')::bigint;
+BEGIN
+  PERFORM public.api_assign_incident_team(v_incident_id, ARRAY[v_responder_id]);
+END;
+$request_media_assignment_race$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000285', false);
+SET ROLE authenticated;
+DO $request_media_finalize_after_assignment$
+DECLARE
+  v_incident_id bigint := current_setting('test.media_edit_incident_id')::bigint;
+  v_reservation_id uuid := current_setting('test.media_edit_race_reservation_id')::uuid;
+  v_path text := current_setting('test.media_edit_race_path');
+  v_denied boolean := false;
+  v_visible_count integer;
+BEGIN
+  BEGIN
+    PERFORM public.api_finalize_incident_media_edit_upload(v_reservation_id);
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Media edit finalization must be rejected if dispatch assigns the incident during upload';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM public.incident_media_attachments WHERE incident_id = v_incident_id;
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'A media upload racing with assignment must not become a visible attachment';
+  END IF;
+  SELECT count(*) INTO v_visible_count
+    FROM storage.objects
+   WHERE bucket_id = 'incident-request-media' AND name = v_path;
+  IF v_visible_count <> 0 THEN
+    RAISE EXCEPTION 'An unfinalized assignment-race upload must not be readable through Storage';
+  END IF;
+END;
+$request_media_finalize_after_assignment$;
 RESET ROLE;
 
 -- Dispatcher and assigned responder may read the incident media. An unrelated
@@ -378,3 +644,5 @@ END;
 $media_read_authorization_contract$;
 
 SELECT 'PASS: requester SOS media reservations, private uploads, authorized reads, idempotent finalization, limits, unrelated-account denial, and suspended-session denial' AS result;
+
+SELECT 'PASS: requester media edit add/replace/remove, shared five-file quota, assignment-race rejection, and retained-but-unreadable Storage objects' AS result;

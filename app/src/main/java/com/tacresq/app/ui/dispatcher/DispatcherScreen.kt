@@ -1,6 +1,5 @@
 package com.tacresq.app.ui.dispatcher
 
-import android.graphics.BitmapFactory
 import android.widget.VideoView
 import android.widget.MediaController
 import androidx.compose.foundation.Image
@@ -8,12 +7,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +72,8 @@ import com.tacresq.app.ui.common.ScreenHeader
 import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
+import com.tacresq.app.ui.common.ZoomableIncidentImage
+import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -1141,21 +1140,6 @@ private fun UnitCard(unit: User) {
 
 }
 
-private fun decodeIncidentReviewBitmap(bytes: ByteArray): ImageBitmap? {
-    if (bytes.isEmpty()) return null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (bounds.outWidth / sample > 2200 || bounds.outHeight / sample > 2200) sample *= 2
-    return BitmapFactory.decodeByteArray(
-        bytes,
-        0,
-        bytes.size,
-        BitmapFactory.Options().apply { inSampleSize = sample },
-    )?.asImageBitmap()
-}
-
 private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
     val submittedAt = createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() }
         ?: return "Waiting time unavailable — verify submission time."
@@ -1317,7 +1301,7 @@ private fun IncidentReviewScreen(
                         val videoPath = videoPaths[attachment.attachmentId]
                         when {
                             image != null && attachment.mediaKind == "image" -> {
-                                val bitmap = remember(image) { decodeIncidentReviewBitmap(image) }
+                                val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
                                 if (bitmap != null) {
                                     Image(
                                         bitmap = bitmap,
@@ -1434,13 +1418,14 @@ private fun IncidentReviewScreen(
                         when (selectedAttachment.mediaKind) {
                             "image" -> {
                                 val bytes = imageBytes[selectedAttachment.attachmentId]
-                                val bitmap = bytes?.let { remember(it) { decodeIncidentReviewBitmap(it) } }
+                                val bitmap = bytes?.let { remember(it) { decodeIncidentMediaBitmap(it) } }
                                 if (bitmap != null) {
-                                    Image(
+                                    ZoomableIncidentImage(
                                         bitmap = bitmap,
-                                        contentDescription = "Full-screen incident photo",
+                                        contentDescription = "Full-screen incident photo. Pinch to zoom, drag to pan, double tap to toggle zoom.",
                                         modifier = Modifier.fillMaxWidth().weight(1f),
-                                        contentScale = ContentScale.Fit,
+                                        onSwipePrevious = { if (selectedIndex > 0) selectedAttachmentIndex = selectedIndex - 1 },
+                                        onSwipeNext = { if (selectedIndex < attachments.lastIndex) selectedAttachmentIndex = selectedIndex + 1 },
                                     )
                                 } else {
                                     Text("Photo is not available yet.", color = Color.White)

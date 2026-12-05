@@ -529,6 +529,7 @@ private fun RoleApp(
             if (it == AppDestination.MAP && destination != AppDestination.MAP) {
                 destinationBeforeMap = destination
             }
+            if (it != AppDestination.MAP) selectedIncidentId = null
             destination = it
         },
         content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident) },
@@ -543,7 +544,12 @@ private fun RoleApp(
                 initialSelectedIncidentId = selectedIncidentId,
                 responderLocations = responderLocations,
                 onRefreshResponderLocations = onMapRefresh,
-                onBack = { destination = destinationBeforeMap },
+                onBack = {
+                    // Clear the one-shot incident target so reopening the same queue item
+                    // produces a fresh focus request instead of being suppressed as a duplicate.
+                    selectedIncidentId = null
+                    destination = destinationBeforeMap
+                },
             )
         },
     )

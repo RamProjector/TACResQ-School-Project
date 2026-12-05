@@ -571,7 +571,9 @@ fun GpsMapScreen(
     // Increment on every selection transition so A → B → A cannot revive A's old route.
     var routeSelectionGeneration by remember { mutableStateOf(0) }
     var selectedIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var appliedInitialSelectionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Keep the external focus request pending until both the incident and map style exist.
+    var pendingInitialFocusId by remember { mutableStateOf<Long?>(null) }
+    var appliedInitialSelectionId by remember { mutableStateOf<Long?>(null) }
     val mapSheetState = rememberBottomSheetScaffoldState(
         bottomSheetState = androidx.compose.material3.rememberStandardBottomSheetState(
             initialValue = SheetValue.PartiallyExpanded,
@@ -582,6 +584,7 @@ fun GpsMapScreen(
         if (requestedId != null && requestedId != appliedInitialSelectionId) {
             routeSelectionGeneration += 1
             selectedIncidentId = requestedId
+            pendingInitialFocusId = requestedId
             appliedInitialSelectionId = requestedId
             mapSheetState.bottomSheetState.expand()
         }
@@ -1321,6 +1324,16 @@ fun GpsMapScreen(
         deviceFix = null
         animateToPoint(LatLng(latitude, longitude), 15.0)
         locationStatus = "Centered on incident #${incident.id}. Check the recorded location time before navigating."
+    }
+
+    // Dispatcher queue navigation must move the camera, not merely select the drawer.
+    // Wait for style load and incident data; this also survives a slow/offline map startup.
+    androidx.compose.runtime.LaunchedEffect(pendingInitialFocusId, mapStyleLoaded, incidents) {
+        val requestedId = pendingInitialFocusId ?: return@LaunchedEffect
+        if (!mapStyleLoaded) return@LaunchedEffect
+        val incident = incidents.firstOrNull { it.id == requestedId } ?: return@LaunchedEffect
+        focusIncidentOnMap(incident)
+        pendingInitialFocusId = null
     }
 
     fun showActiveUnits() {
