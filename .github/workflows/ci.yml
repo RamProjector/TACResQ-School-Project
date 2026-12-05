@@ -534,6 +534,9 @@ jobs:
       - name: Check role-aware GPS map presentation
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_role_presentation.py
+      - name: Check role-aware icon-only GPS map camera controls
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_gps_map_camera_controls.py
 
       - name: Check requester Messages tab scroll crash regression
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
