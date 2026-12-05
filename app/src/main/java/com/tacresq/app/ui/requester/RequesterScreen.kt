@@ -162,8 +162,37 @@ data class PendingRequesterMedia(
     val displayName: String,
     val mimeType: String,
     val sizeBytes: Long,
-    val body: RequestBody,
-)
+    val filePath: String,
+) {
+    fun requestBody(): RequestBody = RequesterFileRequestBody(File(filePath), mimeType, sizeBytes)
+}
+
+private class RequesterFileRequestBody(
+    private val file: File,
+    private val mimeType: String,
+    private val expectedSize: Long,
+) : RequestBody() {
+    override fun contentType(): MediaType = mimeType.toMediaType()
+    override fun contentLength(): Long = expectedSize
+
+    override fun writeTo(sink: BufferedSink) {
+        if (!file.isFile || file.length() != expectedSize) {
+            throw IOException("The saved camera evidence is missing or has changed. Keep the request open and record the evidence again.")
+        }
+        file.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > expectedSize) throw IOException("The saved evidence changed during upload.")
+                sink.write(buffer, 0, count)
+            }
+            if (total != expectedSize) throw IOException("The saved evidence could not be read completely.")
+        }
+    }
+}
 
 private class UriContentRequestBody(
     private val resolver: ContentResolver,
@@ -670,7 +699,7 @@ class RequesterViewModel(
                                 media.clientUploadId,
                                 media.mimeType,
                                 media.sizeBytes,
-                                media.body,
+                                media.requestBody(),
                             )
                             if (result.isFailure) failed += media
                         }
