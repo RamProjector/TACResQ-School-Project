@@ -1,0 +1,34 @@
+"""Guard requester media edit authorization, quota, retention, and client integration contracts."""
+from pathlib import Path
+
+migration = Path("supabase/migrations/20261205200000_requester_pending_incident_media_edits.sql").read_text()
+foundation = Path("supabase/migrations/20261205160000_incident_request_media_foundation.sql").read_text()
+active_upload = Path("supabase/migrations/20261205190000_allow_incident_media_uploads_during_active_incidents.sql").read_text()
+
+required = (
+    "private.incident_media_edit_upload_reservations",
+    "private.incident_media_edit_events",
+    "public.api_reserve_incident_media_edit_upload",
+    "public.api_finalize_incident_media_edit_upload",
+    "public.api_remove_incident_media_attachment",
+    "i.status = 'pending'",
+    "NOT EXISTS (",
+    "FROM public.incident_assignments a",
+    "p_replaces_attachment_id",
+    "v_effective_count >= 5",
+    "removed_at = now()",
+    "replaced_by_attachment_id",
+    "consumed_at = now()",
+    "incident_media_edit_events",
+    "removed_at IS NULL",
+)
+missing = [item for item in required if item not in migration]
+if "i.status IN ('pending', 'assigned', 'en_route', 'on_scene', 'transporting')" not in active_upload:
+    missing.append("existing active-incident initial-upload continuity remains present")
+if "api_reserve_incident_media_upload" not in foundation:
+    missing.append("existing initial upload reservation remains present")
+if "DELETE" in migration.upper() or "storage.objects" in migration and "DELETE FROM storage.objects" in migration.upper():
+    missing.append("migration must not introduce storage object deletion")
+if missing:
+    raise SystemExit("Incident media edit security contract failed: " + ", ".join(missing))
+print(f"Incident media edit security contract passed: {len(required) + 3} checks.")
