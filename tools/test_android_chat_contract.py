@@ -87,6 +87,16 @@ for required in (
 ):
     assert required in screen, f"Chat UI/lifecycle contract missing: {required}"
 
+# Repeated lifecycle/polling refreshes must coalesce into one trailing read.
+chat_refresh = screen.split("    fun refresh(incidentId: Long) {", 1)[1].split(
+    "    fun loadOlder(incidentId: Long)", 1
+)[0]
+assert "private var refreshRequested = false" in screen
+assert "refreshRequested = true" in chat_refresh
+assert "if (refreshRequested)" in chat_refresh
+assert "refreshRequested = false" in chat_refresh
+assert "refresh(incidentId)" in chat_refresh.split("finally", 1)[1]
+
 root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 components = read("app/src/main/java/com/tacresq/app/ui/common/Components.kt")
 assert 'Text("Open conversation")' in components, "incident detail action label missing from reusable component"
