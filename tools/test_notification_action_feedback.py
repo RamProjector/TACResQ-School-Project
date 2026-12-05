@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 source = Path(
     "app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt"
@@ -19,8 +20,9 @@ load_error = source[end:source.index("if (state.loading", end)]
 assert "Card(" in load_error, "Persistent notification loading failure should remain a content state."
 assert "Button(onClick = vm::refresh" in load_error, "Persistent notification loading failure must retain its retry action."
 assert 'Text("Try again")' in load_error, "The retry action must be clearly labeled."
-assert source.count("OutlinedButton(onClick = vm::refresh") == 1, (
-    "The inbox must retain exactly one shared refresh action in its controls."
+refresh_controls = re.findall(r"OutlinedButton\(\s*onClick\s*=\s*vm::refresh", source)
+assert len(refresh_controls) == 1, (
+    "The inbox must retain exactly one shared OutlinedButton refresh action in its controls."
 )
 
 print("Notification action feedback hierarchy contract passed.")
