@@ -1093,7 +1093,11 @@ fun RequesterScreen(
                     body,
                     replacementId,
                 )
-                if (result.isFailure) break
+                if (result.isFailure) {
+                    editMediaSelectionError = result.exceptionOrNull()?.message
+                        ?: "The attachment could not be uploaded. Try again."
+                    break
+                }
             }
             editReplacementAttachmentId = null
         }
