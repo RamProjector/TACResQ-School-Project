@@ -125,6 +125,7 @@ PENDING = {
     # but these repository filenames use different version identities.
     "20261125120000_read_only_account_profile_rls.sql",
     "20261125130000_remove_legacy_fcm_active_account_policy.sql",
+    "20261125140000_make_actor_role_lookup_read_only_safe.sql",
     # Live ledger uses 20261202091710 for this source migration filename.
     "20261202170000_responder_incident_requester_contact_read.sql",
     # PR #370: unapplied draft; must be regenerated with `supabase migration new`.
