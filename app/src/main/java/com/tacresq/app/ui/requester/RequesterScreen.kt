@@ -1,7 +1,6 @@
 package com.tacresq.app.ui.requester
 
 import android.content.ContentResolver
-import android.content.Context
 import android.net.Uri
 import androidx.activity.result.PickVisualMediaRequest
 import okhttp3.MediaType
@@ -1071,7 +1070,10 @@ fun RequesterScreen(
         }
         try {
             val extension = if (video) "mp4" else "jpg"
-            val file = File.createTempFile("tacresq-evidence-", ".$extension", context.cacheDir)
+            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+                check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
+            }
+            val file = File.createTempFile("tacresq-evidence-", ".$extension", captureDirectory)
             val uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
