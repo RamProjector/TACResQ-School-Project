@@ -62,7 +62,7 @@ assert "api_callable_count <> 55" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 55/44/11" in callable_runtime_contract
 
-assert "branch target is now 55 authenticated-callable public api functions" in crosswalk
+assert "so the current branch target is 55 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
