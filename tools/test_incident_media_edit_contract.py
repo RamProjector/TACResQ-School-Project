@@ -1,7 +1,7 @@
 """Guard requester media edit authorization, quota, retention, and client integration contracts."""
 from pathlib import Path
 
-migration = Path("supabase/migrations/20261205200000_requester_pending_incident_media_edits.sql").read_text()
+migration = Path("supabase/migrations/20261205210000_requester_pending_incident_media_edits.sql").read_text()
 foundation = Path("supabase/migrations/20261205160000_incident_request_media_foundation.sql").read_text()
 active_upload = Path("supabase/migrations/20261205190000_allow_incident_media_uploads_during_active_incidents.sql").read_text()
 
