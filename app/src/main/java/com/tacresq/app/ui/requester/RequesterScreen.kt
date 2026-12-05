@@ -1037,7 +1037,7 @@ fun RequesterScreen(
             }
         }
         scope.launch {
-            selected.forEach { uri ->
+            for (uri in selected) {
                 val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
                 val sizeBytes = runCatching {
                     context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
