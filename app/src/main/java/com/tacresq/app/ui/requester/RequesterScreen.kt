@@ -2290,6 +2290,10 @@ fun RequesterScreen(
                                                 setMediaController(controls)
                                                 setVideoPath(path)
                                                 setOnPreparedListener { player -> player.start() }
+                                                setOnErrorListener { _, _, _ ->
+                                                    previewEditMediaError = "This video format could not be played on this device."
+                                                    true
+                                                }
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth().weight(1f),
