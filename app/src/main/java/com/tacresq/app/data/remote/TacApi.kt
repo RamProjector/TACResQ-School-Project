@@ -120,7 +120,10 @@ interface TacIncidentMediaApi {
     suspend fun removeIncidentMediaAttachment(attachmentId: String): Boolean
     suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment>
     suspend fun downloadIncidentMedia(path: String): ByteArray
+    suspend fun streamIncidentMedia(path: String): IncidentMediaStream
 }
+
+data class IncidentMediaStream(val url: String, val headers: Map<String, String>)
 
 data class IncidentMediaAttachment(
     @SerializedName("attachment_id") val attachmentId: String,
