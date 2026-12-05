@@ -1,7 +1,6 @@
 package com.tacresq.app.ui.requester
 
 import android.content.ContentResolver
-import android.widget.ImageView
 import android.net.Uri
 import androidx.activity.result.PickVisualMediaRequest
 import okhttp3.MediaType
@@ -1636,22 +1635,6 @@ fun RequesterScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     val selectedMime = context.contentResolver.getType(uri).orEmpty()
-                                    if (selectedMime.startsWith("image/")) {
-                                        AndroidView(
-                                            factory = { viewContext ->
-                                                ImageView(viewContext).apply {
-                                                    scaleType = ImageView.ScaleType.CENTER_CROP
-                                                    setImageURI(uri)
-                                                }
-                                            },
-                                            modifier = Modifier.size(64.dp),
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier.size(64.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) { Text("VIDEO", style = MaterialTheme.typography.labelSmall) }
-                                    }
                                     RequesterMediaThumbnail(uri)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(uri.lastPathSegment ?: "Selected attachment", style = MaterialTheme.typography.bodySmall)
