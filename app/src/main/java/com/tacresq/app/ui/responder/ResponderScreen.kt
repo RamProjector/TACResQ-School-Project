@@ -429,6 +429,7 @@ fun ResponderScreen(
             var preparedVideoFile: File? = null
             try {
                 val result = vm.downloadIncidentMedia(attachment.storagePath)
+                if (!isActive || previewingEvidence != attachment) return@launch
                 if (result.isSuccess) {
                     val bytes = result.getOrThrow()
                     if (attachment.mediaKind == "image") {
