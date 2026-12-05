@@ -99,6 +99,29 @@ interface TacChatApi {
     suspend fun downloadIncidentImage(path: String): ByteArray
 }
 
+/** Private requester SOS media operations. Storage RLS remains the authorization boundary. */
+interface TacIncidentMediaApi {
+    suspend fun uploadIncidentMedia(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): IncidentMediaAttachment
+    suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment>
+    suspend fun downloadIncidentMedia(path: String): ByteArray
+}
+
+data class IncidentMediaAttachment(
+    @SerializedName("attachment_id") val attachmentId: String,
+    @SerializedName("incident_id") val incidentId: Long,
+    @SerializedName("uploaded_by") val uploadedBy: Long,
+    @SerializedName("storage_path") val storagePath: String,
+    @SerializedName("media_kind") val mediaKind: String,
+    @SerializedName("mime_type") val mimeType: String,
+    @SerializedName("size_bytes") val sizeBytes: Long,
+    @SerializedName("uploaded_at") val uploadedAt: String,
+)
+
 /** Supabase-only dispatcher audit read; authorization is enforced by table RLS. */
 interface TacAssignmentHistoryApi {
     suspend fun incidentAssignmentHistory(incidentId: Long, limit: Int): List<AssignmentHistoryEvent>
