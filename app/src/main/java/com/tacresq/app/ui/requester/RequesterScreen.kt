@@ -14,6 +14,9 @@ import java.io.IOException
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.provider.Settings
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -43,6 +46,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,6 +121,8 @@ import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1646,6 +1654,7 @@ fun RequesterScreen(
                                             contentAlignment = Alignment.Center,
                                         ) { Text("VIDEO", style = MaterialTheme.typography.labelSmall) }
                                     }
+                                    RequesterMediaThumbnail(uri)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(uri.lastPathSegment ?: "Selected attachment", style = MaterialTheme.typography.bodySmall)
                                         Text(
@@ -2349,6 +2358,61 @@ private fun ManualLocationPickerDialog(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun RequesterMediaThumbnail(uri: Uri) {
+    val context = LocalContext.current
+    val mimeType = remember(uri) { context.contentResolver.getType(uri)?.lowercase().orEmpty() }
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = uri) {
+        if (mimeType.startsWith("image/")) {
+            value = withContext(Dispatchers.IO) {
+                val resolver = context.contentResolver
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                val boundsStream = resolver.openInputStream(uri) ?: return@withContext null
+                boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+                var sample = 1
+                while (bounds.outWidth / sample > 320 || bounds.outHeight / sample > 320) sample *= 2
+                resolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(
+                        stream,
+                        null,
+                        BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        },
+                    )
+                }
+            }
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Selected SOS photo",
+            modifier = Modifier.size(64.dp),
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Surface(
+            modifier = Modifier.size(64.dp),
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (mimeType.startsWith("video/")) "VIDEO" else "PHOTO",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
