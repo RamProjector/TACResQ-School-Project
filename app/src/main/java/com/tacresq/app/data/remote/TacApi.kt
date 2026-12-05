@@ -1,6 +1,7 @@
 package com.tacresq.app.data.remote
 
 import com.google.gson.annotations.SerializedName
+import okhttp3.RequestBody
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
@@ -105,7 +106,8 @@ interface TacIncidentMediaApi {
         incidentId: Long,
         clientUploadId: String,
         mimeType: String,
-        bytes: ByteArray,
+        sizeBytes: Long,
+        body: RequestBody,
     ): IncidentMediaAttachment
     suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment>
     suspend fun downloadIncidentMedia(path: String): ByteArray
