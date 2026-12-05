@@ -146,6 +146,18 @@ BEGIN
   IF NOT denied THEN
     RAISE EXCEPTION 'Unsupported requester media MIME type must be rejected';
   END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000299'::uuid,
+      NULL, 4
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Null initial media MIME type must be rejected';
+  END IF;
 
   denied := false;
   BEGIN
@@ -266,6 +278,19 @@ BEGIN
   END;
   IF NOT v_denied THEN
     RAISE EXCEPTION 'Requester media edits must be rejected after assignment';
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      v_incident_id, '00000000-0000-4000-8000-000000000300'::uuid,
+      NULL, 4, NULL
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Null media edit MIME type must be rejected';
   END IF;
 
   v_first_reservation := public.api_reserve_incident_media_edit_upload(
