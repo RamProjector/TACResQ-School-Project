@@ -2,6 +2,8 @@ package com.tacresq.app.ui.common
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
@@ -23,12 +25,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.abs
 
 /**
  * Native touch photo surface for incident review and requester attachment editing.
@@ -40,6 +45,8 @@ fun ZoomableIncidentImage(
     bitmap: ImageBitmap,
     modifier: Modifier = Modifier,
     contentDescription: String = "Incident photo",
+    onSwipePrevious: () -> Unit = {},
+    onSwipeNext: () -> Unit = {},
 ) {
     var scale by remember(bitmap) { mutableFloatStateOf(1f) }
     var translation by remember(bitmap) { mutableStateOf(Offset.Zero) }
@@ -71,7 +78,33 @@ fun ZoomableIncidentImage(
     Box(
         modifier = modifier
             .onSizeChanged { viewport = it }
-            .pointerInput(bitmap, scale) {
+            .pointerInput(bitmap, scale, onSwipePrevious, onSwipeNext) {
+                if (scale <= 1.01f) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var horizontalDistance = 0f
+                        var multiTouch = false
+                        do {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.size > 1) {
+                                multiTouch = true
+                            } else if (!multiTouch && pressed.size == 1) {
+                                val change = pressed.first()
+                                val delta = change.positionChange()
+                                if (abs(delta.x) > viewConfiguration.touchSlop) {
+                                    horizontalDistance += delta.x
+                                    change.consume()
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
+                        val swipeThreshold = 80.dp.toPx()
+                        if (!multiTouch && horizontalDistance <= -swipeThreshold) onSwipeNext()
+                        else if (!multiTouch && horizontalDistance >= swipeThreshold) onSwipePrevious()
+                    }
+                }
+            }
+            .pointerInput(bitmap) {
                 detectTapGestures(
                     onDoubleTap = {
                         if (scale > 1.01f) {
