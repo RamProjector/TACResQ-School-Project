@@ -1,6 +1,6 @@
 # Account suspension authorization matrix — batch 23: requester lifecycle
 
-**Evidence:** clean-replay public callable baseline plus branch migration/crosswalk descriptions. The table separates documented guard implementation from runtime proof.
+**Evidence:** clean-replay public callable baseline plus branch migration/crosswalk descriptions. PR #390 adds three separately inventoried media-edit RPCs. The table separates documented guard implementation from runtime proof.
 
 | Exact public signature | Operation | Lifecycle guard evidence in branch | Remaining proof / decision |
 |---|---|---|---|
