@@ -126,6 +126,7 @@ import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
 import com.tacresq.app.ui.common.ZoomableIncidentImage
+import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -1173,7 +1174,7 @@ fun RequesterScreen(
             .onSuccess { bytes ->
                 if (attachment.mediaKind == "image") {
                     previewEditMediaBitmap = withContext(Dispatchers.IO) {
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                        decodeIncidentMediaBitmap(bytes)
                     }
                     if (previewEditMediaBitmap == null) {
                         previewEditMediaError = "This photo could not be decoded on this device."
