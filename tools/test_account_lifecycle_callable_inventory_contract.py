@@ -56,11 +56,11 @@ assert "14 authenticated-callable application api invoker functions" in crosswal
 assert "targets 50 authenticated-callable public api functions: 39 definers and 11 invokers" in crosswalk
 assert "50 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
-assert "cardinality(expected_signatures) <> 44" in callable_runtime_contract
+assert "cardinality(expected_signatures) <> 46" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 50" in callable_runtime_contract
+assert "api_callable_count <> 52" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 50/39/11" in callable_runtime_contract
+assert "expected 52/41/11" in callable_runtime_contract
 
 assert "branch target is now 50 authenticated-callable public api functions" in crosswalk
 for required in (
