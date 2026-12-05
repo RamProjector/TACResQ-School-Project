@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -1448,24 +1449,26 @@ private fun IncidentReviewScreen(
                             "video" -> {
                                 val path = videoPaths[selectedAttachment.attachmentId]
                                 if (path != null) {
-                                    AndroidView(
-                                        factory = { viewContext ->
-                                            VideoView(viewContext).apply {
-                                                val controls = MediaController(viewContext)
-                                                controls.setAnchorView(this)
-                                                setMediaController(controls)
-                                                setVideoPath(path)
-                                                setOnPreparedListener { player -> player.start() }
-                                                setOnErrorListener { _, _, _ ->
-                                                    videoPlaybackErrors = videoPlaybackErrors + (
-                                                        selectedAttachment.attachmentId to "This video format could not be played on this device."
-                                                    )
-                                                    true
+                                    key(selectedAttachment.attachmentId) {
+                                        AndroidView(
+                                            factory = { viewContext ->
+                                                VideoView(viewContext).apply {
+                                                    val controls = MediaController(viewContext)
+                                                    controls.setAnchorView(this)
+                                                    setMediaController(controls)
+                                                    setVideoPath(path)
+                                                    setOnPreparedListener { player -> player.start() }
+                                                    setOnErrorListener { _, _, _ ->
+                                                        videoPlaybackErrors = videoPlaybackErrors + (
+                                                            selectedAttachment.attachmentId to "This video format could not be played on this device."
+                                                        )
+                                                        true
+                                                    }
                                                 }
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth().weight(1f),
-                                    )
+                                            },
+                                            modifier = Modifier.fillMaxWidth().weight(1f),
+                                        )
+                                    }
                                 } else {
                                     Text("Video is not available yet.", color = Color.White)
                                 }
