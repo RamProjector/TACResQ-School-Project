@@ -45,6 +45,8 @@ ACTIVE_CLIENT_RPCS = {
     "api_admin_revoke_device_binding",
     "api_active_responder_locations",
     "api_all_incidents",
+    "api_reserve_incident_media_upload",
+    "api_finalize_incident_media_upload",
     "api_assign_incident",
     "api_assign_incident_team",
     "api_create_incident_v4",
