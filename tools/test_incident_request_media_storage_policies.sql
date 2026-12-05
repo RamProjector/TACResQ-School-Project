@@ -109,7 +109,7 @@ BEGIN
   denied := false;
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      incident_id, '00000000-0000-4000-8000-000000000175'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000175'::uuid,
       'application/pdf', 4
     );
   EXCEPTION WHEN invalid_parameter_value THEN
@@ -122,7 +122,7 @@ BEGIN
   denied := false;
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      incident_id, '00000000-0000-4000-8000-000000000176'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000176'::uuid,
       'video/mp4', 52428801
     );
   EXCEPTION WHEN invalid_parameter_value THEN
@@ -264,7 +264,7 @@ BEGIN
 
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      incident_id, '00000000-0000-4000-8000-000000000177'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000177'::uuid,
       'image/jpeg', 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
@@ -283,6 +283,7 @@ SELECT set_config('request.jwt.claim.sub', '', false);
 UPDATE public.profiles
    SET account_status = 'suspended',
        suspended_at = now(),
+       suspended_by = (SELECT id FROM public.profiles WHERE auth_user_id = '00000000-0000-4000-8000-000000000172'),
        suspension_reason = 'Synthetic requester media authorization test'
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000170';
 
@@ -313,7 +314,7 @@ BEGIN
 
   BEGIN
     PERFORM public.api_reserve_incident_media_upload(
-      incident_id, '00000000-0000-4000-8000-000000000178'::uuid,
+      v_incident_id, '00000000-0000-4000-8000-000000000178'::uuid,
       'image/jpeg', 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
