@@ -109,6 +109,15 @@ interface TacIncidentMediaApi {
         sizeBytes: Long,
         body: RequestBody,
     ): IncidentMediaAttachment
+    suspend fun uploadIncidentMediaEdit(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        sizeBytes: Long,
+        body: RequestBody,
+        replacesAttachmentId: String? = null,
+    ): IncidentMediaAttachment
+    suspend fun removeIncidentMediaAttachment(attachmentId: String): Boolean
     suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment>
     suspend fun downloadIncidentMedia(path: String): ByteArray
 }
