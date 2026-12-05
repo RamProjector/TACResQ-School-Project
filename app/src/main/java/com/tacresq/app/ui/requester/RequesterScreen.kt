@@ -202,6 +202,11 @@ data class RequesterUiState(
     val mediaUploadIncidentId: Long? = null,
     val mediaUploadProgress: String? = null,
     val failedMediaUploads: List<PendingRequesterMedia> = emptyList(),
+    val editMediaIncidentId: Long? = null,
+    val editMediaAttachments: List<com.tacresq.app.data.remote.IncidentMediaAttachment> = emptyList(),
+    val editMediaLoading: Boolean = false,
+    val editMediaBusy: Boolean = false,
+    val editMediaError: String? = null,
 )
 
 internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int? {
@@ -751,6 +756,93 @@ class RequesterViewModel(
             runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
         } ?: return false
         return abs(returnedAt - fix.capturedAtEpochMillis) <= 2_000L
+    }
+
+    private var editMediaLoadJob: Job? = null
+
+    fun loadIncidentMediaForEdit(incidentId: Long) {
+        if (incidentId <= 0) return
+        editMediaLoadJob?.cancel()
+        _state.update {
+            it.copy(
+                editMediaIncidentId = incidentId,
+                editMediaAttachments = emptyList(),
+                editMediaLoading = true,
+                editMediaError = null,
+            )
+        }
+        editMediaLoadJob = viewModelScope.launch {
+            repo.incidentMedia(incidentId)
+                .onSuccess { attachments ->
+                    _state.update { current ->
+                        if (current.editMediaIncidentId != incidentId) current
+                        else current.copy(editMediaAttachments = attachments, editMediaLoading = false)
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update { current ->
+                        if (current.editMediaIncidentId != incidentId) current
+                        else current.copy(
+                            editMediaLoading = false,
+                            editMediaError = failure.message ?: "Request attachments could not be loaded.",
+                        )
+                    }
+                }
+        }
+    }
+
+    suspend fun uploadIncidentMediaEdit(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        sizeBytes: Long,
+        body: RequestBody,
+        replacesAttachmentId: String? = null,
+    ): Result<com.tacresq.app.data.remote.IncidentMediaAttachment> {
+        if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) {
+            return Result.failure(IllegalStateException("Wait for the current attachment edit to finish."))
+        }
+        _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
+        val result = repo.uploadIncidentMediaEdit(
+            incidentId, clientUploadId, mimeType, sizeBytes, body, replacesAttachmentId,
+        )
+        result.onSuccess { attachment ->
+            _state.update { current ->
+                if (current.editMediaIncidentId != incidentId) current
+                else current.copy(
+                    editMediaAttachments = (current.editMediaAttachments.filterNot {
+                        it.attachmentId == replacesAttachmentId || it.attachmentId == attachment.attachmentId
+                    } + attachment).sortedBy { it.uploadedAt },
+                )
+            }
+        }.onFailure { failure ->
+            _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be uploaded.") }
+        }
+        _state.update { it.copy(editMediaBusy = false) }
+        return result
+    }
+
+    fun removeIncidentMediaForEdit(incidentId: Long, attachmentId: String) {
+        if (_state.value.editMediaBusy || _state.value.editMediaIncidentId != incidentId) return
+        _state.update { it.copy(editMediaBusy = true, editMediaError = null) }
+        viewModelScope.launch {
+            repo.removeIncidentMediaAttachment(attachmentId)
+                .onSuccess { removed ->
+                    _state.update { current ->
+                        if (current.editMediaIncidentId != incidentId) current
+                        else current.copy(
+                            editMediaAttachments = if (removed) current.editMediaAttachments.filterNot {
+                                it.attachmentId == attachmentId
+                            } else current.editMediaAttachments,
+                            editMediaError = if (removed) null else "The server did not confirm attachment removal.",
+                        )
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update { it.copy(editMediaError = failure.message ?: "The attachment could not be removed.") }
+                }
+            _state.update { it.copy(editMediaBusy = false) }
+        }
     }
 
     fun updateMyIncident(
