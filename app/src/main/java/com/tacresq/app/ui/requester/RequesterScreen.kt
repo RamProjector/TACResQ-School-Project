@@ -1266,7 +1266,7 @@ fun RequesterScreen(
         }
         try {
             val extension = if (video) "mp4" else "jpg"
-            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+            val captureDirectory = File(context.filesDir, "requester-evidence").apply {
                 check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
             }
             val file = File.createTempFile("tacresq-edit-evidence-", ".$extension", captureDirectory)
