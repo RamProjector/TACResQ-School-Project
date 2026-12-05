@@ -132,9 +132,28 @@ BEGIN
     RAISE EXCEPTION 'Requester video above the 50 MiB ceiling must be rejected';
   END IF;
 
-  -- Diagnose the full reservation predicate before asking Storage RLS to
-  -- evaluate the same helper through the INSERT policy.
-  IF image_path !~ '^[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)  VALUES (
+  -- Diagnose the same authorization helper used by the Storage INSERT
+  -- policy before attempting the object write.
+  IF NOT private.tacresq_incident_media_upload_allows_insert(
+    image_path, 'image/jpeg', 4
+  ) THEN
+    RAISE EXCEPTION
+      'Requester media Storage authorization helper rejected reserved upload (role %, profile %, incident %, path %, reservation count %)',
+      current_user,
+      requester_id,
+      v_incident_id,
+      image_path,
+      (SELECT count(*)
+         FROM private.incident_media_upload_reservations r
+        WHERE r.object_path = image_path
+          AND r.profile_id = requester_id
+          AND r.incident_id = v_incident_id
+          AND r.consumed_at IS NULL
+          AND r.expires_at > now());
+  END IF;
+
+  INSERT INTO storage.objects (bucket_id, name, metadata)
+  VALUES (
     'incident-request-media',
     image_path,
     '{"mimetype":"image/jpeg","size":"4"}'::jsonb
