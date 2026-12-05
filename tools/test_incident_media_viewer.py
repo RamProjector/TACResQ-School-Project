@@ -29,7 +29,7 @@ if "onSwipePrevious =" not in dispatcher or "onSwipeNext =" not in dispatcher:
     missing.append("dispatcher incident review wires previous/next swipe navigation")
 if "ZoomableIncidentImage(" not in requester:
     missing.append("requester media preview uses the shared zoomable image")
-if "decodeIncidentMediaBitmap(bytes)" not in requester or "decodeIncidentMediaBitmap(bytes)" not in dispatcher:
+if "decodeIncidentMediaBitmap(bytes)" not in requester or "decodeIncidentMediaBitmap(it)" not in dispatcher:
     missing.append("requester and dispatcher use the bounded shared photo decoder")
 if "while (bounds.outWidth / sample > 2200" not in viewer:
     missing.append("photo decoding bounds memory before touch zoom")
