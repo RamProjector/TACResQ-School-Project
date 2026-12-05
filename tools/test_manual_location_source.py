@@ -18,7 +18,15 @@ laravel_routes = (ROOT / "backend/src/routes/api.php").read_text()
 laravel_model = (ROOT / "backend/src/app/Models/Incident.php").read_text()
 laravel_migration = (ROOT / "backend/src/database/migrations/2026_10_21_000003_add_incident_location_source.php").read_text()
 
+capture_location = requester.split("fun captureLocation()", 1)[1].split("private fun showLocationError", 1)[0]
+show_location_error = requester.split("private fun showLocationError", 1)[1].split("fun sendSos(", 1)[0]
+
 checks = {
+    "failed GPS recapture preserves the last confirmed SOS pin": (
+        "capturingLocation = true" in capture_location
+        and "locationFix = null" not in capture_location
+        and "it.copy(capturingLocation = false, locationError = message)" in show_location_error
+    ),
     "requester can open a MapLibre vector map and select its center coordinate": all(
         text in requester for text in (
             "ManualLocationPickerDialog(", "MapLibre.getInstance(context)", "MapView(context)",
