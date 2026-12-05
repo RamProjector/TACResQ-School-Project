@@ -1,5 +1,18 @@
 package com.tacresq.app.ui.requester
 
+import android.content.ContentResolver
+import android.net.Uri
+import android.database.Cursor
+import android.provider.OpenableColumns
+import androidx.activity.result.PickVisualMediaRequest
+import okhttp3.MediaType
+import okhttp3.RequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okio.BufferedSink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
 import android.app.Activity
 import android.content.Intent
 import android.provider.Settings
@@ -121,6 +134,45 @@ import kotlin.math.ceil
 
 private const val REQUESTER_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 
+data class PendingRequesterMedia(
+    val clientUploadId: String,
+    val displayName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val body: RequestBody,
+)
+
+private class UriContentRequestBody(
+    private val resolver: ContentResolver,
+    private val uri: Uri,
+    private val mimeType: String,
+    private val expectedSize: Long,
+) : RequestBody() {
+    override fun contentType(): MediaType = mimeType.toMediaType()
+    override fun contentLength(): Long = expectedSize
+
+    override fun writeTo(sink: BufferedSink) {
+        val input = resolver.openInputStream(uri)
+            ?: throw IOException("The selected media file is no longer available.")
+        input.use { stream ->
+            val buffer = ByteArray(8 * 1024)
+            var total = 0L
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > expectedSize) {
+                    throw IOException("The selected file changed size before upload. Select it again.")
+                }
+                sink.write(buffer, 0, count)
+            }
+            if (total != expectedSize) {
+                throw IOException("The selected file could not be read completely. Select it again.")
+            }
+        }
+    }
+}
+
 data class RequesterUiState(
     val incidents: List<Incident> = emptyList(),
     val loading: Boolean = true,
@@ -142,6 +194,9 @@ data class RequesterUiState(
     val isShowingCachedIncidentStatuses: Boolean = false,
     val hasCurrentIncidentStatus: Boolean = false,
     val refreshInProgress: Boolean = false,
+    val mediaUploadIncidentId: Long? = null,
+    val mediaUploadProgress: String? = null,
+    val failedMediaUploads: List<PendingRequesterMedia> = emptyList(),
 )
 
 internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int? {
