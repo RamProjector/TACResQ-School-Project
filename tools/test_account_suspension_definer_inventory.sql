@@ -443,7 +443,7 @@ BEGIN
   END IF;
 
   IF cardinality(expected_signatures) <> 49 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 42 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+    RAISE EXCEPTION 'Inventory contract must contain 44 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -469,4 +469,4 @@ BEGIN
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 42 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 44 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
