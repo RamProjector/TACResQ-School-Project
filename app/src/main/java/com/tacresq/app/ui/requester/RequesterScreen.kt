@@ -150,6 +150,15 @@ import kotlin.math.ceil
 
 private const val REQUESTER_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 
+internal fun mergeRequesterEvidenceUris(
+    existing: List<String>,
+    incoming: List<String>,
+    maxFiles: Int = 5,
+): List<String> {
+    require(maxFiles > 0) { "The attachment limit must be positive." }
+    return (existing + incoming).distinct().take(maxFiles)
+}
+
 data class PendingRequesterMedia(
     val clientUploadId: String,
     val displayName: String,
@@ -1030,7 +1039,7 @@ fun RequesterScreen(
             }
         }
         val merged = (selectedMediaUriStrings + picked.map(Uri::toString)).distinct()
-        selectedMediaUriStrings = merged.take(5)
+        selectedMediaUriStrings = mergeRequesterEvidenceUris(selectedMediaUriStrings, picked.map(Uri::toString))
         mediaSelectionError = if (merged.size > 5) "Only the first five selected files were kept." else null
     }
     val photoCaptureLauncher = rememberLauncherForActivityResult(
