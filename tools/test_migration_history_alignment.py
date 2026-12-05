@@ -195,7 +195,7 @@ PENDING = {
     # Forward repair for media read authorization after the media foundation migration.
     "20261205200000_incident_media_read_authorization_forward_fix.sql",
     # PR #390: requester media edits remain unapplied until migration approval.
-    "20261205200000_requester_pending_incident_media_edits.sql",
+    "20261205210000_requester_pending_incident_media_edits.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -273,7 +273,7 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # Incident-media read-only authorization and Storage path policy reassertion; not deployed.
     "20261205200000_incident_media_read_authorization_forward_fix.sql",
     # PR #390: requester media edit reservation/finalization RPCs; repository-only until approval.
-    "20261205200000_requester_pending_incident_media_edits.sql",
+    "20261205210000_requester_pending_incident_media_edits.sql",
 }
 # Applied live migration with no recoverable source file in this branch.
 # Keep this gap explicit; do not synthesize SQL from the ledger name.
