@@ -76,6 +76,7 @@ import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.ZoomableIncidentImage
+import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -1140,21 +1141,6 @@ private fun UnitCard(unit: User) {
         }
     }
 
-}
-
-private fun decodeIncidentReviewBitmap(bytes: ByteArray): ImageBitmap? {
-    if (bytes.isEmpty()) return null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (bounds.outWidth / sample > 2200 || bounds.outHeight / sample > 2200) sample *= 2
-    return BitmapFactory.decodeByteArray(
-        bytes,
-        0,
-        bytes.size,
-        BitmapFactory.Options().apply { inSampleSize = sample },
-    )?.asImageBitmap()
 }
 
 private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
