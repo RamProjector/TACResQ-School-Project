@@ -167,7 +167,7 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO visible_count
-    FROM public.incident_media_attachments
+    FROM public.incident_media_attachments a
    WHERE a.incident_id = v_incident_id;
   IF visible_count <> 1 THEN
     RAISE EXCEPTION 'Requester must be able to read authorized media metadata';
@@ -256,7 +256,7 @@ BEGIN
     RAISE EXCEPTION 'Unrelated requester must not read incident media';
   END IF;
 
-  SELECT count(*) INTO visible_count FROM public.incident_media_attachments
+  SELECT count(*) INTO visible_count FROM public.incident_media_attachments a
    WHERE a.incident_id = v_incident_id;
   IF visible_count <> 0 THEN
     RAISE EXCEPTION 'Unrelated requester must not read incident media metadata';
@@ -306,7 +306,7 @@ BEGIN
     RAISE EXCEPTION 'Suspended requester must not download incident media';
   END IF;
 
-  SELECT count(*) INTO visible_count FROM public.incident_media_attachments
+  SELECT count(*) INTO visible_count FROM public.incident_media_attachments a
    WHERE a.incident_id = v_incident_id;
   IF visible_count <> 0 THEN
     RAISE EXCEPTION 'Suspended requester must not read incident media metadata';
