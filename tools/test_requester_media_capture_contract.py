@@ -63,6 +63,9 @@ assert 'Text("Discard saved capture")' in requester and "File(path).delete()" in
 assert "The saved capture is no longer readable. Please record it again." in requester, (
     "A missing retry source must be reported instead of silently losing the attachment."
 )
+assert "The camera did not save a readable file. Discard this capture and record it again." in requester, (
+    "Empty edit camera output must be distinguished from an oversized media file."
+)
 assert "var capturedEvidencePaths by rememberSaveable" in requester, (
     "New-SOS camera files must be tracked until the server accepts the request."
 )
