@@ -130,6 +130,18 @@ fun AppRoot(
             scope.launch { container.pushTokenCoordinator.sync(container.repository) }
         }
     }
+
+    val requestNotificationPermission: () -> Unit = {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openAppNotificationSettings(context)
+        }
+    }
     LaunchedEffect(sessionState) {
         val user = (sessionState as? SessionState.LoggedIn)?.session?.user
         if (
@@ -371,17 +383,8 @@ fun AppRoot(
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
                                     onThemeModeChanged = onThemeModeChanged,
-                                    onRequestNotificationPermission = {
-                                        if (
-                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                                            android.content.pm.PackageManager.PERMISSION_GRANTED
-                                        ) {
-                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        } else {
-                                            openAppNotificationSettings(context)
-                                        }
-                                    },
+                                    onRequestNotificationPermission = requestNotificationPermission,
+                                    onRequestNotificationPermission = requestNotificationPermission,
                                     historyLoading = vmState.loading && vmState.incidents.isEmpty(),
                                     historyStatusMessage = when {
                                         vmState.isShowingCachedIncidentStatuses ->

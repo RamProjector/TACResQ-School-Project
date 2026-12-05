@@ -519,6 +519,6 @@ assert 'android:fillColor="#0B2035"' not in notification_icon, (
 profile_start = profile_screen.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile_screen[profile_start:]
 assert '"App settings"' in profile_section, "Profile must group preferences under App settings"
-assert 'onClick = { openAppNotificationSettings(context) }' in profile_section, "Profile must open Android notification settings"
+assert 'onCheckedChange = { enabled ->' in profile_section, "Profile notification switch must handle activation changes"
 inbox = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
 assert "Manage Android notification settings" not in inbox, "Notification settings shortcut must not remain in the inbox"
