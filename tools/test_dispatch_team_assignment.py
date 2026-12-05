@@ -12,7 +12,7 @@ sql = (ROOT / "supabase/migrations/20261023081706_dispatch_team_assignment.sql")
 hardening = (ROOT / "supabase/migrations/20261023082526_harden_dispatch_team_assignment.sql").read_text()
 lifecycle_guard = (ROOT / "supabase/migrations/20261125020857_account_lifecycle_team_assignment_guard.sql").read_text()
 
-for required in ("Select response team", "Checkbox(", "selectedUnitIds.size < maxTeamSelection", "Add responders", "Assign team", "This assigns responders to the incident as one response group.", "It does not appoint a team leader"):
+for required in ("Build response team", "Checkbox(", "selectedUnitIds.size < maxTeamSelection", "Add responders", "Assign team", "This assigns responders to the incident as one response group.", "It does not appoint a team leader"):
     assert required in screen, f"Dispatcher team-selection UI missing: {required}"
 for required in ('@SerializedName("assigned_user_ids")', "val assignedUserIds: List<Long>"):
     assert required in models, f"Incident team model missing: {required}"
