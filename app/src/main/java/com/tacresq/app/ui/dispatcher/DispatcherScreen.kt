@@ -847,7 +847,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
-                IncidentCard(incident) {
+                IncidentCard(incident, compact = true) {
                     TextButton(
                         onClick = {
                             expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
