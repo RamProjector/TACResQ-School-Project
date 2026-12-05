@@ -42,6 +42,7 @@ import com.tacresq.app.data.model.nextSteps
 import com.tacresq.app.data.model.ResponderLocation
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
+import com.tacresq.app.data.remote.IncidentMediaAttachment
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.IncidentCard
@@ -79,6 +80,10 @@ data class DispatcherUiState(
     val assignmentHistory: List<AssignmentHistoryEvent> = emptyList(),
     val assignmentHistoryLoading: Boolean = false,
     val assignmentHistoryError: String? = null,
+    val reviewIncidentId: Long? = null,
+    val reviewMedia: List<IncidentMediaAttachment> = emptyList(),
+    val reviewMediaLoading: Boolean = false,
+    val reviewMediaError: String? = null,
 )
 
 class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
@@ -248,6 +253,56 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
         }
     }
 
+    fun openIncidentReview(incidentId: Long) {
+        if (incidentId <= 0) return
+        _state.update {
+            it.copy(
+                reviewIncidentId = incidentId,
+                reviewMedia = emptyList(),
+                reviewMediaLoading = true,
+                reviewMediaError = null,
+            )
+        }
+        viewModelScope.launch {
+            repo.incidentMedia(incidentId)
+                .onSuccess { attachments ->
+                    _state.update { current ->
+                        if (current.reviewIncidentId == incidentId) {
+                            current.copy(reviewMedia = attachments, reviewMediaLoading = false, reviewMediaError = null)
+                        } else current
+                    }
+                }
+                .onFailure { failure ->
+                    _state.update { current ->
+                        if (current.reviewIncidentId == incidentId) {
+                            current.copy(
+                                reviewMediaLoading = false,
+                                reviewMediaError = failure.message ?: "Incident attachments could not be loaded. Retry the review.",
+                            )
+                        } else current
+                    }
+                }
+        }
+    }
+
+    fun retryIncidentReviewMedia() {
+        _state.value.reviewIncidentId?.let(::openIncidentReview)
+    }
+
+    fun closeIncidentReview() {
+        _state.update {
+            it.copy(
+                reviewIncidentId = null,
+                reviewMedia = emptyList(),
+                reviewMediaLoading = false,
+                reviewMediaError = null,
+            )
+        }
+    }
+
+    suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
+        repo.downloadIncidentMedia(path)
+
     fun loadAssignmentHistory(incidentId: Long) {
         if (incidentId <= 0) return
         historyJob?.cancel()
@@ -318,6 +373,32 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline == true
     }
     val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
+    val reviewIncident = state.reviewIncidentId?.let { id -> state.incidents.firstOrNull { it.id == id } }
+    if (state.reviewIncidentId != null) {
+        if (reviewIncident != null) {
+            IncidentReviewScreen(
+                incident = reviewIncident,
+                units = state.units,
+                attachments = state.reviewMedia,
+                loading = state.reviewMediaLoading,
+                error = state.reviewMediaError,
+                onDownload = vm::downloadIncidentMedia,
+                onRetry = vm::retryIncidentReviewMedia,
+                onBack = vm::closeIncidentReview,
+                onShowLocation = onShowLocation,
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Incident is no longer in the loaded queue.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = vm::closeIncidentReview) { Text("Back to queue") }
+            }
+        }
+        return
+    }
+
     // The dialog must use the latest queue snapshot, not the Incident object captured
     // when it opened. A refresh can change assignment state while the dialog is visible.
     val currentAssignmentCandidate = assignmentCandidate?.let { candidate ->
@@ -478,6 +559,10 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         }
                     }
                 }
+                TextButton(
+                    onClick = { vm.openIncidentReview(incident.id) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                ) { Text("Review incident and attachments") }
                 if (incident.latitude == null || incident.longitude == null) {
                     Text(
                         "Incident location is unavailable. No default or dispatcher location will be used.",
