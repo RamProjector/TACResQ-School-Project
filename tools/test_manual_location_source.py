@@ -18,7 +18,7 @@ laravel_routes = (ROOT / "backend/src/routes/api.php").read_text()
 laravel_model = (ROOT / "backend/src/app/Models/Incident.php").read_text()
 laravel_migration = (ROOT / "backend/src/database/migrations/2026_10_21_000003_add_incident_location_source.php").read_text()
 
-capture_location = requester.split("fun captureLocation()", 1)[1].split("private fun showLocationError", 1)[0]
+capture_location = requester.split("fun captureLocation()", 1)[1].split("fun onLocationDenied()", 1)[0]
 show_location_error = requester.split("private fun showLocationError", 1)[1].split("fun sendSos(", 1)[0]
 
 checks = {
