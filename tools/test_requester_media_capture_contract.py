@@ -24,6 +24,11 @@ for required in (
     '"video/mp4", "video/webm"',
     "10L * 1024L * 1024L",
     "50L * 1024L * 1024L",
+    "fun uploadEditMediaUris(picked: List<Uri>, replacementId: String?)",
+    "editPhotoCaptureLauncher",
+    "editVideoCaptureLauncher",
+    "uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)",
+    '"Replace evidence"',
 ):
     assert required in screen, f"Requester evidence capture contract missing: {required}"
 
