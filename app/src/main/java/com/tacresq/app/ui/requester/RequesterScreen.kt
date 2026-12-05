@@ -1000,17 +1000,29 @@ fun RequesterScreen(
     var capturedEvidencePaths by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     val selectedMediaUris = selectedMediaUriStrings.map(Uri::parse)
     var mediaSubmissionBaseline by rememberSaveable { mutableStateOf<List<Long>?>(null) }
-    LaunchedEffect(state.incidents, state.sending, state.error) {
+    LaunchedEffect(
+        state.incidents,
+        state.sending,
+        state.error,
+        state.failedMediaUploads,
+        state.mediaUploadIncidentId,
+    ) {
         val baseline = mediaSubmissionBaseline?.toSet() ?: return@LaunchedEffect
         val acceptedIncident = state.incidents.firstOrNull { it.id !in baseline }
         when {
-            acceptedIncident != null && !state.sending -> {
+            acceptedIncident != null && !state.sending &&
+                state.failedMediaUploads.isEmpty() && state.mediaUploadIncidentId == null -> {
+                // Keep the original private file until every upload has succeeded.
+                // Failed uploads retain their source URI so the retry action can read it.
                 capturedEvidencePaths.values.forEach { path -> runCatching { File(path).delete() } }
                 capturedEvidencePaths = emptyMap()
                 selectedMediaUriStrings = emptyList()
                 mediaSubmissionBaseline = null
             }
-            !state.sending && state.error != null -> mediaSubmissionBaseline = null
+            !state.sending && state.error != null && state.mediaUploadIncidentId == null -> {
+                // The SOS itself was not accepted; preserve staged evidence for a safe retry.
+                mediaSubmissionBaseline = null
+            }
         }
     }
     var preparingMedia by remember { mutableStateOf(false) }
@@ -1019,11 +1031,17 @@ fun RequesterScreen(
     var pendingCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     fun addCapturedEvidence(uriString: String?) {
-        if (uriString == null) {
-            pendingCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+        val captureFile = pendingCaptureFilePath?.let(::File)
+        if (
+            uriString == null ||
+            captureFile == null ||
+            !captureFile.isFile ||
+            captureFile.length() <= 0L
+        ) {
+            captureFile?.let { file -> runCatching { file.delete() } }
             pendingCaptureUriString = null
             pendingCaptureFilePath = null
-            mediaSelectionError = "Captured evidence could not be attached. Please try again."
+            mediaSelectionError = "The camera did not save a readable file. Please capture it again."
             return
         }
         val current = selectedMediaUriStrings
@@ -1069,7 +1087,7 @@ fun RequesterScreen(
         }
         try {
             val extension = if (video) "mp4" else "jpg"
-            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+            val captureDirectory = File(context.filesDir, "requester-evidence").apply {
                 check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
             }
             val file = File.createTempFile("tacresq-evidence-", ".$extension", captureDirectory)
@@ -2629,7 +2647,7 @@ fun RequesterScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Record a video") }
                     Text(
-                        "Camera opens only after you choose a capture option. Captured files are staged in the app's private cache before upload. Up to five attachments total.",
+                        "Camera opens only after you choose a capture option. Captured files are staged in private app storage until upload is confirmed. Up to five attachments total.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
