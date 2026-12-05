@@ -166,11 +166,11 @@ BEGIN
     image_path, 'image/jpeg', 4
   ) THEN
     RAISE EXCEPTION
-      'Requester media Storage authorization helper rejected reserved upload (role %, profile %, incident %, path %, reservation count %)',
+      'Requester media Storage authorization helper rejected reserved upload (role %, profile %, incident %, path %)',
       current_user,
       requester_id,
       v_incident_id,
-      image_path);
+      image_path;
   END IF;
 
   INSERT INTO storage.objects (bucket_id, name, metadata)
