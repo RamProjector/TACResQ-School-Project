@@ -41,7 +41,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
         val token = session.accessToken?.takeIf(String::isNotBlank)
@@ -527,6 +527,81 @@ class SupabaseTacApi private constructor(
         )
     }
 
+    override suspend fun uploadIncidentMedia(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): IncidentMediaAttachment {
+        require(incidentId > 0) { "A valid incident is required." }
+        val uploadId = java.util.UUID.fromString(clientUploadId).toString()
+        val maxBytes = when (mimeType) {
+            "image/jpeg", "image/png", "image/webp" -> 10 * 1024 * 1024
+            "video/mp4", "video/webm" -> 50 * 1024 * 1024
+            else -> throw IllegalArgumentException("Only JPEG, PNG, WebP, MP4, and WebM files are supported.")
+        }
+        require(bytes.isNotEmpty() && bytes.size <= maxBytes) {
+            if (mimeType.startsWith("image/")) "Images must be 10 MiB or smaller."
+            else "Videos must be 50 MiB or smaller."
+        }
+        val reservation = rpc.reserveIncidentMediaUpload(
+            ReserveIncidentMediaUploadRpc(incidentId, uploadId, mimeType, bytes.size.toLong()),
+        )
+        val extension = when (mimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "video/mp4" -> "mp4"
+            else -> "webm"
+        }
+        val expectedPath = "$incidentId/${reservation.objectPath.substringBefore('/').let { it }}/$uploadId.$extension"
+        require(reservation.objectPath.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F-]{36}\\.(jpg|png|webp|mp4|webm)$")) &&
+            reservation.objectPath.endsWith("/$uploadId.$extension")) {
+            "Server returned an invalid incident media object path."
+        }
+        if (!reservation.consumed) {
+            try {
+                storage.upload(
+                    bucket = "incident-request-media",
+                    path = reservation.objectPath,
+                    contentType = mimeType,
+                    body = bytes.toRequestBody(mimeType.toMediaType()),
+                ).close()
+            } catch (failure: retrofit2.HttpException) {
+                // A conflict is ambiguous: finalization verifies the stored object
+                // against the reservation before it can become visible as an attachment.
+                if (failure.code() != 409) throw failure
+            }
+        }
+        return rpc.finalizeIncidentMediaUpload(FinalizeIncidentMediaUploadRpc(reservation.reservationId))
+    }
+
+    override suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment> {
+        require(incidentId > 0) { "A valid incident is required." }
+        return rpc.incidentMediaAttachments(
+            columns = "attachment_id,incident_id,uploaded_by,storage_path,media_kind,mime_type,size_bytes,uploaded_at",
+            incidentIdFilter = "eq.$incidentId",
+            order = "uploaded_at.asc,attachment_id.asc",
+        )
+    }
+
+    override suspend fun downloadIncidentMedia(path: String): ByteArray {
+        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F-]{36}\\.(jpg|png|webp|mp4|webm)$"))) {
+            "Incident media path is invalid."
+        }
+        val body = storage.download("incident-request-media", path)
+        return body.use {
+            if (it.contentLength() > 50L * 1024L * 1024L) {
+                throw IOException("Incident media exceeds the supported download size.")
+            }
+            it.bytes().also { bytes ->
+                if (bytes.isEmpty() || bytes.size > 50 * 1024 * 1024) {
+                    throw IOException("Incident media download was empty or exceeded its size limit.")
+                }
+            }
+        }
+    }
+
     override suspend fun downloadIncidentImage(path: String): ByteArray {
         require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(jpg|png|webp)$"))) {
             "Image attachment path is invalid."
@@ -768,6 +843,23 @@ private interface SupabaseRpcWire {
     ): List<AssignmentHistoryEvent>
 
 
+    @POST("rest/v1/rpc/api_reserve_incident_media_upload")
+    suspend fun reserveIncidentMediaUpload(
+        @Body body: ReserveIncidentMediaUploadRpc,
+    ): IncidentMediaUploadReservation
+
+    @POST("rest/v1/rpc/api_finalize_incident_media_upload")
+    suspend fun finalizeIncidentMediaUpload(
+        @Body body: FinalizeIncidentMediaUploadRpc,
+    ): IncidentMediaAttachment
+
+    @GET("rest/v1/incident_media_attachments")
+    suspend fun incidentMediaAttachments(
+        @Query("select") columns: String,
+        @Query("incident_id") incidentIdFilter: String,
+        @Query("order") order: String,
+    ): List<IncidentMediaAttachment>
+
     @POST("rest/v1/rpc/api_responder_presence_heartbeat")
     suspend fun responderPresenceHeartbeat(@Body body: EmptyRpcBody)
 
@@ -904,6 +996,21 @@ private interface SupabaseStorageWire {
     ): ResponseBody
 }
 
+private data class ReserveIncidentMediaUploadRpc(
+    @SerializedName("p_incident_id") val incidentId: Long,
+    @SerializedName("p_client_upload_id") val clientUploadId: String,
+    @SerializedName("p_mime_type") val mimeType: String,
+    @SerializedName("p_size_bytes") val sizeBytes: Long,
+)
+private data class IncidentMediaUploadReservation(
+    @SerializedName("reservation_id") val reservationId: String,
+    @SerializedName("object_path") val objectPath: String,
+    @SerializedName("expires_at") val expiresAt: String,
+    val consumed: Boolean,
+)
+private data class FinalizeIncidentMediaUploadRpc(
+    @SerializedName("p_reservation_id") val reservationId: String,
+)
 private data class DownloadIncidentChatAttachmentRequest(val path: String)
 private data class SupabaseSession(
     @SerializedName("access_token") val accessToken: String?,
