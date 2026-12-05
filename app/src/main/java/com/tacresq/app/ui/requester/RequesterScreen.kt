@@ -1144,11 +1144,11 @@ fun RequesterScreen(
     var previewEditMediaError by remember { mutableStateOf<String?>(null) }
     var editReplacementAttachmentId by remember { mutableStateOf<String?>(null) }
     var editMediaSelectionError by remember { mutableStateOf<String?>(null) }
-    val editMediaPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
-    ) { picked ->
-        val editing = incidentToEdit ?: return@rememberLauncherForActivityResult
-        val replacementId = editReplacementAttachmentId
+    var showEditEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    fun uploadEditMediaUris(picked: List<Uri>, replacementId: String?) {
+        val editing = incidentToEdit ?: return
         val availableSlots = if (replacementId != null) 1
             else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
         editMediaSelectionError = when {
@@ -1198,6 +1198,69 @@ fun RequesterScreen(
                 if (result.isFailure) break
             }
             editReplacementAttachmentId = null
+        }
+    }
+    val editMediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+    ) { picked ->
+        uploadEditMediaUris(picked, editReplacementAttachmentId)
+    }
+    val editPhotoCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { captured ->
+        val uri = pendingEditCaptureUriString?.let(Uri::parse)
+        if (captured && uri != null) {
+            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)
+        } else {
+            pendingEditCaptureFilePath?.let { File(it).delete() }
+            editMediaSelectionError = "Photo capture was cancelled or did not complete."
+            editReplacementAttachmentId = null
+        }
+        pendingEditCaptureUriString = null
+        pendingEditCaptureFilePath = null
+    }
+    val editVideoCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CaptureVideo(),
+    ) { captured ->
+        val uri = pendingEditCaptureUriString?.let(Uri::parse)
+        if (captured && uri != null) {
+            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId)
+        } else {
+            pendingEditCaptureFilePath?.let { File(it).delete() }
+            editMediaSelectionError = "Video recording was cancelled or did not complete."
+            editReplacementAttachmentId = null
+        }
+        pendingEditCaptureUriString = null
+        pendingEditCaptureFilePath = null
+    }
+    fun launchEditEvidenceCapture(video: Boolean) {
+        val availableSlots = if (editReplacementAttachmentId != null) 1
+            else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
+        if (availableSlots == 0) {
+            editMediaSelectionError = "This request already has five attachments. Remove one before adding another."
+            return
+        }
+        try {
+            val extension = if (video) "mp4" else "jpg"
+            val captureDirectory = File(context.cacheDir, "requester-evidence").apply {
+                check(isDirectory || mkdirs()) { "A private capture directory could not be created." }
+            }
+            val file = File.createTempFile("tacresq-edit-evidence-", ".$extension", captureDirectory)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            pendingEditCaptureUriString = uri.toString()
+            pendingEditCaptureFilePath = file.absolutePath
+            if (video) editVideoCaptureLauncher.launch(uri) else editPhotoCaptureLauncher.launch(uri)
+            showEditEvidenceSourceDialog = false
+            editMediaSelectionError = null
+        } catch (failure: Exception) {
+            pendingEditCaptureFilePath?.let { File(it).delete() }
+            pendingEditCaptureUriString = null
+            pendingEditCaptureFilePath = null
+            editMediaSelectionError = failure.message ?: "The camera could not be opened on this device."
         }
     }
     var editType by rememberSaveable { mutableStateOf(IncidentType.MEDICAL) }
@@ -2207,9 +2270,7 @@ fun RequesterScreen(
                                 onClick = {
                                     editMediaSelectionError = null
                                     editReplacementAttachmentId = attachment.attachmentId
-                                    editMediaPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                                    )
+                                    showEditEvidenceSourceDialog = true
                                 },
                             ) { Text("Replace") }
                             TextButton(
@@ -2221,9 +2282,7 @@ fun RequesterScreen(
                     OutlinedButton(
                         onClick = {
                             editReplacementAttachmentId = null
-                            editMediaPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                            )
+                            showEditEvidenceSourceDialog = true
                         },
                         enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading &&
                             state.editMediaAttachments.size < 5,
@@ -2503,6 +2562,49 @@ fun RequesterScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPendingSosDiscardConfirmation = false }) { Text("Keep saved SOS") }
+            },
+        )
+    }
+
+    if (showEditEvidenceSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditEvidenceSourceDialog = false; editReplacementAttachmentId = null },
+            title = { Text(if (editReplacementAttachmentId != null) "Replace evidence" else "Add evidence") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Choose how to attach evidence to this pending request.")
+                    OutlinedButton(
+                        onClick = {
+                            showEditEvidenceSourceDialog = false
+                            editMediaPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                            )
+                        },
+                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                            (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Choose from gallery") }
+                    OutlinedButton(
+                        onClick = { launchEditEvidenceCapture(video = false) },
+                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                            (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Take a photo") }
+                    OutlinedButton(
+                        onClick = { launchEditEvidenceCapture(video = true) },
+                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                            (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Record a video") }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showEditEvidenceSourceDialog = false
+                        editReplacementAttachmentId = null
+                    },
+                ) { Text("Close") }
             },
         )
     }
