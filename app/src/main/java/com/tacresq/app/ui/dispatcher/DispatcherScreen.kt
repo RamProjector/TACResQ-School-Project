@@ -1268,9 +1268,16 @@ private fun IncidentReviewScreen(
             },
             style = MaterialTheme.typography.bodyMedium,
         )
-        SectionHeading("Photos and videos")
+        val photoCount = attachments.count { it.mediaKind == "image" }
+        val videoCount = attachments.count { it.mediaKind == "video" }
+        SectionHeading("Evidence · ${attachments.size}")
         if (!loading && error == null && attachments.isNotEmpty()) {
-            Text("${attachments.size} attachment${if (attachments.size == 1) "" else "s"} submitted", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "$photoCount photos · $videoCount videos submitted",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium,
+            )
         }
         when {
             loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1283,9 +1290,15 @@ private fun IncidentReviewScreen(
             }
             attachments.isEmpty() -> Text("No photos or videos were attached to this SOS.")
             else -> attachments.forEach { attachment ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
