@@ -42,5 +42,9 @@ class ResponderLocationFreshnessTest {
             ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP,
             responderLocationDeliveryFreshness(90_000L, 100_000L, staleAfterMillis = -1L),
         )
+        assertEquals(
+            ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP,
+            responderLocationDeliveryFreshness(-1L, 100_000L),
+        )
     }
 }
