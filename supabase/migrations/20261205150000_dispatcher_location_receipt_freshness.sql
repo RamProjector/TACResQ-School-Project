@@ -1,10 +1,9 @@
 -- Separate responder-location ingestion freshness from device capture age.
--- A recently accepted fix must remain visible to dispatch even when the device
--- clock is behind. The client still receives recorded_at and labels old captures
--- as stale; receipt time is not evidence that the coordinate itself is current.
+-- Update only the internal coordinate query. The callable wrapper created by
+-- 20261125020907 keeps its active-dispatcher profile lock and delegates here.
 BEGIN;
 
-CREATE OR REPLACE FUNCTION private.tacresq_active_responder_locations()
+CREATE OR REPLACE FUNCTION private.tacresq_active_responder_locations_internal()
 RETURNS TABLE (
   incident_id bigint,
   user_id bigint,
@@ -18,11 +17,6 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
 BEGIN
-  IF private.tacresq_actor_role() IS DISTINCT FROM 'dispatcher' THEN
-    RAISE EXCEPTION 'Only dispatchers can view responder locations'
-      USING ERRCODE = '42501';
-  END IF;
-
   RETURN QUERY
     SELECT DISTINCT ON (i.id, l.user_id)
       i.id, l.user_id, l.latitude, l.longitude, l.accuracy_m, l.recorded_at
@@ -34,22 +28,19 @@ BEGIN
       AND l.latitude BETWEEN -90 AND 90
       AND l.longitude BETWEEN -180 AND 180
       AND (l.accuracy_m IS NULL OR l.accuracy_m >= 0)
-      -- Reject future server receipt times and only return points ingested
-      -- in the live-map window. Legacy rows without received_at fall back
-      -- to recorded_at, preserving their historical freshness behavior.
+      -- Server receipt time controls ingestion freshness. Legacy rows with no
+      -- receipt time retain the old capture-time fallback.
       AND COALESCE(l.received_at, l.recorded_at) <= pg_catalog.now()
       AND COALESCE(l.received_at, l.recorded_at) >= pg_catalog.now() - interval '2 minutes'
-      -- Keep the writer's existing device-clock allowance. Android separately
-      -- treats a future capture timestamp as invalid and never calls it fresh.
+      -- Preserve the writer's accepted device-clock allowance. Android keeps
+      -- capture age separate and never labels a future capture as fresh.
       AND l.recorded_at <= pg_catalog.now() + interval '5 minutes'
     ORDER BY i.id, l.user_id, COALESCE(l.received_at, l.recorded_at) DESC;
 END;
 $function$;
 
--- The existing public SECURITY INVOKER RPC and its six-column response contract
--- remain unchanged. Its private helper remains callable only by authenticated
--- clients and independently enforces dispatcher authorization.
-REVOKE ALL ON FUNCTION private.tacresq_active_responder_locations() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.tacresq_active_responder_locations() TO authenticated;
+-- Keep the implementation callable only by its guarded wrapper.
+REVOKE ALL ON FUNCTION private.tacresq_active_responder_locations_internal()
+  FROM PUBLIC, anon, authenticated;
 
 COMMIT;
