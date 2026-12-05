@@ -2223,24 +2223,87 @@ fun GpsMapScreen(
                                 contentDescription = null,
                             )
                         }
-                        if (sheetExpanded) {
-                            androidx.compose.material3.IconButton(
-                                onClick = ::showAllVisiblePoints,
-                                modifier = Modifier.size(48.dp).semantics {
-                                    contentDescription = "Fit all visible map locations"
-                                },
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                )
-                            }
-                        }
                         if (selectedIncident != null) {
                             androidx.compose.material3.TextButton(
                                 onClick = { selectedIncidentId = null },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Clear") }
+                        }
+                    }
+
+                    // Keep camera actions reachable while the details sheet is expanded.
+                    // Collapse first so camera bounds are calculated against the restored map viewport.
+                    if (sheetExpanded) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (validIncidentPoints.isNotEmpty()) {
+                                androidx.compose.material3.FilledTonalIconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            mapSheetState.bottomSheetState.partialExpand()
+                                            showIncidentPins()
+                                        }
+                                    },
+                                    enabled = mapStyleLoaded,
+                                    modifier = Modifier.size(52.dp).semantics {
+                                        contentDescription = "Center map on active incidents"
+                                    },
+                                    shape = RoundedCornerShape(18.dp),
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(23.dp),
+                                    )
+                                }
+                            }
+                            if (role == Role.DISPATCHER && validResponderLocations.isNotEmpty()) {
+                                androidx.compose.material3.FilledTonalIconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            mapSheetState.bottomSheetState.partialExpand()
+                                            showActiveUnits()
+                                        }
+                                    },
+                                    enabled = mapStyleLoaded,
+                                    modifier = Modifier.size(52.dp).semantics {
+                                        contentDescription = "Center map on responder field units"
+                                    },
+                                    shape = RoundedCornerShape(18.dp),
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.Default.Groups,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(23.dp),
+                                    )
+                                }
+                            }
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = {
+                                    scope.launch {
+                                        mapSheetState.bottomSheetState.partialExpand()
+                                        showAllVisiblePoints()
+                                    }
+                                },
+                                enabled = mapStyleLoaded && (
+                                    validIncidentPoints.isNotEmpty() ||
+                                        (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
+                                        deviceFix != null
+                                    ),
+                                modifier = Modifier.size(52.dp).semantics {
+                                    contentDescription = "Fit all visible map locations"
+                                },
+                                shape = RoundedCornerShape(18.dp),
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(23.dp),
+                                )
+                            }
                         }
                     }
 
