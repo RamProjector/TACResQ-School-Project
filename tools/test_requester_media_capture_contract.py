@@ -59,7 +59,7 @@ assert "capturedEvidencePaths[uriString]?.let { path ->" in requester, (
 assert "selectedMediaUriStrings = mergeRequesterEvidenceUris(current, listOf(uriString))" in requester, (
     "Camera capture must use the tested deduplication and five-attachment merge helper."
 )
-assert "Captured evidence could not be attached. Please try again." in requester, (
+assert "The camera did not save a readable file. Please capture it again." in requester, (
     "A successful camera callback without a restored URI must report the failure and clean up."
 )
 discard = requester.split('if (showDiscardConfirmation)', 1)[1].split('if (showEditEvidenceSourceDialog)', 1)[0]
@@ -72,4 +72,4 @@ for required in (
     "pendingCaptureFilePath = null",
 ):
     assert required in discard, f"Discarding an SOS draft must reset camera evidence state: {required}"
-print("PASS: requester evidence capture is camera-only, scoped to private cache, and cleans up discarded or invalid captures.")
+print("PASS: requester evidence capture is camera-only, stored in private app files, retained for retry, and cleans up discarded or invalid captures.")
