@@ -83,7 +83,7 @@ map_contract = {
         "Role.DISPATCHER -> \"Dispatch overview\"",
         "Role.ADMIN -> \"Map\"",
 
-        "sheetPeekHeight = 120.dp",
+        "sheetPeekHeight = 104.dp",
         "Location access is off",
         "contentDescription = \"Back from GPS map\"",
         "contentDescription = if (deviceFix == null) \"Locate me\" else \"Refresh location\"",
@@ -97,6 +97,8 @@ for relative_path, required_text in map_contract.items():
     if missing:
         raise SystemExit(f"GPS map coordinate contract failed for {relative_path}: missing " + ", ".join(missing))
 source = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
+if "contentDescription = if (deviceFix == null) \"Locate me\" else \"Refresh location\"" in source:
+    raise SystemExit("GPS map top toolbar must not duplicate the map-edge camera controls.")
 for forbidden in ('GpsMapFilterButtons(', 'Text("Incidents"', 'Text("Field units"'):
     if forbidden in source:
         raise SystemExit(f"GPS map icon-only controller contract failed: unexpected {forbidden}")
