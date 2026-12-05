@@ -723,12 +723,9 @@ fun GpsMapScreen(
         else ->
             "No incident pins yet."
     }
-    val roleMapTitle = selectedIncident?.let { "Incident #${it.id} · ${it.type.label}" } ?: when (role) {
-        Role.REQUESTER -> if (deviceFix != null) "Your location" else "Your map"
-        Role.RESPONDER, Role.DRIVER -> "Response map"
-        Role.DISPATCHER -> "Dispatch overview"
-        Role.ADMIN -> "Map"
-    }
+    // Keep the drawer's top edge focused on the selected incident or a neutral map title.
+    // Role-specific context belongs in the scrollable details below, not in the persistent header.
+    val roleMapTitle = selectedIncident?.let { "Incident #${it.id} · ${it.type.label}" } ?: "Map"
     val roleMapSummary = when (role) {
         Role.REQUESTER -> when {
             showAppSettingsAction -> "Location access is off · incident pins remain visible."
@@ -743,10 +740,7 @@ fun GpsMapScreen(
         }
         Role.ADMIN -> defaultMapStatus
     }
-    val collapsedMapSummary = when {
-        showAppSettingsAction -> "Location access is off · incident pins remain visible."
-        else -> locationStatus ?: roleMapSummary
-    }
+    val collapsedMapSummary = locationStatus
     val emptyMapMessage = when (role) {
         Role.REQUESTER -> "No active incident locations are available right now. You can still explore the map."
         Role.RESPONDER, Role.DRIVER -> "No active response locations are available right now."
@@ -2185,16 +2179,16 @@ fun GpsMapScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = collapsedMapSummary,
-                                modifier = Modifier.semantics {
-                                    if (locationStatus != null || showAppSettingsAction) liveRegion = LiveRegionMode.Polite
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            if (collapsedMapSummary != null) {
+                                Text(
+                                    text = collapsedMapSummary,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         androidx.compose.material3.IconButton(
                             onClick = {
@@ -2493,6 +2487,13 @@ fun GpsMapScreen(
                         contentPadding = PaddingValues(vertical = 2.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        item(key = "role-map-summary", contentType = "map-info") {
+                            Text(
+                                roleMapSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         item(key = "map-key", contentType = "map-info") {
                             Text(
                                 if (role == Role.DISPATCHER) {
