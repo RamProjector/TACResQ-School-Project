@@ -1019,6 +1019,49 @@ fun RequesterScreen(
     var showPendingSosDiscardConfirmation by remember { mutableStateOf(false) }
     var incidentToCancel by rememberSaveable { mutableStateOf<Long?>(null) }
     var incidentToEdit by remember { mutableStateOf<Incident?>(null) }
+    var editReplacementAttachmentId by remember { mutableStateOf<String?>(null) }
+    val editMediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+    ) { picked ->
+        val editing = incidentToEdit ?: return@rememberLauncherForActivityResult
+        val replacementId = editReplacementAttachmentId
+        val availableSlots = if (replacementId != null) 1
+            else (5 - state.editMediaAttachments.size).coerceAtLeast(0)
+        val selected = picked.take(availableSlots)
+        selected.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+        scope.launch {
+            selected.forEach { uri ->
+                val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
+                val sizeBytes = runCatching {
+                    context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                }.getOrNull() ?: -1L
+                val maxBytes = when (mimeType) {
+                    "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
+                    "video/mp4", "video/webm" -> 50L * 1024L * 1024L
+                    else -> 0L
+                }
+                if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) continue
+                val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
+                val result = vm.uploadIncidentMediaEdit(
+                    editing.id,
+                    java.util.UUID.randomUUID().toString(),
+                    mimeType,
+                    sizeBytes,
+                    body,
+                    replacementId,
+                )
+                if (result.isFailure) break
+            }
+            editReplacementAttachmentId = null
+        }
+    }
     var editType by rememberSaveable { mutableStateOf(IncidentType.MEDICAL) }
     var editDescription by rememberSaveable { mutableStateOf("") }
     var editLocationNotes by rememberSaveable { mutableStateOf("") }
@@ -1058,6 +1101,9 @@ fun RequesterScreen(
             delay(500)
             vm.saveRequesterDraft(selectedType, description, locationNotes)
         }
+    }
+    LaunchedEffect(incidentToEdit?.id) {
+        incidentToEdit?.id?.let(vm::loadIncidentMediaForEdit)
     }
     LaunchedEffect(incidentToEdit?.id, incidentToEdit?.requesterLastEditedAt) {
         while (incidentToEdit != null) {
@@ -1960,6 +2006,70 @@ fun RequesterScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedButton(onClick = { showEditMapPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Correct map pin") }
+                    SectionHeading("Photos and videos")
+                    Text(
+                        "Add, replace, or remove up to five attachments while this request is pending and unassigned.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.editMediaLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Loading request attachments…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    state.editMediaAttachments.forEach { attachment ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    if (attachment.mediaKind == "video") "Video attachment" else "Photo attachment",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    "${attachment.mimeType} · %.1f MiB".format(Locale.US, attachment.sizeBytes / 1_048_576.0),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = {
+                                    editReplacementAttachmentId = attachment.attachmentId
+                                    editMediaPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                    )
+                                },
+                            ) { Text("Replace") }
+                            TextButton(
+                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                onClick = { vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId) },
+                            ) { Text("Remove") }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            editReplacementAttachmentId = null
+                            editMediaPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                            )
+                        },
+                        enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                            state.editMediaAttachments.size < 5,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Add photos or videos (${state.editMediaAttachments.size}/5)") }
+                    state.editMediaError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (state.editMediaBusy) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Saving attachment changes…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     if (editing.requesterEditCount > 0 && editCooldownSeconds > 0 && !urgentLocationCorrection) {
                         Text("You can make another edit in " + editCooldownSeconds + "s.", color = MaterialTheme.colorScheme.error)
                     } else if (editing.requesterEditCount > 0 && editCooldownSeconds > 0 && urgentLocationCorrection) {
@@ -1969,7 +2079,8 @@ fun RequesterScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !state.sending && (editCooldownSeconds == 0L || urgentLocationCorrection),
+                    enabled = !state.sending && !state.editMediaBusy && !state.editMediaLoading &&
+                        (editCooldownSeconds == 0L || urgentLocationCorrection),
                     onClick = {
                         if (editing.requesterEditCount == 0) {
                             incidentToEdit = null
@@ -1984,7 +2095,7 @@ fun RequesterScreen(
                     },
                 ) { Text(if (editing.requesterEditCount == 0) "Save correction" else "Review changes") }
             },
-            dismissButton = { TextButton(onClick = { incidentToEdit = null; confirmingEdit = false }) { Text("Keep current request") } },
+            dismissButton = { TextButton(onClick = { incidentToEdit = null; confirmingEdit = false; editReplacementAttachmentId = null }) { Text("Keep current request") } },
         )
     }
 
