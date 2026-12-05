@@ -1167,6 +1167,7 @@ fun RequesterScreen(
     var failedEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var failedEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     var failedEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureClientUploadId by rememberSaveable { mutableStateOf<String?>(null) }
     fun uploadEditMediaUris(
         picked: List<Uri>,
         replacementId: String?,
@@ -1203,6 +1204,10 @@ fun RequesterScreen(
                 )
             }
         }
+        val captureClientUploadId = if (captureFilePath != null && failedEditCaptureFilePath == captureFilePath) {
+            failedEditCaptureClientUploadId
+        } else null
+        val stableCaptureClientUploadId = captureClientUploadId ?: java.util.UUID.randomUUID().toString()
         scope.launch {
             var allUploaded = true
             try {
@@ -1229,7 +1234,7 @@ fun RequesterScreen(
                     val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
                     val result = vm.uploadIncidentMediaEdit(
                         editing.id,
-                        java.util.UUID.randomUUID().toString(),
+                        if (captureFilePath != null) stableCaptureClientUploadId else java.util.UUID.randomUUID().toString(),
                         mimeType,
                         sizeBytes,
                         body,
@@ -1255,12 +1260,14 @@ fun RequesterScreen(
                         failedEditCaptureUriString = null
                         failedEditCaptureFilePath = null
                         failedEditCaptureReplacementId = null
+                        failedEditCaptureClientUploadId = null
                         editReplacementAttachmentId = null
                     } else {
                         // Keep the private source and expose an explicit retry action.
                         failedEditCaptureUriString = selected.singleOrNull()?.toString()
                         failedEditCaptureFilePath = captureFilePath
                         failedEditCaptureReplacementId = replacementId
+                        failedEditCaptureClientUploadId = stableCaptureClientUploadId
                         editMediaSelectionError = editMediaSelectionError
                             ?: "Upload failed. Your captured file is saved privately; retry it without recording again."
                     }
@@ -2667,6 +2674,7 @@ fun RequesterScreen(
                                     failedEditCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
                                     failedEditCaptureFilePath = null
                                     failedEditCaptureReplacementId = null
+                                    failedEditCaptureClientUploadId = null
                                 }
                             },
                             enabled = !state.editMediaBusy && !state.editMediaLoading,
