@@ -20,7 +20,7 @@ internal fun responderLocationDeliveryFreshness(
     staleAfterMillis: Long = RESPONDER_LOCATION_STALE_AFTER_MILLIS,
 ): ResponderLocationDeliveryFreshness {
     if (lastSentAtEpochMillis == null) return ResponderLocationDeliveryFreshness.WAITING
-    if (staleAfterMillis < 0L || lastSentAtEpochMillis > nowEpochMillis) {
+    if (staleAfterMillis < 0L || lastSentAtEpochMillis < 0L || nowEpochMillis < 0L || lastSentAtEpochMillis > nowEpochMillis) {
         return ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP
     }
     return if (nowEpochMillis - lastSentAtEpochMillis > staleAfterMillis) {
