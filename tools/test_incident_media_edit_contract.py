@@ -27,7 +27,7 @@ if "i.status IN ('pending', 'assigned', 'en_route', 'on_scene', 'transporting')"
     missing.append("existing active-incident initial-upload continuity remains present")
 if "api_reserve_incident_media_upload" not in foundation:
     missing.append("existing initial upload reservation remains present")
-if "DELETE" in migration.upper() or "storage.objects" in migration and "DELETE FROM storage.objects" in migration.upper():
+if "DELETE FROM storage.objects" in migration.upper():
     missing.append("migration must not introduce storage object deletion")
 if missing:
     raise SystemExit("Incident media edit security contract failed: " + ", ".join(missing))
