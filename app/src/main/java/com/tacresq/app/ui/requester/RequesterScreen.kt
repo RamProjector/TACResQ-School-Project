@@ -1164,6 +1164,9 @@ fun RequesterScreen(
     var showEditEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
     var pendingEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
     fun uploadEditMediaUris(
         picked: List<Uri>,
         replacementId: String?,
@@ -1171,7 +1174,12 @@ fun RequesterScreen(
     ) {
         val editing = incidentToEdit
         if (editing == null) {
-            captureFilePath?.let { File(it).delete() }
+            // Keep a captured file if the edit screen was closed before upload began.
+            if (captureFilePath != null) {
+                failedEditCaptureUriString = picked.singleOrNull()?.toString()
+                failedEditCaptureFilePath = captureFilePath
+                failedEditCaptureReplacementId = replacementId
+            }
             return
         }
         val availableSlots = if (replacementId != null) 1
@@ -1183,6 +1191,10 @@ fun RequesterScreen(
             else -> null
         }
         val selected = picked.take(availableSlots)
+        if (selected.isEmpty()) {
+            editReplacementAttachmentId = null
+            return
+        }
         selected.forEach { uri ->
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
@@ -1192,6 +1204,7 @@ fun RequesterScreen(
             }
         }
         scope.launch {
+            var allUploaded = true
             try {
                 for (uri in selected) {
                     val mimeType = context.contentResolver.getType(uri)?.lowercase(Locale.US)
@@ -1204,13 +1217,14 @@ fun RequesterScreen(
                         else -> 0L
                     }
                     if (mimeType == null || maxBytes == 0L || sizeBytes !in 1..maxBytes) {
+                        allUploaded = false
                         editMediaSelectionError = when {
-                            mimeType == null -> "The selected file type could not be verified."
+                            mimeType == null -> "The captured file type could not be verified. Keep this screen open and retry the capture."
                             maxBytes == 0L -> "Only JPEG, PNG, WebP, MP4, and WebM attachments are supported."
                             mimeType.startsWith("image/") -> "Photos must be 10 MiB or smaller."
                             else -> "Videos must be 50 MiB or smaller."
                         }
-                        continue
+                        break
                     }
                     val body = UriContentRequestBody(context.contentResolver, uri, mimeType, sizeBytes)
                     val result = vm.uploadIncidentMediaEdit(
@@ -1221,11 +1235,38 @@ fun RequesterScreen(
                         body,
                         replacementId,
                     )
-                    if (result.isFailure) break
+                    if (result.isFailure) {
+                        allUploaded = false
+                        editMediaSelectionError = result.exceptionOrNull()?.message
+                            ?: "The attachment upload failed. Retry without recapturing."
+                        break
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                allUploaded = false
+                throw cancelled
+            } catch (failure: Exception) {
+                allUploaded = false
+                editMediaSelectionError = failure.message ?: "The attachment could not be uploaded. Retry without recapturing."
             } finally {
-                captureFilePath?.let { path -> runCatching { File(path).delete() } }
-                editReplacementAttachmentId = null
+                if (captureFilePath != null) {
+                    if (allUploaded) {
+                        runCatching { File(captureFilePath).delete() }
+                        failedEditCaptureUriString = null
+                        failedEditCaptureFilePath = null
+                        failedEditCaptureReplacementId = null
+                        editReplacementAttachmentId = null
+                    } else {
+                        // Keep the private source and expose an explicit retry action.
+                        failedEditCaptureUriString = selected.singleOrNull()?.toString()
+                        failedEditCaptureFilePath = captureFilePath
+                        failedEditCaptureReplacementId = replacementId
+                        editMediaSelectionError = editMediaSelectionError
+                            ?: "Upload failed. Your captured file is saved privately; retry it without recording again."
+                    }
+                } else if (allUploaded) {
+                    editReplacementAttachmentId = null
+                }
             }
         }
     }
@@ -2604,6 +2645,34 @@ fun RequesterScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Capture new evidence using the camera. Gallery and existing device files are not selectable.")
+                    if (failedEditCaptureUriString != null && failedEditCaptureFilePath != null) {
+                        Text(
+                            "A previous capture is still saved on this phone and has not uploaded.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val retryUri = failedEditCaptureUriString?.let(Uri::parse)
+                                val retryPath = failedEditCaptureFilePath
+                                if (retryUri != null && retryPath != null && File(retryPath).isFile && File(retryPath).length() > 0L) {
+                                    uploadEditMediaUris(
+                                        listOf(retryUri),
+                                        failedEditCaptureReplacementId,
+                                        retryPath,
+                                    )
+                                } else {
+                                    editMediaSelectionError = "The saved capture is no longer readable. Please record it again."
+                                    failedEditCaptureUriString = null
+                                    failedEditCaptureFilePath?.let { path -> runCatching { File(path).delete() } }
+                                    failedEditCaptureFilePath = null
+                                    failedEditCaptureReplacementId = null
+                                }
+                            },
+                            enabled = !state.editMediaBusy && !state.editMediaLoading,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text("Retry saved upload") }
+                    }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = false) },
                         enabled = !state.editMediaBusy && !state.editMediaLoading &&
