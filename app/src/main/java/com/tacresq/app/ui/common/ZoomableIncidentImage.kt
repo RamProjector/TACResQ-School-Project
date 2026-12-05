@@ -92,8 +92,8 @@ fun ZoomableIncidentImage(
                             } else if (!multiTouch && pressed.size == 1) {
                                 val change = pressed.first()
                                 val delta = change.positionChange()
-                                if (abs(delta.x) > viewConfiguration.touchSlop) {
-                                    horizontalDistance += delta.x
+                                horizontalDistance += delta.x
+                                if (abs(horizontalDistance) > viewConfiguration.touchSlop) {
                                     change.consume()
                                 }
                             }
