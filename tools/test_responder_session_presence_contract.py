@@ -107,8 +107,12 @@ checks = {
         and "statement_timestamp() - interval '120 seconds'" in replay
         and "Dispatcher must not assign a responder whose presence heartbeat has expired" in replay
     ),
-    "offline units are excluded from new assignment choices and status is visible": (
-        "it.dutyStatus == DutyStatus.AVAILABLE && it.isOnline == true" in dispatcher_screen
+    "only fresh, unassigned responders are eligible for a new team": (
+        "val activelyAssignedUnitIds = state.incidents" in dispatcher_screen
+        and "it.id !in activelyAssignedUnitIds" in dispatcher_screen
+        and "val availableUnits = if (state.assignmentDataFresh)" in dispatcher_screen
+        and "it.dutyStatus == DutyStatus.AVAILABLE &&" in dispatcher_screen
+        and "it.isOnline == true &&" in dispatcher_screen
         and 'true -> "Online"' in dispatcher_screen
         and 'false -> "Offline"' in dispatcher_screen
         and 'Last seen ${formatTime(timestamp)}' in dispatcher_screen
