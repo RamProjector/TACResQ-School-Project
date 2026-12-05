@@ -581,6 +581,73 @@ class SupabaseTacApi private constructor(
         return rpc.finalizeIncidentMediaUpload(FinalizeIncidentMediaUploadRpc(reservation.reservationId))
     }
 
+    override suspend fun uploadIncidentMediaEdit(
+        incidentId: Long,
+        clientUploadId: String,
+        mimeType: String,
+        sizeBytes: Long,
+        body: RequestBody,
+        replacesAttachmentId: String?,
+    ): IncidentMediaAttachment {
+        require(incidentId > 0) { "A valid incident is required." }
+        val uploadId = java.util.UUID.fromString(clientUploadId).toString()
+        val maxBytes = when (mimeType) {
+            "image/jpeg", "image/png", "image/webp" -> 10L * 1024L * 1024L
+            "video/mp4", "video/webm" -> 50L * 1024L * 1024L
+            else -> throw IllegalArgumentException("Only JPEG, PNG, WebP, MP4, and WebM files are supported.")
+        }
+        require(sizeBytes in 1..maxBytes) {
+            if (mimeType.startsWith("image/")) "Images must be 10 MiB or smaller."
+            else "Videos must be 50 MiB or smaller."
+        }
+        val bodyLength = body.contentLength()
+        require(bodyLength < 0L || bodyLength == sizeBytes) {
+            "Selected media size changed before upload. Select the file again."
+        }
+        val reservation = rpc.reserveIncidentMediaEditUpload(
+            ReserveIncidentMediaEditUploadRpc(
+                incidentId, uploadId, mimeType, sizeBytes, replacesAttachmentId,
+            ),
+        )
+        val extension = when (mimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "video/mp4" -> "mp4"
+            else -> "webm"
+        }
+        require(
+            reservation.objectPath.substringBefore('/') == incidentId.toString() &&
+                reservation.objectPath.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F-]{36}\\.(jpg|png|webp|mp4|webm)$")) &&
+                reservation.objectPath.endsWith("/$uploadId.$extension")
+        ) {
+            "Server returned an invalid incident media edit path."
+        }
+        if (!reservation.consumed) {
+            try {
+                storage.upload(
+                    bucket = "incident-request-media",
+                    path = reservation.objectPath,
+                    contentType = mimeType,
+                    body = body,
+                ).close()
+            } catch (failure: retrofit2.HttpException) {
+                // An HTTP conflict is ambiguous; finalization verifies the stored object metadata.
+                if (failure.code() != 409) throw failure
+            }
+        }
+        return rpc.finalizeIncidentMediaEditUpload(
+            FinalizeIncidentMediaUploadRpc(reservation.reservationId),
+        )
+    }
+
+    override suspend fun removeIncidentMediaAttachment(attachmentId: String): Boolean {
+        require(java.util.UUID.fromString(attachmentId).toString() == attachmentId.lowercase()) {
+            "Attachment identifier is invalid."
+        }
+        return rpc.removeIncidentMediaAttachment(RemoveIncidentMediaAttachmentRpc(attachmentId))
+    }
+
     override suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment> {
         require(incidentId > 0) { "A valid incident is required." }
         return rpc.incidentMediaAttachments(
@@ -858,6 +925,21 @@ private interface SupabaseRpcWire {
         @Body body: FinalizeIncidentMediaUploadRpc,
     ): IncidentMediaAttachment
 
+    @POST("rest/v1/rpc/api_reserve_incident_media_edit_upload")
+    suspend fun reserveIncidentMediaEditUpload(
+        @Body body: ReserveIncidentMediaEditUploadRpc,
+    ): IncidentMediaUploadReservation
+
+    @POST("rest/v1/rpc/api_finalize_incident_media_edit_upload")
+    suspend fun finalizeIncidentMediaEditUpload(
+        @Body body: FinalizeIncidentMediaUploadRpc,
+    ): IncidentMediaAttachment
+
+    @POST("rest/v1/rpc/api_remove_incident_media_attachment")
+    suspend fun removeIncidentMediaAttachment(
+        @Body body: RemoveIncidentMediaAttachmentRpc,
+    ): Boolean
+
     @GET("rest/v1/incident_media_attachments")
     suspend fun incidentMediaAttachments(
         @Query("select") columns: String,
@@ -1012,6 +1094,16 @@ private data class IncidentMediaUploadReservation(
     @SerializedName("object_path") val objectPath: String,
     @SerializedName("expires_at") val expiresAt: String,
     val consumed: Boolean,
+)
+private data class ReserveIncidentMediaEditUploadRpc(
+    @SerializedName("p_incident_id") val incidentId: Long,
+    @SerializedName("p_client_upload_id") val clientUploadId: String,
+    @SerializedName("p_mime_type") val mimeType: String,
+    @SerializedName("p_size_bytes") val sizeBytes: Long,
+    @SerializedName("p_replaces_attachment_id") val replacesAttachmentId: String?,
+)
+private data class RemoveIncidentMediaAttachmentRpc(
+    @SerializedName("p_attachment_id") val attachmentId: String,
 )
 private data class FinalizeIncidentMediaUploadRpc(
     @SerializedName("p_reservation_id") val reservationId: String,
