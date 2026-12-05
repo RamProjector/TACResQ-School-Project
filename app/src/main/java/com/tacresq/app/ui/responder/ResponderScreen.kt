@@ -869,7 +869,7 @@ fun ResponderScreen(
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            if (sharing && lastLocationSentAt != null) {
+                            if (sharing && lastLocationSentAt != null && !deliveryTimestampInvalid) {
                                 val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                                     .format(java.util.Date(lastLocationSentAt))
                                 val ageSeconds = ((trackingNowEpochMillis - lastLocationSentAt) / 1_000L).coerceAtLeast(0L)
