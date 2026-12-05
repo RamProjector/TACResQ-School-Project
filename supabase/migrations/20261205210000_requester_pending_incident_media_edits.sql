@@ -106,10 +106,12 @@ BEGIN
   END;
 
   PERFORM 1 FROM public.incidents i
-   WHERE i.id = p_incident_id AND i.requester_id = v_profile_id AND i.status = 'pending'
+   WHERE i.id = p_incident_id
+     AND i.requester_id = v_profile_id
+     AND i.status IN ('pending', 'assigned', 'en_route', 'on_scene', 'transporting')
    FOR UPDATE;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Only the owner of a pending incident may attach initial media'
+    RAISE EXCEPTION 'Only the owner of an active incident may attach initial media'
       USING ERRCODE = '42501';
   END IF;
 
