@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import java.util.Locale
 import java.io.File
 
@@ -395,6 +396,7 @@ fun ResponderScreen(
     PollWhileStarted { vm.refresh() }
     val context = LocalContext.current
     val mediaScope = rememberCoroutineScope()
+    var previewDownloadJob by remember { mutableStateOf<Job?>(null) }
     var expandedEvidenceIncidentId by remember { mutableStateOf<Long?>(null) }
     var previewingEvidence by remember { mutableStateOf<IncidentMediaAttachment?>(null) }
     var previewEvidenceBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -402,37 +404,67 @@ fun ResponderScreen(
     var previewEvidenceLoading by remember { mutableStateOf(false) }
     var previewEvidenceError by remember { mutableStateOf<String?>(null) }
 
+    fun dismissEvidencePreview() {
+        previewDownloadJob?.cancel()
+        previewDownloadJob = null
+        previewEvidenceLoading = false
+        previewingEvidence = null
+        previewEvidenceBitmap = null
+        previewEvidenceVideoPath = null
+        previewEvidenceError = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { previewDownloadJob?.cancel() }
+    }
+
     fun openEvidence(attachment: IncidentMediaAttachment) {
+        previewDownloadJob?.cancel()
         previewingEvidence = attachment
         previewEvidenceBitmap = null
         previewEvidenceVideoPath = null
         previewEvidenceError = null
         previewEvidenceLoading = true
-        mediaScope.launch {
-            val result = vm.downloadIncidentMedia(attachment.storagePath)
-            if (result.isSuccess) {
-                val bytes = result.getOrThrow()
-                if (attachment.mediaKind == "image") {
-                    val bitmap = withContext(Dispatchers.IO) { decodeIncidentMediaBitmap(bytes) }
-                    if (bitmap == null) previewEvidenceError = "This image could not be decoded."
-                    else previewEvidenceBitmap = bitmap
-                } else {
-                    try {
+        previewDownloadJob = mediaScope.launch {
+            var preparedVideoFile: File? = null
+            try {
+                val result = vm.downloadIncidentMedia(attachment.storagePath)
+                if (result.isSuccess) {
+                    val bytes = result.getOrThrow()
+                    if (attachment.mediaKind == "image") {
+                        val bitmap = withContext(Dispatchers.IO) { decodeIncidentMediaBitmap(bytes) }
+                        if (!isActive) return@launch
+                        if (bitmap == null) previewEvidenceError = "This image could not be decoded."
+                        else previewEvidenceBitmap = bitmap
+                    } else {
                         val extension = if (attachment.mimeType == "video/webm") "webm" else "mp4"
-                        val file = withContext(Dispatchers.IO) {
+                        preparedVideoFile = withContext(Dispatchers.IO) {
                             File.createTempFile("tacresq-responder-evidence-", ".$extension", context.cacheDir).apply {
                                 writeBytes(bytes)
                             }
                         }
-                        previewEvidenceVideoPath = file.absolutePath
-                    } catch (failure: Exception) {
-                        previewEvidenceError = failure.message ?: "This video could not be prepared for playback."
+                        if (!isActive) return@launch
+                        previewEvidenceVideoPath = preparedVideoFile?.absolutePath
+                        // Ownership transfers to the preview-path DisposableEffect.
+                        preparedVideoFile = null
                     }
+                } else {
+                    previewEvidenceError = result.exceptionOrNull()?.message
+                        ?: "Request evidence could not be downloaded."
                 }
-            } else {
-                previewEvidenceError = result.exceptionOrNull()?.message ?: "Request evidence could not be downloaded."
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (isActive) {
+                    previewEvidenceError = failure.message
+                        ?: "Request evidence could not be prepared."
+                }
+            } finally {
+                preparedVideoFile?.let { file ->
+                    withContext(Dispatchers.IO) { file.delete() }
+                }
+                if (previewingEvidence == attachment) previewEvidenceLoading = false
             }
-            previewEvidenceLoading = false
         }
     }
 
@@ -863,12 +895,7 @@ fun ResponderScreen(
 
     previewingEvidence?.let { attachment ->
         Dialog(
-            onDismissRequest = {
-                previewingEvidence = null
-                previewEvidenceBitmap = null
-                previewEvidenceVideoPath = null
-                previewEvidenceError = null
-            },
+            onDismissRequest = { dismissEvidencePreview() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Surface(
@@ -890,12 +917,7 @@ fun ResponderScreen(
                             color = Color.White,
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        TextButton(onClick = {
-                            previewingEvidence = null
-                            previewEvidenceBitmap = null
-                            previewEvidenceVideoPath = null
-                            previewEvidenceError = null
-                        }) { Text("Close", color = Color.White) }
+                        TextButton(onClick = { dismissEvidencePreview() }) { Text("Close", color = Color.White) }
                     }
                     val videoPath = previewEvidenceVideoPath
                     when {
