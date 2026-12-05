@@ -1164,6 +1164,9 @@ fun RequesterScreen(
     var showEditEvidenceSourceDialog by rememberSaveable { mutableStateOf(false) }
     var pendingEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingEditCaptureIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var failedEditCaptureIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
     var failedEditCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var failedEditCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     var failedEditCaptureReplacementId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1172,14 +1175,16 @@ fun RequesterScreen(
         picked: List<Uri>,
         replacementId: String?,
         captureFilePath: String? = null,
+        targetIncidentId: Long? = incidentToEdit?.id,
     ) {
-        val editing = incidentToEdit
+        val editing = incidentToEdit?.takeIf { it.id == targetIncidentId }
         if (editing == null) {
             // Keep a captured file if the edit screen was closed before upload began.
             if (captureFilePath != null) {
                 failedEditCaptureUriString = picked.singleOrNull()?.toString()
                 failedEditCaptureFilePath = captureFilePath
                 failedEditCaptureReplacementId = replacementId
+                failedEditCaptureIncidentId = targetIncidentId
             }
             return
         }
@@ -1261,6 +1266,7 @@ fun RequesterScreen(
                         failedEditCaptureFilePath = null
                         failedEditCaptureReplacementId = null
                         failedEditCaptureClientUploadId = null
+                        failedEditCaptureIncidentId = null
                         editReplacementAttachmentId = null
                     } else {
                         // Keep the private source and expose an explicit retry action.
@@ -1268,6 +1274,7 @@ fun RequesterScreen(
                         failedEditCaptureFilePath = captureFilePath
                         failedEditCaptureReplacementId = replacementId
                         failedEditCaptureClientUploadId = stableCaptureClientUploadId
+                        failedEditCaptureIncidentId = targetIncidentId
                         editMediaSelectionError = editMediaSelectionError
                             ?: "Upload failed. Your captured file is saved privately; retry it without recording again."
                     }
@@ -1281,8 +1288,13 @@ fun RequesterScreen(
         ActivityResultContracts.TakePicture(),
     ) { captured ->
         val uri = pendingEditCaptureUriString?.let(Uri::parse)
-        if (captured && uri != null) {
-            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)
+        if (captured && uri != null && pendingEditCaptureIncidentId != null) {
+            uploadEditMediaUris(
+                listOf(uri),
+                pendingEditCaptureReplacementId,
+                pendingEditCaptureFilePath,
+                pendingEditCaptureIncidentId,
+            )
         } else {
             pendingEditCaptureFilePath?.let { File(it).delete() }
             editMediaSelectionError = "Photo capture was cancelled or did not complete."
@@ -1290,13 +1302,20 @@ fun RequesterScreen(
         }
         pendingEditCaptureUriString = null
         pendingEditCaptureFilePath = null
+        pendingEditCaptureIncidentId = null
+        pendingEditCaptureReplacementId = null
     }
     val editVideoCaptureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CaptureVideo(),
     ) { captured ->
         val uri = pendingEditCaptureUriString?.let(Uri::parse)
-        if (captured && uri != null) {
-            uploadEditMediaUris(listOf(uri), editReplacementAttachmentId, pendingEditCaptureFilePath)
+        if (captured && uri != null && pendingEditCaptureIncidentId != null) {
+            uploadEditMediaUris(
+                listOf(uri),
+                pendingEditCaptureReplacementId,
+                pendingEditCaptureFilePath,
+                pendingEditCaptureIncidentId,
+            )
         } else {
             pendingEditCaptureFilePath?.let { File(it).delete() }
             editMediaSelectionError = "Video recording was cancelled or did not complete."
@@ -1304,6 +1323,8 @@ fun RequesterScreen(
         }
         pendingEditCaptureUriString = null
         pendingEditCaptureFilePath = null
+        pendingEditCaptureIncidentId = null
+        pendingEditCaptureReplacementId = null
     }
     fun launchEditEvidenceCapture(video: Boolean) {
         val availableSlots = if (editReplacementAttachmentId != null) 1
@@ -1325,6 +1346,8 @@ fun RequesterScreen(
             )
             pendingEditCaptureUriString = uri.toString()
             pendingEditCaptureFilePath = file.absolutePath
+            pendingEditCaptureIncidentId = incidentToEdit?.id
+            pendingEditCaptureReplacementId = editReplacementAttachmentId
             if (video) editVideoCaptureLauncher.launch(uri) else editPhotoCaptureLauncher.launch(uri)
             showEditEvidenceSourceDialog = false
             editMediaSelectionError = null
@@ -2371,7 +2394,8 @@ fun RequesterScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             TextButton(
-                                enabled = !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = !state.editMediaBusy && !state.editMediaLoading &&
+                                incidentToEdit?.id == failedEditCaptureIncidentId,
                                 onClick = { vm.loadIncidentMediaForEdit(editing.id) },
                             ) { Text("Reload") }
                         }
@@ -2667,6 +2691,7 @@ fun RequesterScreen(
                                         listOf(retryUri),
                                         failedEditCaptureReplacementId,
                                         retryPath,
+                                        failedEditCaptureIncidentId,
                                     )
                                 } else {
                                     editMediaSelectionError = "The saved capture is no longer readable. Please record it again."
@@ -2675,6 +2700,7 @@ fun RequesterScreen(
                                     failedEditCaptureFilePath = null
                                     failedEditCaptureReplacementId = null
                                     failedEditCaptureClientUploadId = null
+                                    failedEditCaptureIncidentId = null
                                 }
                             },
                             enabled = !state.editMediaBusy && !state.editMediaLoading,
