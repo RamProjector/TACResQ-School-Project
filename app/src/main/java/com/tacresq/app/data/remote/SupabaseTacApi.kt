@@ -653,6 +653,7 @@ class SupabaseTacApi private constructor(
         return rpc.incidentMediaAttachments(
             columns = "attachment_id,incident_id,uploaded_by,storage_path,media_kind,mime_type,size_bytes,uploaded_at",
             incidentIdFilter = "eq.$incidentId",
+            removedAtFilter = "is.null",
             order = "uploaded_at.asc,attachment_id.asc",
         )
     }
@@ -944,6 +945,7 @@ private interface SupabaseRpcWire {
     suspend fun incidentMediaAttachments(
         @Query("select") columns: String,
         @Query("incident_id") incidentIdFilter: String,
+        @Query("removed_at") removedAtFilter: String,
         @Query("order") order: String,
     ): List<IncidentMediaAttachment>
 
