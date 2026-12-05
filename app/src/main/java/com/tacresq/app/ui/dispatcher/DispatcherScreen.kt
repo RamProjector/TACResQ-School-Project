@@ -1,5 +1,6 @@
 package com.tacresq.app.ui.dispatcher
 
+import android.net.Uri
 import android.widget.VideoView
 import android.widget.MediaController
 import androidx.compose.foundation.Image
@@ -67,6 +68,7 @@ import com.tacresq.app.data.model.ResponderLocation
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.IncidentMediaAttachment
+import com.tacresq.app.data.remote.IncidentMediaStream
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.IncidentCard
@@ -377,6 +379,9 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
         repo.downloadIncidentMedia(path)
 
+    suspend fun streamIncidentMedia(path: String): Result<IncidentMediaStream> =
+        repo.streamIncidentMedia(path)
+
     fun loadAssignmentHistory(incidentId: Long) {
         if (incidentId <= 0) return
         historyJob?.cancel()
@@ -475,6 +480,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 loading = state.reviewMediaLoading,
                 error = state.reviewMediaError,
                 onDownload = vm::downloadIncidentMedia,
+                onStream = vm::streamIncidentMedia,
                 onRetry = vm::retryIncidentReviewMedia,
                 onBack = vm::closeIncidentReview,
                 onShowLocation = onShowLocation,
@@ -842,18 +848,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
                 IncidentCard(incident) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            incident.createdAt?.let(::formatTime) ?: "Submission time unavailable",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        StatusPill(incident.status)
-                    }
                     TextButton(
                         onClick = {
                             expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
@@ -1213,6 +1207,7 @@ private fun IncidentReviewScreen(
     loading: Boolean,
     error: String?,
     onDownload: suspend (String) -> Result<ByteArray>,
+    onStream: suspend (String) -> Result<IncidentMediaStream>,
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onShowLocation: (Long) -> Unit,
@@ -1220,27 +1215,16 @@ private fun IncidentReviewScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var imageBytes by remember(incident.id) { mutableStateOf<Map<String, ByteArray>>(emptyMap()) }
-    var videoPaths by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var videoStreams by remember(incident.id) { mutableStateOf<Map<String, IncidentMediaStream>>(emptyMap()) }
     var downloadErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloading by remember(incident.id) { mutableStateOf<Set<String>>(emptySet()) }
     var videoPlaybackErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var selectedAttachmentIndex by remember(incident.id) { mutableStateOf<Int?>(null) }
-    val temporaryVideoFiles = remember(incident.id) { mutableListOf<File>() }
-    DisposableEffect(incident.id) {
-        onDispose { temporaryVideoFiles.forEach { it.delete() } }
-    }
-
-    // Load every attachment when the review opens. Keep downloads sequential to
-    // avoid allocating several large image/video payloads at the same time.
+    // Photos are fetched for bitmap decoding; videos stream only when playback is requested.
     LaunchedEffect(incident.id, attachments) {
         attachments.forEach { attachment ->
             val id = attachment.attachmentId
-            val alreadyLoaded = if (attachment.mediaKind == "image") {
-                id in imageBytes
-            } else {
-                id in videoPaths
-            }
-            if (alreadyLoaded || id in downloading) return@forEach
+            if (attachment.mediaKind != "image" || id in imageBytes || id in downloading) return@forEach
 
             downloading = downloading + id
             downloadErrors = downloadErrors - id
@@ -1249,17 +1233,6 @@ private fun IncidentReviewScreen(
                     .onSuccess { bytes ->
                         if (attachment.mediaKind == "image") {
                             imageBytes = imageBytes + (id to bytes)
-                        } else {
-                            val file = withContext(Dispatchers.IO) {
-                                val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                File.createTempFile(
-                                    "tacresq-$id-",
-                                    ".$extension",
-                                    context.cacheDir,
-                                ).apply { writeBytes(bytes) }
-                            }
-                            temporaryVideoFiles += file
-                            videoPaths = videoPaths + (id to file.absolutePath)
                         }
                     }
                     .onFailure { failure ->
@@ -1362,7 +1335,7 @@ private fun IncidentReviewScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val image = imageBytes[attachment.attachmentId]
-                        val videoPath = videoPaths[attachment.attachmentId]
+                        val videoStream = videoStreams[attachment.attachmentId]
                         when {
                             image != null && attachment.mediaKind == "image" -> {
                                 val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
@@ -1381,7 +1354,7 @@ private fun IncidentReviewScreen(
                                     }
                                 }
                             }
-                            videoPath != null && attachment.mediaKind == "video" -> {
+                            videoStream != null && attachment.mediaKind == "video" -> {
                                 OutlinedButton(
                                     onClick = { selectedAttachmentIndex = attachments.indexOf(attachment) },
                                     modifier = Modifier.fillMaxWidth(),
@@ -1390,8 +1363,7 @@ private fun IncidentReviewScreen(
                                     Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                     TextButton(
                                         onClick = {
-                                            videoPaths[attachment.attachmentId]?.let { File(it).delete() }
-                                            videoPaths = videoPaths - attachment.attachmentId
+                                            videoStreams = videoStreams - attachment.attachmentId
                                             videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
                                         },
                                     ) { Text("Reload video") }
@@ -1404,28 +1376,22 @@ private fun IncidentReviewScreen(
                                         downloading = downloading + attachment.attachmentId
                                         downloadErrors = downloadErrors - attachment.attachmentId
                                         scope.launch {
-                                            onDownload(attachment.storagePath)
-                                                .onSuccess { bytes ->
-                                                    if (attachment.mediaKind == "image") {
-                                                        imageBytes = imageBytes + (attachment.attachmentId to bytes)
-                                                    } else {
-                                                        val file = withContext(Dispatchers.IO) {
-                                                            val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                                            File.createTempFile(
-                                                                "tacresq-${attachment.attachmentId}-",
-                                                                ".$extension",
-                                                                context.cacheDir,
-                                                            ).apply { writeBytes(bytes) }
-                                                        }
-                                                        temporaryVideoFiles += file
-                                                        videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
+                                            if (attachment.mediaKind == "video") {
+                                                onStream(attachment.storagePath)
+                                                    .onSuccess { stream ->
+                                                        videoStreams = videoStreams + (attachment.attachmentId to stream)
+                                                        selectedAttachmentIndex = attachments.indexOf(attachment)
                                                     }
-                                                }
-                                                .onFailure { failure ->
-                                                    downloadErrors = downloadErrors + (
-                                                        attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
-                                                    )
-                                                }
+                                                    .onFailure { failure ->
+                                                        downloadErrors = downloadErrors + (attachment.attachmentId to (failure.message ?: "Video stream could not be opened."))
+                                                    }
+                                            } else {
+                                                onDownload(attachment.storagePath)
+                                                    .onSuccess { bytes -> imageBytes = imageBytes + (attachment.attachmentId to bytes) }
+                                                    .onFailure { failure ->
+                                                        downloadErrors = downloadErrors + (attachment.attachmentId to (failure.message ?: "Photo could not be loaded."))
+                                                    }
+                                            }
                                             downloading = downloading - attachment.attachmentId
                                         }
                                     },
@@ -1433,7 +1399,7 @@ private fun IncidentReviewScreen(
                                     Text(
                                         when {
                                             attachment.attachmentId in downloading -> "Loading…"
-                                            attachment.mediaKind == "video" -> "Load and play video"
+                                            attachment.mediaKind == "video" -> "Stream video"
                                             else -> "Load photo"
                                         },
                                     )
@@ -1496,8 +1462,8 @@ private fun IncidentReviewScreen(
                                 }
                             }
                             "video" -> {
-                                val path = videoPaths[selectedAttachment.attachmentId]
-                                if (path != null) {
+                                val stream = videoStreams[selectedAttachment.attachmentId]
+                                if (stream != null) {
                                     key(selectedAttachment.attachmentId) {
                                         AndroidView(
                                             factory = { viewContext ->
@@ -1505,7 +1471,7 @@ private fun IncidentReviewScreen(
                                                     val controls = MediaController(viewContext)
                                                     controls.setAnchorView(this)
                                                     setMediaController(controls)
-                                                    setVideoPath(path)
+                                                    setVideoURI(Uri.parse(stream.url), stream.headers)
                                                     setOnPreparedListener { player -> player.start() }
                                                     setOnErrorListener { _, _, _ ->
                                                         videoPlaybackErrors = videoPlaybackErrors + (
@@ -1519,7 +1485,7 @@ private fun IncidentReviewScreen(
                                         )
                                     }
                                 } else {
-                                    Text("Video is not available yet.", color = Color.White)
+                                    Text("Video stream is not ready. Return to the attachment and retry.", color = Color.White)
                                 }
                                 videoPlaybackErrors[selectedAttachment.attachmentId]?.let {
                                     Text(it, color = Color.White)
