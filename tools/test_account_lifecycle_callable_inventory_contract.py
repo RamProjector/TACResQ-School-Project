@@ -60,7 +60,7 @@ assert "cardinality(expected_signatures) <> 49" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
 assert "api_callable_count <> 55" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 52/41/11" in callable_runtime_contract
+assert "expected 55/44/11" in callable_runtime_contract
 
 assert "branch target is now 50 authenticated-callable public api functions" in crosswalk
 for required in (
