@@ -109,7 +109,7 @@ assert "fun StatusPill(status: IncidentStatus)" in components
 review_start = dispatcher.index("private fun IncidentReviewScreen(")
 review_end = dispatcher.index("\n    selectedAttachmentIndex?.let", review_start)
 review_screen = dispatcher[review_start:review_end]
-assert 'Text("INCIDENT #${incident.id}")' in review_screen
+assert 'Text("INCIDENT #${incident.id}",' in review_screen
 assert 'StatusPill(incident.status)' in review_screen
 assert 'Text("Emergency report"' in review_screen
 assert 'Text("Location"' in review_screen
