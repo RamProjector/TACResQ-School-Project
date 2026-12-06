@@ -214,3 +214,14 @@ This register tracks visible UI findings from source review. A change is not con
 - **Loading and failure behavior:** Preserved sequential attachment loading, per-item download progress and errors, retrying failed media, attachment-list retry, temporary video-file cleanup, and the existing private attachment download callback. Missing coordinates remain non-navigable; no default location is substituted.
 - **Safety:** No incident fields, lifecycle transitions, assignment permissions, media storage paths, download authorization, MIME/size metadata, or backend RPC behavior changed. The review page remains read-only.
 - **Validation:** Added source-contract assertions for the summary/status, distinct sections, bounded evidence preview, full-screen viewer entry, attachment retry, and existing authorized download path. CI/Android build and device layout verification remain pending.
+
+
+## Android video thumbnail consistency — 2026-12-07
+
+- **Root cause:** The dispatcher incident review downloaded videos to temporary cache files and exposed only a playback button; no frame extraction or thumbnail rendering existed. Requester edit preview and responder evidence preview likewise opened video playback without a representative cover frame.
+- **Shared implementation:** Added `extractIncidentVideoThumbnail` and `IncidentVideoThumbnail` in `ui/common/ZoomableIncidentImage.kt`. The helper uses Android `MediaMetadataRetriever` on the already-downloaded local file, requests a representative sync frame, bounds the resulting bitmap to 1280 px, releases the retriever in a `finally` block, and returns null safely when the device cannot decode the file. The UI falls back to a VIDEO placeholder and keeps playback as a separate action.
+- **Dispatcher:** Incident evidence cards now display the extracted thumbnail and retain full-screen playback.
+- **Requester:** Existing edit-media preview displays a thumbnail before its native video player.
+- **Responder:** Existing evidence preview displays a thumbnail alongside the native video player; its cancellable download and temporary-file ownership remain unchanged.
+- **Privacy and performance:** No extra storage request is made for thumbnails; extraction uses the local file already downloaded for playback. No new persistent cache, backend endpoint, storage policy, MIME type, or permission was introduced. Thumbnail decoding runs on `Dispatchers.IO` and is bounded.
+- **Validation:** Expanded `tools/test_incident_media_viewer.py` to assert shared extraction, resource release, bounded frame size, fallback behavior, and coverage in dispatcher/requester/responder. Android compilation, CI, and device-specific codec verification are still required.
