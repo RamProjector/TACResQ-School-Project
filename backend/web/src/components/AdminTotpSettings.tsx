@@ -52,7 +52,7 @@ export default function AdminTotpSettings() {
   const actionInFlightRef = useRef(false);
   const refreshVersion = useRef(0);
   const mountedRef = useRef(false);
-    const refresh = useCallback(async () => {
+  const refresh = useCallback(async () => {
     if (!mountedRef.current) return;
     const requestId = ++refreshVersion.current;
     setLoading(true);
@@ -298,7 +298,7 @@ export default function AdminTotpSettings() {
         {pending.length > 0 && <div className="admin-totp-pending"><strong>Unfinished setup</strong><span>{pending.length} pending authenticator{pending.length === 1 ? "" : "s"}. Cancel an abandoned setup before starting another.</span>{pending.map((factor) => <button key={factor.id} className="button button--quiet" type="button" onClick={() => { void cancelPendingEnrollment(factor.id); }} disabled={busy}>Cancel pending setup</button>)}</div>}
         {enrollment && (
           <div className="admin-totp-enrollment">
-            <p>"Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on."</p>
+            <p>Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on.</p>
             <img className="mfa-qr" src={enrollment.qrCode} alt="TOTP enrollment QR code" />
             <label htmlFor="admin-totp-secret">Manual setup key</label>
             <div className="mfa-secret-field"><input id="admin-totp-secret" type={showSecret ? "text" : "password"} readOnly value={enrollment.secret} autoComplete="off" /><button className="button button--quiet" type="button" onClick={() => setShowSecret((value) => !value)}>{showSecret ? "Hide key" : "Show key"}</button></div>
