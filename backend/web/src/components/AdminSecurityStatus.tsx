@@ -107,7 +107,6 @@ export default function AdminSecurityStatus() {
   const backupCodeInputRef = useRef<HTMLInputElement>(null);
   const removalCodeInputRef = useRef<HTMLInputElement>(null);
   const refreshVersion = useRef(0);
-  const pendingEnrollmentId = useRef<string | null>(null);
   const mountedRef = useRef(false);
   // React state updates are asynchronous; lock privileged Auth mutations before
   // a second click can start a duplicate enrollment, verification, or revocation.
@@ -167,22 +166,6 @@ export default function AdminSecurityStatus() {
     };
   }, [refresh]);
 
-  useEffect(() => () => {
-    // Navigating away must not leave an abandoned, unverified factor behind.
-    // This is best-effort cleanup; Supabase remains the authority on factor state.
-    // A rejected cleanup must not become an unhandled promise after this view unmounts.
-    const factorId = pendingEnrollmentId.current;
-    if (!factorId) return;
-    try {
-      void getSupabase().auth.mfa.unenroll({ factorId }).catch(() => {
-        // The component is already unmounted, so there is no safe UI surface
-        // for retrying. Keep this explicitly best-effort rather than leaking
-        // an unhandled rejection; the next security-status read is authoritative.
-      });
-    } catch {
-      // Client initialization may also fail during teardown.
-    }
-  }, []);
 
   const verifiedFactors = snapshot?.factors.filter((factor) => factor.status === "verified") ?? [];
   const pendingFactors = snapshot?.factors.filter((factor) => factor.status !== "verified") ?? [];
@@ -224,27 +207,18 @@ export default function AdminSecurityStatus() {
       });
       if (enrollError) throw enrollError;
       const validatedEnrollment = parseTotpEnrollment(data);
-      pendingEnrollmentId.current = validatedEnrollment.factorId;
-      // The enrollment request may resolve after navigation has already run
-      // teardown. In that case, immediately cancel the newly-created pending
-      // factor instead of leaving an abandoned enrollment in the account.
-      if (!mountedRef.current) {
-        try {
-          const { error: cleanupError } = await auth.mfa.unenroll({ factorId: validatedEnrollment.factorId });
-          if (!cleanupError) pendingEnrollmentId.current = null;
-        } catch {
-          // Best-effort cleanup; a later factor inventory remains authoritative.
-        }
-        return;
-      }
+      // Preserve the pending factor if navigation occurs during enrollment.
+      // Supabase has no atomic "unenroll only while unverified" operation;
+      // automatic teardown could remove a factor verified in another session.
+      if (!mountedRef.current) return;
       setEnrollment(validatedEnrollment);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
     } catch (cause) {
-      setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
+      if (mountedRef.current) setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -263,10 +237,8 @@ export default function AdminSecurityStatus() {
       });
       if (verifyError) throw verifyError;
       factorVerified = true;
-      // challengeAndVerify has now verified this factor. Clear the pending
-      // enrollment marker immediately so unmount cleanup cannot unenroll a
-      // verified backup factor if the follow-up assurance read fails.
-      pendingEnrollmentId.current = null;
+      // challengeAndVerify has now verified this factor. The pending enrollment
+      // is retained only in local UI state; unmount never removes provider factors.
       setEnrollment(null);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
@@ -394,7 +366,6 @@ export default function AdminSecurityStatus() {
       }
       const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
-      if (pendingEnrollmentId.current === factor.id) pendingEnrollmentId.current = null;
       if (enrollment?.factorId === factor.id) {
         setEnrollment(null);
         setVerificationCode("");
@@ -421,7 +392,6 @@ export default function AdminSecurityStatus() {
     try {
       const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId: enrollment.factorId });
       if (unenrollError) throw unenrollError;
-      pendingEnrollmentId.current = null;
       setEnrollment(null);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
@@ -488,7 +458,7 @@ export default function AdminSecurityStatus() {
                       <span className="admin-security-status__actions" role="group" aria-label={`Confirm removal of ${factor.name}`} aria-live="polite" aria-atomic="true">
                         <label className="admin-security-status__remove-code" htmlFor={`admin-remove-totp-${factor.id}`}>
                           <span>Current Google Authenticator code</span>
-                          <input id={`admin-remove-totp-${factor.id}`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removalCode} onChange={(event) => setRemovalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
+                          <input ref={removalCodeInputRef} id={`admin-remove-totp-${factor.id}`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removalCode} onChange={(event) => setRemovalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
                         </label>
                         <button className="admin-refresh" type="button" onClick={() => { setConfirmRemoveFactorId(null); setRemovalCode(""); }} disabled={busy}>Keep</button>
                         <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void removeAuthenticatorFactor(factor); }} disabled={busy || !canManageFactors || removalCode.length !== 6 || (factor.status === "verified" && verifiedFactors.length <= 1)}>{busy ? "Removing…" : "Confirm remove"}</button>
