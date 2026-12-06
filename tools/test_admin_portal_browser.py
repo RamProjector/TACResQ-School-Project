@@ -681,12 +681,19 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "System logs", "Device security", "Settings"):
+    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Analytics & reports", "Data & continuity"):
+    for removed in ("Data & continuity",):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
     completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, Device security, and Settings")
+ 
+    navigation.get_by_role("button", name="Analytics & reports", exact=True).click()
+    expect(page.get_by_role("heading", name="Analytics & reports", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="Request performance")).to_be_visible()
+    expect(page.get_by_label("Analytics reporting period")).to_be_visible()
+    expect(page.get_by_role("button", name="Export incident performance report as CSV")).to_be_visible()
+    completed.append("Analytics & reports is a separate, URL-addressable reporting workspace, distinct from the operational Overview")
 
     navigation.get_by_role("button", name="Device security", exact=True).click()
     expect(page.get_by_role("heading", name="Device security", level=1)).to_be_visible()
