@@ -65,8 +65,10 @@ assert "p_expected_account_status" in admin_supabase.split("api_admin_set_accoun
 assert "p_expected_account_status: expectedStatus" in admin_supabase, "Admin lifecycle RPC call must send the expected status for compare-and-set."
 assert 'if (["42501", "22023", "P0002", "55006"].includes(error.code ?? "")) throwAdminError(error);' in admin_supabase, "Blocked suspension must preserve the actionable active-assignment error."
 audit_page = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text()
-for page in ('"overview"', '"users"', '"security"', '"analytics"', '"audit"'):
+for page in ('"overview"', '"users"', '"audit"', '"settings"'):
     assert page in admin_console
+assert '"analytics"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
+assert '"security"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '"settings"' in admin_console
 assert "AdminSettingsPage" in admin_console
 assert "navigateToSettingsPage" in admin_console
