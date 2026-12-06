@@ -79,6 +79,8 @@ def test_overview_contains_period_scoped_source_backed_charts():
     assert "admin-overview-donut" in SOURCE
     assert "admin-overview-assignment-bars" in SOURCE
     assert 'aria-label="Overview reporting period"' in SOURCE
+    assert 'const reloadAnalyticsReport = useCallback((days?: 7 | 30 | 90)' in SOURCE
+    assert 'setAnalyticsRefreshVersion((version) => version + 1)' in SOURCE
     assert 'aria-label="Export incident performance report as CSV"' in SOURCE
     assert "getAdminAnalyticsSummary(range.from, range.to)" in SOURCE
     assert "No daily request data for this period." in SOURCE
