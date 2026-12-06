@@ -77,7 +77,7 @@ pending_section = dispatcher[pending_section_start:pending_section_end]
 assert 'Text("Respond")' in pending_section
 assert 'state.assignmentDataFresh && availableUnits.isNotEmpty()' in pending_section
 assert 'Text("Review")' in pending_section and 'Text("Location")' in pending_section and 'Text("Chat")' in pending_section
-assert 'Field claiming on' in pending_section and 'Field claiming off' in pending_section
+assert 'Disable field claiming' in pending_section and 'Allow field claiming' in pending_section
 assert 'No responders or drivers are currently available' not in dispatcher
 assert 'No units were marked available in the last loaded snapshot' not in dispatcher
 assert 'Incident location is unavailable or invalid.' not in pending_section
