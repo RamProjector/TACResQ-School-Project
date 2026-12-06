@@ -789,7 +789,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     } catch {
       if (requestId !== accountActivityRequestVersion.current) return;
       setAccountActivityEvents([]);
-      setAccountActivityError("Recent account activity is unavailable. Check Admin access and connection, then retry.");
+      setAccountActivityError("Activity is unavailable. Check Admin access or connection, then retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoading(false);
     }
@@ -819,7 +819,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       // endless button that repeatedly requests the same offsets.
       setAccountActivityHasMore(madeProgress && (hasMoreActor || hasMoreTarget));
       if (!madeProgress && (hasMoreActor || hasMoreTarget)) {
-        setAccountActivityError("No additional rows were returned. The source totals may have changed; refresh the activity timeline before continuing.");
+        setAccountActivityError("No older rows were returned. Refresh the activity timeline and try again.");
       }
       setAccountActivityEvents((current) => {
         const merged = new Map(current.map((event) => [event.event_id, event]));
@@ -827,7 +827,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         return [...merged.values()].sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at));
       });
     } catch {
-      if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older account activity could not be loaded. Refresh the account history and retry.");
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older activity could not be loaded. Refresh and retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoadingMore(false);
     }
@@ -1264,25 +1264,25 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                   className="admin-account-details"
                                   type="button"
                                   aria-expanded={accountActivityAccountId === user.id}
-                                  aria-label={(accountActivityAccountId === user.id ? "Hide recent activity for " : "Load recent activity for ") + user.name}
+                                  aria-label={(accountActivityAccountId === user.id ? "Hide activity for " : "View activity for ") + user.name}
                                   onClick={() => toggleAccountActivity(user)}
                                 >
-                                  {accountActivityAccountId === user.id ? "Hide recent activity" : "Load recent activity"}
+                                  {accountActivityAccountId === user.id ? "Hide activity" : "View activity"}
                                 </button>
                                 {accountActivityAccountId === user.id && (
                                   <div className="admin-account-activity__results" aria-live="polite">
                                     <button className="admin-account-details" type="button" onClick={() => { void loadAccountActivity(user); }} disabled={accountActivityLoading || accountActivityLoadingMore}>
-                                      {accountActivityLoading ? "Refreshing activity…" : "Refresh activity"}
+                                      {accountActivityLoading ? "Refreshing…" : "Refresh activity"}
                                     </button>
                                     {accountActivityLoading ? (
-                                      <p role="status"><LoaderCircle size={15} className="admin-spin" /> Loading protected account activity…</p>
+                                      <p role="status"><LoaderCircle size={15} className="admin-spin" /> Loading activity…</p>
                                     ) : accountActivityError ? (
                                       <p role="status">{accountActivityError}</p>
                                     ) : accountActivityEvents.length === 0 ? (
-                                      <p>No matching events were returned for this profile.</p>
+                                      <p>No events in connected sources.</p>
                                     ) : (
                                       <>
-                                        <p>{accountActivityEvents.length.toLocaleString()} matching log entries.</p>
+                                        <p>{accountActivityEvents.length.toLocaleString()} entries.</p>
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
@@ -1293,7 +1293,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                         </ul>
                                         {accountActivityHasMore && (
                                           <button className="admin-account-details" type="button" onClick={() => { void loadMoreAccountActivity(user.id); }} disabled={accountActivityLoadingMore}>
-                                            {accountActivityLoadingMore ? "Loading older events…" : "Load older events"}
+                                            {accountActivityLoadingMore ? "Loading older…" : "Load older"}
                                           </button>
                                         )}
                                       </>
