@@ -212,7 +212,7 @@ function buildDailyRequestTrend(summary: AdminAnalyticsSummary) {
   const labels = labelIndexes
     .map((index) => values[index])
     .filter((point): point is (typeof values)[number] => point !== undefined);
-  return { points, polyline, areaPath, labels };
+  return { points, maximum, polyline, areaPath, labels };
 }
 
 function formatDate(value: string | null | undefined) {
@@ -1276,6 +1276,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       <>
                         <svg className="admin-overview-trend" viewBox="0 0 720 194" role="img" aria-label={analytics.daily_requests.map((point) => point.day + ": " + point.requests + " requests").join("; ")}>
                           {[20, 68, 116, 166].map((y) => <line key={y} x1="28" x2="692" y1={y} y2={y} />)}
+                          <text className="admin-overview-trend__axis-label" x="3" y="23">{dailyTrend?.maximum.toLocaleString() ?? ""}</text>
+                          <text className="admin-overview-trend__axis-label" x="12" y="169">0</text>
                           <path className="admin-overview-trend__area" d={dailyTrend?.areaPath ?? ""} />
                           <polyline className="admin-overview-trend__line" points={dailyTrend?.polyline ?? ""} />
                           {dailyTrend?.points.map((point) => <circle key={point.day} cx={point.x} cy={point.y} r="3.5"><title>{point.day}: {point.requests} requests</title></circle>)}
