@@ -702,7 +702,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("requester@example.test")).to_be_visible()
     page.get_by_role("button", name="View details for Test Requester").click()
     page.get_by_role("button", name="View sessions", exact=True).click()
-    expect(page.get_by_text("No session records were returned for this account by the selected source.")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("No sessions were returned by Supabase Auth.")).to_be_visible(timeout=10000)
     expect(page.get_by_role("button", name="Open logs for this session")).to_have_count(0)
     expect(page.get_by_role("button", name="Suspend account for Test Requester")).to_have_count(0)
     expect(page.get_by_role("button", name="Reactivate account for Test Requester")).to_have_count(0)
