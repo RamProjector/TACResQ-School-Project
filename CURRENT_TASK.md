@@ -10,6 +10,7 @@
   - System Logs: source-scoped Laravel request correlation IDs and a visible source-coverage disclosure.
   - Device Security: source-specific feed wording and correlation search actions; no implication that an empty source feed means complete monitoring.
   - Settings: compact navigation and flatter sections, with the promotional overview markup removed.
+  - Notifications: use precise inbox empty states (“No unread items” / “No notifications recorded”) without implying security-alert coverage.
 - Uiverse login-form and toggle-switch collections are interaction-pattern references only. Keep TACResQ's existing charcoal/sage/coral design tokens and accessible behavior; do not copy third-party components wholesale.
 - The CodeRabbit review was COMMENTED, not formally CHANGES_REQUESTED. Its nine actionable findings were rechecked against current code; all seven inline review threads are resolved. Preserve the fixes for password-toggle semantics, MFA contrast/factor locking/focus restoration, and TOTP switch contrast/progress/accessibility.
 - The Activity Log correlation correction remains: only `api_operation_logs` exposes its request-scoped Laravel correlation ID; row-local UUIDs from other sources are not cross-source links. Events missing Auth-session and W3C trace references say so explicitly.
@@ -19,7 +20,7 @@
 - Role-discrepancy detection is blocked by missing applicability rules: `profiles` has one role column and no eligibility marker or separate responder/driver/dispatcher profile table. The admin role RPC allowlists the existing roles, requires its privileged flow, blocks changes during active assignments, and audits successful changes, but does not define which account is eligible for each operational role. Do not invent that rule.
 - No production database writes, migrations, Edge Function deployments, hosted Auth changes, Render environment changes, or production deployments were made.
 - Recheck all required workflows on the newest PR head before any merge decision. Do not merge with pending, cancelled, or failing checks.
-- Next tasks: finish exact-head CI; continue Notification Center/Settings review; then define role applicability before implementing discrepancy alerts, and design the trusted writer for the exact seven-field IDS/IPS log contract. Keep production changes gated by explicit approval.
+- Next tasks: finish exact-head CI; complete Settings validation; then define role applicability before implementing discrepancy alerts, and design the trusted writer for the exact seven-field IDS/IPS log contract. Keep production changes gated by explicit approval.
 
 
 ---
