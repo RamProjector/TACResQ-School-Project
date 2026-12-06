@@ -4,7 +4,7 @@ This document holds implementation details and operational caveats that do not b
 
 ## Admin navigation and authorization
 
-The Admin website's primary navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Personal account security is managed inside Settings → Sign-in & security. The separate Device Security workspace has been removed from the Admin UI because the connected device registry and event writer are not operationally populated; this does not remove the underlying database sources or their inclusion in System Logs investigation results when records exist.
+The Admin website's primary navigation is Overview, Users & roles, System logs, and Settings. Period-scoped request reporting is consolidated into Overview, using the existing protected analytics summary RPC and distinct daily trend, status composition, and assignment-time comparison charts. Personal account security is managed inside Settings → Sign-in & security. The separate Device Security workspace has been removed from the Admin UI because the connected device registry and event writer are not operationally populated; this does not remove the underlying database sources or their inclusion in System Logs investigation results when records exist.
 
 Authorization and audit requirements remain part of the application design:
 - Resolve the authenticated account and session.
