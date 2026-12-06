@@ -824,3 +824,12 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Align `tools/test_admin_settings_navigation_contract.py` with the retired Device Security route and the actual Settings composition stylesheet. Keep explicit regression assertions that account-security controls remain in Settings.
 - Update the operator guide to include Analytics & reports, remove the retired Device Security page from the available-section list, and accurately disclose that source coverage and the unauthorized-action notification pipeline are not fully verified.
 - No database schema, migrations, Auth provider settings, privileged RPCs, Render configuration, or production deployment changes are part of this documentation and regression-alignment task.
+
+
+## Section 180 — Clarify Analytics status shares and keep Manila day labels timezone-stable
+
+- In Analytics & reports, show each current-status count with its share of all requests created during the selected period. The percentage denominator is `total_requests`; values are not forced to sum to 100% because the aggregate contract permits unclassified statuses.
+- Keep the daily trend labels tied to the Manila calendar-day buckets returned by the RPC. Format the date-only bucket with an explicit `en-PH` locale and UTC parsing/formatting so a browser's local timezone cannot shift the displayed day.
+- Preserve the accessible daily-values table as the exact-value alternative to the visual bars, and retain the existing period-scoped aggregate definitions.
+- Extend the real-browser Analytics test to assert the status-share value against its deterministic fixture.
+- No query, RPC, schema, or production data behavior changes.
