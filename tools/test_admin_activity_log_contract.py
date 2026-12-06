@@ -4,6 +4,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(encoding="utf-8")
 
 
+def test_activity_log_discloses_source_coverage_limits():
+    assert 'className="admin-activity-log__coverage"' in PAGE
+    assert "This feed shows only events recorded by connected sources." in PAGE
+    assert "Direct Supabase Auth and uninstrumented Android/browser activity may be absent" in PAGE
+    assert "an empty result does not prove no suspicious activity occurred." in PAGE
+
+
 def test_activity_log_keeps_primary_search_and_source_category_filters():
     assert 'aria-label="Search system logs"' in PAGE
     assert 'aria-labelledby="admin-system-logs-title"' in PAGE
