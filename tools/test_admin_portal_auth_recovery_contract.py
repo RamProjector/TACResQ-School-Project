@@ -6,6 +6,7 @@ APP = (ROOT / "backend/web/src/App.tsx").read_text(encoding="utf-8")
 HOME = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
 SETTINGS = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
 TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding="utf-8")
+RECOVERY_DOC = (ROOT / "docs/security/admin-portal-supabase-auth-recovery.md").read_text(encoding="utf-8")
 LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
 assert 'event === "PASSWORD_RECOVERY"' in APP
 assert 'passwordRecovery={passwordRecovery}' in APP
@@ -35,6 +36,8 @@ assert 'password !== confirmation' in HOME
 assert 'isAuthRateLimitError(resetError)' in HOME
 assert 'getSupabase().auth.signInWithPassword({ email: email.trim(), password })' in HOME
 assert 'isAuthRateLimitError(authError)' in HOME
+assert "only a recognized rate-limit response receives specific wait-and-retry guidance" in RECOVERY_DOC
+assert "status is 429 or its error code or message identifies a rate limit" in RECOVERY_DOC
 assert 'Retry-After' not in HOME
 assert 'Account-level failed-password lockout' in TECHNICAL
 assert 'No additional per-account failed-password lockout' in TECHNICAL
