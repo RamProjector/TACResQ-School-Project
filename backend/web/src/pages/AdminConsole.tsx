@@ -1303,7 +1303,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                         <text className="admin-overview-donut__value" x="90" y="87" textAnchor="middle">{analytics.total_requests.toLocaleString()}</text>
                         <text className="admin-overview-donut__label" x="90" y="105" textAnchor="middle">REQUESTS</text>
                       </svg>
-                      <ul className="admin-overview-donut__legend">{analyticsStatusSegments.map((item) => <li key={item.label}><span><i style={{ backgroundColor: item.color }} />{item.label}</span><strong>{item.value.toLocaleString()}</strong></li>)}</ul>
+                      <ul className="admin-overview-donut__legend">{analyticsStatusSegments.map((item) => <li key={item.label}><span><i style={{ backgroundColor: item.color }} />{item.label}</span><div className="admin-overview-donut__legend-values"><strong>{item.value.toLocaleString()}</strong><small>{analytics.total_requests > 0 ? (item.value / analytics.total_requests * 100).toFixed(1) + "%" : "—"}</small></div></li>)}</ul>
                     </div>
                   </section>
                   <section className="admin-overview-chart admin-overview-chart--assignment" aria-labelledby="admin-assignment-time-title">
