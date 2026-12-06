@@ -79,6 +79,7 @@ function safeAuthErrorMessage(error: unknown, fallback: string) {
     "Verify your authenticator again before removing a factor.",
     "This authenticator is no longer registered. Refresh the security status.",
     "Keep at least one verified authenticator registered for administrator access.",
+    "This backup authenticator is already verified. Manage it from the registered factor list.",
   ]);
   if (error instanceof Error && knownMessages.has(error.message)) return error.message;
   if (["mfa_verification_failed", "invalid_otp", "mfa_verification_rejected"].includes(code)) {
@@ -390,18 +391,40 @@ export default function AdminSecurityStatus() {
     setBusy(true);
     setActionError(null);
     try {
-      const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId: enrollment.factorId });
+      const auth = getSupabase().auth;
+      // Re-read provider state immediately before cancellation. A second
+      // browser may have verified this factor since the QR setup was opened.
+      const { data, error: factorsError } = await auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+      const currentFactor = parseTotpFactorInventory(data?.all)
+        .find((factor) => factor.id === enrollment.factorId);
+      if (!mountedRef.current) return;
+      if (!currentFactor) {
+        setEnrollment(null);
+        setVerificationCode("");
+        setShowEnrollmentSecret(false);
+        await refresh();
+        if (mountedRef.current) setNotice("Unverified backup enrollment was already removed.");
+        return;
+      }
+      if (currentFactor.status !== "unverified") {
+        throw new Error("This backup authenticator is already verified. Manage it from the registered factor list.");
+      }
+      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: currentFactor.id });
       if (unenrollError) throw unenrollError;
+      if (!mountedRef.current) return;
       setEnrollment(null);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
       await refresh();
-      setNotice("Unverified backup enrollment cancelled.");
+      if (mountedRef.current) setNotice("Unverified backup enrollment cancelled.");
     } catch (cause) {
-      setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled. Refresh the factor list and retry."));
+      if (mountedRef.current) {
+        setActionError(safeAuthErrorMessage(cause, "The backup enrollment could not be cancelled. Refresh the authenticator list and retry."));
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
