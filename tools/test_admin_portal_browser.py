@@ -735,7 +735,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("Admin credentials cannot bypass the verified TOTP/AAL2 gate")
     page.close()
 
-    # A verified AAL2 Admin sees the operational sections, Device security, and Settings.
+    # A verified AAL2 Admin sees the current operational workspaces and Settings.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(page, login="valid", role="admin", aal="aal2")
     page.goto(BASE_URL, wait_until="domcontentloaded")
@@ -775,12 +775,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(notification_trigger).to_be_focused()
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
+    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Data & continuity",):
+    for removed in ("Data & continuity", "Device security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with Overview, Analytics & reports, Users & roles, System logs, Device security, and Settings")
+    completed.append("verified AAL2 Admin enters the portal with Overview, Analytics & reports, Users & roles, System logs, and Settings")
  
     navigation.get_by_role("button", name="Analytics & reports", exact=True).click()
     assert "adminPage=analytics" in page.url
@@ -802,12 +802,6 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Daily requests")).to_be_visible()
     capture_admin_screen(page, "02-analytics-reports")
     completed.append("Analytics & reports is a separate, URL-addressable reporting workspace, distinct from the operational Overview")
-
-    navigation.get_by_role("button", name="Device security", exact=True).click()
-    expect(page.get_by_role("heading", name="Device security", level=1)).to_be_visible()
-    expect(page.locator(".admin-device-security")).to_be_visible()
-    capture_admin_screen(page, "03-device-security")
-    completed.append("Device security exposes the global device-registry investigation workspace")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
     navigation.get_by_role("button", name="Users & roles", exact=True).click()
