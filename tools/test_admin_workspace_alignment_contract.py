@@ -60,7 +60,7 @@ def test_primary_navigation_keeps_reporting_inside_overview():
     expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
-    assert '"analytics"' in NAV_ICON and 'name === "analytics"' in NAV_ICON
+    assert 'name === "analytics"' not in NAV_ICON
     assert '["overview", "users", "audit", "settings"]' in SOURCE
     assert 'label: "Analytics & reports"' not in nav
     for removed in ("Data & continuity", 'label: "Security"', 'label: "Device security"'):
