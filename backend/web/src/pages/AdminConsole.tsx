@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Activity,
-  BarChart3,
   Download,
   HardDrive,
   Images,
@@ -104,6 +103,7 @@ function readAdminPreferences(): AdminPreferences {
 
 const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIconName }[] = [
   { id: "overview", label: "Overview", icon: "overview" },
+  { id: "analytics", label: "Analytics & reports", icon: "analytics" },
   { id: "users", label: "Users & roles", icon: "users" },
   { id: "audit", label: "System logs", icon: "audit" },
   { id: "security", label: "Device security", icon: "security" },
@@ -120,7 +120,7 @@ function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
-  return ["overview", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "analytics", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -934,7 +934,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       .catch((cause: unknown) => {
         if (!active) return;
         setAnalytics(null);
-        setAnalyticsError("Analytics could not be loaded. Check Admin access and connection, then retry.");
+        setAnalyticsError("Analytics could not be loaded. Check your access and connection, then retry.");
       })
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
@@ -1319,7 +1319,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           {activeSection === "analytics" && (
             <section className="admin-panel admin-analytics-panel" aria-labelledby="admin-analytics-title" aria-busy={analyticsLoading}>
               <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">INCIDENT OPERATIONS</p><h2 id="admin-analytics-title"><BarChart3 size={19} /> Request performance</h2></div></div>
+                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">INCIDENT OPERATIONS</p><h2 id="admin-analytics-title"><AdminNavigationIcon name="analytics" size={19} /> Request performance</h2></div></div>
                 <div className="admin-analytics-controls">
                   <label className="admin-analytics-range"><span>Period (Manila time)</span><select value={analyticsDays} onChange={(event) => reloadAnalyticsReport(Number(event.target.value) as 7 | 30 | 90)} aria-label="Analytics reporting period"><option value={7}>Last 7 calendar days</option><option value={30}>Last 30 calendar days</option><option value={90}>Last 90 calendar days</option></select></label>
                   <button className="admin-refresh" type="button" onClick={() => { if (!analytics) return; try { const filename = exportAnalyticsCsv(analytics); setAnalyticsExportNotice("Export prepared: " + filename); } catch { setAnalyticsExportNotice("The CSV export could not be prepared. Try again or refresh the report."); } }} disabled={analyticsLoading || !analytics || Boolean(analyticsError)} aria-label="Export incident performance report as CSV"><Download size={15} /> Export CSV</button>
@@ -1329,9 +1329,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               </div>
               {analyticsExportNotice && <p className="admin-analytics-export-notice" role="status" aria-live="polite">{analyticsExportNotice}</p>}
               {analyticsLoading ? (
-                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading protected incident aggregates…</div>
+                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading analytics…</div>
               ) : analyticsError ? (
-                <div className="admin-health-unavailable" role="alert"><strong>Analytics unavailable.</strong> {analyticsError} Check your connection and access, then use Retry report above. If the problem continues, ask the system maintainer to verify that the analytics service is deployed and reachable.</div>
+                <div className="admin-health-unavailable" role="alert"><strong>Analytics unavailable.</strong> {analyticsError}</div>
               ) : analytics ? (
                 <>
                   <div className="admin-analytics-metrics">
@@ -1340,7 +1340,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   <div className="admin-analytics-detail-grid">
                     <section className="admin-analytics-card admin-analytics-status-chart" aria-labelledby="admin-status-distribution-title">
                       <p className="admin-eyebrow">CURRENT STATUS MIX</p><h3 id="admin-status-distribution-title">Request status distribution</h3>
-                      <p className="admin-analytics-status-chart__description">Current status of requests created in the selected reporting period; this is not a historical status-transition chart.</p>
+                      <p className="admin-analytics-status-chart__description">Current status of requests created in this period; not a historical status timeline.</p>
                       <div className="admin-analytics-status-chart__rows">
                         {[
                           { label: "Pending", value: analytics.pending },
@@ -1362,7 +1362,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                     </section>
                     <section className="admin-analytics-card admin-analytics-card--wide" aria-labelledby="admin-request-trend-title">
                       <p className="admin-eyebrow">REQUEST VOLUME</p><h3 id="admin-request-trend-title">Daily requests</h3>
-                      {analytics.daily_requests.length === 0 ? <div className="admin-empty" role="status">No daily buckets were returned for this reporting period.</div> : <div className="admin-analytics-bars" role="img" aria-label={analytics.daily_requests.map((point) => point.day + ": " + point.requests + " requests").join("; ")}>
+                      {analytics.daily_requests.length === 0 ? <div className="admin-empty" role="status">No daily request data for this period.</div> : <div className="admin-analytics-bars" role="img" aria-label={analytics.daily_requests.map((point) => point.day + ": " + point.requests + " requests").join("; ")}>
                         {analytics.daily_requests.map((point) => {
                           const maximum = Math.max(1, ...analytics.daily_requests.map((item) => item.requests));
                           return <div className="admin-analytics-bar-column" key={point.day} title={point.day + ": " + point.requests + " requests"}><span>{point.requests || ""}</span><div><i style={{ height: Math.max(point.requests > 0 ? 4 : 0, point.requests / maximum * 100) + "%" }} /></div><small>{new Date(point.day + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}</small></div>;
