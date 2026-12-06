@@ -98,3 +98,5 @@ def test_retired_device_security_route_is_not_a_primary_workspace():
     assert '"security"' not in SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
     assert '"security"' not in SOURCE.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
     assert "AdminDeviceSecurity" not in SOURCE
+    assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").exists()
+    assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").exists()
