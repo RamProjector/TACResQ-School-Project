@@ -3,7 +3,7 @@
 ## Implemented in the Admin web portal
 
 - The sign-in form posts password credentials to the same-origin Render `POST /api/supabase/auth/login` endpoint. Render applies the existing trusted-source IP and per-account-plus-source failed-password limits, then forwards the password grant to Supabase Auth. The browser installs the returned provider session with `auth.setSession`; it has no direct password-sign-in fallback.
-- HTTP 429 responses mirror the server's `Retry-After` header in a temporary disabled-button countdown. Other credential failures use a generic message rather than echoing Auth internals. The server remains the security boundary; the browser countdown is only feedback.
+- HTTP 429 responses mirror the server's `Retry-After` header in an informational countdown. The browser does not lock out another account or replace server enforcement; the button remains available and Render decides whether a subsequent attempt is accepted. Other credential failures use a generic message rather than echoing Auth internals.
 - The Forgot password form calls `resetPasswordForEmail` and redirects to the canonical Admin portal origin: `https://tacresq-school-project.onrender.com/admin/`.
 - The shared TACResQ recovery template passes `type=recovery` and the one-time `token_hash` to the requested redirect URL.
 - The Admin portal validates the callback shape and redeems the proof with `auth.verifyOtp({ token_hash, type: "recovery" })` before presenting the password-update form.
