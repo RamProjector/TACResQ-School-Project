@@ -73,7 +73,12 @@ assert "auth.mfa.unenroll" in TOTP_SETTINGS
 assert 'currentLevel !== "aal2"' in TOTP_SETTINGS
 assert 'await auth.signOut({ scope: "global" })' in TOTP_SETTINGS
 assert 'admin-totp-toggle' in TOTP_SETTINGS and 'aria-describedby="admin-totp-state"' in TOTP_SETTINGS
+assert '<span>Administrator TOTP</span>' in TOTP_SETTINGS
+assert 'Starting setup…' in TOTP_SETTINGS and 'role="status"' in TOTP_SETTINGS
 assert 'className="mfa-code-input"' in MFA_GATE
+assert 'disabled={busy} onChange=' in MFA_GATE
+assert 'required readOnly={busy}' in MFA_GATE
+assert 'ref={codeInputRef}' in MFA_GATE and 'requestAnimationFrame(() => codeInputRef.current?.focus())' in MFA_GATE
 assert 'setCode("");\n      setError(safeMfaVerificationError(cause));' in MFA_GATE
 assert 'setFactorId(event.target.value); setCode(""); setError(null);' in MFA_GATE
 print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")
