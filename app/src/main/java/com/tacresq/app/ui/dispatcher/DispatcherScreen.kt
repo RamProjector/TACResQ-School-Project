@@ -680,7 +680,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             enabled = !state.busy && state.assignmentDataFresh,
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         ) {
-                            Text(if (incident.isClaimable) "Field claiming on" else "Field claiming off")
+                            Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
                         }
                     }
                 }
