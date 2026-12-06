@@ -3124,7 +3124,7 @@
 /* Overview reporting: compact, source-backed charts with a restrained TACResQ palette. */
 .admin-overview-charts { margin:0 0 16px; overflow:hidden; }
 .admin-overview-charts__heading { align-items:flex-start; gap:16px; }
-.admin-overview-charts__heading h2 { margin:0; color:var(--ink-deep); font:600 19px var(--display); }
+.admin-overview-charts__heading h2 { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink-deep); font:600 19px var(--display); }
 .admin-overview-charts__controls { display:flex; min-width:0; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:9px; }
 .admin-overview-charts__controls .admin-analytics-range { padding:0; }
 .admin-overview-charts__controls .admin-data-freshness { white-space:nowrap; }
