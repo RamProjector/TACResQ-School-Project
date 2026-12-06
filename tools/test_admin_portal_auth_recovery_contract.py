@@ -34,7 +34,8 @@ assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
 assert 'isAuthRateLimitError(authError)' in HOME
 assert 'isAuthRateLimitError(resetError)' in HOME
-assert 'cause instanceof Error ? cause.message' not in HOME, "Provider/network error messages must not leak into the sign-in UI."
+assert 'catch {\n      setError("Sign-in could not be completed. Check your connection and try again.");' in HOME
+assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
 assert 'Eye, EyeOff' in HOME
 assert 'auth-password-control' in HOME
 assert 'aria-pressed={showPassword}' in HOME
