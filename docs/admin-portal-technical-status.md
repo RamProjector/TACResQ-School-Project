@@ -43,6 +43,8 @@ The Admin sign-in gate must not silently enroll a factor. Administrators whose a
 
 Admin browser password sign-in uses the server-enforced Render Supabase login proxy at `POST /api/supabase/auth/login`, the same route used by Android. It requires the trusted Cloudflare client-IP header, limits the source to 120 requests per 60 seconds, and allows five failed credentials per normalized email plus source IP over 15 minutes. Successful sign-in clears only the matching account/source failure bucket. The browser mirrors the server's `Retry-After` header as temporary UI feedback; it has no direct Supabase password-sign-in fallback. If Render is unavailable or the trusted source-IP header is missing, browser password sign-in fails closed.
 
+Supabase provider rate limits remain an additional layer. Project-specific quotas are managed under Authentication → Rate Limits and must be verified in the Supabase dashboard; provider defaults are not proof of the deployed values.
+
 The website password-recovery flow uses Supabase Auth recovery email, a canonical HTTPS portal redirect, and the shared one-time token-hash template in `supabase/templates/recovery.html`. The Admin portal redeems the proof with `verifyOtp` before accepting a password update. Successful recovery still depends on deploying the portal change and configuring the exact redirect allowlist, six email templates, and production SMTP. The repository contains six authentication templates and seven separate security-notification templates. No live Supabase Auth setting has been changed from this repository workflow.
 
 ## Settings pages
