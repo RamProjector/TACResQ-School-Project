@@ -12,6 +12,28 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+$isPrivateOsrmConfigured = static function (): bool {
+    $baseUrl = rtrim(trim((string) config('tacru.osrm_base_url', '')), '/');
+    $parts = $baseUrl !== '' ? parse_url($baseUrl) : false;
+    $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
+    $isInternalHostname = $host !== ''
+        && $host !== 'localhost'
+        && !str_ends_with($host, '.localhost')
+        && preg_match('/\\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\z/D', $host) === 1;
+    $portIsValid = !is_array($parts) || !isset($parts['port'])
+        || ($parts['port'] >= 1 && $parts['port'] <= 65535);
+
+    return is_array($parts)
+        && ($parts['scheme'] ?? null) === 'http'
+        && $isInternalHostname
+        && $portIsValid
+        && !array_key_exists('user', $parts)
+        && !array_key_exists('pass', $parts)
+        && !array_key_exists('query', $parts)
+        && !array_key_exists('fragment', $parts)
+        && in_array($parts['path'] ?? '', ['', '/'], true);
+};
+
 $userJson = static fn (User $user) => [
     'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
     'phone' => $user->phone, 'role' => $user->role, 'duty_status' => $user->duty_status,
@@ -847,7 +869,7 @@ Route::post('/geoapify-smoke-test', function (Request $request) {
 
 // Reports only the server-selected routing recipient so the app can name it before consent.
 // This endpoint accepts no incident identifier or coordinates and is restricted to field roles.
-Route::get('/route-preview/provider', function (Request $request, \App\SupabaseBridge $bridge) {
+Route::get('/route-preview/provider', function (Request $request, \App\SupabaseBridge $bridge) use ($isPrivateOsrmConfigured) {
     if (!config('tacru.route_preview_enabled', false)) {
         return response()->json(['message' => 'In-app routing is not enabled for this environment.'], 503);
     }
@@ -888,7 +910,7 @@ Route::get('/route-preview/provider', function (Request $request, \App\SupabaseB
         'osrm' => 'private_osrm',
         default => null,
     };
-    if ($providerId === null) {
+    if ($providerId === null || ($providerId === 'private_osrm' && !$isPrivateOsrmConfigured())) {
         return response()->json(['message' => 'The configured routing provider is unavailable.'], 503);
     }
 
@@ -897,7 +919,7 @@ Route::get('/route-preview/provider', function (Request $request, \App\SupabaseB
 
 // Authenticated route preview. The request goes only to the explicitly configured provider;
 // incident text, profile data, raw URLs, and upstream response bodies are never logged.
-Route::post('/route-preview', function (Request $request, \App\SupabaseBridge $bridge, \App\ApiOperationAuditLogger $auditLogger) {
+Route::post('/route-preview', function (Request $request, \App\SupabaseBridge $bridge, \App\ApiOperationAuditLogger $auditLogger) use ($isPrivateOsrmConfigured) {
     if (!config('tacru.route_preview_enabled', false)) {
         return response()->json(['message' => 'In-app routing is not enabled for this environment.'], 503);
     }
@@ -1125,24 +1147,11 @@ Route::post('/route-preview', function (Request $request, \App\SupabaseBridge $b
         return response()->json(['message' => 'In-app routing is not configured.'], 503);
     }
 
-    // Accept only a single-label internal hostname. Reject dotted public/loopback/IP
-    // targets so coordinates cannot be sent to an unintended network service.
-    $routerBaseUrl = rtrim(trim((string) config('tacru.osrm_base_url', '')), '/');
-    $routerParts = $routerBaseUrl !== '' ? parse_url($routerBaseUrl) : false;
-    $routerHost = is_array($routerParts) ? strtolower(trim((string) ($routerParts['host'] ?? ''), '[]')) : '';
-    $isPrivateHostname = $routerHost !== ''
-        && !str_contains($routerHost, '.')
-        && filter_var($routerHost, FILTER_VALIDATE_IP) === false;
-    $hasNoUrlCredentialsOrOptions = is_array($routerParts)
-        && !array_key_exists('user', $routerParts)
-        && !array_key_exists('pass', $routerParts)
-        && !array_key_exists('query', $routerParts)
-        && !array_key_exists('fragment', $routerParts)
-        && in_array($routerParts['path'] ?? '', ['', '/'], true);
-    if (!is_array($routerParts) || ($routerParts['scheme'] ?? null) !== 'http'
-        || !$isPrivateHostname || !$hasNoUrlCredentialsOrOptions) {
+    // Never send responder coordinates to a public, loopback, or malformed host.
+    if (!$isPrivateOsrmConfigured()) {
         return response()->json(['message' => 'In-app routing is not configured.'], 503);
     }
+    $routerBaseUrl = rtrim(trim((string) config('tacru.osrm_base_url', '')), '/');
 
     $providerStartedAt = hrtime(true);
     try {

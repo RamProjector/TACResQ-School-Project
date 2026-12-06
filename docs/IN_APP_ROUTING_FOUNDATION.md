@@ -1,6 +1,6 @@
 # TACResQ in-app routing foundation
 
-Status: the authenticated Android-to-Laravel route-preview adapter supports Geoapify Routing API and private OSRM. `ROUTE_PROVIDER` defaults to `geoapify`, avoiding the need to host an OSRM graph/service on a free Render instance; set it to `osrm` only when a private router is actually provisioned. Android's route-preview feature remains disabled by default. Geoapify requires `GEOAPIFY_API_KEY` as a backend secret.
+Status: the authenticated Android-to-Laravel route-preview adapter supports private OSRM and optional Geoapify. `ROUTE_PROVIDER` now defaults to `osrm`; `ROUTE_PREVIEW_ENABLED` and the Android route-preview build flag remain disabled by default. OSRM requires an approved private host and a prepared driving graph. Geoapify is optional and is not required for the self-hosted path.
 
 ## Architecture and authorization
 
@@ -18,7 +18,7 @@ The backend normalizes GeoJSON route geometry, distance, duration, and bounded m
 
 ## Enablement and infrastructure boundary
 
-The route provider defaults to Geoapify. Add `GEOAPIFY_API_KEY` as a secret on the Render backend service; do not put it in Android, the web dashboard, or source control. Geoapify receives responder-origin and assigned-incident destination coordinates. For private OSRM instead, set `ROUTE_PROVIDER=osrm` and configure `OSRM_BASE_URL` to its private internal single-label hostname, such as `http://tacresq-osrm:5000` (use the actual host and port). Do not point OSRM at a public routing API. If Geoapify is selected but its key is missing, route preview fails closed with a configuration error.
+The route provider defaults to private OSRM. Keep `ROUTE_PREVIEW_ENABLED=false` until an approved self-hosted OSRM host, private network path, and operating-area graph are ready. Configure `OSRM_BASE_URL` only with a private single-label hostname, such as `http://tacresq-osrm:5000`; the backend rejects public domains, public IPs, loopback hosts, and malformed URLs. Do not expose OSRM publicly. Geoapify can still be selected explicitly with `ROUTE_PROVIDER=geoapify` and a backend-only `GEOAPIFY_API_KEY`, but it is an external optional provider and is not part of the no-cost self-hosted target.
 
 Android `ROUTE_PREVIEW_ENABLED` defaults to false. A debug build requires both `-PuseSupabase=true` and `-PtacresqRoutePreviewEnabled=true`; a release build requires the explicit `-PtacresqRoutePreviewEnabled=true` flag. Enable routing only after the selected provider is configured, synthetic route checks pass, and the location-processing disclosure is approved. Enabling the client flag alone does not create a service or make routing available.
 

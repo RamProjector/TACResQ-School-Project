@@ -93,6 +93,21 @@ class RoutePreviewTest extends TestCase
             || str_starts_with($request->url(), 'https://api-eu.geoapify.com/'));
     }
 
+    public function test_osrm_provider_disclosure_fails_closed_until_a_private_router_is_configured(): void
+    {
+        foreach (['', 'http://localhost:5000', 'https://public-router.example.test'] as $routerUrl) {
+            Cache::flush();
+            config(['tacru.route_provider' => 'osrm', 'tacru.osrm_base_url' => $routerUrl]);
+            $this->fakeSupabase();
+
+            $this->withToken(self::TOKEN)->getJson('/api/route-preview/provider')
+                ->assertStatus(503)
+                ->assertExactJson(['message' => 'The configured routing provider is unavailable.']);
+        }
+
+        Http::assertNotSent(fn ($request) => !str_starts_with($request->url(), self::BASE.'/'));
+    }
+
     public function test_non_field_role_cannot_read_provider_disclosure(): void
     {
         $this->fakeSupabase(['role' => 'dispatcher']);
@@ -163,6 +178,7 @@ class RoutePreviewTest extends TestCase
             'https://public-router.example.test',
             'http://8.8.8.8:5000',
             'http://127.0.0.1:5000',
+            'http://localhost:5000',
             'http://[::1]:5000',
             'http://internal-user@osrm-router:5000',
             'http://osrm-router:5000?debug=1',

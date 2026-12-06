@@ -1,13 +1,13 @@
 <?php
 
 return [
-    // Provider selection is server-side. Geoapify avoids hosting a router on Render;
-    // private OSRM remains available when explicitly selected.
+    // Provider selection is server-side. Prefer the self-hosted OSRM driving engine;
+    // keep routing disabled until an approved private host and graph are available.
     // Keep the backend kill switch independent from Android build flags so routing
     // can be rolled out or withdrawn without shipping a new APK.
     'route_preview_enabled' => filter_var(env('ROUTE_PREVIEW_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
-    'route_provider' => env('ROUTE_PROVIDER', 'geoapify'),
-    // Optional private OSRM HTTP service. Must be an internal hostname or private IP.
+    'route_provider' => env('ROUTE_PROVIDER', 'osrm'),
+    // Optional private OSRM HTTP service. Must be a single-label internal hostname.
     'osrm_base_url' => env('OSRM_BASE_URL', ''),
     // Server-only Geoapify settings. The smoke-test token is temporary and must be cleared after verification.
     'geoapify_api_key' => env('GEOAPIFY_API_KEY', ''),

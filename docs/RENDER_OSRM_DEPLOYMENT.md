@@ -1,6 +1,6 @@
-# Render private OSRM deployment runbook
+# Optional paid Render OSRM deployment runbook
 
-This runbook describes the optional private OSRM service for TACResQ. It is preparation only. The repository does not create the Render service, attach a disk, upload a graph, change Laravel environment variables, or enable Android route preview.
+This runbook describes an optional paid Render private OSRM service for TACResQ. It is not the zero-cost self-hosted target; use it only if the organization separately approves paid Render compute and persistent storage. It is preparation only. The repository does not create the Render service, attach a disk, upload a graph, change Laravel environment variables, or enable Android route preview.
 
 ## Why Render is suitable
 
