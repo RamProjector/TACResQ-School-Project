@@ -17,8 +17,8 @@ function safeWebAuthnError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error
     ? String((error as { code?: unknown }).code ?? "")
     : "";
-  if (code === "mfa_webauthn_enroll_not_enabled") return "WebAuthn MFA enrollment is disabled in the connected Supabase Auth project. The project owner must enable it before a passkey can be registered.";
-  if (code === "mfa_webauthn_verify_not_enabled") return "WebAuthn MFA verification is disabled in the connected Supabase Auth project. The project owner must enable verification before passkeys can be used.";
+  if (code === "mfa_web_authn_enroll_not_enabled" || code === "mfa_webauthn_enroll_not_enabled") return "WebAuthn MFA enrollment is disabled in the connected Supabase Auth project. The project owner must enable it before a passkey can be registered.";
+  if (code === "mfa_web_authn_verify_not_enabled" || code === "mfa_webauthn_verify_not_enabled") return "WebAuthn MFA verification is disabled in the connected Supabase Auth project. The project owner must enable verification before passkeys can be used.";
   if (code === "mfa_factor_name_conflict") return "A factor with this name already exists. Choose a different name.";
   if (code === "too_many_enrolled_mfa_factors") return "This account has reached the MFA factor limit. Remove an unused factor before adding another.";
   if (code === "mfa_challenge_expired" || code === "webauthn_challenge_expired" || code === "webauthn_challenge_not_found") return "The WebAuthn challenge expired or is no longer available. Start the verification again.";
