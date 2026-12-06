@@ -904,6 +904,7 @@
 .admin-workspace .admin-activity-log .admin-activity-log__date-range{ grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
+.admin-workspace .admin-activity-log__coverage{ margin-inline: 14px; }
 .admin-workspace .admin-activity-log__heading{ align-items: flex-start; flex-direction: column; gap: 12px; }
 .admin-workspace .admin-activity-log__toolbar{ width: 100%; justify-content: flex-start; }
 .admin-workspace .admin-activity-log__toolbar .admin-refresh{ flex: 1 1 0; }
@@ -920,6 +921,7 @@
 .admin-workspace .admin-activity-log .admin-activity-log__pagination > div{ width: 100%; justify-content: space-between; }
 }
 @media (max-width: 520px) {
+.admin-workspace .admin-activity-log__coverage{ margin-inline: 12px; }
 .admin-workspace .admin-activity-log .admin-activity-log__filters{ padding-inline: 12px; }
   .admin-activity-log .admin-activity-log__filter-primary,
 .admin-workspace .admin-activity-log .admin-activity-log__filter-secondary{ grid-template-columns: minmax(0, 1fr); }
