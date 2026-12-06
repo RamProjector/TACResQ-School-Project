@@ -418,6 +418,13 @@
   font-size: 17px;
   letter-spacing: -.025em;
 }
+.admin-workspace .admin-activity-log__coverage{
+  margin: 0 20px 14px;
+  color: #66756e;
+  font-size: 12px;
+  line-height: 1.5;
+  max-width: 92ch;
+}
 .admin-workspace .admin-activity-log__toolbar{
   display: flex;
   min-width: 0;
