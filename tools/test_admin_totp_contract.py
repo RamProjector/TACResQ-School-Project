@@ -544,4 +544,6 @@ for marker in (
 assert "mfa/webauthn" in webauthn_step_up and "totp" not in webauthn_step_up.split("create or replace function private.tacresq_require_recent_admin_webauthn_step_up", 1)[1].split("$function$;", 1)[0], "WebAuthn helper must delegate TOTP/AAL2 enforcement to the shared Admin MFA guard"
 assert "experimental: { passkey: true }" not in (ROOT / "backend/web/src/lib/supabase.ts").read_text(), "MFA WebAuthn must not depend on passwordless passkey opt-in"
 
+assert '<p>Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on.</p>' in totp_settings
+assert '<p>"Scan the QR code' not in totp_settings, "TOTP enrollment instructions must not display stray quotation marks."
 print("Admin TOTP + WebAuthn step-up, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")
