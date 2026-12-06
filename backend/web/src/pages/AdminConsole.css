@@ -3142,6 +3142,7 @@
 .admin-overview-chart__description { margin:0 0 10px; color:#7d8a84; font-size:9px; line-height:1.5; }
 .admin-overview-trend { display:block; width:100%; height:auto; max-height:220px; overflow:visible; }
 .admin-overview-trend line { stroke:#e8ede6; stroke-width:1; stroke-dasharray:3 5; }
+.admin-overview-trend__axis-label { fill:#87938e; font:500 9px var(--mono); }
 .admin-overview-trend__area { fill:#dce9df; opacity:.8; }
 .admin-overview-trend__line { fill:none; stroke:#547d68; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 .admin-overview-trend circle { fill:#fffefa; stroke:#547d68; stroke-width:2; }
