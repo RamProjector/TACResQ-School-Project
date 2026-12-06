@@ -1276,7 +1276,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                     <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">VOLUME · AREA / LINE</p><h3 id="admin-request-trend-title">Requests over time</h3></div><span>Daily totals</span></div>
                     {analytics.daily_requests.length === 0 ? <div className="admin-empty" role="status">No daily request data for this period.</div> : (
                       <>
-                        <svg className="admin-overview-trend" viewBox="0 0 720 194" role="img" aria-label={analytics.daily_requests.map((point) => point.day + ": " + point.requests + " requests").join("; ")}>
+                        <svg className="admin-overview-trend" viewBox="0 0 720 194" role="img" aria-label={"Daily request trend across " + analytics.daily_requests.length + " days; expand the daily values table for exact counts."}>
                           {[20, 68, 116, 166].map((y) => <line key={y} x1="28" x2="692" y1={y} y2={y} />)}
                           <text className="admin-overview-trend__axis-label" x="3" y="23">{dailyTrend?.maximum.toLocaleString() ?? ""}</text>
                           <text className="admin-overview-trend__axis-label" x="12" y="169">0</text>
