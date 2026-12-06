@@ -106,6 +106,21 @@ assert 'RESOLVED -> "Response completed"' in models
 assert 'activeIncident.status.requesterLabel' in requester
 assert 'activeIncident.status.requesterDescription' in requester
 assert "fun StatusPill(status: IncidentStatus)" in components
+review_start = dispatcher.index("private fun IncidentReviewScreen(")
+review_end = dispatcher.index("\n    selectedAttachmentIndex?.let", review_start)
+review_screen = dispatcher[review_start:review_end]
+assert 'Text("INCIDENT #${incident.id}")' in review_screen
+assert 'StatusPill(incident.status)' in review_screen
+assert 'Text("Emergency report"' in review_screen
+assert 'Text("Location"' in review_screen
+assert 'Text("Response team"' in review_screen
+assert 'Text("Evidence"' in review_screen
+assert 'heightIn(min = 150.dp, max = 230.dp)' in review_screen
+assert 'contentScale = ContentScale.Crop' in review_screen
+assert 'selectedAttachmentIndex = index' in review_screen
+assert 'Retry loading evidence' in review_screen
+assert 'onDownload(attachment.storagePath)' in review_screen
+assert 'No response team assigned.' in review_screen
 
 print("PASS: assignment rows remain available as compatibility mirrors, not independent responder progress.")
 print("PASS: Supabase, Laravel, and fake mode enforce dispatcher-owned incident milestones.")
