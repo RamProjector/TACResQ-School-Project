@@ -107,6 +107,7 @@ EXPECTED = {
     "20261125020922_guard_active_assignment_targets.sql",
     "20261125020924_admin_website_account_lifecycle_controls.sql",
     "20261125020926_admin_account_lifecycle_compare_and_set.sql",
+    "20261125030354_make_actor_role_lookup_read_only_safe.sql",
     "20261202083437_requester_read_only_incident_authorization.sql",
     "20261202194507_responder_session_presence_and_assignment_guard.sql",
     "20261202194516_harden_responder_presence_helper_access.sql",
@@ -277,14 +278,9 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # PR #390: requester media edit reservation/finalization RPCs; repository-only until approval.
     "20261205210000_requester_pending_incident_media_edits.sql",
 }
-# Applied live migration with no recoverable source file in this branch.
-# Keep this gap explicit; do not synthesize SQL from the ledger name.
-LIVE_LEDGER_SOURCE_GAPS = {
-    "20261125030354_make_actor_role_lookup_read_only_safe": (
-        "Live actor-role helper is STABLE, while the checked-in source migration "
-        "currently defines it as VOLATILE."
-    ),
-}
+# The actor-role migration source is restored under its exact applied ledger
+# version and checked against the hosted function catalog. Do not add a second
+# migration version for the same live change.
 actual = {path.name for path in MIGRATIONS.glob("*.sql")}
 assert EXPECTED <= actual, (
     f"Applied migration files missing from repository. Missing={sorted(EXPECTED - actual)}"
@@ -313,19 +309,6 @@ for source_file, (live_version, live_name) in LIVE_VERSION_ALIASES.items():
     )
     assert live_version not in local_versions, (
         f"Live alias version {live_version} must not also exist as a local migration"
-    )
-
-for live_identity in LIVE_LEDGER_SOURCE_GAPS:
-    live_version = live_identity.split("_", 1)[0]
-    assert live_version not in local_versions, (
-        f"Source-gap version {live_version} unexpectedly has a checked-in migration"
-    )
-
-master_plan = (ROOT / "docs" / "TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md").read_text(encoding="utf-8")
-for migration_name, gap in LIVE_LEDGER_SOURCE_GAPS.items():
-    assert migration_name in master_plan, f"Live migration source gap is undocumented: {migration_name}"
-    assert "STABLE SECURITY DEFINER" in master_plan and "VOLATILE" in master_plan, (
-        f"Live/source volatility drift is not documented: {gap}"
     )
 
 core = (MIGRATIONS / "20261015080806_tacresq_core_schema.sql").read_text()
