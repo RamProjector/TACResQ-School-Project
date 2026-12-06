@@ -528,3 +528,10 @@ assert "experimental: { passkey: true }" not in (ROOT / "backend/web/src/lib/sup
 assert '<p>Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on.</p>' in totp_settings
 assert '<p>"Scan the QR code' not in totp_settings, "TOTP enrollment instructions must not display stray quotation marks."
 print("Admin TOTP + WebAuthn step-up, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")
+
+assert 'const codeInputRef = useRef<HTMLInputElement>(null)' in totp_settings
+assert '<input ref={codeInputRef} id="admin-totp-enroll-code"' in totp_settings
+assert '<input ref={codeInputRef} id="admin-totp-disable-code"' in totp_settings
+assert 'setCode("");\n        setError("That code could not be verified.' in totp_settings
+assert 'setCode("");\n          setError("TOTP could not be disabled.' in totp_settings
+assert totp_settings.count('codeInputRef.current?.focus()') == 2, "Failed TOTP verification must clear the one-time code and restore focus to its input."
