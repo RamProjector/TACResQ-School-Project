@@ -1,8 +1,19 @@
+## 2026-12-07 — Consolidate Admin reporting into Overview (PR #401)
+
+- Removed Analytics & reports as a separate Admin navigation section and removed its standalone page rendering. Legacy `adminPage=analytics` URLs resolve to Overview.
+- Moved the existing 7/30/90-day reporting selector and CSV export into Overview. The same protected `api_admin_analytics_summary` RPC remains the data source; no database objects, migrations, grants, or production settings changed.
+- Added three different visualizations from returned aggregate data: daily area/line trend, current request-status doughnut (including any unclassified remainder), and average-versus-median first-assignment comparison bars. Retained a daily-values table alternative.
+- Updated browser coverage and source contracts for the new Overview chart experience and removed stale assertions that required the separate Analytics page. Exact-head browser/build/CI validation is still required.
+- Uiverse research used its chart-type guidance and Nightdesk's flat, hairline-separated dashboard treatment as inspiration; TACResQ's charcoal/sage/coral tokens remain authoritative. References: https://uiverse.io/blog/animating-data-visualizations-an-expert-guide and https://uiverse.io/design/systems/nightdesk.
+- No merge, production migration, Render configuration change, or deployment was performed.
+
+---
+
 ## 2026-12-07 — Continue Admin screen-by-screen refinements (PR #401)
 
 - Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. Do not create a parallel PR or merge without explicit instruction.
-- The Device Security page is retired. The primary navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Personal account protection remains under Settings → Sign-in & security.
-- Settings regression coverage and the operator guide now match the current navigation. Analytics & reports displays status shares and timezone-stable Manila day labels. Overview now uses a separate unfiltered total-account count, refreshes both snapshot metrics together, and provides direct shortcuts to Users, Analytics, and System Logs. Workspace/accessibility preferences are browser-local; password/MFA/WebAuthn controls use Supabase Auth.
+- The Device Security page is retired. The current primary navigation is Overview, Users & roles, System logs, and Settings; period-scoped request charts are consolidated into Overview. Personal account protection remains under Settings → Sign-in & security.
+- Settings regression coverage and the operator guide now match the current navigation. Overview uses a separate unfiltered total-account count, refreshes its snapshot and reporting data, displays the period-scoped request charts, and provides direct shortcuts to Users and System Logs. Workspace/accessibility preferences are browser-local; password/MFA/WebAuthn controls use Supabase Auth.
 - Keep IDS/IPS source coverage truthful: do not fabricate seven-field audit records, role-eligibility decisions, security alerts, or notification delivery. Backend writers/policies remain separate reviewed scope.
 - Exact-head workflow status before this follow-up: read-only profile verification, Frontend Review, QA, Security, and RPC grant contract succeeded; TACResQ CI was still in progress. Recheck all workflows on the newest commit.
 - No production database changes, migrations, Auth settings, Edge Function deployments, Render configuration, or deployments are authorized by this UI follow-up.
