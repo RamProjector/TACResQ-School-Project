@@ -791,6 +791,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Request status distribution")).to_be_visible()
     expect(page.get_by_role("heading", name="Time to first assignment")).to_be_visible()
     expect(page.get_by_role("heading", name="Daily requests")).to_be_visible()
+    expect(page.locator(".admin-analytics-bars--single .admin-analytics-bar-column")).to_have_count(1)
     expect(page.get_by_text("5 min", exact=True)).to_be_visible()
     expect(page.get_by_text("4 min", exact=True)).to_be_visible()
     daily_values = page.locator(".admin-analytics-data")
