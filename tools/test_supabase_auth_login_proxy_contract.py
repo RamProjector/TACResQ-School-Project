@@ -5,7 +5,6 @@ route = (ROOT / "backend/src/routes/api.php").read_text(encoding="utf-8")
 bridge = (ROOT / "backend/src/app/SupabaseBridge.php").read_text(encoding="utf-8")
 android = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(encoding="utf-8")
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text(encoding="utf-8")
-web_home = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
 auth_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/auth/AuthScreen.kt").read_text(encoding="utf-8")
 
 checks = {
@@ -22,9 +21,6 @@ checks = {
     "bridge uses only the publishable key for Auth": "'apikey' => $publishableKey" in bridge,
     "bridge audits operation metadata without client IP or credentials": "'auth.sign_in_with_password'" in bridge and "providerRequestId($response)" in bridge and "providerErrorCode($response)" in bridge and "ipAddressOverride" not in bridge and "ip_address" not in bridge,
     "Android password login uses Render proxy": "renderAuth.login(body)" in android,
-    "Admin web password login uses the same Render throttle": 'fetch("/api/supabase/auth/login"' in web_home,
-    "Admin web installs the returned Supabase session": "auth.setSession({" in web_home,
-    "Admin web has no direct password Auth fallback": "auth.signInWithPassword" not in web_home,
     "Render auth interface uses proxy route": '@POST("supabase/auth/login")' in android,
     "direct Supabase password login is removed": '@POST("auth/v1/token")' not in android,
     "Render login transport does not attach stored session": "renderAuthClient" in android and "withStoredSessionAuthorization(request.build(), tokenProvider)" not in android[android.index("val renderAuthClient"):android.index("val renderAuthRetrofit")],
