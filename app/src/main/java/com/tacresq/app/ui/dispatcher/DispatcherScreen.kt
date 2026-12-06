@@ -1288,7 +1288,7 @@ private fun IncidentReviewScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -1296,162 +1296,283 @@ private fun IncidentReviewScreen(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(onClick = onBack) { Text("Back to queue") }
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                Text("Back to queue")
+            }
             Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        Text("Incident #${incident.id}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("${incident.type.label} · ${incident.status.label}", style = MaterialTheme.typography.titleMedium)
-        Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}", style = MaterialTheme.typography.bodySmall)
-        SectionHeading("Emergency report")
-        Text(incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.")
-        SectionHeading("Location")
-        Text(
-            incident.locationNotes?.takeIf { it.isNotBlank() }
-                ?: "No landmark or access detail was provided.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("INCIDENT #${incident.id}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(incident.type.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                StatusPill(incident.status)
+                Text(
+                    "Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Emergency report", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+
         val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
-        if (coordinatesValid) {
-            Text("Coordinates: ${incident.latitude}, ${incident.longitude}", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { onShowLocation(incident.id) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Show on GPS map")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    incident.locationNotes?.takeIf { it.isNotBlank() }
+                        ?: "No landmark or access detail was provided.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (coordinatesValid) {
+                    Text(
+                        "${incident.latitude}, ${incident.longitude}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = { onShowLocation(incident.id) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    ) { Text("Show on GPS map") }
+                } else {
+                    Text(
+                        "Valid incident coordinates unavailable",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        } else {
-            Text("No valid incident coordinates are available.", color = MaterialTheme.colorScheme.error)
         }
-        SectionHeading("Response team")
-        Text(
-            when {
-                teamNames.isNotEmpty() -> teamNames.joinToString(", ")
-                teamIds.isNotEmpty() -> "Assigned field-unit details are unavailable."
-                else -> "No response team assigned."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Response team", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                when {
+                    teamNames.isNotEmpty() -> teamNames.forEach { name ->
+                        Text(name, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    teamIds.isNotEmpty() -> Text(
+                        "Assigned field-unit details are unavailable.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> Text(
+                        "No response team assigned.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
         val photoCount = attachments.count { it.mediaKind == "image" }
         val videoCount = attachments.count { it.mediaKind == "video" }
-        SectionHeading("Evidence · ${attachments.size}")
-        if (!loading && error == null && attachments.isNotEmpty()) {
-            Text(
-                "$photoCount photos · $videoCount videos submitted",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        when {
-            loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Loading attachments…", modifier = Modifier.padding(start = 10.dp))
-            }
-            error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(error, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = onRetry) { Text("Retry loading attachments") }
-            }
-            attachments.isEmpty() -> Text("No photos or videos were attached to this SOS.")
-            else -> attachments.forEach { attachment ->
-                Card(
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "Attachment ${attachments.indexOf(attachment) + 1} of ${attachments.size} · ${if (attachment.mediaKind == "video") "Video" else "Photo"}",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            "${attachment.mimeType} · ${"%.1f".format(attachment.sizeBytes / 1_048_576.0)} MiB · ${formatTime(attachment.uploadedAt)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val image = imageBytes[attachment.attachmentId]
-                        val videoPath = videoPaths[attachment.attachmentId]
-                        when {
-                            image != null && attachment.mediaKind == "image" -> {
-                                val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
-                                if (bitmap != null) {
-                                    Image(
-                                        bitmap = bitmap,
-                                        contentDescription = "Incident photo attachment · tap to enlarge",
-                                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
-                                            .clickable { selectedAttachmentIndex = attachments.indexOf(attachment) },
-                                        contentScale = ContentScale.Fit,
-                                    )
-                                } else {
-                                    Text("This image could not be displayed.", color = MaterialTheme.colorScheme.error)
-                                    TextButton(onClick = { imageBytes = imageBytes - attachment.attachmentId }) {
-                                        Text("Reload photo")
-                                    }
-                                }
-                            }
-                            videoPath != null && attachment.mediaKind == "video" -> {
-                                OutlinedButton(
-                                    onClick = { selectedAttachmentIndex = attachments.indexOf(attachment) },
+                    Text("Evidence", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("${attachments.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!loading && error == null && attachments.isNotEmpty()) {
+                    Text(
+                        "$photoCount photos · $videoCount videos",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                when {
+                    loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text("Loading evidence…", modifier = Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = onRetry) { Text("Retry loading evidence") }
+                    }
+                    attachments.isEmpty() -> Text(
+                        "No photos or videos were attached to this SOS.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> attachments.forEachIndexed { index, attachment ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Play video full screen") }
-                                videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
-                                    Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(
-                                        onClick = {
-                                            videoPaths[attachment.attachmentId]?.let { File(it).delete() }
-                                            videoPaths = videoPaths - attachment.attachmentId
-                                            videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
-                                        },
-                                    ) { Text("Reload video") }
-                                }
-                            }
-                            else -> {
-                                OutlinedButton(
-                                    enabled = attachment.attachmentId !in downloading,
-                                    onClick = {
-                                        downloading = downloading + attachment.attachmentId
-                                        downloadErrors = downloadErrors - attachment.attachmentId
-                                        scope.launch {
-                                            onDownload(attachment.storagePath)
-                                                .onSuccess { bytes ->
-                                                    if (attachment.mediaKind == "image") {
-                                                        imageBytes = imageBytes + (attachment.attachmentId to bytes)
-                                                    } else {
-                                                        val file = withContext(Dispatchers.IO) {
-                                                            val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                                            File.createTempFile(
-                                                                "tacresq-${attachment.attachmentId}-",
-                                                                ".$extension",
-                                                                context.cacheDir,
-                                                            ).apply { writeBytes(bytes) }
-                                                        }
-                                                        temporaryVideoFiles += file
-                                                        videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
-                                                    }
-                                                }
-                                                .onFailure { failure ->
-                                                    downloadErrors = downloadErrors + (
-                                                        attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
-                                                    )
-                                                }
-                                            downloading = downloading - attachment.attachmentId
-                                        }
-                                    },
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        when {
-                                            attachment.attachmentId in downloading -> "Loading…"
-                                            attachment.mediaKind == "video" -> "Load and play video"
-                                            else -> "Load photo"
-                                        },
+                                        "${if (attachment.mediaKind == "video") "Video" else "Photo"} ${index + 1}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        if (attachment.mediaKind == "video") "VIDEO" else "PHOTO",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                Text(
+                                    "${attachment.mimeType} · ${"%.1f".format(attachment.sizeBytes / 1_048_576.0)} MiB · ${formatTime(attachment.uploadedAt)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                val image = imageBytes[attachment.attachmentId]
+                                val videoPath = videoPaths[attachment.attachmentId]
+                                when {
+                                    image != null && attachment.mediaKind == "image" -> {
+                                        val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
+                                        if (bitmap != null) {
+                                            Image(
+                                                bitmap = bitmap,
+                                                contentDescription = "Incident photo attachment ${index + 1} of ${attachments.size}; tap to enlarge",
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 230.dp)
+                                                    .clickable { selectedAttachmentIndex = index },
+                                                contentScale = ContentScale.Crop,
+                                            )
+                                            TextButton(
+                                                onClick = { selectedAttachmentIndex = index },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text("View full photo") }
+                                        } else {
+                                            Text("This image could not be displayed.", color = MaterialTheme.colorScheme.error)
+                                            TextButton(onClick = { imageBytes = imageBytes - attachment.attachmentId }) {
+                                                Text("Reload photo")
+                                            }
+                                        }
+                                    }
+                                    videoPath != null && attachment.mediaKind == "video" -> {
+                                        OutlinedButton(
+                                            onClick = { selectedAttachmentIndex = index },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                        ) { Text("Play video") }
+                                        videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
+                                            Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                            TextButton(
+                                                onClick = {
+                                                    videoPaths[attachment.attachmentId]?.let { File(it).delete() }
+                                                    videoPaths = videoPaths - attachment.attachmentId
+                                                    videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
+                                                },
+                                            ) { Text("Reload video") }
+                                        }
+                                    }
+                                    else -> {
+                                        OutlinedButton(
+                                            enabled = attachment.attachmentId !in downloading,
+                                            onClick = {
+                                                downloading = downloading + attachment.attachmentId
+                                                downloadErrors = downloadErrors - attachment.attachmentId
+                                                scope.launch {
+                                                    onDownload(attachment.storagePath)
+                                                        .onSuccess { bytes ->
+                                                            if (attachment.mediaKind == "image") {
+                                                                imageBytes = imageBytes + (attachment.attachmentId to bytes)
+                                                            } else {
+                                                                val file = withContext(Dispatchers.IO) {
+                                                                    val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                                                                    File.createTempFile(
+                                                                        "tacresq-${attachment.attachmentId}-",
+                                                                        ".$extension",
+                                                                        context.cacheDir,
+                                                                    ).apply { writeBytes(bytes) }
+                                                                }
+                                                                temporaryVideoFiles += file
+                                                                videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
+                                                            }
+                                                        }
+                                                        .onFailure { failure ->
+                                                            downloadErrors = downloadErrors + (
+                                                                attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
+                                                            )
+                                                        }
+                                                    downloading = downloading - attachment.attachmentId
+                                                }
+                                            },
+                                        ) {
+                                            Text(
+                                                when {
+                                                    attachment.attachmentId in downloading -> "Loading…"
+                                                    attachment.mediaKind == "video" -> "Load video"
+                                                    else -> "Load photo"
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                downloadErrors[attachment.attachmentId]?.let {
+                                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
-                        }
-                        downloadErrors[attachment.attachmentId]?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
