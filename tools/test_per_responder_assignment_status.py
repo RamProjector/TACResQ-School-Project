@@ -74,6 +74,16 @@ assert "GPS sharing reports your location; it does not confirm arrival" in respo
 assert "StatusPill(incident.status)" in dispatcher
 assert "memberStatus" not in dispatcher
 assert "Dispatch records one shared progress milestone for the assigned team." in dispatcher
+active_section_start = dispatcher.index('items(activeIncidents, key = { "active-" + it.id })')
+active_section_end = dispatcher.index('if (recentClosedIncidents.isNotEmpty())', active_section_start)
+active_section = dispatcher[active_section_start:active_section_end]
+assert 'Text("Response team"' not in active_section
+assert '"Assign response team"' in active_section
+assert 'nextStep' in active_section
+assert 'Text("Review")' in active_section and 'Text("Location")' in active_section and 'Text("Chat")' in active_section
+assert 'Assignment history' in active_section
+assert 'Open conversation' not in active_section
+assert 'Team progress' not in active_section
 assert "val requesterLabel: String" in models
 assert 'PENDING -> "Request received"' in models
 assert 'ASSIGNED -> "Team assigned"' in models
