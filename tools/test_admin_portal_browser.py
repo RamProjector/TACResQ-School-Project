@@ -997,8 +997,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
         story = page.locator(".login-story")
         if story_visible:
             expect(story).to_be_visible()
-            expect(page.locator(".login-story__visual-caption")).to_have_css("display", "flex")
-            expect(page.locator(".login-story__footer")).to_have_css("justify-content", "space-between")
+            expect(story.get_by_role("heading", name="Admin workspace", level=1)).to_be_visible()
+            expect(story.locator(".login-story__visual")).to_be_visible()
         else:
             expect(story).to_be_hidden()
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
