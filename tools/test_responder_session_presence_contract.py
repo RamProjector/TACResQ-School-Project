@@ -113,9 +113,12 @@ checks = {
         and "val availableUnits = if (state.assignmentDataFresh)" in dispatcher_screen
         and "it.dutyStatus == DutyStatus.AVAILABLE &&" in dispatcher_screen
         and "it.isOnline == true &&" in dispatcher_screen
-        and 'true -> "Online"' in dispatcher_screen
-        and 'false -> "Offline"' in dispatcher_screen
-        and 'Last seen ${formatTime(timestamp)}' in dispatcher_screen
+        and 'val presenceLabel = if (unit.isOnline == true) "Online" else "Offline"' in dispatcher_screen
+        and 'presenceLabel,' in dispatcher_screen
+        and 'unit.dutyStatus?.label' not in dispatcher_screen.split("private fun UnitCard(unit: User)", 1)[1].split("private fun waitingAgeLabel", 1)[0]
+        and 'unit.lastSeenAt' not in dispatcher_screen.split("private fun UnitCard(unit: User)", 1)[1].split("private fun waitingAgeLabel", 1)[0]
+        and "it.dutyStatus == DutyStatus.AVAILABLE &&" in dispatcher_screen
+        and "it.isOnline == true &&" in dispatcher_screen
     ),
 }
 
