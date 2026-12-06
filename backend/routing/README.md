@@ -1,6 +1,6 @@
 # Optional private OSRM route service
 
-This directory contains a reproducible local runner for the optional private OSRM alternative supported by TACResQ's authenticated route-preview proxy. The backend defaults to Geoapify for the free Render deployment and can use OSRM when `ROUTE_PROVIDER=osrm` and a private service is available. This directory does not deploy a router, apply a Laravel environment value, enable Android routing, or create a production graph. The Android app never calls OSRM or Geoapify directly. See [`docs/ROUTING_PROVIDER_SELECTION.md`](../../docs/ROUTING_PROVIDER_SELECTION.md) for location-data, pricing, and fallback guidance.
+This directory contains the self-hosted OSRM driving engine workflow supported by TACResQ's authenticated route-preview proxy. The backend now defaults to `ROUTE_PROVIDER=osrm`; routing itself remains disabled by default and fails closed until an approved private router and graph are provisioned. Geoapify remains an optional external provider, not the zero-cost default. This directory does not deploy a router, apply a Laravel environment value, enable Android routing, or create a production graph. The Android app never calls OSRM or Geoapify directly. See [`docs/ROUTING_PROVIDER_SELECTION.md`](../../docs/ROUTING_PROVIDER_SELECTION.md) for location-data, hosting, and fallback guidance.
 
 ## Free and legal operating model
 

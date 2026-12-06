@@ -2,7 +2,9 @@
 
 ## Recommended approach
 
-Geoapify is the default hosted provider for TACResQ's static driving preview because the project is deployed on a free Render instance that is not a practical host for an always-on OSRM service and graph. Set `GEOAPIFY_API_KEY` as a Render backend secret; never send it to Android or commit it. `ROUTE_PROVIDER=osrm` remains available only when a private OSRM service is actually provisioned. The backend provider choice never falls back silently.
+The zero-license-cost target is self-hosted OSRM using an approved OpenStreetMap driving extract. The Laravel configuration now defaults to `ROUTE_PROVIDER=osrm`; `ROUTE_PREVIEW_ENABLED=false` remains the independent backend kill switch, and an empty or invalid `OSRM_BASE_URL` causes provider disclosure and route requests to fail closed. No Geoapify key is needed for this path. Geoapify remains an optional external service and is not selected automatically.
+
+The hosting situation is intentionally unresolved. The existing free Render web service cannot host a separate private OSRM service with a persistent graph disk, and the Laravel proxy accepts only a single-label internal hostname. Do not expose OSRM publicly or weaken that validation to make an unknown host reachable. If an already available organization-controlled host cannot be connected to Laravel through an approved private network path, leave in-app routing disabled and use the existing user-initiated external Maps fallback. The software and OSM data can be free; always-on hardware, power, internet, storage, and maintenance still require existing resources.
 
 The route-preview API keeps its existing authorization boundary: it validates the signed-in field unit, confirms that unit's active assignment, and derives the destination from the authorized incident. The client supplies only the current origin and incident ID. The provider receives only the origin and destination coordinates; it does not receive the bearer token, incident ID, requester identity, or incident narrative.
 
@@ -29,10 +31,10 @@ The existing private OSRM implementation remains available as a server-side alte
 ## Enablement and validation gate
 
 - Keep `ROUTE_PREVIEW_ENABLED=false` until provider configuration, privacy review, synthetic QA, and device validation are complete. This backend kill switch is independent of the Android build flag, so routing can be withdrawn without shipping a new APK; disabled endpoints return a sanitized 503 before authentication or any upstream request.
-- When approved, set `ROUTE_PREVIEW_ENABLED=true` and keep `ROUTE_PROVIDER` at its default `geoapify` for the free Render setup. The app's route-preview build flag remains a separate explicit enablement gate.
+- When approved, set `ROUTE_PROVIDER=osrm`, configure `OSRM_BASE_URL` to the approved private single-label hostname, and only then set `ROUTE_PREVIEW_ENABLED=true`. The app's route-preview build flag remains a separate explicit enablement gate. Do not enable the backend while hosting or private connectivity is unknown.
 - To roll routing back, set `ROUTE_PREVIEW_ENABLED=false`, redeploy the backend configuration, and verify both route-preview endpoints return the disabled response without contacting Supabase or the provider.
-- Store only `GEOAPIFY_API_KEY` in the backend service's secret manager. Keep the temporary smoke-test token unset except during a separately approved diagnostic, then clear it.
-- Before enabling the Android route-preview flag for real traffic, verify the key with an authorized synthetic test, inspect sanitized status only, and confirm that the location disclosure is appropriate.
+- For the self-hosted OSRM path, no routing API key is required. If Geoapify is explicitly selected instead, store `GEOAPIFY_API_KEY` only in the backend secret manager and keep the temporary smoke-test token unset except during a separately approved diagnostic.
+- Before enabling the Android route-preview flag for real traffic, verify the selected provider with synthetic coordinates, inspect sanitized status only, and confirm that the location disclosure is appropriate.
 - Do not use real responder or incident coordinates for provider tests. Do not log raw upstream URLs, response bodies, or HTTP exception messages.
 - Keep external Maps as a user-initiated fallback. Do not automatically send coordinates to another provider after an upstream error.
 

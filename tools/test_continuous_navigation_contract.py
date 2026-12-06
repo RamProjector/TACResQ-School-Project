@@ -28,7 +28,7 @@ checks = {
     "route requests are rejected before forwarding if the disclosed provider changes": "expectedProviderId = disclosedProviderId" in provider and "expected_provider_id" in api_routes and "The routing provider changed" in api_routes,
     "consent names the verified recipient and service type": "active route recipient was verified from TACResQ's server before this prompt" in map_screen and all(name in models for name in ("Geoapify, an external routing provider", "privately operated OSRM")),
     "backend routing has an independent fail-closed rollout gate": all(token in route_config for token in ("route_preview_enabled", "ROUTE_PREVIEW_ENABLED")) and api_routes.count("In-app routing is not enabled for this environment.") == 2,
-    "routing rollout gate is documented with rollback": "ROUTE_PREVIEW_ENABLED=false" in route_env and "ROUTE_PREVIEW_ENABLED=false" in route_docs and "ROUTE_PROVIDER=geoapify" in route_env and "ROUTE_PROVIDER`" in route_docs and "redeploy the backend configuration" in route_docs,
+    "routing rollout gate defaults to fail-closed self-hosted OSRM": "ROUTE_PREVIEW_ENABLED=false" in route_env and "ROUTE_PREVIEW_ENABLED=false" in route_docs and "ROUTE_PROVIDER=osrm" in route_env and "ROUTE_PROVIDER=osrm" in route_docs and "'route_provider' => env('ROUTE_PROVIDER', 'osrm')" in route_config and "redeploy the backend configuration" in route_docs,
 }
 
 for label, passed in checks.items():

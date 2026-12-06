@@ -17,7 +17,7 @@ This is a point-in-time summary, not a live status dashboard. Check the reposito
 - Persistent in-app notification inbox, server notification records, FCM token registration, trusted HTTP v1 sender, and delivery-attempt ledger.
 - Incident-scoped chat with server idempotency, private image attachment storage, and encrypted/account-bound Android text retry outbox (PR #312 merged 2026-11-16).
 - Centered GPS Map destination, incident pins, device-only locate-me preview, and dispatcher visibility of fresh consented en-route field-unit reports.
-- Authenticated Laravel route-preview proxy with Geoapify and private OSRM provider support. Backend route preview and Android route preview are disabled by default.
+- Authenticated Laravel route-preview proxy with private OSRM as the default self-hosted driving provider and optional Geoapify support. Backend route preview and Android route preview remain disabled by default until private hosting and device validation are complete.
 - Administrator-only web portal served by Laravel for account/security/analytics/audit functions; dispatcher web access is retired and dispatch workflows remain in the Android app.
 - Admin role management foundation, bounded user listing, and append-only audit records.
 
