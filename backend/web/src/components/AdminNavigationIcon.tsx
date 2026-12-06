@@ -1,6 +1,5 @@
 export type AdminNavigationIconName =
   | "overview"
-  | "analytics"
   | "users"
   | "audit"
   | "security"
@@ -35,14 +34,6 @@ export function AdminNavigationIcon({ name, size = 18 }: AdminNavigationIconProp
           <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
           <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
           <path d="M15 13.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5Z" />
-        </>
-      )}
-      {name === "analytics" && (
-        <>
-          <path d="M4 4.5v15h16" />
-          <rect x="7" y="12" width="2.5" height="5.5" rx=".6" />
-          <rect x="11.2" y="8.5" width="2.5" height="9" rx=".6" />
-          <rect x="15.4" y="5.5" width="2.5" height="12" rx=".6" />
         </>
       )}
       {name === "users" && (
