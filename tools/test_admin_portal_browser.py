@@ -671,6 +671,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Verify your identity")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Enter the current six-digit code from Google Authenticator")).to_be_visible()
+    capture_admin_screen(page, "09-admin-mfa-gate")
     expect(page.locator(".admin-sidebar")).to_have_count(0)
     mfa_code = page.get_by_label("Six-digit authenticator code")
     mfa_code.fill("000000")
@@ -841,7 +842,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     mobile_navigation.get_by_role("button", name="Users & roles", exact=True).click()
     expect(mobile_navigation).to_have_count(0)
     expect(page.get_by_role("heading", name="Users & roles", level=1)).to_be_visible()
-    capture_admin_screen(page, "09-users-roles-mobile")
+    capture_admin_screen(page, "10-users-roles-mobile")
     completed.append("mobile Admin navigation opens, routes to Users & roles, closes, and fits a 390px viewport")
     page.close()
 
