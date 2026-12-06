@@ -791,6 +791,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Request status mix")).to_be_visible()
     expect(page.get_by_text("Current status of requests created during the selected period; this is not a status-transition timeline. Unclassified remainder is shown separately.")).to_be_visible()
     expect(page.locator(".admin-overview-donut__legend li").filter(has_text="Resolved").locator("strong")).to_have_text("1")
+    expect(page.locator(".admin-overview-donut__legend li").filter(has_text="Resolved").locator("small")).to_have_text("100.0%")
     expect(page.get_by_role("heading", name="Requests over time")).to_be_visible()
     expect(page.locator(".admin-overview-trend circle")).to_have_count(1)
     expect(page.locator(".admin-overview-trend__axis-label").first).to_have_text("1")
