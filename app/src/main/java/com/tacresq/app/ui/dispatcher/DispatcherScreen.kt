@@ -574,19 +574,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 if (state.assignmentDataFresh) "Oldest requests first" else "Last loaded queue · unconfirmed",
             )
         }
-        if (pending.isNotEmpty() && availableUnits.isEmpty()) {
-            item {
-                Text(
-                    if (state.assignmentDataFresh) {
-                        "No responders or drivers are currently available. Team assignment and field claiming must wait until a unit goes on duty."
-                    } else {
-                        "No units were marked available in the last loaded snapshot. Current availability is unconfirmed; refresh before relying on it."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         if (state.loading && state.incidents.isEmpty()) {
             item {
                 Card(
@@ -627,75 +614,75 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(pending, key = { "pending-" + it.id }) { incident ->
+            val hasValidLocation =
+                incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
             IncidentCard(incident) {
-                Text(
-                    waitingAgeLabel(incident.createdAt, queueClock),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        waitingAgeLabel(incident.createdAt, queueClock),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Button(
                         onClick = {
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("Respond")
                     }
-                    OutlinedButton(
-                        onClick = { onShowLocation(incident.id) },
-                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Show location")
+                        TextButton(
+                            onClick = { vm.openIncidentReview(incident.id) },
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Review")
+                        }
+                        TextButton(
+                            onClick = { onShowLocation(incident.id) },
+                            enabled = hasValidLocation,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Location")
+                        }
+                        TextButton(
+                            onClick = { onOpenChat(incident.id) },
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Chat")
+                        }
                     }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        onClick = { vm.openIncidentReview(incident.id) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Review")
+                        TextButton(
+                            onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
+                            enabled = !state.busy && state.assignmentDataFresh,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(if (incident.isClaimable) "Field claiming on" else "Field claiming off")
+                        }
                     }
-                    TextButton(
-                        onClick = { onOpenChat(incident.id) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Conversation")
-                    }
-                }
-                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
-                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
-                ) {
-                    Text(
-                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(
-                    onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
-                    enabled = !state.busy && state.assignmentDataFresh,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
                 }
             }
         }
