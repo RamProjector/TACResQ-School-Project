@@ -149,4 +149,4 @@ The System Logs screen now places a concise source-coverage disclosure below its
 
 Interpretation: the database contains useful session/trace-attributed application and incident events, but this is not yet complete IDS/IPS coverage. The missing device telemetry, database Auth mirror, security alert types, and exact coursework log-field contract remain open work. The Activity Log must not imply that an empty source means no suspicious activity occurred.
 
-Administrator warning and notification behavior remains unverified as a live feature. Do not claim role-discrepancy alerts or unauthorized-operation notifications are working until the eligibility policy, trusted event writer, notification fan-out, and delivery evidence are implemented and tested.
+The requirement for an administrator warning and notification remains unverified as a live feature. Do not claim role-discrepancy alerts or unauthorized-operation notifications are working until the eligibility policy, trusted event writer, notification fan-out, and delivery evidence are implemented and tested.
