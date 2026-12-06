@@ -7,7 +7,7 @@ WORKSPACE = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_tex
 TYPES = (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
 CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
 assert '{ id: "settings", label: "Settings", icon: "settings" }' in CONSOLE
-assert '["overview", "users", "audit", "security", "settings"]' in CONSOLE
+assert '["overview", "analytics", "users", "audit", "security", "settings"]' in CONSOLE
 assert 'url.searchParams.set("adminPage", "settings")' in CONSOLE
 assert '"security"].includes(page ?? "")' in CONSOLE
 assert '"notifications"' not in TYPES and '"privacy"' not in TYPES
