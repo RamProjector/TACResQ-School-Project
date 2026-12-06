@@ -1958,7 +1958,7 @@
 .admin-info-disclosure { padding:10px 12px; border:1px solid #e2e8df; border-radius:9px; background:#fffefa; }
 .admin-info-disclosure + .admin-info-disclosure { margin-top:8px; }
 .admin-info-disclosure summary { cursor:pointer; color:#435d53; font-size:11px; font-weight:650; }
-.admin-info-disclosure p { margin:8px 0; color:#71817b; font-size:10px; line-height:1.6; }
+.admin-info-disclosure p { margin:8px 0; color:#65766f; font-size:10px; line-height:1.6; }
 .admin-info-disclosure a { display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:600; }
 .admin-info-disclosure[open] { border-color:#cbd9ca; background:#fbfcf8; }
 
@@ -3128,9 +3128,9 @@
 .admin-overview-charts__controls { display:flex; min-width:0; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:9px; }
 .admin-overview-charts__controls .admin-analytics-range { padding:0; }
 .admin-overview-charts__controls .admin-data-freshness { white-space:nowrap; }
-.admin-overview-chart-summary { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px 18px; padding:13px 22px; border-top:1px solid #e9ede6; border-bottom:1px solid #e9ede6; color:#75837d; font-size:10px; }
+.admin-overview-chart-summary { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px 18px; padding:13px 22px; border-top:1px solid #e9ede6; border-bottom:1px solid #e9ede6; color:#65766f; font-size:10px; }
 .admin-overview-chart-summary strong { margin-right:5px; color:var(--ink-deep); font:600 22px/1 var(--display); }
-.admin-overview-chart-summary small { color:#85918a; font-size:9px; }
+.admin-overview-chart-summary small { color:#687a73; font-size:9px; }
 .admin-overview-chart-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr); }
 .admin-overview-chart { min-width:0; padding:18px 20px; border-bottom:1px solid #e9ede6; }
 .admin-overview-chart--trend { grid-column:1/-1; }
@@ -3138,11 +3138,11 @@
 .admin-overview-chart__title { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .admin-overview-chart__title .admin-eyebrow { margin:0 0 5px; }
 .admin-overview-chart__title h3 { margin:0; color:#40575a; font:600 15px var(--display); }
-.admin-overview-chart__title > span { color:#87938e; font-size:9px; white-space:nowrap; }
-.admin-overview-chart__description { margin:0 0 10px; color:#7d8a84; font-size:9px; line-height:1.5; }
+.admin-overview-chart__title > span { color:#687a73; font-size:9px; white-space:nowrap; }
+.admin-overview-chart__description { margin:0 0 10px; color:#65766f; font-size:9px; line-height:1.5; }
 .admin-overview-trend { display:block; width:100%; height:auto; max-height:220px; overflow:visible; }
 .admin-overview-trend line { stroke:#e8ede6; stroke-width:1; stroke-dasharray:3 5; }
-.admin-overview-trend__axis-label { fill:#87938e; font:500 9px var(--mono); }
+.admin-overview-trend__axis-label { fill:#687a73; font:500 9px var(--mono); }
 .admin-overview-trend__area { fill:#dce9df; opacity:.8; }
 .admin-overview-trend__line { fill:none; stroke:#547d68; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 .admin-overview-trend circle { fill:#fffefa; stroke:#547d68; stroke-width:2; }
@@ -3158,14 +3158,14 @@
 .admin-overview-donut__legend i { width:8px; height:8px; flex:0 0 8px; border-radius:2px; }
 .admin-overview-donut__legend strong { color:#40575a; font:600 10px var(--mono); }
 .admin-overview-donut__legend-values { display:flex; align-items:center; gap:8px; }
-.admin-overview-donut__legend-values small { color:#87938e; font:500 9px var(--mono); }
+.admin-overview-donut__legend-values small { color:#687a73; font:500 9px var(--mono); }
 .admin-overview-assignment-bars { display:grid; gap:17px; padding-top:8px; }
 .admin-overview-assignment-bars__row { display:grid; gap:7px; }
 .admin-overview-assignment-bars__row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#71817b; font-size:10px; }
 .admin-overview-assignment-bars__row strong { color:#40575a; font:600 11px var(--mono); }
 .admin-overview-assignment-bars__track { height:11px; overflow:hidden; background:#edf1eb; }
 .admin-overview-assignment-bars__track i { display:block; height:100%; background:#86a997; }
-.admin-overview-assignment-bars > p { margin:0; color:#87938e; font-size:9px; line-height:1.5; }
+.admin-overview-assignment-bars > p { margin:0; color:#687a73; font-size:9px; line-height:1.5; }
 @media (max-width:900px) {
   .admin-overview-charts__heading { flex-direction:column; }
   .admin-overview-charts__controls { width:100%; justify-content:flex-start; }
