@@ -104,7 +104,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
         <Brand inverse />
         <div className="login-story__body">
           <p className="eyebrow eyebrow--light"><span className="login-story__signal-dot" /> TACRESQ · ADMIN PORTAL</p>
-          <h1>Admin workspace</h1>
+          <h1>Administration</h1>
           <div className="login-story__visual" aria-hidden="true">
             <svg viewBox="0 0 620 270" role="presentation">
               <defs>
