@@ -147,6 +147,10 @@ for required in (
 ):
     assert required in root, f"Notification screen routing missing: {required}"
 
+gps = read("app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt")
+assert "GpsMapActionControls(" in gps and "onShowAll = ::showAllVisiblePoints" in gps, "GPS map must retain the single map-side location overview control"
+assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" not in gps, "GPS map must not duplicate the locator in the top header"
+assert "LocationButton(" not in gps, "secure location request must not remain as a second top locator control"
 shell = read("app/src/main/java/com/tacresq/app/ui/RoleShell.kt")
 assert 'MAP("GPS Map")' in shell, "GPS Map must remain a top-level destination"
 assert "GpsMapNavigationItem(selected, onDestinationSelected)" in shell
