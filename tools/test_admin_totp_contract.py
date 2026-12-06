@@ -544,3 +544,7 @@ assert '<input ref={removalCodeInputRef}' in security_status
 assert 'setVerificationCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified.' in security_status
 assert 'setRemovalCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed.' in security_status
 assert 'backupCodeInputRef.current?.focus()' in security_status and 'removalCodeInputRef.current?.focus()' in security_status
+backup_verify_body = security_status.split("async function verifyBackupAuthenticator", 1)[1].split("async function signOutAllDevices", 1)[0]
+assert "let factorVerified = false" in backup_verify_body and "factorVerified = true" in backup_verify_body
+assert "if (factorVerified)" in backup_verify_body and "await refresh()" in backup_verify_body
+assert "backup authenticator was verified, but this session could not be confirmed at TOTP-verified AAL2" in backup_verify_body
