@@ -41,3 +41,13 @@
   .admin-passkeys__remove-confirm-row { align-items:stretch; }
   .admin-passkeys__remove-confirm-row input { width:100%; }
 }
+
+.admin-passkeys__item-content > strong,
+.admin-passkeys__item-content > small {
+  overflow-wrap: anywhere;
+}
+.admin-passkeys__remove-confirm-row input:focus-visible,
+.admin-passkeys__register-row input:focus-visible {
+  outline: 2px solid var(--admin-accent, #47745d);
+  outline-offset: 2px;
+}
