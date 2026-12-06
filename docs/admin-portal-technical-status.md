@@ -121,3 +121,28 @@ Do not claim measured RPO/RTO, backup freshness, off-site-copy availability, or 
 - Do not store passwords, TOTP secrets, recovery tokens, or raw access tokens in logs or documentation.
 - Run the focused TOTP, recovery, Admin navigation, attachment inventory, and frontend build contracts after changes.
 - A green source contract is not a substitute for live account testing. Verify enrollment, step-up, disable, global sign-out, and a subsequent AAL1 login in a controlled administrator account.
+
+## Connected Supabase read-only snapshot — 2026-12-06 15:29 UTC
+
+The connected TACResQ Supabase project was inspected read-only. No SQL writes, migrations, configuration changes, or production deployments were performed.
+
+| Source | Rows | Auth-session linkage | Trace linkage | Actor linkage |
+|---|---:|---:|---:|---:|
+| `api_operation_logs` | 43 | 0 | 43 | 0 |
+| `app_action_audit_logs` | 75 | 75 | 75 | 75 |
+| `incident_status_logs` | 64 | 62 | 62 | 64 |
+| `incident_assignment_events` | 14 | 14 | 14 | 14 |
+| `device_security_events` | 0 | 0 | 0 | 0 |
+| `auth.audit_log_entries` | 0 | 0 | 0 | 0 |
+| `fcm_delivery_attempts` | 0 | — | — | — |
+
+Additional findings:
+
+- The Supabase log explorer showed 49 `auth_audit_logs` rows in its current query window, while `auth.audit_log_entries` in Postgres remained empty. Provider logs exist outside the database-backed Activity Log; do not describe them as mirrored.
+- Device registry tables `user_devices`, `device_sessions`, `device_challenges`, and `device_integrity_checks` each contained zero rows. The deployed Edge Function inventory did not include the device-verifier function.
+- The persistent notification table contained incident workflow events only: incident status changes, incident messages, cancellations, request creation/updates, and assignments. No security-discrepancy or intrusion-alert event type was present.
+- Current profile roles were one admin, one dispatcher, one driver, three requesters, and one responder. The live profile model stores one role per profile; no separate public role/permission matrix tables were found in the inspected schema.
+- The inspected audit-source schemas do not expose the coursework's exact seven fields as a single record contract. Existing names include `event_id`, `auth_session_id`, `action`, `summary`, and `created_at`; `ip_address` and `device_used` were not present in the inspected operation/action source tables.
+- `app_action_audit_logs` currently contains `duty_status_changed` (39), `incident_message_sent` (14), and `notification_marked_read` (22), not a normalized `ADD`/`EDIT`/`DELETE` action field.
+
+Interpretation: the database contains useful session/trace-attributed application and incident events, but this is not yet complete IDS/IPS coverage. The missing device telemetry, database Auth mirror, security alert types, and exact coursework log-field contract remain open work. The Activity Log must not imply that an empty source means no suspicious activity occurred.
