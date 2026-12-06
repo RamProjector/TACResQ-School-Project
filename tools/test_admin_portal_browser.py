@@ -911,6 +911,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
       const saved = JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1'));
       return saved.reducedMotion === true && saved.highContrast === true;
     }""")
+    high_contrast.uncheck()
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
     page.get_by_role("button", name="Reset defaults").click()
     expect(reduced_motion).not_to_be_checked()
     expect(high_contrast).not_to_be_checked()
@@ -925,6 +927,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     save_preferences.click()
     expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
     assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).contextualHelp === false")
+    contextual_help.check()
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
     page.get_by_role("button", name="Reset defaults").click()
     expect(contextual_help).to_be_checked()
     save_preferences.click()
