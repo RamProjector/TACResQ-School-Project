@@ -93,6 +93,7 @@ export default function AdminMfaGate({ children, onSignOut }: {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
   // Cache the preparation promise so React StrictMode effect replay cannot
   // duplicate Auth requests or race a fresh factor inventory.
   const preparation = useRef<Promise<PreparedMfa> | null>(null);
@@ -127,6 +128,7 @@ export default function AdminMfaGate({ children, onSignOut }: {
     if (!factorId || !/^\d{6}$/.test(code) || busy) return;
     setBusy(true);
     setError(null);
+    let restoreCodeFocus = false;
     try {
       const auth = getSupabase().auth;
       const { error: verifyError } = await auth.mfa.challengeAndVerify({ factorId, code });
@@ -146,8 +148,12 @@ export default function AdminMfaGate({ children, onSignOut }: {
       // known MFA outcomes and a bounded fallback to the login surface.
       setCode("");
       setError(safeMfaVerificationError(cause));
+      restoreCodeFocus = true;
     } finally {
       setBusy(false);
+      if (restoreCodeFocus) {
+        window.requestAnimationFrame(() => codeInputRef.current?.focus());
+      }
     }
   }
 
@@ -173,13 +179,13 @@ export default function AdminMfaGate({ children, onSignOut }: {
             {availableFactors.length > 1 && (
               <>
                 <label htmlFor="mfa-factor">Authenticator device</label>
-                <select id="mfa-factor" value={factorId} onChange={(event) => { setFactorId(event.target.value); setCode(""); setError(null); }}>
+                <select id="mfa-factor" value={factorId} disabled={busy} onChange={(event) => { setFactorId(event.target.value); setCode(""); setError(null); }}>
                   {availableFactors.map((factor) => <option key={factor.id} value={factor.id}>{factor.name}</option>)}
                 </select>
               </>
             )}
             <label htmlFor="mfa-code">Six-digit authenticator code</label>
-            <input className="mfa-code-input" id="mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" aria-describedby="mfa-code-help" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required disabled={busy} />
+            <input ref={codeInputRef} className="mfa-code-input" id="mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" aria-describedby="mfa-code-help" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required readOnly={busy} />
             <p className="mfa-code-help" id="mfa-code-help">Enter the current six-digit code. The code is used only for this verification attempt.</p>
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
             <button className="button button--primary button--wide" type="submit" disabled={busy || code.length !== 6}>
