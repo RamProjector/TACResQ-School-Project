@@ -1069,7 +1069,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </button>
         </div>
         <nav className="admin-navigation" aria-label="Admin sections">
-          {adminSections.map(({ id, label, icon: Icon }, index) => (
+          {adminSections.map(({ id, label, icon }, index) => (
             <div className="admin-nav-entry" key={id}>
               {index === 0 && <div className="admin-navigation__group-label">WORKSPACE</div>}
               {index === 1 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">GOVERNANCE</div>}
