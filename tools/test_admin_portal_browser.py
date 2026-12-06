@@ -725,7 +725,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
     page.get_by_role("button", name="Sign-in & security", exact=True).click()
     expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
-    expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
+    expect(page.locator(".admin-totp-card__heading").get_by_text("Administrator TOTP", exact=True)).to_be_visible()
     expect(page.get_by_text("ON", exact=True)).to_be_visible()
     expect(page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
     expect(page.get_by_text("Backup authenticators can be managed in the backup-authenticator section below.", exact=True)).to_be_visible()
