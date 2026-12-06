@@ -60,6 +60,13 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.AddAlert
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.OutlinedTextField
@@ -1854,6 +1861,8 @@ fun RequesterScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
+                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("Open incident messages")
                     }
                     if (activeIncident.status == com.tacresq.app.data.model.IncidentStatus.PENDING) {
@@ -1877,7 +1886,11 @@ fun RequesterScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.primary,
                                 ),
-                            ) { Text("Edit") }
+                            ) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Edit")
+                            }
                             OutlinedButton(
                                 onClick = { incidentToCancel = activeIncident.id },
                                 enabled = !state.sending && requesterActionsEnabled,
@@ -1886,7 +1899,11 @@ fun RequesterScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error,
                                 ),
-                            ) { Text("Cancel") }
+                            ) {
+                                Icon(Icons.Filled.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Cancel")
+                            }
                         }
                     }
                 }
@@ -1963,6 +1980,8 @@ fun RequesterScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Checking requests…")
                         } else {
+                            Icon(Icons.Filled.AddAlert, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("Request emergency help", fontWeight = FontWeight.Bold)
                         }
                     }
@@ -2286,6 +2305,8 @@ fun RequesterScreen(
                                 enabled = !state.sending && !preparingMedia,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) {
+                                Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text("Add evidence (${selectedMediaUris.size}/5)")
                             }
                             selectedMediaUris.forEach { uri ->
@@ -2980,13 +3001,21 @@ fun RequesterScreen(
                         enabled = failedEditCaptureFilePath == null && !state.editMediaBusy && !state.editMediaLoading &&
                             (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Take a photo") }
+                    ) {
+                        Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Take a photo")
+                    }
                     OutlinedButton(
                         onClick = { launchEditEvidenceCapture(video = true) },
                         enabled = failedEditCaptureFilePath == null && !state.editMediaBusy && !state.editMediaLoading &&
                             (editReplacementAttachmentId != null || state.editMediaAttachments.size < 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Record a video") }
+                    ) {
+                        Icon(Icons.Filled.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Record a video")
+                    }
                 }
             },
             confirmButton = {
@@ -3011,12 +3040,20 @@ fun RequesterScreen(
                         onClick = { launchEvidenceCapture(video = false) },
                         enabled = selectedMediaUris.size < 5,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Take a photo") }
+                    ) {
+                        Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Take a photo")
+                    }
                     OutlinedButton(
                         onClick = { launchEvidenceCapture(video = true) },
                         enabled = selectedMediaUris.size < 5,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Record a video") }
+                    ) {
+                        Icon(Icons.Filled.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Record a video")
+                    }
                     Text(
                         "Camera opens only after you choose a capture option. Captured files are staged in private app storage until upload is confirmed. Up to five attachments total.",
                         style = MaterialTheme.typography.bodySmall,
