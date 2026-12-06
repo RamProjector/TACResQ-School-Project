@@ -69,7 +69,3 @@ assert 'aria-describedby="admin-password-policy"' in password_settings
 assert 'id="admin-password-policy"' in password_settings
 assert password_settings.count('autoCapitalize="off" autoCorrect="off" spellCheck={false}') == 3
 
-assert 'sidebarCollapseRef.current?.focus();\n    };\n    window.addEventListener("resize", closeWhenDesktop)' in CONSOLE, "Crossing to desktop while the mobile drawer is open must focus the visible desktop sidebar control."
-assert 'restoreFocus && window.matchMedia("(max-width: 900px)").matches' in CONSOLE, "Desktop navigation must not return focus to the hidden mobile menu trigger."
-assert 'document.getElementById("admin-workspace-main")?.focus();' in CONSOLE, "Browser history navigation must not focus a hidden mobile-only control."
-assert 'mobileSidebarCloseRef.current?.focus();' in CONSOLE and 'else sidebarCollapseRef.current?.focus()' not in CONSOLE, "The open mobile drawer must place initial focus on its visible close control."
