@@ -55,27 +55,38 @@ def test_current_overview_directory_and_logs_have_distinct_compositions():
     assert "nth-child(4)" in COMPOSITION and "nth-child(5)" in COMPOSITION
 
 
-def test_primary_navigation_keeps_overview_analytics_and_admin_workspaces_distinct():
+def test_primary_navigation_keeps_reporting_inside_overview():
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    expected = ('label: "Overview"', 'label: "Analytics & reports"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
+    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
-    assert 'id: "analytics", label: "Analytics & reports", icon: "analytics"' in nav
     assert '"analytics"' in NAV_ICON and 'name === "analytics"' in NAV_ICON
-    assert '["overview", "analytics", "users", "audit", "settings"]' in SOURCE
+    assert '["overview", "users", "audit", "settings"]' in SOURCE
+    assert 'label: "Analytics & reports"' not in nav
     for removed in ("Data & continuity", 'label: "Security"', 'label: "Device security"'):
         assert removed not in nav
 
 
-def test_analytics_reporting_remains_period_scoped_and_distinct_from_overview():
-    assert 'id: "analytics", label: "Analytics & reports", icon: "analytics"' in SOURCE
-    assert 'id="admin-analytics-title"' in SOURCE
-    assert "Request performance" in SOURCE
-    assert "Current status of requests created in this period; not a historical status timeline." in SOURCE
+def test_overview_contains_period_scoped_source_backed_charts():
+    assert 'id="admin-overview-charts-title"' in SOURCE
+    assert "Operational trends" in SOURCE
+    assert "Requests over time" in SOURCE
+    assert "Request status mix" in SOURCE
+    assert "Time to first assignment" in SOURCE
+    assert "Other / unclassified" in SOURCE
+    assert "admin-overview-trend" in SOURCE
+    assert "admin-overview-donut" in SOURCE
+    assert "admin-overview-assignment-bars" in SOURCE
+    assert 'aria-label="Overview reporting period"' in SOURCE
+    assert 'aria-label="Export incident performance report as CSV"' in SOURCE
+    assert "getAdminAnalyticsSummary(range.from, range.to)" in SOURCE
     assert "No daily request data for this period." in SOURCE
-    assert 'analytics.daily_requests.length === 1 ? " admin-analytics-bars--single"' in SOURCE
-    assert ".admin-analytics-bars--single .admin-analytics-bar-column { flex:0 0 40px; max-width:40px; }" in (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
-    assert "Loading analytics…" in SOURCE
+    assert "Loading operational trends…" in SOURCE
+    assert 'if (activeSection !== "overview") return;' in SOURCE
+    assert 'activeSection === "analytics"' not in SOURCE
+    chart_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
+    for selector in (".admin-overview-chart-grid", ".admin-overview-trend__line", ".admin-overview-donut", ".admin-overview-assignment-bars__track"):
+        assert selector in chart_css
     assert "If the problem continues, ask the system maintainer" not in SOURCE
 
 
