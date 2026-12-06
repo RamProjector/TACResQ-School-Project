@@ -432,3 +432,14 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .auth-password-toggle, .login-form .auth-password-control > input { transition: none; }
 }
+
+.login-form input:disabled {
+  cursor: wait;
+  opacity: .72;
+}
+.auth-password-toggle:disabled,
+.login-recovery-link:disabled,
+.login-form__back:disabled {
+  cursor: wait;
+  opacity: .58;
+}
