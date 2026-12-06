@@ -36,8 +36,14 @@ assert 'Text("Respond")' in pending_section and "enabled = !state.busy" in pendi
 assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
     "Do not hide or disable Respond based on stale client-side availability; let the protected assignment RPC decide."
 )
-assert 'if (availableUnits.isEmpty())' in pending_section and '"No responders available."' in pending_section, (
-    "The pending queue must show the concise no-responders fallback."
+assert 'if (availableUnits.isEmpty())' not in pending_section and '"No responders available."' not in pending_section, (
+    "Unit availability guidance must be shown once above the pending queue, not repeated in every card."
+)
+assert 'Text("Review")' in pending_section and 'Text("Conversation")' in pending_section, (
+    "Review and conversation must remain available as compact, grouped secondary actions."
+)
+assert 'horizontalArrangement = Arrangement.spacedBy(8.dp)' in pending_section, (
+    "Secondary actions must be grouped in a compact horizontal action row."
 )
 
 dialog_start = screen.index("currentAssignmentCandidate?.let")
@@ -63,7 +69,9 @@ closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty())")
 closed_end = dispatcher.index('SectionHeading(\n                "Field units"', closed_start)
 closed_history = dispatcher[closed_start:closed_end]
 assert "items(recentClosedIncidents, key = { \"closed-${it.id}\" })" in closed_history
-assert "StatusPill(incident.status)" in closed_history
+assert "StatusPill(incident.status)" not in closed_history, (
+    "Closed incident status is already displayed in the shared IncidentCard header; do not repeat it beside the timestamp."
+)
 assert "View assignment history" in closed_history
 for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandidate =", "onOpenChat("):
     assert forbidden not in closed_history, (
