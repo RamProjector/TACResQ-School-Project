@@ -29,6 +29,20 @@ BASE_URL = f"http://{HOST}:{PORT}/admin/"
 SUPABASE_URL = "https://tacresq-browser-test.invalid"
 PUBLISHABLE_KEY = "sb_publishable_browser_test_only"
 
+def capture_admin_screen(page: Page, name: str) -> None:
+    """Save deterministic Admin screen captures when CI provides an output directory."""
+    output_dir = os.environ.get("TACRESQ_ADMIN_SCREENSHOT_DIR")
+    if not output_dir:
+        return
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    page.screenshot(
+        path=str(destination / f"{name}.png"),
+        full_page=True,
+        animations="disabled",
+    )
+
+
 
 def fixture_session(aal: str = "aal1") -> dict[str, Any]:
     now = int(time.time())
@@ -679,6 +693,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Password", exact=True).fill("fixture-password")
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
+    capture_admin_screen(page, "01-overview")
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
     for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
@@ -705,11 +720,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Analytics reporting period").select_option("7")
     expect(page.locator(".admin-analytics-panel")).to_have_attribute("aria-busy", "false", timeout=10000)
     expect(page.get_by_role("heading", name="Daily requests")).to_be_visible()
+    capture_admin_screen(page, "02-analytics-reports")
     completed.append("Analytics & reports is a separate, URL-addressable reporting workspace, distinct from the operational Overview")
 
     navigation.get_by_role("button", name="Device security", exact=True).click()
     expect(page.get_by_role("heading", name="Device security", level=1)).to_be_visible()
     expect(page.locator(".admin-device-security")).to_be_visible()
+    capture_admin_screen(page, "03-device-security")
     completed.append("Device security exposes the global device-registry investigation workspace")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
@@ -719,6 +736,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("table", name="Administrator account directory")).to_be_visible()
     expect(page.get_by_text("Test Requester")).to_be_visible()
     expect(page.get_by_text("requester@example.test")).to_be_visible()
+    capture_admin_screen(page, "04-users-roles")
     page.get_by_role("button", name="View details for Test Requester").click()
     page.get_by_role("button", name="View sessions", exact=True).click()
     expect(page.get_by_text("No sessions were returned by Supabase Auth.")).to_be_visible(timeout=10000)
@@ -751,6 +769,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("More filters", exact=False)).to_be_visible()
     expect(page.get_by_role("button", name="Refresh investigation activity")).to_be_visible()
     expect(page.get_by_role("navigation", name="Activity log pagination")).to_be_visible()
+    capture_admin_screen(page, "05-system-logs")
     page.get_by_label("Search system logs").fill("no-such-test-event")
     expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
     completed.append("System logs exposes live search, date presets, advanced filters, refresh, and pagination")
@@ -758,10 +777,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
     # Settings exposes only working preferences and the account TOTP control.
     navigation.get_by_role("button", name="Settings", exact=True).click()
     expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
+    capture_admin_screen(page, "06-settings-workspace")
     for label in ("Workspace", "Accessibility", "Sign-in & security"):
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
     page.get_by_role("button", name="Sign-in & security", exact=True).click()
     expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
+    capture_admin_screen(page, "07-settings-security")
     expect(page.locator(".admin-totp-card__heading").get_by_text("Administrator TOTP", exact=True)).to_be_visible()
     expect(page.get_by_text("ON", exact=True)).to_be_visible()
     expect(page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
@@ -815,6 +836,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
         page = browser.new_page(viewport=viewport)
         page.goto(BASE_URL, wait_until="domcontentloaded")
         expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
+        if label == "desktop":
+            capture_admin_screen(page, "08-admin-login-desktop")
         story = page.locator(".login-story")
         if story_visible:
             expect(story).to_be_visible()
