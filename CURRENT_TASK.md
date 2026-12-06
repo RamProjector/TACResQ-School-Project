@@ -4,7 +4,7 @@
 - Moved the existing 7/30/90-day reporting selector and CSV export into Overview. The same protected `api_admin_analytics_summary` RPC remains the data source; no database objects, migrations, grants, or production settings changed.
 - Added three different visualizations from returned aggregate data: daily area/line trend, current request-status doughnut (including any unclassified remainder), and average-versus-median first-assignment comparison bars. Retained a daily-values table alternative.
 - Updated browser coverage and source contracts for the new Overview chart experience and removed stale assertions that required the separate Analytics page. Exact-head browser/build/CI validation is still required.
-- Uiverse research used its chart-type guidance and Nightdesk's flat, hairline-separated dashboard treatment as inspiration; TACResQ's charcoal/sage/coral tokens remain authoritative. References: https://uiverse.io/blog/animating-data-visualizations-an-expert-guide and https://uiverse.io/design/systems/nightdesk.
+- Uiverse research used its Analytics overview and Revenue chart originals plus chart-type guidance as layout references; TACResQ's charcoal/sage/coral tokens remain authoritative, and no seeded Uiverse data is reused. References: https://www.uiverse.tech/screen/o-analytics-overview, https://www.uiverse.tech/component/o-revenue-chart, and https://uiverse.io/blog/animating-data-visualizations-an-expert-guide.
 - No merge, production migration, Render configuration change, or deployment was performed.
 
 ---
