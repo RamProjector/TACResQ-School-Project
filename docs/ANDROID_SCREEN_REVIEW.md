@@ -157,3 +157,11 @@ This register tracks visible UI findings from source review. A change is not con
 - **Safety:** Presentation-only. Pending/active/closed filters, oldest-first ordering, multi-responder assignment, availability and freshness gates, field-claiming RPC, incident review/media loading, chat navigation, location navigation, and read-only closed-history behavior remain unchanged. No database or API changes.
 - **Research basis:** Material Design 3 card guidance recommends a clear hierarchy, scannable content, and restrained related actions; Android accessibility guidance recommends preserving at least 48dp interactive targets. The grouped secondary controls retain 48dp minimum height.
 - **Validation:** Updated `tools/test_dispatcher_active_incident_filter.py` to reject duplicate closed-status pills and per-card availability repetition, and to require the grouped secondary actions. Source contract update only; build/CI/device validation remains pending.
+
+
+## Dispatcher field-unit presence display — 2026-12-07
+
+- **Finding:** Each field-unit card showed both duty availability (for example, “Available”) and session presence (“Offline”), plus a separate last-seen timestamp. These are different operational dimensions, but presenting both as stacked badges makes the roster look contradictory and visually noisy.
+- **Change:** Each field-unit card now shows one presence pill only: “Online” when the authenticated session heartbeat is fresh, otherwise “Offline”. Removed the separate duty-status badge and last-seen line from this compact roster card.
+- **Safety:** Duty status remains intact in the data model and continues to gate assignment eligibility together with fresh online presence and active-assignment checks. This is a presentation-only change; no presence heartbeat, duty status, assignment policy, SQL, or RPC behavior changed. A missing/null presence value is displayed as Offline (fail-closed), matching the rule that only an explicitly online unit is eligible for assignment.
+- **Validation:** Updated the responder session-presence source contract to require one presence label and to ensure duty status and last-seen metadata are not repeated inside the roster card. Automated CI/build validation remains pending.
