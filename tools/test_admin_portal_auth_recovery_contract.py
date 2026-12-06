@@ -32,8 +32,15 @@ assert "recoveryLinkInvalid={recoveryLinkInvalid}" in HOME
 assert 'window.history.replaceState(window.history.state' in HOME
 assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
-assert 'authErrorStatus(authError) === 429' in HOME
-assert 'authErrorStatus(resetError) === 429' in HOME
+assert 'isAuthRateLimitError(authError)' in HOME
+assert 'isAuthRateLimitError(resetError)' in HOME
+assert 'cause instanceof Error ? cause.message' not in HOME, "Provider/network error messages must not leak into the sign-in UI."
+assert 'Eye, EyeOff' in HOME
+assert 'auth-password-control' in HOME
+assert 'aria-pressed={showPassword}' in HOME
+assert 'aria-controls="password"' in HOME
+assert 'aria-controls="new-password"' in HOME
+assert 'aria-controls="confirm-password"' in HOME
 assert 'If an account matches that email address' in HOME
 assert 'Too many sign-in requests were received' in HOME
 assert 'Forgot password?' in HOME
@@ -61,4 +68,8 @@ assert "auth.mfa.challengeAndVerify" in TOTP_SETTINGS
 assert "auth.mfa.unenroll" in TOTP_SETTINGS
 assert 'currentLevel !== "aal2"' in TOTP_SETTINGS
 assert 'await auth.signOut({ scope: "global" })' in TOTP_SETTINGS
+assert 'admin-totp-toggle' in TOTP_SETTINGS and 'aria-describedby="admin-totp-state"' in TOTP_SETTINGS
+assert 'className="mfa-code-input"' in MFA_GATE
+assert 'setCode("");\n      setError(safeMfaVerificationError(cause));' in MFA_GATE
+assert 'setFactorId(event.target.value); setCode(""); setError(null);' in MFA_GATE
 print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")
