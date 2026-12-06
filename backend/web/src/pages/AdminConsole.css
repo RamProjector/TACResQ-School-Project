@@ -2581,9 +2581,9 @@
 .admin-passkeys__assurance { padding:11px 13px; border-radius:0; font-size:11px; line-height:1.5; }
 .admin-passkeys__item { border-radius:0; }
 .admin-security-status button:focus-visible,
-.admin-passkeys button:focus-visible,
+.admin-passkeys button:focus-visible { outline:2px solid var(--focus,#9a5c43); outline-offset:2px; }
 @media (max-width:760px) {
-  .admin-security-status,.admin-passkeys,
+  .admin-security-status,.admin-passkeys { padding:15px; }
   .admin-security-status__revocation,.admin-security-status__backup { flex-direction:column; align-items:stretch; gap:10px; }
   .admin-security-status__revocation > button,.admin-security-status__backup > button { align-self:flex-start; }
 }
@@ -2591,9 +2591,6 @@
   .admin-security-status__grid { grid-template-columns:minmax(0,1fr); }
   .admin-security-status__factor-list li { align-items:flex-start; flex-wrap:wrap; }
   .admin-security-status__factor-list li > span:last-child { min-width:0; flex:1 1 180px; }
-}
-@media (prefers-reduced-motion:reduce) {
-  .admin-security-status *, .admin-passkeys *, 
 }
 
 
