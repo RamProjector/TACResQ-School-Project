@@ -1,3 +1,14 @@
+## 2026-12-07 — Settings and account-security follow-up (PR #401)
+
+- Continued only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`; all implementation commits remain consolidated there.
+- Added opt-in show/hide controls to all three Settings → Sign-in & security password-change fields. Each control has a field-specific accessible name, pressed state, and keyboard focus styling; visibility returns to hidden after a successful password update. Password length checks, current-password verification, and the direct Supabase Auth update call are unchanged.
+- Hardened TOTP retry behavior: a failed enrollment or disable verification clears the one-time code and returns focus to the code field. The TOTP enrollment/disable flow, pending-factor safeguards, AAL2 confirmation, and global sign-out behavior remain unchanged.
+- Updated static regression contracts for the password visibility controls and failed-TOTP retry behavior.
+- The current task explicitly defers full CI/build/browser/security check review until the implementation pass is further along. These latest commits have not yet been validated by those checks; do not describe them as passing.
+- No Supabase schema/data, Auth project settings, migrations, Render configuration, Edge Functions, or production deployment were changed. No merge was performed.
+
+---
+
 ## 2026-12-07 — Consolidate Admin reporting into Overview (PR #401)
 
 - Removed Analytics & reports as a separate Admin navigation section and removed its standalone page rendering. Legacy `adminPage=analytics` URLs resolve to Overview.
