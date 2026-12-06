@@ -50,3 +50,12 @@ print("PASS: Settings is reachable from the Admin sidebar and deep-link resolver
 print("PASS: Functional Workspace, Accessibility, and Sign-in & security settings render.")
 print("PASS: Contextual guidance is a real persisted preference, not a decorative control.")
 print("PASS: Settings has a responsive, dedicated visual treatment.")
+
+password_settings = (ROOT / "backend/web/src/components/AdminPasswordSettings.tsx").read_text(encoding="utf-8")
+assert 'import { Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react"' in password_settings
+assert 'aria-label={currentPasswordVisible ? "Hide current password" : "Show current password"}' in password_settings
+assert 'aria-label={newPasswordVisible ? "Hide new password" : "Show new password"}' in password_settings
+assert 'aria-label={confirmationVisible ? "Hide confirmation password" : "Show confirmation password"}' in password_settings
+assert 'aria-pressed={currentPasswordVisible}' in password_settings and 'aria-pressed={newPasswordVisible}' in password_settings and 'aria-pressed={confirmationVisible}' in password_settings
+assert 'setCurrentPasswordVisible(false)' in password_settings and 'setNewPasswordVisible(false)' in password_settings and 'setConfirmationVisible(false)' in password_settings
+assert '.admin-password-settings__visibility:focus-visible' in CSS
