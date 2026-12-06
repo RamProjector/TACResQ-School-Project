@@ -294,6 +294,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [todayActivityError, setTodayActivityError] = useState<string | null>(null);
   const [todayActivityLoadedAt, setTodayActivityLoadedAt] = useState<string | null>(null);
   const todayActivityRequest = useRef(0);
+  const [overviewAccountCount, setOverviewAccountCount] = useState<number | null>(null);
+  const [overviewAccountLoading, setOverviewAccountLoading] = useState(false);
+  const [overviewAccountError, setOverviewAccountError] = useState<string | null>(null);
+  const overviewAccountRequest = useRef(0);
   const roleToastTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -335,6 +339,37 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }, [query]);
   const [activeSection, setActiveSection] = useState<AdminSection>(() => resolveAdminSection(window.location.search));
   const [continuityPage, setContinuityPage] = useState<AdminContinuityPage>(() => new URLSearchParams(window.location.search).get("adminPage") === "attachments" ? "attachments" : "recovery");
+  const refreshOverviewAccountCount = useCallback(async () => {
+    const requestId = ++overviewAccountRequest.current;
+    setOverviewAccountLoading(true);
+    setOverviewAccountError(null);
+    try {
+      // The Overview count is intentionally independent of the directory's
+      // current search, role filter, page, and page size.
+      const result = await getAdminUsersPage(1, 0, "", "all");
+      if (requestId !== overviewAccountRequest.current) return;
+      setOverviewAccountCount(result.total_count);
+    } catch {
+      if (requestId !== overviewAccountRequest.current) return;
+      setOverviewAccountCount(null);
+      setOverviewAccountError("The total account count is unavailable.");
+    } finally {
+      if (requestId === overviewAccountRequest.current) setOverviewAccountLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection !== "overview") {
+      overviewAccountRequest.current += 1;
+      setOverviewAccountLoading(false);
+      return;
+    }
+    void refreshOverviewAccountCount();
+    return () => {
+      overviewAccountRequest.current += 1;
+    };
+  }, [activeSection, refreshOverviewAccountCount]);
+
   const refreshTodayActivity = useCallback(async () => {
     const requestId = ++todayActivityRequest.current;
     setTodayActivityLoading(true);
@@ -885,7 +920,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setUsers([]);
     setTotalUsers(0);
     setExpandedAccountId(null);
-    if (activeSection !== "overview" && activeSection !== "users") {
+    if (activeSection !== "users") {
       setLoading(false);
       setRefreshing(false);
       return;
@@ -1142,8 +1177,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                 <h1 ref={adminHeadingRef} tabIndex={-1}>{adminSections.find((section) => section.id === activeSection)?.label ?? "Overview"}</h1>
               </div>
             </div>
-            {(activeSection === "overview" || activeSection === "users") && <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>
-              <RefreshCw size={16} className={refreshing ? "admin-spin" : ""} /> Refresh data
+            {(activeSection === "overview" || activeSection === "users") && <button className="admin-refresh" type="button" onClick={() => {
+              if (activeSection === "overview") {
+                void Promise.all([refreshOverviewAccountCount(), refreshTodayActivity()]);
+              } else {
+                void refresh();
+              }
+            }} disabled={activeSection === "overview" ? overviewAccountLoading || todayActivityLoading : refreshing}>
+              <RefreshCw size={16} className={activeSection === "overview" ? (overviewAccountLoading || todayActivityLoading ? "admin-spin" : "") : (refreshing ? "admin-spin" : "")} /> Refresh data
             </button>}
           </div>
 
@@ -1164,11 +1205,33 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
             <section className="admin-metrics" aria-label="Administration snapshot">
-              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong></article>
-              <article><span>LOG RECORDS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Manila time</small></article>
+              <article><span>TOTAL ACCOUNTS</span><strong>{overviewAccountError ? "Unavailable" : overviewAccountLoading ? "Loading" : overviewAccountCount === null ? "—" : overviewAccountCount.toLocaleString()}</strong><small>All roles · independent of directory filters</small></article>
+              <article><span>LOG RECORDS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Recorded events · Manila time</small></article>
             </section>
           </div>
           <div className="admin-overview-grid" aria-label="Overview workspace">
+          <section className="admin-panel admin-overview-shortcuts" aria-labelledby="admin-overview-shortcuts-title" hidden={activeSection !== "overview"}>
+            <div className="admin-panel__heading">
+              <div><p className="admin-eyebrow">ADMIN WORKSPACES</p><h2 id="admin-overview-shortcuts-title">Quick access</h2></div>
+            </div>
+            <div className="admin-overview-shortcuts__grid">
+              <button type="button" onClick={() => navigateToSection("users")}>
+                <Users size={19} aria-hidden="true" />
+                <span><strong>Manage accounts</strong><small>Review profiles, roles, and account access</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" onClick={() => navigateToSection("analytics")}>
+                <Activity size={19} aria-hidden="true" />
+                <span><strong>Review analytics</strong><small>Explore request trends and performance</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" onClick={() => navigateToSection("audit")}>
+                <Search size={19} aria-hidden="true" />
+                <span><strong>Investigate system logs</strong><small>Search recorded activity and events</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
           <section className="admin-panel admin-overview-activity" aria-labelledby="admin-overview-activity-title" aria-busy={todayActivityLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading">
               <div><p className="admin-eyebrow">TODAY · ASIA/MANILA</p><h2 id="admin-overview-activity-title"><AdminNavigationIcon name="audit" size={18} /> Recent recorded activity</h2></div>
