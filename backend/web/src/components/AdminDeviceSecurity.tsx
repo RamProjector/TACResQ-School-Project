@@ -464,7 +464,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       <section className="admin-device-security__global-events" aria-labelledby="admin-device-security-events-title" aria-busy={securityEventsLoading}>
         <div className="admin-device-security__events-heading">
           <div>
-            <p className="admin-eyebrow">GLOBAL EVENT STREAM</p>
+            <p className="admin-eyebrow">DEVICE SECURITY FEED</p>
             <h3 id="admin-device-security-events-title">Security events</h3>
             <p>This is a source-specific device-security event feed, not a unified alert engine. Severity reflects the recorded event classification, not a confirmed compromise.</p>
             <p className="admin-device-security__events-export-note">CSV exports are capped at 2,000 records and include account, device, trace, and Auth-session identifiers. Treat downloaded files as sensitive and store them only in approved restricted locations.</p>
@@ -481,9 +481,9 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
         </div>
         {exportError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{exportError}</p>}
         {securityEventsError && <p className="admin-device-security__message admin-device-security__message--error" role="alert">{securityEventsError} <button type="button" onClick={refreshLatestSecurityEvents}>Retry events</button></p>}
-        {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading global security events…</p>
+        {securityEventsLoading ? <p className="admin-device-security__empty" role="status"><LoaderCircle size={16} className="admin-spin" /> Loading device-security events…</p>
           : securityEventsError ? null
-          : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No device-security events found.</p>
+          : securityEvents.length === 0 ? <p className="admin-device-security__empty" role="status">No events recorded in this feed.</p>
           : <ol className="admin-device-security__global-list">
             {securityEvents.map((event) => (
               <li key={event.event_id}>
