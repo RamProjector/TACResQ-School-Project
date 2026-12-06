@@ -133,7 +133,7 @@ export default function AdminNotificationCenter({
               <button type="button" onClick={onRefresh}>Try again</button>
             </div>
           ) : visibleNotifications.length === 0 ? (
-            <div className="admin-notification-state">{filter === "unread" ? "No unread notifications." : "No notifications recorded."}</div>
+            <div className="admin-notification-state" role="status">{filter === "unread" ? "No unread notifications." : "No notifications recorded."}</div>
           ) : (
             <ul className="admin-notification-list" aria-live="polite">
               {visibleNotifications.map((item) => (
