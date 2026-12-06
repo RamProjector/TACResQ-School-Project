@@ -181,6 +181,7 @@ assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
 device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
+device_security_css = (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").read_text()
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in settings_workspace
 assert "<AdminSecurityStatus />" in settings_workspace
 assert "getAuthenticatorAssuranceLevel()" in security_status
@@ -238,6 +239,15 @@ assert "DEVICE SECURITY FEED" in device_security
 assert "GLOBAL EVENT STREAM" not in device_security
 assert "Loading device-security events…" in device_security
 assert "No events recorded in this feed." in device_security
+assert 'className="admin-device-security__event-summary"' in device_security
+assert 'className="admin-device-security__event-details"' in device_security
+assert "<summary>Event details</summary>" in device_security
+assert "Search trace reference" in device_security
+assert "Search device reference" in device_security
+assert "Search Auth session" in device_security
+assert ".admin-device-security__event-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;" in device_security_css
+assert ".admin-device-security__event-details>summary" in device_security_css
+assert ".admin-device-security__global-list li{display:block;" in device_security_css
 assert "Android device registration is paused" in device_security
 assert "browser registry enrollment is not implemented" in device_security
 assert "not a complete device inventory" in device_security
