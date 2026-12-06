@@ -4,7 +4,7 @@ This document holds implementation details and operational caveats that do not b
 
 ## Admin navigation and authorization
 
-The Admin website's primary navigation is Overview, Users & roles, System logs, Device security, and Settings. Personal account security is managed inside Settings → Sign-in & security; Device security is reserved for global device-registry investigation. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
+The Admin website's primary navigation is Overview, Analytics & reports, Users & roles, System logs, Device security, and Settings. Personal account security is managed inside Settings → Sign-in & security; Device security is reserved for global device-registry investigation. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
 
 Authorization and audit requirements remain part of the application design:
 - Resolve the authenticated account and session.
