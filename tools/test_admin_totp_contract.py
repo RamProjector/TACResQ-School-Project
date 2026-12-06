@@ -180,8 +180,6 @@ assert "Do not silently enroll or delete factors during" in gate
 assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
-device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
-device_security_css = (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").read_text()
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in settings_workspace
 assert "<AdminSecurityStatus />" in settings_workspace
 assert "getAuthenticatorAssuranceLevel()" in security_status
@@ -397,9 +395,8 @@ assert audit_insert > profile_update, (
 )
 assert "trim(p_reason)" in role_body and "user_role_changed" in role_body
 
-# Security keeps the live controls visible and moves long deployment caveats
-# into a collapsed disclosure; the Activity Log is the single event-history view.
-assert 'className="admin-security-intro"' in admin
+# Personal account security stays in Settings; the separate device registry page is retired.
+assert "AdminDeviceSecurity" not in admin
 assert '<h2 id="admin-security-status-title"><ShieldCheck size={19} /> Current MFA status</h2>' in security_status, "The live MFA status component must retain its current-status heading."
 assert "Recent authentication and device-security events" not in admin
 assert "Admin access review" not in admin
