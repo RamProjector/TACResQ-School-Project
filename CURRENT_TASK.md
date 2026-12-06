@@ -5,6 +5,7 @@
 - Associated the new-password policy hint with both new-password fields and disabled capitalization, autocorrection, and spellcheck transformations on all password inputs, including while revealed.
 - Hardened TOTP retry behavior: a failed enrollment or disable verification clears the one-time code and returns focus to the code field. The TOTP enrollment/disable flow, pending-factor safeguards, AAL2 confirmation, and global sign-out behavior remain unchanged.
 - Applied the same retry handling to backup-authenticator enrollment and factor removal: failed verification clears the one-time code and restores focus to the relevant field, without weakening the verified-factor retention guard.
+- Distinguished a failed backup-code challenge from a successful factor verification followed by an AAL2-read failure; the latter now refreshes the factor inventory and reports the true partial-success state instead of claiming the code was invalid.
 - Updated static regression contracts for the password visibility controls and failed-TOTP retry behavior.
 - Corrected the cross-tab preference conflict guidance: it now directs an operator to reload to consume another tab's saved preferences, rather than promising a discard action that the current UI does not provide. Added a regression assertion for the recovery instruction.
 - The current task explicitly defers full CI/build/browser/security check review until the implementation pass is further along. These latest commits have not yet been validated by those checks; do not describe them as passing.
