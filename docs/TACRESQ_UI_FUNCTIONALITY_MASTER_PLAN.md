@@ -763,3 +763,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Change the loading and empty states to “Loading device-security events…” and “No events recorded in this feed.” This describes the selected source without implying that all security activity has been monitored.
 - Preserve the existing explicit scope note and the trace/device/Auth-session search actions on recorded events.
 - Regression coverage keeps the source-specific wording. No device-verifier writer, Edge Function deployment, notification rule, schema, or production setting was added or changed.
+
+## Section 173 — Record the live IDS/IPS log-contract gap without masking it in UI
+
+- The coursework PDF requires the exact fields `session_id`, `log_id`, `actions`, `description`, `ip_address`, `timestamp`, and `device_used`, with operation classes limited to ADD, EDIT, and DELETE.
+- Read-only inspection of the connected database shows the current audit sources use different names and shapes: `event_id`/`event_type`/`occurred_at`/`auth_session_id`, plus source-specific details. The investigation RPC returns JSONB and does not expose the full seven-field contract as a normalized record.
+- The raw `api_operation_logs`, `admin_audit_logs`, `app_action_audit_logs`, and `account_lifecycle_audit_logs` tables do not all carry IP/device fields. `auth.sessions` has 45 session rows with IP and user-agent data, while `auth.audit_log_entries` has zero rows in the inspected snapshot. The current `app_action_audit_logs` values are `duty_status_changed`, `incident_message_sent`, and `notification_marked_read`; they are not normalized to ADD/EDIT/DELETE.
+- The Activity Log now explicitly states that IP/device details appear only where a source records them. This is an honest coverage disclosure, not a claim that the coursework requirement is complete.
+- No database schema, RPC, trigger, audit writer, or production data was changed. A normalized seven-field projection and complete action instrumentation require a separately reviewed backend design and approval; do not simulate compliance by relabeling incomplete fields in the browser.
