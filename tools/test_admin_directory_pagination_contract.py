@@ -3,6 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "backend/web/src/pages/AdminConsole.tsx"
 CSS = ROOT / "backend/web/src/pages/AdminConsole.css"
+SESSIONS = ROOT / "backend/web/src/components/AdminAccountSessions.tsx"
 
 
 def test_directory_page_size_is_user_configurable():
@@ -95,6 +96,24 @@ def test_directory_account_details_are_expandable_and_show_user_logs_and_session
     assert "Suspend account for" not in source
     assert "Reactivate account for" not in source
     assert "Recent suspension activity" not in source
+
+
+def test_account_details_keep_activity_flat_and_session_labels_concise():
+    source = SOURCE.read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    sessions = SESSIONS.read_text(encoding="utf-8")
+    assert "View activity" in source
+    assert "Hide activity" in source
+    assert "No events in connected sources." in source
+    assert "matching log entries" not in source
+    results_style = css.split(".admin-account-activity__results {", 1)[1].split("}", 1)[0]
+    assert "border:0" in results_style
+    assert "border-top:1px solid #e8ece5" in results_style
+    assert "border-radius:0" in results_style
+    assert "background:transparent" in results_style
+    assert "Record present" not in sessions
+    assert "Session records for {accountName}" not in sessions
+    assert "No sessions were returned by Supabase Auth." in sessions
 
 
 def test_directory_refresh_invalidates_old_filter_timestamp_and_expanded_row():
