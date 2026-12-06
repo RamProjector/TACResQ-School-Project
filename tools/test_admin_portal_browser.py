@@ -804,6 +804,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     capture_admin_screen(page, "05-system-logs")
     page.get_by_label("Search system logs").fill("no-such-test-event")
     expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
+    page.get_by_label("Source").select_option("api_operation_logs")
     page.get_by_label("Search system logs").fill("failure")
     expect(page.get_by_text("API operation auth.get_user (failure)", exact=True)).to_be_visible(timeout=10000)
     with page.expect_download() as download_info:
