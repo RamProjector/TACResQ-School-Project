@@ -91,7 +91,10 @@ for state_update in (
 assert "if (mountedRef.current) {\n        await refresh();" in disable_body, (
     "TOTP disable failure must skip refresh after unmount."
 )
-assert 'if (mountedRef.current) {\n          setError("TOTP could not be disabled.' in disable_body, (
+assert re.search(
+    r'if \(mountedRef[.]current\) \{\s*setCode\("+"\);\s*setError\("TOTP could not be disabled[.]',
+    disable_body,
+), (
     "TOTP disable failure feedback must be guarded after refresh."
 )
 assert "if (mountedRef.current) setBusy(false);" in disable_body, (
