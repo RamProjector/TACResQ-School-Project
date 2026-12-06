@@ -4,11 +4,8 @@ import {
   Activity,
   BarChart3,
   Download,
-  History,
   HardDrive,
   Images,
-  Settings,
-  LayoutDashboard,
   ShieldAlert,
   ArrowDownUp,
   ArrowUp,
@@ -25,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";
 import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
@@ -104,12 +102,12 @@ function readAdminPreferences(): AdminPreferences {
   }
 }
 
-const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "users", label: "Users & roles", icon: Users },
-  { id: "audit", label: "System logs", icon: History },
-  { id: "security", label: "Device security", icon: ShieldCheck },
-  { id: "settings", label: "Settings", icon: Settings },
+const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIconName }[] = [
+  { id: "overview", label: "Overview", icon: "overview" },
+  { id: "users", label: "Users & roles", icon: "users" },
+  { id: "audit", label: "System logs", icon: "audit" },
+  { id: "security", label: "Device security", icon: "security" },
+  { id: "settings", label: "Settings", icon: "settings" },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
@@ -1036,7 +1034,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }
 
-  const ActiveSectionIcon = adminSections.find((section) => section.id === activeSection)?.icon ?? LayoutDashboard;
+  const activeSectionIcon = adminSections.find((section) => section.id === activeSection)?.icon ?? "overview";
 
   return (
     <div className={"admin-shell" + (sidebarCollapsed ? " admin-shell--sidebar-collapsed" : "") + (preferences.density === "compact" ? " admin-shell--compact" : "") + (preferences.reducedMotion ? " admin-shell--reduced-motion" : "") + (preferences.highContrast ? " admin-shell--high-contrast" : "") + (!preferences.contextualHelp ? " admin-shell--hide-context-help" : "")}>
@@ -1077,7 +1075,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               {index === 1 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">GOVERNANCE</div>}
               {index === 4 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
               <button type="button" className={"admin-nav-item" + (activeSection === id ? " admin-nav-item--active" : "")} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={activeSection === id ? "page" : undefined} onClick={() => navigateToSection(id)}>
-                <Icon size={17} aria-hidden="true" /><span>{label}</span>
+                <AdminNavigationIcon name={icon} size={17} /><span>{label}</span>
               </button>
             </div>
           ))}
@@ -1130,7 +1128,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         <div className="admin-workspace">
           <div className="admin-heading">
             <div className="admin-heading__identity">
-              <span className="admin-heading__icon"><ActiveSectionIcon size={22} aria-hidden="true" /></span>
+              <span className="admin-heading__icon"><AdminNavigationIcon name={activeSectionIcon} size={22} /></span>
               <div>
                 <p className="admin-eyebrow">ADMINISTRATION</p>
                 <h1 ref={adminHeadingRef} tabIndex={-1}>{adminSections.find((section) => section.id === activeSection)?.label ?? "Overview"}</h1>
