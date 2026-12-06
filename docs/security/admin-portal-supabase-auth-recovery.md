@@ -15,7 +15,7 @@
 ## Authentication UI and error handling
 
 - Password fields provide an explicit show/hide control. The control changes only local presentation state and does not copy or persist credentials.
-- Password-reset requests keep the account-enumeration-safe success response. Provider and network exception messages are not echoed into the browser UI; only a recognized 429 receives specific wait-and-retry guidance.
+- Password-reset requests keep the account-enumeration-safe success response. Provider and network exception messages are not echoed into the browser UI; only a recognized rate-limit response receives specific wait-and-retry guidance. A response is recognized when its status is 429 or its error code or message identifies a rate limit.
 - MFA verification uses a numeric one-time-code field. A failed verification clears the entered code, and changing the selected authenticator also clears the code and prior error.
 - The TOTP setting's switch visual reflects the verified Supabase factor inventory. Activating it begins the existing enrollment or verified disable workflow; it does not bypass QR enrollment, current-code verification, AAL2 confirmation, or the global sign-out performed after a successful disable.
 - These visual controls are inspired by Uiverse's open-source login-form and toggle-switch collections. They are implemented with TACResQ's existing design tokens and are not copied as unmodified third-party components.
