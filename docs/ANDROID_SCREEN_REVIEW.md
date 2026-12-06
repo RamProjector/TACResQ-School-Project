@@ -173,3 +173,11 @@ This register tracks visible UI findings from source review. A change is not con
 - **Change:** Removed the oversized summary card and its raw profile count. Each unit card now shows one session-presence label only: “Online” for a fresh authenticated heartbeat, otherwise “Offline”. Role remains visible; optional contact detail remains available to dispatch.
 - **Safety:** Duty status is not removed from the model or backend and remains a separate assignment eligibility requirement alongside fresh online presence and active-assignment checks. This destination is informational and does not make a unit assignable. No database, RPC, heartbeat, duty-status, or assignment behavior changed. Missing/null presence displays Offline (fail-closed).
 - **Validation:** Extended the responder session-presence source contract to cover both dispatcher unit-list surfaces. Build, CI, emulator, and device validation remain pending.
+
+
+## Dispatcher field-unit directory redesign and online-first filtering — 2026-12-07
+
+- **Finding:** The field-unit destination used a large orange summary card (“2 unit profiles returned”) and displayed each unit's duty status (“Available”) without the session-presence state. This conflicts with the dispatcher queue roster, where the operator needs to distinguish a unit that is operationally available from one whose authenticated session is actually online.
+- **Change:** Removed the oversized summary card and its raw profile count. The directory now sorts online sessions first by default, then sorts names alphabetically within each presence group. Added a filter icon with three choices: all units (online first), online only, and offline only. Unit cards are compact, show name, role, and one Online/Offline presence indicator, and no longer show duty status or last-seen metadata.
+- **Safety:** Filtering is presentation-only. Missing/null presence is treated as Offline. Duty status, active-assignment checks, and fresh-presence requirements remain enforced by the dispatcher assignment selector and server-side RPCs; this directory does not grant assignment eligibility. No database, RPC, heartbeat, or assignment behavior changed.
+- **Validation:** Added source-contract assertions for the default sort, filter choices, and icon control. Build, CI, emulator, and device validation remain pending.
