@@ -825,6 +825,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     mobile_navigation.get_by_role("button", name="Users & roles", exact=True).click()
     expect(mobile_navigation).to_have_count(0)
     expect(page.get_by_role("heading", name="Users & roles", level=1)).to_be_visible()
+    capture_admin_screen(page, "09-users-roles-mobile")
     completed.append("mobile Admin navigation opens, routes to Users & roles, closes, and fits a 390px viewport")
     page.close()
 
@@ -836,8 +837,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
         page = browser.new_page(viewport=viewport)
         page.goto(BASE_URL, wait_until="domcontentloaded")
         expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
-        if label == "desktop":
-            capture_admin_screen(page, "08-admin-login-desktop")
+        capture_admin_screen(page, "08-admin-login-" + label)
         story = page.locator(".login-story")
         if story_visible:
             expect(story).to_be_visible()
