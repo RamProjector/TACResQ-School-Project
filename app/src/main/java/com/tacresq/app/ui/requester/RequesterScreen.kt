@@ -1665,13 +1665,13 @@ fun RequesterScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             ScreenHeader(
                 title = "Home",
-                subtitle = "Request help and track your current response.",
+                subtitle = "",
                 onOpenNotifications = onOpenNotifications,
             )
         }
