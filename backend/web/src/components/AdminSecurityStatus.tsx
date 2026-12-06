@@ -254,6 +254,7 @@ export default function AdminSecurityStatus() {
     actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
+    let factorVerified = false;
     try {
       const auth = getSupabase().auth;
       const { error: verifyError } = await auth.mfa.challengeAndVerify({
@@ -261,6 +262,7 @@ export default function AdminSecurityStatus() {
         code: verificationCode,
       });
       if (verifyError) throw verifyError;
+      factorVerified = true;
       // challengeAndVerify has now verified this factor. Clear the pending
       // enrollment marker immediately so unmount cleanup cannot unenroll a
       // verified backup factor if the follow-up assurance read fails.
@@ -277,12 +279,21 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice("Backup authenticator verified and added.");
     } catch (cause) {
-      setVerificationCode("");
-      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
-      backupCodeInputRef.current?.focus();
+      if (factorVerified) {
+        if (mountedRef.current) {
+          await refresh();
+          if (mountedRef.current) {
+            setActionError("The backup authenticator was verified, but this session could not be confirmed at TOTP-verified AAL2. Refresh the status and verify the authenticator again before relying on it.");
+          }
+        }
+      } else if (mountedRef.current) {
+        setVerificationCode("");
+        setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
+        backupCodeInputRef.current?.focus();
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
