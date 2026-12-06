@@ -145,7 +145,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
           <p className="eyebrow">ADMIN PORTAL ACCESS</p>
           <h2>{mode === "forgot" ? "Reset your password" : "Administrator sign in"}</h2>
           <p className="muted">{mode === "forgot" ? "Enter the email address associated with your TACResQ account. We'll send a recovery link if an account matches." : "Sign in with the email and password for your TACResQ administrator account."}</p>
-          <form className="login-form" onSubmit={mode === "forgot" ? handleForgotPassword : handleSubmit}>
+          <form className="login-form" onSubmit={mode === "forgot" ? handleForgotPassword : handleSubmit} aria-busy={submitting}>
             <label htmlFor="email">Email address</label>
             <input id="email" name="email" type="email" autoComplete="username" placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required />
             {mode === "signin" && <>
@@ -154,7 +154,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
                 <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
                 <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} aria-controls="password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
-              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>Forgot password?</button></div>
+              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); }}>Forgot password?</button></div>
             </>}
             {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
@@ -218,7 +218,7 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
           <h2>{completed ? "Password updated" : "Choose a new password"}</h2>
           <p className="muted">{completed ? "Your TACResQ password has been updated. Return to sign in with the new password." : "Use a new password for your TACResQ account. Your recovery link must still be valid."}</p>
           {!completed ? (
-            <form className="login-form" onSubmit={handleUpdate}>
+            <form className="login-form" onSubmit={handleUpdate} aria-busy={submitting}>
               <label htmlFor="new-password">New password</label>
               <div className="auth-password-control">
                 <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
