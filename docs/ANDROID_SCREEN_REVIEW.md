@@ -149,3 +149,11 @@ This register tracks visible UI findings from source review. A change is not con
 - **Fix:** Progress is now calculated only from distinct status rows whose user IDs belong to the incident's assigned team. The denominator uses the assigned team IDs, and missing status rows are explicitly reported as unavailable. When no matching status rows exist, the UI says individual updates are unavailable instead of hiding that limitation.
 - **Scope:** Display-only. No assignment roster, status transition, backend query, or dispatch behavior changed.
 - **Validation:** Source inspection only. No build, automated tests, emulator, or device validation performed.
+
+## Dispatcher card hierarchy and duplicate status cleanup — 2026-12-07
+
+- **Finding:** Closed-history incidents displayed their current terminal status in the shared `IncidentCard` header and repeated the same status beside a second timestamp row. Pending cards also repeated the no-available-unit explanation already shown once above the queue, while review and conversation occupied separate full-width action rows.
+- **Change:** Keep the single status pill in the shared incident-card header; remove the redundant closed-history status/timestamp row. Keep the section-level availability explanation as the single source of that guidance. Group Review and Conversation into one horizontal secondary-action row, retain the primary Respond action and Show location action, and keep field-claiming as its own contextual control.
+- **Safety:** Presentation-only. Pending/active/closed filters, oldest-first ordering, multi-responder assignment, availability and freshness gates, field-claiming RPC, incident review/media loading, chat navigation, location navigation, and read-only closed-history behavior remain unchanged. No database or API changes.
+- **Research basis:** Material Design 3 card guidance recommends a clear hierarchy, scannable content, and restrained related actions; Android accessibility guidance recommends preserving at least 48dp interactive targets. The grouped secondary controls retain 48dp minimum height.
+- **Validation:** Updated `tools/test_dispatcher_active_incident_filter.py` to reject duplicate closed-status pills and per-card availability repetition, and to require the grouped secondary actions. Source contract update only; build/CI/device validation remains pending.
