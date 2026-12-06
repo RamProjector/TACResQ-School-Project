@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -24,6 +26,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -627,6 +637,8 @@ fun ResponderScreen(
                         enabled = !state.busy && !state.refreshing && state.claimableError == null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
+                        Icon(Icons.Filled.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("Claim Incident #${incident.id}")
                     }
                 }
@@ -713,6 +725,8 @@ fun ResponderScreen(
                     onClick = { requestDetailsExpanded = !requestDetailsExpanded },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
+                    Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(if (requestDetailsExpanded) "Hide request details" else "View request details")
                 }
                 if (requestDetailsExpanded) {
@@ -729,6 +743,8 @@ fun ResponderScreen(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
+                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(if (expandedEvidenceIncidentId == incident.id) "Hide request evidence" else "View request evidence")
                 }
                 if (expandedEvidenceIncidentId == incident.id) {
@@ -783,6 +799,8 @@ fun ResponderScreen(
                         onClick = { onOpenMap(incident.id) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) {
+                        Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("Open in-app route preview")
                     }
                 } else {
@@ -893,10 +911,14 @@ fun ResponderScreen(
                             }
                             if (sharing) {
                                 OutlinedButton(onClick = { vm.stopTracking("Location sharing stopped by you.") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text("Stop location sharing")
                                 }
                             } else if (ownStatus == IncidentStatus.EN_ROUTE) {
                                 Button(onClick = { beginOrResumeWithPermission(incident) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text("Resume location sharing")
                                 }
                             } else {
