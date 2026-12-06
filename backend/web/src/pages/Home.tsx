@@ -6,6 +6,7 @@ import { Brand } from "@/components/Brand";
 import AdminMfaGate from "@/components/AdminMfaGate";
 import { getMyProfile, getSupabase } from "@/lib/supabase";
 import type { TacruProfile } from "@/lib/supabase";
+import "./PortalVisualFoundation.css";
 
 const AdminConsole = lazy(() => import("@/pages/AdminConsole"));
 
