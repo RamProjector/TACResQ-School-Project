@@ -150,7 +150,9 @@ assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in ad
 assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
 assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
 assert 'className="admin-panel admin-overview-activity"' in admin_console
-assert "admin-overview-shortcuts" not in admin_console
+assert 'className="admin-panel admin-overview-shortcuts"' in admin_console
+assert "Manage accounts" in admin_console and "Investigate system logs" in admin_console
+assert "Review analytics" not in admin_console
 assert "admin-overview-disclosure" not in admin_console
 assert "admin-health-limitations" not in admin_console
 assert "dependencyHealthLoading" not in admin_console
