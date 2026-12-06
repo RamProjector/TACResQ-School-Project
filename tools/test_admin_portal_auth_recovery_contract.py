@@ -38,7 +38,7 @@ assert 'catch {\n      setError("Sign-in could not be completed. Check your conn
 assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
 assert 'Eye, EyeOff' in HOME
 assert 'auth-password-control' in HOME
-assert 'aria-pressed={showPassword}' in HOME
+assert "aria-pressed" not in HOME
 assert 'aria-controls="password"' in HOME
 assert 'aria-controls="new-password"' in HOME
 assert 'aria-controls="confirm-password"' in HOME
