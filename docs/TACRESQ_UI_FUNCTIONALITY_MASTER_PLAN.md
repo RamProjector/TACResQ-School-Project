@@ -792,13 +792,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The live notification table currently contains incident event types only. Security-alert generation remains a backend source/notification-pipeline task, not a browser-only UI simulation.
 - Regression coverage lives in `tools/test_admin_hci_layout_contract.py`.
 
-## Section 176 — Keep Analytics & Reports separate from the operational Overview
+## Section 176 — Historical decision: separate Analytics workspace
 
-- The Overview answers what needs attention now: concise current operational status and recent recorded activity.
-- Analytics & Reports answers what happened over a selected period: date-bounded request aggregates, current status mix for requests created in that period, first-assignment timing, daily request trend, and CSV export.
-- Activity Log remains the event-level investigation workspace. Do not merge individual event records into aggregate charts or turn Overview into a historical reporting dashboard.
-- Restore Analytics & Reports as a distinct sidebar item and accept `adminPage=analytics` as a URL route. Use the custom SVG analytics icon and retain Manila-time period selection.
-- Keep metric definitions explicit: the status mix is the current status of requests created during the selected period, not a historical status-transition chart. Use concise empty/loading/error copy and accessible chart/table alternatives.
+- The separate Analytics & Reports workspace was originally introduced to keep period-scoped request aggregates apart from the operational Overview.
+- That separation was later reconsidered because the Overview already serves as the administrator's entry point and the additional page duplicated reporting navigation.
+- The current implementation decision is recorded in Section 182: keep the protected period-scoped reporting data, but render the charts directly inside Overview. Do not restore a separate Analytics sidebar page without a new requirement.
 
 ## Section 177 — Make Device Security event history compact and expandable
 
@@ -826,12 +824,12 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - No database schema, migrations, Auth provider settings, privileged RPCs, Render configuration, or production deployment changes are part of this documentation and regression-alignment task.
 
 
-## Section 180 — Clarify Analytics status shares and keep Manila day labels timezone-stable
+## Section 180 — Preserve reporting aggregate definitions and Manila date labels
 
-- In Analytics & reports, show each current-status count with its share of all requests created during the selected period. The percentage denominator is `total_requests`; values are not forced to sum to 100% because the aggregate contract permits unclassified statuses.
-- Keep the daily trend labels tied to the Manila calendar-day buckets returned by the RPC. Format the date-only bucket with an explicit `en-PH` locale and UTC parsing/formatting so a browser's local timezone cannot shift the displayed day.
-- Preserve the accessible daily-values table as the exact-value alternative to the visual bars, and retain the existing period-scoped aggregate definitions.
-- Extend the real-browser Analytics test to assert the status-share value against its deterministic fixture.
+- Keep the status distribution denominator equal to `total_requests`. The database aggregate may leave part of the total unclassified; the Overview doughnut chart must show that remainder as **Other / unclassified** instead of silently dropping it.
+- Keep daily trend labels tied to the Manila calendar-day buckets returned by the RPC. Format date-only buckets with an explicit `en-PH` locale and UTC parsing/formatting so a browser's local timezone cannot shift the displayed day.
+- Preserve the accessible daily-values table as the exact-value alternative to the visual trend.
+- Keep the status mix explicitly scoped to the current status of requests created during the selected period; it is not a historical status-transition chart.
 - No query, RPC, schema, or production data behavior changes.
 
 
@@ -840,6 +838,18 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Overview now has its own unfiltered account-count read. It calls the existing protected `api_admin_list_users_page` wrapper with an empty query, `all` roles, offset zero, and a one-row page, then uses the RPC's exact `total_count`. It must not reuse the Users & Roles directory's search text, role filter, page, or page size.
 - The Overview refresh action refreshes both the total-account snapshot and today's recorded-activity preview. Directory refresh remains scoped to Users & Roles.
 - The two snapshot metrics are explicitly labeled **Total accounts** and **Log records today**. The latter remains the exact count returned by the protected investigation RPC for the Manila calendar day; it is not a count of only the five preview rows.
-- Add Overview quick-access actions to Users & Roles, Analytics & reports, and System Logs using the existing in-app navigation and URL handling.
-- Browser regression coverage checks the total-account label and value, quick-access controls, and that changing directory search/role filters does not contaminate the Overview count.
+- Keep Overview quick access limited to Users & Roles and System Logs; reporting is displayed directly in Overview rather than routed to a separate workspace.
+- Browser regression coverage checks the total-account label and value, the two remaining quick-access controls, and that changing directory search/role filters does not contaminate the Overview count.
 - No new RPC, database migration, schema, permission, or production deployment is introduced.
+
+
+## Section 182 — Consolidate reporting into Overview with distinct chart types
+
+- Remove Analytics & reports from the primary navigation and from the active Admin section route allowlist. A legacy `?adminPage=analytics` URL resolves to Overview; it does not open a hidden second reporting page.
+- Keep Overview as the single administrator dashboard. Alongside the unfiltered total-account snapshot and today's recorded-activity preview, show period-scoped request reporting with 7/30/90-day selection and the existing CSV export.
+- Use distinct chart forms for distinct questions: an area/line chart for daily request volume, a doughnut chart for current request-status composition, and horizontal comparison bars for average versus median time to first assignment.
+- The doughnut chart must account for any unclassified remainder. The status labels must not imply historical status transitions. The assignment comparison is unavailable when no requests have recorded assignment timestamps.
+- Keep a daily-values table as a screen-reader and exact-value alternative to the trend visualization. All chart values must come from the existing protected `api_admin_analytics_summary` RPC; preserve its Admin AAL2/TOTP enforcement and input/result validation.
+- The Overview period selector, refresh action, CSV export, chart loading/error/empty states, and Manila timezone labels remain within the same workspace. Do not fabricate chart points or fallback sample data.
+- Uiverse research informed presentation only: its data-visualization guidance recommends line/area charts for time series and bar charts for categorical comparisons; the Nightdesk reference uses flat graphite surfaces and hairline dividers for dense operational dashboards. Adapt the restrained hierarchy to TACResQ's existing charcoal/sage/coral tokens rather than copying its visual system. References: https://uiverse.io/blog/animating-data-visualizations-an-expert-guide and https://uiverse.io/design/systems/nightdesk.
+- Update the Admin browser test and source contracts to assert that Analytics navigation is absent and all three chart types render in Overview. No new database objects, migrations, grants, RPCs, or production deployment are introduced.
