@@ -35,7 +35,7 @@ assert 'onContextualHelpChange' in CONSOLE
 assert 'Saved on this device' in WORKSPACE
 assert 'admin-settings-overview' not in WORKSPACE
 assert 'from "lucide-react"' in WORKSPACE and "RotateCcw" in WORKSPACE and "Save" in WORKSPACE
-assert "SlidersHorizontal" not in WORKSPACE and "LockKeyhole" not in WORKSPACE and "Settings" not in WORKSPACE
+assert "SlidersHorizontal" not in WORKSPACE and "LockKeyhole" not in WORKSPACE and "Eye," not in WORKSPACE
 assert "icon:" not in WORKSPACE and "<Icon" not in WORKSPACE
 assert 'admin-settings-security-grid' in WORKSPACE
 assert '.admin-settings-overview {' in CSS
