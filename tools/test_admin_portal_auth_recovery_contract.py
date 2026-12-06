@@ -32,8 +32,14 @@ assert "recoveryLinkInvalid={recoveryLinkInvalid}" in HOME
 assert 'window.history.replaceState(window.history.state' in HOME
 assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
-assert 'isAuthRateLimitError(authError)' in HOME
 assert 'isAuthRateLimitError(resetError)' in HOME
+assert 'fetch("/api/supabase/auth/login"' in HOME
+assert 'getSupabase().auth.setSession({' in HOME
+assert 'getSupabase().auth.signInWithPassword' not in HOME
+assert 'parseRetryAfterSeconds(response.headers.get("Retry-After"))' in HOME
+assert 'retryAfterSeconds !== null' in HOME
+assert 'setInterval(' in HOME and 'clearInterval(' in HOME
+assert 'Too many sign-in requests. Try again in' in HOME
 assert 'catch {\n      setError("Sign-in could not be completed. Check your connection and try again.");' in HOME
 assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
 assert 'Eye, EyeOff' in HOME
@@ -48,9 +54,10 @@ assert 'aria-busy={submitting}' in HOME
 assert 'If an account matches that email address' in HOME
 assert 'Too many sign-in requests were received' in HOME
 assert 'Forgot password?' in HOME
-assert 'No additional per-account failed-password lockout' in TECHNICAL
+assert 'Admin browser password sign-in uses the server-enforced Render Supabase login proxy' in TECHNICAL
 assert 'Authentication → Rate Limits' not in SETTINGS
 assert 'Supabase provider rate limits' in TECHNICAL
+assert 'no direct Supabase password-sign-in fallback' in TECHNICAL
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
 assert 'setTimeout(' not in HOME, "A client-side timer must not be presented as a security throttle."
