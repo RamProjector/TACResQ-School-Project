@@ -696,6 +696,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
     capture_admin_screen(page, "01-overview")
+    overview_metrics = page.locator(".admin-metrics article")
+    expect(overview_metrics).to_have_count(2)
+    expect(overview_metrics.nth(0).locator("span")).to_have_text("MATCHING ACCOUNTS")
+    expect(overview_metrics.nth(0).locator("strong")).to_have_text("1")
+    expect(overview_metrics.nth(1).locator("span")).to_have_text("LOG RECORDS TODAY")
+    expect(overview_metrics.nth(1).locator("strong")).to_have_text("0")
+    expect(page.get_by_text("No matching records today.", exact=True)).to_be_visible()
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
     for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
