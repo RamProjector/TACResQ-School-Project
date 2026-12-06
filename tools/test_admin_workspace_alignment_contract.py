@@ -73,6 +73,8 @@ def test_analytics_reporting_remains_period_scoped_and_distinct_from_overview():
     assert "Request performance" in SOURCE
     assert "Current status of requests created in this period; not a historical status timeline." in SOURCE
     assert "No daily request data for this period." in SOURCE
+    assert 'analytics.daily_requests.length === 1 ? " admin-analytics-bars--single"' in SOURCE
+    assert ".admin-analytics-bars--single .admin-analytics-bar-column { flex:0 0 40px; max-width:40px; }" in (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
     assert "Loading analytics…" in SOURCE
     assert "If the problem continues, ask the system maintainer" not in SOURCE
 
