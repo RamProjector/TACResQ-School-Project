@@ -132,6 +132,7 @@ export default function AdminPasskeys() {
   // React state updates are asynchronous; serialize WebAuthn ceremonies and
   // factor mutations before a second click can enter the same operation.
   const actionInFlightRef = useRef(false);
+  const totpCodeInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
@@ -279,6 +280,7 @@ export default function AdminPasskeys() {
     setBusyId(factor.id);
     setError(null);
     setNotice(null);
+    let keepRemovalPrompt = true;
     try {
       const totpFactorId = await ensureTotpAal2();
       const auth = getSupabase().auth;
@@ -288,6 +290,7 @@ export default function AdminPasskeys() {
       const currentTarget = beforeFactors.find((candidate) => candidate.id.toLowerCase() === factor.id.toLowerCase());
       const verifiedTotpIdBefore = parseVerifiedTotpFactorId(beforeRemoval?.all, totpFactorId);
       if (!currentTarget || !verifiedTotpIdBefore) {
+        keepRemovalPrompt = false;
         setPendingRemovalId(null);
         throw new Error("The passkey or required TOTP factor changed. Refresh the factor list before retrying.");
       }
@@ -306,11 +309,13 @@ export default function AdminPasskeys() {
       );
       const verifiedTotpIdAfter = parseVerifiedTotpFactorId(afterRemovalChallenge?.all, totpFactorId);
       if (!confirmedTarget || !verifiedTotpIdAfter) {
+        keepRemovalPrompt = false;
         setPendingRemovalId(null);
         throw new Error("The authenticator list changed during verification. Refresh the factor list before retrying.");
       }
       const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
+      keepRemovalPrompt = false;
       setPendingRemovalId(null);
       setTotpCode("");
       setNotice("WebAuthn factor removed after fresh Google Authenticator verification. Your TOTP factor remains enrolled.");
@@ -322,6 +327,9 @@ export default function AdminPasskeys() {
       setError(cause instanceof Error && (cause.message.startsWith("Complete Google") || cause.message.startsWith("A verified Google"))
         ? cause.message
         : safeWebAuthnError(cause));
+      if (keepRemovalPrompt) {
+        window.requestAnimationFrame(() => totpCodeInputRef.current?.focus());
+      }
     } finally {
       actionInFlightRef.current = false;
       setBusyId(null);
@@ -360,11 +368,11 @@ export default function AdminPasskeys() {
                 <div className="admin-passkeys__remove-confirm">
                   <label htmlFor={`admin-webauthn-totp-${item.id}`}>Google Authenticator code</label>
                   <div className="admin-passkeys__remove-confirm-row">
-                    <input id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" disabled={busyId === item.id} />
+                    <input ref={totpCodeInputRef} id={`admin-webauthn-totp-${item.id}`} inputMode="numeric" aria-describedby={`admin-webauthn-totp-help-${item.id}`} autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" disabled={busyId === item.id} />
                     <button type="button" className="admin-settings-save" onClick={() => { void confirmRemove(item); }} disabled={busyId === item.id || totpCode.length !== 6}>{busyId === item.id ? "Verifying…" : "Confirm removal"}</button>
                     <button type="button" className="admin-filter-reset" onClick={() => { setPendingRemovalId(null); setTotpCode(""); }} disabled={busyId === item.id}>Cancel</button>
                   </div>
-                  <small>A fresh TOTP challenge is required so a lost passkey can be removed safely. This action never removes your Google Authenticator factor.</small>
+                  <small id={`admin-webauthn-totp-help-${item.id}`}>A fresh TOTP challenge is required so a lost passkey can be removed safely. This action never removes your Google Authenticator factor.</small>
                 </div>
               )}
             </article>
