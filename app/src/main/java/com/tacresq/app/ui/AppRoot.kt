@@ -679,6 +679,7 @@ internal fun RoleSectionScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    val filterIconColor = MaterialTheme.colorScheme.onSurface
                     Box {
                         androidx.compose.material3.IconButton(
                             onClick = { showUnitFilter = true },
@@ -697,7 +698,7 @@ internal fun RoleSectionScreen(
                                     lineTo(w * 0.42f, h * 0.53f)
                                     close()
                                 }
-                                drawPath(path, color = MaterialTheme.colorScheme.onSurface, style = stroke)
+                                drawPath(path, color = filterIconColor, style = stroke)
                             }
                         }
                         androidx.compose.material3.DropdownMenu(
@@ -725,6 +726,8 @@ internal fun RoleSectionScreen(
                     )
                 } else {
                     visibleUnits.forEach { unit ->
+                        val unitPresenceColor = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        val unitDotColor = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
@@ -743,12 +746,12 @@ internal fun RoleSectionScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     androidx.compose.foundation.Canvas(Modifier.size(8.dp)) {
                                         drawCircle(
-                                            color = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                            color = unitDotColor,
                                         )
                                     }
                                     Text(
                                         if (unit.isOnline == true) "Online" else "Offline",
-                                        color = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = unitPresenceColor,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                     )
