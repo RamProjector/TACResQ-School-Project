@@ -481,7 +481,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     const closeWhenDesktop = () => {
       if (!window.matchMedia("(min-width: 901px)").matches) return;
       setMobileSidebarOpen(false);
-      mobileSidebarTriggerRef.current?.focus();
+      sidebarCollapseRef.current?.focus();
     };
     window.addEventListener("resize", closeWhenDesktop);
     return () => window.removeEventListener("resize", closeWhenDesktop);
@@ -491,8 +491,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     if (!mobileSidebarOpen) return;
     const previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    if (mobileSidebarOpen) mobileSidebarCloseRef.current?.focus();
-    else sidebarCollapseRef.current?.focus();
+    mobileSidebarCloseRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -634,7 +633,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
   function closeMobileSidebar(restoreFocus = false) {
     setMobileSidebarOpen(false);
-    if (restoreFocus) mobileSidebarTriggerRef.current?.focus();
+    if (restoreFocus && window.matchMedia("(max-width: 900px)").matches) {
+      mobileSidebarTriggerRef.current?.focus();
+    }
   }
 
   function navigateToSettingsPage(page: AdminSettingsPage) {
@@ -720,7 +721,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         return;
       }
       setMobileSidebarOpen(false);
-      mobileSidebarTriggerRef.current?.focus();
+      document.getElementById("admin-workspace-main")?.focus();
       setActiveSection(resolveAdminSection(window.location.search));
       setSettingsPage(resolveSettingsPage(window.location.search));
       setContinuityPage(new URLSearchParams(window.location.search).get("adminPage") === "attachments" ? "attachments" : "recovery");
