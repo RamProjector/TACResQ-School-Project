@@ -35,6 +35,8 @@ assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
 assert 'No unsaved changes' in WORKSPACE
+# The directory rows selector and Settings must edit the same staged preference.
+assert "setPageSize(nextPageSize); setPreferences((current) => ({ ...current, directoryPageSize: nextPageSize }))" in CONSOLE
 assert 'admin-settings-overview' not in WORKSPACE
 assert 'from "lucide-react"' in WORKSPACE and "RotateCcw" in WORKSPACE and "Save" in WORKSPACE
 assert "SlidersHorizontal" not in WORKSPACE and "LockKeyhole" not in WORKSPACE and "Eye," not in WORKSPACE
