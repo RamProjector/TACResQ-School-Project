@@ -84,6 +84,8 @@ assert 'Text("Review")' in active_section and 'Text("Location")' in active_secti
 assert 'Assignment history' in active_section
 assert 'Open conversation' not in active_section
 assert 'Team progress' not in active_section
+assert "Assignment requires an eligible online, available field unit." not in active_section
+assert "Unavailable" not in active_section and "No units available" not in active_section
 assert "val requesterLabel: String" in models
 assert 'PENDING -> "Request received"' in models
 assert 'ASSIGNED -> "Team assigned"' in models
