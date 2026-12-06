@@ -34,20 +34,18 @@ assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
 assert 'isAuthRateLimitError(resetError)' in HOME
 assert 'getSupabase().auth.signInWithPassword({ email: email.trim(), password })' in HOME
+assert 'isAuthRateLimitError(authError)' in HOME
+assert 'Retry-After' not in HOME
+assert 'Account-level failed-password lockout' in TECHNICAL
+assert 'No additional per-account failed-password lockout' in TECHNICAL
+assert 'server-enforced Render Supabase login proxy' not in TECHNICAL
 assert 'fetch("/api/supabase/auth/login"' not in HOME
 assert 'getSupabase().auth.setSession({' not in HOME
 assert 'parseRetryAfterSeconds' not in HOME
 assert 'retryAfterSeconds' not in HOME
 assert 'setPassword("");\n        setShowPassword(false);' in HOME
 
-
-
-
-
-
 assert 'disabled={submitting}' in HOME
-
-
 
 assert 'catch {\n      setError("Sign-in could not be completed. Check your connection and try again.");' in HOME
 assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
