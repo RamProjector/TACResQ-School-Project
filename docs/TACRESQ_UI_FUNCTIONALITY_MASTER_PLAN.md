@@ -748,3 +748,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The session inventory keeps its source/freshness metadata and per-session “Open logs” action, but removes the repeated account-name subtitle and the meaningless “Record present” label.
 - The account activity and session lists remain source-bounded; this presentation change does not claim a complete account history or alter the protected AAL2/TOTP readers.
 - Regression coverage was added to the existing Admin directory contract. No RPC, schema, role, or production behavior changed.
+
+## Section 170 — Keep Overview administrative and use the custom SVG icon family
+
+- Rename the Overview metric region's accessible label from “Operational snapshot” to “Administration snapshot”; its two measures are matching directory accounts and recorded log entries today, not dispatch operations.
+- Use the purpose-built Admin SVG icons for the Overview activity heading and User Management account-directory heading instead of generic Lucide symbols.
+- Preserve the Overview's source-backed activity list and direct “Open today's logs” action. Do not add an analytics dashboard or operational dispatch metrics to this page.
+- The existing Admin directory contract now checks the accessible label and icon selection. No data query, role, permission, or production behavior changed.
