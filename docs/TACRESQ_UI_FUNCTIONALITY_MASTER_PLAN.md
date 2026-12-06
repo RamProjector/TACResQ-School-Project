@@ -806,3 +806,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Event rows now show a compact summary (event type, account, severity, timestamp) and place the reason, source/device/session status, and exact trace/device/Auth-session search actions inside a native expandable “Event details” disclosure.
 - All existing reference-search actions remain available and retain the exact recorded identifiers. No event data is removed from the UI, and the 25-row server page, export cap, source-scope warning, and severity classification remain unchanged.
 - Regression coverage verifies the disclosure structure, all three reference-search actions, and compact desktop/mobile layout. This is a presentation improvement only; it does not create missing device events or a unified alert engine.
+
+## Section 178 — Retire the separate Device Security Admin page
+
+- Remove Device Security from the Admin primary navigation, route allowlist, and page rendering. A stale `?adminPage=security` URL resolves to the Overview rather than exposing a retired workspace.
+- Remove the page component and its page-specific styles. Keep personal account protection (TOTP, backup authenticators, WebAuthn, and current-account session controls) in Settings → Sign-in & security.
+- Keep System Logs as the Admin investigation surface. Existing device-security source records may still be included there when present; this does not create a separate device inventory, event feed, or alert engine.
+- Do not delete device-security database tables, migrations, RPCs, or native verifier code as part of a UI-only page retirement. Those backend assets are separate implementation scope and must not be changed or deployed implicitly.
+- Regression coverage verifies that Device Security is absent from the primary navigation and page component while account-security settings and the System Logs investigation surface remain intact.
