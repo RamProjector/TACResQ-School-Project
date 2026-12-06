@@ -172,6 +172,79 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
   );
 }
 
+function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (password.length < 12 || password.length > 72) {
+      setError("Use a password between 12 and 72 characters.");
+      return;
+    }
+    if (password !== confirmation) {
+      setError("The passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error: updateError } = await getSupabase().auth.updateUser({ password });
+      if (updateError) throw updateError;
+      setPassword("");
+      setConfirmation("");
+      setShowPassword(false);
+      setShowConfirmation(false);
+      setCompleted(true);
+      const recoveryUrl = new URL(window.location.href);
+      ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => recoveryUrl.searchParams.delete(key));
+      window.history.replaceState(window.history.state, "", `${recoveryUrl.pathname}${recoveryUrl.search}`);
+    } catch (cause) {
+      setError("The password could not be updated. The recovery link may have expired or is no longer valid. Request a new link and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="login-page login-page--recovery">
+      <section className="login-form-wrap">
+        <div className="login-form-card">
+          <div className="login-mobile-brand"><Brand /></div>
+          <p className="eyebrow">ACCOUNT RECOVERY</p>
+          <h2>{completed ? "Password updated" : "Choose a new password"}</h2>
+          <p className="muted">{completed ? "Your TACResQ password has been updated. Return to sign in with the new password." : "Use a new password for your TACResQ account. Your recovery link must still be valid."}</p>
+          {!completed ? (
+            <form className="login-form" onSubmit={handleUpdate} aria-busy={submitting}>
+              <label htmlFor="new-password">New password</label>
+              <div className="auth-password-control">
+                <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-controls="new-password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
+              <label htmlFor="confirm-password">Confirm new password</label>
+              <div className="auth-password-control">
+                <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-controls="confirm-password">{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
+              <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
+              {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
+              <button className="button button--primary button--wide" type="submit" disabled={submitting}>{submitting ? <><LoaderCircle size={17} className="spin" /> Updating password…</> : "Update password"}</button>
+            </form>
+          ) : (
+            <button className="button button--primary button--wide" type="button" onClick={onReturnToSignIn}>Return to sign in</button>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+
 function AccessScreen({ title, description, onSignOut, icon = "shield" }: {
   title: string;
   description: string;
