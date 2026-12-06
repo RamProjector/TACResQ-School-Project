@@ -2,8 +2,8 @@
 
 ## Implemented in the Admin web portal
 
-- The sign-in form posts password credentials to the same-origin Render `POST /api/supabase/auth/login` endpoint. Render applies the existing trusted-source IP and per-account-plus-source failed-password limits, then forwards the password grant to Supabase Auth. The browser installs the returned provider session with `auth.setSession`; it has no direct password-sign-in fallback.
-- HTTP 429 responses mirror the server's `Retry-After` header in an informational countdown. The browser does not lock out another account or replace server enforcement; the button remains available and Render decides whether a subsequent attempt is accepted. Other credential failures use a generic message rather than echoing Auth internals.
+- The sign-in form calls Supabase Auth directly with `signInWithPassword`.
+- HTTP 429 / rate-limit responses are rendered as a clear wait-and-retry message. Other credential failures use a generic message rather than echoing Auth internals.
 - The Forgot password form calls `resetPasswordForEmail` and redirects to the canonical Admin portal origin: `https://tacresq-school-project.onrender.com/admin/`.
 - The shared TACResQ recovery template passes `type=recovery` and the one-time `token_hash` to the requested redirect URL.
 - The Admin portal validates the callback shape and redeems the proof with `auth.verifyOtp({ token_hash, type: "recovery" })` before presenting the password-update form.
@@ -15,7 +15,7 @@
 ## Authentication UI and error handling
 
 - Password fields provide an explicit show/hide control. The control changes only local presentation state and does not copy or persist credentials.
-- Password-reset requests keep the account-enumeration-safe success response. Provider and network exception messages are not echoed into the browser UI; only a recognized rate-limit response receives specific wait-and-retry guidance. A response is recognized when its status is 429 or its error code or message identifies a rate limit.
+- Password-reset requests keep the account-enumeration-safe success response. Provider and network exception messages are not echoed into the browser UI; only a recognized 429 receives specific wait-and-retry guidance.
 - MFA verification uses a numeric one-time-code field. A failed verification clears the entered code, and changing the selected authenticator also clears the code and prior error.
 - The TOTP setting's switch visual reflects the verified Supabase factor inventory. Activating it begins the existing enrollment or verified disable workflow; it does not bypass QR enrollment, current-code verification, AAL2 confirmation, or the global sign-out performed after a successful disable.
 - These visual controls are inspired by Uiverse's open-source login-form and toggle-switch collections. They are implemented with TACResQ's existing design tokens and are not copied as unmodified third-party components.
@@ -33,17 +33,11 @@ Do not deploy the recovery template until the Admin portal token-hash callback i
 
 ## Throttling boundary
 
-The Admin website and Android app now use the existing Render `POST /api/supabase/auth/login` proxy for password sign-in. The route requires Cloudflare's validated `CF-Connecting-IP` header and fails closed with 503 when the trusted source address is unavailable. It enforces:
-- A source-IP ceiling of 120 requests per 60 seconds.
-- Five failed credential attempts per normalized email plus source IP over 15 minutes.
-- A successful password sign-in clears only that matching account/source failure bucket.
-- HTTP 429 responses include `Retry-After`; the browser mirrors this as a temporary countdown and Android mirrors it in its existing cooldown.
+The Admin website uses Supabase Auth, not the Laravel Sanctum `/api/login` endpoint. Laravel's account/source and IP throttles therefore do not protect this browser sign-in flow and must not be described as doing so.
 
-The browser passes the returned access and refresh tokens to Supabase Auth `setSession`. It must never fall back to direct `signInWithPassword` if Render is unavailable, because that would bypass the server-enforced limits. Refresh, sign-out, recovery email, password update, MFA challenge/verification, and authenticator management remain direct Supabase Auth operations.
+Supabase Auth provides endpoint rate limiting, including IP-based limits on Auth token requests and per-user timing controls for password-reset requests. The current Supabase documentation lists a default of 150 token-endpoint requests per five minutes per IP (covering password and refresh grants), and 15 MFA challenge/verification requests per minute per IP. These are provider defaults, not proof of TACResQ's configured values. The project-specific quotas are managed under **Authentication → Rate Limits**. The browser handles 429 responses explicitly, but a client-side cooldown is deliberately not used as a security control.
 
-Supabase Auth provider rate limits remain an additional layer, including IP-based limits on Auth token requests and per-user timing controls for password-reset requests. Provider defaults are not proof of TACResQ's configured values; project-specific quotas remain under **Authentication → Rate Limits**. The actual deployed quota values and any CAPTCHA requirement still need verification in the Supabase project dashboard.
-
-No hosted Auth quota, CAPTCHA, SMTP, redirect, Render environment, or production configuration was changed by this repository commit.
+No project-level Auth configuration was changed by this repository commit. The actual deployed quota values and any CAPTCHA requirement still need verification in the Supabase project dashboard. If a stronger failed-password account lockout is required beyond Supabase's native endpoint limits, it must be designed as a server-enforced flow that cannot be bypassed by direct Auth API calls; do not implement a browser-only counter.
 
 ## Required deployment checks
 
