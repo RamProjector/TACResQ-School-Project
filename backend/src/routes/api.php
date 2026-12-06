@@ -19,7 +19,10 @@ $isPrivateOsrmConfigured = static function (): bool {
     $isInternalHostname = $host !== ''
         && $host !== 'localhost'
         && !str_ends_with($host, '.localhost')
-        && preg_match('/\\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\z/D', $host) === 1;
+        && preg_match('/\\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\z/D', $host) === 1
+        // Reject non-standard numeric IPv4 spellings that URL clients may resolve as addresses.
+        && preg_match('/[a-z]/', $host) === 1
+        && preg_match('/\\A0x[0-9a-f]+\\z/i', $host) !== 1;
     $portIsValid = !is_array($parts) || !isset($parts['port'])
         || ($parts['port'] >= 1 && $parts['port'] <= 65535);
 

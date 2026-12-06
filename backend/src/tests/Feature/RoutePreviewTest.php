@@ -179,6 +179,8 @@ class RoutePreviewTest extends TestCase
             'http://8.8.8.8:5000',
             'http://127.0.0.1:5000',
             'http://localhost:5000',
+            'http://2130706433:5000',
+            'http://0x7f000001:5000',
             'http://[::1]:5000',
             'http://internal-user@osrm-router:5000',
             'http://osrm-router:5000?debug=1',
