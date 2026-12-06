@@ -724,147 +724,177 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(activeIncidents, key = { "active-" + it.id }) { incident ->
+            val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
+            val teamNames = state.units.filter { it.id in teamIds }.joinToString(", ") { it.name }
+            val remainingTeamSlots = (5 - teamIds.size).coerceAtLeast(0)
+            val nextStep = incident.status.nextSteps().firstOrNull()
+            val hasValidLocation =
+                incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
             IncidentCard(incident) {
-                val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
-                val teamNames = state.units.filter { it.id in teamIds }.joinToString(", ") { it.name }
-                val remainingTeamSlots = (5 - teamIds.distinct().size).coerceAtLeast(0)
-                Text("Response team", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    if (teamIds.isEmpty()) "No response team assigned"
-                    else "${teamIds.distinct().size} assigned · ${teamNames.ifBlank { "Member details unavailable" }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (incident.status == IncidentStatus.PENDING) {
-                    Button(
-                        onClick = {
-                            selectedUnitIds = emptySet()
-                            assignmentCandidate = incident
-                        },
-                        enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Respond")
-                    }
-                    if (availableUnits.isEmpty()) {
+                        Text("Response team", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "A response team cannot be assigned until an eligible field unit is available.",
-                            style = MaterialTheme.typography.bodySmall,
+                            "${teamIds.size} / 5 assigned",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-                if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.distinct().size > 1) {
-                    teamIds.distinct().forEach { memberId ->
-                        val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(memberName, style = MaterialTheme.typography.bodySmall)
-                            TextButton(
-                                onClick = { releaseCandidate = incident to memberId },
-                                enabled = !state.busy && state.assignmentDataFresh,
-                            ) { Text("Release") }
-                        }
-                    }
-                }
-                Text("Team progress", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { vm.openIncidentReview(incident.id) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Review")
-                    }
-                    OutlinedButton(
-                        onClick = { onShowLocation(incident.id) },
-                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null,
-                            modifier = Modifier.size(18.dp))
-                        Text("Location")
-                    }
-                }
-                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
-                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
-                ) {
                     Text(
-                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
-                        style = MaterialTheme.typography.bodySmall,
+                        if (teamIds.isEmpty()) "No field units assigned"
+                        else teamNames.ifBlank { "${teamIds.size} assigned · member details unavailable" },
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                incident.status.nextSteps().forEach { next ->
-                    OutlinedButton(
-                        onClick = { vm.advanceIncident(incident, next) },
-                        enabled = !state.busy && state.assignmentDataFresh,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            when (next) {
-                                IncidentStatus.EN_ROUTE -> "Mark team deployed"
-                                IncidentStatus.ON_SCENE -> "Mark team on scene"
-                                IncidentStatus.TRANSPORTING -> "Mark transport in progress"
-                                IncidentStatus.RESOLVED -> "Complete incident"
-                                else -> next.label
+                    if (incident.status == IncidentStatus.PENDING) {
+                        if (availableUnits.isEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Filled.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "Assignment requires an eligible online, available field unit.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        )
+                        }
+                        Button(
+                            onClick = {
+                                selectedUnitIds = emptySet()
+                                assignmentCandidate = incident
+                            },
+                            enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Assign response team")
+                        }
+                    } else if (nextStep != null) {
+                        Button(
+                            onClick = { vm.advanceIncident(incident, nextStep) },
+                            enabled = !state.busy && state.assignmentDataFresh,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                when (nextStep) {
+                                    IncidentStatus.EN_ROUTE -> "Mark team deployed"
+                                    IncidentStatus.ON_SCENE -> "Mark team on scene"
+                                    IncidentStatus.TRANSPORTING -> "Mark transport in progress"
+                                    IncidentStatus.RESOLVED -> "Complete incident"
+                                    else -> nextStep.label
+                                }
+                            )
+                        }
                     }
-                }
-                if (incident.status == IncidentStatus.ASSIGNED || incident.status == IncidentStatus.EN_ROUTE) {
-                    if (remainingTeamSlots == 0) {
-                        Text("Response team is full (5 units).")
-                    } else if (availableUnits.isNotEmpty()) {
+                    if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.size > 1) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            teamIds.forEach { memberId ->
+                                val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(memberName, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(
+                                        onClick = { releaseCandidate = incident to memberId },
+                                        enabled = !state.busy && state.assignmentDataFresh,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    ) { Text("Release") }
+                                }
+                            }
+                        }
+                    }
+                    if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && remainingTeamSlots > 0 && availableUnits.isNotEmpty()) {
                         OutlinedButton(
                             onClick = {
                                 selectedUnitIds = emptySet()
                                 assignmentCandidate = incident
                             },
                             enabled = !state.busy && state.assignmentDataFresh,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                         ) {
                             Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Add responders")
                         }
                     }
-                }
-                TextButton(onClick = { onOpenChat(incident.id) }) {
-                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open conversation")
-                }
-                val showHistory = expandedHistoryIncidentId == incident.id
-                TextButton(
-                    onClick = {
-                        expandedHistoryIncidentId = if (showHistory) null else incident.id
-                        if (!showHistory) vm.loadAssignmentHistory(incident.id)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (showHistory) "Hide assignment history" else "View assignment history") }
-                if (showHistory) {
-                    AssignmentHistoryPanel(
-                        incidentId = incident.id,
-                        historyIncidentId = state.assignmentHistoryIncidentId,
-                        history = state.assignmentHistory,
-                        loading = state.assignmentHistoryLoading,
-                        error = state.assignmentHistoryError,
-                        units = state.units,
-                        currentUserId = user.id,
-                        onRetry = { vm.loadAssignmentHistory(incident.id) },
-                    )
+                    if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && remainingTeamSlots == 0) {
+                        Text("Response team full · 5 units", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { vm.openIncidentReview(incident.id) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Review")
+                        }
+                        TextButton(
+                            onClick = { onShowLocation(incident.id) },
+                            enabled = hasValidLocation,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Location")
+                        }
+                        TextButton(
+                            onClick = { onOpenChat(incident.id) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Chat")
+                        }
+                    }
+                    if (!hasValidLocation) {
+                        Text(
+                            "Incident location is unavailable or invalid.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    val showHistory = expandedHistoryIncidentId == incident.id
+                    TextButton(
+                        onClick = {
+                            expandedHistoryIncidentId = if (showHistory) null else incident.id
+                            if (!showHistory) vm.loadAssignmentHistory(incident.id)
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(if (showHistory) "Hide assignment history" else "Assignment history")
+                    }
+                    if (showHistory) {
+                        AssignmentHistoryPanel(
+                            incidentId = incident.id,
+                            historyIncidentId = state.assignmentHistoryIncidentId,
+                            history = state.assignmentHistory,
+                            loading = state.assignmentHistoryLoading,
+                            error = state.assignmentHistoryError,
+                            units = state.units,
+                            currentUserId = user.id,
+                            onRetry = { vm.loadAssignmentHistory(incident.id) },
+                        )
+                    }
                 }
             }
         }
