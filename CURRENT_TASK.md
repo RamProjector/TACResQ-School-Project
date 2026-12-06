@@ -6,6 +6,7 @@
 - Completed screen refinements in this PR:
   - Login: accessible password visibility and provider rate-limit feedback without a client-side timer.
   - Overview: administrative snapshot wording, meaningful matching-account/log metrics, concise empty state, and custom SVG icons.
+  - Analytics & reports: restore the separate, URL-addressable reporting workspace beside Overview, with period-scoped aggregates, status mix, first-assignment timing, daily trend, and CSV export.
   - Users & Roles: flattened nested activity results, shorter per-user activity controls, and removal of redundant session labels while retaining per-user logs and session drill-down.
   - System Logs: source-scoped Laravel request correlation IDs and a visible source-coverage disclosure.
   - Device Security: source-specific feed wording and correlation search actions; no implication that an empty source feed means complete monitoring.
@@ -20,7 +21,7 @@
 - Role-discrepancy detection is blocked by missing applicability rules: `profiles` has one role column and no eligibility marker or separate responder/driver/dispatcher profile table. The admin role RPC allowlists the existing roles, requires its privileged flow, blocks changes during active assignments, and audits successful changes, but does not define which account is eligible for each operational role. Do not invent that rule.
 - No production database writes, migrations, Edge Function deployments, hosted Auth changes, Render environment changes, or production deployments were made.
 - Recheck all required workflows on the newest PR head before any merge decision. Do not merge with pending, cancelled, or failing checks.
-- Next tasks: finish exact-head CI; complete Settings validation; then define role applicability before implementing discrepancy alerts, and design the trusted writer for the exact seven-field IDS/IPS log contract. Keep production changes gated by explicit approval.
+- Next tasks: finish exact-head CI; complete Settings validation and review Analytics & reports on the captured screen; then define role applicability before implementing discrepancy alerts, and design the trusted writer for the exact seven-field IDS/IPS log contract. Keep production changes gated by explicit approval.
 
 
 ---
