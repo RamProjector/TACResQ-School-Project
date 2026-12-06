@@ -134,6 +134,7 @@ import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
+import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -2770,6 +2771,11 @@ fun RequesterScreen(
                         "video" -> {
                             val path = previewEditMediaVideoPath
                             if (path != null) {
+                                IncidentVideoThumbnail(
+                                    videoPath = path,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 190.dp),
+                                    contentDescription = "Requester video attachment preview",
+                                )
                                 key(attachment.attachmentId) {
                                     AndroidView(
                                         factory = { viewContext ->
