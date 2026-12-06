@@ -58,7 +58,7 @@
 .login-story h1 {
   max-width: 520px;
   margin: 22px 0 17px;
-  font-size: clamp(30px, 2.8vw, 38px);
+  font-size: clamp(30px, 2.8vw, 36px);
   line-height: 1.08;
   letter-spacing: -.05em;
 }
