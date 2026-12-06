@@ -736,13 +736,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [analyticsDays, setAnalyticsDays] = useState<7 | 30 | 90>(30);
   const [analyticsRefreshVersion, setAnalyticsRefreshVersion] = useState(0);
 
-  const reloadAnalyticsReport = useCallback((days?: 7 | 30 | 90) => {
-    if (days !== undefined) {
-      setAnalyticsDays(days);
-      return;
-    }
-    setAnalyticsRefreshVersion((version) => version + 1);
-  }, []);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<AdminPageSize>(() => readAdminPreferences().directoryPageSize);
   const [totalUsers, setTotalUsers] = useState(0);
