@@ -454,7 +454,7 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
       </div>
 
       <p className="admin-activity-log__coverage" role="note" aria-label="Activity log coverage">
-        This feed shows only events recorded by connected sources. Direct Supabase Auth and uninstrumented Android/browser activity may be absent; an empty result does not prove no suspicious activity occurred.
+        This feed shows only events recorded by connected sources. Direct Supabase Auth and uninstrumented Android/browser activity may be absent; an empty result does not prove no suspicious activity occurred. IP and device details appear only when the source records them.
       </p>
 
       <div className="admin-activity-log__filters">
