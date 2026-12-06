@@ -78,27 +78,27 @@ export default function AdminPasswordSettings() {
         </div>
       </div>
       <form className="admin-password-settings__form" onSubmit={handleSubmit}>
-        <label className="admin-password-settings__field" htmlFor="admin-current-password">
-          <span>Current password</span>
+        <div className="admin-password-settings__field">
+          <label htmlFor="admin-current-password">Current password</label>
           <span className="admin-password-settings__input-wrap">
             <input id="admin-current-password" type={currentPasswordVisible ? "text" : "password"} autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required disabled={busy} />
             <button className="admin-password-settings__visibility" type="button" aria-label={currentPasswordVisible ? "Hide current password" : "Show current password"} aria-pressed={currentPasswordVisible} aria-controls="admin-current-password" onClick={() => setCurrentPasswordVisible((visible) => !visible)} disabled={busy}>{currentPasswordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </span>
-        </label>
-        <label className="admin-password-settings__field" htmlFor="admin-new-password">
-          <span>New password</span>
+        </div>
+        <div className="admin-password-settings__field">
+          <label htmlFor="admin-new-password">New password</label>
           <span className="admin-password-settings__input-wrap">
             <input id="admin-new-password" type={newPasswordVisible ? "text" : "password"} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required disabled={busy} />
             <button className="admin-password-settings__visibility" type="button" aria-label={newPasswordVisible ? "Hide new password" : "Show new password"} aria-pressed={newPasswordVisible} aria-controls="admin-new-password" onClick={() => setNewPasswordVisible((visible) => !visible)} disabled={busy}>{newPasswordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </span>
-        </label>
-        <label className="admin-password-settings__field" htmlFor="admin-confirm-password">
-          <span>Confirm new password</span>
+        </div>
+        <div className="admin-password-settings__field">
+          <label htmlFor="admin-confirm-password">Confirm new password</label>
           <span className="admin-password-settings__input-wrap">
             <input id="admin-confirm-password" type={confirmationVisible ? "text" : "password"} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required disabled={busy} />
             <button className="admin-password-settings__visibility" type="button" aria-label={confirmationVisible ? "Hide confirmation password" : "Show confirmation password"} aria-pressed={confirmationVisible} aria-controls="admin-confirm-password" onClick={() => setConfirmationVisible((visible) => !visible)} disabled={busy}>{confirmationVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </span>
-        </label>
+        </div>
         <p className="admin-password-settings__hint">12–72 characters. Choose a password you do not use elsewhere.</p>
         {error && <p className="admin-password-settings__message admin-password-settings__message--error" role="alert">{error}</p>}
         {notice && <p className="admin-password-settings__message admin-password-settings__message--success" role="status">{notice}</p>}
