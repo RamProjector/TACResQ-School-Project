@@ -150,6 +150,8 @@ private const val TACLOBAN_LATITUDE = 11.2443
 private const val TACLOBAN_LONGITUDE = 125.0030
 private const val OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 private const val MAP_DATA_UNAVAILABLE_STATUS = "Map data is temporarily unavailable. Incident details remain available."
+// Keep the in-app routing implementation available for a future release, but remove its UI completely for now.
+private const val IN_APP_ROUTING_UI_ENABLED = false
 
 private const val INCIDENT_CLUSTER_SOURCE_ID = "tacresq-incident-clusters-source"
 private const val RESPONDER_CLUSTER_SOURCE_ID = "tacresq-responder-clusters-source"
@@ -731,11 +733,22 @@ fun GpsMapScreen(
     }
     val roleMapSummary = when (role) {
         Role.REQUESTER -> when {
-            showAppSettingsAction -> "Location access is off · incident pins remain visible."
+            showAppSettingsAction -> "Location access is off · report pins remain visible."
             deviceFix != null -> "One-time location preview · this device only."
-            else -> defaultMapStatus
+            validIncidentPoints.isNotEmpty() -> "Active report pin shared."
+            visibleIncidents.isNotEmpty() -> "Active report available · no report pin shared."
+            else -> "No report pin shared."
         }
-        Role.RESPONDER, Role.DRIVER -> defaultMapStatus
+        Role.RESPONDER -> if (validIncidentPoints.isNotEmpty()) {
+            "Active incident pins · check the recorded location time before opening Google Maps."
+        } else {
+            "No active incident pins are available for your response."
+        }
+        Role.DRIVER -> if (validIncidentPoints.isNotEmpty()) {
+            "Assigned incident locations are shown here. Open Google Maps for driving directions."
+        } else {
+            "No active assigned incident locations are available."
+        }
         Role.DISPATCHER -> if (validResponderLocations.isNotEmpty()) {
             "$defaultMapStatus $freshResponderCount field units currently fresh."
         } else {
@@ -2414,7 +2427,7 @@ fun GpsMapScreen(
                         }
                     }
 
-                    if (isRouteLoading || routeResult != null || routeStatus != null || liveNavigationForSelection) {
+                    if (IN_APP_ROUTING_UI_ENABLED && (isRouteLoading || routeResult != null || routeStatus != null || liveNavigationForSelection)) {
                         Card(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -2980,14 +2993,14 @@ private fun IncidentMapNavigateButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).semantics {
             contentDescription = if (needsConfirmation) {
-                "Review location before previewing a route to incident #$incidentId"
+                "Review incident location before opening Google Maps for incident #$incidentId"
             } else {
-                "Preview an in-app route to incident #$incidentId"
+                "Open Google Maps driving directions to incident #$incidentId"
             }
         },
         contentPadding = padding,
     ) {
-        Text(if (needsConfirmation) "Review location" else "Route in TACResQ")
+        Text(if (needsConfirmation) "Review location" else "Open Google Maps")
     }
 }
 
@@ -3103,16 +3116,10 @@ private fun MapIncidentCard(
                         stacked = maxWidth < 320.dp,
                         showNavigation = showNavigationActions,
                         onFocus = { onFocusOnMap(incident) },
-                        onNavigate = { navigateToIncident(false) },
+                        onNavigate = { navigateToIncident(true) },
                     )
                 }
-                if (showNavigationActions) {
-                    androidx.compose.material3.TextButton(
-                        onClick = { navigateToIncident(true) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text("Open external Maps instead")
-                    }
+                if (IN_APP_ROUTING_UI_ENABLED && showNavigationActions) {
                     if (onStartNavigation != null) {
                         Button(
                             onClick = {
