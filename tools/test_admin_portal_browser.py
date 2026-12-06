@@ -789,6 +789,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_label("Analytics reporting period")).to_be_visible()
     expect(page.get_by_role("button", name="Export incident performance report as CSV")).to_be_visible()
     expect(page.get_by_role("heading", name="Request status distribution")).to_be_visible()
+    expect(page.locator(".admin-analytics-status-chart__row").filter(has_text="Resolved").locator("small")).to_have_text("100.0% of requests")
     expect(page.get_by_role("heading", name="Time to first assignment")).to_be_visible()
     expect(page.get_by_role("heading", name="Daily requests")).to_be_visible()
     expect(page.locator(".admin-analytics-bars--single .admin-analytics-bar-column")).to_have_count(1)
