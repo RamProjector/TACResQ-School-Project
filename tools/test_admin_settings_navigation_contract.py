@@ -32,7 +32,7 @@ assert 'console.' not in password_settings and 'localStorage' not in password_se
 assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
-assert 'Saved on this device' in WORKSPACE
+assert 'No unsaved changes' in WORKSPACE
 assert 'admin-settings-overview' not in WORKSPACE
 assert 'from "lucide-react"' in WORKSPACE and "RotateCcw" in WORKSPACE and "Save" in WORKSPACE
 assert "SlidersHorizontal" not in WORKSPACE and "LockKeyhole" not in WORKSPACE and "Eye," not in WORKSPACE
