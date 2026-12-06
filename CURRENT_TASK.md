@@ -1,3 +1,19 @@
+## 2026-12-06 — Latest PR #401 follow-up: browser throttle and Activity Log coverage
+
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. The last comparison showed zero commits behind `main` and GitHub marked the PR mergeable; recheck after each new commit.
+- Admin browser password sign-in now uses Render `POST /api/supabase/auth/login`, shares the existing server-enforced Android throttle, installs the provider session through Supabase `auth.setSession`, and has no direct password-auth fallback. The browser displays the server's `Retry-After` as informational feedback only; the submit button remains available and the server remains authoritative.
+- Browser tests now cover invalid credentials, HTTP 429/Retry-After, Render unavailability (fail closed), and a guard against direct Supabase password-token requests. Contract tests cover the shared Render route and the absence of a client-only lockout.
+- The Activity Log now displays a compact source-coverage disclosure below its heading. It states that direct Supabase Auth and uninstrumented client activity may be absent and that an empty result does not prove there was no suspicious activity.
+- The Activity Log correlation correction remains: Laravel request correlation IDs are exposed only for `api_operation_logs`; row-local UUIDs in other sources are not presented as cross-source references. Events missing both Auth-session and W3C trace references say so explicitly.
+- Uiverse login-form and toggle-switch collections inform the login and TOTP interaction patterns; keep the TACResQ theme and do not copy third-party styling wholesale.
+- Updated PR #401 description, technical status, master plan Sections 165–168, auth boundary documentation, and the Admin IPS skill's stale Section 74 reference.
+- The latest connected Supabase snapshot remains the 2026-12-06 15:29 UTC read-only snapshot recorded below. It showed useful app/incident session+trace data but zero device-security/device-registry events, zero Postgres Auth audit mirror rows, zero FCM delivery attempts, no security-discrepancy notification types, and no deployed device-verifier Edge Function. The exact coursework log-field contract and normalized ADD/EDIT/DELETE values remain open.
+- No production database writes, migrations, Edge Function deployments, Auth setting changes, Render environment changes, or production deployments were made.
+- Exact-head validation on the last observed PR head: TACResQ QA and Frontend Review were in progress; TACResQ CI was queued; Security was pending; RPC grant and read-only profile verification were in progress. Re-run/inspect checks on the newest SHA after this task-file commit; do not merge with any required check pending, cancelled, or failing.
+- Next screen/logic order: finish exact-head CI; then continue Overview and Users & Roles review; continue System Logs with the exact seven-field IDS/IPS record contract; then Device Security telemetry and discrepancy alerts; then notification delivery/FCM. Keep all work in PR #401 and do not create another PR.
+
+---
+
 ## 2026-12-06 — Continue Admin IPS work in the existing latest PR #401
 
 - Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`, based on `main`. Do not create another PR or move these changes to a different feature branch.
