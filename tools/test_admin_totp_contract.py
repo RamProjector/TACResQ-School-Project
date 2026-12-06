@@ -203,7 +203,7 @@ backup_enrollment = security_status.split("async function addBackupAuthenticator
 assert "getAuthenticatorAssuranceLevel()" in backup_enrollment, "Backup enrollment must recheck the live session rather than trust a stale rendered MFA snapshot."
 assert 'aal.currentLevel !== "aal2" || !usedTotp' in backup_enrollment, "Backup enrollment must require fresh TOTP-verified AAL2 immediately before creating a factor."
 assert "enrollment.secret" in security_status and "enrollment.qrCode" in security_status
-assert "auth.mfa.unenroll({ factorId: enrollment.factorId })" in security_status, "Only the pending factor created by this enrollment flow may be cancelled."
+assert "auth.mfa.unenroll({ factorId: currentFactor.id })" in security_status, "Backup cancellation must remove only the freshly re-read factor."
 cancel_backup_body = security_status.split("async function cancelBackupEnrollment()", 1)[1].split("\n  return (", 1)[0]
 assert "auth.mfa.listFactors()" in cancel_backup_body and 'currentFactor.status !== "unverified"' in cancel_backup_body, "Backup cancellation must re-read provider status and refuse to remove a factor verified in another session."
 assert cancel_backup_body.find('currentFactor.status !== "unverified"') < cancel_backup_body.find("auth.mfa.unenroll({ factorId: currentFactor.id })"), "A fresh unverified-status check must precede backup-factor cancellation."
