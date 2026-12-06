@@ -792,3 +792,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The live notification table currently contains incident event types only. Security-alert generation remains a backend source/notification-pipeline task, not a browser-only UI simulation.
 - Regression coverage lives in `tools/test_admin_hci_layout_contract.py`.
 
+## Section 176 — Keep Analytics & Reports separate from the operational Overview
+
+- The Overview answers what needs attention now: concise current operational status and recent recorded activity.
+- Analytics & Reports answers what happened over a selected period: date-bounded request aggregates, current status mix for requests created in that period, first-assignment timing, daily request trend, and CSV export.
+- Activity Log remains the event-level investigation workspace. Do not merge individual event records into aggregate charts or turn Overview into a historical reporting dashboard.
+- Restore Analytics & Reports as a distinct sidebar item and accept `adminPage=analytics` as a URL route. Use the custom SVG analytics icon and retain Manila-time period selection.
+- Keep metric definitions explicit: the status mix is the current status of requests created during the selected period, not a historical status-transition chart. Use concise empty/loading/error copy and accessible chart/table alternatives.
