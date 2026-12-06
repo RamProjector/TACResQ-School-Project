@@ -450,6 +450,13 @@ fun NotificationsAndSafetyScreen(
             .groupBy { notificationDateGroup(it.createdAt, today) }
     }
 
+    LaunchedEffect(state.focusedNotificationId) {
+        if (state.focusedNotificationId != null) {
+            searchQuery = ""
+            selectedFilter = "All"
+        }
+    }
+
     LaunchedEffect(state.lastAcknowledgedNotificationId) {
         val notificationId = state.lastAcknowledgedNotificationId ?: return@LaunchedEffect
         NotificationAlertPublisher.cancelEmergencyAlarm(context, notificationId)
