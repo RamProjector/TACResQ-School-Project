@@ -131,7 +131,7 @@ checks["both tracking coroutines discard stale repository responses before statu
 location_hardening_migration = (ROOT / "supabase/migrations/20261112215429_isolate_per_responder_location_writer.sql").read_text().lower()
 location_reader_migration = (ROOT / "supabase/migrations/20261112215554_isolate_multi_responder_location_reader.sql").read_text().lower()
 location_reader_guard_migration = (ROOT / "supabase/migrations/20261125020907_account_lifecycle_claimability_and_responder_read_guard.sql").read_text().lower()
-location_receipt_freshness_migration = (ROOT / "supabase/migrations/20261205150000_dispatcher_location_receipt_freshness.sql").read_text().lower()
+location_receipt_freshness_migration = (ROOT / "supabase/migrations/20261206115955_dispatcher_location_receipt_freshness.sql").read_text().lower()
 location_rate_index_migration = (ROOT / "supabase/migrations/20261112215513_location_logs_received_rate_index_concurrently.sql").read_text().lower()
 checks.update({
     "private GPS writer locks incident and assignment rows and serializes responder writes": (

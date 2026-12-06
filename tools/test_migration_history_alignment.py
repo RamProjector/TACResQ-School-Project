@@ -122,14 +122,13 @@ EXPECTED = {
     "20261205180000_incident_media_suspended_write_guard.sql",
     "20261205190000_allow_incident_media_uploads_during_active_incidents.sql",
     "20261205230000_lock_down_private_media_edit_tables.sql",
+    "20261206115955_dispatcher_location_receipt_freshness.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
 # read-only account migrations below are already represented in the live ledger
 # under different versions; the trigger-grant migration is still a draft.
 PENDING = {
-    # PR #395: dispatcher receipt-time freshness fix; repository-only until Supabase deployment approval.
-    "20261205150000_dispatcher_location_receipt_freshness.sql",
     # Logical changes are live under 20261125025825 and 20261125030010,
     # but these repository filenames use different version identities.
     "20261125120000_read_only_account_profile_rls.sql",
@@ -222,8 +221,6 @@ UNAPPLIED_DRAFTS = {
 # New forward migrations on PR #370. They are not present in the connected
 # project's migration ledger and must remain unapplied until explicit approval.
 UNAPPLIED_FORWARD_MIGRATIONS = {
-    # PR #395: dispatcher receipt-time freshness fix; repository-only until Supabase deployment approval.
-    "20261205150000_dispatcher_location_receipt_freshness.sql",
     "20261126160000_revoke_service_role_admin_audit_access.sql",
     "20261126170000_restrict_profile_update_to_duty_status.sql",
     "20261126180000_restrict_device_registry_sequences.sql",

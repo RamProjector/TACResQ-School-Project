@@ -4,7 +4,7 @@
 
 Review the database boundary for responder location writes and dispatcher location reads, with emphasis on access control, timestamp trust, and emergency-operation reliability.
 
-This is a repository-source review. It does not query the live database, inspect the deployed Storage policies, or change runtime behavior.
+This review covers repository source plus a read-only inspection of the live TACResQ Supabase catalog and migration ledger. The receipt-freshness migration was subsequently applied to the live project; this review did not modify Storage policies or runtime configuration.
 
 ## Access-control findings
 
@@ -38,14 +38,14 @@ The writer accepts `p_recorded_at` from the device, defaulting it to database ti
 
 The previous reader ordered candidate points by `COALESCE(received_at, recorded_at)` but applied its two-minute visibility window to the device-controlled `recorded_at`. A point accepted recently by the server could therefore disappear from the dispatcher's active-location response when the device clock was behind.
 
-Migration `20261205150000_dispatcher_location_receipt_freshness.sql` corrects that mismatch without changing the six-column public RPC response:
+Migration `20261206115955_dispatcher_location_receipt_freshness.sql` corrects that mismatch without changing the six-column public RPC response:
 
 - `received_at` (falling back to `recorded_at` for legacy rows) controls the two-minute ingestion-recency window and latest-point ordering.
 - `recorded_at` remains the original device capture timestamp and is still returned unchanged.
 - Android continues to label capture age independently: under 30 seconds is Fresh, up to two minutes is Aging, and older captures are Stale. Future capture timestamps are not presented as fresh.
 - The existing active-dispatcher wrapper, incident and assignment `en_route` filters, coordinate validation, and authenticated-only execute grant on the guarded wrapper are preserved. The internal coordinate query remains inaccessible directly to client roles.
 
-This is a source-level correction. It does not prove that the migration has been applied to the live Supabase project; deployment state must be verified separately. A client-supplied capture time remains unsuitable as proof of physical presence or as a trusted security timestamp.
+Deployment verification: Supabase applied this migration under version `20261206115955`. A post-apply catalog check confirmed the updated internal helper definition, no direct EXECUTE privilege for `authenticated` on that helper, EXECUTE on the guarded wrapper for `authenticated`, and no wrapper EXECUTE for `anon`. The live project had zero en-route assignments at verification time, so live responder-row behavior still requires a device/dispatcher test. A client-supplied capture time remains unsuitable as proof of physical presence or as a trusted security timestamp.
 
 ## Additional privacy and operational safeguards
 
@@ -64,4 +64,4 @@ This is a source-level correction. It does not prove that the migration has been
 - `supabase/migrations/20261125020907_account_lifecycle_claimability_and_responder_read_guard.sql`
 - `supabase/migrations/20261023103737_per_responder_assignment_status.sql`
 
-The freshness migration changes only the private reader implementation; the public RPC signature and guarded wrapper remain unchanged. No production database or runtime configuration was changed in this review.
+The freshness migration changes only the private reader implementation; the public RPC signature and guarded wrapper remain unchanged. The migration is deployed to the live TACResQ Supabase project; no runtime configuration was changed.
