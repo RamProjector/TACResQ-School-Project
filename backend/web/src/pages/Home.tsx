@@ -25,7 +25,12 @@ function authErrorStatus(cause: unknown): number | null {
 
 function isAuthRateLimitError(cause: unknown): boolean {
   if (authErrorStatus(cause) === 429) return true;
-  if (typeof cause !== "object" || cause === null || !("message" in cause)) return false;
+  if (typeof cause !== "object" || cause === null) return false;
+  if ("code" in cause) {
+    const code = (cause as { code?: unknown }).code;
+    if (code === "over_request_rate_limit" || code === "over_email_send_rate_limit") return true;
+  }
+  if (!("message" in cause)) return false;
   const message = (cause as { message?: unknown }).message;
   return typeof message === "string" && /rate limit|too many requests/i.test(message);
 }
@@ -189,6 +194,10 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
     try {
       const { error: updateError } = await getSupabase().auth.updateUser({ password });
       if (updateError) throw updateError;
+      setPassword("");
+      setConfirmation("");
+      setShowPassword(false);
+      setShowConfirmation(false);
       setCompleted(true);
       const recoveryUrl = new URL(window.location.href);
       ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => recoveryUrl.searchParams.delete(key));
