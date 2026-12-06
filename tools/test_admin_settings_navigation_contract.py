@@ -61,3 +61,6 @@ assert 'setCurrentPasswordVisible(false)' in password_settings and 'setNewPasswo
 assert '.admin-password-settings__visibility:focus-visible' in CSS
 
 assert "reload this page to use the other tab's saved settings" in CONSOLE
+
+assert '<div className="admin-password-settings__field">' in password_settings
+assert '<label className="admin-password-settings__field"' not in password_settings, "Interactive visibility controls must not be nested inside label elements."
