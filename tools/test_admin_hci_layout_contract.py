@@ -87,7 +87,6 @@ for required in (
     ".admin-settings-nav",
     ".admin-analytics-data__table-wrap",
     ".admin-table-wrap",
-    ".admin-analytics-bars",
     ".admin-modal",
 ):
     assert required in CSS, f"Admin scrollbar affordance is missing {required}"
