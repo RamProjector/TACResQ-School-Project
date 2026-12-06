@@ -40,7 +40,7 @@ def test_activity_log_keeps_filter_chips_reset_refresh_and_pagination():
 
 
 def test_activity_log_coverage_discloses_source_and_metadata_gaps():
-    assert 'aria-label="Activity log coverage"' in PAGE
+    assert 'className="admin-activity-log__coverage"' in PAGE
     assert "This feed shows only events recorded by connected sources." in PAGE
     assert "Direct Supabase Auth and uninstrumented Android/browser activity may be absent" in PAGE
     assert "IP and device details appear only when the source records them." in PAGE
