@@ -61,14 +61,6 @@ export default function AdminSettingsWorkspace({
         </span>
       </div>
 
-      <div className="admin-settings-overview">
-        <div className="admin-settings-overview__copy">
-          <span className="admin-settings-overview__mark"><Settings size={18} /></span>
-          <div><strong>Workspace preferences</strong><p>Adjust the interface and accessibility settings.</p></div>
-        </div>
-        <div className="admin-settings-overview__meta"><span>WORKSPACE</span><span>ACCOUNT SECURITY</span></div>
-      </div>
-
       <nav className="admin-settings-nav" aria-label="Settings pages">
         {settingsPages.map(({ id, label, icon: Icon }) => (
           <button
