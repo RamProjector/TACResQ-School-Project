@@ -753,7 +753,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("No matching records today.", exact=True)).to_be_visible()
 
     # The notification inbox filters only persisted incident notifications and restores focus on Escape.
-    notification_trigger = page.get_by_role("button", name="Notifications, 1 unread")
+    notification_trigger = page.locator(".admin-notification-trigger")
+    expect(notification_trigger).to_have_attribute("aria-label", "Notifications, 1 unread")
     notification_trigger.click()
     notification_dialog = page.get_by_role("dialog", name="Notifications")
     expect(notification_dialog).to_be_visible()
@@ -768,10 +769,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(notification_dialog.get_by_text("Incident assigned", exact=True)).to_be_visible()
     expect(notification_dialog.get_by_text("Incident status updated", exact=True)).to_be_visible()
     notification_dialog.get_by_role("button", name="Refresh notifications").click()
+    capture_admin_screen(page, "11-notification-center")
     page.keyboard.press("Escape")
     expect(notification_dialog).to_have_count(0)
     expect(notification_trigger).to_be_focused()
-    capture_admin_screen(page, "11-notification-center")
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
     for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
