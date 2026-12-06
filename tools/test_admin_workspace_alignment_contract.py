@@ -4,9 +4,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
 RESOLUTION = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text(encoding="utf-8")
 COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
+NAV_ICON = (ROOT / "backend/web/src/components/AdminNavigationIcon.tsx").read_text(encoding="utf-8")
 
 
-def test_four_page_admin_workspace_uses_one_aligned_frame():
+def test_admin_workspace_uses_one_aligned_frame():
     assert "--admin-page-gutter: clamp(16px, 2vw, 30px);" in RESOLUTION
     assert "--admin-page-gap: 18px;" in RESOLUTION
     assert ".admin-workspace {" in RESOLUTION
@@ -59,8 +60,21 @@ def test_primary_navigation_keeps_overview_analytics_and_admin_workspaces_distin
     expected = ('label: "Overview"', 'label: "Analytics & reports"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Device security"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
+    assert 'id: "analytics", label: "Analytics & reports", icon: "analytics"' in nav
+    assert '"analytics"' in NAV_ICON and 'name === "analytics"' in NAV_ICON
+    assert '["overview", "analytics", "users", "audit", "security", "settings"]' in SOURCE
     for removed in ("Data & continuity", 'label: "Security"'):
         assert removed not in nav
+
+
+def test_analytics_reporting_remains_period_scoped_and_distinct_from_overview():
+    assert 'id: "analytics", label: "Analytics & reports", icon: "analytics"' in SOURCE
+    assert 'id="admin-analytics-title"' in SOURCE
+    assert "Request performance" in SOURCE
+    assert "Current status of requests created in this period; not a historical status timeline." in SOURCE
+    assert "No daily request data for this period." in SOURCE
+    assert "Loading analytics…" in SOURCE
+    assert "If the problem continues, ask the system maintainer" not in SOURCE
 
 
 def test_responsive_gutters_and_keyboard_focus_are_preserved():
