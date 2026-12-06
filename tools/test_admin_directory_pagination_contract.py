@@ -116,6 +116,14 @@ def test_account_details_keep_activity_flat_and_session_labels_concise():
     assert "No sessions were returned by Supabase Auth." in sessions
 
 
+def test_overview_uses_admin_snapshot_language_and_custom_icons():
+    source = SOURCE.read_text(encoding="utf-8")
+    assert 'aria-label="Administration snapshot"' in source
+    assert 'aria-label="Operational snapshot"' not in source
+    assert '<AdminNavigationIcon name="audit" size={18} /> Recent recorded activity' in source
+    assert '<AdminNavigationIcon name="users" size={19} /> Account directory' in source
+
+
 def test_directory_refresh_invalidates_old_filter_timestamp_and_expanded_row():
     source = SOURCE.read_text(encoding="utf-8")
     refresh_start = source.split("const refresh = useCallback", 1)[1].split("}, [activeSection, page, pageSize, debouncedQuery, roleFilter]);", 1)[0]
