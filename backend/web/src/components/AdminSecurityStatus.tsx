@@ -104,6 +104,8 @@ export default function AdminSecurityStatus() {
   const [confirmGlobalSignOut, setConfirmGlobalSignOut] = useState(false);
   const [confirmRemoveFactorId, setConfirmRemoveFactorId] = useState<string | null>(null);
   const [removalCode, setRemovalCode] = useState("");
+  const backupCodeInputRef = useRef<HTMLInputElement>(null);
+  const removalCodeInputRef = useRef<HTMLInputElement>(null);
   const refreshVersion = useRef(0);
   const pendingEnrollmentId = useRef<string | null>(null);
   const mountedRef = useRef(false);
@@ -275,7 +277,9 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice("Backup authenticator verified and added.");
     } catch (cause) {
+      setVerificationCode("");
       setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
+      backupCodeInputRef.current?.focus();
     } finally {
       actionInFlightRef.current = false;
       setBusy(false);
@@ -391,6 +395,7 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setRemovalCode("");
       setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed. Refresh the factor list and retry."));
+      removalCodeInputRef.current?.focus();
     } finally {
       actionInFlightRef.current = false;
       setBusy(false);
@@ -532,7 +537,7 @@ export default function AdminSecurityStatus() {
               </div>
               <small id="admin-backup-secret-guidance">The key is hidden until you choose to reveal it. Treat it like a password and do not share it.</small>
               <label htmlFor="admin-backup-code">Six-digit code</label>
-              <input id="admin-backup-code" type="text" aria-describedby="admin-backup-enrollment-guidance" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+              <input ref={backupCodeInputRef} id="admin-backup-code" type="text" aria-describedby="admin-backup-enrollment-guidance" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
               <div className="admin-security-status__actions">
                 <button className="admin-refresh" type="button" onClick={() => { void cancelBackupEnrollment(); }} disabled={busy}>Cancel</button>
                 <button className="admin-refresh" type="submit" disabled={busy || verificationCode.length !== 6}>{busy ? "Verifying…" : "Verify backup device"}</button>
