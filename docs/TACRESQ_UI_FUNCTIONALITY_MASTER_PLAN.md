@@ -814,3 +814,13 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Keep System Logs as the Admin investigation surface. Existing device-security source records may still be included there when present; this does not create a separate device inventory, event feed, or alert engine.
 - Do not delete device-security database tables, migrations, RPCs, or native verifier code as part of a UI-only page retirement. Those backend assets are separate implementation scope and must not be changed or deployed implicitly.
 - Regression coverage verifies that Device Security is absent from the primary navigation and page component while account-security settings and the System Logs investigation surface remain intact.
+
+
+## Section 179 — Keep Settings navigation, operator guidance, and regression coverage aligned
+
+- The primary Admin navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Device Security is retired as a separate page; it must not reappear in the primary navigation, route allowlist, or page component.
+- Settings retains three subpages: Workspace, Accessibility, and Sign-in & security. The security subpage remains the home for password changes, TOTP, backup authenticators, WebAuthn, and current-account session controls.
+- Workspace and accessibility preferences are browser-local. They preview in the current Admin shell, save to the versioned local-storage key, synchronize across Admin tabs without overwriting dirty edits, and warn before discarding unsaved changes. Do not describe these preferences as account-wide server settings.
+- Align `tools/test_admin_settings_navigation_contract.py` with the retired Device Security route and the actual Settings composition stylesheet. Keep explicit regression assertions that account-security controls remain in Settings.
+- Update the operator guide to include Analytics & reports, remove the retired Device Security page from the available-section list, and accurately disclose that source coverage and the unauthorized-action notification pipeline are not fully verified.
+- No database schema, migrations, Auth provider settings, privileged RPCs, Render configuration, or production deployment changes are part of this documentation and regression-alignment task.
