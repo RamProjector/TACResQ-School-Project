@@ -547,8 +547,8 @@ assert '<input ref={backupCodeInputRef} id="admin-backup-code"' in security_stat
 assert '<input ref={removalCodeInputRef}' in security_status
 assert "pendingEnrollmentId" not in security_status, "Navigation must not automatically unenroll a pending factor that another session may have verified."
 assert "useEffect(() => () => {" not in security_status, "Unmount must preserve pending factors; cancellation must remain an explicit account-owner action."
-assert 'setVerificationCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified.' in security_status
-assert 'setRemovalCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed.' in security_status
+assert re.search(r'setVerificationCode\(""\);\s*setActionError\(safeAuthErrorMessage\(cause, "The authenticator code could not be verified[.]', security_status), "Failed backup-code verification must clear the code and report a safe error."
+assert re.search(r'setRemovalCode\(""\);\s*setActionError\(safeAuthErrorMessage\(cause, "The authenticator factor could not be removed[.]', security_status), "Failed factor removal must clear the code and report a safe error."
 assert 'backupCodeInputRef.current?.focus()' in security_status and 'removalCodeInputRef.current?.focus()' in security_status
 backup_verify_body = security_status.split("async function verifyBackupAuthenticator", 1)[1].split("async function signOutAllDevices", 1)[0]
 assert "let factorVerified = false" in backup_verify_body and "factorVerified = true" in backup_verify_body
