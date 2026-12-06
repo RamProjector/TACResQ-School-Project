@@ -2,6 +2,7 @@
 
 - Continued only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`; all implementation commits remain consolidated there.
 - Added opt-in show/hide controls to all three Settings → Sign-in & security password-change fields. Each control has a field-specific accessible name, pressed state, and keyboard focus styling; visibility returns to hidden after a successful password update. Password length checks, current-password verification, and the direct Supabase Auth update call are unchanged.
+- Associated the new-password policy hint with both new-password fields and disabled capitalization, autocorrection, and spellcheck transformations on all password inputs, including while revealed.
 - Hardened TOTP retry behavior: a failed enrollment or disable verification clears the one-time code and returns focus to the code field. The TOTP enrollment/disable flow, pending-factor safeguards, AAL2 confirmation, and global sign-out behavior remain unchanged.
 - Applied the same retry handling to backup-authenticator enrollment and factor removal: failed verification clears the one-time code and restores focus to the relevant field, without weakening the verified-factor retention guard.
 - Updated static regression contracts for the password visibility controls and failed-TOTP retry behavior.
