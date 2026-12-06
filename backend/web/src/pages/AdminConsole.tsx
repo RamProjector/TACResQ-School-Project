@@ -48,7 +48,6 @@ import type {
   TacruProfile,
 } from "@/lib/supabase";
 import "./AdminConsole.css";
-import "./PortalVisualFoundation.css";
 import "./AdminResolution.css";
 import "./AdminPageComposition.css";
 
