@@ -148,14 +148,14 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
           <p className="muted">{mode === "forgot" ? "Enter the email address associated with your TACResQ account. We'll send a recovery link if an account matches." : "Sign in with the email and password for your TACResQ administrator account."}</p>
           <form className="login-form" onSubmit={mode === "forgot" ? handleForgotPassword : handleSubmit} aria-busy={submitting}>
             <label htmlFor="email">Email address</label>
-            <input id="email" name="email" type="email" autoComplete="username" placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <input id="email" name="email" type="email" autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={submitting} />
             {mode === "signin" && <>
               <label htmlFor="password">Password</label>
               <div className="auth-password-control">
-                <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-controls="password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={submitting} />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-controls="password" disabled={submitting}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
-              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); }}>Forgot password?</button></div>
+              <div className="login-form__aux"><button className="login-recovery-link" type="button" disabled={submitting} onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); }}>Forgot password?</button></div>
             </>}
             {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
@@ -163,7 +163,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
             <button className="button button--primary button--wide" type="submit" disabled={submitting}>
               {submitting ? <><LoaderCircle size={17} className="spin" /> {mode === "forgot" ? "Sending recovery link…" : "Verifying access…"}</> : mode === "forgot" ? <>Send recovery link <Mail size={17} /></> : <>Open admin portal <ArrowUpRight size={17} /></>}
             </button>
-            {mode === "forgot" && <button className="login-form__back" type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
+            {mode === "forgot" && <button className="login-form__back" type="button" disabled={submitting} onClick={() => { setMode("signin"); setError(null); setNotice(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
           </form>
         </div>
       </section>
@@ -222,15 +222,15 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
             <form className="login-form" onSubmit={handleUpdate} aria-busy={submitting}>
               <label htmlFor="new-password">New password</label>
               <div className="auth-password-control">
-                <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-controls="new-password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-describedby="recovery-password-policy" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required disabled={submitting} />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-controls="new-password" disabled={submitting}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
               <label htmlFor="confirm-password">Confirm new password</label>
               <div className="auth-password-control">
-                <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-controls="confirm-password">{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-describedby="recovery-password-policy" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required disabled={submitting} />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-controls="confirm-password" disabled={submitting}>{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
-              <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
+              <p id="recovery-password-policy" className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
               {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
               <button className="button button--primary button--wide" type="submit" disabled={submitting}>{submitting ? <><LoaderCircle size={17} className="spin" /> Updating password…</> : "Update password"}</button>
             </form>
