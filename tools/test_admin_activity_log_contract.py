@@ -52,6 +52,9 @@ def test_activity_log_export_remains_complete_and_bounded():
     assert "exportAllMatchingEvents" in PAGE
     assert "The matching event count changed during export" in PAGE
     assert "The export returned an incomplete event set" in PAGE
+    assert "function formatUtcTimestamp(value: string): string" in PAGE
+    assert "return new Date(timestamp).toISOString();" in PAGE
+    assert "formatUtcTimestamp(event.occurred_at)" in PAGE
     assert 'Export CSV' in PAGE
 
 
