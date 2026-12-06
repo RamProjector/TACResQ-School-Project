@@ -709,3 +709,27 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Exact PR head `978b22768f52d8835ee5e67234e72adfbe1ddcb8` passed all seven workflow groups: Source checks, Android debug/release builds, local Supabase migration replay, clean PostgreSQL migration replay, Laravel/dashboard integration, Android/Web/GitHub Actions CodeQL, repository security guardrails, RPC grant contract, QA stress/prototype capture, frontend review, read-only profile contract, and Render endpoint smoke.
 - The archive regression is synthetic/offline coverage. It does not establish a production backup, real encryption, remote upload, restore, or disaster-recovery drill. No production database, Supabase, Render, or user data was changed.
 - PR #370 remains open and unmerged pending independent human review and the previously documented hosted/device/recovery acceptance gates.
+
+## Section 165 — Route Admin browser password sign-in through the server-enforced throttle
+
+- The Admin browser previously called Supabase Auth `signInWithPassword` directly, bypassing the existing Render `POST /api/supabase/auth/login` route used by Android.
+- The Admin login screen now posts to the same-origin Render route, validates the returned access/refresh token pair, and installs the Supabase session with `auth.setSession`. There is no direct password-sign-in fallback.
+- The existing server boundary remains authoritative: trusted Cloudflare `CF-Connecting-IP` is required; source requests are bounded at 120 per 60 seconds; five failed attempts are allowed per normalized email plus source IP over 15 minutes; successful sign-in clears only that matching failure bucket.
+- The browser mirrors the server's `Retry-After` header as temporary UI feedback. If Render or the trusted source-IP header is unavailable, browser password sign-in fails closed.
+- Recovery email, password update, refresh, sign-out, and MFA/factor operations remain direct Supabase Auth operations. No hosted Auth quota, Render production setting, or database change is included.
+- Regression coverage includes invalid credentials, HTTP 429/Retry-After, Render unavailability, successful session installation, and a guard against direct Auth password-token calls.
+
+## Section 166 — Preserve the provenance of Activity Log correlation references
+
+- The Activity Log previously displayed `correlation_id` for every source. In several application audit tables this is a row-local UUID, not an end-to-end or cross-source correlation key.
+- The UI now exposes the Laravel request correlation ID only for `api_operation_logs`, where that field has request-scoped semantics. Other sources no longer present row-local UUIDs as cross-source links.
+- Expanded event details explicitly state when neither an Auth-session ID nor a W3C trace ID was recorded. Operators must not infer a relationship from timestamps or account names.
+- Auth-session IDs and W3C trace IDs remain distinct technical references. A trace ID is request-level context, not actor authentication or authorization evidence.
+
+## Section 167 — Connected IDS/IPS source-coverage snapshot
+
+- A read-only connected Supabase inspection on 2026-12-06 found 75 application-action rows (all with actor, Auth-session, and trace references), 43 API-operation rows (all with trace references but no actor/Auth-session references), 64 incident-status rows (62 with session/trace and all with an actor), and 14 assignment rows (all with actor/session/trace).
+- The same snapshot found zero `device_security_events`, zero rows in the device registry/session/challenge/integrity tables, zero Postgres `auth.audit_log_entries`, and zero FCM delivery attempts. The external Supabase log explorer returned 49 `auth_audit_logs` rows in its current query window; these were not mirrored into the Postgres Auth audit table.
+- Persistent notifications contained incident workflow event types but no security-discrepancy or intrusion-alert event type. No device-verifier Edge Function appeared in the deployed function inventory.
+- The inspected audit source tables do not yet satisfy the exact coursework record contract `session_id, log_id, actions, description, ip_address, timestamp, device_used`; in particular, IP/device fields and normalized ADD/EDIT/DELETE action values were not established.
+- These are live read-only observations, not a claim that all events are absent outside the inspected sources. No production data, schema, Auth setting, Edge Function, Render configuration, or deployment was changed.
