@@ -5,7 +5,6 @@ import {
   Download,
   HardDrive,
   Images,
-  ShieldAlert,
   ArrowDownUp,
   ArrowUp,
   PanelLeftClose,
@@ -26,7 +25,6 @@ import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
-import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
 import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
 import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
@@ -57,7 +55,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "analytics" | "audit" | "recovery" | "settings";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -105,7 +103,6 @@ const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIco
   { id: "analytics", label: "Analytics & reports", icon: "analytics" },
   { id: "users", label: "Users & roles", icon: "users" },
   { id: "audit", label: "System logs", icon: "audit" },
-  { id: "security", label: "Device security", icon: "security" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
@@ -119,7 +116,7 @@ function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
-  return ["overview", "analytics", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "analytics", "users", "audit", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -1406,18 +1403,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               onReset={resetPreferences}
               onSave={savePreferences}
             />
-          )}
-          {activeSection === "security" && (
-            <>
-              <section className="admin-security-intro" aria-labelledby="admin-security-page-title">
-                <div>
-                  <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Device security</h2>
-                </div>
-                <p>Inspect registered device bindings and their security events. Account passwords and authenticators are managed in Settings.</p>
-              </section>
-              <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
-            </>
           )}
           {activeSection === "recovery" && (
             <nav className="admin-continuity-nav" aria-label="Data and continuity views">
