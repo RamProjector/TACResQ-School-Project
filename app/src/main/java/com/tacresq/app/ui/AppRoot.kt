@@ -649,20 +649,11 @@ internal fun RoleSectionScreen(
 
         when {
             destination == AppDestination.SECONDARY && role == Role.DISPATCHER -> {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Field units", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text(
-                            "${units.size} unit profiles returned",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
+                Text(
+                    "Responder and driver session presence",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (units.isEmpty()) {
                     EmptySectionCard("No field units returned", "Check the connection and refresh the queue before making staffing decisions.")
                 } else {
@@ -680,8 +671,8 @@ internal fun RoleSectionScreen(
                                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                     )
                                     Text(
-                                        unit.dutyStatus?.label ?: "Status unavailable",
-                                        color = MaterialTheme.colorScheme.primary,
+                                        if (unit.isOnline == true) "Online" else "Offline",
+                                        color = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelLarge,
                                     )
                                 }
