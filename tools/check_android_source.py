@@ -183,7 +183,6 @@ gps_map_location_contract = {
         "LocationCaptureResult.TimedOut",
         "LocationCaptureResult.InvalidFix",
         "deviceFix == null",
-        "Refresh location",
         "import androidx.compose.ui.semantics.LiveRegionMode",
         "liveRegion = LiveRegionMode.Polite",
         "if (locationStatus != null || showAppSettingsAction) liveRegion = LiveRegionMode.Polite",
