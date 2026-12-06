@@ -181,7 +181,7 @@ function formatAnalyticsDay(value: string) {
 function getAnalyticsStatusSegments(summary: AdminAnalyticsSummary) {
   const segments = [
     { label: "Pending", value: summary.pending, color: "#d69a62" },
-    { label: "Active", value: summary.active, color: "#7897a0" },
+    { label: "Active", value: summary.active, color: "#6f9b96" },
     { label: "Resolved", value: summary.resolved, color: "#7eaa8d" },
     { label: "Cancelled", value: summary.cancelled, color: "#c78378" },
   ];
