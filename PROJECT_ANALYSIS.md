@@ -12,7 +12,7 @@ This document replaces an outdated analysis that incorrectly described FCM, resp
 - **Android client:** Kotlin, Jetpack Compose, Gradle; role-based requester, responder/driver, dispatcher, and limited administrator workflows.
 - **Primary backend:** Supabase Auth, Postgres, RLS, and narrowly scoped RPCs. The Android app can intentionally select an in-memory fake backend for demo/testing.
 - **Backend services:** Laravel 13 on Render provides the optional API bridge, browser-safe runtime configuration for the Admin portal, the optional authenticated route-preview proxy, and the signed FCM dispatch endpoint. It does not host dispatcher operations; dispatch is performed in the Android app. Supabase Auth/Postgres RPC remains the primary application data path.
-- **Maps and routing:** OpenStreetMap-based map display and incident pins; authenticated Laravel route-preview proxy supports Geoapify and private OSRM. Provider selection is server-side; Geoapify is the backend configuration default. Route preview is disabled by default in backend and Android configuration.
+- **Maps and routing:** OpenStreetMap-based map display and incident pins; authenticated Laravel route-preview proxy supports private OSRM by default and optional Geoapify. The self-hosted OSRM driving stack is the no-routing-API-cost target; hosting and private Render connectivity remain unknown, so route preview stays disabled by default in backend and Android configuration.
 - **Notifications:** persistent in-app notification records are authoritative; Android FCM registration and a trusted HTTP v1 sender/delivery ledger exist. The signed dispatch endpoint exists, but production scheduled dispatch is not active without operator setup and approval.
 
 ## Main system workflows
