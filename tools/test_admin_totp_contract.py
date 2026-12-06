@@ -556,3 +556,6 @@ assert 'window.requestAnimationFrame(() => totpCodeInputRef.current?.focus())' i
 assert 'let keepRemovalPrompt = true' in passkeys
 assert 'keepRemovalPrompt = false;\n        setPendingRemovalId(null);' in passkeys
 assert '.admin-passkeys__item-content > strong' in (ROOT / "backend/web/src/components/AdminPasskeys.css").read_text(encoding="utf-8")
+
+assert 'code === "mfa_web_authn_enroll_not_enabled"' in passkeys, "Use Supabase's documented WebAuthn enrollment-disabled error code."
+assert 'code === "mfa_web_authn_verify_not_enabled"' in passkeys, "Use Supabase's documented WebAuthn verification-disabled error code."
