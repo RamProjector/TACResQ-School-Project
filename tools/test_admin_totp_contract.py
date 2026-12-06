@@ -548,3 +548,11 @@ backup_verify_body = security_status.split("async function verifyBackupAuthentic
 assert "let factorVerified = false" in backup_verify_body and "factorVerified = true" in backup_verify_body
 assert "if (factorVerified)" in backup_verify_body and "await refresh()" in backup_verify_body
 assert "backup authenticator was verified, but this session could not be confirmed at TOTP-verified AAL2" in backup_verify_body
+
+assert 'const totpCodeInputRef = useRef<HTMLInputElement>(null)' in passkeys
+assert '<input ref={totpCodeInputRef} id={`admin-webauthn-totp-${item.id}`}' in passkeys
+assert 'aria-describedby={`admin-webauthn-totp-help-${item.id}`}' in passkeys
+assert 'window.requestAnimationFrame(() => totpCodeInputRef.current?.focus())' in passkeys
+assert 'let keepRemovalPrompt = true' in passkeys
+assert 'keepRemovalPrompt = false;\n        setPendingRemovalId(null);' in passkeys
+assert '.admin-passkeys__item-content > strong' in (ROOT / "backend/web/src/components/AdminPasskeys.css").read_text(encoding="utf-8")
