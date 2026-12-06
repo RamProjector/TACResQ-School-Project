@@ -1251,7 +1251,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </div>
           <section className="admin-panel admin-overview-charts" aria-labelledby="admin-overview-charts-title" aria-busy={analyticsLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading admin-overview-charts__heading">
-              <div><p className="admin-eyebrow">REQUEST PERFORMANCE · ASIA/MANILA</p><h2 id="admin-overview-charts-title">Operational trends</h2></div>
+              <div><p className="admin-eyebrow">REQUEST PERFORMANCE · ASIA/MANILA</p><h2 id="admin-overview-charts-title"><Activity size={18} aria-hidden="true" /> Operational trends</h2></div>
               <div className="admin-overview-charts__controls">
                 <label className="admin-analytics-range"><span>Period</span><select value={analyticsDays} onChange={(event) => reloadAnalyticsReport(Number(event.target.value) as 7 | 30 | 90)} aria-label="Overview reporting period"><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label>
                 <button className="admin-refresh" type="button" onClick={() => { if (!analytics) return; try { const filename = exportAnalyticsCsv(analytics); setAnalyticsExportNotice("Export prepared: " + filename); } catch { setAnalyticsExportNotice("The CSV export could not be prepared. Try again or refresh the report."); } }} disabled={analyticsLoading || !analytics || Boolean(analyticsError)} aria-label="Export incident performance report as CSV"><Download size={14} /> Export</button>
