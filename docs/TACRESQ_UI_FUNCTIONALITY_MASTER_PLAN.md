@@ -740,3 +740,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - It explains that the feed contains only events recorded by connected sources, that direct Supabase Auth and uninstrumented Android/browser activity may be absent, and that an empty result does not prove there was no suspicious activity.
 - A regression contract requires this disclosure to remain visible. This is an operator-interpretation safeguard, not new telemetry or a claim of complete IDS/IPS coverage.
 - No schema, RPC, grant, event writer, hosted configuration, or production data changed.
+
+## Section 169 — Flatten User Management account details and remove redundant session labels
+
+- Keep one clear outer account-details surface. The expanded per-user activity results now use a simple divider and transparent background instead of a rounded, bordered card nested inside the account panel.
+- Shorten the activity controls and empty/loading copy while preserving the per-user actor/target query, pagination, refresh, and error/retry behavior.
+- The session inventory keeps its source/freshness metadata and per-session “Open logs” action, but removes the repeated account-name subtitle and the meaningless “Record present” label.
+- The account activity and session lists remain source-bounded; this presentation change does not claim a complete account history or alter the protected AAL2/TOTP readers.
+- Regression coverage was added to the existing Admin directory contract. No RPC, schema, role, or production behavior changed.
