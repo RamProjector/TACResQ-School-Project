@@ -660,20 +660,26 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         Text("Show location")
                     }
                 }
-                if (availableUnits.isEmpty()) {
-                    Text(
-                        "No responders available.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(
-                    onClick = { vm.openIncidentReview(incident.id) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Review incident and attachments")
+                    TextButton(
+                        onClick = { vm.openIncidentReview(incident.id) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Review")
+                    }
+                    TextButton(
+                        onClick = { onOpenChat(incident.id) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Conversation")
+                    }
                 }
                 if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
                     incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
@@ -690,11 +696,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
-                }
-                TextButton(onClick = { onOpenChat(incident.id) }) {
-                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open conversation")
                 }
             }
         }
@@ -881,11 +882,12 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         Text(
-                            incident.createdAt?.let(::formatTime) ?: "Submission time unavailable",
+                            incident.closedAt?.let { "Closed ${formatTime(it)}" }
+                                ?: incident.createdAt?.let { "Submitted ${formatTime(it)}" }
+                                ?: "Closure time unavailable",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        StatusPill(incident.status)
                     }
                     TextButton(
                         onClick = {
