@@ -400,7 +400,7 @@ for ui_only in (
 ):
     assert ui_only not in settings_workspace + admin_console, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
 for documented in (
-    "Account-level failed-password lockout",
+    "Account-level failed-password throttling",
     "Notification delivery",
     "Privacy request workflow",
     "Attachment storage",
