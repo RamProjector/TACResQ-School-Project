@@ -104,7 +104,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
         <Brand inverse />
         <div className="login-story__body">
           <p className="eyebrow eyebrow--light"><span className="login-story__signal-dot" /> TACRESQ · ADMIN PORTAL</p>
-          <h1>A clear view of the accounts and activity behind TACResQ.</h1>
+          <h1>Admin workspace</h1>
           <div className="login-story__visual" aria-hidden="true">
             <svg viewBox="0 0 620 270" role="presentation">
               <defs>
@@ -137,10 +137,8 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
                 <text x="16" y="42" fill="#52666A" fontFamily="DM Sans, sans-serif" fontSize="11">For approved administrators only</text>
               </g>
             </svg>
-            <div className="login-story__visual-caption"><span>ADMIN TOOLS</span><strong>Accounts <i>·</i> Permissions <i>·</i> Activity</strong></div>
           </div>
         </div>
-        <div className="login-story__footer"><span>ADMINISTRATOR ACCESS</span><span>APPROVED ADMINISTRATORS ONLY</span></div>
       </section>
       <section className="login-form-wrap">
         <div className="login-form-card">
