@@ -1156,7 +1156,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
             <section className="admin-metrics" aria-label="Administration snapshot">
-              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Directory results</small></article>
+              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong></article>
               <article><span>LOG RECORDS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Manila time</small></article>
             </section>
           </div>
@@ -1175,7 +1175,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             ) : todayActivityLoading ? (
               <div className="admin-empty" role="status"><LoaderCircle size={17} className="admin-spin" /> Loading today's recorded activity…</div>
             ) : todayActivityEvents.length === 0 ? (
-              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No matching log entries were returned today." : "No recent log entries to display."}</div>
+              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No matching records today." : "No recent log entries to display."}</div>
             ) : (
               <ol className="admin-overview-activity__list">
                 {todayActivityEvents.map((event) => (
