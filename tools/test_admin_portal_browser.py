@@ -778,6 +778,22 @@ def run_browser_tests(browser: Browser) -> list[str]:
     navigation.get_by_role("button", name="Settings", exact=True).click()
     expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
     capture_admin_screen(page, "06-settings-workspace")
+    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    density = page.get_by_label("Layout density")
+    density.select_option("compact")
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
+    save_preferences = page.get_by_role("button", name="Save preferences")
+    expect(save_preferences).to_be_enabled()
+    save_preferences.click()
+    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).density") == "compact"
+    density.select_option("comfortable")
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Reset defaults").click()
+    expect(density).to_have_value("comfortable")
+    save_preferences.click()
+    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).density") == "comfortable"
     for label in ("Workspace", "Accessibility", "Sign-in & security"):
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
     page.get_by_role("button", name="Sign-in & security", exact=True).click()
