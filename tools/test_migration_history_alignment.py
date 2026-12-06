@@ -122,6 +122,7 @@ EXPECTED = {
     "20261205180000_incident_media_suspended_write_guard.sql",
     "20261205190000_allow_incident_media_uploads_during_active_incidents.sql",
     "20261205230000_lock_down_private_media_edit_tables.sql",
+    "20261206115955_dispatcher_location_receipt_freshness.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two

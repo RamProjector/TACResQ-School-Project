@@ -130,6 +130,8 @@ checks["both tracking coroutines discard stale repository responses before statu
 
 location_hardening_migration = (ROOT / "supabase/migrations/20261112215429_isolate_per_responder_location_writer.sql").read_text().lower()
 location_reader_migration = (ROOT / "supabase/migrations/20261112215554_isolate_multi_responder_location_reader.sql").read_text().lower()
+location_reader_guard_migration = (ROOT / "supabase/migrations/20261125020907_account_lifecycle_claimability_and_responder_read_guard.sql").read_text().lower()
+location_receipt_freshness_migration = (ROOT / "supabase/migrations/20261206115955_dispatcher_location_receipt_freshness.sql").read_text().lower()
 location_rate_index_migration = (ROOT / "supabase/migrations/20261112215513_location_logs_received_rate_index_concurrently.sql").read_text().lower()
 checks.update({
     "private GPS writer locks incident and assignment rows and serializes responder writes": (
@@ -140,10 +142,36 @@ checks.update({
         "location_logs_received_rate_idx" in location_rate_index_migration
         and "coalesce(received_at, recorded_at)" in location_rate_index_migration
     ),
-    "dispatcher reader rejects future and stale device timestamps": (
-        "l.recorded_at <= pg_catalog.now()" in location_reader_migration
-        and "l.recorded_at >= pg_catalog.now() - interval '2 minutes'" in location_reader_migration
-        and "coalesce(l.received_at, l.recorded_at) desc" in location_reader_migration
+    "dispatcher reader uses server receipt time for its two-minute ingestion window": (
+        "coalesce(l.received_at, l.recorded_at) >= pg_catalog.now() - interval '2 minutes'" in location_receipt_freshness_migration
+        and "coalesce(l.received_at, l.recorded_at) <= pg_catalog.now()" in location_receipt_freshness_migration
+        and "coalesce(l.received_at, l.recorded_at) desc" in location_receipt_freshness_migration
+        and "l.recorded_at >= pg_catalog.now() - interval '2 minutes'" not in location_receipt_freshness_migration
+        and "l.recorded_at <= pg_catalog.now() + interval '5 minutes'" in location_receipt_freshness_migration
+        and "coalesce(l.received_at, l.recorded_at)" in location_receipt_freshness_migration
+    ),
+    "dispatcher reader preserves dispatcher authorization and en-route assignment scoping": (
+        "create or replace function private.tacresq_active_responder_locations_internal()" in location_receipt_freshness_migration
+        and "create or replace function private.tacresq_active_responder_locations()" not in location_receipt_freshness_migration
+        and "security definer" in location_receipt_freshness_migration
+        and "set search_path = pg_catalog" in location_receipt_freshness_migration
+        and "i.status = 'en_route'" in location_receipt_freshness_migration
+        and "a.responder_status = 'en_route'" in location_receipt_freshness_migration
+        and "l.user_id = a.user_id" in location_receipt_freshness_migration
+    ),
+    "dispatcher reader keeps the existing six-column RPC response and authenticated-only helper grant": (
+        "returns table (\n  incident_id bigint,\n  user_id bigint,\n  latitude double precision,\n  longitude double precision,\n  accuracy_m real,\n  recorded_at timestamptz" in location_receipt_freshness_migration
+        and "revoke all on function private.tacresq_active_responder_locations_internal() from public, anon, authenticated" in " ".join(location_receipt_freshness_migration.split())
+        and "revoke all on function private.tacresq_active_responder_locations_internal() from public, anon, authenticated" in " ".join(location_reader_guard_migration.split())
+        and "grant execute on function private.tacresq_active_responder_locations() to authenticated" in location_reader_guard_migration
+        and "p.account_status = 'active'" in location_reader_guard_migration
+        and "actor_role is distinct from 'dispatcher'" in location_reader_guard_migration
+    ),
+    "Android freshness labels remain based on device capture time, not server receipt time": (
+        "instant.parse(recordedat)" in map_screen.lower()
+        and "age < 30l -> maplocationfreshness.fresh" in map_screen.lower()
+        and "age <= 120l -> maplocationfreshness.aging" in map_screen.lower()
+        and "else -> maplocationfreshness.stale" in map_screen.lower()
     ),
 })
 failed = [name for name, passed in checks.items() if not passed]
