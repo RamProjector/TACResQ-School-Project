@@ -209,7 +209,10 @@ function buildDailyRequestTrend(summary: AdminAnalyticsSummary) {
     ? "M " + left + " " + baseline + " L " + points.map((point) => point.x + " " + point.y).join(" L ") + " L " + right + " " + baseline + " Z"
     : "";
   const labelIndexes = [...new Set([0, Math.floor((values.length - 1) / 2), values.length - 1])];
-  return { points, maximum, polyline, areaPath, labels: labelIndexes.map((index) => values[index]).filter(Boolean) };
+  const labels = labelIndexes
+    .map((index) => values[index])
+    .filter((point): point is (typeof values)[number] => point !== undefined);
+  return { points, polyline, areaPath, labels };
 }
 
 function formatDate(value: string | null | undefined) {
