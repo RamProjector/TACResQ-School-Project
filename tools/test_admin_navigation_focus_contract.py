@@ -25,8 +25,9 @@ def test_primary_navigation_uses_the_custom_admin_svg_icon_family():
     assert 'icon: AdminNavigationIconName' in SOURCE
     assert '<AdminNavigationIcon name={icon} size={17} />' in SOURCE
     assert '<AdminNavigationIcon name={activeSectionIcon} size={22} />' in SOURCE
-    for name in ("overview", "analytics", "users", "audit", "security", "settings"):
+    for name in ("overview", "users", "audit", "security", "settings"):
         assert f'name === "{name}"' in icons
+    assert 'name === "analytics"' not in icons
     assert 'viewBox="0 0 24 24"' in icons
     assert 'stroke: "currentColor"' in icons
     assert 'aria-hidden="true"' in icons
