@@ -39,6 +39,9 @@ assert 'getSupabase().auth.signInWithPassword' not in HOME
 assert 'parseRetryAfterSeconds(response.headers.get("Retry-After"))' in HOME
 assert 'retryAfterSeconds !== null' in HOME
 assert 'setInterval(' in HOME and 'clearInterval(' in HOME
+assert 'disabled={submitting}' in HOME
+assert 'disabled={submitting || (mode === "signin" && retryAfterSeconds !== null)}' not in HOME
+assert 'if (retryAfterSeconds !== null) return;' not in HOME
 assert 'Too many sign-in requests. Try again in' in HOME
 assert 'catch {\n      setError("Sign-in could not be completed. Check your connection and try again.");' in HOME
 assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
