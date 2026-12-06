@@ -29,7 +29,8 @@ def test_directory_page_size_control_has_visible_keyboard_focus():
 def test_overview_uses_primary_sidebar_navigation_without_duplicate_shortcuts():
     source = SOURCE.read_text(encoding="utf-8")
     assert "function navigateToSection(section: AdminSection, auditQuery?: string)" in source
-    assert 'className="admin-overview-shortcuts"' not in source
+    assert 'className="admin-overview-shortcuts"' in source
+    assert 'Review analytics' not in source
     assert 'className="admin-navigation"' in source
     assert 'aria-label="Admin sections"' in source
     assert "Additional Admin workspaces" not in source
@@ -49,13 +50,12 @@ def test_primary_navigation_includes_core_and_settings_workspaces():
     nav = source.split("const adminSections:", 1)[1].split("];", 1)[0]
     for label in ("Overview", "Users & roles", "System logs"):
         assert f'label: "{label}"' in nav
-    assert 'label: "Analytics & reports"' in nav
+    assert 'label: "Analytics & reports"' not in nav
     assert "Data & continuity" not in nav
-    assert 'label: "Device security"' in nav
+    assert 'label: "Device security"' not in nav
     assert 'label: "Settings"' in nav
     resolver = source.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-    assert '["overview", "analytics", "users", "audit", "security", "settings"]' in resolver
-    assert 'activeSection === "security" &&' in source
+    assert '["overview", "users", "audit", "settings"]' in resolver
     assert ': "overview";' in resolver
 
 
