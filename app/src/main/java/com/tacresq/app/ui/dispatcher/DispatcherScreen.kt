@@ -1157,7 +1157,9 @@ private fun RowScope.DispatchMetric(value: Int, label: String) {
 
 @Composable
 private fun UnitCard(unit: User) {
-    val available = unit.dutyStatus == DutyStatus.AVAILABLE
+    // Assignment eligibility still uses duty status and fresh online presence.
+    // The compact field-unit roster shows one clear presence state only.
+    val presenceLabel = if (unit.isOnline == true) "Online" else "Offline"
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -1187,27 +1189,10 @@ private fun UnitCard(unit: User) {
                     )
                 }
             }
-            Column(horizontalAlignment = androidx.compose.ui.Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                StatusPill(
-                    unit.dutyStatus?.label ?: "Unknown",
-                    if (available) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                StatusPill(
-                    when (unit.isOnline) {
-                        true -> "Online"
-                        false -> "Offline"
-                        null -> "Presence unknown"
-                    },
-                    if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { timestamp ->
-                    Text(
-                        if (unit.isOnline == true) "Updated ${formatTime(timestamp)}" else "Last seen ${formatTime(timestamp)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            StatusPill(
+                presenceLabel,
+                if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 
