@@ -2836,71 +2836,7 @@ fun GpsMapScreen(
                             )
                         }
                     }
-                    if (role != Role.REQUESTER && isLocationRequestInProgress) {
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = {},
-                            enabled = false,
-                            modifier = Modifier.size(48.dp).semantics {
-                                contentDescription = "Getting your location"
-                            },
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .semantics {
-                                        contentDescription = "Getting your location"
-                                    },
-                                strokeWidth = 2.dp,
-                            )
-                        }
-                    } else if (role != Role.REQUESTER && locationProvider.hasPrecisePermission()) {
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = ::locateOnce,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
-                            )
-                        }
-                    } else if (role != Role.REQUESTER && !locationProvider.hasApproximatePermission()) {
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = onLocateClick,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
-                            )
-                        }
-                    } else if (role != Role.REQUESTER) {
-                        LocationButton(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = "Use precise location for a one-time map preview"
-                                },
-                            backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
-                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            textType = LocationButtonTextType.None,
-                            cornerRadius = 24.dp,
-                            onPermissionResult = { granted ->
-                                if (granted) {
-                                    locateOnce()
-                                } else if (locationProvider.hasApproximatePermission()) {
-                                    locateOnce()
-                                } else {
-                                    deviceFix = null
-                                    showAppSettingsAction = true
-                                    locationStatus = "Location permission not granted. Incident pins remain available; choose a map location manually or allow Location in app settings."
-                                }
-                            },
-                            onError = {
-                                locationStatus = "The secure location button could not start. Incident pins remain available; try again."
-                            },
-                        )
-                    }
+
 
         }
 
