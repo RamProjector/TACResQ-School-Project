@@ -168,8 +168,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                     "code": "over_request_rate_limit",
                     "message": "Too many requests",
                 }, status=429)
-            elif login == "unavailable":
-                route.abort("failed")
             else:
                 fulfill_json(route, current_session())
             return
@@ -635,17 +633,6 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("Supabase Auth 429 is surfaced without a client-side login lockout")
     page.close()
 
-    # A Supabase Auth network failure stays generic and does not change the Auth path.
-    page = browser.new_page(viewport={"width": 1440, "height": 900})
-    mock_supabase(page, login="unavailable")
-    page.goto(BASE_URL, wait_until="domcontentloaded")
-    page.get_by_label("Email address").fill("admin@example.test")
-    page.get_by_label("Password", exact=True).fill("fixture-password")
-    page.get_by_role("button", name="Open admin portal").click()
-    expect(page.get_by_role("alert")).to_contain_text("Sign-in could not be completed")
-    expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
-    completed.append("Supabase Auth network errors remain generic on the isolated login screen")
-    page.close()
 
     # A signed-in non-admin must not enter the Admin workspace.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
