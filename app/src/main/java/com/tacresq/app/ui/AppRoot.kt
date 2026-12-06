@@ -625,6 +625,9 @@ internal fun RoleSectionScreen(
     BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null) {
         profileSubpage = null
     }
+    LaunchedEffect(destination) {
+        if (destination != AppDestination.PROFILE) profileSubpage = null
+    }
     val role = user.role
     val isHistory = destination == AppDestination.SECONDARY && role != Role.DISPATCHER && role != Role.ADMIN
     val title = when (destination) {
