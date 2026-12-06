@@ -4,7 +4,7 @@ This document holds implementation details and operational caveats that do not b
 
 ## Admin navigation and authorization
 
-The Admin website's primary navigation is Overview, Analytics & reports, Users & roles, System logs, Device security, and Settings. Personal account security is managed inside Settings → Sign-in & security; Device security is reserved for global device-registry investigation. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
+The Admin website's primary navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Personal account security is managed inside Settings → Sign-in & security. The separate Device Security workspace has been removed from the Admin UI because the connected device registry and event writer are not operationally populated; this does not remove the underlying database sources or their inclusion in System Logs investigation results when records exist.
 
 Authorization and audit requirements remain part of the application design:
 - Resolve the authenticated account and session.
@@ -47,7 +47,7 @@ The website password-recovery flow uses Supabase Auth recovery email, a canonica
 
 ## Settings pages
 
-The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Sign-in & security contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, and current-account session revocation. The separate Device security page is for global device-registry investigation, not personal account settings. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
+The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Sign-in & security contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, and current-account session revocation. Device registry management is not currently exposed as a separate Admin page. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
 
 ### Privacy request workflow
 
@@ -65,7 +65,7 @@ The repository contains the `tacresq-device-verifier` Edge Function, Android Key
 
 ## Security event correlation
 
-The Security workspace exposes a source-specific device-security feed and exact-reference cross-source investigation search. The Security event actions pass recorded trace, Auth-session, or device references into System logs; the investigation search clears prior source/category/date/actor/target filters so matching events from other sources are not hidden. This is reference-based investigation, not an automatic correlated-alert engine.
+The Admin UI no longer exposes a separate Device Security workspace. System Logs remains the event investigation surface and can include device-security records from the existing source when such records exist. Exact-reference searches are source-backed investigation, not an automatic correlated-alert engine.
 
 ### Connected Supabase source snapshot — 2026-12-03
 
