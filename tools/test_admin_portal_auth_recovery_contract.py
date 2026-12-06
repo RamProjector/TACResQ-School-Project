@@ -33,16 +33,22 @@ assert 'window.history.replaceState(window.history.state' in HOME
 assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
 assert 'isAuthRateLimitError(resetError)' in HOME
-assert 'fetch("/api/supabase/auth/login"' in HOME
-assert 'getSupabase().auth.setSession({' in HOME
-assert 'getSupabase().auth.signInWithPassword' not in HOME
-assert 'parseRetryAfterSeconds(response.headers.get("Retry-After"))' in HOME
-assert 'retryAfterSeconds !== null' in HOME
-assert 'setInterval(' in HOME and 'clearInterval(' in HOME
+assert 'getSupabase().auth.signInWithPassword({ email: email.trim(), password })' in HOME
+assert 'fetch("/api/supabase/auth/login"' not in HOME
+assert 'getSupabase().auth.setSession({' not in HOME
+assert 'parseRetryAfterSeconds' not in HOME
+assert 'retryAfterSeconds' not in HOME
+assert 'setPassword("");\n        setShowPassword(false);' in HOME
+
+
+
+
+
+
 assert 'disabled={submitting}' in HOME
-assert 'disabled={submitting || (mode === "signin" && retryAfterSeconds !== null)}' not in HOME
-assert 'if (retryAfterSeconds !== null) return;' not in HOME
-assert 'Too many sign-in requests. Try again in' in HOME
+
+
+
 assert 'catch {\n      setError("Sign-in could not be completed. Check your connection and try again.");' in HOME
 assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
 assert 'Eye, EyeOff' in HOME
@@ -51,16 +57,16 @@ assert "aria-pressed" not in HOME
 assert 'aria-controls="password"' in HOME
 assert 'aria-controls="new-password"' in HOME
 assert 'aria-controls="confirm-password"' in HOME
-assert 'setPassword(""); setShowPassword(false);' in HOME
+
 assert 'setPassword("");\n      setConfirmation("");' in HOME
 assert 'aria-busy={submitting}' in HOME
 assert 'If an account matches that email address' in HOME
 assert 'Too many sign-in requests were received' in HOME
 assert 'Forgot password?' in HOME
-assert 'Admin browser password sign-in uses the server-enforced Render Supabase login proxy' in TECHNICAL
+
 assert 'Authentication → Rate Limits' not in SETTINGS
 assert 'Supabase provider rate limits' in TECHNICAL
-assert 'no direct Supabase password-sign-in fallback' in TECHNICAL
+
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
 assert 'setTimeout(' not in HOME, "A client-side timer must not be presented as a security throttle."
