@@ -49,12 +49,12 @@ def test_primary_navigation_includes_core_and_settings_workspaces():
     nav = source.split("const adminSections:", 1)[1].split("];", 1)[0]
     for label in ("Overview", "Users & roles", "System logs"):
         assert f'label: "{label}"' in nav
-    for label in ("Analytics & reports", "Data & continuity"):
-        assert label not in nav
+    assert 'label: "Analytics & reports"' in nav
+    assert "Data & continuity" not in nav
     assert 'label: "Device security"' in nav
     assert 'label: "Settings"' in nav
     resolver = source.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-    assert '["overview", "users", "audit", "security", "settings"]' in resolver
+    assert '["overview", "analytics", "users", "audit", "security", "settings"]' in resolver
     assert 'activeSection === "security" &&' in source
     assert ': "overview";' in resolver
 
