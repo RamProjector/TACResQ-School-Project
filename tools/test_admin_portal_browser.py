@@ -746,11 +746,16 @@ def run_browser_tests(browser: Browser) -> list[str]:
     capture_admin_screen(page, "01-overview")
     overview_metrics = page.locator(".admin-metrics article")
     expect(overview_metrics).to_have_count(2)
-    expect(overview_metrics.nth(0).locator("span")).to_have_text("MATCHING ACCOUNTS")
+    expect(overview_metrics.nth(0).locator("span")).to_have_text("TOTAL ACCOUNTS")
     expect(overview_metrics.nth(0).locator("strong")).to_have_text("1")
+    expect(overview_metrics.nth(0).locator("small")).to_contain_text("independent of directory filters")
     expect(overview_metrics.nth(1).locator("span")).to_have_text("LOG RECORDS TODAY")
     expect(overview_metrics.nth(1).locator("strong")).to_have_text("0")
     expect(page.get_by_text("No matching records today.", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Quick access")).to_be_visible()
+    expect(page.get_by_role("button", name="Manage accounts Review profiles, roles, and account access")).to_be_visible()
+    expect(page.get_by_role("button", name="Review analytics Explore request trends and performance")).to_be_visible()
+    expect(page.get_by_role("button", name="Investigate system logs Search recorded activity and events")).to_be_visible()
 
     # The notification inbox filters only persisted incident notifications and restores focus on Escape.
     notification_trigger = page.locator(".admin-notification-trigger")
@@ -844,7 +849,11 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("No accounts match this filter")).to_be_visible(timeout=10000)
     role_filter.select_option("responder")
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
+    navigation.get_by_role("button", name="Overview", exact=True).click()
+    expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
+    expect(page.locator(".admin-metrics article").nth(0).locator("strong")).to_have_text("1")
     completed.append("account directory search, role filters, clearing, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
+    completed.append("Overview total account count remains global after directory search and role filters are changed")
 
     # System logs: exercise the actual search, date controls, refresh, and pagination.
     navigation.get_by_role("button", name="System logs", exact=True).click()
