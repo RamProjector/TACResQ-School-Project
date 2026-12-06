@@ -37,9 +37,10 @@ Search and filters are client-side over the currently loaded page (up to the exi
 
 ### GPS map
 
-- Removed the second locator control from the top map header.
-- Retained the map-side action controls for centering incident pins, field units, and fitting visible locations.
-- Kept map lifecycle, permissions, coordinate handling, and camera behavior unchanged.
+- Removed the duplicate locator control from the top map header.
+- Made the lower-right map control the single current-location action; it requests permission when needed and obtains a fresh one-time fix when allowed.
+- Retained the incident and field-unit centering controls.
+- Kept map lifecycle, permission handling, coordinate validation, and camera behavior unchanged.
 
 ## Regression coverage
 
