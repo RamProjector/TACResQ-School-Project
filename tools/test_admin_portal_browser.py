@@ -215,11 +215,11 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         if "/rest/v1/rpc/api_admin_list_users_page" in url:
             params = request.post_data_json or {}
             query = str(params.get("p_query", "")).strip().casefold()
-            role = str(params.get("p_role", "all"))
+            requested_role_filter = str(params.get("p_role", "all"))
             matches = [dict(managed_user)]
             if query and not any(query in str(managed_user[field]).casefold() for field in ("name", "email", "id")):
                 matches = []
-            if role != "all" and managed_user["role"] != role:
+            if requested_role_filter != "all" and managed_user["role"] != requested_role_filter:
                 matches = []
             offset = max(0, int(params.get("p_offset") or 0))
             limit = max(1, int(params.get("p_limit") or 25))
