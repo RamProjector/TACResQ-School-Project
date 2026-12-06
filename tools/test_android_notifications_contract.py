@@ -154,10 +154,19 @@ assert shell.count("NavigationItem(destinations[") >= 4, "The four non-map desti
 assert "GPS Map" in shell, "GPS Map must remain visible in the central navigation item"
 assert 'ALERTS("Notifications")' in shell, "notifications remain available as a dedicated top-app-bar destination"
 assert 'title = "Notifications"' in screen, "notifications must have a focused notification-center title"
+assert 'label = { Text("Search notifications") }' in screen, "notification inbox must provide searchable alerts"
+assert 'listOf("All", "Unread", "Incidents", "Account")' in screen, "notification inbox must provide category and unread filters"
+assert 'Last updated ${formatNotificationSyncTime(it)}' in screen, "notification inbox must expose last successful sync time"
+assert "Showing the last successfully loaded notifications" in screen, "refresh failures must preserve and identify stale inbox data"
+assert "BorderStroke(" in screen and "CardDefaults.cardElevation" in screen, "notification cards must have a clear card hierarchy"
 profile = root
 profile_start = profile.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile[profile_start:]
 assert 'Text("Safety & privacy"' in profile_section, "safety guidance must be available under Profile / settings"
+assert 'var profileSubpage by rememberSaveable(user.id)' in profile_section, "profile options must open dedicated subpages"
+assert 'BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null)' in profile_section, "profile subpages must support system Back"
+for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & help"):
+    assert f'ProfileNavigationCard("{page}"' in profile_section, f"profile navigation missing {page} subpage"
 for safety_item in ("Emergency help", "Confirm your location", "Location sharing", "Personal information"):
     assert safety_item in profile_section, f"Profile safety guidance missing: {safety_item}"
 
