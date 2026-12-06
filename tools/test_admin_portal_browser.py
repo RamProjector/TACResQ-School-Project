@@ -997,7 +997,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
         story = page.locator(".login-story")
         if story_visible:
             expect(story).to_be_visible()
-            expect(story.get_by_role("heading", name="Admin workspace", level=1)).to_be_visible()
+            expect(story.get_by_role("heading", name="Administration", level=1)).to_be_visible()
             expect(story.locator(".login-story__visual")).to_be_visible()
         else:
             expect(story).to_be_hidden()
