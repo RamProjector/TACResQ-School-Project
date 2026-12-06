@@ -16,7 +16,7 @@
   font-variant-numeric: tabular-nums;
 }
 .mfa-verification-form .mfa-code-input::placeholder { color: #b1bbb5; letter-spacing: .42em; opacity: 1; }
-.mfa-code-help { margin: 8px 0 0; color: #778581; font-size: 11px; line-height: 1.5; }
+.mfa-code-help { margin: 8px 0 0; color: #5c6e6a; font-size: 11px; line-height: 1.5; }
 .mfa-verification-form .button--wide { margin-top: 18px; }
 @media (max-width: 520px) {
   .mfa-verification-form .mfa-code-input { min-height: 54px; font-size: 20px; }
