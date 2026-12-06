@@ -213,7 +213,17 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             return
 
         if "/rest/v1/rpc/api_admin_list_users_page" in url:
-            fulfill_json(route, {"users": [dict(managed_user)], "total_count": 1})
+            params = request.post_data_json or {}
+            query = str(params.get("p_query", "")).strip().casefold()
+            role = str(params.get("p_role", "all"))
+            matches = [dict(managed_user)]
+            if query and not any(query in str(managed_user[field]).casefold() for field in ("name", "email", "id")):
+                matches = []
+            if role != "all" and managed_user["role"] != role:
+                matches = []
+            offset = max(0, int(params.get("p_offset") or 0))
+            limit = max(1, int(params.get("p_limit") or 25))
+            fulfill_json(route, {"users": matches[offset:offset + limit], "total_count": len(matches)})
             return
 
         if "/rest/v1/rpc/api_admin_set_user_role" in url:
@@ -765,7 +775,20 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Test Requester's role changed from Requester to Responder. The action was recorded in the audit log.")).to_be_visible()
-    completed.append("account directory, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
+
+    # Search and role filters must be server-parameterized and clearable.
+    directory_search = page.get_by_label("Search users")
+    directory_search.fill("no-such-account")
+    expect(page.get_by_text("No accounts match this filter")).to_be_visible(timeout=10000)
+    expect(page.get_by_role("button", name="Clear filters")).to_be_enabled()
+    page.get_by_role("button", name="Clear filters").click()
+    expect(page.get_by_text("Test Requester")).to_be_visible(timeout=10000)
+    role_filter = page.get_by_label("Filter users by role")
+    role_filter.select_option("requester")
+    expect(page.get_by_text("No accounts match this filter")).to_be_visible(timeout=10000)
+    role_filter.select_option("responder")
+    expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
+    completed.append("account directory search, role filters, clearing, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
 
     # System logs: exercise the actual search, date controls, refresh, and pagination.
     navigation.get_by_role("button", name="System logs", exact=True).click()
