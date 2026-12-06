@@ -743,6 +743,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Password", exact=True).fill("fixture-password")
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
+    expect(page.locator(".admin-overview-charts")).to_have_attribute("aria-busy", "false", timeout=10000)
     capture_admin_screen(page, "01-overview")
     overview_metrics = page.locator(".admin-metrics article")
     expect(overview_metrics).to_have_count(2)
@@ -754,7 +755,6 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("No matching records today.", exact=True)).to_be_visible()
     expect(page.get_by_role("heading", name="Quick access")).to_be_visible()
     expect(page.get_by_role("button", name="Manage accounts Review profiles, roles, and account access")).to_be_visible()
-    expect(page.get_by_role("button", name="Review analytics Explore request trends and performance")).to_be_visible()
     expect(page.get_by_role("button", name="Investigate system logs Search recorded activity and events")).to_be_visible()
 
     # The notification inbox filters only persisted incident notifications and restores focus on Escape.
@@ -780,34 +780,30 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(notification_trigger).to_be_focused()
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Data & continuity", "Device security"):
+    for removed in ("Analytics & reports", "Data & continuity", "Device security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with Overview, Analytics & reports, Users & roles, System logs, and Settings")
- 
-    navigation.get_by_role("button", name="Analytics & reports", exact=True).click()
-    assert "adminPage=analytics" in page.url
-    expect(page.get_by_role("heading", name="Analytics & reports", level=1)).to_be_visible()
-    expect(page.get_by_role("heading", name="Request performance")).to_be_visible()
-    expect(page.get_by_label("Analytics reporting period")).to_be_visible()
+    expect(page.get_by_role("heading", name="Operational trends")).to_be_visible()
+    expect(page.get_by_label("Overview reporting period")).to_be_visible()
     expect(page.get_by_role("button", name="Export incident performance report as CSV")).to_be_visible()
-    expect(page.get_by_role("heading", name="Request status distribution")).to_be_visible()
-    expect(page.locator(".admin-analytics-status-chart__row").filter(has_text="Resolved").locator("small")).to_have_text("100.0% of requests")
+    expect(page.get_by_role("heading", name="Request status mix")).to_be_visible()
+    expect(page.locator(".admin-overview-donut__legend li").filter(has_text="Resolved").locator("strong")).to_have_text("1")
+    expect(page.get_by_role("heading", name="Requests over time")).to_be_visible()
+    expect(page.locator(".admin-overview-trend circle")).to_have_count(1)
     expect(page.get_by_role("heading", name="Time to first assignment")).to_be_visible()
-    expect(page.get_by_role("heading", name="Daily requests")).to_be_visible()
-    expect(page.locator(".admin-analytics-bars--single .admin-analytics-bar-column")).to_have_count(1)
+    expect(page.locator(".admin-overview-assignment-bars__row")).to_have_count(2)
     expect(page.get_by_text("5 min", exact=True)).to_be_visible()
     expect(page.get_by_text("4 min", exact=True)).to_be_visible()
     daily_values = page.locator(".admin-analytics-data")
     daily_values.locator("summary").click()
-    expect(daily_values.get_by_role("table", name="Daily request counts for the selected reporting period")).to_be_visible()
-    page.get_by_label("Analytics reporting period").select_option("7")
-    expect(page.locator(".admin-analytics-panel")).to_have_attribute("aria-busy", "false", timeout=10000)
-    expect(page.get_by_role("heading", name="Daily requests")).to_be_visible()
-    capture_admin_screen(page, "02-analytics-reports")
-    completed.append("Analytics & reports is a separate, URL-addressable reporting workspace, distinct from the operational Overview")
+    expect(daily_values.get_by_role("table", name="Daily request counts for the selected Overview period")).to_be_visible()
+    page.get_by_label("Overview reporting period").select_option("7")
+    expect(page.locator(".admin-overview-charts")).to_have_attribute("aria-busy", "false", timeout=10000)
+    expect(page.get_by_role("heading", name="Requests over time")).to_be_visible()
+    capture_admin_screen(page, "02-overview-charts")
+    completed.append("Overview consolidates the reporting period, CSV export, area/line trend, doughnut status mix, assignment comparison bars, and daily value table; Analytics navigation is retired")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
     navigation.get_by_role("button", name="Users & roles", exact=True).click()
