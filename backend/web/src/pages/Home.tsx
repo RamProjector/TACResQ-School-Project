@@ -35,6 +35,13 @@ function isAuthRateLimitError(cause: unknown): boolean {
   return typeof message === "string" && /rate limit|too many requests/i.test(message);
 }
 
+function parseRetryAfterSeconds(value: string | null): number | null {
+  const normalized = value?.trim() ?? "";
+  if (!/^\d+$/.test(normalized)) return null;
+  const seconds = Number(normalized);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? Math.min(seconds, 900) : null;
+}
+
 function AdminWorkspaceLoading() {
   return (
     <main className="loading-screen" aria-live="polite">
@@ -53,19 +60,63 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
+  const retryActive = retryAfterSeconds !== null;
+
+  useEffect(() => {
+    if (!retryActive) return;
+    const interval = window.setInterval(() => {
+      setRetryAfterSeconds((current) => current === null || current <= 1 ? null : current - 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [retryActive]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (retryAfterSeconds !== null) return;
     setSubmitting(true);
     setError(null);
     setNotice(null);
     try {
-      const { error: authError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
-      if (authError) {
-        setError(isAuthRateLimitError(authError)
-          ? "Too many sign-in requests were received. Wait before trying again."
-          : "The email or password is incorrect. Check your details and try again.");
+      // Password sign-in must pass through Render's trusted source-IP and
+      // account-plus-source failure limits. Never fall back to direct Auth.
+      const response = await fetch("/api/supabase/auth/login", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      if (response.status === 429) {
+        const retryAfter = parseRetryAfterSeconds(response.headers.get("Retry-After"));
+        if (retryAfter !== null) setRetryAfterSeconds(retryAfter);
+        else setError("Too many sign-in requests were received. Wait before trying again.");
+        return;
       }
+      if ([400, 401, 403, 422].includes(response.status)) {
+        setError("The email or password is incorrect. Check your details and try again.");
+        return;
+      }
+      if (!response.ok) {
+        setError("The sign-in service is temporarily unavailable. Please try again.");
+        return;
+      }
+
+      const session = await response.json() as { access_token?: unknown; refresh_token?: unknown };
+      if (typeof session.access_token !== "string" || !session.access_token.trim()
+        || typeof session.refresh_token !== "string" || !session.refresh_token.trim()) {
+        setError("The sign-in service returned an invalid response. Please try again.");
+        return;
+      }
+      const { error: sessionError } = await getSupabase().auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      });
+      if (sessionError) {
+        setError("Sign-in could not be completed. Check your connection and try again.");
+        return;
+      }
+      setPassword("");
+      setShowPassword(false);
     } catch {
       setError("Sign-in could not be completed. Check your connection and try again.");
     } finally {
@@ -154,15 +205,18 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
                 <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
                 <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-controls="password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
-              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); }}>Forgot password?</button></div>
+              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); setRetryAfterSeconds(null); }}>Forgot password?</button></div>
             </>}
             {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
+            {mode === "signin" && retryAfterSeconds !== null && (
+              <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />Too many sign-in requests. Try again in {retryAfterSeconds} seconds.</div>
+            )}
             {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={17} />{notice}</div>}
-            <button className="button button--primary button--wide" type="submit" disabled={submitting}>
-              {submitting ? <><LoaderCircle size={17} className="spin" /> {mode === "forgot" ? "Sending recovery link…" : "Verifying access…"}</> : mode === "forgot" ? <>Send recovery link <Mail size={17} /></> : <>Open admin portal <ArrowUpRight size={17} /></>}
+            <button className="button button--primary button--wide" type="submit" disabled={submitting || (mode === "signin" && retryAfterSeconds !== null)}>
+              {submitting ? <><LoaderCircle size={17} className="spin" /> {mode === "forgot" ? "Sending recovery link…" : "Verifying access…"}</> : mode === "forgot" ? <>Send recovery link <Mail size={17} /></> : retryAfterSeconds !== null ? <>Try again in {retryAfterSeconds}s</> : <>Open admin portal <ArrowUpRight size={17} /></>}
             </button>
-            {mode === "forgot" && <button className="login-form__back" type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
+            {mode === "forgot" && <button className="login-form__back" type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); setRetryAfterSeconds(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
           </form>
         </div>
       </section>
