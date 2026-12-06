@@ -4,6 +4,7 @@
 - Added opt-in show/hide controls to all three Settings → Sign-in & security password-change fields. Each control has a field-specific accessible name, pressed state, and keyboard focus styling; visibility returns to hidden after a successful password update. Password length checks, current-password verification, and the direct Supabase Auth update call are unchanged.
 - Hardened TOTP retry behavior: a failed enrollment or disable verification clears the one-time code and returns focus to the code field. The TOTP enrollment/disable flow, pending-factor safeguards, AAL2 confirmation, and global sign-out behavior remain unchanged.
 - Updated static regression contracts for the password visibility controls and failed-TOTP retry behavior.
+- Corrected the cross-tab preference conflict guidance: it now directs an operator to reload to consume another tab's saved preferences, rather than promising a discard action that the current UI does not provide. Added a regression assertion for the recovery instruction.
 - The current task explicitly defers full CI/build/browser/security check review until the implementation pass is further along. These latest commits have not yet been validated by those checks; do not describe them as passing.
 - No Supabase schema/data, Auth project settings, migrations, Render configuration, Edge Functions, or production deployment were changed. No merge was performed.
 
