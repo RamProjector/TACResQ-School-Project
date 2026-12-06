@@ -799,3 +799,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Activity Log remains the event-level investigation workspace. Do not merge individual event records into aggregate charts or turn Overview into a historical reporting dashboard.
 - Restore Analytics & Reports as a distinct sidebar item and accept `adminPage=analytics` as a URL route. Use the custom SVG analytics icon and retain Manila-time period selection.
 - Keep metric definitions explicit: the status mix is the current status of requests created during the selected period, not a historical status-transition chart. Use concise empty/loading/error copy and accessible chart/table alternatives.
+
+## Section 177 — Make Device Security event history compact and expandable
+
+- The captured Device Security screen rendered 25 events as fully expanded multi-line records, producing a 7,874px full-page capture. The page was technically paginated, but each event consumed excessive vertical space.
+- Event rows now show a compact summary (event type, account, severity, timestamp) and place the reason, source/device/session status, and exact trace/device/Auth-session search actions inside a native expandable “Event details” disclosure.
+- All existing reference-search actions remain available and retain the exact recorded identifiers. No event data is removed from the UI, and the 25-row server page, export cap, source-scope warning, and severity classification remain unchanged.
+- Regression coverage verifies the disclosure structure, all three reference-search actions, and compact desktop/mobile layout. This is a presentation improvement only; it does not create missing device events or a unified alert engine.
