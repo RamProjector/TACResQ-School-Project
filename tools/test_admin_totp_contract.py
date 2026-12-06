@@ -544,6 +544,8 @@ assert 'const backupCodeInputRef = useRef<HTMLInputElement>(null)' in security_s
 assert 'const removalCodeInputRef = useRef<HTMLInputElement>(null)' in security_status
 assert '<input ref={backupCodeInputRef} id="admin-backup-code"' in security_status
 assert '<input ref={removalCodeInputRef}' in security_status
+assert "pendingEnrollmentId" not in security_status, "Navigation must not automatically unenroll a pending factor that another session may have verified."
+assert "useEffect(() => () => {" not in security_status, "Unmount must preserve pending factors; cancellation must remain an explicit account-owner action."
 assert 'setVerificationCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified.' in security_status
 assert 'setRemovalCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed.' in security_status
 assert 'backupCodeInputRef.current?.focus()' in security_status and 'removalCodeInputRef.current?.focus()' in security_status
