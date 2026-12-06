@@ -54,12 +54,12 @@ def test_current_overview_directory_and_logs_have_distinct_compositions():
     assert "nth-child(4)" in COMPOSITION and "nth-child(5)" in COMPOSITION
 
 
-def test_primary_navigation_restores_settings_without_readding_retired_workspaces():
+def test_primary_navigation_keeps_overview_analytics_and_admin_workspaces_distinct():
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
+    expected = ('label: "Overview"', 'label: "Analytics & reports"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Device security"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
-    for removed in ("Analytics & reports", "Data & continuity", 'label: "Security"'):
+    for removed in ("Data & continuity", 'label: "Security"'):
         assert removed not in nav
 
 
