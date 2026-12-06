@@ -83,6 +83,7 @@ import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.actionLabel
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
+import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -986,7 +987,16 @@ fun ResponderScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentDescription = "Request photo evidence",
                         )
-                        videoPath != null -> AndroidView(
+                        videoPath != null -> Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            IncidentVideoThumbnail(
+                                videoPath = videoPath,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 220.dp),
+                                contentDescription = "Responder video evidence preview",
+                            )
+                            AndroidView(
                             factory = { viewContext ->
                                 VideoView(viewContext).apply {
                                     val controls = MediaController(viewContext)
@@ -1000,8 +1010,9 @@ fun ResponderScreen(
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            )
+                        }
                     }
                     previewEvidenceError?.let { message ->
                         Text(message, color = Color.White, modifier = Modifier.padding(16.dp))
