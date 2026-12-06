@@ -764,6 +764,12 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Preserve the existing explicit scope note and the trace/device/Auth-session search actions on recorded events.
 - Regression coverage keeps the source-specific wording. No device-verifier writer, Edge Function deployment, notification rule, schema, or production setting was added or changed.
 
+## Section 172 — Role-discrepancy detection needs an explicit eligibility policy
+
+- The coursework PDF says an administrator must be warned when a role/permission is assigned to a non-applicable user, but it does not define applicability for requester, responder, driver, or dispatcher accounts.
+- The live `profiles` table has one `role` column and no eligibility/verification marker or separate responder/driver/dispatcher profile table. The existing admin role RPC allowlists the four operational roles, uses the privileged admin flow, blocks changes during active incident assignments, and audits successful role changes; it does not decide whether a target user is eligible for a given role.
+- Keep the existing role set; do not add extra roles or invent eligibility criteria. Ask for the policy before implementing discrepancy detection or notifications.
+
 ## Section 173 — Record the live IDS/IPS log-contract gap without masking it in UI
 
 - The coursework PDF requires the exact fields `session_id`, `log_id`, `actions`, `description`, `ip_address`, `timestamp`, and `device_used`, with operation classes limited to ADD, EDIT, and DELETE.
@@ -778,3 +784,11 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - `user_notifications` currently contains only incident event types (`incident_assigned`, `incident_cancelled`, `incident_message`, `incident_request_created`, `incident_request_updated`, `incident_status_changed)); there is no role-discrepancy or device-security alert event type in the inspected data.
 - Therefore the empty Device Security feed is not caused only by missing correlation links: the trusted device-event writer is not deployed, the device registry/event tables are empty, and the notification data has no security-alert records. Existing correlation search is useful only after a trusted source writes an event with trace/Auth-session/device references.
 - Do not fabricate browser alerts or infer compromise from missing records. A trusted writer, event classification policy, admin notification fan-out, and delivery monitoring require a separately reviewed backend task and explicit approval.
+
+## Section 175 — Make Notification Center empty states state-specific
+
+- Replace the casual “All caught up” header with “No unread items” and “No notifications yet” with “No notifications recorded.”
+- Keep the notification popover generic so it can render any trusted notification written to `user_notifications`; do not fabricate security alerts or imply that incident-only notifications are a complete security feed.
+- The live notification table currently contains incident event types only. Security-alert generation remains a backend source/notification-pipeline task, not a browser-only UI simulation.
+- Regression coverage lives in `tools/test_admin_hci_layout_contract.py`.
+
