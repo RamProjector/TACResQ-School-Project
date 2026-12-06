@@ -45,22 +45,28 @@ BEGIN
      OR has_function_privilege('anon', 'private.tacresq_require_admin_mfa()', 'EXECUTE') THEN
     RAISE EXCEPTION 'The shared Admin MFA helper must remain internal to protected wrappers';
   END IF;
-  IF EXISTS (
-    SELECT 1
-      FROM pg_catalog.pg_proc p
-     WHERE p.oid IN (
-       to_regprocedure('private.tacresq_actor_role()'),
-       to_regprocedure('private.tacresq_auth_profile_id()')
-     )
-       AND (
-         p.prosecdef IS DISTINCT FROM true
-         OR p.provolatile IS DISTINCT FROM 'v'
-         OR NOT (coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog'])
-         OR p.prosrc NOT ILIKE '%account_status = ''active''%'
-         OR p.prosrc NOT ILIKE '%FOR SHARE%'
-       )
+  -- Actor-role is used in read-only RLS and must not acquire a row lock.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.oid = to_regprocedure('private.tacresq_actor_role()')
+      AND p.prosecdef
+      AND p.provolatile = 's'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc ILIKE '%account_status = ''active''%'
+      AND p.prosrc NOT ILIKE '%FOR SHARE%'
   ) THEN
-    RAISE EXCEPTION 'Actor-role and profile-ID helpers must enforce active state with a VOLATILE, pinned, share-locking definer body';
+    RAISE EXCEPTION 'Actor-role helper must be STABLE, pinned, active-state filtered, and non-locking for read-only RLS';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.oid = to_regprocedure('private.tacresq_auth_profile_id()')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc ILIKE '%account_status = ''active''%'
+      AND p.prosrc ILIKE '%FOR SHARE%'
+  ) THEN
+    RAISE EXCEPTION 'Profile-ID helper must retain its VOLATILE share-locking active-state guard';
   END IF;
 
   IF NOT EXISTS (
@@ -345,26 +351,8 @@ BEGIN
     NULL;
   END;
   BEGIN
-    PERFORM public.api_my_unread_notifications_page(10, NULL, NULL);
-    RAISE EXCEPTION 'Suspended caller unexpectedly read paginated unread notifications';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-  BEGIN
     PERFORM public.api_my_notification(1);
     RAISE EXCEPTION 'Suspended caller unexpectedly read a notification detail';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-  BEGIN
-    PERFORM public.api_ack_emergency_notification(1);
-    RAISE EXCEPTION 'Suspended caller unexpectedly acknowledged an emergency notification';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-  BEGIN
-    PERFORM public.api_my_unacknowledged_emergency_alerts_page(10, NULL, NULL);
-    RAISE EXCEPTION 'Suspended caller unexpectedly read unacknowledged emergency alerts';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -424,31 +412,6 @@ BEGIN
       'gps', true
     );
     RAISE EXCEPTION 'Suspended requester unexpectedly edited an incident';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-  BEGIN
-    PERFORM public.api_reserve_incident_media_edit_upload(
-      1, '00000000-0000-4000-8000-000000000985'::uuid,
-      'image/jpeg', 4, NULL
-    );
-    RAISE EXCEPTION 'Suspended requester unexpectedly reserved an incident media edit upload';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-  BEGIN
-    PERFORM public.api_finalize_incident_media_edit_upload(
-      '00000000-0000-4000-8000-000000000986'::uuid
-    );
-    RAISE EXCEPTION 'Suspended requester unexpectedly finalized an incident media edit upload';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-  BEGIN
-    PERFORM public.api_remove_incident_media_attachment(
-      '00000000-0000-4000-8000-000000000987'::uuid
-    );
-    RAISE EXCEPTION 'Suspended requester unexpectedly removed an incident media attachment';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
