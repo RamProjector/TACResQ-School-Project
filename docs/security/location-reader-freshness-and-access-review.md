@@ -28,7 +28,7 @@ The public wrapper and private implementation have explicit authenticated execut
 
 The current `api_active_responder_locations` public RPC delegates to a private SECURITY DEFINER helper. The helper checks that the caller's current profile role is dispatcher before reading location rows. It returns only the latest eligible point per incident/unit and limits results to incidents and individual assignments that are both `en_route`.
 
-The query validates coordinate ranges and non-negative accuracy, and the current helper limits the result to points whose `recorded_at` is within the previous two minutes. The helper has explicit execute grants and the public wrapper is invoker-security.
+The query validates coordinate ranges and non-negative accuracy. The guarded private wrapper checks that the caller has an active account and the `dispatcher` role before invoking the internal coordinate query. The wrapper is executable by authenticated callers; the renamed internal query helper is not directly executable by `PUBLIC`, `anon`, or `authenticated`. The public RPC remains an invoker-security entry point.
 
 The reviewed boundary does not show an obvious route for requesters, responders, drivers, or Admin accounts to use this dispatcher location reader successfully. This conclusion is limited to the reviewed source definitions and grants; it is not a live catalog verification.
 
@@ -43,7 +43,7 @@ Migration `20261205150000_dispatcher_location_receipt_freshness.sql` corrects th
 - `received_at` (falling back to `recorded_at` for legacy rows) controls the two-minute ingestion-recency window and latest-point ordering.
 - `recorded_at` remains the original device capture timestamp and is still returned unchanged.
 - Android continues to label capture age independently: under 30 seconds is Fresh, up to two minutes is Aging, and older captures are Stale. Future capture timestamps are not presented as fresh.
-- The existing dispatcher-only check, incident and assignment `en_route` filters, coordinate validation, and authenticated-only private helper grant are preserved.
+- The existing active-dispatcher wrapper, incident and assignment `en_route` filters, coordinate validation, and authenticated-only execute grant on the guarded wrapper are preserved. The internal coordinate query remains inaccessible directly to client roles.
 
 This is a source-level correction. It does not prove that the migration has been applied to the live Supabase project; deployment state must be verified separately. A client-supplied capture time remains unsuitable as proof of physical presence or as a trusted security timestamp.
 
@@ -61,6 +61,7 @@ This is a source-level correction. It does not prove that the migration has been
 - `supabase/migrations/20261112215429_isolate_per_responder_location_writer.sql`
 - `supabase/migrations/20261112215554_isolate_multi_responder_location_reader.sql`
 - `supabase/migrations/20261122050839_restrict_incident_assignment_table_privileges.sql`
+- `supabase/migrations/20261125020907_account_lifecycle_claimability_and_responder_read_guard.sql`
 - `supabase/migrations/20261023103737_per_responder_assignment_status.sql`
 
-No schema, RPC, client, or production configuration was changed in this review.
+The freshness migration changes only the private reader implementation; the public RPC signature and guarded wrapper remain unchanged. No production database or runtime configuration was changed in this review.
