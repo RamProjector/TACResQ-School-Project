@@ -44,8 +44,13 @@ def test_activity_log_details_keep_sensitive_field_redaction_and_correlation_sea
     assert "SENSITIVE_AUDIT_DETAIL_KEY" in PAGE
     assert "isSensitiveAuditDetailKey" in PAGE
     assert "findRelatedEvents(reference: string)" in PAGE
-    for key in ("trace_id", "correlation_id", "auth_session_id", "provider_request_id", "notification_id", "device_id"):
+    for key in ("trace_id", "auth_session_id", "provider_request_id", "notification_id", "device_id"):
         assert f'getTechnicalReference(event, "{key}")' in PAGE
+    assert 'function getEventRequestCorrelationId(event: AdminInvestigationEvent): string | null' in PAGE
+    assert 'if (event.source !== "api_operation_logs") return null;' in PAGE
+    assert PAGE.count('getTechnicalReference(event, "correlation_id")') == 1
+    assert "Laravel request correlation ID" in PAGE
+    assert "No Auth-session or W3C trace reference was recorded for this event." in PAGE
     assert "Event evidence" in PAGE
     assert "Technical context" in PAGE
 
