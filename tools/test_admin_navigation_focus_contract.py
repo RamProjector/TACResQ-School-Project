@@ -63,3 +63,10 @@ def test_navigation_items_keep_accessible_names_and_current_page_state():
     for label in ("Overview", "Users & roles", "System logs", "Settings"):
         assert f'label: "{label}"' in nav
     assert 'label: "Analytics & reports"' not in nav
+
+def test_responsive_drawer_returns_focus_to_visible_controls():
+    assert 'sidebarCollapseRef.current?.focus();\n    };\n    window.addEventListener("resize", closeWhenDesktop)' in SOURCE
+    assert 'restoreFocus && window.matchMedia("(max-width: 900px)").matches' in SOURCE
+    assert 'document.getElementById("admin-workspace-main")?.focus();' in SOURCE
+    assert 'mobileSidebarCloseRef.current?.focus();' in SOURCE
+    assert 'else sidebarCollapseRef.current?.focus()' not in SOURCE
