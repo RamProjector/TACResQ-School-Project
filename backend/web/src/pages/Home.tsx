@@ -35,13 +35,6 @@ function isAuthRateLimitError(cause: unknown): boolean {
   return typeof message === "string" && /rate limit|too many requests/i.test(message);
 }
 
-function parseRetryAfterSeconds(value: string | null): number | null {
-  const normalized = value?.trim() ?? "";
-  if (!/^\d+$/.test(normalized)) return null;
-  const seconds = Number(normalized);
-  return Number.isSafeInteger(seconds) && seconds > 0 ? Math.min(seconds, 900) : null;
-}
-
 function AdminWorkspaceLoading() {
   return (
     <main className="loading-screen" aria-live="polite">
@@ -60,63 +53,21 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
-  const retryActive = retryAfterSeconds !== null;
-
-  useEffect(() => {
-    if (!retryActive) return;
-    const interval = window.setInterval(() => {
-      setRetryAfterSeconds((current) => current === null || current <= 1 ? null : current - 1);
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [retryActive]);
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setRetryAfterSeconds(null);
     setSubmitting(true);
     setError(null);
     setNotice(null);
     try {
-      // Password sign-in must pass through Render's trusted source-IP and
-      // account-plus-source failure limits. Never fall back to direct Auth.
-      const response = await fetch("/api/supabase/auth/login", {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-      if (response.status === 429) {
-        const retryAfter = parseRetryAfterSeconds(response.headers.get("Retry-After"));
-        if (retryAfter !== null) setRetryAfterSeconds(retryAfter);
-        else setError("Too many sign-in requests were received. Wait before trying again.");
-        return;
+      const { error: authError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
+      if (authError) {
+        setError(isAuthRateLimitError(authError)
+          ? "Too many sign-in requests were received. Wait before trying again."
+          : "The email or password is incorrect. Check your details and try again.");
+      } else {
+        setPassword("");
+        setShowPassword(false);
       }
-      if ([400, 401, 403, 422].includes(response.status)) {
-        setError("The email or password is incorrect. Check your details and try again.");
-        return;
-      }
-      if (!response.ok) {
-        setError("The sign-in service is temporarily unavailable. Please try again.");
-        return;
-      }
-
-      const session = await response.json() as { access_token?: unknown; refresh_token?: unknown };
-      if (typeof session.access_token !== "string" || !session.access_token.trim()
-        || typeof session.refresh_token !== "string" || !session.refresh_token.trim()) {
-        setError("The sign-in service returned an invalid response. Please try again.");
-        return;
-      }
-      const { error: sessionError } = await getSupabase().auth.setSession({
-        access_token: session.access_token,
-        refresh_token: session.refresh_token,
-      });
-      if (sessionError) {
-        setError("Sign-in could not be completed. Check your connection and try again.");
-        return;
-      }
-      setPassword("");
-      setShowPassword(false);
     } catch {
       setError("Sign-in could not be completed. Check your connection and try again.");
     } finally {
@@ -209,87 +160,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
             </>}
             {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
-            {mode === "signin" && retryAfterSeconds !== null && (
-              <div className="inline-alert inline-alert--error" role="status" aria-live="off"><AlertCircle size={17} />Too many sign-in requests. Try again in {retryAfterSeconds} seconds.</div>
-            )}
-            {notice && <div className="inline-alert inline-alert--success" role="status"><CheckCircle2 size={17} />{notice}</div>}
-            <button className="button button--primary button--wide" type="submit" disabled={submitting}>
-              {submitting ? <><LoaderCircle size={17} className="spin" /> {mode === "forgot" ? "Sending recovery link…" : "Verifying access…"}</> : mode === "forgot" ? <>Send recovery link <Mail size={17} /></> : <>Open admin portal <ArrowUpRight size={17} /></>}
-            </button>
-            {mode === "forgot" && <button className="login-form__back" type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); setRetryAfterSeconds(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
-          </form>
-        </div>
-      </section>
-    </main>
-  );
-}
-
-function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => void }) {
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [completed, setCompleted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    if (password.length < 12 || password.length > 72) {
-      setError("Use a password between 12 and 72 characters.");
-      return;
-    }
-    if (password !== confirmation) {
-      setError("The passwords do not match.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const { error: updateError } = await getSupabase().auth.updateUser({ password });
-      if (updateError) throw updateError;
-      setPassword("");
-      setConfirmation("");
-      setShowPassword(false);
-      setShowConfirmation(false);
-      setCompleted(true);
-      const recoveryUrl = new URL(window.location.href);
-      ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => recoveryUrl.searchParams.delete(key));
-      window.history.replaceState(window.history.state, "", `${recoveryUrl.pathname}${recoveryUrl.search}`);
-    } catch (cause) {
-      setError("The password could not be updated. The recovery link may have expired or is no longer valid. Request a new link and try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <main className="login-page login-page--recovery">
-      <section className="login-form-wrap">
-        <div className="login-form-card">
-          <div className="login-mobile-brand"><Brand /></div>
-          <p className="eyebrow">ACCOUNT RECOVERY</p>
-          <h2>{completed ? "Password updated" : "Choose a new password"}</h2>
-          <p className="muted">{completed ? "Your TACResQ password has been updated. Return to sign in with the new password." : "Use a new password for your TACResQ account. Your recovery link must still be valid."}</p>
-          {!completed ? (
-            <form className="login-form" onSubmit={handleUpdate} aria-busy={submitting}>
-              <label htmlFor="new-password">New password</label>
-              <div className="auth-password-control">
-                <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-controls="new-password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-              </div>
-              <label htmlFor="confirm-password">Confirm new password</label>
-              <div className="auth-password-control">
-                <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-controls="confirm-password">{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-              </div>
-              <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
-              {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
-              <button className="button button--primary button--wide" type="submit" disabled={submitting}>{submitting ? <><LoaderCircle size={17} className="spin" /> Updating password…</> : "Update password"}</button>
-            </form>
-          ) : (
-            <button className="button button--primary button--wide" type="button" onClick={onReturnToSignIn}>Return to sign in</button>
-          )}
+            
         </div>
       </section>
     </main>
