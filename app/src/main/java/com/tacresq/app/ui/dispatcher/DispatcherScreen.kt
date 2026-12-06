@@ -86,6 +86,7 @@ import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
+import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -1511,10 +1512,16 @@ private fun IncidentReviewScreen(
                                         }
                                     }
                                     videoPath != null && attachment.mediaKind == "video" -> {
+                                        IncidentVideoThumbnail(
+                                            videoPath = videoPath,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 210.dp),
+                                            onClick = { selectedAttachmentIndex = index },
+                                            contentDescription = "Video attachment ${index + 1} of ${attachments.size}; play full-screen",
+                                        )
                                         OutlinedButton(
                                             onClick = { selectedAttachmentIndex = index },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                                        ) { Text("Play video") }
+                                        ) { Text("Play video full screen") }
                                         videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
                                             Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                             TextButton(
