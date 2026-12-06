@@ -166,6 +166,18 @@ function formatManilaDateTime(value: string) {
   }).format(date);
 }
 
+function formatAnalyticsDay(value: string) {
+  const date = new Date(value + "T00:00:00Z");
+  if (Number.isNaN(date.getTime())) return value;
+  // The RPC returns Manila calendar-day buckets. Format the date-only value
+  // in UTC so a browser in another timezone cannot shift it to the prior day.
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
 function formatDate(value: string | null | undefined) {
   if (!value) return "Time unavailable";
   const date = new Date(value);
@@ -1345,7 +1357,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                           { label: "Cancelled", value: analytics.cancelled },
                         ].map((item) => (
                           <div className="admin-analytics-status-chart__row" key={item.label}>
-                            <div><span>{item.label}</span><strong>{item.value.toLocaleString()}</strong></div>
+                            <div>
+                              <span>{item.label}</span>
+                              <strong>{item.value.toLocaleString()}</strong>
+                              <small>{(analytics.total_requests > 0 ? item.value / analytics.total_requests * 100 : 0).toFixed(1)}% of requests</small>
+                            </div>
                             <div className="admin-analytics-status-chart__track" aria-hidden="true"><i style={{ width: (analytics.total_requests > 0 ? Math.min(100, item.value / analytics.total_requests * 100) : 0) + "%" }} /></div>
                           </div>
                         ))}
@@ -1361,7 +1377,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                       {analytics.daily_requests.length === 0 ? <div className="admin-empty" role="status">No daily request data for this period.</div> : <div className={"admin-analytics-bars" + (analytics.daily_requests.length === 1 ? " admin-analytics-bars--single" : "")} role="img" aria-label={analytics.daily_requests.map((point) => point.day + ": " + point.requests + " requests").join("; ")}>
                         {analytics.daily_requests.map((point) => {
                           const maximum = Math.max(1, ...analytics.daily_requests.map((item) => item.requests));
-                          return <div className="admin-analytics-bar-column" key={point.day} title={point.day + ": " + point.requests + " requests"}><span>{point.requests || ""}</span><div><i style={{ height: Math.max(point.requests > 0 ? 4 : 0, point.requests / maximum * 100) + "%" }} /></div><small>{new Date(point.day + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}</small></div>;
+                          return <div className="admin-analytics-bar-column" key={point.day} title={point.day + ": " + point.requests + " requests"}><span>{point.requests || ""}</span><div><i style={{ height: Math.max(point.requests > 0 ? 4 : 0, point.requests / maximum * 100) + "%" }} /></div><small>{formatAnalyticsDay(point.day)}</small></div>;
                         })}
                       </div>}
                       {analytics.daily_requests.length > 0 && (
