@@ -128,6 +128,8 @@ EXPECTED = {
 # read-only account migrations below are already represented in the live ledger
 # under different versions; the trigger-grant migration is still a draft.
 PENDING = {
+    # PR #395: dispatcher receipt-time freshness fix; repository-only until Supabase deployment approval.
+    "20261205150000_dispatcher_location_receipt_freshness.sql",
     # Logical changes are live under 20261125025825 and 20261125030010,
     # but these repository filenames use different version identities.
     "20261125120000_read_only_account_profile_rls.sql",

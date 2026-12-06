@@ -526,13 +526,13 @@ fun ResponderScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             ScreenHeader(
                 title = "Current call",
-                subtitle = "",
+                subtitle = "Review assignments and manage optional location sharing. Dispatch maintains incident progress.",
                 onOpenNotifications = onOpenNotifications,
             )
         }

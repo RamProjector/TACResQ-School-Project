@@ -41,8 +41,6 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-    private val tokenProvider: () -> String?,
-    private val storageBaseUrl: String,
 ) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
@@ -660,18 +658,6 @@ class SupabaseTacApi private constructor(
         )
     }
 
-    override suspend fun streamIncidentMedia(path: String): IncidentMediaStream {
-        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(mp4|webm)$"))) {
-            "Incident video path is invalid."
-        }
-        val token = tokenProvider()?.takeIf(String::isNotBlank)
-            ?: throw IOException("Your session expired. Sign in again to view this video.")
-        return IncidentMediaStream(
-            url = "${storageBaseUrl.trimEnd('/')}/storage/v1/object/incident-request-media/$path",
-            headers = mapOf("apikey" to AppConfig.SUPABASE_PUBLISHABLE_KEY, "Authorization" to "Bearer $token"),
-        )
-    }
-
     override suspend fun downloadIncidentMedia(path: String): ByteArray {
         require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(jpg|png|webp|mp4|webm)$"))) {
             "Incident media path is invalid."
@@ -823,8 +809,6 @@ class SupabaseTacApi private constructor(
                 retrofit.create(SupabaseRpcWire::class.java),
                 storageRetrofit.create(SupabaseStorageWire::class.java),
                 bridgeRpc,
-                tokenProvider,
-                baseUrl,
             )
         }
     }
