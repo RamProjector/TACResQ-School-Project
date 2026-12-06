@@ -733,3 +733,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Persistent notifications contained incident workflow event types but no security-discrepancy or intrusion-alert event type. No device-verifier Edge Function appeared in the deployed function inventory.
 - The inspected audit source tables do not yet satisfy the exact coursework record contract `session_id, log_id, actions, description, ip_address, timestamp, device_used`; in particular, IP/device fields and normalized ADD/EDIT/DELETE action values were not established.
 - These are live read-only observations, not a claim that all events are absent outside the inspected sources. No production data, schema, Auth setting, Edge Function, Render configuration, or deployment was changed.
+
+## Section 168 — Make Activity Log source-coverage limits visible
+
+- The Activity Log now displays a compact source-coverage note directly below its heading, without adding another nested card or promotional panel.
+- It explains that the feed contains only events recorded by connected sources, that direct Supabase Auth and uninstrumented Android/browser activity may be absent, and that an empty result does not prove there was no suspicious activity.
+- A regression contract requires this disclosure to remain visible. This is an operator-interpretation safeguard, not new telemetry or a claim of complete IDS/IPS coverage.
+- No schema, RPC, grant, event writer, hosted configuration, or production data changed.
