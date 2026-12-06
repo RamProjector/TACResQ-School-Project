@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "backend/web/src/App.tsx").read_text(encoding="utf-8")
 HOME = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
+assert 'import "./PortalVisualFoundation.css";' in HOME
 SETTINGS = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
 TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding="utf-8")
 RECOVERY_DOC = (ROOT / "docs/security/admin-portal-supabase-auth-recovery.md").read_text(encoding="utf-8")
