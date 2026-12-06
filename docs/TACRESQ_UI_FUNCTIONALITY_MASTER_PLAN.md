@@ -753,5 +753,6 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Rename the Overview metric region's accessible label from “Operational snapshot” to “Administration snapshot”; its two measures are matching directory accounts and recorded log entries today, not dispatch operations.
 - Use the purpose-built Admin SVG icons for the Overview activity heading and User Management account-directory heading instead of generic Lucide symbols.
+- Remove the redundant “Directory results” subtitle under the matching-account metric and shorten the zero-record state to “No matching records today.”
 - Preserve the Overview's source-backed activity list and direct “Open today's logs” action. Do not add an analytics dashboard or operational dispatch metrics to this page.
 - The existing Admin directory contract now checks the accessible label and icon selection. No data query, role, permission, or production behavior changed.
