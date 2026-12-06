@@ -122,6 +122,8 @@ def test_overview_uses_admin_snapshot_language_and_custom_icons():
     assert 'aria-label="Operational snapshot"' not in source
     assert '<AdminNavigationIcon name="audit" size={18} /> Recent recorded activity' in source
     assert '<AdminNavigationIcon name="users" size={19} /> Account directory' in source
+    assert "<small>Directory results</small>" not in source
+    assert "No matching records today." in source
 
 
 def test_directory_refresh_invalidates_old_filter_timestamp_and_expanded_row():
