@@ -6,6 +6,7 @@ CONSOLE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="
 WORKSPACE = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
 TYPES = (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
 CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
+PASSWORD_CSS = (ROOT / "backend/web/src/components/AdminPasswordSettings.css").read_text(encoding="utf-8")
 COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
 assert '{ id: "settings", label: "Settings", icon: "settings" }' in CONSOLE
 assert '["overview", "users", "audit", "settings"]' in CONSOLE
@@ -58,7 +59,7 @@ assert 'aria-label={newPasswordVisible ? "Hide new password" : "Show new passwor
 assert 'aria-label={confirmationVisible ? "Hide confirmation password" : "Show confirmation password"}' in password_settings
 assert 'aria-pressed={currentPasswordVisible}' in password_settings and 'aria-pressed={newPasswordVisible}' in password_settings and 'aria-pressed={confirmationVisible}' in password_settings
 assert 'setCurrentPasswordVisible(false)' in password_settings and 'setNewPasswordVisible(false)' in password_settings and 'setConfirmationVisible(false)' in password_settings
-assert '.admin-password-settings__visibility:focus-visible' in CSS
+assert '.admin-password-settings__visibility:focus-visible' in PASSWORD_CSS
 
 assert "reload this page to use the other tab's saved settings" in CONSOLE
 
