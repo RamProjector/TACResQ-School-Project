@@ -72,6 +72,7 @@ def test_overview_contains_period_scoped_source_backed_charts():
     assert "Operational trends" in SOURCE
     assert "Requests over time" in SOURCE
     assert "Request status mix" in SOURCE
+    assert "Current status of requests created during the selected period; this is not a status-transition timeline." in SOURCE
     assert "Time to first assignment" in SOURCE
     assert "Other / unclassified" in SOURCE
     assert "admin-overview-trend" in SOURCE
