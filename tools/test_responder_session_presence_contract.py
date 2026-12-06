@@ -83,6 +83,17 @@ checks = {
         and repository.split("suspend fun claimIncident(", 1)[1].split("suspend fun getClaimableIncidents()", 1)[0].index("heartbeatResponderPresence()")
         < repository.split("suspend fun claimIncident(", 1)[1].split("suspend fun getClaimableIncidents()", 1)[0].index("api.claimIncident(incidentId)")
     ),
+    "dispatcher field-unit directory defaults to online-first and exposes presence filters": (
+        'var unitFilter by rememberSaveable(user.id) { mutableStateOf("all") }' in app_root
+        and '"online" -> units.filter { it.isOnline == true }' in app_root
+        and '"offline" -> units.filter { it.isOnline != true }' in app_root
+        and 'compareByDescending<User> { it.isOnline == true }' in app_root
+        and '"all" to "All units · online first"' in app_root
+        and '"online" to "Online only"' in app_root
+        and '"offline" to "Offline only"' in app_root
+        and 'androidx.compose.material3.IconButton(' in app_root
+        and 'unit.role.label' in app_root
+    ),
     "dispatcher model parses online and last-seen metadata": (
         '@SerializedName("is_online") val isOnline: Boolean? = null' in models
         and '@SerializedName("last_seen_at") val lastSeenAt: String? = null' in models
