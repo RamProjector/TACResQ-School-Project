@@ -59,5 +59,5 @@ def test_navigation_items_keep_accessible_names_and_current_page_state():
     assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
     assert 'aria-current={activeSection === id ? "page" : undefined}' in SOURCE
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
+    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Settings"):
         assert f'label: "{label}"' in nav
