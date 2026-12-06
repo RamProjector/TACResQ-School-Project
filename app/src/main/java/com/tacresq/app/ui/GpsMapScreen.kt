@@ -475,12 +475,11 @@ private fun GpsMapActionControls(
     modifier: Modifier = Modifier,
     hasIncidents: Boolean,
     hasActiveUnits: Boolean,
-    hasLocations: Boolean,
     showFieldUnits: Boolean,
     enabled: Boolean,
     onShowIncidents: () -> Unit,
     onShowActiveUnits: () -> Unit,
-    onShowAll: () -> Unit,
+    onLocate: () -> Unit,
 ) {
     Column(
         modifier = modifier,
@@ -520,10 +519,10 @@ private fun GpsMapActionControls(
             }
         }
         androidx.compose.material3.FilledTonalIconButton(
-            onClick = onShowAll,
-            enabled = enabled && hasLocations,
+            onClick = onLocate,
+            enabled = enabled,
             modifier = Modifier.size(52.dp).semantics {
-                contentDescription = "Fit all visible map locations"
+                contentDescription = "Locate me or refresh my current location"
             },
             shape = RoundedCornerShape(18.dp),
         ) {
@@ -1359,33 +1358,6 @@ fun GpsMapScreen(
                 fitMapPoints(validResponderPoints)
                 locationStatus = "Showing field-unit locations: $freshResponderCount fresh, $agingResponderCount aging, $staleResponderCount stale. Stale pins are not live."
             }
-        }
-    }
-
-    fun showAllVisiblePoints() {
-        val mapPoints = if (role == Role.DISPATCHER) {
-            validIncidentPoints + validResponderPoints
-        } else {
-            validIncidentPoints
-        }
-        val points = mapPoints + listOfNotNull(deviceFix?.let { LatLng(it.latitude, it.longitude) })
-        if (points.isEmpty()) {
-            locationStatus = "No valid map locations are available to show yet."
-            return
-        }
-        if (mapLibreMap == null || !mapStyleLoaded) {
-            locationStatus = "Map is still loading. Try again in a moment."
-            return
-        }
-        fitMapPoints(points)
-        locationStatus = if (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) {
-            "Showing all incident and field-unit locations. Stale unit pins are last known, not live."
-        } else if (deviceFix != null && mapPoints.isNotEmpty()) {
-            "Showing incident locations and your one-time device preview."
-        } else if (points.size == 1) {
-            "Showing the available map location."
-        } else {
-            "Showing all available incident locations."
         }
     }
 
@@ -2849,14 +2821,13 @@ fun GpsMapScreen(
                         .padding(end = 16.dp, bottom = 144.dp),
                     hasIncidents = validIncidentPoints.isNotEmpty(),
                     hasActiveUnits = validResponderLocations.isNotEmpty(),
-                    hasLocations = validIncidentPoints.isNotEmpty() ||
-                        (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
-                        deviceFix != null,
                     showFieldUnits = role == Role.DISPATCHER,
                     enabled = mapStyleLoaded,
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
-                    onShowAll = ::showAllVisiblePoints,
+                    onLocate = {
+                        if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
+                    },
                 )
             }
         }
