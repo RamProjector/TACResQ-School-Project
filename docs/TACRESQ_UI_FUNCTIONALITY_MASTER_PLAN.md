@@ -756,3 +756,10 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Remove the redundant “Directory results” subtitle under the matching-account metric and shorten the zero-record state to “No matching records today.”
 - Preserve the Overview's source-backed activity list and direct “Open today's logs” action. Do not add an analytics dashboard or operational dispatch metrics to this page.
 - The existing Admin directory contract now checks the accessible label and icon selection. No data query, role, permission, or production behavior changed.
+
+## Section 171 — Keep Device Security feed labels source-specific
+
+- Replace the misleading “GLOBAL EVENT STREAM” eyebrow with “DEVICE SECURITY FEED”; the component is not a unified alert engine.
+- Change the loading and empty states to “Loading device-security events…” and “No events recorded in this feed.” This describes the selected source without implying that all security activity has been monitored.
+- Preserve the existing explicit scope note and the trace/device/Auth-session search actions on recorded events.
+- Regression coverage keeps the source-specific wording. No device-verifier writer, Edge Function deployment, notification rule, schema, or production setting was added or changed.
