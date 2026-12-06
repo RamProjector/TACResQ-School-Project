@@ -176,6 +176,14 @@ function parseOptionalPositiveId(value: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+function formatUtcTimestamp(value: string): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) {
+    throw new Error("An Activity Log timestamp was invalid; no CSV was downloaded.");
+  }
+  return new Date(timestamp).toISOString();
+}
+
 function csvCell(value: string): string {
   // CSV quoting alone does not stop spreadsheet formula execution.
   const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(value) ? "'" + value : value;
@@ -186,7 +194,7 @@ function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], pro
   const rows = [
     ["Event reference", "Recorded at (UTC)", "Source", "Category", "Event type", "Actor", "Target", "Incident reference", "Summary"],
     ...events.map((event) => [
-      event.event_id, event.occurred_at, sourceDisplay(event.source), categoryLabels[event.category],
+      event.event_id, formatUtcTimestamp(event.occurred_at), sourceDisplay(event.source), categoryLabels[event.category],
       formatDetailLabel(event.event_type), actorDisplay(event, profile), event.target_label ?? "",
       event.incident_id === null ? "" : String(event.incident_id), event.summary,
     ]),
