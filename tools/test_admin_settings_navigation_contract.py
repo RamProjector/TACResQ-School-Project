@@ -59,3 +59,5 @@ assert 'aria-label={confirmationVisible ? "Hide confirmation password" : "Show c
 assert 'aria-pressed={currentPasswordVisible}' in password_settings and 'aria-pressed={newPasswordVisible}' in password_settings and 'aria-pressed={confirmationVisible}' in password_settings
 assert 'setCurrentPasswordVisible(false)' in password_settings and 'setNewPasswordVisible(false)' in password_settings and 'setConfirmationVisible(false)' in password_settings
 assert '.admin-password-settings__visibility:focus-visible' in CSS
+
+assert "reload this page to use the other tab's saved settings" in CONSOLE
