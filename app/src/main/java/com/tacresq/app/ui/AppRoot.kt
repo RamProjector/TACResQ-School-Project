@@ -649,35 +649,110 @@ internal fun RoleSectionScreen(
 
         when {
             destination == AppDestination.SECONDARY && role == Role.DISPATCHER -> {
-                Text(
-                    "Responder and driver session presence",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                var unitFilter by rememberSaveable(user.id) { mutableStateOf("all") }
+                var showUnitFilter by remember { mutableStateOf(false) }
+                val visibleUnits = remember(units, unitFilter) {
+                    val filtered = when (unitFilter) {
+                        "online" -> units.filter { it.isOnline == true }
+                        "offline" -> units.filter { it.isOnline != true }
+                        else -> units
+                    }
+                    filtered.sortedWith(
+                        compareByDescending<User> { it.isOnline == true }
+                            .thenBy { it.name.lowercase() },
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Responder and driver presence", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when (unitFilter) {
+                                "online" -> "${visibleUnits.size} online"
+                                "offline" -> "${visibleUnits.size} offline"
+                                else -> "${visibleUnits.count { it.isOnline == true }} online · online first"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Box {
+                        androidx.compose.material3.IconButton(
+                            onClick = { showUnitFilter = true },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                val stroke = androidx.compose.ui.graphics.Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                val path = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(w * 0.12f, h * 0.2f)
+                                    lineTo(w * 0.88f, h * 0.2f)
+                                    lineTo(w * 0.58f, h * 0.53f)
+                                    lineTo(w * 0.58f, h * 0.82f)
+                                    lineTo(w * 0.42f, h * 0.72f)
+                                    lineTo(w * 0.42f, h * 0.53f)
+                                    close()
+                                }
+                                drawPath(path, color = MaterialTheme.colorScheme.onSurface, style = stroke)
+                            }
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = showUnitFilter,
+                            onDismissRequest = { showUnitFilter = false },
+                        ) {
+                            listOf("all" to "All units · online first", "online" to "Online only", "offline" to "Offline only").forEach { (value, label) ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        unitFilter = value
+                                        showUnitFilter = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
                 if (units.isEmpty()) {
                     EmptySectionCard("No field units returned", "Check the connection and refresh the queue before making staffing decisions.")
+                } else if (visibleUnits.isEmpty()) {
+                    EmptySectionCard(
+                        if (unitFilter == "online") "No units online" else "No offline units",
+                        if (unitFilter == "online") "No responder or driver currently has a fresh authenticated session." else "All returned field units currently have fresh authenticated sessions.",
+                    )
                 } else {
-                    units.forEach { unit ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                    visibleUnits.forEach { unit ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        unit.name,
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                    )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(unit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(unit.role.label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    androidx.compose.foundation.Canvas(Modifier.size(8.dp)) {
+                                        drawCircle(
+                                            color = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        )
+                                    }
                                     Text(
                                         if (unit.isOnline == true) "Online" else "Offline",
                                         color = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
-                                Text(unit.role.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                unit.phone?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
