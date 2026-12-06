@@ -70,7 +70,7 @@ for page in ('"overview"', '"users"', '"audit"', '"settings"'):
 assert '"analytics"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '"security"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '"settings"' in admin_console
-assert "AdminSettingsPage" in admin_console
+assert "AdminSettingsWorkspace" in admin_console
 assert "navigateToSettingsPage" in admin_console
 assert '"backups"' not in admin_console
 assert 'import AuditLogsPage from "@/pages/AuditLogsPage"' in admin_console
