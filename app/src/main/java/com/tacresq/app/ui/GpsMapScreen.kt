@@ -739,7 +739,16 @@ fun GpsMapScreen(
             visibleIncidents.isNotEmpty() -> "Active report available · no report pin shared."
             else -> "No report pin shared."
         }
-        Role.RESPONDER, Role.DRIVER -> defaultMapStatus
+        Role.RESPONDER -> if (validIncidentPoints.isNotEmpty()) {
+            "Active incident pins · check the recorded location time before opening Google Maps."
+        } else {
+            "No active incident pins are available for your response."
+        }
+        Role.DRIVER -> if (validIncidentPoints.isNotEmpty()) {
+            "Assigned incident locations are shown here. Open Google Maps for driving directions."
+        } else {
+            "No active assigned incident locations are available."
+        }
         Role.DISPATCHER -> if (validResponderLocations.isNotEmpty()) {
             "$defaultMapStatus $freshResponderCount field units currently fresh."
         } else {
