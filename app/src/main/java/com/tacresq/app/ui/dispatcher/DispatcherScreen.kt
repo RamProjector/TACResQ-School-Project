@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +44,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import com.tacresq.app.R
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -638,6 +645,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         enabled = !state.busy,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
+                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Respond")
                     }
                     OutlinedButton(
@@ -646,6 +655,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Show location")
                     }
                 }
@@ -659,7 +670,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 TextButton(
                     onClick = { vm.openIncidentReview(incident.id) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                ) { Text("Review incident and attachments") }
+                ) {
+                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Review incident and attachments")
+                }
                 if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
                     incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
                 ) {
@@ -676,7 +691,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 ) {
                     Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
                 }
-                TextButton(onClick = { onOpenChat(incident.id) }) { Text("Open conversation") }
+                TextButton(onClick = { onOpenChat(incident.id) }) {
+                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open conversation")
+                }
             }
         }
 
