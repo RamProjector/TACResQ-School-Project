@@ -152,7 +152,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
               <label htmlFor="password">Password</label>
               <div className="auth-password-control">
                 <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} aria-controls="password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide characters" : "Show characters"} aria-pressed={showPassword} aria-controls="password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
               <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); }}>Forgot password?</button></div>
             </>}
@@ -222,12 +222,12 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
               <label htmlFor="new-password">New password</label>
               <div className="auth-password-control">
                 <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-pressed={showPassword} aria-controls="new-password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide characters" : "Show characters"} aria-pressed={showPassword} aria-controls="new-password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
               <label htmlFor="confirm-password">Confirm new password</label>
               <div className="auth-password-control">
                 <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
-                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-pressed={showConfirmation} aria-controls="confirm-password">{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide characters" : "Show characters"} aria-pressed={showConfirmation} aria-controls="confirm-password">{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
               <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
               {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
