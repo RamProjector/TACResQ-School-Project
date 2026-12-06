@@ -13,7 +13,7 @@ def test_top_level_navigation_updates_the_route_and_moves_keyboard_focus():
     assert 'if (url.searchParams.get("adminPage") !== route) url.searchParams.set("adminPage", route);' in SOURCE
     assert 'if (url.toString() !== window.location.href) {' in SOURCE
     resolver = SOURCE.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-    assert '["overview", "users", "audit", "security", "settings"]' in resolver
+    assert '["overview", "analytics", "users", "audit", "security", "settings"]' in resolver
     assert 'if (route === "audit-logs") return "audit";' in resolver
     assert ': "overview";' in resolver
 
@@ -25,7 +25,7 @@ def test_primary_navigation_uses_the_custom_admin_svg_icon_family():
     assert 'icon: AdminNavigationIconName' in SOURCE
     assert '<AdminNavigationIcon name={icon} size={17} />' in SOURCE
     assert '<AdminNavigationIcon name={activeSectionIcon} size={22} />' in SOURCE
-    for name in ("overview", "users", "audit", "security", "settings"):
+    for name in ("overview", "analytics", "users", "audit", "security", "settings"):
         assert f'name === "{name}"' in icons
     assert 'viewBox="0 0 24 24"' in icons
     assert 'stroke: "currentColor"' in icons
@@ -59,5 +59,5 @@ def test_navigation_items_keep_accessible_names_and_current_page_state():
     assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
     assert 'aria-current={activeSection === id ? "page" : undefined}' in SOURCE
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    for label in ("Overview", "Users & roles", "System logs", "Device security", "Settings"):
+    for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
         assert f'label: "{label}"' in nav
