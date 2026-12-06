@@ -6,7 +6,7 @@
 - Kept System Logs as the event-investigation surface. Device-security source records may still appear there when present; no separate device inventory/feed or device-security telemetry feature is required for this UI scope.
 - Retained underlying database sources, migrations, RPCs, and native verifier code unchanged. No production schema/data, Auth settings, Edge Functions, Render configuration, or deployments were changed.
 - Updated navigation, browser, account-security, and workspace regression contracts; updated the Admin technical status, master plan, and PR description.
-- Latest commit at this checkpoint: `88a18560293f11c1a2bdd35ad4f093c01bd3f399`. Recheck exact-head CI; no merge performed.
+- Latest implementation commit at this checkpoint: `be7970a1df3c32496ee9c00f7b8819bf996ee458`. Recheck exact-head CI; no merge performed.
 
 ---
 
