@@ -246,6 +246,7 @@ function exportAnalyticsCsv(summary: AdminAnalyticsSummary) {
     ["Active", summary.active],
     ["Resolved", summary.resolved],
     ["Cancelled", summary.cancelled],
+    ["Other / unclassified", Math.max(0, summary.total_requests - summary.pending - summary.active - summary.resolved - summary.cancelled)],
     ["Average assignment minutes", summary.average_assignment_minutes ?? "Not available"],
     ["Median assignment minutes", summary.median_assignment_minutes ?? "Not available"],
     ["Requests with assignment time", summary.assigned_request_count],
