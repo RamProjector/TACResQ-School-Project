@@ -804,7 +804,15 @@ def run_browser_tests(browser: Browser) -> list[str]:
     capture_admin_screen(page, "05-system-logs")
     page.get_by_label("Search system logs").fill("no-such-test-event")
     expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
-    completed.append("System logs exposes live search, date presets, advanced filters, refresh, and pagination")
+    page.get_by_label("Search system logs").fill("failure")
+    expect(page.get_by_text("API operation auth.get_user (failure)", exact=True)).to_be_visible(timeout=10000)
+    with page.expect_download() as download_info:
+        page.get_by_role("button", name="Export CSV", exact=True).click()
+    exported_csv = Path(download_info.value.path()).read_text(encoding="utf-8-sig")
+    assert "Recorded at (UTC)" in exported_csv
+    assert "2026-11-29T02:30:00.000Z" in exported_csv
+    assert "2026-11-29T10:30:00+08:00" not in exported_csv
+    completed.append("System logs exposes live search, date presets, advanced filters, refresh, pagination, and UTC-normalized CSV export")
     
     # Settings exposes only working preferences and the account TOTP control.
     navigation.get_by_role("button", name="Settings", exact=True).click()
