@@ -833,3 +833,13 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Preserve the accessible daily-values table as the exact-value alternative to the visual bars, and retain the existing period-scoped aggregate definitions.
 - Extend the real-browser Analytics test to assert the status-share value against its deterministic fixture.
 - No query, RPC, schema, or production data behavior changes.
+
+
+## Section 181 — Overview snapshot independence and workspace shortcuts
+
+- Overview now has its own unfiltered account-count read. It calls the existing protected `api_admin_list_users_page` wrapper with an empty query, `all` roles, offset zero, and a one-row page, then uses the RPC's exact `total_count`. It must not reuse the Users & Roles directory's search text, role filter, page, or page size.
+- The Overview refresh action refreshes both the total-account snapshot and today's recorded-activity preview. Directory refresh remains scoped to Users & Roles.
+- The two snapshot metrics are explicitly labeled **Total accounts** and **Log records today**. The latter remains the exact count returned by the protected investigation RPC for the Manila calendar day; it is not a count of only the five preview rows.
+- Add Overview quick-access actions to Users & Roles, Analytics & reports, and System Logs using the existing in-app navigation and URL handling.
+- Browser regression coverage checks the total-account label and value, quick-access controls, and that changing directory search/role filters does not contaminate the Overview count.
+- No new RPC, database migration, schema, permission, or production deployment is introduced.
