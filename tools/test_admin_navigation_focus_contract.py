@@ -18,6 +18,21 @@ def test_top_level_navigation_updates_the_route_and_moves_keyboard_focus():
     assert ': "overview";' in resolver
 
 
+
+def test_primary_navigation_uses_the_custom_admin_svg_icon_family():
+    icons = (ROOT / "backend/web/src/components/AdminNavigationIcon.tsx").read_text(encoding="utf-8")
+    assert 'import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";' in SOURCE
+    assert 'icon: AdminNavigationIconName' in SOURCE
+    assert '<AdminNavigationIcon name={icon} size={17} />' in SOURCE
+    assert '<AdminNavigationIcon name={activeSectionIcon} size={22} />' in SOURCE
+    for name in ("overview", "users", "audit", "security", "settings"):
+        assert f'name === "{name}"' in icons
+    assert 'viewBox="0 0 24 24"' in icons
+    assert 'stroke: "currentColor"' in icons
+    assert 'aria-hidden="true"' in icons
+    assert 'focusable="false"' in icons
+
+
 def test_mobile_drawer_stays_hidden_until_open_and_supports_escape_and_backdrop():
     for marker in (
         ".admin-sidebar.admin-sidebar--mobile-open",
