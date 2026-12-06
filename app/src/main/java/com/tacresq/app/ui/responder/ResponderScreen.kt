@@ -539,17 +539,21 @@ fun ResponderScreen(
 
         if (state.syncError != null) item { SyncStatus(state.lastSyncedAtEpochMs, state.syncError) }
 
-        item {
-            OutlinedButton(
-                onClick = vm::refresh,
-                enabled = !state.refreshing && !state.loading,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                if (state.refreshing || state.loading) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp), strokeWidth = 2.dp)
-                    Text("Refreshing assignments…")
-                } else {
-                    Text("Refresh assignments")
+        // The claimable-request error card below already provides a retry action
+        // backed by the same refresh operation. Keep one recovery affordance visible.
+        if (state.dutyStatus != DutyStatus.AVAILABLE || state.claimableError == null) {
+            item {
+                OutlinedButton(
+                    onClick = vm::refresh,
+                    enabled = !state.refreshing && !state.loading,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    if (state.refreshing || state.loading) {
+                        CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp), strokeWidth = 2.dp)
+                        Text("Refreshing assignments…")
+                    } else {
+                        Text("Refresh assignments")
+                    }
                 }
             }
         }
