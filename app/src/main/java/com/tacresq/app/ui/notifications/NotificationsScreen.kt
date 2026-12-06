@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -500,7 +502,7 @@ fun NotificationsAndSafetyScreen(
                     placeholder = { Text("Title, message or request number") },
                     leadingIcon = {
                         Icon(
-                            painter = painterResource(R.drawable.ic_incident_alert),
+                            imageVector = Icons.Default.Search,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -592,11 +594,18 @@ fun NotificationsAndSafetyScreen(
 
             state.error?.let { message ->
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Notifications unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = vm::refresh, enabled = !state.refreshing) { Text("Try again") }
+                    if (state.items.isNotEmpty()) {
+                        Banner(
+                            text = "Couldn't refresh the inbox. Showing the last successfully loaded notifications. $message",
+                            isError = true,
+                        )
+                    } else {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Notifications unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(onClick = vm::refresh, enabled = !state.refreshing) { Text("Try again") }
+                            }
                         }
                     }
                 }
