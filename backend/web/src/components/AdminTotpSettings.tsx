@@ -50,6 +50,7 @@ export default function AdminTotpSettings() {
   const [selectedFactor, setSelectedFactor] = useState("");
   const [disableRequested, setDisableRequested] = useState(false);
   const actionInFlightRef = useRef(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
   const refreshVersion = useRef(0);
   const mountedRef = useRef(false);
   const refresh = useCallback(async () => {
@@ -190,7 +191,9 @@ export default function AdminTotpSettings() {
           if (mountedRef.current) setError("The authenticator was verified, but the elevated session could not be confirmed. Use Retry AAL2 confirmation before continuing.");
         }
       } else if (mountedRef.current) {
+        setCode("");
         setError("That code could not be verified. Enter the current six-digit code from your authenticator app.");
+        codeInputRef.current?.focus();
       }
     } finally {
       actionInFlightRef.current = false;
@@ -280,7 +283,9 @@ export default function AdminTotpSettings() {
       if (mountedRef.current) {
         await refresh();
         if (mountedRef.current) {
+          setCode("");
           setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
+          codeInputRef.current?.focus();
         }
       }
     } finally {
@@ -304,7 +309,7 @@ export default function AdminTotpSettings() {
             <div className="mfa-secret-field"><input id="admin-totp-secret" type={showSecret ? "text" : "password"} readOnly value={enrollment.secret} autoComplete="off" /><button className="button button--quiet" type="button" onClick={() => setShowSecret((value) => !value)}>{showSecret ? "Hide key" : "Show key"}</button></div>
             <form className="admin-totp-form" onSubmit={(event) => { void verifyEnrollment(event); }}>
               <label htmlFor="admin-totp-enroll-code">Six-digit code</label>
-              <input id="admin-totp-enroll-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+              <input ref={codeInputRef} id="admin-totp-enroll-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
               <button className="button button--primary" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and enable TOTP"}</button>
               <button className="button button--quiet" type="button" disabled={busy} onClick={() => { void cancelPendingEnrollment(enrollment.id); }}>Cancel setup</button>
             </form>
@@ -316,7 +321,7 @@ export default function AdminTotpSettings() {
             {verified.length > 1 && <label htmlFor="admin-totp-disable-factor">Authenticator</label>}
             {verified.length > 1 && <select id="admin-totp-disable-factor" value={selectedFactor} onChange={(event) => setSelectedFactor(event.target.value)}>{verified.map((factor) => <option key={factor.id} value={factor.id}>{factor.name}</option>)}</select>}
             <label htmlFor="admin-totp-disable-code">Current six-digit code</label>
-            <input id="admin-totp-disable-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+            <input ref={codeInputRef} id="admin-totp-disable-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
             <button className="button button--danger" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying and disabling…" : "Confirm turn TOTP off"}</button>
             <button className="button button--quiet" type="button" disabled={busy} onClick={() => { setDisableRequested(false); setCode(""); }}>Cancel</button>
           </form>
