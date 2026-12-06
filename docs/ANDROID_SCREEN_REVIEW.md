@@ -165,3 +165,11 @@ This register tracks visible UI findings from source review. A change is not con
 - **Change:** Each field-unit card now shows one presence pill only: “Online” when the authenticated session heartbeat is fresh, otherwise “Offline”. Removed the separate duty-status badge and last-seen line from this compact roster card.
 - **Safety:** Duty status remains intact in the data model and continues to gate assignment eligibility together with fresh online presence and active-assignment checks. This is a presentation-only change; no presence heartbeat, duty status, assignment policy, SQL, or RPC behavior changed. A missing/null presence value is displayed as Offline (fail-closed), matching the rule that only an explicitly online unit is eligible for assignment.
 - **Validation:** Updated the responder session-presence source contract to require one presence label and to ensure duty status and last-seen metadata are not repeated inside the roster card. Automated CI/build validation remains pending.
+
+
+## Dispatcher Field units destination — 2026-12-07
+
+- **Finding:** The separate Field units destination used a large orange summary card (“2 unit profiles returned”) and displayed each unit's duty status (“Available”) without the session-presence state. This conflicts with the dispatcher queue roster, where the operator needs to distinguish a unit that is operationally available from one whose authenticated session is actually online.
+- **Change:** Removed the oversized summary card and its raw profile count. Each unit card now shows one session-presence label only: “Online” for a fresh authenticated heartbeat, otherwise “Offline”. Role remains visible; optional contact detail remains available to dispatch.
+- **Safety:** Duty status is not removed from the model or backend and remains a separate assignment eligibility requirement alongside fresh online presence and active-assignment checks. This destination is informational and does not make a unit assignable. No database, RPC, heartbeat, duty-status, or assignment behavior changed. Missing/null presence displays Offline (fail-closed).
+- **Validation:** Extended the responder session-presence source contract to cover both dispatcher unit-list surfaces. Build, CI, emulator, and device validation remain pending.
