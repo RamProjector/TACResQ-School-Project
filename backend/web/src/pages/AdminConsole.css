@@ -3122,7 +3122,7 @@
 
 
 /* Overview reporting: compact, source-backed charts with a restrained TACResQ palette. */
-.admin-overview-charts { margin:0 0 16px; overflow:hidden; }
+.admin-overview-charts { margin:0 0 16px; overflow:hidden; border-radius:6px; }
 .admin-overview-charts__heading { align-items:flex-start; gap:16px; }
 .admin-overview-charts__heading h2 { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink-deep); font:600 19px var(--display); }
 .admin-overview-charts__controls { display:flex; min-width:0; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:9px; }
@@ -3146,12 +3146,12 @@
 .admin-overview-trend__area { fill:#dce9df; opacity:.8; }
 .admin-overview-trend__line { fill:none; stroke:#547d68; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 .admin-overview-trend circle { fill:#fffefa; stroke:#547d68; stroke-width:2; }
-.admin-overview-trend__labels { display:flex; justify-content:space-between; gap:10px; margin-top:2px; color:#87938e; font-size:9px; }
+.admin-overview-trend__labels { display:flex; justify-content:space-between; gap:10px; margin-top:2px; color:#687a73; font-size:9px; }
 .admin-overview-donut-layout { display:grid; grid-template-columns:minmax(118px,160px) minmax(0,1fr); align-items:center; gap:12px; }
 .admin-overview-donut { display:block; width:100%; max-width:160px; height:auto; overflow:visible; }
 .admin-overview-donut__track { fill:none; stroke:#edf1eb; stroke-width:19; }
 .admin-overview-donut__value { fill:var(--ink-deep); font:600 22px var(--display); }
-.admin-overview-donut__label { fill:#82908a; font:600 8px var(--mono); letter-spacing:.1em; }
+.admin-overview-donut__label { fill:#687a73; font:600 8px var(--mono); letter-spacing:.1em; }
 .admin-overview-donut__legend { display:grid; gap:9px; margin:0; padding:0; list-style:none; }
 .admin-overview-donut__legend li,.admin-overview-donut__legend li > span { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:8px; }
 .admin-overview-donut__legend li > span { justify-content:flex-start; color:#687a73; font-size:10px; }
@@ -3161,7 +3161,7 @@
 .admin-overview-donut__legend-values small { color:#687a73; font:500 9px var(--mono); }
 .admin-overview-assignment-bars { display:grid; gap:17px; padding-top:8px; }
 .admin-overview-assignment-bars__row { display:grid; gap:7px; }
-.admin-overview-assignment-bars__row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#71817b; font-size:10px; }
+.admin-overview-assignment-bars__row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#65766f; font-size:10px; }
 .admin-overview-assignment-bars__row strong { color:#40575a; font:600 11px var(--mono); }
 .admin-overview-assignment-bars__track { height:11px; overflow:hidden; background:#edf1eb; }
 .admin-overview-assignment-bars__track i { display:block; height:100%; background:#86a997; }
