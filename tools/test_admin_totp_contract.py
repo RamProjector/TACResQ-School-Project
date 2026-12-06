@@ -535,3 +535,12 @@ assert '<input ref={codeInputRef} id="admin-totp-disable-code"' in totp_settings
 assert 'setCode("");\n        setError("That code could not be verified.' in totp_settings
 assert 'setCode("");\n          setError("TOTP could not be disabled.' in totp_settings
 assert totp_settings.count('codeInputRef.current?.focus()') == 2, "Failed TOTP verification must clear the one-time code and restore focus to its input."
+
+security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
+assert 'const backupCodeInputRef = useRef<HTMLInputElement>(null)' in security_status
+assert 'const removalCodeInputRef = useRef<HTMLInputElement>(null)' in security_status
+assert '<input ref={backupCodeInputRef} id="admin-backup-code"' in security_status
+assert '<input ref={removalCodeInputRef}' in security_status
+assert 'setVerificationCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified.' in security_status
+assert 'setRemovalCode("");\n      setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed.' in security_status
+assert 'backupCodeInputRef.current?.focus()' in security_status and 'removalCodeInputRef.current?.focus()' in security_status
