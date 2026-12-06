@@ -29,7 +29,7 @@ def test_directory_page_size_control_has_visible_keyboard_focus():
 def test_overview_uses_primary_sidebar_navigation_without_duplicate_shortcuts():
     source = SOURCE.read_text(encoding="utf-8")
     assert "function navigateToSection(section: AdminSection, auditQuery?: string)" in source
-    assert 'className="admin-overview-shortcuts"' in source
+    assert 'className="admin-panel admin-overview-shortcuts"' in source
     assert 'Review analytics' not in source
     assert 'className="admin-navigation"' in source
     assert 'aria-label="Admin sections"' in source
