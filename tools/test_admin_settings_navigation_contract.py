@@ -6,7 +6,7 @@ CONSOLE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="
 WORKSPACE = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
 TYPES = (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
 CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
-assert '{ id: "settings", label: "Settings", icon: Settings }' in CONSOLE
+assert '{ id: "settings", label: "Settings", icon: "settings" }' in CONSOLE
 assert '["overview", "users", "audit", "security", "settings"]' in CONSOLE
 assert 'url.searchParams.set("adminPage", "settings")' in CONSOLE
 assert '"security"].includes(page ?? "")' in CONSOLE
