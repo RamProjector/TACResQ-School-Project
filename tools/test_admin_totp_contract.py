@@ -101,6 +101,7 @@ assert "if (mountedRef.current) setBusy(false);" in disable_body, (
     "TOTP disable finally must not update busy state after unmount."
 )
 assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
+assert totp_settings.count('aria-label="Administrator TOTP"') == 2, "Both TOTP switch states must expose one stable, visible-label-matching accessible name."
 assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
 assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
 assert "Previously issued access tokens may remain valid until they expire" in totp_settings, "Disabling MFA must disclose the access-token expiry window before confirmation."
