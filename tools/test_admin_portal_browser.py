@@ -167,6 +167,14 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 fulfill_json(route, current_session())
             return
 
+        if "/auth/v1/factors/" in url and request.method == "POST" and url.endswith("/challenge"):
+            fulfill_json(route, {"id": "browser-test-challenge", "type": "totp", "expires_at": int(time.time()) + 60})
+            return
+
+        if "/auth/v1/factors/" in url and request.method == "POST" and url.endswith("/verify"):
+            fulfill_json(route, {"code": "mfa_verification_failed", "message": "Invalid authenticator code"}, status=403)
+            return
+
         if "/auth/v1/factors" in url:
             factors = current_session()["user"]["factors"]
             fulfill_json(route, {
@@ -632,6 +640,16 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Verify your identity")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Enter the current six-digit code from Google Authenticator")).to_be_visible()
     expect(page.locator(".admin-sidebar")).to_have_count(0)
+    mfa_code = page.get_by_label("Six-digit authenticator code")
+    mfa_code.fill("000000")
+    mfa_code.press("Enter")
+    expect(page.get_by_role("alert")).to_contain_text("could not be verified", timeout=10000)
+    expect(mfa_code).to_be_focused(timeout=5000)
+    mfa_code.fill("000000")
+    page.get_by_role("button", name="Verify and continue").click()
+    expect(page.get_by_role("alert")).to_contain_text("could not be verified", timeout=10000)
+    expect(mfa_code).to_be_focused(timeout=5000)
+    completed.append("MFA verification restores keyboard focus after failed Enter and button submissions")
     completed.append("Admin credentials cannot bypass the verified TOTP/AAL2 gate")
     page.close()
 
@@ -709,7 +727,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
     expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
     expect(page.get_by_text("ON", exact=True)).to_be_visible()
-    expect(page.get_by_role("switch", name="Disable administrator TOTP")).to_be_visible()
+    expect(page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
     expect(page.get_by_text("Backup authenticators can be managed in the backup-authenticator section below.", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
     expect(page.get_by_role("heading", name="Change password")).to_be_visible()
@@ -717,7 +735,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_label("New password", exact=True)).to_be_visible()
     expect(page.get_by_label("Confirm new password")).to_be_visible()
     expect(page.get_by_role("heading", name="WebAuthn passkeys")).to_be_visible()
-    page.get_by_role("switch", name="Disable administrator TOTP").click()
+    page.get_by_role("switch", name="Administrator TOTP").click()
     expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
     page.get_by_role("button", name="Cancel", exact=True).click()
     completed.append("Settings exposes the enabled TOTP switch and the security consequence before disabling it")
@@ -733,7 +751,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Settings", exact=True).click()
     off_page.get_by_role("button", name="Sign-in & security", exact=True).click()
     expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
-    expect(off_page.get_by_role("switch", name="Enable administrator TOTP")).to_be_visible()
+    expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
     completed.append("an AAL1 account with TOTP off can reach Settings and sees the enable control")
     off_page.close()
 
