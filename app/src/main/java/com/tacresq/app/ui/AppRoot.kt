@@ -639,7 +639,7 @@ internal fun RoleSectionScreen(
         }
         AppDestination.CHAT -> "Messages"
         AppDestination.ALERTS -> "Notifications"
-        AppDestination.PROFILE -> "Profile"
+        AppDestination.PROFILE -> profileSubpage ?: "Profile"
         AppDestination.PRIMARY, AppDestination.MAP -> "TACResQ"
     }
     val activeCount = incidents.count { it.status.isActive }
@@ -901,7 +901,6 @@ internal fun RoleSectionScreen(
                             androidx.compose.material3.TextButton(onClick = { profileSubpage = null }) {
                                 Text("Back to profile")
                             }
-                            Text(profileSubpage.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         }
                         when (profileSubpage) {
                             "Account" -> {
