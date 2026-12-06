@@ -2547,19 +2547,6 @@
 
 
 /* Security workspace — compact, report-like hierarchy shared by live controls. */
-.admin-security-intro {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:18px;
-  margin:0 0 14px;
-  padding:0 0 14px;
-  border-bottom:1px solid var(--line,#e1e5dc);
-}
-.admin-security-intro > div { min-width:0; }
-.admin-security-intro .admin-eyebrow { margin:0 0 5px; }
-.admin-security-intro h2 { display:flex; align-items:center; gap:9px; margin:0; color:var(--ink-deep); font-size:18px; letter-spacing:-.02em; }
-.admin-security-intro > p { max-width:420px; margin:0; color:var(--muted,#718081); font-size:12px; line-height:1.5; }
 .admin-security-status { margin-top:0; padding:20px; border-radius:0; }
 .admin-security-status .admin-panel__heading { padding-bottom:14px; border-bottom:1px solid #e7eae3; }
 .admin-security-status .admin-panel__heading h2 { font-size:16px; }
@@ -2593,27 +2580,10 @@
 .admin-passkeys__intro { max-width:850px; font-size:11px; line-height:1.5; }
 .admin-passkeys__assurance { padding:11px 13px; border-radius:0; font-size:11px; line-height:1.5; }
 .admin-passkeys__item { border-radius:0; }
-.admin-device-security { margin-top:14px; padding:20px; border-radius:0; }
-.admin-device-security__heading { padding-bottom:12px; border-bottom:1px solid var(--admin-border,#e1e5dc); }
-.admin-device-security__heading h2 { font-size:16px; }
-.admin-device-security__heading p:last-child { font-size:11px; }
-.admin-device-security__global-events { gap:10px; padding:14px 0; }
-.admin-device-security__events-heading p:last-child { max-width:680px; font-size:11px; }
-.admin-device-security__global-list li { padding:13px 0; }
-.admin-device-security__device { border-radius:0; background:#fbfcf9; }
-.admin-device-security__history { border-radius:0; }
-.admin-device-security__dialog { border-radius:0; }
-.admin-device-security__dialog-backdrop { backdrop-filter:blur(3px); }
 .admin-security-status button:focus-visible,
 .admin-passkeys button:focus-visible,
-.admin-device-security button:focus-visible,
-.admin-device-security input:focus-visible,
-.admin-device-security select:focus-visible,
-.admin-device-security textarea:focus-visible { outline:2px solid var(--focus,#9a5c43); outline-offset:2px; }
 @media (max-width:760px) {
-  .admin-security-intro { align-items:flex-start; flex-direction:column; gap:6px; }
-  .admin-security-intro > p { max-width:none; }
-  .admin-security-status,.admin-passkeys,.admin-device-security { padding:15px; }
+  .admin-security-status,.admin-passkeys,
   .admin-security-status__revocation,.admin-security-status__backup { flex-direction:column; align-items:stretch; gap:10px; }
   .admin-security-status__revocation > button,.admin-security-status__backup > button { align-self:flex-start; }
 }
@@ -2623,7 +2593,7 @@
   .admin-security-status__factor-list li > span:last-child { min-width:0; flex:1 1 180px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .admin-security-status *, .admin-passkeys *, .admin-device-security * { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+  .admin-security-status *, .admin-passkeys *, 
 }
 
 
