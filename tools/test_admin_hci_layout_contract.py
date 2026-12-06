@@ -30,6 +30,7 @@ assert "closeMobileSidebar(true);" in SOURCE
 assert "visibility: hidden" in CSS and "visibility: visible" in CSS
 assert '"No unread items"' in NOTIFICATIONS
 assert '"No notifications recorded."' in NOTIFICATIONS
+assert 'className="admin-notification-state" role="status"' in NOTIFICATIONS
 assert "All caught up" not in NOTIFICATIONS
 
 # Nested panels are visually flattened into subsections, not card-on-card surfaces.
