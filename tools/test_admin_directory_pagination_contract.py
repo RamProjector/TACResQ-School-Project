@@ -12,7 +12,7 @@ def test_directory_page_size_is_user_configurable():
     assert source.index("const directoryFilterPending =") < source.index("const filteredUsers =")
     assert 'id="admin-directory-page-size"' in source
     assert 'aria-label="Accounts per page"' in source
-    assert "setPage(0); setPageSize(Number(event.target.value)" in source
+    assert "setPage(0); setPageSize(nextPageSize); setPreferences((current) => ({ ...current, directoryPageSize: nextPageSize }))" in source
     assert "getAdminUsersPage(pageSize, page * pageSize" in source
     assert "}, [activeSection, page, pageSize, debouncedQuery, roleFilter]);" in source
     assert '<label className="admin-page-size"><span>Rows</span><select id="admin-directory-page-size" value={pageSize}' in source
