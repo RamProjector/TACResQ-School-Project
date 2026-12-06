@@ -686,9 +686,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     for removed in ("Data & continuity",):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, Device security, and Settings")
+    completed.append("verified AAL2 Admin enters the portal with Overview, Analytics & reports, Users & roles, System logs, Device security, and Settings")
  
     navigation.get_by_role("button", name="Analytics & reports", exact=True).click()
+    assert "adminPage=analytics" in page.url
     expect(page.get_by_role("heading", name="Analytics & reports", level=1)).to_be_visible()
     expect(page.get_by_role("heading", name="Request performance")).to_be_visible()
     expect(page.get_by_label("Analytics reporting period")).to_be_visible()
