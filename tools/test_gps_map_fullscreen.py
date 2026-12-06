@@ -30,20 +30,19 @@ assert "GpsMapActionControls(" in map_screen
 assert "heightIn(min = 60.dp)" in map_screen
 assert 'contentDescription = "Center map on active incidents"' in map_screen
 assert 'contentDescription = "Center map on responder field units"' in map_screen
-assert 'contentDescription = "Fit all visible map locations"' in map_screen
+assert 'contentDescription = "Locate me or refresh my current location"' in map_screen
 assert "showFieldUnits = role == Role.DISPATCHER" in map_screen
 assert ".align(Alignment.BottomEnd)" in map_screen
 assert "map.uiSettings.setCompassEnabled(true)" in map_screen
 assert "GpsMapFilterButtons(" not in map_screen
 assert 'Text("Incidents", maxLines = 1)' not in map_screen
 assert 'Text("Field units", maxLines = 1)' not in map_screen
-assert 'contentDescription = if (deviceFix == null) "Locate me" else "Refresh location"' in map_screen
-assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" in map_screen
-assert "enabled = false" in map_screen
-assert "LocationButton(" in map_screen
+assert "onLocate = {" in map_screen
+assert "if (locationProvider.hasPermission()) locateOnce() else onLocateClick()" in map_screen
+assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" not in map_screen
+assert "LocationButton(" not in map_screen
 assert "showNavigationActions = role != Role.REQUESTER" in map_screen
 assert "MapLoadStatusOverlay(isLoading = !mapDataLoaded && !mapLoadError)" in map_screen
-assert "onPermissionResult = { granted ->" in map_screen
 assert "if (isLocationRequestInProgress) return" in map_screen
 assert "isLocationRequestInProgress = false" in map_screen
 assert "collapsedMapSummary" in map_screen
