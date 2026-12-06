@@ -8,8 +8,8 @@ TYPES = (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encodin
 CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
 COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
 assert '{ id: "settings", label: "Settings", icon: "settings" }' in CONSOLE
-assert '["overview", "analytics", "users", "audit", "settings"]' in CONSOLE
-assert 'label: "Analytics & reports"' in CONSOLE
+assert '["overview", "users", "audit", "settings"]' in CONSOLE
+assert 'label: "Analytics & reports"' not in CONSOLE
 assert 'label: "Device security"' not in CONSOLE
 assert "AdminDeviceSecurity" not in CONSOLE
 assert 'url.searchParams.set("adminPage", "settings")' in CONSOLE
