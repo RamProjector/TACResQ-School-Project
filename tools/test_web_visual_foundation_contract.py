@@ -178,10 +178,9 @@ assert 'id="admin-backup-enrollment-guidance"' in admin_security
 assert '.admin-security-status__enrollment { display:none !important; }' in admin_css
 
 # Security workspace code keeps functional controls; technical coverage notes live in repository docs.
-assert 'className="admin-security-intro"' in admin_console
-assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Device security</h2>' in admin_console
+assert "AdminDeviceSecurity" not in admin_console
+assert 'label: "Device security"' not in admin_console
 assert '<AdminSecurityStatus />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text() and '<AdminPasskeys />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
-assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
 assert 'Security coverage &amp; deployment notes' not in admin_security
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console
@@ -192,17 +191,20 @@ assert '.admin-security-status { break-inside:auto !important; }' in admin_css
 assert '.admin-security-status__factor-list li,' in admin_css
 assert '.admin-security-status__confirm { display:none !important; }' in admin_css
 
-# Analytics announcements and labels must communicate only the changed state and its scope.
-assert '<section className="admin-panel admin-analytics-panel"' in admin_console
-assert 'aria-labelledby="admin-analytics-title"' in admin_console
+# Overview reporting charts retain truthful source, scope, and loading semantics.
+assert '<section className="admin-panel admin-overview-charts"' in admin_console
+assert 'aria-labelledby="admin-overview-charts-title"' in admin_console
 assert 'aria-busy={analyticsLoading}' in admin_console
-assert '<div className="admin-empty" role="status" aria-live="polite"><LoaderCircle' in admin_console
-assert '<section className="admin-analytics-card admin-analytics-status-chart" aria-labelledby="admin-status-distribution-title">' in admin_console
-assert '<h3 id="admin-status-distribution-title">Request status distribution</h3>' in admin_console
-assert "Current status of requests created in this period; not a historical status timeline." in admin_console
-assert '<span>Period (Manila time)</span>' in admin_console
+assert 'Request status mix' in admin_console
+assert 'Requests over time' in admin_console
+assert 'Time to first assignment' in admin_console
+assert 'Other / unclassified' in admin_console
+assert 'admin-overview-trend' in admin_console and 'admin-overview-donut' in admin_console
+assert 'admin-overview-assignment-bars' in admin_console
+assert 'aria-label="Overview reporting period"' in admin_console
 assert 'No daily request data for this period.' in admin_console
 assert 'No daily data for this period.' not in admin_console
+assert 'activeSection === "analytics"' not in admin_console
 
 # A shrinking server-side account set must move the directory back to its last valid page.
 assert "if (page > 0 && page * pageSize >= userPage.total_count)" in admin_console
