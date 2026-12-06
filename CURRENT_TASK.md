@@ -1,3 +1,33 @@
+## 2026-12-06 — Continue Admin IPS work in the existing latest PR #401
+
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`, based on `main`. Do not create another PR or move these changes to a different feature branch.
+- The branch was compared with `main`: zero commits behind; GitHub reported it mergeable at the latest check. Existing review threads were resolved. Recheck exact-head status before any merge decision.
+- Admin login/recovery/MFA/TOTP and navigation improvements remain in this PR. Uiverse login-form and toggle-switch collections are interaction references only; keep TACResQ's charcoal/sage/coral design tokens and accessible behavior.
+- Browser password sign-in now uses the existing Render `POST /api/supabase/auth/login` proxy, the same server-enforced path used by Android. The browser validates access/refresh tokens and calls Supabase `auth.setSession`; it has no direct password-sign-in fallback. The route requires trusted Cloudflare `CF-Connecting-IP`, applies 120 requests/60 seconds per source IP and five failed attempts/15 minutes per normalized email+source pair, and returns `Retry-After`. The browser countdown mirrors this response only; the server remains authoritative. Recovery email, refresh, sign-out, password update, and MFA/factor operations remain direct Supabase Auth.
+- Activity Log correlation semantics were corrected: only `api_operation_logs` exposes its request-scoped Laravel `correlation_id`; row-local UUIDs from other sources are no longer presented as cross-source links. Event details now state when Auth-session and W3C trace references are both absent.
+- Updated the Admin auth contract, Render proxy contract, browser smoke tests, auth boundary documentation, technical status, and Admin IPS master plan. Corrected the Admin IPS skill's stale Section 74 reference: the current plan numbering jumps from Section 73 to Section 75; the relevant current context is now linked to Sections 76–84, 98–105, 117, 127, and 162–167.
+- Read-only connected Supabase snapshot at 2026-12-06 15:29 UTC:
+  - `api_operation_logs`: 43 rows; all have trace IDs, none have Auth-session or actor references.
+  - `app_action_audit_logs`: 75 rows; all have actor, Auth-session, and trace references. Current action strings are `duty_status_changed` (39), `incident_message_sent` (14), and `notification_marked_read` (22).
+  - `incident_status_logs`: 64 rows; 62 have Auth-session/trace references and all have actor references.
+  - `incident_assignment_events`: 14 rows; all have actor/session/trace references.
+  - `device_security_events`, device registry/session/challenge/integrity tables, Postgres `auth.audit_log_entries`, and `fcm_delivery_attempts`: zero rows.
+  - Supabase log explorer showed 49 `auth_audit_logs` in its current query window; these are not mirrored into Postgres `auth.audit_log_entries`.
+  - Persistent notifications contain incident workflow event types only; no security-discrepancy/intrusion alert type was found.
+  - The deployed Edge Function inventory did not include the device-verifier function.
+  - The inspected audit-source tables do not yet satisfy the exact coursework field contract `session_id, log_id, actions, description, ip_address, timestamp, device_used`; IP/device fields and normalized ADD/EDIT/DELETE action values were not established.
+- No production migrations, Auth settings, Edge Functions, Render configuration, or database data were changed. No production deployment was performed.
+- Latest exact-head validation snapshot: Frontend Review passed; Admin frontend TypeScript/Vite build passed; migration replay and read-only profile verification passed. Source checks, Android debug/release builds, CodeQL, RPC grant checks, and QA stress/browser capture were still running at the last observation. Do not merge while any required check is pending or failing.
+- Next task order:
+  1. Finish exact-head CI and resolve any failures without regressing main.
+  2. Continue screen-by-screen UI and logic review in this same PR, starting with Overview and Users & Roles, then System Logs and Device Security.
+  3. Close the IDS/IPS coursework data-contract gap: exact seven fields, per-user/session records, and ADD/EDIT/DELETE normalization must be supported by trusted writers, not UI-only labels.
+  4. Restore/verify device-verifier telemetry and security-discrepancy detection/notification; zero device rows and missing verifier deployment mean the current empty feed is not proof of safety.
+  5. Investigate FCM delivery coverage separately; zero delivery-attempt rows do not prove push delivery.
+- Preserve the user's existing constraints: no unnecessary role expansion, keep the single role-per-profile model unless a reviewed requirement requires otherwise, no destructive production changes, and no merge with pending/failing checks.
+
+---
+
 ## 2026-12-03 — Protect the Activity Log workflow and repair Admin stylesheet artifact
 
 - Added an Activity Log regression contract covering search, category/source filters, Manila date presets, actor/target/incident filters, active-filter clearing, refresh, pagination, bounded complete CSV export, event detail expansion, sensitive-field redaction, and technical correlation searches.
