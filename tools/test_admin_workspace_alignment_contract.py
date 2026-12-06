@@ -62,7 +62,7 @@ def test_primary_navigation_keeps_overview_analytics_and_admin_workspaces_distin
         assert marker in nav
     assert 'id: "analytics", label: "Analytics & reports", icon: "analytics"' in nav
     assert '"analytics"' in NAV_ICON and 'name === "analytics"' in NAV_ICON
-    assert '["overview", "analytics", "users", "audit", "security", "settings"]' in SOURCE
+    assert '["overview", "analytics", "users", "audit", "settings"]' in SOURCE
     for removed in ("Data & continuity", 'label: "Security"', 'label: "Device security"'):
         assert removed not in nav
 
