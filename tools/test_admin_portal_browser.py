@@ -156,16 +156,28 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 },
             )
             return
-        if "/auth/v1/token" in url and "grant_type=password" in url:
+        if "/api/supabase/auth/login" in url and request.method == "POST":
             if login == "invalid":
-                fulfill_json(route, {
-                    "code": "invalid_credentials",
-                    "msg": "Invalid login credentials",
-                    "message": "Invalid login credentials",
-                }, status=400)
+                fulfill_json(route, {"message": "The email or password is incorrect."}, status=401)
+            elif login == "rate_limited":
+                route.fulfill(
+                    status=429,
+                    content_type="application/json",
+                    headers={
+                        "Access-Control-Allow-Origin": "http://127.0.0.1:4173",
+                        "Cache-Control": "no-store, private",
+                        "Retry-After": "60",
+                    },
+                    body=json.dumps({"message": "Too many sign-in attempts. Please retry shortly."}),
+                )
+            elif login == "unavailable":
+                fulfill_json(route, {"message": "The sign-in service is temporarily unavailable."}, status=503)
             else:
                 fulfill_json(route, current_session())
             return
+
+        if "/auth/v1/token" in url and "grant_type=password" in url:
+            raise AssertionError("Admin web bypassed the Render password-login throttle.");
 
         if "/auth/v1/factors/" in url and request.method == "POST" and url.endswith("/challenge"):
             fulfill_json(route, {"id": "browser-test-challenge", "type": "totp", "expires_at": int(time.time()) + 60})
@@ -614,6 +626,30 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
     expect(page.locator(".admin-sidebar")).to_have_count(0)
     completed.append("invalid credentials remain on the isolated administrator sign-in screen")
+    page.close()
+
+    # Browser throttling mirrors the server Retry-After response and blocks repeat submissions.
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    mock_supabase(page, login="rate_limited")
+    page.goto(BASE_URL, wait_until="domcontentloaded")
+    page.get_by_label("Email address").fill("admin@example.test")
+    page.get_by_label("Password", exact=True).fill("wrong-password")
+    page.get_by_role("button", name="Open admin portal").click()
+    expect(page.get_by_role("alert")).to_contain_text("Try again in 60 seconds")
+    expect(page.get_by_role("button", name="Try again in 60s")).to_be_disabled()
+    completed.append("server Retry-After disables browser password retries without a client-side security counter")
+    page.close()
+
+    # An unavailable Render proxy must fail closed rather than bypassing the throttle.
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    mock_supabase(page, login="unavailable")
+    page.goto(BASE_URL, wait_until="domcontentloaded")
+    page.get_by_label("Email address").fill("admin@example.test")
+    page.get_by_label("Password", exact=True).fill("fixture-password")
+    page.get_by_role("button", name="Open admin portal").click()
+    expect(page.get_by_role("alert")).to_contain_text("temporarily unavailable")
+    expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
+    completed.append("browser sign-in fails closed when Render is unavailable and never falls back to direct Supabase Auth")
     page.close()
 
     # A signed-in non-admin must not enter the Admin workspace.
