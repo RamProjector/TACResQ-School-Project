@@ -42,6 +42,9 @@ assert 'aria-pressed={showPassword}' in HOME
 assert 'aria-controls="password"' in HOME
 assert 'aria-controls="new-password"' in HOME
 assert 'aria-controls="confirm-password"' in HOME
+assert 'setPassword(""); setShowPassword(false);' in HOME
+assert 'setPassword("");\n      setConfirmation("");' in HOME
+assert 'aria-busy={submitting}' in HOME
 assert 'If an account matches that email address' in HOME
 assert 'Too many sign-in requests were received' in HOME
 assert 'Forgot password?' in HOME
