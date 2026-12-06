@@ -1,11 +1,12 @@
-## 2026-12-07 — Visual review of Admin screen captures and Device Security refinement
+## 2026-12-07 — Retire the separate Device Security page (PR #401)
 
-- Reviewed the actual GitHub Actions Admin screen-capture artifact from the current browser QA run (Overview, Analytics, Device Security, Users & roles, System Logs, Settings, login, MFA, and mobile Users & roles).
-- Found Device Security's full-page capture was 7,874px tall because every one of the 25 paginated event rows displayed all reason/correlation metadata and search actions inline.
-- Updated `AdminDeviceSecurity.tsx` so each row shows event type, account, severity, and timestamp in a compact summary. Reason, source/device/session status, and the exact trace/device/Auth-session search actions are now inside a native expandable “Event details” disclosure.
-- Updated `AdminDeviceSecurity.css` for compact row spacing and responsive layout; retained all 25-row server paging, exact-reference searches, source warning, export cap, and severity metadata.
-- Extended `tools/test_admin_totp_contract.py` to guard the expandable details structure, all three correlation actions, and compact CSS. Documented in master plan Section 177.
-- Recheck the exact PR head after the commits and wait for all required checks. No live database, migrations, Auth settings, or deployment changed.
+- Removed Device Security from the Admin primary navigation, route allowlist, and rendered page. A stale `?adminPage=security` route now falls back to Overview.
+- Deleted the unused `AdminDeviceSecurity.tsx` page component and its page-specific stylesheet; removed the obsolete page styles from `AdminConsole.css`.
+- Kept personal account protection (TOTP, backup authenticators, WebAuthn, and current-account session controls) in Settings → Sign-in & security.
+- Kept System Logs as the event-investigation surface. Device-security source records may still appear there when present; no separate device inventory/feed or device-security telemetry feature is required for this UI scope.
+- Retained underlying database sources, migrations, RPCs, and native verifier code unchanged. No production schema/data, Auth settings, Edge Functions, Render configuration, or deployments were changed.
+- Updated navigation, browser, account-security, and workspace regression contracts; updated the Admin technical status, master plan, and PR description.
+- Latest commit at this checkpoint: `88a18560293f11c1a2bdd35ad4f093c01bd3f399`. Recheck exact-head CI; no merge performed.
 
 ---
 
@@ -20,7 +21,7 @@
   - Analytics & reports: restore the separate, URL-addressable reporting workspace beside Overview, with period-scoped aggregates, status mix, first-assignment timing, daily trend, and CSV export.
   - Users & Roles: flattened nested activity results, shorter per-user activity controls, and removal of redundant session labels while retaining per-user logs and session drill-down.
   - System Logs: source-scoped Laravel request correlation IDs and a visible source-coverage disclosure.
-  - Device Security: source-specific feed wording and correlation search actions; no implication that an empty source feed means complete monitoring.
+  - Device Security: separate page retired; System Logs remains the investigation surface for source records when present.
   - Settings: compact navigation and flatter sections, with the promotional overview markup removed.
   - Notifications: use precise inbox empty states (“No unread items” / “No notifications recorded”) without implying security-alert coverage.
 - Uiverse login-form and toggle-switch collections are interaction-pattern references only. Keep TACResQ's existing charcoal/sage/coral design tokens and accessible behavior; do not copy third-party components wholesale.
@@ -59,9 +60,9 @@
 - Latest exact-head validation snapshot: Frontend Review passed; Admin frontend TypeScript/Vite build passed; migration replay and read-only profile verification passed. Source checks, Android debug/release builds, CodeQL, RPC grant checks, and QA stress/browser capture were still running at the last observation. Do not merge while any required check is pending or failing.
 - Next task order:
   1. Finish exact-head CI and resolve any failures without regressing main.
-  2. Continue screen-by-screen UI and logic review in this same PR, starting with Overview and Users & Roles, then System Logs and Device Security.
+  2. Continue screen-by-screen UI and logic review in this same PR, starting with Overview and Users & Roles, then System Logs and Settings. Do not restore the separate Device Security page unless a documented requirement changes.
   3. Close the IDS/IPS coursework data-contract gap: exact seven fields, per-user/session records, and ADD/EDIT/DELETE normalization must be supported by trusted writers, not UI-only labels.
-  4. Restore/verify device-verifier telemetry and security-discrepancy detection/notification; zero device rows and missing verifier deployment mean the current empty feed is not proof of safety.
+  4. Keep device-verifier telemetry and device-security alerting deferred; they are not prerequisites for the Admin UI and must not be presented as required page work without a documented criterion.
   5. Investigate FCM delivery coverage separately; zero delivery-attempt rows do not prove push delivery.
 - Preserve the user's existing constraints: no unnecessary role expansion, keep the single role-per-profile model unless a reviewed requirement requires otherwise, no destructive production changes, and no merge with pending/failing checks.
 
