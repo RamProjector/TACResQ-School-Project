@@ -710,14 +710,14 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - The archive regression is synthetic/offline coverage. It does not establish a production backup, real encryption, remote upload, restore, or disaster-recovery drill. No production database, Supabase, Render, or user data was changed.
 - PR #370 remains open and unmerged pending independent human review and the previously documented hosted/device/recovery acceptance gates.
 
-## Section 165 — Route Admin browser password sign-in through the server-enforced throttle
+## Section 165 — Preserve Supabase Auth as the Admin browser sign-in boundary
 
-- The Admin browser previously called Supabase Auth `signInWithPassword` directly, bypassing the existing Render `POST /api/supabase/auth/login` route used by Android.
-- The Admin login screen now posts to the same-origin Render route, validates the returned access/refresh token pair, and installs the Supabase session with `auth.setSession`. There is no direct password-sign-in fallback.
-- The existing server boundary remains authoritative: trusted Cloudflare `CF-Connecting-IP` is required; source requests are bounded at 120 per 60 seconds; five failed attempts are allowed per normalized email plus source IP over 15 minutes; successful sign-in clears only that matching failure bucket.
-- The browser mirrors the server's `Retry-After` header as temporary UI feedback. If Render or the trusted source-IP header is unavailable, browser password sign-in fails closed.
-- Recovery email, password update, refresh, sign-out, and MFA/factor operations remain direct Supabase Auth operations. No hosted Auth quota, Render production setting, or database change is included.
-- Regression coverage includes invalid credentials, HTTP 429/Retry-After, Render unavailability, successful session installation, and a guard against direct Auth password-token calls.
+- Admin web password sign-in continues to call Supabase Auth directly with `signInWithPassword`; the Supabase client persists and refreshes the session.
+- Supabase Auth 429/rate-limit responses receive a clear wait-and-retry message. The browser does not implement a local countdown, client-side lockout, or separate password-attempt counter.
+- The Render `POST /api/supabase/auth/login` proxy remains part of the Android authentication path; do not route Admin browser password sign-in through that endpoint.
+- Supabase provider rate limits remain the protection for the Admin browser's direct Auth request. Project-specific quotas must be verified in the Supabase dashboard; no hosted Auth settings are changed by this UI work.
+- Recovery email, password update, refresh, sign-out, MFA challenge/verification, and authenticator management remain direct Supabase Auth operations. No new Laravel login endpoint, Auth table, or custom lockout is part of the Admin UI work.
+- Regression coverage verifies direct Supabase sign-in, provider 429 guidance without a browser timer, and the separate Android Render proxy contract.
 
 ## Section 166 — Preserve the provenance of Activity Log correlation references
 
