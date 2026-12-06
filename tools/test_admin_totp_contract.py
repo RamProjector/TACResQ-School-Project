@@ -204,6 +204,10 @@ assert "getAuthenticatorAssuranceLevel()" in backup_enrollment, "Backup enrollme
 assert 'aal.currentLevel !== "aal2" || !usedTotp' in backup_enrollment, "Backup enrollment must require fresh TOTP-verified AAL2 immediately before creating a factor."
 assert "enrollment.secret" in security_status and "enrollment.qrCode" in security_status
 assert "auth.mfa.unenroll({ factorId: enrollment.factorId })" in security_status, "Only the pending factor created by this enrollment flow may be cancelled."
+cancel_backup_body = security_status.split("async function cancelBackupEnrollment()", 1)[1].split("\n  return (", 1)[0]
+assert "auth.mfa.listFactors()" in cancel_backup_body and 'currentFactor.status !== "unverified"' in cancel_backup_body, "Backup cancellation must re-read provider status and refuse to remove a factor verified in another session."
+assert cancel_backup_body.find('currentFactor.status !== "unverified"') < cancel_backup_body.find("auth.mfa.unenroll({ factorId: currentFactor.id })"), "A fresh unverified-status check must precede backup-factor cancellation."
+assert "if (!mountedRef.current) return;" in cancel_backup_body, "Backup cancellation must stop before provider mutation if the Settings view has unmounted."
 assert "auth.mfa.unenroll(" not in gate, "The sign-in gate must not add or remove authenticator factors."
 assert "cancelEnrollment" not in gate, "Pending-factor cleanup belongs to the account Settings control."
 assert "auth.mfa.unenroll(" not in gate.split("async function prepareAdminMfa()", 1)[1].split("export default function AdminMfaGate", 1)[0], "Sign-in preparation must not delete pending factors from other devices."
