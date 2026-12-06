@@ -562,7 +562,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         }
       }
       if (preferencesDirty) {
-        setPreferencesError("Display preferences changed in another Admin tab. Save your edits to overwrite them, or discard your edits to use the other tab's settings.");
+        setPreferencesError("Display preferences changed in another Admin tab. Save your edits to overwrite them, or reload this page to use the other tab's saved settings.");
         return;
       }
       setPreferences(next);
