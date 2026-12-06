@@ -2026,6 +2026,7 @@
 .admin-analytics-status-chart__row { display:grid; gap:6px; }
 .admin-analytics-status-chart__row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#6f807b; font-size:10px; }
 .admin-analytics-status-chart__row strong { color:var(--ink-deep); font:600 12px var(--display); }
+.admin-analytics-status-chart__row > div:first-child small { color:#52665d; font-size:9px; white-space:nowrap; }
 .admin-analytics-status-chart__track { height:9px; overflow:hidden; border-radius:999px; background:#eef2ec; }
 .admin-analytics-status-chart__track i { display:block; height:100%; min-width:0; border-radius:inherit; background:#86a997; transition:width .2s ease; }
 @media (max-width:760px) {
