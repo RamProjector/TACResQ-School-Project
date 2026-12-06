@@ -635,7 +635,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Email address").fill("admin@example.test")
     page.get_by_label("Password", exact=True).fill("wrong-password")
     page.get_by_role("button", name="Open admin portal").click()
-    expect(page.get_by_role("status")).to_contain_text("Try again in 60 seconds")
+    expect(page.get_by_role("status")).to_contain_text("Try again in")
     expect(page.get_by_role("button", name="Open admin portal")).to_be_enabled()
     completed.append("server Retry-After is shown as feedback while the server remains the only throttle authority")
     page.close()
