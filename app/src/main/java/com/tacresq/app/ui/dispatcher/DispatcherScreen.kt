@@ -876,19 +876,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
                 IncidentCard(incident) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            incident.closedAt?.let { "Closed ${formatTime(it)}" }
-                                ?: incident.createdAt?.let { "Submitted ${formatTime(it)}" }
-                                ?: "Closure time unavailable",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     TextButton(
                         onClick = {
                             expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
