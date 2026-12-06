@@ -82,6 +82,7 @@ def test_overview_contains_period_scoped_source_backed_charts():
     assert 'function reloadAnalyticsReport(days: 7 | 30 | 90 = analyticsDays)' in SOURCE
     assert 'setAnalyticsRefreshVersion((version) => version + 1)' in SOURCE
     assert 'aria-label="Export incident performance report as CSV"' in SOURCE
+    assert '["Other / unclassified", Math.max(0, summary.total_requests - summary.pending - summary.active - summary.resolved - summary.cancelled)]' in SOURCE
     assert "getAdminAnalyticsSummary(range.from, range.to)" in SOURCE
     assert "No daily request data for this period." in SOURCE
     assert "Loading operational trends…" in SOURCE
