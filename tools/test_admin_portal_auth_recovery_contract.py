@@ -100,3 +100,11 @@ assert 'ref={codeInputRef}' in MFA_GATE and 'requestAnimationFrame(() => codeInp
 assert 'setCode("");\n      setError(safeMfaVerificationError(cause));' in MFA_GATE
 assert 'setFactorId(event.target.value); setCode(""); setError(null);' in MFA_GATE
 print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")
+
+assert 'autoCapitalize="off" autoCorrect="off" spellCheck={false}' in HOME
+assert HOME.count('disabled={submitting}') >= 9, "Login and recovery fields/actions must not remain editable during an Auth request."
+assert 'aria-describedby="recovery-password-policy"' in HOME
+assert 'id="recovery-password-policy"' in HOME
+assert HOME.count('disabled={submitting}') >= 9
+assert '.login-form input:disabled' in LOGIN_CSS
+assert '.auth-password-toggle:disabled' in LOGIN_CSS
