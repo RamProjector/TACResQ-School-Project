@@ -145,4 +145,6 @@ Additional findings:
 - The inspected audit-source schemas do not expose the coursework's exact seven fields as a single record contract. Existing names include `event_id`, `auth_session_id`, `action`, `summary`, and `created_at`; `ip_address` and `device_used` were not present in the inspected operation/action source tables.
 - `app_action_audit_logs` currently contains `duty_status_changed` (39), `incident_message_sent` (14), and `notification_marked_read` (22), not a normalized `ADD`/`EDIT`/`DELETE` action field.
 
+The System Logs screen now places a concise source-coverage disclosure below its heading so operators are not led to interpret an empty filtered result as proof of safety.
+
 Interpretation: the database contains useful session/trace-attributed application and incident events, but this is not yet complete IDS/IPS coverage. The missing device telemetry, database Auth mirror, security alert types, and exact coursework log-field contract remain open work. The Activity Log must not imply that an empty source means no suspicious activity occurred.
