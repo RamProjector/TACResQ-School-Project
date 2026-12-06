@@ -743,6 +743,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
+                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Respond")
                     }
                     if (availableUnits.isEmpty()) {
@@ -778,7 +780,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     OutlinedButton(
                         onClick = { vm.openIncidentReview(incident.id) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text("Review") }
+                    ) {
+                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Review")
+                    }
                     OutlinedButton(
                         onClick = { onShowLocation(incident.id) },
                         enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
@@ -827,10 +833,18 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             },
                             enabled = !state.busy && state.assignmentDataFresh,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text("Add responders") }
+                        ) {
+                            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add responders")
+                        }
                     }
                 }
-                TextButton(onClick = { onOpenChat(incident.id) }) { Text("Open conversation") }
+                TextButton(onClick = { onOpenChat(incident.id) }) {
+                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open conversation")
+                }
                 val showHistory = expandedHistoryIncidentId == incident.id
                 TextButton(
                     onClick = {
