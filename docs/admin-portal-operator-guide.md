@@ -2,8 +2,7 @@
 
 ## Available sections
 
-- **Overview:** current administrator-facing account totals and recent recorded system activity. It is not a dispatch operations dashboard.
-- **Analytics & reports:** period-scoped request aggregates, status mix, first-assignment timing, daily trends, and CSV export. Report definitions and time ranges are shown in the workspace.
+- **Overview:** administrator-facing account totals, recent recorded system activity, and period-scoped request reporting. It includes a daily area/line trend, current status doughnut, average-versus-median assignment comparison bars, a 7/30/90-day period selector, and CSV export. It is not a dispatch operations dashboard.
 - **Users & roles:** application users, assigned roles, protected role changes, per-user activity, and each user's recorded authentication sessions.
 - **System logs:** the protected event-investigation workspace for recorded user operations and session activity. Source coverage varies; an empty feed is not proof that no suspicious activity occurred.
 - **Settings:** browser-local workspace preferences and accessibility options, plus account protection controls for password changes, TOTP, backup authenticators, WebAuthn factors, and current-account session management.
