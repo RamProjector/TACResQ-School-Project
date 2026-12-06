@@ -138,7 +138,8 @@ assert 'disabled={refreshing || directoryFilterPending || Boolean(directoryError
 assert 'aria-busy={loading || refreshing || directoryFilterPending}' in admin_console
 
 # Overview metrics must expose their scope and avoid presenting loading or failed data as zero.
-assert 'directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()' in admin_console
+assert 'overviewAccountError ? "Unavailable" : overviewAccountLoading ? "Loading" : overviewAccountCount === null ? "—" : overviewAccountCount.toLocaleString()' in admin_console
+assert "independent of directory filters" in admin_console
 assert 'todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()' in admin_console
 assert "setTodayActivityCount(result.total_count)" in admin_console
 assert 'role="status" aria-live="polite"><LoaderCircle' in admin_console
