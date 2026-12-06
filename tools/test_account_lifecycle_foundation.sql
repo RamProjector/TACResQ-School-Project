@@ -351,8 +351,26 @@ BEGIN
     NULL;
   END;
   BEGIN
+    PERFORM public.api_my_unread_notifications_page(10, NULL, NULL);
+    RAISE EXCEPTION 'Suspended caller unexpectedly read paginated unread notifications';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
     PERFORM public.api_my_notification(1);
     RAISE EXCEPTION 'Suspended caller unexpectedly read a notification detail';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_ack_emergency_notification(1);
+    RAISE EXCEPTION 'Suspended caller unexpectedly acknowledged an emergency notification';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_my_unacknowledged_emergency_alerts_page(10, NULL, NULL);
+    RAISE EXCEPTION 'Suspended caller unexpectedly read unacknowledged emergency alerts';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -412,6 +430,31 @@ BEGIN
       'gps', true
     );
     RAISE EXCEPTION 'Suspended requester unexpectedly edited an incident';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_reserve_incident_media_edit_upload(
+      1, '00000000-0000-4000-8000-000000000985'::uuid,
+      'image/jpeg', 4, NULL
+    );
+    RAISE EXCEPTION 'Suspended requester unexpectedly reserved an incident media edit upload';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_finalize_incident_media_edit_upload(
+      '00000000-0000-4000-8000-000000000986'::uuid
+    );
+    RAISE EXCEPTION 'Suspended requester unexpectedly finalized an incident media edit upload';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_remove_incident_media_attachment(
+      '00000000-0000-4000-8000-000000000987'::uuid
+    );
+    RAISE EXCEPTION 'Suspended requester unexpectedly removed an incident media attachment';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
