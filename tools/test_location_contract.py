@@ -158,7 +158,7 @@ checks.update({
     ),
     "dispatcher reader keeps the existing six-column RPC response and authenticated-only helper grant": (
         "returns table (\n  incident_id bigint,\n  user_id bigint,\n  latitude double precision,\n  longitude double precision,\n  accuracy_m real,\n  recorded_at timestamptz" in location_receipt_freshness_migration
-        and "revoke all on function private.tacresq_active_responder_locations_internal() from public, anon, authenticated" in location_receipt_freshness_migration
+        and "revoke all on function private.tacresq_active_responder_locations_internal() from public, anon, authenticated" in " ".join(location_receipt_freshness_migration.split())
     ),
     "Android freshness labels remain based on device capture time, not server receipt time": (
         "instant.parse(recordedat)" in map_screen.lower()
