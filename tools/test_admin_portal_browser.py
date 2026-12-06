@@ -586,6 +586,8 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         # Unanticipated calls should not be silently converted into fake success.
         route.continue_()
 
+    # The Render login proxy is same-origin with the Admin portal, not a Supabase Auth URL.
+    page.route("**/api/supabase/auth/login", handle)
     page.route(f"{SUPABASE_URL}/**", handle)
 
 
