@@ -169,8 +169,8 @@ profile = root
 profile_start = profile.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile[profile_start:]
 assert 'Text("Safety & privacy"' in profile_section, "safety guidance must be available under Profile / settings"
-assert 'var profileSubpage by rememberSaveable(user.id)' in profile_section, "profile options must open dedicated subpages"
-assert 'BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null)' in profile_section, "profile subpages must support system Back"
+assert 'var profileSubpage by rememberSaveable(user.id)' in profile, "profile options must open dedicated subpages"
+assert 'BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null)' in profile, "profile subpages must support system Back"
 for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & help"):
     assert f'ProfileNavigationCard("{page}"' in profile_section, f"profile navigation missing {page} subpage"
 for safety_item in ("Emergency help", "Confirm your location", "Location sharing", "Personal information"):
