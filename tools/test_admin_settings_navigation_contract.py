@@ -33,7 +33,7 @@ assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
 assert 'Saved on this device' in WORKSPACE
-assert 'admin-settings-overview' in WORKSPACE
+assert 'admin-settings-overview' not in WORKSPACE
 assert 'admin-settings-security-grid' in WORKSPACE
 assert '.admin-settings-overview {' in CSS
 assert '.admin-settings-security-card {' in CSS
