@@ -1,27 +1,36 @@
-## 2026-12-06 — Latest PR #401 follow-up: browser throttle and Activity Log coverage
+## 2026-12-06 — Latest PR #401 follow-up: screen-by-screen UI refinements
 
-- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. The last comparison showed zero commits behind `main` and GitHub marked the PR mergeable; recheck after each new commit.
-- Admin browser password sign-in now uses Render `POST /api/supabase/auth/login`, shares the existing server-enforced Android throttle, installs the provider session through Supabase `auth.setSession`, and has no direct password-auth fallback. The browser displays the server's `Retry-After` as informational feedback only; the submit button remains available and the server remains authoritative.
-- Browser tests now cover invalid credentials, HTTP 429/Retry-After, Render unavailability (fail closed), and a guard against direct Supabase password-token requests. Contract tests cover the shared Render route and the absence of a client-only lockout.
-- The Activity Log now displays a compact source-coverage disclosure below its heading. It states that direct Supabase Auth and uninstrumented client activity may be absent and that an empty result does not prove there was no suspicious activity.
-- The Activity Log correlation correction remains: Laravel request correlation IDs are exposed only for `api_operation_logs`; row-local UUIDs in other sources are not presented as cross-source references. Events missing both Auth-session and W3C trace references say so explicitly.
-- Uiverse login-form and toggle-switch collections inform the login and TOTP interaction patterns; keep the TACResQ theme and do not copy third-party styling wholesale.
-- Updated PR #401 description, technical status, master plan Sections 165–168, auth boundary documentation, and the Admin IPS skill's stale Section 74 reference.
-- The latest connected Supabase snapshot remains the 2026-12-06 15:29 UTC read-only snapshot recorded below. It showed useful app/incident session+trace data but zero device-security/device-registry events, zero Postgres Auth audit mirror rows, zero FCM delivery attempts, no security-discrepancy notification types, and no deployed device-verifier Edge Function. The exact coursework log-field contract and normalized ADD/EDIT/DELETE values remain open.
-- No production database writes, migrations, Edge Function deployments, Auth setting changes, Render environment changes, or production deployments were made.
-- Exact-head validation on the last observed PR head: TACResQ QA and Frontend Review were in progress; TACResQ CI was queued; Security was pending; RPC grant and read-only profile verification were in progress. Re-run/inspect checks on the newest SHA after this task-file commit; do not merge with any required check pending, cancelled, or failing.
-- Next screen/logic order: finish exact-head CI; then continue Overview and Users & Roles review; continue System Logs with the exact seven-field IDS/IPS record contract; then Device Security telemetry and discrepancy alerts; then notification delivery/FCM. Keep all work in PR #401 and do not create another PR.
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. Keep all related work in this PR; do not create a parallel PR.
+- Admin browser password sign-in remains direct Supabase Auth `signInWithPassword`. Supabase provider 429 responses receive clear wait-and-retry guidance; do not add a Laravel proxy, custom account lockout, browser countdown, or new Auth table. The Render login proxy remains Android-specific.
+- Preserve the existing show/hide password controls, credential clearing after successful sign-in, account-enumeration-safe recovery, TOTP enrollment/disable flow, WebAuthn, and AAL2 checks.
+- Completed screen refinements in this PR:
+  - Login: accessible password visibility and provider rate-limit feedback without a client-side timer.
+  - Overview: administrative snapshot wording, meaningful matching-account/log metrics, concise empty state, and custom SVG icons.
+  - Users & Roles: flattened nested activity results, shorter per-user activity controls, and removal of redundant session labels while retaining per-user logs and session drill-down.
+  - System Logs: source-scoped Laravel request correlation IDs and a visible source-coverage disclosure.
+  - Device Security: source-specific feed wording and correlation search actions; no implication that an empty source feed means complete monitoring.
+  - Settings: compact navigation and flatter sections, with the promotional overview markup removed.
+- Uiverse login-form and toggle-switch collections are interaction-pattern references only. Keep TACResQ's existing charcoal/sage/coral design tokens and accessible behavior; do not copy third-party components wholesale.
+- The CodeRabbit review was COMMENTED, not formally CHANGES_REQUESTED. Its nine actionable findings were rechecked against current code; all seven inline review threads are resolved. Preserve the fixes for password-toggle semantics, MFA contrast/factor locking/focus restoration, and TOTP switch contrast/progress/accessibility.
+- The Activity Log correlation correction remains: only `api_operation_logs` exposes its request-scoped Laravel correlation ID; row-local UUIDs from other sources are not cross-source links. Events missing Auth-session and W3C trace references say so explicitly.
+- The Activity Log coverage note states that direct Supabase Auth and uninstrumented client activity may be absent; an empty result is not proof that no suspicious activity occurred.
+- The connected Supabase snapshot remains the 2026-12-06 15:29 UTC read-only snapshot recorded below. It showed useful application/incident session+trace data but zero device-security/device-registry events, zero Postgres Auth audit mirror rows, zero FCM delivery attempts, no security-discrepancy notification types, and no deployed device-verifier Edge Function.
+- The coursework's exact seven-field log contract and normalized ADD/EDIT/DELETE action values remain open. The database has no role-eligibility marker or separate responder/driver/dispatcher profile table; the role-discrepancy rule cannot be invented from the PDF alone.
+- No production database writes, migrations, Edge Function deployments, hosted Auth changes, Render environment changes, or production deployments were made.
+- Recheck all required workflows on the newest PR head before any merge decision. Do not merge with pending, cancelled, or failing checks.
+- Next tasks: finish exact-head CI; continue Notification Center/Settings review; then define role applicability before implementing discrepancy alerts, and design the trusted writer for the exact seven-field IDS/IPS log contract. Keep production changes gated by explicit approval.
+
 
 ---
 
-## 2026-12-06 — Continue Admin IPS work in the existing latest PR #401
+## 2026-12-06 — Continue Admin IPS work in the existing latest PR #401 (baseline)
 
 - Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`, based on `main`. Do not create another PR or move these changes to a different feature branch.
 - The branch was compared with `main`: zero commits behind; GitHub reported it mergeable at the latest check. Existing review threads were resolved. Recheck exact-head status before any merge decision.
 - Admin login/recovery/MFA/TOTP and navigation improvements remain in this PR. Uiverse login-form and toggle-switch collections are interaction references only; keep TACResQ's charcoal/sage/coral design tokens and accessible behavior.
-- Browser password sign-in now uses the existing Render `POST /api/supabase/auth/login` proxy, the same server-enforced path used by Android. The browser validates access/refresh tokens and calls Supabase `auth.setSession`; it has no direct password-sign-in fallback. The route requires trusted Cloudflare `CF-Connecting-IP`, applies 120 requests/60 seconds per source IP and five failed attempts/15 minutes per normalized email+source pair, and returns `Retry-After`. The browser countdown mirrors this response only; the server remains authoritative. Recovery email, refresh, sign-out, password update, and MFA/factor operations remain direct Supabase Auth.
+- Admin web password sign-in remains direct Supabase Auth `signInWithPassword`; provider 429 responses receive clear retry guidance without a browser timer or custom per-account lockout. The Render `POST /api/supabase/auth/login` proxy remains Android-specific. Recovery email, refresh, sign-out, password update, and MFA/factor operations remain direct Supabase Auth.
 - Activity Log correlation semantics were corrected: only `api_operation_logs` exposes its request-scoped Laravel `correlation_id`; row-local UUIDs from other sources are no longer presented as cross-source links. Event details now state when Auth-session and W3C trace references are both absent.
-- Updated the Admin auth contract, Render proxy contract, browser smoke tests, auth boundary documentation, technical status, and Admin IPS master plan. Corrected the Admin IPS skill's stale Section 74 reference: the current plan numbering jumps from Section 73 to Section 75; the relevant current context is now linked to Sections 76–84, 98–105, 117, 127, and 162–167.
+- Updated the Admin auth contract, Android-only Render proxy contract, direct-Supabase browser smoke tests, auth boundary documentation, technical status, and Admin IPS master plan. Corrected the Admin IPS skill's stale Section 74 reference: the current plan numbering jumps from Section 73 to Section 75; the relevant current context is now linked to Sections 76–84, 98–105, 117, 127, and 162–167.
 - Read-only connected Supabase snapshot at 2026-12-06 15:29 UTC:
   - `api_operation_logs`: 43 rows; all have trace IDs, none have Auth-session or actor references.
   - `app_action_audit_logs`: 75 rows; all have actor, Auth-session, and trace references. Current action strings are `duty_status_changed` (39), `incident_message_sent` (14), and `notification_marked_read` (22).
