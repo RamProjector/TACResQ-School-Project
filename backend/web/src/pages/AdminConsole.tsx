@@ -1292,20 +1292,22 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   <section className="admin-overview-chart admin-overview-chart--status" aria-labelledby="admin-status-distribution-title">
                     <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">COMPOSITION · DOUGHNUT</p><h3 id="admin-status-distribution-title">Request status mix</h3></div><span>Current status</span></div>
                     <p className="admin-overview-chart__description">Current status of requests created during the selected period; this is not a status-transition timeline. Unclassified remainder is shown separately.</p>
-                    <div className="admin-overview-donut-layout">
-                      <svg className="admin-overview-donut" viewBox="0 0 180 180" role="img" aria-label={analyticsStatusSegments.map((item) => item.label + ": " + item.value).join("; ") || "No requests in this period"}>
-                        <circle className="admin-overview-donut__track" cx="90" cy="90" r="62" />
-                        {analyticsStatusSegments.map((item, index) => {
-                          const circumference = 2 * Math.PI * 62;
-                          const offset = analyticsStatusSegments.slice(0, index).reduce((sum, segment) => sum + segment.value, 0);
-                          const length = analytics.total_requests > 0 ? item.value / analytics.total_requests * circumference : 0;
-                          return <circle key={item.label} cx="90" cy="90" r="62" fill="none" stroke={item.color} strokeWidth="19" strokeDasharray={length + " " + circumference} strokeDashoffset={-offset / Math.max(1, analytics.total_requests) * circumference} transform="rotate(-90 90 90)" />;
-                        })}
-                        <text className="admin-overview-donut__value" x="90" y="87" textAnchor="middle">{analytics.total_requests.toLocaleString()}</text>
-                        <text className="admin-overview-donut__label" x="90" y="105" textAnchor="middle">REQUESTS</text>
-                      </svg>
-                      <ul className="admin-overview-donut__legend">{analyticsStatusSegments.map((item) => <li key={item.label}><span><i style={{ backgroundColor: item.color }} />{item.label}</span><div className="admin-overview-donut__legend-values"><strong>{item.value.toLocaleString()}</strong><small>{analytics.total_requests > 0 ? (item.value / analytics.total_requests * 100).toFixed(1) + "%" : "—"}</small></div></li>)}</ul>
-                    </div>
+                    {analytics.total_requests === 0 ? <div className="admin-empty" role="status">No requests in this period.</div> : (
+                      <div className="admin-overview-donut-layout">
+                        <svg className="admin-overview-donut" viewBox="0 0 180 180" role="img" aria-label={analyticsStatusSegments.map((item) => item.label + ": " + item.value).join("; ")}>
+                          <circle className="admin-overview-donut__track" cx="90" cy="90" r="62" />
+                          {analyticsStatusSegments.map((item, index) => {
+                            const circumference = 2 * Math.PI * 62;
+                            const offset = analyticsStatusSegments.slice(0, index).reduce((sum, segment) => sum + segment.value, 0);
+                            const length = item.value / analytics.total_requests * circumference;
+                            return <circle key={item.label} cx="90" cy="90" r="62" fill="none" stroke={item.color} strokeWidth="19" strokeDasharray={length + " " + circumference} strokeDashoffset={-offset / analytics.total_requests * circumference} transform="rotate(-90 90 90)" />;
+                          })}
+                          <text className="admin-overview-donut__value" x="90" y="87" textAnchor="middle">{analytics.total_requests.toLocaleString()}</text>
+                          <text className="admin-overview-donut__label" x="90" y="105" textAnchor="middle">REQUESTS</text>
+                        </svg>
+                        <ul className="admin-overview-donut__legend">{analyticsStatusSegments.map((item) => <li key={item.label}><span><i style={{ backgroundColor: item.color }} />{item.label}</span><div className="admin-overview-donut__legend-values"><strong>{item.value.toLocaleString()}</strong><small>{(item.value / analytics.total_requests * 100).toFixed(1)}%</small></div></li>)}</ul>
+                      </div>
+                    )}
                   </section>
                   <section className="admin-overview-chart admin-overview-chart--assignment" aria-labelledby="admin-assignment-time-title">
                     <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">DISPATCH · COMPARISON BARS</p><h3 id="admin-assignment-time-title">Time to first assignment</h3></div><span>Minutes</span></div>
