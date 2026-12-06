@@ -1,3 +1,14 @@
+## 2026-12-07 — Continue Admin screen-by-screen refinements (PR #401)
+
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. Do not create a parallel PR or merge without explicit instruction.
+- The Device Security page is retired. The primary navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Personal account protection remains under Settings → Sign-in & security.
+- Current follow-up aligns the Settings regression contract and operator guide with the actual navigation and implementation. Workspace/accessibility preferences are browser-local; password/MFA/WebAuthn controls use Supabase Auth.
+- Keep IDS/IPS source coverage truthful: do not fabricate seven-field audit records, role-eligibility decisions, security alerts, or notification delivery. Backend writers/policies remain separate reviewed scope.
+- Exact-head workflow status before this follow-up: read-only profile verification, Frontend Review, QA, Security, and RPC grant contract succeeded; TACResQ CI was still in progress. Recheck all workflows on the newest commit.
+- No production database changes, migrations, Auth settings, Edge Function deployments, Render configuration, or deployments are authorized by this UI follow-up.
+
+---
+
 ## 2026-12-07 — Retire the separate Device Security page (PR #401)
 
 - Removed Device Security from the Admin primary navigation, route allowlist, and rendered page. A stale `?adminPage=security` route now falls back to Overview.
