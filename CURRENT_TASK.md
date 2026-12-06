@@ -1,3 +1,14 @@
+## 2026-12-07 — Visual review of Admin screen captures and Device Security refinement
+
+- Reviewed the actual GitHub Actions Admin screen-capture artifact from the current browser QA run (Overview, Analytics, Device Security, Users & roles, System Logs, Settings, login, MFA, and mobile Users & roles).
+- Found Device Security's full-page capture was 7,874px tall because every one of the 25 paginated event rows displayed all reason/correlation metadata and search actions inline.
+- Updated `AdminDeviceSecurity.tsx` so each row shows event type, account, severity, and timestamp in a compact summary. Reason, source/device/session status, and the exact trace/device/Auth-session search actions are now inside a native expandable “Event details” disclosure.
+- Updated `AdminDeviceSecurity.css` for compact row spacing and responsive layout; retained all 25-row server paging, exact-reference searches, source warning, export cap, and severity metadata.
+- Extended `tools/test_admin_totp_contract.py` to guard the expandable details structure, all three correlation actions, and compact CSS. Documented in master plan Section 177.
+- Recheck the exact PR head after the commits and wait for all required checks. No live database, migrations, Auth settings, or deployment changed.
+
+---
+
 ## 2026-12-06 — Latest PR #401 follow-up: screen-by-screen UI refinements
 
 - Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. Keep all related work in this PR; do not create a parallel PR.
