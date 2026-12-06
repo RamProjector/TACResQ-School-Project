@@ -157,6 +157,27 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         "created_at": "2026-10-01T00:00:00.000Z",
     }
 
+    notification_fixtures: list[dict[str, Any]] = [
+        {
+            "id": 41,
+            "incident_id": 100,
+            "event_type": "incident_assigned",
+            "title": "Incident assigned",
+            "body": "An incident was assigned to your response team.",
+            "created_at": "2026-11-29T10:00:00+08:00",
+            "read_at": None,
+        },
+        {
+            "id": 40,
+            "incident_id": 99,
+            "event_type": "incident_status_changed",
+            "title": "Incident status updated",
+            "body": "The incident status changed.",
+            "created_at": "2026-11-29T09:00:00+08:00",
+            "read_at": "2026-11-29T09:05:00+08:00",
+        },
+    ]
+
     def handle(route: Route) -> None:
         nonlocal device_event_history_calls, global_device_event_calls
         request = route.request
@@ -206,6 +227,23 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
 
         if "/auth/v1/user" in url:
             fulfill_json(route, current_session()["user"] )
+            return
+
+        if "/rest/v1/rpc/api_my_notifications" in url:
+            params = request.post_data_json or {}
+            limit = max(1, min(100, int(params.get("p_limit") or 50)))
+            fulfill_json(route, [dict(item) for item in notification_fixtures[:limit]])
+            return
+
+        if "/rest/v1/rpc/api_mark_notification_read" in url:
+            params = request.post_data_json or {}
+            notification_id = params.get("p_notification_id")
+            matched = next((item for item in notification_fixtures if item["id"] == notification_id), None)
+            if matched is None:
+                fulfill_json(route, False)
+            else:
+                matched["read_at"] = datetime.now().astimezone().isoformat()
+                fulfill_json(route, True)
             return
 
         if "/rest/v1/rpc/api_me" in url and role:
@@ -713,6 +751,27 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(overview_metrics.nth(1).locator("span")).to_have_text("LOG RECORDS TODAY")
     expect(overview_metrics.nth(1).locator("strong")).to_have_text("0")
     expect(page.get_by_text("No matching records today.", exact=True)).to_be_visible()
+
+    # The notification inbox filters only persisted incident notifications and restores focus on Escape.
+    notification_trigger = page.get_by_role("button", name="Notifications, 1 unread")
+    notification_trigger.click()
+    notification_dialog = page.get_by_role("dialog", name="Notifications")
+    expect(notification_dialog).to_be_visible()
+    expect(notification_dialog.get_by_text("1 unread", exact=True)).to_be_visible()
+    notification_dialog.get_by_role("button", name="Unread").click()
+    expect(notification_dialog.get_by_text("Incident assigned", exact=True)).to_be_visible()
+    expect(notification_dialog.get_by_text("Incident status updated", exact=True)).to_have_count(0)
+    notification_dialog.get_by_role("button", name="Mark Incident assigned as read").click()
+    expect(notification_dialog.get_by_text("No unread items", exact=True)).to_be_visible()
+    expect(notification_dialog.get_by_text("No unread notifications.", exact=True)).to_be_visible()
+    notification_dialog.get_by_role("button", name="All").click()
+    expect(notification_dialog.get_by_text("Incident assigned", exact=True)).to_be_visible()
+    expect(notification_dialog.get_by_text("Incident status updated", exact=True)).to_be_visible()
+    notification_dialog.get_by_role("button", name="Refresh notifications").click()
+    page.keyboard.press("Escape")
+    expect(notification_dialog).to_have_count(0)
+    expect(notification_trigger).to_be_focused()
+    capture_admin_screen(page, "11-notification-center")
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
     for label in ("Overview", "Analytics & reports", "Users & roles", "System logs", "Device security", "Settings"):
