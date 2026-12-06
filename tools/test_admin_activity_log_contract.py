@@ -39,6 +39,14 @@ def test_activity_log_keeps_filter_chips_reset_refresh_and_pagination():
     assert 'Previous' in PAGE and 'Next' in PAGE
 
 
+def test_activity_log_coverage_discloses_source_and_metadata_gaps():
+    assert 'aria-label="Activity log coverage"' in PAGE
+    assert "This feed shows only events recorded by connected sources." in PAGE
+    assert "Direct Supabase Auth and uninstrumented Android/browser activity may be absent" in PAGE
+    assert "IP and device details appear only when the source records them." in PAGE
+    assert "an empty result does not prove no suspicious activity occurred." in PAGE
+
+
 def test_activity_log_export_remains_complete_and_bounded():
     assert 'const MAX_EXPORT_EVENTS = 2000;' in PAGE
     assert "exportAllMatchingEvents" in PAGE
