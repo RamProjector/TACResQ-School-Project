@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { AlertCircle, ArrowLeft, ArrowUpRight, CheckCircle2, LoaderCircle, LogOut, Mail, ShieldAlert } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, CheckCircle2, Eye, EyeOff, LoaderCircle, LogOut, Mail, ShieldAlert } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import AdminMfaGate from "@/components/AdminMfaGate";
 import { getMyProfile, getSupabase } from "@/lib/supabase";
@@ -23,6 +23,13 @@ function authErrorStatus(cause: unknown): number | null {
   return typeof status === "number" ? status : null;
 }
 
+function isAuthRateLimitError(cause: unknown): boolean {
+  if (authErrorStatus(cause) === 429) return true;
+  if (typeof cause !== "object" || cause === null || !("message" in cause)) return false;
+  const message = (cause as { message?: unknown }).message;
+  return typeof message === "string" && /rate limit|too many requests/i.test(message);
+}
+
 function AdminWorkspaceLoading() {
   return (
     <main className="loading-screen" aria-live="polite">
@@ -36,6 +43,7 @@ function AdminWorkspaceLoading() {
 function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,13 +57,12 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
     try {
       const { error: authError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
       if (authError) {
-        if (authErrorStatus(authError) === 429 || /rate limit|too many requests/i.test(authError.message)) {
-          throw new Error("Too many sign-in requests were received. Supabase Auth has temporarily limited this network; wait before trying again.");
-        }
-        throw new Error("The email or password is incorrect. Check your details and try again.");
+        setError(isAuthRateLimitError(authError)
+          ? "Too many sign-in requests were received. Wait before trying again."
+          : "The email or password is incorrect. Check your details and try again.");
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in did not complete. Check your details and try again.");
+    } catch {
+      setError("Sign-in could not be completed. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -70,14 +77,14 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
       const redirectTo = ADMIN_PORTAL_RECOVERY_REDIRECT_URL;
       const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (resetError) {
-        if (authErrorStatus(resetError) === 429 || /rate limit|too many requests/i.test(resetError.message)) {
-          throw new Error("A recovery request was recently sent. Wait before requesting another email.");
-        }
-        throw new Error("We couldn't send the recovery request right now. Please try again later.");
+        setError(isAuthRateLimitError(resetError)
+          ? "Too many recovery requests were received. Wait before requesting another email."
+          : "We couldn't send the recovery request right now. Please try again later.");
+        return;
       }
       setNotice("If an account matches that email address, a password-reset link will be sent. Check your inbox and spam folder.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't send the recovery request right now. Please try again later.");
+    } catch {
+      setError("We couldn't send the recovery request right now. Please try again later.");
     } finally {
       setSubmitting(false);
     }
@@ -138,7 +145,10 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
             <input id="email" name="email" type="email" autoComplete="username" placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required />
             {mode === "signin" && <>
               <label htmlFor="password">Password</label>
-              <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <div className="auth-password-control">
+                <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} aria-controls="password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
               <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>Forgot password?</button></div>
             </>}
             {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
@@ -158,6 +168,8 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
 function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => void }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -199,9 +211,15 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
           {!completed ? (
             <form className="login-form" onSubmit={handleUpdate}>
               <label htmlFor="new-password">New password</label>
-              <input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <div className="auth-password-control">
+                <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-pressed={showPassword} aria-controls="new-password">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
               <label htmlFor="confirm-password">Confirm new password</label>
-              <input id="confirm-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+              <div className="auth-password-control">
+                <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-pressed={showConfirmation} aria-controls="confirm-password">{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
               <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
               {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
               <button className="button button--primary button--wide" type="submit" disabled={submitting}>{submitting ? <><LoaderCircle size={17} className="spin" /> Updating password…</> : "Update password"}</button>
