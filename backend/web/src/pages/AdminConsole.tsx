@@ -1287,7 +1287,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   </section>
                   <section className="admin-overview-chart admin-overview-chart--status" aria-labelledby="admin-status-distribution-title">
                     <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">COMPOSITION · DOUGHNUT</p><h3 id="admin-status-distribution-title">Request status mix</h3></div><span>Current status</span></div>
-                    <p className="admin-overview-chart__description">Status of requests created during the selected period. Unclassified remainder is shown separately.</p>
+                    <p className="admin-overview-chart__description">Current status of requests created during the selected period; this is not a status-transition timeline. Unclassified remainder is shown separately.</p>
                     <div className="admin-overview-donut-layout">
                       <svg className="admin-overview-donut" viewBox="0 0 180 180" role="img" aria-label={analyticsStatusSegments.map((item) => item.label + ": " + item.value).join("; ") || "No requests in this period"}>
                         <circle className="admin-overview-donut__track" cx="90" cy="90" r="62" />
