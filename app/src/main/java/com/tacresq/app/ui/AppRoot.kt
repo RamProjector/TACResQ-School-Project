@@ -988,6 +988,7 @@ internal fun RoleSectionScreen(
                                 }
                             }
                             "Safety & help" -> {
+                                Text("Safety & privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 GuidanceCard("Emergency help", "For immediate danger, contact local emergency services. Do not wait for an app update.")
                                 GuidanceCard("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
                                 GuidanceCard("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
