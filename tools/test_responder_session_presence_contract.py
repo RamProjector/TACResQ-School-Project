@@ -107,6 +107,11 @@ checks = {
         and "statement_timestamp() - interval '120 seconds'" in replay
         and "Dispatcher must not assign a responder whose presence heartbeat has expired" in replay
     ),
+    "both dispatcher field-unit lists show one online/offline presence state without duty-status duplication": (
+        'if (unit.isOnline == true) "Online" else "Offline"' in app_root
+        and 'unit.dutyStatus?.label ?: "Status unavailable"' not in app_root
+        and 'unit.dutyStatus?.label' not in app_root.split('destination == AppDestination.SECONDARY && role == Role.DISPATCHER -> {', 1)[1].split('destination == AppDestination.CHAT -> {', 1)[0]
+    ),
     "only fresh, unassigned responders are eligible for a new team": (
         "val activelyAssignedUnitIds = state.incidents" in dispatcher_screen
         and "it.id !in activelyAssignedUnitIds" in dispatcher_screen
