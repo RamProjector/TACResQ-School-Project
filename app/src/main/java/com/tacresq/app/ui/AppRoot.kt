@@ -916,12 +916,10 @@ internal fun RoleSectionScreen(
                                 ) { Text("Sign out") }
                             }
                             "Security" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Text("Two-step verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        Text("Use an authenticator app to add a rotating six-digit code to your account sign-in security.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        TotpSettingsSection(repository = repository, accountId = user.id)
-                                    }
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("Two-step verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("Use an authenticator app to add a rotating six-digit code to your account sign-in security.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    TotpSettingsSection(repository = repository, accountId = user.id)
                                 }
                             }
                             "App settings" -> {
