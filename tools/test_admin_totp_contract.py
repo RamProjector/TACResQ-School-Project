@@ -114,8 +114,8 @@ assert 'return { state: "ready" };' in gate, "An administrator with TOTP off mus
 
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
-assert 'className="admin-security-intro"' in admin
-assert "<AdminDeviceSecurity" in admin and "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace
+assert "AdminDeviceSecurity" not in admin and "Device security" not in admin, "The retired Device Security workspace must not reappear in Admin navigation or rendering."
+assert "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace, "Personal account security remains in Settings."
 assert "Administrator access requires Google Authenticator TOTP." not in admin
 assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-labelledby="admin-system-logs-title"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page with its visible heading as the accessible name."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
@@ -230,32 +230,6 @@ assert "currently enabled protected Admin operations" in passkeys
 assert "not a replacement for Google Authenticator TOTP" in passkeys
 assert "complete a real browser or hardware-key test before relying on it" in passkeys
 assert "protected role changes and device-registry revocation may be unavailable" in passkeys
-assert "Mark registration revoked" in device_security
-assert "invalidate already-issued access tokens" in device_security
-assert "not an immediate device lockout" in device_security
-assert "does not revoke Supabase Auth sessions" in device_security
-assert "admin-device-security__scope-note" in device_security
-assert "DEVICE SECURITY FEED" in device_security
-assert "GLOBAL EVENT STREAM" not in device_security
-assert "Loading device-security events…" in device_security
-assert "No events recorded in this feed." in device_security
-assert 'className="admin-device-security__event-summary"' in device_security
-assert 'className="admin-device-security__event-details"' in device_security
-assert "<summary>Event details</summary>" in device_security
-assert "Search trace reference" in device_security
-assert "Search device reference" in device_security
-assert "Search Auth session" in device_security
-assert ".admin-device-security__event-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;" in device_security_css
-assert ".admin-device-security__event-details>summary" in device_security_css
-assert ".admin-device-security__global-list li{display:block;" in device_security_css
-assert "Android device registration is paused" in device_security
-assert "browser registry enrollment is not implemented" in device_security
-assert "not a complete device inventory" in device_security
-assert "CSV exports are capped at 2,000 records" in device_security
-assert "Auth-session identifiers" in device_security
-assert "store them only in approved restricted locations" in device_security
-assert "Export events (max 2,000)" in device_security
-assert "Export history (max 2,000)" in device_security
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
