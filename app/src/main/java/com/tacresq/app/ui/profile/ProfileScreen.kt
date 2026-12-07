@@ -317,10 +317,18 @@ fun ProfileScreen(
                                                 scope.launch {
                                                     accountBusy = true
                                                     val result = repository.refreshAccountProfile()
-                                                    result.onSuccess {
-                                                        accountEmail = it.email
-                                                        pendingEmail = null
-                                                        accountFeedback = "Account details refreshed from the server."
+                                                    result.onSuccess { refreshedUser ->
+                                                        accountEmail = refreshedUser.email
+                                                        repository.pendingAccountEmailChange().onSuccess { pending ->
+                                                            pendingEmail = pending
+                                                            accountFeedback = if (pending == null) {
+                                                                "Account details refreshed. No email confirmation is pending."
+                                                            } else {
+                                                                "The new address is still awaiting email confirmation."
+                                                            }
+                                                        }.onFailure {
+                                                            accountFeedback = it.message ?: "Email verification status could not be refreshed."
+                                                        }
                                                     }.onFailure {
                                                         accountFeedback = it.message ?: "Account details could not be refreshed."
                                                     }
