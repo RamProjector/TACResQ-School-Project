@@ -46,5 +46,7 @@ assert "pendingEmailChange" in REMOTE
 assert "new_email" in REMOTE
 assert "Request email change" in SCREEN
 assert "Refresh after email verification" in SCREEN
+assert "accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()" in SCREEN
+assert "repository.supportsAccountEditing && !accountBusy" in SCREEN
 assert "account audit log" in SCREEN
 assert "'profile_updated'" in APP_AUDIT_REPLAY
