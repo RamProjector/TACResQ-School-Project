@@ -39,6 +39,7 @@ required = (
     "fun resendSignupConfirmation(email: String)",
     "repo.resendSignupConfirmation(normalizedEmail)",
     "Resend confirmation email",
+    "info = if (failure == null)",
     "import com.tacresq.app.data.remote.EmailConfirmationRequiredException",
     "info = if (emailConfirmationRequired) failure.message else null",
     "MaterialTheme.colorScheme.secondaryContainer",
