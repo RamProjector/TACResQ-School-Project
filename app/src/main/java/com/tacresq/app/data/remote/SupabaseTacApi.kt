@@ -98,6 +98,97 @@ class SupabaseTacApi private constructor(
         )
     }
 
+    override suspend fun requestPhonePasswordRecovery(phone: String) {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        // Never create an account from the recovery screen.
+        auth.requestPhoneOtp(PhoneOtpRequest(phone = normalized, createUser = false)).use { }
+    }
+
+    override suspend fun verifyPhonePasswordRecovery(
+        phone: String,
+        code: String,
+    ): PhonePasswordRecoveryChallenge {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit SMS verification code."
+        }
+        val session = auth.verifyPhoneOtp(PhoneOtpVerifyRequest(normalized, code))
+        val accessToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("The SMS code could not establish a recovery session.")
+        val user = auth.factors("Bearer $accessToken")
+        if (user.authPhone != normalized || user.phoneConfirmedAt.isNullOrBlank() ||
+            user.authUserId.isNullOrBlank()
+        ) {
+            // The OTP is not accepted as recovery proof unless it authenticates the
+            // same, already-confirmed phone currently attached to the Supabase user.
+            auth.logout("Bearer $accessToken")
+            throw IOException("The recovery request could not be verified. Check the number and request a new code.")
+        }
+        val expiresIn = session.expiresInSeconds ?: 3_600L
+        if (expiresIn !in 1L..86_400L) {
+            auth.logout("Bearer $accessToken")
+            throw IOException("The recovery session returned an invalid expiry.")
+        }
+        val verifiedFactors = (user.totp.orEmpty() + user.phone.orEmpty() + user.all.orEmpty())
+            .distinctBy { it.id }
+            .filter { it.status.equals("verified", ignoreCase = true) }
+            .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
+        return PhonePasswordRecoveryChallenge(
+            recoverySession = PasswordRecoverySession(accessToken, expiresIn),
+            mfaFactors = verifiedFactors,
+        )
+    }
+
+    override suspend fun verifyPhonePasswordRecoveryMfa(
+        accessToken: String,
+        factorId: String,
+        code: String,
+    ): PasswordRecoverySession {
+        require(accessToken.isNotBlank())
+        require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit code from your authenticator app."
+        }
+        val originalUser = auth.factors("Bearer $accessToken")
+        val factor = originalUser.totp.orEmpty().firstOrNull {
+            it.id == factorId && it.status.equals("verified", ignoreCase = true)
+        } ?: throw IOException("Choose a verified authenticator linked to this account.")
+        val challenge = auth.challengeFactor(factor.id, EmptyRpcBody(), "Bearer $accessToken")
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
+        val session = auth.verifyFactor(
+            factor.id,
+            VerifyTotpRequest(challengeId, code),
+            "Bearer $accessToken",
+        )
+        val elevatedToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authenticator verification did not return an updated recovery session.")
+        if (jwtAssuranceLevel(elevatedToken) != "aal2") {
+            auth.logout("Bearer $elevatedToken")
+            throw IOException("Authenticator verification did not elevate the recovery session to AAL2.")
+        }
+        val elevatedUser = auth.factors("Bearer $elevatedToken")
+        if (elevatedUser.authUserId.isNullOrBlank() ||
+            elevatedUser.authUserId != originalUser.authUserId ||
+            elevatedUser.totp.orEmpty().none { it.id == factorId && it.status.equals("verified", ignoreCase = true) }
+        ) {
+            auth.logout("Bearer $elevatedToken")
+            throw IOException("The authenticator response belongs to a different account. Request recovery again.")
+        }
+        val expiresIn = session.expiresInSeconds ?: 3_600L
+        if (expiresIn !in 1L..86_400L) {
+            auth.logout("Bearer $elevatedToken")
+            throw IOException("The recovery session returned an invalid expiry.")
+        }
+        return PasswordRecoverySession(elevatedToken, expiresIn)
+    }
+
     override suspend fun updatePassword(accessToken: String, password: String) {
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
@@ -947,6 +1038,12 @@ private interface SupabaseAuthWire {
         @Query("redirect_to") redirectTo: String,
     ): ResponseBody
 
+    @POST("auth/v1/otp")
+    suspend fun requestPhoneOtp(@Body body: PhoneOtpRequest): ResponseBody
+
+    @POST("auth/v1/verify")
+    suspend fun verifyPhoneOtp(@Body body: PhoneOtpVerifyRequest): SupabaseSession
+
     @POST("auth/v1/verify")
     suspend fun verifyRecovery(@Body body: RecoveryVerifyRequest): SupabaseSession
 
@@ -1289,6 +1386,15 @@ private data class VerifyTotpRequest(
     val code: String,
 )
 private data class RecoveryEmailRequest(val email: String)
+private data class PhoneOtpRequest(
+    val phone: String,
+    @SerializedName("create_user") val createUser: Boolean = false,
+)
+private data class PhoneOtpVerifyRequest(
+    val phone: String,
+    val token: String,
+    val type: String = "sms",
+)
 private data class RecoveryVerifyRequest(
     @SerializedName("token_hash") val tokenHash: String,
     val type: String = "recovery",
