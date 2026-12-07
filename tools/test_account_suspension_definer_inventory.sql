@@ -187,7 +187,8 @@ BEGIN
       AND p.provolatile = 'v'
       AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
       AND p.prosrc LIKE '%auth.uid()%'
-      AND p.prosrc LIKE '%p.account_status = ''active''%'
+      AND p.prosrc LIKE '%v_profile.account_status IS DISTINCT FROM ''active''%'
+      AND p.prosrc LIKE '%FOR UPDATE%'
       AND p.prosrc LIKE '%UPDATE auth.users%'
       AND p.prosrc LIKE '%raw_user_meta_data%'
       AND p.prosrc LIKE '%public.profiles%'
