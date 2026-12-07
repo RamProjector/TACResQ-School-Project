@@ -1,3 +1,19 @@
+## 2026-12-07 — Correlate Android password sign-in with trusted Auth session
+
+- Base revision: current `main` at `b247f02172f33b5b6ee08109924f2c4c29550978`.
+- Review branch: `agent/android-login-session-correlation`.
+- Implementation: `SupabaseBridge::signInWithPassword()` now attaches `actor_auth_user_id` and `auth_session_id` to the successful Android password-grant audit row only when the Supabase Auth response includes a valid user UUID and the returned token's `sub` matches that user with a valid `session_id`. The existing metadata-only logger persists the request-scoped references. No extra Auth request, email lookup, token persistence, or client-supplied identity is introduced.
+- Rejected attempts, malformed/missing session claims, and mismatched token subjects remain unattributed. Historical API-operation rows are not backfilled. This applies only to new Android password sign-ins through Render; Admin web direct Supabase Auth and other direct Auth operations remain separate sources.
+- Regression coverage: successful actor/session attribution, mismatched-subject non-attribution, static ordering/source contracts, and metadata-only field restrictions.
+- Updated `docs/security/authentication-event-collection-boundaries.md`, `docs/admin-portal-technical-status.md`, Section 183 of the master plan, and the Admin IPS skill reference.
+- Live read-only evidence on 2026-12-07: 45 API-operation rows (41 successful and 4 rejected sign-ins), all with trace IDs but no actor/session IDs; 76 app-action rows all with actor/session/trace; 64 incident-status rows (62 with session/trace); 14 assignment rows all with session/trace; zero device-security events, zero Auth Postgres mirror rows, zero FCM delivery attempts, and 112 incident-only notification records. Only `tacresq-notify` and `tacresq-incident-chat-download` are deployed; no device verifier.
+- Last-24-hour Supabase unified logs: 2,081 Edge requests, zero HTTP 5xx, 19 HTTP 403 `bad_jwt` responses on `/auth/v1/user`, and 8 HTTP 401 responses on notification/FCM RPC paths. Four PostgREST 42501 permission denials target authenticated-only functions; live ACL checks confirm authenticated EXECUTE is granted and anon EXECUTE is not. Do not widen grants for invalid/missing-token calls. Two management-API SQL errors were outside the PostgREST app path.
+- No production schema, migration, Auth setting, Edge Function, secret, Render configuration, or live data changed.
+- PR #414 is open: https://github.com/RamProjector/TACResQ-School-Project/pull/414. The first exact-head Source checks run caught one static-contract wording mismatch (the source says “Never use the submitted email”); the contract was corrected in commit `836b4d5`. CI has restarted for that exact head. Admin frontend build, Frontend Review, and read-only profile verification have passed on the preceding head; final merge readiness is still pending.
+- Next action: complete all exact-head CI and review PR #414; fix any further failures before considering merge. Then continue the backend design for normalized IDS/IPS records and security-alert fan-out. Do not implement role-discrepancy detection until the role-eligibility policy is explicitly defined.
+
+---
+
 ## 2026-12-07 — Restore the dedicated Admin Security workspace
 
 - Restored **Security** as a top-level Admin route on the existing Admin feature PR. It now owns the signed-in administrator's password, TOTP on/off, current MFA/factor status, backup-authenticator, WebAuthn passkey, and read-only Auth-session controls.

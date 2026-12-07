@@ -10,6 +10,8 @@ class SupabaseAuthProxyTest extends TestCase
 {
     private const EMAIL = 'android-throttle@example.test';
     private const IP = '203.0.113.10';
+    private const AUTH_USER_ID = '8e2f9d11-23b4-4c55-8c67-8f9e0a1b2c3d';
+    private const AUTH_SESSION_ID = '10000000-0000-4000-8000-000000000501';
 
     protected function setUp(): void
     {
@@ -25,12 +27,13 @@ class SupabaseAuthProxyTest extends TestCase
 
     public function test_successful_login_returns_supabase_session_and_records_metadata_only(): void
     {
-        Http::fake(function ($request) {
+        $accessToken = $this->syntheticAccessToken(self::AUTH_USER_ID, self::AUTH_SESSION_ID);
+        Http::fake(function ($request) use ($accessToken) {
             if (str_contains($request->url(), '/auth/v1/token?grant_type=password')) {
                 return Http::response([
-                    'access_token' => 'supabase-access-token',
+                    'access_token' => $accessToken,
                     'refresh_token' => 'supabase-refresh-token',
-                    'user' => ['id' => '8e2f9d11-23b4-4c55-8c67-8f9e0a1b2c3d'],
+                    'user' => ['id' => self::AUTH_USER_ID],
                 ], 200, ['sb-request-id' => 'provider-request-1']);
             }
             if (str_contains($request->url(), '/rest/v1/api_operation_logs')) {
@@ -46,7 +49,7 @@ class SupabaseAuthProxyTest extends TestCase
             ]);
 
         $response->assertOk()
-            ->assertJsonPath('access_token', 'supabase-access-token')
+            ->assertJsonPath('access_token', $accessToken)
             ->assertJsonPath('refresh_token', 'supabase-refresh-token')
             ->assertHeader('Cache-Control', 'no-store, private');
 
@@ -63,11 +66,52 @@ class SupabaseAuthProxyTest extends TestCase
             && ($request['provider'] ?? null) === 'supabase'
             && ($request['operation'] ?? null) === 'auth.sign_in_with_password'
             && ($request['outcome'] ?? null) === 'success'
+            && ($request['actor_auth_user_id'] ?? null) === self::AUTH_USER_ID
+            && ($request['auth_session_id'] ?? null) === self::AUTH_SESSION_ID
             && ! array_key_exists('ip_address', $request->data())
             && ! array_key_exists('email', $request->data())
             && ! array_key_exists('password', $request->data())
             && ! array_key_exists('access_token', $request->data())
             && ! array_key_exists('refresh_token', $request->data())
+        );
+        Http::assertSentCount(2); // Auth password grant plus the separate metadata-only audit write; no /auth/v1/user round-trip.
+
+    }
+
+    public function test_successful_login_does_not_attribute_a_mismatched_token_subject(): void
+    {
+        $accessToken = $this->syntheticAccessToken(
+            '10000000-0000-4000-8000-000000000599',
+            self::AUTH_SESSION_ID,
+        );
+
+        Http::fake(function ($request) use ($accessToken) {
+            if (str_contains($request->url(), '/auth/v1/token?grant_type=password')) {
+                return Http::response([
+                    'access_token' => $accessToken,
+                    'refresh_token' => 'supabase-refresh-token',
+                    'user' => ['id' => self::AUTH_USER_ID],
+                ], 200);
+            }
+            if (str_contains($request->url(), '/rest/v1/api_operation_logs')) {
+                return Http::response([], 201);
+            }
+            return Http::response([], 404);
+        });
+
+        $this->withHeaders($this->trustedHeaders())
+            ->postJson('/api/supabase/auth/login', [
+                'email' => self::EMAIL,
+                'password' => 'correct-password',
+            ])
+            ->assertOk();
+
+        Http::assertSent(fn ($request) =>
+            str_contains($request->url(), '/rest/v1/api_operation_logs')
+            && ($request['operation'] ?? null) === 'auth.sign_in_with_password'
+            && ($request['outcome'] ?? null) === 'success'
+            && ($request['actor_auth_user_id'] ?? null) === null
+            && ($request['auth_session_id'] ?? null) === null
         );
     }
 
@@ -204,6 +248,18 @@ class SupabaseAuthProxyTest extends TestCase
         Http::assertNotSent(fn ($request) =>
             str_contains($request->url(), '/auth/v1/token?grant_type=password')
         );
+    }
+
+    private function syntheticAccessToken(string $userId, string $sessionId): string
+    {
+        $header = rtrim(strtr(base64_encode(json_encode(['alg' => 'HS256', 'typ' => 'JWT'], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        $payload = rtrim(strtr(base64_encode(json_encode([
+            'sub' => $userId,
+            'session_id' => $sessionId,
+            'exp' => time() + 300,
+        ], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+
+        return $header.'.'.$payload.'.'.rtrim(strtr(base64_encode('synthetic'), '+/', '-_'), '=');
     }
 
     private function trustedHeaders(string $ip = self::IP): array
