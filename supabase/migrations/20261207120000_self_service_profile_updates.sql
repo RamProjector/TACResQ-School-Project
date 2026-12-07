@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS private.tacresq_profile_identity_projection_permits (
   auth_user_id uuid NOT NULL,
   PRIMARY KEY (transaction_id, auth_user_id)
 );
+ALTER TABLE private.tacresq_profile_identity_projection_permits ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.tacresq_profile_identity_projection_permits
   FROM PUBLIC, anon, authenticated, service_role;
 
