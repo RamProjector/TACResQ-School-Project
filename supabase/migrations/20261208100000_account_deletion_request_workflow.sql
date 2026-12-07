@@ -5,7 +5,7 @@ BEGIN;
 CREATE TABLE public.account_deletion_requests (
   request_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   auth_user_id uuid NOT NULL,
-  profile_id bigint,
+  profile_id bigint REFERENCES public.profiles(id) ON DELETE SET NULL,
   status text NOT NULL DEFAULT 'requested'
     CHECK (status IN ('requested', 'in_review', 'approved', 'rejected', 'withdrawn', 'completed')),
   reason text
@@ -23,6 +23,48 @@ CREATE TABLE public.account_deletion_requests (
     OR (status = 'completed' AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND completed_at IS NOT NULL)
   )
 );
+
+CREATE TABLE public.account_deletion_request_events (
+  event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  request_id uuid NOT NULL REFERENCES public.account_deletion_requests(request_id) ON DELETE RESTRICT,
+  actor_auth_user_id uuid NOT NULL,
+  actor_profile_id bigint,
+  action text NOT NULL CHECK (action IN (
+    'request_submitted', 'request_withdrawn', 'review_started',
+    'request_approved', 'request_rejected'
+  )),
+  previous_status text,
+  new_status text NOT NULL CHECK (new_status IN (
+    'requested', 'in_review', 'approved', 'rejected', 'withdrawn', 'completed'
+  )),
+  note text CHECK (note IS NULL OR length(btrim(note)) <= 1000),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX account_deletion_request_events_request_idx
+  ON public.account_deletion_request_events (request_id, created_at DESC, event_id DESC);
+ALTER TABLE public.account_deletion_request_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_request_events
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL PRIVILEGES ON SEQUENCE public.account_deletion_request_events_event_id_seq
+  FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.tacresq_reject_account_deletion_event_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'Account-deletion request history is append-only'
+    USING ERRCODE = '42501';
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.tacresq_reject_account_deletion_event_mutation()
+  FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER tacresq_account_deletion_request_events_immutable
+  BEFORE UPDATE OR DELETE ON public.account_deletion_request_events
+  FOR EACH ROW EXECUTE FUNCTION private.tacresq_reject_account_deletion_event_mutation();
 
 CREATE UNIQUE INDEX account_deletion_one_open_request_per_user
   ON public.account_deletion_requests (auth_user_id)
@@ -51,6 +93,7 @@ DECLARE
   v_profile_id bigint;
   v_request public.account_deletion_requests%ROWTYPE;
   v_reason text := nullif(left(btrim(coalesce(p_reason, '')), 500), '');
+  v_created boolean := false;
 BEGIN
   IF v_auth_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign in before requesting account deletion'
@@ -88,6 +131,7 @@ BEGIN
       WHERE status IN ('requested', 'in_review', 'approved')
       DO NOTHING
     RETURNING * INTO v_request;
+    v_created := v_request.request_id IS NOT NULL;
 
     IF v_request.request_id IS NULL THEN
       SELECT * INTO v_request
@@ -99,11 +143,34 @@ BEGIN
     END IF;
   END IF;
 
+  IF v_created THEN
+    INSERT INTO public.account_deletion_request_events (
+      request_id, actor_auth_user_id, actor_profile_id, action, previous_status, new_status, note
+    ) VALUES (
+      v_request.request_id, v_auth_user_id, v_profile_id, 'request_submitted', NULL, 'requested', v_reason
+    );
+  END IF;
+
+  INSERT INTO public.account_deletion_request_events (
+    request_id, actor_auth_user_id, actor_profile_id, action, previous_status, new_status, note
+  ) VALUES (
+    v_request.request_id,
+    auth.uid(),
+    v_actor_profile_id,
+    CASE p_action
+      WHEN 'start_review' THEN 'review_started'
+      WHEN 'approve' THEN 'request_approved'
+      ELSE 'request_rejected'
+    END,
+    v_previous_status,
+    v_request.status,
+    v_note
+  );
+
   RETURN jsonb_build_object(
     'request_id', v_request.request_id,
     'status', v_request.status,
     'requested_at', v_request.requested_at,
-    'already_open', v_request.reason IS DISTINCT FROM v_reason
   );
 END;
 $function$;
@@ -152,18 +219,29 @@ SET search_path = pg_catalog
 AS $function$
 DECLARE
   v_auth_user_id uuid := auth.uid();
+  v_request_id uuid;
+  v_profile_id bigint;
 BEGIN
   IF v_auth_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign in to withdraw your account-deletion request'
       USING ERRCODE = '28000';
   END IF;
 
+  SELECT id INTO v_profile_id FROM public.profiles WHERE auth_user_id = v_auth_user_id;
   UPDATE public.account_deletion_requests
      SET status = 'withdrawn'
    WHERE auth_user_id = v_auth_user_id
-     AND status = 'requested';
+     AND status = 'requested'
+   RETURNING request_id INTO v_request_id;
 
-  RETURN FOUND;
+  IF v_request_id IS NOT NULL THEN
+    INSERT INTO public.account_deletion_request_events (
+      request_id, actor_auth_user_id, actor_profile_id, action, previous_status, new_status
+    ) VALUES (
+      v_request_id, v_auth_user_id, v_profile_id, 'request_withdrawn', 'requested', 'withdrawn'
+    );
+  END IF;
+  RETURN v_request_id IS NOT NULL;
 END;
 $function$;
 
@@ -240,6 +318,7 @@ AS $function$
 DECLARE
   v_actor_profile_id bigint;
   v_request public.account_deletion_requests%ROWTYPE;
+  v_previous_status text;
   v_note text := nullif(left(btrim(coalesce(p_note, '')), 1000), '');
 BEGIN
   PERFORM private.tacresq_require_admin_mfa();
@@ -251,6 +330,11 @@ BEGIN
     RAISE EXCEPTION 'The administrator profile could not be confirmed'
       USING ERRCODE = '42501';
   END IF;
+
+  SELECT status INTO v_previous_status
+    FROM public.account_deletion_requests
+   WHERE request_id = p_request_id
+   FOR UPDATE;
 
   IF p_action = 'start_review' THEN
     UPDATE public.account_deletion_requests
