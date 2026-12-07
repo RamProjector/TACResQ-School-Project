@@ -75,7 +75,7 @@ private data class ProfilePage(
 
 private val profilePages = listOf(
     ProfilePage("Account", "Personal details and sign-in session", Icons.Outlined.AccountCircle),
-    ProfilePage("Security", "Authenticators and registered devices", Icons.Outlined.Security),
+    ProfilePage("Security", "Password and authenticator protection", Icons.Outlined.Security),
     ProfilePage("App settings", "Appearance and notifications", Icons.Outlined.Tune),
     ProfilePage("Privacy & account", "Privacy notice and account information", Icons.Outlined.PrivacyTip),
     ProfilePage("Safety & help", "Emergency and location guidance", Icons.Outlined.HelpOutline),
@@ -510,11 +510,35 @@ fun ProfileScreen(
                                             ) {
                                                 Text("Account protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                                 Text(
-                                                    "Manage the authenticator verification used to protect your sign-in.",
+                                                    "Manage the password and authenticator verification used to protect your sign-in.",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
+                                        }
+                                        androidx.compose.material3.HorizontalDivider()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            ) {
+                                                Text("Password", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    if (repository.supportsPasswordChange) "Change the password for your signed-in account."
+                                                    else "Password management is unavailable with the configured demo backend.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            Text(
+                                                if (repository.supportsPasswordChange) "Supported" else "Unavailable",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (repository.supportsPasswordChange) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Row(
@@ -540,6 +564,9 @@ fun ProfileScreen(
                                                 color = if (repository.supportsTotp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
+                                    }
+                                    if (repository.supportsPasswordChange) {
+                                        PasswordSettingsSection(repository = repository, accountId = user.id)
                                     }
                                     if (repository.supportsTotp) {
                                         TotpSettingsSection(repository = repository, accountId = user.id)
