@@ -105,16 +105,54 @@ class SupabaseTacApi private constructor(
 
     override suspend fun updateMyProfile(name: String, phone: String): User {
         val normalizedName = name.trim()
-        val normalizedPhone = phone.trim()
         require(normalizedName.isNotBlank() && normalizedName.length <= 120) {
             "Name must contain between 1 and 120 characters."
         }
-        require(normalizedPhone.length <= 25 && normalizedPhone.matches(Regex("^[0-9+() -]+$"))) {
-            "Enter a valid mobile number."
+        // p_phone remains for RPC compatibility; the server rejects any value
+        // that differs from the currently projected profile phone.
+        return rpc.updateMyProfile(UpdateMyProfileRpc(normalizedName, phone.trim()))
+    }
+
+    override suspend fun accountPhoneState(): AccountPhoneState {
+        val current = auth.factors()
+        return AccountPhoneState(
+            phone = current.authPhone?.takeIf(String::isNotBlank),
+            phoneConfirmedAt = current.phoneConfirmedAt?.takeIf(String::isNotBlank),
+            pendingPhone = current.phoneChange?.takeIf(String::isNotBlank),
+        )
+    }
+
+    override suspend fun requestPhoneChange(phone: String): String? {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{8}$"))) {
+            "Enter a valid Philippine mobile number in international format."
         }
-        val digits = normalizedPhone.filter(Char::isDigit)
-        require(digits.length in 7..15) { "Mobile number must contain 7 to 15 digits." }
-        return rpc.updateMyProfile(UpdateMyProfileRpc(normalizedName, normalizedPhone))
+        val response = auth.updatePhone(UpdateAuthPhoneRequest(normalized))
+        return response.phoneChange?.takeIf(String::isNotBlank) ?: normalized
+    }
+
+    override suspend fun verifyPhoneChange(phone: String, code: String): AccountPhoneState {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{8}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit SMS verification code."
+        }
+        auth.verifyPhoneChange(VerifyPhoneChangeRequest(normalized, code)).use { }
+        val verified = accountPhoneState()
+        if (verified.phone != normalized || verified.phoneConfirmedAt.isNullOrBlank()) {
+            throw IOException("Supabase has not confirmed this mobile number yet. Refresh the status or try again.")
+        }
+        return verified
+    }
+
+    override suspend fun resendPhoneChange(phone: String) {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{8}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        auth.resendPhoneChange(ResendPhoneChangeRequest(normalized), "phone_change").use { }
     }
 
     override suspend fun requestEmailChange(email: String): String? {
@@ -911,6 +949,18 @@ private interface SupabaseAuthWire {
         @Query("redirect_to") redirectTo: String,
     ): AuthEmailChangeResponse
 
+    @PUT("auth/v1/user")
+    suspend fun updatePhone(@Body body: UpdateAuthPhoneRequest): AuthPhoneChangeResponse
+
+    @POST("auth/v1/verify")
+    suspend fun verifyPhoneChange(@Body body: VerifyPhoneChangeRequest): ResponseBody
+
+    @POST("auth/v1/resend")
+    suspend fun resendPhoneChange(
+        @Body body: ResendPhoneChangeRequest,
+        @Query("type") type: String = "phone_change",
+    ): ResponseBody
+
     @POST("auth/v1/signup")
     suspend fun signup(
         @Body body: SignupBody,
@@ -1189,6 +1239,9 @@ private data class SupabaseSession(
 private data class SupabaseMfaFactors(
     val factors: List<SupabaseMfaFactor>?,
     @SerializedName("new_email") val newEmail: String? = null,
+    @SerializedName("phone") val authPhone: String? = null,
+    @SerializedName("phone_confirmed_at") val phoneConfirmedAt: String? = null,
+    @SerializedName("phone_change") val phoneChange: String? = null,
 ) {
     val all: List<SupabaseMfaFactor>? get() = factors
     val totp: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("totp", ignoreCase = true) }
@@ -1227,6 +1280,16 @@ private data class RecoveryVerifyRequest(
     val type: String = "recovery",
 )
 private data class UpdatePasswordRequest(val password: String)
+private data class UpdateAuthPhoneRequest(val phone: String)
+private data class AuthPhoneChangeResponse(
+    @SerializedName("phone_change") val phoneChange: String? = null,
+)
+private data class VerifyPhoneChangeRequest(
+    val phone: String,
+    val token: String,
+    val type: String = "phone_change",
+)
+private data class ResendPhoneChangeRequest(val phone: String)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
 private data class ResendSignupBody(val email: String)
 private class EmptyRpcBody
