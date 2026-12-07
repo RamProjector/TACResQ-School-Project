@@ -822,7 +822,7 @@ internal fun RoleSectionScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        "Incident #${incident.id}",
+                                        incident.publicNumberLabel,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                     )
@@ -1269,7 +1269,7 @@ private fun IncidentHistoryAdaptiveScaffold(
                         detailIncident != null -> {
                             AdaptivePaneHeader(
                                 eyebrow = "SELECTED INCIDENT",
-                                title = "Incident #${detailIncident.id}",
+                                title = detailIncident.publicNumberLabel,
                                 supportingText = "Review the latest incident information and available actions",
                             )
                             com.tacresq.app.ui.common.IncidentHistoryDetail(

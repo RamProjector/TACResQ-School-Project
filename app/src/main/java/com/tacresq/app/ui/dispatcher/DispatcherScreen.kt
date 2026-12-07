@@ -220,7 +220,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                 _state.update { state ->
                     state.copy(
                         busy = false,
-                        notice = "Incident #${updated.id} assigned to ${names.ifBlank { "the selected response team" }}.",
+                        notice = "The incident was assigned to ${names.ifBlank { "the selected response team" }}.",
                         incidents = state.incidents.map { if (it.id == updated.id) updated else it },
                     )
                 }
@@ -253,7 +253,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     _state.update { current ->
                         current.copy(
                             busy = false,
-                            notice = "$releasedName released from incident #${updated.id}.",
+                            notice = "$releasedName was released from the incident.",
                             incidents = current.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
@@ -283,7 +283,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     _state.update { current ->
                         current.copy(
                             busy = false,
-                            notice = "Incident #${updated.id} updated to ${to.label}.",
+                            notice = "Incident status updated to ${to.label}.",
                             incidents = current.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
@@ -315,8 +315,8 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     _state.update { state ->
                         state.copy(
                             busy = false,
-                            notice = if (claimable) "Incident #${updated.id} is now available for field claiming."
-                            else "Field claiming disabled for incident #${updated.id}.",
+                            notice = if (claimable) "The incident is now available for field claiming."
+                            else "Field claiming was disabled for the incident.",
                             incidents = state.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
@@ -938,7 +938,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 ) {
                     Text(
                         if (incident.status == IncidentStatus.PENDING)
-                            "Choose 1–5 available responders or drivers for incident #${incident.id}. Assignments are submitted together."
+                            "Choose 1–5 available responders or drivers. Assignments are submitted together."
                         else
                             "Choose up to ${maxTeamSelection} additional available responders or drivers. New members can be added only before the incident reaches the scene."
                     )
@@ -1004,7 +1004,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             onDismissRequest = { if (!state.busy) releaseCandidate = null },
             title = { Text("Release field unit?") },
             text = {
-                Text("Remove $memberName from incident #${incident.id}? The remaining response team will stay assigned. This cannot be undone automatically.")
+                Text("Remove $memberName from ${incident.publicNumberLabel}? The remaining response team will stay assigned. This cannot be undone automatically.")
             },
             confirmButton = {
                 TextButton(
@@ -1313,7 +1313,7 @@ private fun IncidentReviewScreen(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("INCIDENT #${incident.id}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(incident.publicNumberLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(incident.type.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 StatusPill(incident.status)
                 Text(

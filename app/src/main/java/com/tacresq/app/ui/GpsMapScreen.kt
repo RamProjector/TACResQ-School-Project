@@ -722,7 +722,7 @@ fun GpsMapScreen(
         else ->
             "No incident pins yet."
     }
-    val roleMapTitle = selectedIncident?.let { "Incident #${it.id} · ${it.type.label}" } ?: when (role) {
+    val roleMapTitle = selectedIncident?.let { "${it.publicNumberLabel} · ${it.type.label}" } ?: when (role) {
         Role.REQUESTER -> if (deviceFix != null) "Your location" else "Your map"
         Role.RESPONDER, Role.DRIVER -> "Response map"
         Role.DISPATCHER -> "Dispatch overview"
@@ -791,7 +791,7 @@ fun GpsMapScreen(
             routeIncidentId = null
             routeStatus = null
             selectedIncidentId = null
-            locationStatus = "Incident #$selectedId is no longer active or visible. Its selection and route preview were cleared."
+            locationStatus = "The selected incident is no longer active or visible. Its selection and route preview were cleared."
         }
     }
 
@@ -929,7 +929,7 @@ fun GpsMapScreen(
                         val lng = incident.longitude ?: return@leafLoop
                         added += GpsMapMarkerTarget(
                             GpsMapMarkerType.INCIDENT, LatLng(lat, lng),
-                            "Incident #${incident.id} · ${incident.type.label}",
+                            "${incident.publicNumberLabel} · ${incident.type.label}",
                             "Status: ${incident.status.label} · ${incident.locationAgeStatus().first}",
                             incidentId = incident.id,
                         )
@@ -1318,7 +1318,7 @@ fun GpsMapScreen(
         val latitude = incident.latitude
         val longitude = incident.longitude
         if (!incident.hasValidMapCoordinates() || latitude == null || longitude == null) {
-            locationStatus = "Incident #${incident.id} has no usable map coordinates."
+            locationStatus = "${incident.publicNumberLabel} has no usable map coordinates."
             return
         }
         if (!ensureMapReadyForCamera()) return
@@ -1935,7 +1935,7 @@ fun GpsMapScreen(
                         val lat = incident.latitude ?: return@mapNotNull null
                         val lng = incident.longitude ?: return@mapNotNull null
                         GpsMapMarkerTarget(GpsMapMarkerType.INCIDENT, LatLng(lat, lng),
-                            "Incident #${incident.id} · ${incident.type.label}",
+                            "${incident.publicNumberLabel} · ${incident.type.label}",
                             "Status: ${incident.status.label} · ${incident.locationAgeStatus().first}",
                             incidentId = incident.id)
                     }
@@ -2070,7 +2070,7 @@ fun GpsMapScreen(
                     GpsMapMarkerTarget(
                         type = GpsMapMarkerType.INCIDENT,
                         position = LatLng(lat, lng),
-                        title = "Incident #${incident.id} · ${incident.type.label}",
+                        title = "${incident.publicNumberLabel} · ${incident.type.label}",
                         summary = "Status: ${incident.status.label} · ${incident.locationAgeStatus().first}",
                         incidentId = incident.id,
                     )
@@ -2946,7 +2946,7 @@ private fun MapIncidentCard(
                 if (maxWidth < 360.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "Incident #${incident.id} · ${incident.type.label}",
+                            "${incident.publicNumberLabel} · ${incident.type.label}",
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.fillMaxWidth(),
@@ -2966,7 +2966,7 @@ private fun MapIncidentCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Incident #${incident.id} · ${incident.type.label}",
+                            "${incident.publicNumberLabel} · ${incident.type.label}",
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
