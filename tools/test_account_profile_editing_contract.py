@@ -3,6 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261207120000_self_service_profile_updates.sql").read_text()
+PHONE_MIGRATION = (ROOT / "supabase/migrations/20261207150000_require_verified_phone_for_profile.sql").read_text()
 REMOTE = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 API = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
 REPOSITORY = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
@@ -55,7 +56,28 @@ assert "Refresh after email verification" in SCREEN
 assert "import androidx.compose.foundation.text.KeyboardOptions" in SCREEN
 assert "KeyboardType.Phone" in SCREEN
 assert "KeyboardType.Email" in SCREEN
-assert "accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()" in SCREEN
+assert "normalizedName != user.name" in SCREEN
+assert "Mobile verification" in SCREEN
+assert "Send SMS verification code" in SCREEN
+assert "Verify mobile number" in SCREEN
 assert "repository.supportsAccountEditing && !accountBusy" in SCREEN
 assert "account audit log" in SCREEN
 assert "'profile_updated'" in APP_AUDIT_REPLAY
+
+# Phone changes remain pending in Auth until a phone_change OTP is verified.
+assert "NEW.phone_change IS DISTINCT FROM OLD.phone_change" in PHONE_MIGRATION
+assert "phone_change_requested" in PHONE_MIGRATION
+assert "NEW.phone_confirmed_at IS NULL" in PHONE_MIGRATION
+assert "NEW.phone IS DISTINCT FROM OLD.phone" in PHONE_MIGRATION
+assert "Mobile number changes require SMS verification" in PHONE_MIGRATION
+assert "raw_user_meta_data.phone" in PHONE_MIGRATION
+assert "phone_confirmed_at" in PHONE_MIGRATION
+assert "phone_change" in PHONE_MIGRATION
+assert "suspend fun requestPhoneChange(phone: String)" in API
+assert "suspend fun verifyPhoneChange(phone: String, code: String)" in API
+assert "suspend fun resendPhoneChange(phone: String)" in API
+assert 'type: String = "phone_change"' in REMOTE
+assert "VerifyPhoneChangeRequest(normalized, code)" in REMOTE
+assert "phoneConfirmedAt" in REMOTE
+assert "verifyAccountPhoneChange" in REPOSITORY
+assert "requestAccountPhoneChange" in REPOSITORY
