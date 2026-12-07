@@ -873,3 +873,14 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Scope limitation: Android does not yet provide an inline signed-in password-change flow or a provider-backed authentication-event timeline in Profile Security. Password recovery remains in the existing sign-in recovery flow.
 - Added `tools/test_android_profile_security_contract.py` and wired it into the Source checks CI workflow. The contract checks the Profile route, TOTP backend gating and safeguards, deliberate exclusion of device-security inventory, and notification-settings separation.
 - No production Supabase migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed. Exact-head Android debug/release builds and CI remain required before merge.
+
+## Section 185 — Make the Android privacy notice transparent about verified scope
+
+- Expand Profile → Privacy & account's notice into readable sections for information handled, response purposes, location awareness, data-subject rights, and retention/service-provider/request limitations.
+- Describe only the categories already disclosed by the app: account/contact details, GPS location fixes, emergency request notes, and incident chat. Explain their response/coordination purpose without inventing additional data categories or processing uses.
+- Remove unsupported blanket claims that all data is transmitted over encrypted channels or retained strictly for audit compliance. The in-app notice now explicitly says it does not publish a specific retention period, a complete service-provider list, or a named privacy contact.
+- Explain that lawful-basis detail and additional processing uses must be covered by TACRU's official privacy policy. Describe RA 10173 rights as subject to applicable conditions and exceptions, rather than implying every request is automatically granted.
+- Clarify that location-sharing behavior depends on the active response flow and Android permission state; direct users to TACRU's official support channel for clarification rather than implying a location-control screen exists.
+- Preserve the honest limitation that account deletion cannot be requested in-app and that the informational dialog does not submit a request.
+- Extend the Android Profile source contract to check these notice sections and guard against reintroducing the unsupported retention/encryption claims.
+- This is a client-side disclosure and presentation update only. No backend endpoint, retention policy, privacy contact, data export, deletion workflow, database schema, migration, Auth setting, or production data was changed. TACRU must still supply and approve the authoritative privacy policy details before this notice can be treated as complete legal documentation.
