@@ -33,7 +33,7 @@ assert 'assignmentCandidate = incident' in pending_section, (
 assert 'Text("Respond")' in pending_section and "enabled = !state.busy" in pending_section, (
     "Respond must remain visible and usable when the UI is idle; backend eligibility remains authoritative."
 )
-assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
+assert "enabled = !state.busy," in pending_section, (\n    "Respond must remain available when idle; assignment freshness is enforced in the protected submission dialog."\n)\nassert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
     "Do not hide or disable Respond based on stale client-side availability; let the protected assignment RPC decide."
 )
 assert 'if (availableUnits.isEmpty())' not in pending_section and '"No responders available."' not in pending_section, (
