@@ -22,6 +22,8 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -98,6 +100,13 @@ fun ProfileScreen(
     var showPrivacyPolicyDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showAccountDeletionDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by rememberSaveable(user.id) { mutableStateOf(false) }
+    var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
+    var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
+    var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
+    var accountEmail by rememberSaveable(user.id) { mutableStateOf(user.email) }
+    var accountBusy by rememberSaveable(user.id) { mutableStateOf(false) }
+    var accountFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var pendingEmail by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
 
     val initials = remember(user.name) {
         user.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").ifBlank { "TR" }
@@ -204,10 +213,119 @@ fun ProfileScreen(
                             when (selectedPage) {
                                 "Account" -> {
                                     ProfileInfoCard {
-                                        ProfileDetail("Name", user.name)
-                                        ProfileDetail("Email", user.email)
+                                        Text("Personal details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        if (accountEditMode) {
+                                            OutlinedTextField(
+                                                value = accountName,
+                                                onValueChange = { accountName = it },
+                                                label = { Text("Full name") },
+                                                singleLine = true,
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = accountPhone,
+                                                onValueChange = { accountPhone = it },
+                                                label = { Text("Mobile number") },
+                                                singleLine = true,
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            accountBusy = true
+                                                            val result = repository.updateAccountProfile(accountName, accountPhone)
+                                                            result.onSuccess {
+                                                                accountEditMode = false
+                                                                accountFeedback = "Account details saved and recorded in the account audit log."
+                                                            }.onFailure {
+                                                                accountFeedback = it.message ?: "Account details could not be saved."
+                                                            }
+                                                            accountBusy = false
+                                                        }
+                                                    },
+                                                    enabled = !accountBusy && accountName.isNotBlank() && accountPhone.isNotBlank(),
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                                ) { Text(if (accountBusy) "Saving…" else "Save changes") }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        accountName = user.name
+                                                        accountPhone = user.phone.orEmpty()
+                                                        accountEditMode = false
+                                                        accountFeedback = null
+                                                    },
+                                                    enabled = !accountBusy,
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) { Text("Cancel") }
+                                            }
+                                        } else {
+                                            ProfileDetail("Name", user.name)
+                                            ProfileDetail("Mobile", user.phone?.takeIf { it.isNotBlank() } ?: "Not set")
+                                            OutlinedButton(
+                                                onClick = {
+                                                    accountName = user.name
+                                                    accountPhone = user.phone.orEmpty()
+                                                    accountEditMode = true
+                                                    accountFeedback = null
+                                                },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text("Edit name and mobile") }
+                                        }
+                                        androidx.compose.material3.HorizontalDivider()
+                                        Text("Sign-in email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        ProfileDetail("Current email", user.email)
+                                        OutlinedTextField(
+                                            value = accountEmail,
+                                            onValueChange = { accountEmail = it },
+                                            label = { Text("New email address") },
+                                            singleLine = true,
+                                            enabled = !accountBusy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    accountBusy = true
+                                                    val result = repository.requestAccountEmailChange(accountEmail)
+                                                    result.onSuccess { returnedPendingEmail ->
+                                                        pendingEmail = returnedPendingEmail ?: accountEmail.trim()
+                                                        accountFeedback = "Email change requested. Follow the confirmation message sent by Supabase before this address becomes active."
+                                                    }.onFailure {
+                                                        accountFeedback = it.message ?: "Email change could not be requested."
+                                                    }
+                                                    accountBusy = false
+                                                }
+                                            },
+                                            enabled = !accountBusy && accountEmail.isNotBlank() && !accountEmail.equals(user.email, ignoreCase = true),
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text("Request email change") }
+                                        pendingEmail?.let {
+                                            Text("Awaiting confirmation for $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    accountBusy = true
+                                                    val result = repository.refreshAccountProfile()
+                                                    result.onSuccess {
+                                                        accountEmail = it.email
+                                                        pendingEmail = null
+                                                        accountFeedback = "Account details refreshed from the server."
+                                                    }.onFailure {
+                                                        accountFeedback = it.message ?: "Account details could not be refreshed."
+                                                    }
+                                                    accountBusy = false
+                                                }
+                                            },
+                                            enabled = !accountBusy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text("Refresh after email verification") }
+                                        accountFeedback?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                         ProfileDetail("Role", user.role.label)
-                                        user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
                                     }
                                     OutlinedButton(
                                         onClick = { showSignOutConfirmation = true },
