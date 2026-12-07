@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -26,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -541,15 +545,22 @@ fun AuthScreen(
         }
     }
 
+    val selectionHandle = MaterialTheme.colorScheme.primary
+    val selectionColors = remember(selectionHandle) {
+        TextSelectionColors(handleColor = selectionHandle, backgroundColor = selectionHandle.copy(alpha = 0.28f))
+    }
+
     if (state.recoveryStage != PasswordRecoveryStage.NONE) {
-        PasswordRecoveryScreen(
+        CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
+            PasswordRecoveryScreen(
             state = state,
             email = recoveryEmail,
             onEmailChanged = { recoveryEmail = it },
             onRequest = { vm.requestPasswordRecovery(recoveryEmail) },
             onUpdatePassword = vm::updateRecoveredPassword,
-            onCancel = vm::cancelPasswordRecovery,
-        )
+                onCancel = vm::cancelPasswordRecovery,
+            )
+        }
         return
     }
 
@@ -562,6 +573,7 @@ fun AuthScreen(
     }
 
     val patternColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.055f)
+    CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -588,8 +600,9 @@ fun AuthScreen(
                 }
             }
             .safeDrawingPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -646,20 +659,10 @@ fun AuthScreen(
                 )
 
                 infoMessage?.let { message ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            TextButton(
-                                onClick = onInfoMessageDismissed,
-                                modifier = Modifier.align(Alignment.End),
-                            ) { Text("Dismiss") }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AuthStatusBanner(message, AuthStatusTone.INFO)
+                        TextButton(onClick = onInfoMessageDismissed, modifier = Modifier.align(Alignment.End)) {
+                            Text("Dismiss")
                         }
                     }
                 }
@@ -693,9 +696,8 @@ fun AuthScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    state.mfaError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    state.info?.let { AuthStatusBanner(it, AuthStatusTone.INFO) }
+                    state.mfaError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
                     Button(
                         onClick = { vm.completeMfaLogin(mfaCode) },
                         enabled = !state.loading && mfaCode.length == 6,
@@ -838,19 +840,7 @@ fun AuthScreen(
                 }
 
                 state.info?.let { message ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        ),
-                    ) {
-                        Text(
-                            message,
-                            modifier = Modifier.padding(12.dp),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    AuthStatusBanner(message, if (message.contains("confirmation", ignoreCase = true)) AuthStatusTone.WARNING else AuthStatusTone.SUCCESS)
                 }
                 if (state.info?.contains("confirmation email", ignoreCase = true) == true) {
                     TextButton(
@@ -862,20 +852,10 @@ fun AuthScreen(
                     }
                 }
 
-                state.error?.let { message ->
-                    Text(
-                        message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                state.error?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
 
                 if (!registering && state.retryAfterSeconds > 0) {
-                    Text(
-                        "You can try again in ${state.retryAfterSeconds} seconds.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    AuthStatusBanner("You can try again in ${state.retryAfterSeconds} seconds.", AuthStatusTone.WARNING)
                 }
 
                 Button(
@@ -912,7 +892,35 @@ fun AuthScreen(
             }
         }
     }
+    }
 
+}
+
+private enum class AuthStatusTone { INFO, SUCCESS, WARNING, ERROR }
+
+@Composable
+private fun AuthStatusBanner(message: String, tone: AuthStatusTone) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content, label) = when (tone) {
+        AuthStatusTone.INFO -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, "INFO")
+        AuthStatusTone.SUCCESS -> Triple(scheme.secondaryContainer, scheme.onSecondaryContainer, "SUCCESS")
+        AuthStatusTone.WARNING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, "ACTION NEEDED")
+        AuthStatusTone.ERROR -> Triple(scheme.errorContainer, scheme.onErrorContainer, "ERROR")
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = container),
+        border = BorderStroke(1.dp, content.copy(alpha = 0.16f)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(label, color = content, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(message, color = content, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable
@@ -933,8 +941,8 @@ private fun PasswordRecoveryScreen(
         PasswordRecoveryStage.EMAIL_SENT,
     )
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -973,16 +981,19 @@ private fun PasswordRecoveryScreen(
                     )
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.EMAIL_SENT) {
-                    Text(
-                        state.recoveryInfo.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    AuthStatusBanner(state.recoveryInfo.orEmpty(), AuthStatusTone.SUCCESS)
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.VERIFYING ||
                     state.recoveryStage == PasswordRecoveryStage.SAVING_PASSWORD
                 ) {
-                    CircularProgressIndicator()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Text(
+                            if (state.recoveryStage == PasswordRecoveryStage.VERIFYING) "Verifying your recovery link…" else "Updating your password…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.SET_PASSWORD) {
                     Text(
@@ -1015,17 +1026,11 @@ private fun PasswordRecoveryScreen(
                     )
                 }
                 state.recoveryInfo?.takeIf { state.recoveryStage != PasswordRecoveryStage.EMAIL_SENT }?.let {
-                    Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                    AuthStatusBanner(it, AuthStatusTone.SUCCESS)
                 }
-                state.recoveryError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+                state.recoveryError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
                 if (state.recoveryRetryAfterSeconds > 0) {
-                    Text(
-                        "Try again in ${state.recoveryRetryAfterSeconds} seconds.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    AuthStatusBanner("Try again in ${state.recoveryRetryAfterSeconds} seconds.", AuthStatusTone.WARNING)
                 }
                 when (state.recoveryStage) {
                     PasswordRecoveryStage.REQUEST -> Button(
