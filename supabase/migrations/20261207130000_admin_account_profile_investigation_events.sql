@@ -313,11 +313,14 @@ BEGIN
            ELSE coalesce(target.name, 'Profile #' || a.target_user_id::text)
       END,
       a.incident_id,
-      CASE a.action
-        WHEN 'incident_message_sent' THEN 'Incident chat message sent'
-        WHEN 'notification_marked_read' THEN 'Notification marked as read'
-        WHEN 'duty_status_changed' THEN 'Field-unit duty status changed'
-        WHEN 'profile_updated' THEN 'Account profile details updated'
+      CASE
+        WHEN a.action = 'incident_message_sent' THEN 'Incident chat message sent'
+        WHEN a.action = 'notification_marked_read' THEN 'Notification marked as read'
+        WHEN a.action = 'duty_status_changed' THEN 'Field-unit duty status changed'
+        WHEN a.action = 'profile_updated'
+          AND a.metadata -> 'changed_fields' @> '["email_change_requested"]'::jsonb
+          THEN 'Account email change requested'
+        WHEN a.action = 'profile_updated' THEN 'Account profile details updated'
         ELSE 'Application action recorded'
       END,
       jsonb_build_object(
