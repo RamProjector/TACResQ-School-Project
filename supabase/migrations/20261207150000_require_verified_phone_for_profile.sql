@@ -163,7 +163,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF v_phone IS DISTINCT FROM coalesce(v_profile.phone, '') THEN
+  IF v_phone IS DISTINCT FROM pg_catalog.btrim(coalesce(v_profile.phone, '')) THEN
     RAISE EXCEPTION 'Mobile number changes require SMS verification'
       USING ERRCODE = '22023';
   END IF;
