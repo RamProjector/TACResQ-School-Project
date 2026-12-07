@@ -17,6 +17,11 @@ final class SupabaseBridge
      */
     public function signInWithPassword(string $email, string $password): array
     {
+        // Do not allow a reused request/test context to carry a stale identity
+        // into a public password-grant audit record.
+        request()->attributes->set('auth_user_id', null);
+        request()->attributes->set('auth_session_id', null);
+
         $startedAt = hrtime(true);
         $baseUrl = rtrim((string) config('tacru.supabase_url'), '/');
         $publishableKey = (string) config('tacru.supabase_publishable_key');
@@ -69,6 +74,24 @@ final class SupabaseBridge
             $errorCode = $validSession
                 ? null
                 : ($response->successful() ? 'invalid_session_response' : $this->providerErrorCode($response));
+
+            // The Auth provider returned this token and user in the same
+            // successful HTTPS password-grant response. Bind the audit actor
+            // only when the token subject matches that provider-returned user
+            // and its signed session_id is a valid UUID. Never use the submitted
+            // email or decode a client-supplied token for this attribution.
+            $authUserId = $validSession && is_array($body['user'] ?? null)
+                && is_string($body['user']['id'] ?? null)
+                && Str::isUuid($body['user']['id'])
+                    ? Str::lower($body['user']['id'])
+                    : null;
+            if ($authUserId !== null) {
+                $authSessionId = $this->sessionIdFromVerifiedToken($body['access_token'], $authUserId);
+                if ($authSessionId !== null) {
+                    request()->attributes->set('auth_user_id', $authUserId);
+                    request()->attributes->set('auth_session_id', $authSessionId);
+                }
+            }
 
             $record($outcome, $status, $this->providerRequestId($response), $errorCode);
 
