@@ -579,7 +579,7 @@ class TacRepository(
     suspend fun requestAccountDeletion(reason: String?): Result<AccountDeletionRequest> = call {
         val deletionApi = api as? TacAccountDeletionApi
             ?: throw ApiException("Account-deletion requests are unavailable with the configured backend.")
-        val accessToken = tokenHolder.value?.takeIf(String::isNotBlank)
+        tokenHolder.value?.takeIf(String::isNotBlank)
             ?: throw ApiException("Sign in again before requesting account deletion.")
         if (sessionState.value !is SessionState.LoggedIn) {
             throw ApiException("Your session is no longer active. Sign in again before requesting account deletion.")
