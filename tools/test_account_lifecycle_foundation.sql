@@ -370,6 +370,14 @@ DO $suspended_auth_identity_contract$
 BEGIN
   BEGIN
     UPDATE auth.users
+    SET email_change = 'suspended-pending-email@example.test'
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Suspended caller unexpectedly requested an Auth email change';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE auth.users
     SET email = 'suspended-email-change@example.test'
     WHERE id = auth.uid();
     RAISE EXCEPTION 'Suspended caller unexpectedly changed Auth email';
