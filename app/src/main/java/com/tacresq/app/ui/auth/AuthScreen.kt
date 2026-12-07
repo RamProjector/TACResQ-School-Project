@@ -68,6 +68,7 @@ import com.tacresq.app.data.repo.ApiException
 import com.tacresq.app.data.repo.AuthRepository
 import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.EmailConfirmationRequiredException
+import com.tacresq.app.data.remote.UnsupportedMfaFactorException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
 import kotlinx.coroutines.CancellationException
