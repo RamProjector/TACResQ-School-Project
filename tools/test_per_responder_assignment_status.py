@@ -75,7 +75,8 @@ pending_section_start = dispatcher.index('items(pending, key = { "pending-" + it
 pending_section_end = dispatcher.index('SectionHeading(\n                "Active incidents"', pending_section_start)
 pending_section = dispatcher[pending_section_start:pending_section_end]
 assert 'Text("Respond")' in pending_section
-assert 'state.assignmentDataFresh && availableUnits.isNotEmpty()' in pending_section
+assert 'enabled = !state.busy' in pending_section
+assert 'state.assignmentDataFresh && availableUnits.isNotEmpty()' not in pending_section
 assert 'Text("Review")' in pending_section and 'Text("Location")' in pending_section and 'Text("Chat")' in pending_section
 assert 'Disable field claiming' in pending_section and 'Allow field claiming' in pending_section
 assert 'No responders or drivers are currently available' not in dispatcher
