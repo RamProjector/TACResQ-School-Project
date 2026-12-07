@@ -7,7 +7,8 @@
 - Clarified that device-registry revocation does not terminate Supabase Auth sessions; current app sign-out remains a separate Profile action. The existing new-device-registration pause and SOS availability notice are preserved.
 - Notification permission controls remain in App settings. No admin-only passkeys, Auth session inventory, or authentication-event feed is falsely exposed on mobile.
 - Added `tools/test_android_profile_security_contract.py` and wired it into `.github/workflows/ci.yml`.
-- Not yet verified: exact-head Source checks, Android debug/release compilation, emulator/device acceptance. No production changes were made.
+- PR #416 is open for review: https://github.com/RamProjector/TACResQ-School-Project/pull/416. The branch is 9 commits ahead of main and 0 commits behind; changed files are limited to the Android Profile Security UI/capability, its source-contract CI step, and project tracking documentation.
+- Exact-head GitHub Actions runs and commit status checks have not appeared yet; Android debug/release compilation and emulator/device acceptance therefore remain unverified. No production changes were made.
 
 ---
 
