@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "backend/web/src/App.tsx").read_text(encoding="utf-8")
 HOME = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
 assert 'import "./PortalVisualFoundation.css";' in HOME
-SETTINGS = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
+SECURITY = (ROOT / "backend/web/src/pages/AdminSecurityWorkspace.tsx").read_text(encoding="utf-8")
 TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding="utf-8")
 RECOVERY_DOC = (ROOT / "docs/security/admin-portal-supabase-auth-recovery.md").read_text(encoding="utf-8")
 LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
@@ -67,7 +67,7 @@ assert 'Supabase Auth has temporarily limited sign-in requests from this network
 assert 'Supabase Auth has temporarily limited recovery emails' in HOME
 assert 'Forgot password?' in HOME
 
-assert 'Authentication → Rate Limits' not in SETTINGS
+assert 'Authentication → Rate Limits' not in SECURITY
 assert 'Supabase provider rate limits' in TECHNICAL
 
 assert 'login-page--recovery' in LOGIN_CSS
@@ -83,7 +83,7 @@ MFA_GATE = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text(enco
 TOTP_SETTINGS = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text(encoding="utf-8")
 assert "Do not silently enroll or delete factors during" in MFA_GATE
 assert "return { state: \"ready\" };" in MFA_GATE
-assert "AdminTotpSettings" in SETTINGS and "AdminSecurityStatus" in SETTINGS and "AdminPasskeys" in SETTINGS and "AdminPasswordSettings" in SETTINGS
+assert "AdminTotpSettings" in SECURITY and "AdminSecurityStatus" in SECURITY and "AdminPasskeys" in SECURITY and "AdminPasswordSettings" in SECURITY
 assert 'role="switch"' in TOTP_SETTINGS
 assert 'auth.mfa.enroll({' in TOTP_SETTINGS
 assert 'factorType: "totp"' in TOTP_SETTINGS
@@ -100,7 +100,7 @@ assert 'required readOnly={busy}' in MFA_GATE
 assert 'ref={codeInputRef}' in MFA_GATE and 'requestAnimationFrame(() => codeInputRef.current?.focus())' in MFA_GATE
 assert 'setCode("");\n      setError(safeMfaVerificationError(cause));' in MFA_GATE
 assert 'setFactorId(event.target.value); setCode(""); setError(null);' in MFA_GATE
-print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")
+print("PASS: Admin TOTP can be explicitly enabled/disabled from Security → Account protection with verified enrollment and AAL2-gated removal.")
 
 assert 'autoCapitalize="off" autoCorrect="off" spellCheck={false}' in HOME
 assert HOME.count('disabled={submitting}') >= 9, "Login and recovery fields/actions must not remain editable during an Auth request."
