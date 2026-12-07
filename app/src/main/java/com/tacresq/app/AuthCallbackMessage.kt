@@ -51,10 +51,10 @@ internal object AuthCallbackMessage {
      */
     private fun isEmailChangeReturn(rawUri: String?): Boolean {
         val uri = parseExpectedCallback(rawUri) ?: return false
-        if (uri.rawFragment != null) return false
-        val pairs = uri.rawQuery?.split('&') ?: return false
+        val parameterSets = listOfNotNull(uri.rawQuery, uri.rawFragment)
+        if (parameterSets.isEmpty()) return false
         return try {
-            pairs.mapNotNull { pair ->
+            parameterSets.flatMap { it.split('&') }.mapNotNull { pair ->
                 val separator = pair.indexOf('=')
                 if (separator <= 0) return@mapNotNull null
                 val key = java.net.URLDecoder.decode(pair.substring(0, separator), Charsets.UTF_8.name())
