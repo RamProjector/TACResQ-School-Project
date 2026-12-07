@@ -24,6 +24,13 @@ import retrofit2.http.Path
  * Notification capability is kept separate from the Laravel REST contract because
  * the current persistent notification RPCs are Supabase-specific.
  */
+/** Supabase-backed self-service account profile and email operations. */
+interface TacAccountApi {
+    suspend fun updateMyProfile(name: String, phone: String): User
+    /** Returns the pending email address when Supabase requires confirmation. */
+    suspend fun requestEmailChange(email: String): String?
+}
+
 /** Supabase Auth password recovery is separate from legacy Sanctum password changes. */
 interface TacPasswordRecoveryApi {
     suspend fun requestPasswordRecovery(email: String)
@@ -53,6 +60,18 @@ data class TotpEnrollment(
     val factorId: String,
     val secret: String,
     val uri: String,
+)
+
+data class UpdateMyProfileRpc(
+    @SerializedName("p_name") val name: String,
+    @SerializedName("p_phone") val phone: String,
+)
+
+data class UpdateAuthEmailRequest(val email: String)
+
+data class AuthEmailChangeResponse(
+    val email: String? = null,
+    @SerializedName("new_email") val newEmail: String? = null,
 )
 
 interface TacNotificationApi {
