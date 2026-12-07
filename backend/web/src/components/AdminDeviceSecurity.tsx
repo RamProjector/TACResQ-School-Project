@@ -452,7 +452,7 @@ export default function AdminDeviceSecurity({ onFindRelated }: { onFindRelated: 
       <div className="admin-device-security__heading">
         <div>
           <p className="admin-eyebrow">DEVICE REGISTRY</p>
-          <h2 id="admin-device-security-title"><ShieldAlert size={19} /> Device security</h2>
+          <h2 id="admin-device-security-title"><ShieldAlert size={19} /> Registered devices</h2>
           <p>Review device-registry records and mark registrations revoked with an audit reason.</p>
           <p className="admin-device-security__scope-note" role="note">Partial registry only: Android device registration is paused and browser registry enrollment is not implemented, so this is not a complete device inventory; a missing record does not mean a device is trusted or verified. Marking a registration revoked updates device-registry records and associated bindings only. It does not terminate Auth sessions, invalidate already-issued access tokens, or guarantee immediate blocking of existing API requests from that device.</p>
         </div>

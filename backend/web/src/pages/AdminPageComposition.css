@@ -937,3 +937,264 @@
 .admin-workspace .admin-activity-log *{ scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
 
+
+
+/* Device security: align the registry and event stream with the Admin workspace. */
+.admin-workspace .admin-device-security {
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  color: var(--admin-ink);
+  background: transparent;
+}
+.admin-workspace .admin-device-security__heading {
+  align-items: flex-end;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--admin-line);
+}
+.admin-workspace .admin-device-security__heading h2 {
+  margin: 3px 0 5px;
+  color: #29433d;
+  font-size: 17px;
+  letter-spacing: -.025em;
+}
+.admin-workspace .admin-device-security__heading h2 svg {
+  color: #668b72;
+}
+.admin-workspace .admin-device-security__heading p:last-child {
+  max-width: 76ch;
+  color: #74867c;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.admin-workspace .admin-device-security__scope-note {
+  max-width: 100ch;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid #c69a61;
+  color: #75634c;
+  background: #faf6ee;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.admin-workspace .admin-device-security__global-events {
+  gap: 13px;
+  padding: 16px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--admin-line);
+}
+.admin-workspace .admin-device-security__events-heading {
+  align-items: flex-end;
+}
+.admin-workspace .admin-device-security__events-heading h3 {
+  margin: 3px 0 5px;
+  color: #29433d;
+  font-size: 15px;
+  letter-spacing: -.02em;
+}
+.admin-workspace .admin-device-security__events-heading p:last-child {
+  max-width: 76ch;
+  color: #74867c;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.admin-workspace .admin-device-security__events-export-note {
+  margin: 8px 0 0;
+  color: #89948c;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.admin-workspace .admin-device-security__events-actions {
+  gap: 7px;
+}
+.admin-workspace .admin-device-security__events-actions button,
+.admin-workspace .admin-device-security__events-pagination button,
+.admin-workspace .admin-device-security__device-actions button,
+.admin-workspace .admin-device-security__history-actions button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dce5da;
+  border-radius: 7px;
+  color: #49685b;
+  background: #fffefa;
+  font-size: 10px;
+  font-weight: 650;
+  transition: border-color .15s ease, background .15s ease;
+}
+.admin-workspace .admin-device-security :where(button, input, select, textarea):focus-visible {
+  outline: 2px solid rgba(120,154,123,.7);
+  outline-offset: 2px;
+}
+.admin-workspace .admin-device-security__global-list {
+  border-top: 1px solid #edf1e9;
+}
+.admin-workspace .admin-device-security__global-list li {
+  padding: 13px 2px;
+  border-top: 0;
+  border-bottom: 1px solid #edf1e9;
+}
+.admin-workspace .admin-device-security__global-main strong {
+  color: #344f45;
+  font-size: 11px;
+}
+.admin-workspace .admin-device-security__global-main > span,
+.admin-workspace .admin-device-security__global-main p {
+  color: #64786e;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.admin-workspace .admin-device-security__global-main small {
+  color: #849188;
+  font-size: 9px;
+}
+.admin-workspace .admin-device-security__severity {
+  border-radius: 5px;
+  font-size: 8px;
+  letter-spacing: .08em;
+}
+.admin-workspace .admin-device-security__controls {
+  grid-template-columns: minmax(0,1fr) minmax(160px,210px);
+  gap: 10px;
+}
+.admin-workspace .admin-device-security__controls label {
+  gap: 5px;
+  color: #6e8177;
+  font-size: 10px;
+  font-weight: 650;
+}
+.admin-workspace .admin-device-security__search,
+.admin-workspace .admin-device-security__controls select {
+  min-height: 40px;
+  border: 1px solid #dce5da;
+  border-radius: 7px;
+  color: #34433d;
+  background: #fffefa;
+  font-size: 11px;
+}
+.admin-workspace .admin-device-security__search input {
+  min-height: 36px;
+  color: #34433d;
+  font-size: 11px;
+}
+.admin-workspace .admin-device-security__list {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.admin-workspace .admin-device-security__device {
+  min-width: 0;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid #e1e8df;
+  border-radius: 8px;
+  background: #fffefa;
+}
+.admin-workspace .admin-device-security__device-head {
+  align-items: flex-start;
+}
+.admin-workspace .admin-device-security__device-head > div {
+  min-width: 0;
+  gap: 4px;
+}
+.admin-workspace .admin-device-security__device-head strong {
+  color: #304d41;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.admin-workspace .admin-device-security__device-head span {
+  color: #718178;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.admin-workspace .admin-device-security__state {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+.admin-workspace .admin-device-security__device dl {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px 14px;
+  padding-top: 11px;
+  border-top: 1px solid #edf1e9;
+}
+.admin-workspace .admin-device-security__device dt {
+  color: #849188;
+  font-size: 9px;
+}
+.admin-workspace .admin-device-security__device dd {
+  color: #52675d;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.admin-workspace .admin-device-security__device-actions {
+  padding-top: 10px;
+  border-top: 1px solid #edf1e9;
+}
+.admin-workspace .admin-device-security__device-actions .admin-device-security__revoke {
+  border-color: #e7c9c2;
+  color: #98584d;
+  background: #fffaf7;
+}
+.admin-workspace .admin-device-security__history {
+  padding: 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: #fbfcf8;
+}
+.admin-workspace .admin-device-security__history h3 {
+  color: #304d41;
+  font-size: 13px;
+}
+.admin-workspace .admin-device-security__events li {
+  border-left-color: #a9c0ad;
+}
+.admin-workspace .admin-device-security__dialog {
+  border: 1px solid #dce5da;
+  border-radius: 10px;
+  color: #34433d;
+  background: #fffefa;
+}
+.admin-workspace .admin-device-security__dialog h3 {
+  color: #29433d;
+}
+.admin-workspace .admin-device-security__dialog textarea {
+  border-color: #dce5da;
+  border-radius: 7px;
+}
+@media (max-width: 1000px) {
+  .admin-workspace .admin-device-security__list {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+@media (max-width: 760px) {
+  .admin-workspace .admin-device-security__heading,
+  .admin-workspace .admin-device-security__events-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .admin-workspace .admin-device-security__events-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .admin-workspace .admin-device-security__events-actions button {
+    flex: 1 1 auto;
+  }
+  .admin-workspace .admin-device-security__controls {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .admin-workspace .admin-device-security__global-list li {
+    gap: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .admin-workspace .admin-device-security__device dl {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .admin-workspace .admin-device-security__global-meta {
+    align-items: flex-start;
+  }
+}
