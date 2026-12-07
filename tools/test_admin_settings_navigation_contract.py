@@ -35,7 +35,7 @@ assert 'console.' not in password_settings and 'localStorage' not in password_se
 assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
-assert 'No unsaved changes' in WORKSPACE
+assert 'Saved on this device' in WORKSPACE, "The clean preferences state must identify its local persistence scope."
 # The directory rows selector and Settings must edit the same staged preference.
 assert "setPageSize(nextPageSize); setPreferences((current) => ({ ...current, directoryPageSize: nextPageSize }))" in CONSOLE
 assert 'admin-settings-overview' not in WORKSPACE
