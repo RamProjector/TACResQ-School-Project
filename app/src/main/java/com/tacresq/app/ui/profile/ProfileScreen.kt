@@ -58,6 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tacresq.app.data.model.User
 import com.tacresq.app.ui.profile.AccountInputRules.normalizeFullName
+import com.tacresq.app.ui.profile.AccountInputRules.normalizeSmsCode
+import com.tacresq.app.ui.profile.AccountInputRules.isValidSmsCode
 import com.tacresq.app.ui.profile.AccountInputRules.normalizePhilippineMobile
 import com.tacresq.app.ui.profile.AccountInputRules.validateFullName
 import com.tacresq.app.data.repo.TacRepository
@@ -132,7 +134,7 @@ fun ProfileScreen(
     val normalizedName = normalizeFullName(accountName)
     val nameError = validateFullName(accountName)
     val normalizedPhone = normalizePhilippineMobile(accountPhone)
-    val phoneError = if (accountPhone.isBlank()) "Mobile number is required." else if (normalizedPhone == null) "Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX)." else null
+    val phoneError = if (accountPhone.isBlank()) "Mobile number is required." else if (normalizedPhone == null) "Enter a valid Philippine mobile number (08/09XXXXXXXXX or +63 format)." else null
     val emailError = if (accountEmail.isBlank()) "Email address is required." else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(accountEmail.trim()).matches()) "Enter a valid email address." else if (accountEmail.trim().equals(user.email, ignoreCase = true)) "Enter an email different from your current address." else null
 
     val initials = remember(user.name) {
@@ -318,7 +320,7 @@ fun ProfileScreen(
                                             )
                                             OutlinedTextField(
                                                 value = phoneOtpCode,
-                                                onValueChange = { phoneOtpCode = it.filter(Char::isDigit).take(6) },
+                                                onValueChange = { phoneOtpCode = normalizeSmsCode(it) },
                                                 label = { Text("Six-digit SMS code") },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                                                 singleLine = true,
@@ -341,7 +343,7 @@ fun ProfileScreen(
                                                         accountBusy = false
                                                     }
                                                 },
-                                                enabled = !accountBusy && phoneOtpCode.length == 6,
+                                                enabled = !accountBusy && isValidSmsCode(phoneOtpCode),
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                             ) { Text(if (accountBusy) "Verifying…" else "Verify mobile number") }
                                             TextButton(
