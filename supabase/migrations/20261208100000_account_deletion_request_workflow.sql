@@ -151,26 +151,10 @@ BEGIN
     );
   END IF;
 
-  INSERT INTO public.account_deletion_request_events (
-    request_id, actor_auth_user_id, actor_profile_id, action, previous_status, new_status, note
-  ) VALUES (
-    v_request.request_id,
-    auth.uid(),
-    v_actor_profile_id,
-    CASE p_action
-      WHEN 'start_review' THEN 'review_started'
-      WHEN 'approve' THEN 'request_approved'
-      ELSE 'request_rejected'
-    END,
-    v_previous_status,
-    v_request.status,
-    v_note
-  );
-
   RETURN jsonb_build_object(
     'request_id', v_request.request_id,
     'status', v_request.status,
-    'requested_at', v_request.requested_at,
+    'requested_at', v_request.requested_at
   );
 END;
 $function$;
@@ -366,6 +350,22 @@ BEGIN
     RAISE EXCEPTION 'The request was not found or its status no longer allows this action'
       USING ERRCODE = 'P0002';
   END IF;
+
+  INSERT INTO public.account_deletion_request_events (
+    request_id, actor_auth_user_id, actor_profile_id, action, previous_status, new_status, note
+  ) VALUES (
+    v_request.request_id,
+    auth.uid(),
+    v_actor_profile_id,
+    CASE p_action
+      WHEN 'start_review' THEN 'review_started'
+      WHEN 'approve' THEN 'request_approved'
+      ELSE 'request_rejected'
+    END,
+    v_previous_status,
+    v_request.status,
+    v_note
+  );
 
   RETURN jsonb_build_object(
     'request_id', v_request.request_id,
