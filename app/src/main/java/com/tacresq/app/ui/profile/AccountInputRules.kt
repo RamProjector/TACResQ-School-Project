@@ -1,13 +1,15 @@
 package com.tacresq.app.ui.profile
 
+import com.google.i18n.phonenumbers.PhoneNumberUtil
+
 /**
  * Account form normalization and validation rules.
- *
- * Philippine mobile numbers are stored in canonical international format
- * (+639XXXXXXXXX), regardless of whether the user enters 09XXXXXXXXX,
- * 639XXXXXXXXX, or +639XXXXXXXXX.
+ * Phone parsing uses Google's maintained numbering metadata rather than
+ * assuming every Philippine mobile prefix begins with 09.
  */
 internal object AccountInputRules {
+    private val phoneUtil: PhoneNumberUtil = PhoneNumberUtil.getInstance()
+
     fun normalizeFullName(value: String): String =
         value.trim().replace(Regex("\\s+"), " ")
 
@@ -20,14 +22,18 @@ internal object AccountInputRules {
     }
 
     fun normalizePhilippineMobile(value: String): String? {
-        val compact = value.trim().replace(Regex("[\\s().-]"), "")
-        val digits = compact.removePrefix("+")
-        val international = when {
-            compact.startsWith("+639") && digits.matches(Regex("639[0-9]{9}")) -> digits
-            digits.matches(Regex("639[0-9]{9}")) -> digits
-            digits.matches(Regex("09[0-9]{9}")) -> "63" + digits.drop(1)
-            else -> return null
-        }
-        return "+$international"
+        val candidate = value.trim()
+        if (candidate.isEmpty()) return null
+        return runCatching {
+            val parsed = phoneUtil.parse(candidate, "PH")
+            if (parsed.countryCode != 63 ||
+                !phoneUtil.isValidNumberForRegion(parsed, "PH") ||
+                phoneUtil.getNumberType(parsed) != PhoneNumberUtil.PhoneNumberType.MOBILE
+            ) {
+                null
+            } else {
+                phoneUtil.format(parsed, PhoneNumberUtil.PhoneNumberFormat.E164)
+            }
+        }.getOrNull()
     }
 }
