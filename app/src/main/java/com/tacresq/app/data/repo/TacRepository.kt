@@ -1139,11 +1139,24 @@ class TacRepository(
             return signInHttpErrorMessage(e.code())
         }
         if (authPath.endsWith("/auth/v1/resend")) {
+            val phoneChange = e.response()?.raw()?.request?.url?.queryParameter("type") == "phone_change"
             return if (e.code() == 429) {
-                "Too many confirmation email requests. Wait a moment before trying again."
+                if (phoneChange) "Too many SMS requests. Wait before requesting another verification code."
+                else "Too many confirmation email requests. Wait a moment before trying again."
             } else {
-                "We couldn't send a confirmation email right now. Check the address or try again later."
+                if (phoneChange) "We couldn't send an SMS verification code. Check the number or try again later."
+                else "We couldn't send a confirmation email right now. Check the address or try again later."
             }
+        }
+        if (authPath.endsWith("/auth/v1/verify")) {
+            return when (e.code()) {
+                400, 422 -> "That SMS code is invalid or expired. Request a new code and try again."
+                429 -> "Too many verification attempts. Wait before trying again."
+                else -> "The mobile number could not be verified right now. Try again later."
+            }
+        }
+        if (authPath.endsWith("/auth/v1/user") && e.code() == 429) {
+            return "Too many account changes were requested. Wait before trying again."
         }
         if (authPath.endsWith("/auth/v1/signup")) {
             return if (e.code() == 429) {
