@@ -96,6 +96,9 @@ assert "originalAuthUserId" in REMOTE
 assert "current.authUserId != originalAuthUserId" in REMOTE
 assert "phoneConfirmedAt" in REMOTE
 assert "val accessToken: String? = null" in API
-assert "refreshedSession = current.copy(token = verified.accessToken ?: current.token)" in REPOSITORY
+assert "val refreshedToken = verified.accessToken ?: current.token" in REPOSITORY
+assert "saveElevatedSession(refreshedToken)" in REPOSITORY
+assert "tokenHolder.value = updated.token" in REPOSITORY
+assert "sessionPublicationGate.transitionIfCurrent(checkedRevision)" in REPOSITORY
 assert "verifyAccountPhoneChange" in REPOSITORY
 assert "requestAccountPhoneChange" in REPOSITORY
