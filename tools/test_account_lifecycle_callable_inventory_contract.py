@@ -62,6 +62,16 @@ assert "api_callable_count <> 56" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 56/45/11" in callable_runtime_contract
 
+profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text(encoding="utf-8").lower()
+for required in (
+    "public.api_update_my_profile('updated contract name', '+63917000992')",
+    "action = 'profile_updated'",
+    "metadata -> 'changed_fields' @> '[\"name\",\"phone\"]'::jsonb",
+    "direct profile identity update unexpectedly succeeded",
+    "suspended caller unexpectedly updated account profile details",
+):
+    assert required in profile_update_replay, f"Profile update replay coverage is missing: {required}"
+
 assert "so the current branch target is 56 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
