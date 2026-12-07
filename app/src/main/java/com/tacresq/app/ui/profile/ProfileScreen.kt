@@ -105,7 +105,7 @@ fun ProfileScreen(
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
     var accountEmail by rememberSaveable(user.id) { mutableStateOf(user.email) }
-    var accountBusy by rememberSaveable(user.id) { mutableStateOf(false) }
+    var accountBusy by remember(user.id) { mutableStateOf(false) }
     var accountFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
     var pendingEmail by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
 
