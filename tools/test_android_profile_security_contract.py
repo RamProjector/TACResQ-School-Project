@@ -11,7 +11,7 @@ supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
-privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & help" ->', 1)[0]
+privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & guidance" ->', 1)[0]
 safety = profile.split('"Safety & guidance" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
 privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
 
