@@ -444,6 +444,16 @@ class TacRepository(
 
     suspend fun me(): Result<User> = call { api.me() }
 
+    suspend fun refreshAccountProfile(): Result<User> = call {
+        val refreshed = api.me()
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again to refresh account details.")
+        val updated = current.copy(user = refreshed)
+        store.save(updated)
+        mutableSessionState.value = SessionState.LoggedIn(updated)
+        refreshed
+    }
+
     val supportsAccountEditing: Boolean get() = api is TacAccountApi
 
     suspend fun updateAccountProfile(name: String, phone: String): Result<User> = call {
