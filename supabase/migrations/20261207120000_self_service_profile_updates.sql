@@ -243,10 +243,11 @@ REVOKE ALL ON FUNCTION public.tacresq_sync_auth_identity_to_profile()
 DROP TRIGGER IF EXISTS tacresq_sync_auth_identity_to_profile_trigger
   ON auth.users;
 CREATE TRIGGER tacresq_sync_auth_identity_to_profile_trigger
-AFTER UPDATE OF email, raw_user_meta_data ON auth.users
+AFTER UPDATE OF email, email_change, raw_user_meta_data ON auth.users
 FOR EACH ROW
 WHEN (
   NEW.email IS DISTINCT FROM OLD.email
+  OR NEW.email_change IS DISTINCT FROM OLD.email_change
   OR NEW.raw_user_meta_data IS DISTINCT FROM OLD.raw_user_meta_data
 )
 EXECUTE FUNCTION public.tacresq_sync_auth_identity_to_profile();
