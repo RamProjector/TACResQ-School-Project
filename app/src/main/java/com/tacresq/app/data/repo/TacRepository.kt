@@ -78,6 +78,12 @@ private data class PendingMfaLogin(
     val factors: List<TotpFactor>,
 )
 
+private data class PendingPhoneRecoveryMfa(
+    val accessToken: String,
+    val expiresInSeconds: Long,
+    val factors: List<TotpFactor>,
+)
+
 /**
  * Only discard a saved SOS after a response that definitively rejects the operation.
  * Authentication, throttling, timeout, and conflict responses must retain the exact
@@ -221,8 +227,11 @@ class TacRepository(
 
     /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
     private var pendingMfaLogin: PendingMfaLogin? = null
+    private var pendingPhoneRecoveryMfa: PendingPhoneRecoveryMfa? = null
     override val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
     override val pendingMfaFactors: List<TotpFactor> get() = pendingMfaLogin?.factors.orEmpty()
+    override val hasPendingPhoneRecoveryMfa: Boolean get() = pendingPhoneRecoveryMfa != null
+    override val pendingRecoveryMfaFactors: List<TotpFactor> get() = pendingPhoneRecoveryMfa?.factors.orEmpty()
 
     /** Re-run the bounded DataStore restore attempt after a visible storage error. */
     fun retrySessionRestore() = store.retrySessionRead()
@@ -284,12 +293,90 @@ class TacRepository(
         require(tokenHash.matches(Regex("^[A-Za-z0-9_-]{16,2048}$"))) {
             "The recovery link is invalid or expired. Request a new link."
         }
+        pendingPhoneRecoveryMfa = null
         store.clearRecoverySession()
         val recoveryApi = api as? TacPasswordRecoveryApi
             ?: throw ApiException("Password recovery is unavailable in demo mode.")
         val recovery = recoveryApi.verifyPasswordRecovery(tokenHash)
+        saveRecoverySession(recovery)
+    }
+
+    override suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit> = call {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        pendingPhoneRecoveryMfa = null
+        store.clearRecoverySession()
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Phone recovery is unavailable in demo mode.")
+        recoveryApi.requestPhonePasswordRecovery(normalized)
+    }
+
+    override suspend fun verifyPhonePasswordRecovery(phone: String, code: String): Result<Boolean> = call {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit SMS verification code."
+        }
+        store.clearRecoverySession()
+        pendingPhoneRecoveryMfa = null
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Phone recovery is unavailable in demo mode.")
+        val challenge = recoveryApi.verifyPhonePasswordRecovery(normalized, code)
+        val recovery = challenge.recoverySession
+        require(recovery.accessToken.isNotBlank() && recovery.expiresInSeconds in 1L..86_400L) {
+            "The recovery session is invalid or expired. Request a new code."
+        }
+        val verifiedFactors = challenge.mfaFactors.filter { it.status.equals("verified", ignoreCase = true) }
+        val unsupported = verifiedFactors.filterNot { it.factorType.equals("totp", ignoreCase = true) }
+        if (unsupported.isNotEmpty()) {
+            throw UnsupportedMfaFactorException(
+                "This account has an enabled authenticator type that phone recovery cannot verify. Use email recovery or contact support."
+            )
+        }
+        if (verifiedFactors.isNotEmpty()) {
+            pendingPhoneRecoveryMfa = PendingPhoneRecoveryMfa(
+                accessToken = recovery.accessToken,
+                expiresInSeconds = recovery.expiresInSeconds,
+                factors = verifiedFactors,
+            )
+            true
+        } else {
+            saveRecoverySession(recovery)
+            false
+        }
+    }
+
+    override suspend fun completePhonePasswordRecoveryMfa(code: String, factorId: String): Result<Unit> = call {
+        val pending = pendingPhoneRecoveryMfa
+            ?: throw ApiException("The phone recovery verification expired. Request a new code.")
+        if (pending.factors.none { it.id == factorId }) {
+            throw ApiException("Choose an authenticator linked to this account.")
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit code from your authenticator app."
+        }
+        if (pending.expiresInSeconds !in 1L..86_400L) {
+            pendingPhoneRecoveryMfa = null
+            throw ApiException("The recovery session expired. Request a new code.")
+        }
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Phone recovery is unavailable in demo mode.")
+        val elevated = recoveryApi.verifyPhonePasswordRecoveryMfa(pending.accessToken, factorId, code)
+        pendingPhoneRecoveryMfa = null
+        saveRecoverySession(elevated)
+    }
+
+    override fun cancelPhonePasswordRecovery() {
+        pendingPhoneRecoveryMfa = null
+    }
+
+    private suspend fun saveRecoverySession(recovery: com.tacresq.app.data.remote.PasswordRecoverySession) {
         require(recovery.accessToken.isNotBlank()) {
-            "The recovery link is invalid or expired. Request a new link."
+            "The recovery session is invalid or expired. Request a new recovery link."
         }
         require(recovery.expiresInSeconds in 1L..86_400L) {
             "The recovery session returned an invalid expiry."
@@ -328,6 +415,7 @@ class TacRepository(
     }
 
     override suspend fun clearPasswordRecovery() {
+        pendingPhoneRecoveryMfa = null
         store.clearRecoverySession()
     }
 
