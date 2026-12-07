@@ -14,12 +14,14 @@ class AccountInputRulesTest {
     fun acceptsInternationalPhilippineMobileFormats() {
         assertEquals("+639171234567", AccountInputRules.normalizePhilippineMobile("+63 917-123-4567"))
         assertEquals("+639171234567", AccountInputRules.normalizePhilippineMobile("639171234567"))
+        assertEquals("+638951234567", AccountInputRules.normalizePhilippineMobile("0895 123 4567"))
     }
 
     @Test
     fun rejectsNonPhilippineOrMalformedMobileNumbers() {
         assertNull(AccountInputRules.normalizePhilippineMobile("0917123456"))
         assertNull(AccountInputRules.normalizePhilippineMobile("+14155552671"))
+        assertNull(AccountInputRules.normalizePhilippineMobile("+639001234567"))
         assertNull(AccountInputRules.normalizePhilippineMobile("09AB1234567"))
     }
 
