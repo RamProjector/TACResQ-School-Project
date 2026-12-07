@@ -124,7 +124,7 @@ class SupabaseTacApi private constructor(
 
     override suspend fun requestPhoneChange(phone: String): String? {
         val normalized = phone.trim()
-        require(normalized.matches(Regex("^\\+63[89][0-9]{8}$"))) {
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
             "Enter a valid Philippine mobile number in international format."
         }
         val response = auth.updatePhone(UpdateAuthPhoneRequest(normalized))
@@ -133,7 +133,7 @@ class SupabaseTacApi private constructor(
 
     override suspend fun verifyPhoneChange(phone: String, code: String): AccountPhoneState {
         val normalized = phone.trim()
-        require(normalized.matches(Regex("^\\+63[89][0-9]{8}$"))) {
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
             "Enter a valid Philippine mobile number in international format."
         }
         require(code.matches(Regex("^[0-9]{6}$"))) {
@@ -149,7 +149,7 @@ class SupabaseTacApi private constructor(
 
     override suspend fun resendPhoneChange(phone: String) {
         val normalized = phone.trim()
-        require(normalized.matches(Regex("^\\+63[89][0-9]{8}$"))) {
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
             "Enter a valid Philippine mobile number in international format."
         }
         auth.resendPhoneChange(ResendPhoneChangeRequest(normalized), "phone_change").use { }
