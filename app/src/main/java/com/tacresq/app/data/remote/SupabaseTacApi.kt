@@ -126,6 +126,9 @@ class SupabaseTacApi private constructor(
         return response.newEmail?.takeIf(String::isNotBlank)
     }
 
+    override suspend fun pendingEmailChange(): String? =
+        auth.factors().newEmail?.takeIf(String::isNotBlank)
+
     override suspend fun requiresMfaForSession(accessToken: String): Boolean {
         require(accessToken.isNotBlank())
         val assuranceLevel = jwtAssuranceLevel(accessToken) ?: return true
@@ -1179,6 +1182,7 @@ private data class SupabaseSession(
 )
 private data class SupabaseMfaFactors(
     val factors: List<SupabaseMfaFactor>?,
+    @SerializedName("new_email") val newEmail: String? = null,
 ) {
     val all: List<SupabaseMfaFactor>? get() = factors
     val totp: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("totp", ignoreCase = true) }
