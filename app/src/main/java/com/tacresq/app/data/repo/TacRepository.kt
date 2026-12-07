@@ -425,6 +425,7 @@ class TacRepository(
     }
 
     val supportsTotp: Boolean get() = api is TacMfaApi
+    val supportsDeviceSecurity: Boolean get() = api is TacDeviceSecurityApi
 
     suspend fun totpFactors(): Result<List<TotpFactor>> = call {
         requireMfaApi().totpFactors()
