@@ -185,9 +185,6 @@ data class AssignmentHistoryEvent(
 )
 
 interface TacDeviceSecurityApi {
-    /** False for demo transports that cannot return or mutate trusted device records. */
-    val supportsDeviceSecurity: Boolean get() = true
-
     suspend fun myDevices(limit: Int, offset: Int): MyDevicePage
     suspend fun myDeviceEvents(deviceId: String, limit: Int, offset: Int): MyDeviceEventPage
     suspend fun revokeMyDevice(deviceId: String, reason: String): DeviceRevocationResult
