@@ -1,17 +1,16 @@
 ## 2026-12-07 — Android Profile Security workspace
 
-- Base: latest `main`; branch: `agent/android-profile-security-workspace`.
-- The existing Android Profile → Security destination only rendered TOTP controls. The already-implemented owner-scoped `MyDevicesPanel` existed separately and was not reachable from Profile navigation.
-- Integrated an account-protection overview, TOTP controls, and My Devices inventory/history/revocation/lost-device recovery into the Profile Security destination.
-- Added repository capability gating so My Devices is hidden on the in-memory `FakeTacApi` rather than presenting demo placeholders as live device records. TOTP is likewise capability-gated.
-- Clarified that device-registry revocation does not terminate Supabase Auth sessions; current app sign-out remains a separate Profile action. The existing new-device-registration pause and SOS availability notice are preserved.
-- Notification permission controls remain in App settings. No admin-only passkeys, Auth session inventory, or authentication-event feed is falsely exposed on mobile.
-- Added `tools/test_android_profile_security_contract.py` and wired it into `.github/workflows/ci.yml`.
-- PR #416 is open for review: https://github.com/RamProjector/TACResQ-School-Project/pull/416. The branch is 9 commits ahead of main and 0 commits behind; changed files are limited to the Android Profile Security UI/capability, its source-contract CI step, and project tracking documentation.
-- Exact-head GitHub Actions runs and commit status checks have not appeared yet; Android debug/release compilation and emulator/device acceptance therefore remain unverified. No production changes were made.
+- Base: latest `main`; branch: `agent/android-profile-security-workspace`; PR #416 targets `main`.
+- Profile → Security now contains a Material 3 account-protection overview, signed-in password change, and the existing TOTP enrollment/management controls.
+- Password change uses the active Supabase Auth bearer token. The repository requires a live signed-in session and checks the provider's MFA assurance state before calling the existing authenticated `PUT /auth/v1/user` update. Password and confirmation values stay in composition memory, are never saved with `rememberSaveable`, and are cleared after a successful update.
+- TOTP remains backend-capability-gated, preserving verified-factor selection, pending-factor cancellation, and explicit enable/disable verification.
+- **Device-security inventory and device-management controls are intentionally excluded** from Profile → Security. No registered-device list, device history, or device revocation UI is connected to Profile.
+- Notification permission controls remain in Profile → App settings. No admin-only passkeys, provider-session inventory, or authentication-event feed is represented as an available Android feature.
+- Added `tools/test_android_profile_security_contract.py` and wired it into Source checks CI. The exact-head contract passed. Frontend review, read-only profile verification, RPC grant contract, and QA workflows have also passed.
+- Exact-head TACResQ CI (including Android debug/release builds and migration replay) and Android CodeQL are still running at the latest check. Emulator/device acceptance remains unverified.
+- PR #416 currently has 29 commits ahead of `main`, 0 behind, and 7 changed files. No production migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed.
 
 ---
-
 ## 2026-12-07 — Correlate Android password sign-in with trusted Auth session
 
 - Base revision: current `main` at `b247f02172f33b5b6ee08109924f2c4c29550978`.
