@@ -171,7 +171,7 @@ BEGIN
     changed_fields := array_append(changed_fields, 'email');
   END IF;
   IF NEW.email_change IS DISTINCT FROM OLD.email_change
-     AND NEW.email_change IS NOT NULL THEN
+     AND pg_catalog.nullif(pg_catalog.btrim(NEW.email_change), '') IS NOT NULL THEN
     changed_fields := array_append(changed_fields, 'email_change_requested');
   END IF;
 
