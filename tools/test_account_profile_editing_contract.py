@@ -1,0 +1,34 @@
+"""Contracts for the authenticated Android self-service account editing path."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = (ROOT / "supabase/migrations/20261207120000_self_service_profile_updates.sql").read_text()
+REMOTE = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+API = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
+REPOSITORY = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
+SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt").read_text()
+
+# Direct profile identity writes remain blocked; only a trusted Auth trigger can project them.
+assert "pg_trigger_depth() = 1" in MIGRATION
+assert "tacresq_sync_auth_identity_to_profile_trigger" in MIGRATION
+assert "AFTER UPDATE OF email, raw_user_meta_data ON auth.users" in MIGRATION
+assert "NEW.id IS DISTINCT FROM OLD.id" in MIGRATION
+assert "NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id" in MIGRATION
+
+# Client-editable fields are validated server-side and audit metadata contains field names only.
+assert "api_update_my_profile" in MIGRATION
+assert "GRANT EXECUTE ON FUNCTION public.api_update_my_profile(text, text) TO authenticated" in MIGRATION
+assert "profile_updated" in MIGRATION
+assert "'changed_fields'" in MIGRATION
+assert "raw_user_meta_data" in MIGRATION
+assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in MIGRATION
+
+# Android uses the RPC for name/phone and Supabase Auth for email confirmation.
+assert "interface TacAccountApi" in API
+assert "api_update_my_profile" in REMOTE
+assert 'auth.updateUser(UpdateAuthEmailRequest(normalized))' in REMOTE
+assert "requestAccountEmailChange" in REPOSITORY
+assert "updateAccountProfile" in REPOSITORY
+assert "Request email change" in SCREEN
+assert "Refresh after email verification" in SCREEN
+assert "account audit log" in SCREEN
