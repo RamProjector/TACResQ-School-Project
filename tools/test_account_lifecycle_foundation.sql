@@ -317,15 +317,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Authenticated profile update did not project validated Auth metadata';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.app_action_audit_logs
-    WHERE actor_profile_id = private.tacresq_auth_profile_id()
-      AND action = 'profile_updated'
-      AND target_type = 'profile'
-      AND metadata -> 'changed_fields' @> '["name","phone"]'::jsonb
-  ) THEN
-    RAISE EXCEPTION 'Successful profile edit did not create a field-name-only audit event';
-  END IF;
   BEGIN
     PERFORM public.api_update_my_profile('', '+63917000992');
     RAISE EXCEPTION 'Profile RPC unexpectedly accepted an empty name';
@@ -343,6 +334,23 @@ BEGIN
 END;
 $active_account_contract$;
 RESET ROLE;
+
+-- Audit rows are intentionally unreadable to authenticated clients. Verify the
+-- server-written event as the migration owner while retaining the same JWT
+-- subject claim used by the authenticated profile update above.
+DO $profile_audit_contract$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata -> 'changed_fields' @> '["name","phone"]'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Successful profile edit did not create a field-name-only audit event';
+  END IF;
+END;
+$profile_audit_contract$;
 
 -- Trusted fixture setup simulates the future atomic suspension transaction.
 -- Clear only the test connection's claims for the privileged fixture write,
