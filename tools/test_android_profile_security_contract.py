@@ -44,8 +44,8 @@ checks = {
     "Security overview uses Material 3 theme roles and accurate backend capability labels": (
         "MaterialTheme.shapes.extraLarge" in security
         and "MaterialTheme.colorScheme.secondaryContainer" in security
-        and '"Available"' in security
-        and '"Not available"' in security
+        and '"Available"' in profile
+        and '"Not available"' in profile
         and '"Password updates are supported by this backend."' in security
         and '"Authenticator setup and management are supported by this backend."' in security
     ),
