@@ -12,7 +12,7 @@ supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
 privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & help" ->', 1)[0]
-safety = profile.split('"Safety & help" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
+safety = profile.split('"Safety & guidance" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
 privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
 
 checks = {
@@ -91,26 +91,21 @@ checks = {
         and "onRequestNotificationPermission()" in app_settings
         and "androidx.compose.material3.Switch(" not in app_settings
     ),
-    "Privacy and account section summarizes only disclosed data categories and labels deletion as informational": (
-        '"Your information in TACResQ"' in privacy
-        and '"Contact details"' in privacy
-        and '"Location"' in privacy
-        and '"Emergency activity"' in privacy
-        and '"View full privacy notice"' in privacy
-        and '"View account deletion information"' in privacy
-        and '"An in-app deletion request is not available."' in profile
-        and "PrivacySummaryRow(" in profile
-        and '"PRIVACY OVERVIEW"' in privacy
-        and '"Information covered"' in privacy
-        and '"Read the full privacy notice"' in privacy
-        and "MaterialTheme.shapes.extraLarge" in privacy
-        and "Icons.Outlined.LocationOn" in privacy
-        and "Icons.Outlined.ChatBubbleOutline" in privacy
-        and "Icons.Outlined.DeleteOutline" in privacy
-        and "Not available as an in-app request" in privacy
-        and "showPrivacyPolicyDialog = true" in privacy
-        and "showAccountDeletionDialog = true" in privacy
-        and '"An in-app deletion request is not available."' in profile
+    "Privacy and account supports authenticated, confirmed account-deletion requests": (
+        '"Request account deletion"' in privacy
+        and '"Type DELETE to confirm"' in profile
+        and '"Submit request"' in profile
+        and '"Withdraw request"' in profile
+        and '"Your account stays active until the request is reviewed."' in profile
+        and "supportsAccountDeletionRequests" in repository
+        and "requestAccountDeletion" in repository
+        and "myAccountDeletionRequest" in repository
+        and "withdrawAccountDeletionRequest" in repository
+        and "TacAccountDeletionApi" in supabase
+        and "api_request_account_deletion" in supabase
+        and "api_my_account_deletion_request" in supabase
+        and "api_withdraw_account_deletion_request" in supabase
+        and "AccountDeletionRequest" in supabase
     ),
     "privacy notice explains data purposes, location, rights, and gaps without unsupported retention or encryption claims": (
         '"Information TACResQ handles"' in privacy_notice
@@ -124,8 +119,8 @@ checks = {
         and '"Data is transmitted over encrypted channels"' not in privacy_notice
         and '"retained strictly for official emergency response logs and audit compliance."' not in privacy_notice
     ),
-    "Safety and help guidance is grouped into emergency, location, and personal-information topics": (
-        '"Help for safer response"' in safety
+    "Safety guidance covers emergency, requester, responder, location, privacy, and support topics": (
+        '"Emergency and app guidance"' in safety
         and '"Emergency response"' in safety
         and '"Location awareness"' in safety
         and '"Protect personal information"' in safety
@@ -135,6 +130,13 @@ checks = {
         and '"Personal information"' in safety
         and '"Open emergency operation guide"' in safety
         and "showHelpGuideDialog = true" in safety
+        and '"Using emergency requests"' in profile
+        and '"After submitting"' in profile
+        and '"Location accuracy and sharing"' in profile
+        and '"Responder and driver use"' in profile
+        and '"Getting assistance"' in profile
+        and '"Safety & guidance"' in profile
+        and '"Safety & help"' not in profile
     ),
     "device-security inventory is not included in Profile Security": (
         "MyDevicesPanel" not in security
