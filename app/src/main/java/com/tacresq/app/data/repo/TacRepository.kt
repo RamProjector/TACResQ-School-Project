@@ -1215,7 +1215,9 @@ class TacRepository(
             }
             Result.failure(ApiException(errorMessage(e), e.code(), retryAfterSeconds))
         } catch (e: UnsupportedMfaFactorException) {
-            Result.failure(ApiException(e.message ?: "This authenticator type is not supported. Contact support."))
+            // Preserve the safe, typed failure so login and recovery screens can
+            // explain that the account's configured MFA method is not supported.
+            Result.failure(e)
         } catch (e: IOException) {
             Result.failure(ApiException("No connection. Check your network and try again."))
         } catch (e: EmailConfirmationRequiredException) {
