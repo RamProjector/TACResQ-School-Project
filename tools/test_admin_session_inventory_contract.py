@@ -15,6 +15,7 @@ event_session_migration = (ROOT / "supabase/migrations/20261127060000_admin_even
 bridge_source = (ROOT / "backend/src/app/SupabaseBridge.php").read_text()
 logger_source = (ROOT / "backend/src/app/ApiOperationAuditLogger.php").read_text()
 bridge_test = (ROOT / "backend/src/tests/Feature/SupabaseBridgeTest.php").read_text()
+auth_proxy_test = (ROOT / "backend/src/tests/Feature/SupabaseAuthProxyTest.php").read_text()
 logger_test = (ROOT / "backend/src/tests/Feature/ApiOperationAuditLoggerTest.php").read_text()
 app_action_test = (ROOT / "tools/test_app_action_audit.sql").read_text()
 api_operation_test = (ROOT / "tools/test_admin_api_operation_investigation.sql").read_text()
@@ -248,6 +249,35 @@ for marker in (
     assert marker in bridge_test, f"Missing bridge session attribution regression: {marker}"
 
 assert "auth_session_id" in logger_test
+
+# A successful Android password grant is itself a trusted Supabase Auth
+# response. Correlate its audit event with the exact Auth user/session returned
+# by that response, without adding a second network call or trusting the email.
+sign_in_source = bridge_source.split("public function signInWithPassword", 1)[1].split("public function getUser", 1)[0]
+for marker in (
+    "request()->attributes->set('auth_user_id', null)",
+    "request()->attributes->set('auth_session_id', null)",
+    "$body['user']['id']",
+    "$this->sessionIdFromVerifiedToken($body['access_token'], $authUserId)",
+    "request()->attributes->set('auth_user_id', $authUserId)",
+    "request()->attributes->set('auth_session_id', $authSessionId)",
+    "Do not use the submitted email",
+):
+    assert marker in sign_in_source, f"Missing trusted password-grant correlation: {marker}"
+assert sign_in_source.index("request()->attributes->set('auth_session_id', $authSessionId)") < sign_in_source.index("$record($outcome"), (
+    "The verified Auth identity/session must be attached before the password-grant audit write."
+)
+
+for marker in (
+    "test_successful_login_returns_supabase_session_and_records_metadata_only",
+    "syntheticAccessToken",
+    "self::AUTH_USER_ID",
+    "self::AUTH_SESSION_ID",
+    "actor_auth_user_id",
+    "auth_session_id",
+    "test_successful_login_does_not_attribute_a_mismatched_token_subject",
+):
+    assert marker in auth_proxy_test, f"Missing password-grant correlation regression: {marker}"
 assert app_action_test.startswith("BEGIN;")
 assert app_action_test.rstrip().endswith("SELECT 'PASS: committed app actions are audited without private content and are visible only through the protected Admin feed.' AS result;")
 assert "ROLLBACK;" in app_action_test
