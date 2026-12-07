@@ -38,7 +38,10 @@ checks = {
         and "it.type.isNullOrBlank() && it.description.isBlank() && it.locationNotes.isBlank()" in STORE
     ),
     "local copy is clearly not server-confirmed": "Draft saved on this phone" in SCREEN and "Nothing is sent to dispatch" in SCREEN,
-    "draft clears after confirmed submission": "viewModelScope.launch { repo.clearRequesterDraft() }" in SCREEN,
+    "draft clears after confirmed submission through the serialized writer": (
+        "clearRequesterDraft()" in SCREEN[SCREEN.index("    fun sendSos("):SCREEN.index("    private fun locationResponseMatches(")]
+        and "requesterDraftWriteMutex.withLock" in SCREEN
+    ),
     "draft clears only after explicit discard": "vm.clearRequesterDraft()" in SCREEN and "Discard this request draft?" in SCREEN,
     "no automatic background worker was introduced": "WorkManager" not in SCREEN and "enqueue" not in SCREEN,
 }
