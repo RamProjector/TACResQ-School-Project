@@ -157,10 +157,11 @@ BEGIN
   -- Supabase Auth email and metadata changes must obey the same account-state
   -- boundary as application RPCs, including Auth requests whose DB context has
   -- no request JWT claim available to auth.uid().
-  IF NOT EXISTS (
-    SELECT 1 FROM public.profiles p
-    WHERE p.auth_user_id = NEW.id AND p.account_status = 'active'
-  ) THEN
+  SELECT p.* INTO profile_row
+  FROM public.profiles p
+  WHERE p.auth_user_id = NEW.id
+  FOR UPDATE;
+  IF NOT FOUND OR profile_row.account_status IS DISTINCT FROM 'active' THEN
     RAISE EXCEPTION 'An active account is required to change account identity'
       USING ERRCODE = '42501';
   END IF;
@@ -286,10 +287,11 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.profiles p
-    WHERE p.auth_user_id = v_uid AND p.account_status = 'active'
-  ) THEN
+  SELECT p.* INTO v_profile
+  FROM public.profiles p
+  WHERE p.auth_user_id = v_uid
+  FOR UPDATE;
+  IF NOT FOUND OR v_profile.account_status IS DISTINCT FROM 'active' THEN
     RAISE EXCEPTION 'An active account is required to edit profile details'
       USING ERRCODE = '42501';
   END IF;
