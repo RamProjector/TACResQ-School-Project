@@ -41,6 +41,13 @@ CREATE TABLE public.account_deletion_request_events (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
+CREATE TRIGGER tacresq_active_account_write_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.account_deletion_requests
+  FOR EACH ROW EXECUTE FUNCTION private.tacresq_reject_suspended_account_write();
+CREATE TRIGGER tacresq_active_account_write_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.account_deletion_request_events
+  FOR EACH ROW EXECUTE FUNCTION private.tacresq_reject_suspended_account_write();
+
 CREATE INDEX account_deletion_request_events_request_idx
   ON public.account_deletion_request_events (request_id, created_at DESC, event_id DESC);
 ALTER TABLE public.account_deletion_request_events ENABLE ROW LEVEL SECURITY;
