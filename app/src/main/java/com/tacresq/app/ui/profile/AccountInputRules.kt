@@ -15,7 +15,7 @@ internal object AccountInputRules {
         val normalized = normalizeFullName(value)
         if (normalized.isEmpty()) return "Full name is required."
         if (normalized.length > 120) return "Full name must be 120 characters or fewer."
-        if (normalized.any { it.isISOControl() }) return "Full name contains unsupported characters."
+        if (normalized.any { Character.isISOControl(it) }) return "Full name contains unsupported characters."
         return null
     }
 
