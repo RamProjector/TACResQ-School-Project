@@ -32,6 +32,8 @@ assert "raw_user_meta_data" in MIGRATION
 assert "Name must contain between 1 and 120 characters" in MIGRATION
 assert "Mobile number must contain 7 to 15 digits" in MIGRATION
 assert "An active account is required to change account identity" in MIGRATION
+assert "'email_change_requested'" in MIGRATION
+assert "Pending email-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "FOR UPDATE" in MIGRATION
 assert "v_profile.account_status IS DISTINCT FROM 'active'" in MIGRATION
 assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in " ".join(MIGRATION.split())
