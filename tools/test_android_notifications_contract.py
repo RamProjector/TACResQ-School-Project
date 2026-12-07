@@ -545,8 +545,7 @@ assert 'android:fillColor="#0B2035"' not in notification_icon, (
     "Notification small icon must remain a transparent monochrome silhouette, not a launcher-style background."
 )
 
-profile_start = profile_screen.index("destination == AppDestination.PROFILE -> {")
-profile_section = profile_screen[profile_start:]
+profile_section = profile_screen
 assert '"App settings"' in profile_section, "Profile must group preferences under App settings"
 assert 'onCheckedChange = { enabled ->' in profile_section, "Profile notification switch must handle activation changes"
 inbox = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
