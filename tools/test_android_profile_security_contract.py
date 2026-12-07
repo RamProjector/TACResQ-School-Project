@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 profile = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 totp = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/TotpSettingsSection.kt").read_text()
+password_ui = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/PasswordSettingsSection.kt").read_text()
+supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 
@@ -13,7 +15,24 @@ checks = {
     "Profile Security presents a dedicated account-protection overview": (
         '"Account protection"' in security
         and '"Authenticator verification"' in security
-        and "Manage the authenticator verification used to protect your sign-in." in security
+        and '"Password"' in security
+        and "Manage the password and authenticator verification used to protect your sign-in." in security
+        and "PasswordSettingsSection(repository = repository, accountId = user.id)" in security
+    ),
+    "signed-in password changes use the current session and provider MFA assurance": (
+        "val supportsPasswordChange: Boolean get() = api is TacPasswordRecoveryApi" in repository
+        and "suspend fun updateSignedInPassword(password: String): Result<Unit>" in repository
+        and "mfaApi.requiresMfaForSession(accessToken)" in repository
+        and "passwordApi.updatePassword(accessToken, password)" in repository
+        and "override suspend fun updatePassword(accessToken: String, password: String)" in supabase
+        and '@PUT("auth/v1/user")' in supabase
+    ),
+    "password UI validates confirmation and clears secrets after success": (
+        "password.length >= 8" in password_ui
+        and "confirmation == password" in password_ui
+        and 'feedback = "Password updated successfully."' in password_ui
+        and 'password = ""' in password_ui
+        and "rememberSaveable" not in password_ui
     ),
     "TOTP settings are shown only when the configured backend supports them": (
         "if (repository.supportsTotp)" in security
