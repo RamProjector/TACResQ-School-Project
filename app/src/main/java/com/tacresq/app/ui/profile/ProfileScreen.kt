@@ -486,7 +486,7 @@ fun ProfileScreen(
                                 "Security" -> {
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                                        shape = MaterialTheme.shapes.extraLarge,
                                         color = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     ) {
@@ -500,9 +500,9 @@ fun ProfileScreen(
                                             ) {
                                                 Surface(
                                                     modifier = Modifier.size(48.dp),
-                                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                                                    contentColor = MaterialTheme.colorScheme.primary,
+                                                    shape = MaterialTheme.shapes.medium,
+                                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         androidx.compose.material3.Icon(
@@ -537,9 +537,9 @@ fun ProfileScreen(
                                         SecurityCapabilityRow(
                                             title = "Password",
                                             description = if (repository.supportsPasswordChange) {
-                                                "Update the password for your current account."
+                                                "Password updates are supported by this backend."
                                             } else {
-                                                "Password management is unavailable with the configured backend."
+                                                "Password updates are not supported by this backend."
                                             },
                                             available = repository.supportsPasswordChange,
                                         )
@@ -547,9 +547,9 @@ fun ProfileScreen(
                                         SecurityCapabilityRow(
                                             title = "Authenticator",
                                             description = if (repository.supportsTotp) {
-                                                "Use a rotating six-digit code from your authenticator app."
+                                                "Authenticator setup and management are supported by this backend."
                                             } else {
-                                                "Authenticator management is unavailable with the configured backend."
+                                                "Authenticator setup and management are not supported by this backend."
                                             },
                                             available = repository.supportsTotp,
                                         )
@@ -766,7 +766,7 @@ private fun SecurityCapabilityRow(
             contentColor = if (available) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
             Text(
-                if (available) "Ready" else "Unavailable",
+                if (available) "Available" else "Not available",
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
