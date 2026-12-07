@@ -119,7 +119,10 @@ class SupabaseTacApi private constructor(
 
     override suspend fun requestEmailChange(email: String): String? {
         val normalized = email.trim().lowercase()
-        require(normalized.length <= 254 && android.util.Patterns.EMAIL_ADDRESS.matcher(normalized).matches()) {
+        require(
+            normalized.length <= 254 &&
+                Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(normalized)
+        ) {
             "Enter a valid email address."
         }
         val response = auth.updateUser(UpdateAuthEmailRequest(normalized))
