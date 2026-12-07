@@ -335,6 +335,35 @@ END;
 $active_account_contract$;
 RESET ROLE;
 
+-- Auth metadata is user-editable through Supabase Auth, so the trusted trigger
+-- must validate it independently of the Android form and public profile RPC.
+DO $auth_metadata_validation$
+BEGIN
+  BEGIN
+    UPDATE auth.users
+    SET raw_user_meta_data = jsonb_set(
+      coalesce(raw_user_meta_data, '{}'::jsonb),
+      '{name}', '""'::jsonb, true
+    )
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Auth metadata trigger unexpectedly accepted an empty name';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE auth.users
+    SET raw_user_meta_data = jsonb_set(
+      coalesce(raw_user_meta_data, '{}'::jsonb),
+      '{phone}', '"invalid-phone"'::jsonb, true
+    )
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Auth metadata trigger unexpectedly accepted an invalid phone';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+END;
+$auth_metadata_validation$;
+
 -- Audit rows are intentionally unreadable to authenticated clients. Verify the
 -- server-written event as the migration owner while retaining the same JWT
 -- subject claim used by the authenticated profile update above.
