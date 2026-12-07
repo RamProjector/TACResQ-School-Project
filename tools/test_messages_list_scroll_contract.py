@@ -10,7 +10,7 @@ assert end != -1, "RoleSectionScreen boundary not found"
 screen = SOURCE[start:end]
 
 assert "val sectionScrollState = rememberScrollState()" in screen
-assert "if (destination == AppDestination.CHAT)" in screen
+assert "if (destination == AppDestination.CHAT || destination == AppDestination.PROFILE)" in screen
 assert ".then(sectionScrollModifier)" in screen
 assert "Modifier.verticalScroll(sectionScrollState)" in screen
 
