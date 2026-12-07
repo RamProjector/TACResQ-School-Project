@@ -67,7 +67,7 @@ assert "authenticator remains enrolled" in aal_retry_body.lower(), "Failed AAL r
 assert "The authenticator was verified, but the elevated session could not be confirmed" in verify_body, "A successful factor verification followed by an AAL read failure must not be reported as an invalid OTP."
 
 # Explicit TOTP disable may finish its provider-side operation after navigation,
-# but it must never update the unmounted Settings component.
+# but it must never update the unmounted Security component.
 disable_body = totp_settings.split("async function disableTotp", 1)[1].split("\n  return (", 1)[0]
 assert "if (mountedRef.current) {" in disable_body, "TOTP disable success feedback must be guarded after asynchronous provider calls."
 assert re.search(
