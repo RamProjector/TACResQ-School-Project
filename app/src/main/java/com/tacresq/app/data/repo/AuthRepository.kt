@@ -15,8 +15,14 @@ interface AuthRepository {
     suspend fun resendSignupConfirmation(email: String): Result<Unit>
     suspend fun completeMfaLogin(code: String, factorId: String): Result<Unit>
     fun cancelMfaLogin()
+    val pendingRecoveryMfaFactors: List<TotpFactor>
+    val hasPendingPhoneRecoveryMfa: Boolean
     suspend fun requestPasswordRecovery(email: String): Result<Unit>
     suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit>
+    suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit>
+    suspend fun verifyPhonePasswordRecovery(phone: String, code: String): Result<Boolean>
+    suspend fun completePhonePasswordRecoveryMfa(code: String, factorId: String): Result<Unit>
+    fun cancelPhonePasswordRecovery()
     suspend fun hasPasswordRecoverySession(): Boolean
     suspend fun completePasswordRecovery(password: String): Result<Unit>
     suspend fun clearPasswordRecovery()
