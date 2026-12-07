@@ -170,6 +170,10 @@ BEGIN
   IF NEW.email IS DISTINCT FROM OLD.email THEN
     changed_fields := array_append(changed_fields, 'email');
   END IF;
+  IF NEW.email_change IS DISTINCT FROM OLD.email_change
+     AND NEW.email_change IS NOT NULL THEN
+    changed_fields := array_append(changed_fields, 'email_change_requested');
+  END IF;
 
   IF (NEW.raw_user_meta_data ->> 'name')
       IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'name') THEN
@@ -200,27 +204,35 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  INSERT INTO private.tacresq_profile_identity_projection_permits (
-    transaction_id, auth_user_id
-  ) VALUES (txid_current(), NEW.id)
-  ON CONFLICT (transaction_id, auth_user_id) DO NOTHING;
+  -- Pending email requests are audit events, not profile mutations. Avoid
+  -- touching profiles.updated_at until the address is actually confirmed.
+  IF NEW.email IS DISTINCT FROM OLD.email
+     OR (NEW.raw_user_meta_data ->> 'name')
+       IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'name')
+     OR (NEW.raw_user_meta_data ->> 'phone')
+       IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'phone') THEN
+    INSERT INTO private.tacresq_profile_identity_projection_permits (
+      transaction_id, auth_user_id
+    ) VALUES (txid_current(), NEW.id)
+    ON CONFLICT (transaction_id, auth_user_id) DO NOTHING;
 
-  UPDATE public.profiles p
-  SET
-    email = CASE WHEN NEW.email IS DISTINCT FROM OLD.email
-      THEN pg_catalog.lower(pg_catalog.btrim(NEW.email)) ELSE p.email END,
-    name = CASE
-      WHEN (NEW.raw_user_meta_data ->> 'name')
-        IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'name')
-      THEN name_value ELSE p.name END,
-    phone = CASE
-      WHEN (NEW.raw_user_meta_data ->> 'phone')
-        IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'phone')
-      THEN phone_value ELSE p.phone END
-  WHERE p.auth_user_id = NEW.id
-  RETURNING p.* INTO profile_row;
+    UPDATE public.profiles p
+    SET
+      email = CASE WHEN NEW.email IS DISTINCT FROM OLD.email
+        THEN pg_catalog.lower(pg_catalog.btrim(NEW.email)) ELSE p.email END,
+      name = CASE
+        WHEN (NEW.raw_user_meta_data ->> 'name')
+          IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'name')
+        THEN name_value ELSE p.name END,
+      phone = CASE
+        WHEN (NEW.raw_user_meta_data ->> 'phone')
+          IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'phone')
+        THEN phone_value ELSE p.phone END
+    WHERE p.auth_user_id = NEW.id
+    RETURNING p.* INTO profile_row;
+  END IF;
 
-  IF FOUND THEN
+  IF profile_row.id IS NOT NULL THEN
     INSERT INTO public.app_action_audit_logs (
       actor_profile_id, actor_role, action, target_type, target_id,
       target_user_id, outcome, metadata
