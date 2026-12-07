@@ -40,7 +40,7 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "45 authenticated-callable public security definer functions" in crosswalk
+assert "50 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_ack_notification_realtime(bigint,text)" in crosswalk
@@ -53,14 +53,35 @@ assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 56 authenticated-callable public api functions: 45 definers and 11 invokers" in crosswalk
-assert "56 authenticated-callable public api functions" in crosswalk
+assert "targets 61 authenticated-callable public api functions: 50 definers and 11 invokers" in crosswalk
+assert "61 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
-assert "cardinality(expected_signatures) <> 50" in callable_runtime_contract
+assert "cardinality(expected_signatures) <> 55" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 56" in callable_runtime_contract
+assert "api_callable_count <> 61" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-assert "expected 56/45/11" in callable_runtime_contract
+deletion_request_migration = (ROOT / "supabase/migrations/20261208100000_account_deletion_request_workflow.sql").read_text(encoding="utf-8").lower()
+for required in (
+    "create table public.account_deletion_requests",
+    "create table public.account_deletion_request_events",
+    "public.api_request_account_deletion(text, text)",
+    "public.api_my_account_deletion_request()",
+    "public.api_withdraw_account_deletion_request()",
+    "public.api_admin_list_account_deletion_requests",
+    "public.api_admin_review_account_deletion_request",
+    "private.tacresq_require_admin_mfa()",
+):
+    assert required in deletion_request_migration, f"Account-deletion workflow is missing: {required}"
+for signature in (
+    "public.api_request_account_deletion(text,text)",
+    "public.api_my_account_deletion_request()",
+    "public.api_withdraw_account_deletion_request()",
+    "public.api_admin_list_account_deletion_requests(integer,integer)",
+    "public.api_admin_review_account_deletion_request(uuid,text,text)",
+):
+    assert signature in callable_runtime_contract, f"Account-deletion callable is not inventoried: {signature}"
+
+assert "expected 61/50/11" in callable_runtime_contract
 
 profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text(encoding="utf-8").lower()
 for required in (
