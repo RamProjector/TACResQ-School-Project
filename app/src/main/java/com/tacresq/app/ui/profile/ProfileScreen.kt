@@ -76,7 +76,7 @@ private data class ProfilePage(
 
 private val profilePages = listOf(
     ProfilePage("Account", "Personal details and sign-in session", Icons.Outlined.AccountCircle),
-    ProfilePage("Security", "Two-step verification and account protection", Icons.Outlined.Security),
+    ProfilePage("Security", "Authenticators and registered devices", Icons.Outlined.Security),
     ProfilePage("App settings", "Appearance and notifications", Icons.Outlined.Tune),
     ProfilePage("Privacy & account", "Privacy notice and account information", Icons.Outlined.PrivacyTip),
     ProfilePage("Safety & help", "Emergency and location guidance", Icons.Outlined.HelpOutline),
