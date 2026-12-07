@@ -914,9 +914,9 @@ fun ProfileScreen(
                                                         deletionFeedback = null
                                                         showAccountDeletionDialog = true
                                                     },
-                                                    enabled = deletionRequest?.status !in setOf("requested", "in_review", "approved") && !deletionBusy,
+                                                    enabled = deletionRequest?.status !in setOf<String?>("requested", "in_review", "approved") && !deletionBusy,
                                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                                ) { Text(if (deletionRequest?.status in setOf("requested", "in_review", "approved")) "Request already submitted" else "Request account deletion") }
+                                                ) { Text(if (deletionRequest?.status in setOf<String?>("requested", "in_review", "approved")) "Request already submitted" else "Request account deletion") }
                                             }
                                             deletionFeedback?.let {
                                                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
