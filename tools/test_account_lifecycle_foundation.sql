@@ -406,6 +406,31 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Pending email-change request must not change the confirmed profile email';
   END IF;
+
+  -- Simulate Supabase completing the confirmation. The profile receives only
+  -- the confirmed address; clearing email_change must not be logged as a new
+  -- pending request.
+  UPDATE auth.users
+  SET email = 'confirmed-email-change@example.test',
+      email_change = ''
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata = '{"changed_fields":["email"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Confirmed email change did not create a field-name-only audit event';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND email = 'confirmed-email-change@example.test'
+  ) THEN
+    RAISE EXCEPTION 'Confirmed Auth email was not projected to the profile';
+  END IF;
 END;
 $email_change_request_audit_contract$;
 
