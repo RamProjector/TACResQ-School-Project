@@ -165,29 +165,35 @@ assert 'listOf("All", "Unread", "Incidents", "Account")' in screen, "notificatio
 assert 'Last updated ${formatNotificationSyncTime(it)}' in screen, "notification inbox must expose last successful sync time"
 assert "Showing the last successfully loaded notifications" in screen, "refresh failures must preserve and identify stale inbox data"
 assert "BorderStroke(" in screen and "CardDefaults.cardElevation" in screen, "notification cards must have a clear card hierarchy"
-profile = root
-profile_start = profile.index("destination == AppDestination.PROFILE -> {")
-profile_section = profile[profile_start:]
-assert 'Text("Safety & privacy"' in profile_section, "safety guidance must be available under Profile / settings"
-assert 'var profileSubpage by rememberSaveable(user.id)' in profile, "profile options must open dedicated subpages"
-assert 'BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null)' in profile, "profile subpages must support system Back"
+profile_screen = read("app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt")
+assert "ProfileScreen(" in root and "ProfileScreen(" in profile_screen, "Profile destination must use its dedicated screen"
+assert "profileSubpage" not in root, "legacy in-page Profile content switching must be removed"
+assert "destination == AppDestination.CHAT || destination == AppDestination.PROFILE" in root, "Profile navigation must own its scroll container"
+assert "rememberListDetailPaneScaffoldNavigator<String>" in profile_screen, "Profile subpages must use independent adaptive navigation destinations"
+assert "NavigableListDetailPaneScaffold(" in profile_screen, "Profile must render a real list-detail navigation scaffold"
+assert "BackNavigationBehavior.PopUntilContentChange" in profile_screen, "Profile subpages must support system Back"
+assert "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key)" in profile_screen, "Profile navigation items must open detail destinations"
+assert "navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)" in profile_screen, "Compact Profile detail screens must return to the Profile overview"
 for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & help"):
-    assert f'ProfileNavigationCard("{page}"' in profile_section, f"profile navigation missing {page} subpage"
+    assert f'ProfilePage("{page}"' in profile_screen, f"Profile navigation missing {page} destination"
 for safety_item in ("Emergency help", "Confirm your location", "Location sharing", "Personal information"):
-    assert safety_item in profile_section, f"Profile safety guidance missing: {safety_item}"
+    assert safety_item in profile_screen, f"Profile safety guidance missing: {safety_item}"
+assert 'Text("Sign out")' in profile_screen and 'Text("Cancel")' in profile_screen
+assert 'Text("Your emergency requests will remain active.' in profile_screen, "logout confirmation must explain active-request behavior"
 
 components = read("app/src/main/java/com/tacresq/app/ui/common/Components.kt")
 assert "fun ScreenHeader(title: String, subtitle: String = \"\", onOpenNotifications: (() -> Unit)? = null)" in components
 assert "Text(\"Sign out\")" not in components, "sign-out must not appear in the shared screen header"
 app_root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
-assert 'Text("Sign out")' in app_root and 'Text("Cancel")' in app_root
-assert 'Text("Your emergency requests will remain active.' in app_root, "logout confirmation must explain active-request behavior"
+profile_screen = read("app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt")
+assert 'Text("Sign out")' in profile_screen and 'Text("Cancel")' in profile_screen
+assert 'Text("Your emergency requests will remain active.' in profile_screen, "logout confirmation must explain active-request behavior"
 logout_start = app_root.index("val logout: () -> Unit = {")
 logout_end = app_root.index("\n    // Reconcile notification permission", logout_start)
 logout_block = app_root[logout_start:logout_end]
 assert "context.stopService(EmergencyNotificationService.stopIntent(context))" in logout_block
 assert logout_block.index("stopService") < logout_block.index("scope.launch"), "Emergency monitoring must stop before network-dependent token cleanup"
-assert "showSignOutConfirmation = true" in app_root
+assert "showSignOutConfirmation = true" in profile_screen
 
 assert "onOpenNotifications: (() -> Unit)? = null" in components
 assert 'contentDescription = "Open notifications"' in components
