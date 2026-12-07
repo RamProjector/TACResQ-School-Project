@@ -272,7 +272,22 @@ BEGIN
       r.reviewed_at,
       r.reviewed_by,
       r.review_note,
-      r.completed_at
+      r.completed_at,
+      coalesce((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'action', e.action,
+            'actor_profile_id', e.actor_profile_id,
+            'previous_status', e.previous_status,
+            'new_status', e.new_status,
+            'note', e.note,
+            'created_at', e.created_at
+          )
+          ORDER BY e.created_at, e.event_id
+        )
+        FROM public.account_deletion_request_events AS e
+        WHERE e.request_id = r.request_id
+      ), '[]'::jsonb) AS event_history
     FROM public.account_deletion_requests AS r
     LEFT JOIN public.profiles AS p ON p.id = r.profile_id
     ORDER BY r.requested_at DESC, r.request_id DESC
