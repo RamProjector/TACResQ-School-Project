@@ -945,7 +945,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 ) {
                     Text(
                         if (incident.status == IncidentStatus.PENDING)
-                            "Choose 1–5 available responders or drivers for incident #${incident.id}. Assignments are submitted together."
+                            "Choose 1–5 available responders or drivers for ${incident.publicNumberLabel}. Assignments are submitted together."
                         else
                             "Choose up to ${maxTeamSelection} additional available responders or drivers. New members can be added only before the incident reaches the scene."
                     )
@@ -1011,7 +1011,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             onDismissRequest = { if (!state.busy) releaseCandidate = null },
             title = { Text("Release field unit?") },
             text = {
-                Text("Remove $memberName from incident #${incident.id}? The remaining response team will stay assigned. This cannot be undone automatically.")
+                Text("Remove $memberName from ${incident.publicNumberLabel}? The remaining response team will stay assigned. This cannot be undone automatically.")
             },
             confirmButton = {
                 TextButton(
@@ -1322,7 +1322,7 @@ private fun IncidentReviewScreen(
             TextButton(onClick = onBack) { Text("Back to queue") }
             Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        Text("Incident #${incident.id}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(incident.publicNumberLabel, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("${incident.type.label} · ${incident.status.label}", style = MaterialTheme.typography.titleMedium)
         Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}", style = MaterialTheme.typography.bodySmall)
         SectionHeading("Emergency report")

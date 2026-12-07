@@ -639,7 +639,7 @@ fun ResponderScreen(
                     ) {
                         Icon(Icons.Filled.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Claim Incident #${incident.id}")
+                        Text("Claim ${incident.publicNumberLabel}")
                     }
                 }
             }
@@ -1026,7 +1026,7 @@ private fun ResponderRequestDetails(incident: Incident) {
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "Incident #${incident.id}",
+            incident.publicNumberLabel,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
