@@ -139,10 +139,15 @@ class SupabaseTacApi private constructor(
         require(code.matches(Regex("^[0-9]{6}$"))) {
             "Enter the six-digit SMS verification code."
         }
+        val originalAuthUserId = auth.factors().authUserId?.takeIf(String::isNotBlank)
+            ?: throw IOException("Your signed-in account could not be confirmed. Sign in again before verifying this number.")
         val verifiedSession = auth.verifyPhoneChange(VerifyPhoneChangeRequest(normalized, code))
         val refreshedToken = verifiedSession.accessToken?.takeIf(String::isNotBlank)
             ?: throw IOException("Supabase verified the code without returning a refreshed session.")
         val current = auth.factors("Bearer $refreshedToken")
+        if (current.authUserId != originalAuthUserId) {
+            throw IOException("The verification response belongs to a different account. Your current app session was not replaced.")
+        }
         val verified = AccountPhoneState(
             phone = current.authPhone?.takeIf(String::isNotBlank),
             phoneConfirmedAt = current.phoneConfirmedAt?.takeIf(String::isNotBlank),
@@ -1246,6 +1251,7 @@ private data class SupabaseSession(
 )
 private data class SupabaseMfaFactors(
     val factors: List<SupabaseMfaFactor>?,
+    @SerializedName("id") val authUserId: String? = null,
     @SerializedName("new_email") val newEmail: String? = null,
     @SerializedName("phone") val authPhone: String? = null,
     @SerializedName("phone_confirmed_at") val phoneConfirmedAt: String? = null,
