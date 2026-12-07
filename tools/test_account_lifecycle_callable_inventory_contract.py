@@ -66,7 +66,7 @@ profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").r
 for required in (
     "public.api_update_my_profile('updated contract name', '+63917000992')",
     "action = 'profile_updated'",
-    "metadata -> 'changed_fields' @> '[\"name\",\"phone\"]'::jsonb",
+    "metadata = '{\"changed_fields\":[\"name\",\"phone\"]}'::jsonb",
     "direct profile identity update unexpectedly succeeded",
     "suspended caller unexpectedly updated account profile details",
     "suspended-email-change@example.test",
