@@ -42,8 +42,8 @@ assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending
 assert 'if (availableUnits.isEmpty())' not in pending_section and '"No responders available."' not in pending_section, (
     "Unit availability guidance must be shown once above the pending queue, not repeated in every card."
 )
-assert 'Text("Review")' in pending_section and 'Text("Conversation")' in pending_section, (
-    "Review and conversation must remain available as compact, grouped secondary actions."
+assert 'Text("Review")' in pending_section and 'Text("Chat")' in pending_section, (
+    "Review and chat must remain available as compact, grouped secondary actions."
 )
 assert 'horizontalArrangement = Arrangement.spacedBy(8.dp)' in pending_section, (
     "Secondary actions must be grouped in a compact horizontal action row."
