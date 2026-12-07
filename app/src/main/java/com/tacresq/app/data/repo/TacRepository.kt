@@ -19,7 +19,6 @@ import com.tacresq.app.data.remote.AuthResponse
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.TacAssignmentHistoryApi
 import com.tacresq.app.data.remote.TacDeviceSecurityApi
-import com.tacresq.app.data.remote.FakeTacApi
 import com.tacresq.app.data.remote.MyDevicePage
 import com.tacresq.app.data.remote.MyDeviceEventPage
 import com.tacresq.app.data.remote.DeviceRevocationResult
@@ -426,7 +425,7 @@ class TacRepository(
     }
 
     val supportsTotp: Boolean get() = api is TacMfaApi
-    val supportsDeviceSecurity: Boolean get() = api is TacDeviceSecurityApi && api !is FakeTacApi
+    val supportsDeviceSecurity: Boolean get() = (api as? TacDeviceSecurityApi)?.supportsDeviceSecurity == true
 
     suspend fun totpFactors(): Result<List<TotpFactor>> = call {
         requireMfaApi().totpFactors()
