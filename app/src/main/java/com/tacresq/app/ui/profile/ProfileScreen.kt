@@ -805,15 +805,38 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "In compliance with the Philippine Data Privacy Act of 2012 (RA 10173) and Tacloban City Rescue Unit (TACRU) standards:",
+                        "This notice summarizes the information TACResQ handles for emergency response and field coordination. It is an in-app summary, not a complete retention schedule or a substitute for TACRU's official privacy policy.",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                     )
-                    Text("• Personal Information Controller: Tacloban City Rescue Unit (TACRU) & TACResQ Project.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Data Collected: User contact details, exact device GPS location fixes, emergency request notes, and incident chat communication.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Purpose & Lawful Basis: Emergency response dispatch, field unit coordination, and public safety under RA 10121 and RA 10173.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Data Subject Rights: Under RA 10173, you have the right to be informed, access, object, request erasure/blocking, and file complaints.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Retention & Security: Data is transmitted over encrypted channels and retained strictly for official emergency response logs and audit compliance.", style = MaterialTheme.typography.bodySmall)
+                    Text("Information TACResQ handles", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("• Account and contact details: information associated with your account and ways to contact you.", style = MaterialTheme.typography.bodySmall)
+                    Text("• Device location: GPS location fixes, which can help identify an incident location and coordinate a response.", style = MaterialTheme.typography.bodySmall)
+                    Text("• Emergency activity: request notes and incident chat used to communicate response details.", style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Why this information is used", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "The app uses these categories to support emergency request handling, dispatch, and field-unit coordination. The applicable lawful basis and any additional uses must be explained in TACRU's official privacy policy.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Location awareness", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Location sharing may continue while an en-route response has location sharing enabled, including when the app is in the background. Check the in-app location controls and Android location permission when you want to review location access.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Your privacy rights", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "The Philippine Data Privacy Act of 2012 (RA 10173) provides data-subject rights, which may include being informed, access, objection, and requesting erasure or blocking, subject to applicable conditions and exceptions. Contact TACRU through its official support channel to ask how to exercise a right or raise a concern.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Retention, service providers, and requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "This in-app notice does not publish a specific retention period, a complete list of service providers, or a named privacy contact. Ask TACRU through its official support channel for the current policy and applicable procedures. Do not treat this screen as confirmation that a request has been submitted.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             },
             confirmButton = { TextButton(onClick = { showPrivacyPolicyDialog = false }) { Text("Close") } },
