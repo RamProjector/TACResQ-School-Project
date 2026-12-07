@@ -84,6 +84,11 @@ assert "suspend fun verifyPhoneChange(phone: String, code: String)" in API
 assert "suspend fun resendPhoneChange(phone: String)" in API
 assert 'type: String = "phone_change"' in REMOTE
 assert "VerifyPhoneChangeRequest(normalized, code)" in REMOTE
+assert "verifiedSession.accessToken" in REMOTE
+assert "originalAuthUserId" in REMOTE
+assert "current.authUserId != originalAuthUserId" in REMOTE
 assert "phoneConfirmedAt" in REMOTE
+assert "val accessToken: String? = null" in API
+assert "refreshedSession = current.copy(token = verified.accessToken ?: current.token)" in REPOSITORY
 assert "verifyAccountPhoneChange" in REPOSITORY
 assert "requestAccountPhoneChange" in REPOSITORY
