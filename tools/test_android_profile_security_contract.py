@@ -25,7 +25,8 @@ checks = {
     "registered-device management is integrated into Profile Security": (
         "if (repository.supportsDeviceSecurity)" in security
         and "MyDevicesPanel(repository = repository, userId = user.id)" in security
-        and "val supportsDeviceSecurity: Boolean get() = api is TacDeviceSecurityApi && api !is FakeTacApi" in repository
+        and "val supportsDeviceSecurity: Boolean get() = (api as? TacDeviceSecurityApi)?.supportsDeviceSecurity == true" in repository
+        and "val supportsDeviceSecurity: Boolean get() = false" in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt").read_text()
         and "import com.tacresq.app.ui.MyDevicesPanel" in profile
     ),
     "device management remains backed by owner-scoped repository operations": (
