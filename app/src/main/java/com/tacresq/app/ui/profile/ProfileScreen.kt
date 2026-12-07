@@ -964,7 +964,7 @@ fun ProfileScreen(
                                     }
                                     ProfileInfoCard {
                                         Text("Emergency response", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        GuidanceItem("Emergency help", "For immediate danger, contact local emergency services. Do not wait for an app update.")
+                                        GuidanceItem("Immediate danger", "For immediate danger, contact local emergency services. Do not wait for an app update.")
                                     }
                                     ProfileInfoCard {
                                         Text("Location awareness", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -1105,7 +1105,7 @@ fun ProfileScreen(
     if (showHelpGuideDialog) {
         AlertDialog(
             onDismissRequest = { showHelpGuideDialog = false },
-            title = { Text("Emergency Help & Operation Guide") },
+            title = { Text("Emergency & Operations Guide") },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
