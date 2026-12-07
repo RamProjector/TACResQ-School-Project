@@ -11,6 +11,7 @@ supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
+privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & help" ->', 1)[0]
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
@@ -87,6 +88,18 @@ checks = {
         and "onOpenNotificationSettings()" in app_settings
         and "onRequestNotificationPermission()" in app_settings
         and "androidx.compose.material3.Switch(" not in app_settings
+    ),
+    "Privacy and account section summarizes only disclosed data categories and labels deletion as informational": (
+        '"Your information in TACResQ"' in privacy
+        and '"Contact details"' in privacy
+        and '"Location"' in privacy
+        and '"Emergency activity"' in privacy
+        and '"View full privacy notice"' in privacy
+        and '"View account deletion information"' in privacy
+        and '"An in-app deletion request is not available."' in privacy
+        and "PrivacySummaryRow(" in profile
+        and "showPrivacyPolicyDialog = true" in privacy
+        and "showAccountDeletionDialog = true" in privacy
     ),
     "device-security inventory is not included in Profile Security": (
         "MyDevicesPanel" not in security
