@@ -33,6 +33,8 @@ assert "Name must contain between 1 and 120 characters" in MIGRATION
 assert "Mobile number must contain 7 to 15 digits" in MIGRATION
 assert "An active account is required to change account identity" in MIGRATION
 assert "'email_change_requested'" in MIGRATION
+assert "pg_catalog.nullif(pg_catalog.btrim(NEW.email_change), '') IS NOT NULL" in MIGRATION
+assert "Confirmed Auth email was not projected to the profile" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "Pending email-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "FOR UPDATE" in MIGRATION
 assert "v_profile.account_status IS DISTINCT FROM 'active'" in MIGRATION
