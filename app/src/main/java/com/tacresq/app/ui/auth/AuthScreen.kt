@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -47,8 +49,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -523,6 +527,7 @@ fun AuthScreen(
     onRecoveryTokenHashConsumed: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val focusManager = LocalFocusManager.current
     var registering by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
@@ -722,7 +727,8 @@ fun AuthScreen(
                         onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
                         label = { Text("Authenticator code") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { vm.completeMfaLogin(mfaCode) }),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     state.info?.let { AuthStatusBanner(it, AuthStatusTone.INFO) }
@@ -734,11 +740,17 @@ fun AuthScreen(
                         shape = AuthControlShape,
                     ) {
                         if (state.loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Text("Verifying…")
+                            }
                         } else {
                             Text("Verify and sign in")
                         }
@@ -809,7 +821,9 @@ fun AuthScreen(
                     OutlinedTextField(
                         shape = AuthControlShape,
                         value = name,
-                        onValueChange = { name = it; vm.clearFieldError("name") },
+                        onValueChange = { name = it.take(120); vm.clearFieldError("name") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         label = { Text("Full name (required)") },
                         singleLine = true,
                         isError = state.nameError != null,
@@ -821,12 +835,13 @@ fun AuthScreen(
                     OutlinedTextField(
                         shape = AuthControlShape,
                         value = phone,
-                        onValueChange = { phone = it; vm.clearFieldError("phone") },
+                        onValueChange = { phone = it.take(25); vm.clearFieldError("phone") },
                         label = { Text("Mobile number (required)") },
                         singleLine = true,
                         isError = state.phoneError != null,
                         supportingText = { state.phoneError?.let { Text(it) } },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth().semantics {
                             contentType = ContentType.PhoneNumberNational
                         },
@@ -835,12 +850,13 @@ fun AuthScreen(
                 OutlinedTextField(
                         shape = AuthControlShape,
                     value = email,
-                    onValueChange = { email = it; vm.clearFieldError("email") },
+                    onValueChange = { email = it.take(254); vm.clearFieldError("email") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     label = { Text("Email address (required)") },
                     singleLine = true,
                     isError = state.emailError != null,
                     supportingText = { state.emailError?.let { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth().semantics {
                         contentType = if (registering) {
                             ContentType.NewUsername + ContentType.EmailAddress
@@ -853,6 +869,11 @@ fun AuthScreen(
                         shape = AuthControlShape,
                     value = password,
                     onValueChange = { password = it; vm.clearFieldError("password") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        passwordVisible = false
+                        if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
+                    }),
                     label = { Text("Password (required)") },
                     singleLine = true,
                     isError = state.passwordError != null,
@@ -863,7 +884,6 @@ fun AuthScreen(
                             Text(if (passwordVisible) "Hide" else "Show")
                         }
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth().semantics {
                         contentType = if (registering) ContentType.NewPassword else ContentType.Password
                     },
@@ -892,7 +912,13 @@ fun AuthScreen(
                         shape = AuthControlShape,
                     ) {
                         if (state.loading) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Sending…")
+                            }
                         } else {
                             Text("Resend confirmation email")
                         }
@@ -915,11 +941,17 @@ fun AuthScreen(
                     shape = AuthControlShape,
                 ) {
                     if (state.loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Text(if (registering) "Creating account…" else "Signing in…")
+                        }
                     } else {
                         Text(if (registering) "Create account" else if (state.retryAfterSeconds > 0) "Wait ${state.retryAfterSeconds}s" else "Sign in")
                     }
@@ -983,6 +1015,7 @@ private fun PasswordRecoveryScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     val requesting = state.recoveryStage in setOf(
         PasswordRecoveryStage.REQUEST,
         PasswordRecoveryStage.SENDING,
@@ -1022,11 +1055,12 @@ private fun PasswordRecoveryScreen(
                     OutlinedTextField(
                         shape = AuthControlShape,
                         value = email,
-                        onValueChange = onEmailChanged,
+                        onValueChange = { onEmailChanged(it.take(254)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = onRequest),
                         label = { Text("Email address") },
                         singleLine = true,
                         enabled = state.recoveryStage != PasswordRecoveryStage.SENDING,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -1062,6 +1096,8 @@ private fun PasswordRecoveryScreen(
                         shape = AuthControlShape,
                         value = newPassword,
                         onValueChange = { newPassword = it },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         label = { Text("New password") },
                         singleLine = true,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -1070,13 +1106,14 @@ private fun PasswordRecoveryScreen(
                                 Text(if (passwordVisible) "Hide" else "Show")
                             }
                         },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                     OutlinedTextField(
                         shape = AuthControlShape,
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onUpdatePassword(newPassword, confirmPassword) }),
                         label = { Text("Confirm new password") },
                         singleLine = true,
                         visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
