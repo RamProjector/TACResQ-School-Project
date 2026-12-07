@@ -474,6 +474,12 @@ class TacRepository(
         accountApi.requestEmailChange(email)
     }
 
+    suspend fun pendingAccountEmailChange(): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Email changes are available only with the Supabase-backed app.")
+        accountApi.pendingEmailChange()
+    }
+
     suspend fun setDutyStatus(status: DutyStatus): Result<User> = call {
         val user = api.setDutyStatus(DutyStatusRequest(status))
         tokenHolder.value?.let { token -> store.save(Session(token, user)) }
