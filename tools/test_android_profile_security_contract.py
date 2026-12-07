@@ -12,12 +12,14 @@ supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 
 checks = {
-    "Profile Security presents a dedicated account-protection overview": (
-        '"Account protection"' in security
-        and '"Authenticator verification"' in security
+    "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
+        '"Secure your account"' in security
+        and '"SIGN-IN METHODS"' in security
+        and '"Authenticator"' in security
         and '"Password"' in security
-        and "Manage the password and authenticator verification used to protect your sign-in." in security
+        and "SecurityCapabilityRow(" in security
         and "PasswordSettingsSection(repository = repository, accountId = user.id)" in security
+        and "TotpSettingsSection(repository = repository, accountId = user.id)" in security
     ),
     "signed-in password changes use the current session and provider MFA assurance": (
         "val supportsPasswordChange: Boolean get() = api is TacPasswordRecoveryApi" in repository
