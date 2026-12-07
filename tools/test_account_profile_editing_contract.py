@@ -75,6 +75,8 @@ assert "phone_confirmed_at" in PHONE_MIGRATION
 assert "[89][0-9]{9}" in PHONE_MIGRATION
 assert "[89][0-9]{9}" in REMOTE
 assert "phone_change" in PHONE_MIGRATION
+assert "phone_change text" in REPLAY
+assert "phone_confirmed_at timestamptz" in REPLAY
 assert "suspend fun requestPhoneChange(phone: String)" in API
 assert "suspend fun verifyPhoneChange(phone: String, code: String)" in API
 assert "suspend fun resendPhoneChange(phone: String)" in API
