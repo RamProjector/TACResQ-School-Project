@@ -72,6 +72,8 @@ assert "NEW.phone IS DISTINCT FROM OLD.phone" in PHONE_MIGRATION
 assert "Mobile number changes require SMS verification" in PHONE_MIGRATION
 assert "raw_user_meta_data.phone" in PHONE_MIGRATION
 assert "phone_confirmed_at" in PHONE_MIGRATION
+assert "[89][0-9]{9}" in PHONE_MIGRATION
+assert "[89][0-9]{9}" in REMOTE
 assert "phone_change" in PHONE_MIGRATION
 assert "suspend fun requestPhoneChange(phone: String)" in API
 assert "suspend fun verifyPhoneChange(phone: String, code: String)" in API
