@@ -8,6 +8,7 @@ API = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_te
 REPOSITORY = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt").read_text()
 REPLAY = (ROOT / "tools/test_supabase_migration_replay.sh").read_text()
+APP_AUDIT_REPLAY = (ROOT / "tools/test_app_action_audit.sql").read_text()
 
 # Direct profile identity writes remain blocked; only a trusted Auth trigger can project them.
 assert "pg_trigger_depth() = 1" in MIGRATION
@@ -44,3 +45,4 @@ assert "new_email" in REMOTE
 assert "Request email change" in SCREEN
 assert "Refresh after email verification" in SCREEN
 assert "account audit log" in SCREEN
+assert "'profile_updated'" in APP_AUDIT_REPLAY
