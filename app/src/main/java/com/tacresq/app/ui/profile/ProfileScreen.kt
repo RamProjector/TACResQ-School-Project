@@ -484,92 +484,104 @@ fun ProfileScreen(
                                     ) { Text("Sign out") }
                                 }
                                 "Security" -> {
-                                    ProfileInfoCard {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            Surface(
-                                                modifier = Modifier.size(44.dp),
-                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    androidx.compose.material3.Icon(
-                                                        Icons.Outlined.Security,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(23.dp),
-                                                    )
+                                                Surface(
+                                                    modifier = Modifier.size(48.dp),
+                                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                                    contentColor = MaterialTheme.colorScheme.primary,
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        androidx.compose.material3.Icon(
+                                                            Icons.Outlined.Security,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(25.dp),
+                                                        )
+                                                    }
+                                                }
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                ) {
+                                                    Text("Secure your account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                                    Text("Manage the credentials used to sign in to TACResQ.", style = MaterialTheme.typography.bodySmall)
                                                 }
                                             }
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                Text("Account protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    "Manage the password and authenticator verification used to protect your sign-in.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                        androidx.compose.material3.HorizontalDivider()
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                Text("Password", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    if (repository.supportsPasswordChange) "Change the password for your signed-in account."
-                                                    else "Password management is unavailable with the configured demo backend.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
                                             Text(
-                                                if (repository.supportsPasswordChange) "Supported" else "Unavailable",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (repository.supportsPasswordChange) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        androidx.compose.material3.HorizontalDivider()
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                Text("Authenticator verification", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    if (repository.supportsTotp) "Use a time-based six-digit code from your authenticator app."
-                                                    else "Authenticator management is unavailable with the configured demo backend.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            Text(
-                                                if (repository.supportsTotp) "Supported" else "Unavailable",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (repository.supportsTotp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                "Keep your password private and use an authenticator code as an additional sign-in check.",
+                                                style = MaterialTheme.typography.bodyMedium,
                                             )
                                         }
                                     }
+
+                                    Text(
+                                        "SIGN-IN METHODS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    ProfileInfoCard {
+                                        SecurityCapabilityRow(
+                                            title = "Password",
+                                            description = if (repository.supportsPasswordChange) {
+                                                "Update the password for your current account."
+                                            } else {
+                                                "Password management is unavailable with the configured backend."
+                                            },
+                                            available = repository.supportsPasswordChange,
+                                        )
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        SecurityCapabilityRow(
+                                            title = "Authenticator",
+                                            description = if (repository.supportsTotp) {
+                                                "Use a rotating six-digit code from your authenticator app."
+                                            } else {
+                                                "Authenticator management is unavailable with the configured backend."
+                                            },
+                                            available = repository.supportsTotp,
+                                        )
+                                    }
+
                                     if (repository.supportsPasswordChange) {
+                                        Text(
+                                            "PASSWORD",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Bold,
+                                        )
                                         PasswordSettingsSection(repository = repository, accountId = user.id)
                                     }
                                     if (repository.supportsTotp) {
+                                        Text(
+                                            "TWO-STEP VERIFICATION",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Bold,
+                                        )
                                         TotpSettingsSection(repository = repository, accountId = user.id)
+                                    }
+                                    if (!repository.supportsPasswordChange && !repository.supportsTotp) {
+                                        ProfileInfoCard {
+                                            Text("Security controls unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "The connected backend does not expose password or authenticator management in this build.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                                 "App settings" -> {
@@ -722,6 +734,44 @@ fun ProfileScreen(
             },
             dismissButton = { TextButton(onClick = { showSignOutConfirmation = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun SecurityCapabilityRow(
+    title: String,
+    description: String,
+    available: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(10.dp),
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        ) {}
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (available) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        ) {
+            Text(
+                if (available) "Ready" else "Unavailable",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
