@@ -154,6 +154,17 @@ DECLARE
   phone_value text;
   phone_digits text;
 BEGIN
+  -- Supabase Auth email and metadata changes must obey the same account-state
+  -- boundary as application RPCs, including Auth requests whose DB context has
+  -- no request JWT claim available to auth.uid().
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.auth_user_id = NEW.id AND p.account_status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'An active account is required to change account identity'
+      USING ERRCODE = '42501';
+  END IF;
+
   IF NEW.email IS DISTINCT FROM OLD.email THEN
     changed_fields := array_append(changed_fields, 'email');
   END IF;
