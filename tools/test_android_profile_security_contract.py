@@ -12,6 +12,7 @@ supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
 privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & help" ->', 1)[0]
+safety = profile.split('"Safety & help" -> {', 1)[1].split("\n                            }", 1)[0]
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
@@ -100,6 +101,18 @@ checks = {
         and "PrivacySummaryRow(" in profile
         and "showPrivacyPolicyDialog = true" in privacy
         and "showAccountDeletionDialog = true" in privacy
+    ),
+    "Safety and help guidance is grouped into emergency, location, and personal-information topics": (
+        '"Help for safer response"' in safety
+        and '"Emergency response"' in safety
+        and '"Location awareness"' in safety
+        and '"Protect personal information"' in safety
+        and '"Emergency help"' in safety
+        and '"Confirm your location"' in safety
+        and '"Location sharing"' in safety
+        and '"Personal information"' in safety
+        and '"Open emergency operation guide"' in safety
+        and "showHelpGuideDialog = true" in safety
     ),
     "device-security inventory is not included in Profile Security": (
         "MyDevicesPanel" not in security
