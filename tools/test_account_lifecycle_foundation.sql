@@ -440,7 +440,7 @@ BEGIN
     WHERE actor_profile_id = private.tacresq_auth_profile_id()
       AND action = 'profile_updated'
       AND target_type = 'profile'
-      AND metadata = '{"changed_fields":["name","phone"]}'::jsonb
+      AND metadata = '{"changed_fields":["name"]}'::jsonb
   ) THEN
     RAISE EXCEPTION 'Successful profile edit did not create a field-name-only audit event';
   END IF;
