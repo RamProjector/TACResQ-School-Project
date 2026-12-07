@@ -14,6 +14,17 @@ ALTER TABLE public.app_action_audit_logs
     'profile_updated'
   ));
 
+-- A transaction-scoped permit is written only by the trusted Auth projection
+-- trigger. This preserves unconditional identity immutability for all direct
+-- and unrelated nested profile writes.
+CREATE TABLE IF NOT EXISTS private.tacresq_profile_identity_projection_permits (
+  transaction_id bigint NOT NULL,
+  auth_user_id uuid NOT NULL,
+  PRIMARY KEY (transaction_id, auth_user_id)
+);
+REVOKE ALL ON TABLE private.tacresq_profile_identity_projection_permits
+  FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.tacresq_guard_profile_update()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -32,11 +43,18 @@ BEGIN
         USING ERRCODE = '42501';
     END IF;
 
-    -- Only the nested, trusted auth.users projection may change identity.
-    IF pg_trigger_depth() = 1
-       AND (NEW.name IS DISTINCT FROM OLD.name
-         OR NEW.email IS DISTINCT FROM OLD.email
-         OR NEW.phone IS DISTINCT FROM OLD.phone) THEN
+    -- Identity is immutable even for nested triggers unless the trusted Auth
+    -- projection has issued a one-transaction, one-user permit.
+    IF (NEW.name IS DISTINCT FROM OLD.name
+        OR NEW.email IS DISTINCT FROM OLD.email
+        OR NEW.phone IS DISTINCT FROM OLD.phone)
+       AND NOT EXISTS (
+         SELECT 1
+         FROM private.tacresq_profile_identity_projection_permits permit
+         WHERE permit.transaction_id = txid_current()
+           AND permit.auth_user_id = OLD.auth_user_id
+           AND NEW.auth_user_id = OLD.auth_user_id
+       ) THEN
       RAISE EXCEPTION 'Profile identity fields must be changed through authenticated account operations'
         USING ERRCODE = '42501';
     END IF;
@@ -169,6 +187,11 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  INSERT INTO private.tacresq_profile_identity_projection_permits (
+    transaction_id, auth_user_id
+  ) VALUES (txid_current(), NEW.id)
+  ON CONFLICT (transaction_id, auth_user_id) DO NOTHING;
+
   UPDATE public.profiles p
   SET
     email = CASE WHEN NEW.email IS DISTINCT FROM OLD.email
@@ -194,6 +217,10 @@ BEGIN
       jsonb_build_object('changed_fields', to_jsonb(changed_fields))
     );
   END IF;
+
+  DELETE FROM private.tacresq_profile_identity_projection_permits
+  WHERE transaction_id = txid_current()
+    AND auth_user_id = NEW.id;
 
   RETURN NEW;
 END;
