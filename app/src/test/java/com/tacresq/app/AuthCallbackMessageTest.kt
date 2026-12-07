@@ -28,6 +28,22 @@ class AuthCallbackMessageTest {
     }
 
     @Test
+    fun emailChangeReturnProvidesVerificationRefreshGuidanceWithoutTrustingTokens() {
+        assertEquals(
+            AuthCallbackMessage.EMAIL_CHANGE_MESSAGE,
+            AuthCallbackMessage.from("tacresq://auth/callback?type=email_change"),
+        )
+        assertEquals(
+            AuthCallbackMessage.EMAIL_CHANGE_MESSAGE,
+            AuthCallbackMessage.from("tacresq://auth/callback?type=email_change&token_hash=untrusted"),
+        )
+        assertEquals(
+            AuthCallbackMessage.MESSAGE,
+            AuthCallbackMessage.from("tacresq://auth/callback?type=email_change#access_token=untrusted"),
+        )
+    }
+
+    @Test
     fun recoveryCallbackRejectsWrongTypeDuplicateOrExtraParameters() {
         assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=email&token_hash=untrusted-proof-token-hash"))
         assertNull(AuthCallbackMessage.recoveryTokenHash("tacresq://auth/callback?type=recovery&token_hash=first-proof-token-hash&token_hash=second-proof-token-hash"))
