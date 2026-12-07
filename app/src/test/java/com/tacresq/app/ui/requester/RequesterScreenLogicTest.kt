@@ -17,7 +17,7 @@ class RequesterScreenLogicTest {
             incident(23L, "2026-02-01T10:00:00Z").copy(incidentReference = "TRQ-ABCDEF12-34567890"),
         )
 
-        assertEquals("Incident number TRQ-A1B2C3D4-E5F6A7B8", requesterRequestLabel(42L, incidents))
+        assertEquals("Incident TRQ-A1B2C3D4-E5F6A7B8", requesterRequestLabel(42L, incidents))
         assertEquals("Incident number syncing", requesterRequestLabel(100L, incidents))
         assertEquals("Incident number syncing", requesterRequestLabel(9L, incidents.map {
             if (it.id == 9L) it.copy(incidentReference = null) else it

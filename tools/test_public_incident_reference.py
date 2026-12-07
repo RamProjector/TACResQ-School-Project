@@ -23,6 +23,7 @@ assert "'incident_reference',i.incident_reference" in MIGRATION
 assert '@SerializedName("incident_reference") val incidentReference: String?' in MODEL
 assert "TRQ-[A-F0-9]{8}-[A-F0-9]{8}" in MODEL
 assert "Incident number syncing" in MODEL
+assert '?.let { "Incident $it" }' in MODEL
 assert "incident_reference" in NOTIFY and "Incident #${incidentId}" not in NOTIFY
 assert "incidentReference = newIncidentReference()" in FAKE and "active request #${active.id}" not in FAKE
 assert "incident.publicNumberLabel" in COMPONENTS

@@ -124,7 +124,7 @@ data class Incident(
     /** User-facing identifier; never fall back to the internal database primary key. */
     val publicNumberLabel: String
         get() = incidentReference?.takeIf { it.matches(Regex("TRQ-[A-F0-9]{8}-[A-F0-9]{8}")) }
-            ?.let { "Incident number $it" }
+            ?.let { "Incident $it" }
             ?: "Incident number syncing"
 
     /** Preserve the immutable public number when an older RPC response omits it. */
