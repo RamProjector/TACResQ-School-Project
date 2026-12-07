@@ -7,7 +7,7 @@ action_migration = (ROOT / "supabase/migrations/20261123045611_20261122230000_ap
 operation_migration = (ROOT / "supabase/migrations/20261127030000_admin_investigation_api_operation_correlation.sql").read_text()
 operation_session_migration = (ROOT / "supabase/migrations/20261127050000_add_auth_session_ids_to_audit_events.sql").read_text()
 local_actor_migration = (ROOT / "supabase/migrations/20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql").read_text()
-final_feed_migration = (ROOT / "supabase/migrations/20261130235500_admin_investigation_upload_telemetry.sql").read_text()
+final_feed_migration = (ROOT / "supabase/migrations/20261207130000_admin_account_profile_investigation_events.sql").read_text()
 event_session_migration = (ROOT / "supabase/migrations/20261127060000_admin_event_session_context.sql").read_text()
 session_feed_migration = (ROOT / "supabase/migrations/20261127070000_admin_session_activity_feed.sql").read_text()
 trace_migration = (ROOT / "supabase/migrations/20261127080000_admin_trace_context_correlation.sql").read_text()
@@ -103,6 +103,9 @@ assert "REFERENCES auth.sessions" not in operation_session_migration
 for marker in (
     "'actor_local_user_id', o.actor_local_user_id",
     "WHEN o.actor_local_user_id IS NOT NULL THEN 'Laravel local account #'",
+    "WHEN 'profile_updated' THEN 'authentication'",
+    "WHEN a.action = 'profile_updated' THEN 'Account profile details updated'",
+    "THEN 'Account email change requested'",
     "'account_lifecycle_audit_logs'",
     "FROM public.account_lifecycle_audit_logs AS l",
     "'trace_id', o.trace_id",

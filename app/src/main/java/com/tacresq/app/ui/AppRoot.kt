@@ -633,7 +633,7 @@ internal fun RoleSectionScreen(
         notificationsEnabled = PushTokenCoordinator.notificationsAllowed(context)
     }
     if (destination == AppDestination.ALERTS) {
-        NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat)
+        NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat, incidents = incidents)
         return
     }
     val role = user.role

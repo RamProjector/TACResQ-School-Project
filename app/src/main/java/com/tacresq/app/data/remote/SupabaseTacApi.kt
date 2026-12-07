@@ -41,7 +41,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
         val token = session.accessToken?.takeIf(String::isNotBlank)
@@ -98,10 +98,189 @@ class SupabaseTacApi private constructor(
         )
     }
 
+    override suspend fun requestPhonePasswordRecovery(phone: String) {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        // Never create an account from the recovery screen.
+        auth.requestPhoneOtp(PhoneOtpRequest(phone = normalized, createUser = false)).use { }
+    }
+
+    override suspend fun verifyPhonePasswordRecovery(
+        phone: String,
+        code: String,
+    ): PhonePasswordRecoveryChallenge {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit SMS verification code."
+        }
+        val session = auth.verifyPhoneOtp(PhoneOtpVerifyRequest(normalized, code))
+        val accessToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("The SMS code could not establish a recovery session.")
+        val user = auth.factors("Bearer $accessToken")
+        if (user.authPhone != normalized || user.phoneConfirmedAt.isNullOrBlank() ||
+            user.authUserId.isNullOrBlank()
+        ) {
+            // The OTP is not accepted as recovery proof unless it authenticates the
+            // same, already-confirmed phone currently attached to the Supabase user.
+            auth.logout("Bearer $accessToken")
+            throw IOException("The recovery request could not be verified. Check the number and request a new code.")
+        }
+        val expiresIn = session.expiresInSeconds ?: 3_600L
+        if (expiresIn !in 1L..86_400L) {
+            auth.logout("Bearer $accessToken")
+            throw IOException("The recovery session returned an invalid expiry.")
+        }
+        val verifiedFactors = (user.totp.orEmpty() + user.phone.orEmpty() + user.all.orEmpty())
+            .distinctBy { it.id }
+            .filter { it.status.equals("verified", ignoreCase = true) }
+            .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
+        if (verifiedFactors.any { !it.factorType.equals("totp", ignoreCase = true) }) {
+            // The recovery screen currently verifies TOTP only. Revoke the first-factor
+            // session rather than leaving an unsupported AAL1 session alive.
+            auth.logout("Bearer $accessToken")
+            throw UnsupportedMfaFactorException(
+                "This account has an MFA method this app cannot verify. Contact TACResQ support for recovery."
+            )
+        }
+        return PhonePasswordRecoveryChallenge(
+            recoverySession = PasswordRecoverySession(accessToken, expiresIn),
+            mfaFactors = verifiedFactors,
+        )
+    }
+
+    override suspend fun verifyPhonePasswordRecoveryMfa(
+        accessToken: String,
+        factorId: String,
+        code: String,
+    ): PasswordRecoverySession {
+        require(accessToken.isNotBlank())
+        require(factorId.matches(Regex("^[A-Za-z0-9-]{8,128}$")))
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit code from your authenticator app."
+        }
+        val originalUser = auth.factors("Bearer $accessToken")
+        val factor = originalUser.totp.orEmpty().firstOrNull {
+            it.id == factorId && it.status.equals("verified", ignoreCase = true)
+        } ?: throw IOException("Choose a verified authenticator linked to this account.")
+        val challenge = auth.challengeFactor(factor.id, EmptyRpcBody(), "Bearer $accessToken")
+        val challengeId = challenge.id?.takeIf(String::isNotBlank)
+            ?: throw IOException("The authenticator challenge could not be created.")
+        val session = auth.verifyFactor(
+            factor.id,
+            VerifyTotpRequest(challengeId, code),
+            "Bearer $accessToken",
+        )
+        val elevatedToken = session.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authenticator verification did not return an updated recovery session.")
+        if (jwtAssuranceLevel(elevatedToken) != "aal2") {
+            auth.logout("Bearer $elevatedToken")
+            throw IOException("Authenticator verification did not elevate the recovery session to AAL2.")
+        }
+        val elevatedUser = auth.factors("Bearer $elevatedToken")
+        if (elevatedUser.authUserId.isNullOrBlank() ||
+            elevatedUser.authUserId != originalUser.authUserId ||
+            elevatedUser.totp.orEmpty().none { it.id == factorId && it.status.equals("verified", ignoreCase = true) }
+        ) {
+            auth.logout("Bearer $elevatedToken")
+            throw IOException("The authenticator response belongs to a different account. Request recovery again.")
+        }
+        val expiresIn = session.expiresInSeconds ?: 3_600L
+        if (expiresIn !in 1L..86_400L) {
+            auth.logout("Bearer $elevatedToken")
+            throw IOException("The recovery session returned an invalid expiry.")
+        }
+        return PasswordRecoverySession(elevatedToken, expiresIn)
+    }
+
     override suspend fun updatePassword(accessToken: String, password: String) {
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
     }
+
+    override suspend fun updateMyProfile(name: String, phone: String): User {
+        val normalizedName = name.trim()
+        require(normalizedName.isNotBlank() && normalizedName.length <= 120) {
+            "Name must contain between 1 and 120 characters."
+        }
+        // p_phone remains for RPC compatibility; the server rejects any value
+        // that differs from the currently projected profile phone.
+        return rpc.updateMyProfile(UpdateMyProfileRpc(normalizedName, phone.trim()))
+    }
+
+    override suspend fun accountPhoneState(): AccountPhoneState {
+        val current = auth.factors()
+        return AccountPhoneState(
+            phone = current.authPhone?.takeIf(String::isNotBlank),
+            phoneConfirmedAt = current.phoneConfirmedAt?.takeIf(String::isNotBlank),
+            pendingPhone = current.phoneChange?.takeIf(String::isNotBlank),
+        )
+    }
+
+    override suspend fun requestPhoneChange(phone: String): String? {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        val response = auth.updatePhone(UpdateAuthPhoneRequest(normalized))
+        return response.phoneChange?.takeIf(String::isNotBlank) ?: normalized
+    }
+
+    override suspend fun verifyPhoneChange(phone: String, code: String): AccountPhoneState {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit SMS verification code."
+        }
+        val originalAuthUserId = auth.factors().authUserId?.takeIf(String::isNotBlank)
+            ?: throw IOException("Your signed-in account could not be confirmed. Sign in again before verifying this number.")
+        val verifiedSession = auth.verifyPhoneChange(VerifyPhoneChangeRequest(normalized, code))
+        val refreshedToken = verifiedSession.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Supabase verified the code without returning a refreshed session.")
+        val current = auth.factors("Bearer $refreshedToken")
+        if (current.authUserId != originalAuthUserId) {
+            throw IOException("The verification response belongs to a different account. Your current app session was not replaced.")
+        }
+        val verified = AccountPhoneState(
+            phone = current.authPhone?.takeIf(String::isNotBlank),
+            phoneConfirmedAt = current.phoneConfirmedAt?.takeIf(String::isNotBlank),
+            pendingPhone = current.phoneChange?.takeIf(String::isNotBlank),
+            accessToken = refreshedToken,
+        )
+        if (verified.phone != normalized || verified.phoneConfirmedAt.isNullOrBlank()) {
+            throw IOException("Supabase has not confirmed this mobile number yet. Refresh the status or try again.")
+        }
+        return verified
+    }
+
+    override suspend fun resendPhoneChange(phone: String) {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        auth.resendPhoneChange(ResendPhoneChangeRequest(normalized), "phone_change").use { }
+    }
+
+    override suspend fun requestEmailChange(email: String): String? {
+        val normalized = email.trim().lowercase()
+        require(
+            normalized.length <= 254 &&
+                Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(normalized)
+        ) {
+            "Enter a valid email address."
+        }
+        val response = auth.updateUser(UpdateAuthEmailRequest(normalized), AppConfig.AUTH_REDIRECT_URL)
+        return response.newEmail?.takeIf(String::isNotBlank)
+    }
+
+    override suspend fun pendingEmailChange(): String? =
+        auth.factors().newEmail?.takeIf(String::isNotBlank)
 
     override suspend fun requiresMfaForSession(accessToken: String): Boolean {
         require(accessToken.isNotBlank())
@@ -867,6 +1046,12 @@ private interface SupabaseAuthWire {
         @Query("redirect_to") redirectTo: String,
     ): ResponseBody
 
+    @POST("auth/v1/otp")
+    suspend fun requestPhoneOtp(@Body body: PhoneOtpRequest): ResponseBody
+
+    @POST("auth/v1/verify")
+    suspend fun verifyPhoneOtp(@Body body: PhoneOtpVerifyRequest): SupabaseSession
+
     @POST("auth/v1/verify")
     suspend fun verifyRecovery(@Body body: RecoveryVerifyRequest): SupabaseSession
 
@@ -874,6 +1059,24 @@ private interface SupabaseAuthWire {
     suspend fun updatePassword(
         @Body body: UpdatePasswordRequest,
         @Header("Authorization") authorization: String,
+    ): ResponseBody
+
+    @PUT("auth/v1/user")
+    suspend fun updateUser(
+        @Body body: UpdateAuthEmailRequest,
+        @Query("redirect_to") redirectTo: String,
+    ): AuthEmailChangeResponse
+
+    @PUT("auth/v1/user")
+    suspend fun updatePhone(@Body body: UpdateAuthPhoneRequest): AuthPhoneChangeResponse
+
+    @POST("auth/v1/verify")
+    suspend fun verifyPhoneChange(@Body body: VerifyPhoneChangeRequest): SupabaseSession
+
+    @POST("auth/v1/resend")
+    suspend fun resendPhoneChange(
+        @Body body: ResendPhoneChangeRequest,
+        @Query("type") type: String = "phone_change",
     ): ResponseBody
 
     @POST("auth/v1/signup")
@@ -993,6 +1196,9 @@ private interface SupabaseRpcWire {
 
     @POST("rest/v1/rpc/api_me")
     suspend fun me(@Header("Authorization") authorization: String? = null, @Body body: EmptyRpcBody = EmptyRpcBody()): User
+
+    @POST("rest/v1/rpc/api_update_my_profile")
+    suspend fun updateMyProfile(@Body body: UpdateMyProfileRpc): User
 
     @POST("rest/v1/rpc/api_set_duty_status")
     suspend fun setDutyStatus(@Body body: DutyStatusRpc): User
@@ -1150,6 +1356,11 @@ private data class SupabaseSession(
 )
 private data class SupabaseMfaFactors(
     val factors: List<SupabaseMfaFactor>?,
+    @SerializedName("id") val authUserId: String? = null,
+    @SerializedName("new_email") val newEmail: String? = null,
+    @SerializedName("phone") val authPhone: String? = null,
+    @SerializedName("phone_confirmed_at") val phoneConfirmedAt: String? = null,
+    @SerializedName("phone_change") val phoneChange: String? = null,
 ) {
     val all: List<SupabaseMfaFactor>? get() = factors
     val totp: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("totp", ignoreCase = true) }
@@ -1183,11 +1394,30 @@ private data class VerifyTotpRequest(
     val code: String,
 )
 private data class RecoveryEmailRequest(val email: String)
+private data class PhoneOtpRequest(
+    val phone: String,
+    @SerializedName("create_user") val createUser: Boolean = false,
+)
+private data class PhoneOtpVerifyRequest(
+    val phone: String,
+    val token: String,
+    val type: String = "sms",
+)
 private data class RecoveryVerifyRequest(
     @SerializedName("token_hash") val tokenHash: String,
     val type: String = "recovery",
 )
 private data class UpdatePasswordRequest(val password: String)
+private data class UpdateAuthPhoneRequest(val phone: String)
+private data class AuthPhoneChangeResponse(
+    @SerializedName("phone_change") val phoneChange: String? = null,
+)
+private data class VerifyPhoneChangeRequest(
+    val phone: String,
+    val token: String,
+    val type: String = "phone_change",
+)
+private data class ResendPhoneChangeRequest(val phone: String)
 private data class SignupBody(val email: String, val password: String, val data: Map<String, String>)
 private data class ResendSignupBody(val email: String)
 private class EmptyRpcBody

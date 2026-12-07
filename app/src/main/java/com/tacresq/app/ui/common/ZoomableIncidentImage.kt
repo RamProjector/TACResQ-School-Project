@@ -1,5 +1,7 @@
 package com.tacresq.app.ui.common
 
+import android.graphics.Bitmap
+
 import kotlinx.coroutines.withContext
 
 import kotlinx.coroutines.Dispatchers

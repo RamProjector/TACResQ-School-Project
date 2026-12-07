@@ -33,6 +33,8 @@ import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacMfaApi
+import com.tacresq.app.data.remote.TacAccountApi
+import com.tacresq.app.data.remote.AccountPhoneState
 import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.UnsupportedMfaFactorException
 import com.tacresq.app.data.remote.TotpEnrollment
@@ -73,6 +75,12 @@ class ApiException(
 
 private data class PendingMfaLogin(
     val accessToken: String,
+    val factors: List<TotpFactor>,
+)
+
+private data class PendingPasswordRecoveryMfa(
+    val accessToken: String,
+    val expiresAtEpochMillis: Long,
     val factors: List<TotpFactor>,
 )
 
@@ -219,8 +227,11 @@ class TacRepository(
 
     /** Temporary first-factor credentials are memory-only until the TOTP challenge succeeds. */
     private var pendingMfaLogin: PendingMfaLogin? = null
+    private var pendingPasswordRecoveryMfa: PendingPasswordRecoveryMfa? = null
     override val hasPendingMfaLogin: Boolean get() = pendingMfaLogin != null
     override val pendingMfaFactors: List<TotpFactor> get() = pendingMfaLogin?.factors.orEmpty()
+    override val hasPendingPasswordRecoveryMfa: Boolean get() = pendingPasswordRecoveryMfa != null
+    override val pendingRecoveryMfaFactors: List<TotpFactor> get() = pendingPasswordRecoveryMfa?.factors.orEmpty()
 
     /** Re-run the bounded DataStore restore attempt after a visible storage error. */
     fun retrySessionRestore() = store.retrySessionRead()
@@ -278,16 +289,99 @@ class TacRepository(
         recoveryApi.requestPasswordRecovery(email.trim())
     }
 
-    override suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = call {
+    override suspend fun verifyPasswordRecovery(tokenHash: String): Result<Boolean> = call {
         require(tokenHash.matches(Regex("^[A-Za-z0-9_-]{16,2048}$"))) {
             "The recovery link is invalid or expired. Request a new link."
         }
+        pendingPasswordRecoveryMfa = null
         store.clearRecoverySession()
         val recoveryApi = api as? TacPasswordRecoveryApi
             ?: throw ApiException("Password recovery is unavailable in demo mode.")
         val recovery = recoveryApi.verifyPasswordRecovery(tokenHash)
+        prepareRecoverySession(recovery, emptyList())
+    }
+
+    override suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit> = call {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        pendingPasswordRecoveryMfa = null
+        store.clearRecoverySession()
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Phone recovery is unavailable in demo mode.")
+        recoveryApi.requestPhonePasswordRecovery(normalized)
+    }
+
+    override suspend fun verifyPhonePasswordRecovery(phone: String, code: String): Result<Boolean> = call {
+        val normalized = phone.trim()
+        require(normalized.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            "Enter a valid Philippine mobile number in international format."
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit SMS verification code."
+        }
+        store.clearRecoverySession()
+        pendingPasswordRecoveryMfa = null
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Phone recovery is unavailable in demo mode.")
+        val challenge = recoveryApi.verifyPhonePasswordRecovery(normalized, code)
+        prepareRecoverySession(challenge.recoverySession, challenge.mfaFactors)
+    }
+
+    override suspend fun completePasswordRecoveryMfa(code: String, factorId: String): Result<Unit> = call {
+        val pending = pendingPasswordRecoveryMfa
+            ?: throw ApiException("The phone recovery verification expired. Request a new code.")
+        if (pending.factors.none { it.id == factorId }) {
+            throw ApiException("Choose an authenticator linked to this account.")
+        }
+        require(code.matches(Regex("^[0-9]{6}$"))) {
+            "Enter the six-digit code from your authenticator app."
+        }
+        if (pending.expiresAtEpochMillis <= System.currentTimeMillis()) {
+            pendingPasswordRecoveryMfa = null
+            throw ApiException("The recovery session expired. Request a new code.")
+        }
+        val recoveryApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Phone recovery is unavailable in demo mode.")
+        val elevated = recoveryApi.verifyPhonePasswordRecoveryMfa(pending.accessToken, factorId, code)
+        pendingPasswordRecoveryMfa = null
+        saveRecoverySession(elevated)
+    }
+
+    override fun cancelPasswordRecoveryMfa() {
+        pendingPasswordRecoveryMfa = null
+    }
+
+    private suspend fun prepareRecoverySession(
+        recovery: com.tacresq.app.data.remote.PasswordRecoverySession,
+        factors: List<TotpFactor>,
+    ): Boolean {
+        require(recovery.accessToken.isNotBlank() && recovery.expiresInSeconds in 1L..86_400L) {
+            "The recovery session is invalid or expired. Request a new recovery proof."
+        }
+        val verifiedFactors = factors.filter { it.status.equals("verified", ignoreCase = true) }
+        if (verifiedFactors.any { !it.factorType.equals("totp", ignoreCase = true) }) {
+            throw UnsupportedMfaFactorException(
+                "This account has an MFA method this app cannot verify. Contact TACResQ support for recovery."
+            )
+        }
+        return if (verifiedFactors.isNotEmpty()) {
+            pendingPasswordRecoveryMfa = PendingPasswordRecoveryMfa(
+                accessToken = recovery.accessToken,
+                expiresAtEpochMillis = System.currentTimeMillis() + recovery.expiresInSeconds * 1_000L,
+                factors = verifiedFactors,
+            )
+            true
+        } else {
+            saveRecoverySession(recovery)
+            false
+        }
+    }
+
+    private suspend fun saveRecoverySession(recovery: com.tacresq.app.data.remote.PasswordRecoverySession) {
         require(recovery.accessToken.isNotBlank()) {
-            "The recovery link is invalid or expired. Request a new link."
+            "The recovery session is invalid or expired. Request a new recovery link."
         }
         require(recovery.expiresInSeconds in 1L..86_400L) {
             "The recovery session returned an invalid expiry."
@@ -326,6 +420,7 @@ class TacRepository(
     }
 
     override suspend fun clearPasswordRecovery() {
+        pendingPasswordRecoveryMfa = null
         store.clearRecoverySession()
     }
 
@@ -442,6 +537,90 @@ class TacRepository(
     }
 
     suspend fun me(): Result<User> = call { api.me() }
+
+    suspend fun refreshAccountProfile(): Result<User> = call {
+        val refreshed = api.me()
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again to refresh account details.")
+        val updated = current.copy(user = refreshed)
+        store.save(updated)
+        mutableSessionState.value = SessionState.LoggedIn(updated)
+        refreshed
+    }
+
+    val supportsAccountEditing: Boolean get() = api is TacAccountApi
+
+    suspend fun updateAccountProfile(name: String, phone: String): Result<User> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Account editing is available only with the Supabase-backed app.")
+        val updatedUser = accountApi.updateMyProfile(name, phone)
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again before editing your account.")
+        val updatedSession = current.copy(user = updatedUser)
+        store.save(updatedSession)
+        mutableSessionState.value = SessionState.LoggedIn(updatedSession)
+        updatedUser
+    }
+
+    suspend fun requestAccountEmailChange(email: String): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Email changes are available only with the Supabase-backed app.")
+        accountApi.requestEmailChange(email)
+    }
+
+    suspend fun pendingAccountEmailChange(): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Email changes are available only with the Supabase-backed app.")
+        accountApi.pendingEmailChange()
+    }
+
+    suspend fun accountPhoneState(): Result<AccountPhoneState> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        accountApi.accountPhoneState()
+    }
+
+    suspend fun requestAccountPhoneChange(phone: String): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        accountApi.requestPhoneChange(phone)
+    }
+
+    suspend fun resendAccountPhoneChange(phone: String): Result<Unit> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        accountApi.resendPhoneChange(phone)
+    }
+
+    suspend fun verifyAccountPhoneChange(phone: String, code: String): Result<AccountPhoneState> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        val verified = accountApi.verifyPhoneChange(phone, code)
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again before refreshing account details.")
+        // Phone-change verification returns a replacement Auth session. Publish it
+        // through the same guarded path used for MFA elevation so the API token
+        // provider is updated before the follow-up profile request.
+        val refreshedToken = verified.accessToken ?: current.token
+        saveElevatedSession(refreshedToken)
+        val refreshedSession = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session changed. Sign in again before refreshing account details.")
+        val refreshedUser = api.me()
+        val updated = refreshedSession.copy(user = refreshedUser)
+        val checkedRevision = sessionPublicationGate.currentRevision()
+        val saved = sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+            if (runCatching { store.session.first() }.getOrNull() != refreshedSession) {
+                throw ApiException("Your session changed. Sign in again before refreshing account details.")
+            }
+            store.save(updated)
+            tokenHolder.value = updated.token
+            mutableSessionState.value = SessionState.LoggedIn(updated)
+        }
+        if (saved == null) {
+            throw ApiException("Your session changed. Sign in again before refreshing account details.")
+        }
+        verified
+    }
 
     suspend fun setDutyStatus(status: DutyStatus): Result<User> = call {
         val user = api.setDutyStatus(DutyStatusRequest(status))
@@ -1041,7 +1220,9 @@ class TacRepository(
             }
             Result.failure(ApiException(errorMessage(e), e.code(), retryAfterSeconds))
         } catch (e: UnsupportedMfaFactorException) {
-            Result.failure(ApiException(e.message ?: "This authenticator type is not supported. Contact support."))
+            // Preserve the safe, typed failure so login and recovery screens can
+            // explain that the account's configured MFA method is not supported.
+            Result.failure(e)
         } catch (e: IOException) {
             Result.failure(ApiException("No connection. Check your network and try again."))
         } catch (e: EmailConfirmationRequiredException) {
@@ -1070,11 +1251,24 @@ class TacRepository(
             return signInHttpErrorMessage(e.code())
         }
         if (authPath.endsWith("/auth/v1/resend")) {
+            val phoneChange = e.response()?.raw()?.request?.url?.queryParameter("type") == "phone_change"
             return if (e.code() == 429) {
-                "Too many confirmation email requests. Wait a moment before trying again."
+                if (phoneChange) "Too many SMS requests. Wait before requesting another verification code."
+                else "Too many confirmation email requests. Wait a moment before trying again."
             } else {
-                "We couldn't send a confirmation email right now. Check the address or try again later."
+                if (phoneChange) "We couldn't send an SMS verification code. Check the number or try again later."
+                else "We couldn't send a confirmation email right now. Check the address or try again later."
             }
+        }
+        if (authPath.endsWith("/auth/v1/verify")) {
+            return when (e.code()) {
+                400, 422 -> "That SMS code is invalid or expired. Request a new code and try again."
+                429 -> "Too many verification attempts. Wait before trying again."
+                else -> "The mobile number could not be verified right now. Try again later."
+            }
+        }
+        if (authPath.endsWith("/auth/v1/user") && e.code() == 429) {
+            return "Too many account changes were requested. Wait before trying again."
         }
         if (authPath.endsWith("/auth/v1/signup")) {
             return if (e.code() == 429) {

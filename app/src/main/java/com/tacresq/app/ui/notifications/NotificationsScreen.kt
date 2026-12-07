@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -27,7 +29,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +47,7 @@ import androidx.lifecycle.viewModelScope
 import com.tacresq.app.data.realtime.NoopNotificationRealtime
 import com.tacresq.app.data.realtime.NotificationRealtime
 import com.tacresq.app.data.realtime.RealtimeConnectionState
+import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.model.UserNotification
@@ -410,21 +416,51 @@ fun NotificationsAndSafetyScreen(
     onLogout: () -> Unit,
     onOpenIncident: (Long) -> Unit,
     onOpenChat: (Long) -> Unit,
+    incidents: List<Incident> = emptyList(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val realtimeState by vm.realtimeState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf("All") }
     val displayedNotifications = remember(state.items, state.focusedNotification) {
         prioritizeFocusedNotification(state.items, state.focusedNotification)
     }
     val pinnedNotification = displayedNotifications.firstOrNull { it.id == state.focusedNotificationId }
-    val notificationGroups = remember(displayedNotifications, state.focusedNotificationId) {
+    val filteredNotifications = remember(displayedNotifications, searchQuery, selectedFilter, incidents) {
+        val query = searchQuery.trim().lowercase(Locale.ROOT)
+        displayedNotifications.filter { notification ->
+            val matchesQuery = query.isBlank() ||
+                notification.title.orEmpty().lowercase(Locale.ROOT).contains(query) ||
+                notification.body.orEmpty().lowercase(Locale.ROOT).contains(query) ||
+                notification.incidentId?.let { incidentId ->
+                    incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel
+                        ?.lowercase(Locale.ROOT)?.contains(query)
+                } == true
+            val event = notification.eventType.orEmpty().lowercase(Locale.ROOT)
+            val matchesFilter = when (selectedFilter) {
+                "Unread" -> notification.readAt == null
+                "Incidents" -> event.contains("incident")
+                "Account" -> !event.contains("incident")
+                else -> true
+            }
+            matchesQuery && matchesFilter
+        }
+    }
+    val notificationGroups = remember(filteredNotifications, state.focusedNotificationId) {
         val pinnedId = state.focusedNotificationId
         val today = LocalDate.now()
-        displayedNotifications
+        filteredNotifications
             .filterNot { it.id == pinnedId }
             .groupBy { notificationDateGroup(it.createdAt, today) }
+    }
+
+    LaunchedEffect(state.focusedNotificationId) {
+        if (state.focusedNotificationId != null) {
+            searchQuery = ""
+            selectedFilter = "All"
+        }
     }
 
     LaunchedEffect(state.lastAcknowledgedNotificationId) {
@@ -452,7 +488,7 @@ fun NotificationsAndSafetyScreen(
         }
     }
 
-    val unreadCount = displayedNotifications.count { it.readAt == null }
+    val unreadCount = filteredNotifications.count { it.readAt == null }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -468,6 +504,38 @@ fun NotificationsAndSafetyScreen(
                     title = "Notifications",
                     subtitle = "Incident updates and account alerts.",
                 )
+            }
+            item {
+                androidx.compose.material3.OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search notifications") },
+                    placeholder = { Text("Title, message or request number") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+            }
+            item {
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf("All", "Unread", "Incidents", "Account").forEach { filter ->
+                        androidx.compose.material3.FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter) },
+                        )
+                    }
+                }
             }
             item {
                 Column(
@@ -490,15 +558,29 @@ fun NotificationsAndSafetyScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        OutlinedButton(
+                        androidx.compose.material3.FilledTonalButton(
                             onClick = vm::refresh,
                             enabled = !state.loading && !state.refreshing,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) {
                             if (state.refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            else Text("Refresh")
+                            else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_incident_alert),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.size(6.dp))
+                                Text("Refresh")
+                            }
                         }
                     }
+                    Text(
+                        state.lastSyncAt?.let { "Last updated ${formatNotificationSyncTime(it)}" }
+                            ?: "Waiting for the first inbox sync",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text(
                         when {
                             state.realtimeStartError -> "Live updates unavailable · inbox refresh is active"
@@ -525,11 +607,18 @@ fun NotificationsAndSafetyScreen(
 
             state.error?.let { message ->
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Notifications unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = vm::refresh, enabled = !state.refreshing) { Text("Try again") }
+                    if (state.items.isNotEmpty()) {
+                        Banner(
+                            text = "Couldn't refresh the inbox. Showing the last successfully loaded notifications. $message",
+                            isError = true,
+                        )
+                    } else {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Notifications unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(onClick = vm::refresh, enabled = !state.refreshing) { Text("Try again") }
+                            }
                         }
                     }
                 }
@@ -566,8 +655,8 @@ fun NotificationsAndSafetyScreen(
                         }
                     }
                 }
-            } else if (displayedNotifications.isNotEmpty()) {
-                pinnedNotification?.let { notification ->
+            } else if (filteredNotifications.isNotEmpty()) {
+                pinnedNotification?.takeIf { it in filteredNotifications }?.let { notification ->
                     item(key = "notification-selected-${notification.id}") {
                         Text(
                             "Selected alert",
@@ -580,6 +669,9 @@ fun NotificationsAndSafetyScreen(
                             focused = notification.id == state.focusedNotificationId,
                             busy = notification.id in state.busyIds,
                             canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                            incidentNumberLabel = notification.incidentId?.let { id ->
+                                incidents.firstOrNull { it.id == id }?.publicNumberLabel
+                            },
                             onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                             onMarkRead = { vm.markRead(notification) },
                             onOpenIncident = { incidentId ->
@@ -606,6 +698,9 @@ fun NotificationsAndSafetyScreen(
                                 focused = false,
                                 busy = notification.id in state.busyIds,
                                 canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                                incidentNumberLabel = notification.incidentId?.let { id ->
+                                    incidents.firstOrNull { it.id == id }?.publicNumberLabel
+                                },
                                 onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                                 onMarkRead = { vm.markRead(notification) },
                                 onOpenIncident = { incidentId ->
@@ -617,9 +712,16 @@ fun NotificationsAndSafetyScreen(
                         }
                     }
                 }
+            } else if (displayedNotifications.isNotEmpty()) {
+                item {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("No matching notifications", style = MaterialTheme.typography.titleMedium)
+                            Text("Try another search term or change the selected filter.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
-
-
         }
     }
 }
@@ -633,6 +735,7 @@ private fun NotificationCard(
     focused: Boolean,
     busy: Boolean,
     canAcknowledge: Boolean,
+    incidentNumberLabel: String?,
     onAcknowledge: () -> Unit,
     onMarkRead: () -> Unit,
     onOpenIncident: (Long) -> Unit,
@@ -644,11 +747,18 @@ private fun NotificationCard(
     val title = notification.title.orEmpty().ifBlank { "Notification" }
     val body = notification.body.orEmpty().ifBlank { "Open TACResQ to view this update." }
     val eventType = notification.eventType.orEmpty()
-    Surface(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (unread) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = if (unread) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (unread) 1.dp else 0.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
@@ -676,7 +786,7 @@ private fun NotificationCard(
                     color = MaterialTheme.colorScheme.primary)
             }
             Text(body, style = MaterialTheme.typography.bodyMedium)
-            val incidentLabel = incidentId?.let { "Request #$it · " }.orEmpty()
+            val incidentLabel = incidentId?.let { "${incidentNumberLabel ?: "Incident update"} · " }.orEmpty()
             Text(
                 incidentLabel + formatNotificationTime(notification.createdAt),
                 style = MaterialTheme.typography.labelSmall,
@@ -737,6 +847,13 @@ internal fun notificationDateGroup(raw: String?, today: LocalDate): String {
         else -> "Earlier"
     }
 }
+
+private fun formatNotificationSyncTime(raw: String): String =
+    runCatching {
+        DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.parse(raw))
+    }.getOrDefault("just now")
 
 private fun formatNotificationTime(raw: String?): String {
     if (raw.isNullOrBlank()) return "Time unavailable"

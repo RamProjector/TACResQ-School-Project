@@ -24,10 +24,32 @@ import retrofit2.http.Path
  * Notification capability is kept separate from the Laravel REST contract because
  * the current persistent notification RPCs are Supabase-specific.
  */
+/** Supabase-backed self-service account profile and email operations. */
+data class AccountPhoneState(
+    val phone: String?,
+    val phoneConfirmedAt: String?,
+    val pendingPhone: String?,
+    val accessToken: String? = null,
+)
+
+interface TacAccountApi {
+    suspend fun updateMyProfile(name: String, phone: String): User
+    suspend fun accountPhoneState(): AccountPhoneState
+    suspend fun requestPhoneChange(phone: String): String?
+    suspend fun verifyPhoneChange(phone: String, code: String): AccountPhoneState
+    suspend fun resendPhoneChange(phone: String)
+    /** Returns the pending email address when Supabase requires confirmation. */
+    suspend fun requestEmailChange(email: String): String?
+    suspend fun pendingEmailChange(): String?
+}
+
 /** Supabase Auth password recovery is separate from legacy Sanctum password changes. */
 interface TacPasswordRecoveryApi {
     suspend fun requestPasswordRecovery(email: String)
     suspend fun verifyPasswordRecovery(tokenHash: String): PasswordRecoverySession
+    suspend fun requestPhonePasswordRecovery(phone: String)
+    suspend fun verifyPhonePasswordRecovery(phone: String, code: String): PhonePasswordRecoveryChallenge
+    suspend fun verifyPhonePasswordRecoveryMfa(accessToken: String, factorId: String, code: String): PasswordRecoverySession
     suspend fun updatePassword(accessToken: String, password: String)
 }
 
@@ -53,6 +75,18 @@ data class TotpEnrollment(
     val factorId: String,
     val secret: String,
     val uri: String,
+)
+
+data class UpdateMyProfileRpc(
+    @SerializedName("p_name") val name: String,
+    @SerializedName("p_phone") val phone: String,
+)
+
+data class UpdateAuthEmailRequest(val email: String)
+
+data class AuthEmailChangeResponse(
+    val email: String? = null,
+    @SerializedName("new_email") val newEmail: String? = null,
 )
 
 interface TacNotificationApi {
@@ -312,6 +346,11 @@ data class AuthResponse(
 data class PasswordRecoverySession(
     val accessToken: String,
     val expiresInSeconds: Long,
+)
+
+data class PhonePasswordRecoveryChallenge(
+    val recoverySession: PasswordRecoverySession,
+    val mfaFactors: List<TotpFactor>,
 )
 
 data class DutyStatusRequest(@SerializedName("duty_status") val dutyStatus: DutyStatus)

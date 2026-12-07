@@ -68,7 +68,7 @@ audit_page = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text()
 for page in ('"overview"', '"users"', '"audit"', '"settings"'):
     assert page in admin_console
 assert '"analytics"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-assert '"security"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
+assert '"security"' in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '"settings"' in admin_console
 assert "AdminSettingsWorkspace" in admin_console
 assert "navigateToSettingsPage" in admin_console

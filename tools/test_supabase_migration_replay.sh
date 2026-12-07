@@ -32,7 +32,10 @@ CREATE TABLE auth.audit_log_entries (
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
   email text,
+  email_change text,
   phone text,
+  phone_change text,
+  phone_confirmed_at timestamptz,
   raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );

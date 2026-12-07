@@ -39,8 +39,8 @@ assert 'editCooldownSeconds == 0L' in SCREEN
 assert 'requesterEditResponseMatches(' in SCREEN
 assert 'coordinateMatches(updated.latitude, latitude)' in SCREEN
 assert '<= 0.000001' in SCREEN
-assert 'requesterSequenceNumber(incidentId: Long, incidents: List<Incident>)' in SCREEN
-assert 'Your request #$sequence · reference #$incidentId' in SCREEN
+assert 'internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String' in SCREEN
+assert 'incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"' in SCREEN
 assert 'requesterRequestLabel(incident.id, state.incidents)' in SCREEN
 assert 'MapLoadStatusOverlay(isLoading = !mapDataLoaded && !mapLoadError)' in SCREEN
 assert 'rest/v1/rpc/api_cancel_my_incident' in API

@@ -168,7 +168,8 @@ BEGIN
       FROM public.app_action_audit_logs
      WHERE correlation_id IS NULL OR outcome <> 'success'
         OR action NOT IN (
-          'duty_status_changed', 'incident_message_sent', 'notification_marked_read'
+          'duty_status_changed', 'incident_message_sent', 'notification_marked_read',
+          'profile_updated'
         )
   ) THEN
     RAISE EXCEPTION 'App-action audit row has invalid correlation, outcome, or action';

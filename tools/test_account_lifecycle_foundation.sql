@@ -308,10 +308,218 @@ BEGIN
   IF visible_profile_count <> 1 THEN
     RAISE EXCEPTION 'Active-account restrictive RLS must preserve the caller profile read';
   END IF;
+  PERFORM public.api_update_my_profile('Updated Contract Name', '+63917000991');
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND name = 'Updated Contract Name'
+      AND phone = '+63917000991'
+  ) THEN
+    RAISE EXCEPTION 'Authenticated name update changed the existing profile phone or failed to project the name';
+  END IF;
+  BEGIN
+    PERFORM public.api_update_my_profile('Updated Contract Name', '+639170000992');
+    RAISE EXCEPTION 'Profile RPC unexpectedly accepted an unverified phone change';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_update_my_profile('', '+63917000991');
+    RAISE EXCEPTION 'Profile RPC unexpectedly accepted an empty name';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE public.profiles SET name = 'Direct table write must fail'
+    WHERE auth_user_id = auth.uid();
+    RAISE EXCEPTION 'Direct profile identity update unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
   PERFORM public.test_account_lifecycle_definer_write();
 END;
 $active_account_contract$;
 RESET ROLE;
+
+-- Auth metadata is user-editable through Supabase Auth. The trusted trigger
+-- validates name metadata independently, but never treats metadata phone as verified.
+DO $auth_metadata_validation$
+BEGIN
+  BEGIN
+    UPDATE auth.users
+    SET raw_user_meta_data = jsonb_set(
+      coalesce(raw_user_meta_data, '{}'::jsonb),
+      '{name}', '""'::jsonb, true
+    )
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Auth metadata trigger unexpectedly accepted an empty name';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  UPDATE auth.users
+  SET raw_user_meta_data = jsonb_set(
+    coalesce(raw_user_meta_data, '{}'::jsonb),
+    '{phone}', '"invalid-phone"'::jsonb, true
+  )
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND phone = '+63917000991'
+  ) THEN
+    RAISE EXCEPTION 'Unverified user metadata phone unexpectedly changed the trusted profile phone';
+  END IF;
+END;
+$auth_metadata_validation$;
+
+-- Pending Auth phone changes are audited without changing the trusted profile phone.
+DO $phone_change_request_contract$
+BEGIN
+  -- A second account reserves another pending number. A duplicate pending
+  -- request must fail before Auth can issue an OTP for the same destination.
+  INSERT INTO auth.users (id, email, raw_user_meta_data)
+  VALUES (
+    '00000000-0000-4000-8000-000000000997',
+    'account-lifecycle-phone-collision@example.test',
+    '{"name":"Phone Collision Contract","phone":"+63917000997","role":"requester"}'::jsonb
+  );
+  UPDATE auth.users
+  SET phone_change = '+639170000993'
+  WHERE id = '00000000-0000-4000-8000-000000000997';
+
+  BEGIN
+    UPDATE auth.users
+    SET phone_change = '+639170000993'
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Duplicate pending phone-change number was unexpectedly accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  UPDATE auth.users
+  SET phone_change = '+639170000992'
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND phone = '+63917000991'
+  ) THEN
+    RAISE EXCEPTION 'Pending phone-change request unexpectedly changed the trusted profile phone';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND metadata = '{"changed_fields":["phone_change_requested"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Pending phone-change request did not create a privacy-safe audit event';
+  END IF;
+
+  BEGIN
+    UPDATE auth.users
+    SET phone = '+639170000992',
+        phone_confirmed_at = NULL
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Auth trigger unexpectedly accepted an unverified phone change';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+
+  UPDATE auth.users
+  SET phone = '+639170000992',
+      phone_confirmed_at = now(),
+      phone_change = ''
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND phone = '+639170000992'
+  ) THEN
+    RAISE EXCEPTION 'Confirmed Auth phone was not projected to the profile';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND metadata = '{"changed_fields":["phone"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Confirmed phone change did not create a privacy-safe audit event';
+  END IF;
+END;
+$phone_change_request_contract$;
+
+-- Audit rows are intentionally unreadable to authenticated clients. Verify the
+-- server-written event as the migration owner while retaining the same JWT
+-- subject claim used by the authenticated profile update above.
+DO $profile_audit_contract$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata = '{"changed_fields":["name"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Successful profile edit did not create a field-name-only audit event';
+  END IF;
+END;
+$profile_audit_contract$;
+
+-- A pending Auth email change is recorded without exposing the address or
+-- prematurely changing the profile's confirmed email.
+DO $email_change_request_audit_contract$
+BEGIN
+  UPDATE auth.users
+  SET email_change = 'pending-email-change@example.test'
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata = '{"changed_fields":["email_change_requested"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Pending email-change request did not create a privacy-safe audit event';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND email = 'account-lifecycle-991@example.test'
+  ) THEN
+    RAISE EXCEPTION 'Pending email-change request must not change the confirmed profile email';
+  END IF;
+
+  -- Simulate Supabase completing the confirmation. The profile receives only
+  -- the confirmed address; clearing email_change must not be logged as a new
+  -- pending request.
+  UPDATE auth.users
+  SET email = 'confirmed-email-change@example.test',
+      email_change = ''
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata = '{"changed_fields":["email"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Confirmed email change did not create a field-name-only audit event';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND email = 'confirmed-email-change@example.test'
+  ) THEN
+    RAISE EXCEPTION 'Confirmed Auth email was not projected to the profile';
+  END IF;
+END;
+$email_change_request_audit_contract$;
 
 -- Trusted fixture setup simulates the future atomic suspension transaction.
 -- Clear only the test connection's claims for the privileged fixture write,
@@ -324,6 +532,40 @@ UPDATE public.profiles
        suspension_reason = 'Synthetic suspension contract fixture'
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000991';
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000991', false);
+
+-- Supabase Auth's own user-update endpoint must not let a suspended account
+-- bypass the public RPC guard by changing email or user metadata directly.
+DO $suspended_auth_identity_contract$
+BEGIN
+  BEGIN
+    UPDATE auth.users
+    SET email_change = 'suspended-pending-email@example.test'
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Suspended caller unexpectedly requested an Auth email change';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE auth.users
+    SET email = 'suspended-email-change@example.test'
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Suspended caller unexpectedly changed Auth email';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE auth.users
+    SET raw_user_meta_data = jsonb_set(
+      coalesce(raw_user_meta_data, '{}'::jsonb),
+      '{name}', '"Suspended Metadata Change"'::jsonb, true
+    )
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Suspended caller unexpectedly changed Auth metadata';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$suspended_auth_identity_contract$;
 
 SET ROLE authenticated;
 DO $still_valid_jwt_denial$
@@ -341,6 +583,12 @@ BEGIN
   BEGIN
     PERFORM public.test_account_lifecycle_definer_write();
     RAISE EXCEPTION 'SECURITY DEFINER table write unexpectedly succeeded for a suspended caller';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_update_my_profile('Suspended edit must fail', '+63917000993');
+    RAISE EXCEPTION 'Suspended caller unexpectedly updated account profile details';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -964,7 +1212,8 @@ DELETE FROM auth.users
    '00000000-0000-4000-8000-000000000993',
    '00000000-0000-4000-8000-000000000994',
    '00000000-0000-4000-8000-000000000995',
-   '00000000-0000-4000-8000-000000000996'
+   '00000000-0000-4000-8000-000000000996',
+   '00000000-0000-4000-8000-000000000997'
  );
 
 
