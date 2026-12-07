@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 gate = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
 totp_settings = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text()
 settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+security_workspace = (ROOT / "backend/web/src/pages/AdminSecurityWorkspace.tsx").read_text()
 home = (ROOT / "backend/web/src/pages/Home.tsx").read_text()
 admin = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 migration = (ROOT / "supabase/migrations/20261122050858_require_totp_for_admin_rpcs.sql").read_text().lower()
@@ -28,7 +29,7 @@ for marker in (
     assert marker in (gate + totp_settings).lower(), f"Missing Admin TOTP flow marker: {marker}"
 
 assert "AdminMfaGate" in home and 'profile.role === "admin"' in home
-assert '<AdminPasswordSettings />' in settings_workspace and '<AdminTotpSettings />' in settings_workspace and '<AdminSecurityStatus />' in settings_workspace and '<AdminPasskeys />' in settings_workspace
+assert '<AdminPasswordSettings />' in security_workspace and '<AdminTotpSettings />' in security_workspace and '<AdminSecurityStatus />' in security_workspace and '<AdminPasskeys />' in security_workspace
 assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refreshes must reject out-of-order responses."
 assert "const requestId = ++refreshVersion.current" in totp_settings
 assert "if (requestId !== refreshVersion.current) return" in totp_settings
@@ -118,8 +119,8 @@ assert 'return { state: "ready" };' in gate, "An administrator with TOTP off mus
 
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
-assert "AdminDeviceSecurity" not in admin and "Device security" not in admin, "The retired Device Security workspace must not reappear in Admin navigation or rendering."
-assert "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace, "Personal account security remains in Settings."
+assert "AdminDeviceSecurity" not in admin and "Device security" not in admin, "The retired device-registry workspace must remain retired."
+assert "<AdminSecurityWorkspace" in admin and "<AdminSecurityStatus />" in security_workspace and "<AdminPasskeys />" in security_workspace, "Personal account security belongs in the dedicated Security workspace."
 assert "Administrator access requires Google Authenticator TOTP." not in admin
 assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-labelledby="admin-system-logs-title"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page with its visible heading as the accessible name."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
@@ -184,8 +185,8 @@ assert "Do not silently enroll or delete factors during" in gate
 assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
-assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in settings_workspace
-assert "<AdminSecurityStatus />" in settings_workspace
+assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in security_workspace
+assert "<AdminSecurityStatus />" in security_workspace
 assert "getAuthenticatorAssuranceLevel()" in security_status
 assert "listFactors()" in security_status
 assert "const refreshVersion = useRef(0)" in security_status, "MFA status refreshes must reject out-of-order responses."
@@ -403,7 +404,8 @@ assert audit_insert > profile_update, (
 )
 assert "trim(p_reason)" in role_body and "user_role_changed" in role_body
 
-# Personal account security stays in Settings; the separate device registry page is retired.
+# Personal account protection has one dedicated Security route; the separate device registry UI remains retired.
+assert "AdminSecurityWorkspace" in admin
 assert "AdminDeviceSecurity" not in admin
 assert '<h2 id="admin-security-status-title"><ShieldCheck size={19} /> Current MFA status</h2>' in security_status, "The live MFA status component must retain its current-status heading."
 assert "Recent authentication and device-security events" not in admin
