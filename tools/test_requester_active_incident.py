@@ -5,7 +5,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261023031810_requester_single_active_and_cancel.sql").read_text().lower()
 GUARD_FIX = (ROOT / "supabase/migrations/20261112215815_allow_requester_pending_cancellation.sql").read_text().lower()
-PUBLIC_REFERENCE_FIX = (ROOT / "supabase/migrations/20261207080000_public_incident_references.sql").read_text().lower()
 DISPATCHER_FIX = (ROOT / "supabase/migrations/20261122050825_dispatch_managed_incident_progress.sql").read_text().lower()
 SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text()
 REPO = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
@@ -15,7 +14,7 @@ FAKE = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt").re
 checks = {
     "database trigger serializes all incident creation by requester": "before insert on public.incidents" in MIGRATION and "from public.profiles" in MIGRATION and "for update" in MIGRATION,
     "resolved and cancelled requests do not block a new request": "status not in ('resolved', 'cancelled')" in MIGRATION,
-    "active duplicate request gets a clear rejection without exposing the internal ID": "you already have active request #%" in MIGRATION and "you already have an active request." in PUBLIC_REFERENCE_FIX and "active request #%" not in PUBLIC_REFERENCE_FIX,
+    "active duplicate request gets a clear rejection": "you already have active request #%" in MIGRATION,
     "idempotent RPC takes a row lock before insert": "from public.profiles" in MIGRATION and "for update;" in MIGRATION,
     "cancellation requires authenticated requester role": "auth.uid() is null" in MIGRATION and "profile_row.role <> 'requester'" in MIGRATION,
     "cancellation only applies to requests owned by requester": "requester_id = profile_row.id" in MIGRATION,
@@ -26,7 +25,7 @@ checks = {
     "cancellation RPC is not executable by anonymous users": "revoke all on function public.api_cancel_my_incident(bigint) from public, anon" in MIGRATION and "grant execute on function public.api_cancel_my_incident(bigint) to authenticated" in MIGRATION,
     "Home hides the form until the emergency request action is pressed": "showrequestform && activeincident == null" in SCREEN.lower() and 'text("request emergency help' in SCREEN.lower(),
     "Home presents the active request instead of a second submission form": '"active emergency"' in SCREEN.lower() and 'if (activeincident != null)' in SCREEN.lower(),
-    "requester history displays only the server-generated public incident reference": "incident number syncing" in SCREEN.lower() and "publicnumberlabel" in SCREEN.lower() and "requesterrequestlabel(incident.id, state.incidents)" in SCREEN.lower() and "request reference #${cached.incidentid}" not in SCREEN.lower(),
+    "requester history uses stable account-local ordinal plus a distinct global reference": "internal fun requestersequencenumber" in SCREEN.lower() and 'your request #$sequence · reference #$incidentid' in SCREEN.lower() and "requesterrequestlabel(incident.id, state.incidents)" in SCREEN.lower(),
     "requester edit responses use a coordinate tolerance without weakening other reviewed-field checks": "requestereditresponsematches(" in SCREEN.lower() and "coordinateMatches(updated.latitude, latitude)" in SCREEN and "updated.locationSource == locationSource" in SCREEN,
     "backend incident ID remains the LazyColumn operation key": "items(state.incidents, key = { it.id })" in SCREEN,
     "requester UI offers cancellation confirmation": 'text("cancel emergency request?"' in SCREEN.lower() and 'text("confirm cancellation")' in SCREEN.lower(),

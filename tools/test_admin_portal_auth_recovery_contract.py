@@ -4,8 +4,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "backend/web/src/App.tsx").read_text(encoding="utf-8")
 HOME = (ROOT / "backend/web/src/pages/Home.tsx").read_text(encoding="utf-8")
+assert 'import "./PortalVisualFoundation.css";' in HOME
 SETTINGS = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
 TECHNICAL = (ROOT / "docs/admin-portal-technical-status.md").read_text(encoding="utf-8")
+RECOVERY_DOC = (ROOT / "docs/security/admin-portal-supabase-auth-recovery.md").read_text(encoding="utf-8")
 LOGIN_CSS = (ROOT / "backend/web/src/index.css").read_text(encoding="utf-8")
 assert 'event === "PASSWORD_RECOVERY"' in APP
 assert 'passwordRecovery={passwordRecovery}' in APP
@@ -32,14 +34,42 @@ assert "recoveryLinkInvalid={recoveryLinkInvalid}" in HOME
 assert 'window.history.replaceState(window.history.state' in HOME
 assert 'password.length < 12 || password.length > 72' in HOME
 assert 'password !== confirmation' in HOME
-assert 'authErrorStatus(authError) === 429' in HOME
-assert 'authErrorStatus(resetError) === 429' in HOME
-assert 'If an account matches that email address' in HOME
-assert 'Too many sign-in requests were received' in HOME
-assert 'Forgot password?' in HOME
+assert 'isAuthRateLimitError(resetError)' in HOME
+assert 'getSupabase().auth.signInWithPassword({ email: email.trim(), password })' in HOME
+assert 'isAuthRateLimitError(authError)' in HOME
+assert "only a recognized rate-limit response receives specific wait-and-retry guidance" in RECOVERY_DOC
+assert "status is 429 or its error code or message identifies a rate limit" in RECOVERY_DOC
+assert 'Retry-After' not in HOME
+assert 'Account-level failed-password lockout' in TECHNICAL
 assert 'No additional per-account failed-password lockout' in TECHNICAL
+assert 'server-enforced Render Supabase login proxy' not in TECHNICAL
+assert 'fetch("/api/supabase/auth/login"' not in HOME
+assert 'getSupabase().auth.setSession({' not in HOME
+assert 'parseRetryAfterSeconds' not in HOME
+assert 'retryAfterSeconds' not in HOME
+assert 'setPassword("");\n        setShowPassword(false);' in HOME
+
+assert 'disabled={submitting}' in HOME
+
+assert 'catch {\n      setError("Sign-in could not be completed. Check your connection and try again.");' in HOME
+assert "catch {\n      setError(\"We couldn't send the recovery request right now. Please try again later.\");" in HOME
+assert 'Eye, EyeOff' in HOME
+assert 'auth-password-control' in HOME
+assert "aria-pressed" not in HOME
+assert 'aria-controls="password"' in HOME
+assert 'aria-controls="new-password"' in HOME
+assert 'aria-controls="confirm-password"' in HOME
+
+assert 'setPassword("");\n      setConfirmation("");' in HOME
+assert 'aria-busy={submitting}' in HOME
+assert 'If an account matches that email address' in HOME
+assert 'Supabase Auth has temporarily limited sign-in requests from this network' in HOME
+assert 'Supabase Auth has temporarily limited recovery emails' in HOME
+assert 'Forgot password?' in HOME
+
 assert 'Authentication → Rate Limits' not in SETTINGS
 assert 'Supabase provider rate limits' in TECHNICAL
+
 assert 'login-page--recovery' in LOGIN_CSS
 assert 'inline-alert--success' in LOGIN_CSS
 assert 'setTimeout(' not in HOME, "A client-side timer must not be presented as a security throttle."
@@ -61,4 +91,21 @@ assert "auth.mfa.challengeAndVerify" in TOTP_SETTINGS
 assert "auth.mfa.unenroll" in TOTP_SETTINGS
 assert 'currentLevel !== "aal2"' in TOTP_SETTINGS
 assert 'await auth.signOut({ scope: "global" })' in TOTP_SETTINGS
+assert 'admin-totp-toggle' in TOTP_SETTINGS and 'aria-describedby="admin-totp-state"' in TOTP_SETTINGS
+assert '<span>Administrator TOTP</span>' in TOTP_SETTINGS
+assert 'Starting setup…' in TOTP_SETTINGS and 'role="status"' in TOTP_SETTINGS
+assert 'className="mfa-code-input"' in MFA_GATE
+assert 'disabled={busy} onChange=' in MFA_GATE
+assert 'required readOnly={busy}' in MFA_GATE
+assert 'ref={codeInputRef}' in MFA_GATE and 'requestAnimationFrame(() => codeInputRef.current?.focus())' in MFA_GATE
+assert 'setCode("");\n      setError(safeMfaVerificationError(cause));' in MFA_GATE
+assert 'setFactorId(event.target.value); setCode(""); setError(null);' in MFA_GATE
 print("PASS: Admin TOTP can be explicitly enabled/disabled from Settings with verified enrollment and AAL2-gated removal.")
+
+assert 'autoCapitalize="off" autoCorrect="off" spellCheck={false}' in HOME
+assert HOME.count('disabled={submitting}') >= 9, "Login and recovery fields/actions must not remain editable during an Auth request."
+assert 'aria-describedby="recovery-password-policy"' in HOME
+assert 'id="recovery-password-policy"' in HOME
+assert HOME.count('disabled={submitting}') >= 9
+assert '.login-form input:disabled' in LOGIN_CSS
+assert '.auth-password-toggle:disabled' in LOGIN_CSS

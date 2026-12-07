@@ -105,36 +105,26 @@ Deno.serve(async (request: Request) => {
   if (actorError || !actor || actor.account_status !== "active") return json({ error: "Active TACResQ account required" }, 403);
   const { data: incident, error: incidentError } = await admin.from("incidents").select("id,requester_id,assigned_to,status").eq("id", incidentId).single();
   if (incidentError || !incident) return json({ error: "Incident not found" }, 404);
-  // Keep notification delivery working before the public-reference migration is applied.
-  // A missing column must degrade to a generic incident label, never expose the DB id.
-  const { data: referenceRow, error: referenceError } = await admin
-    .from("incidents")
-    .select("incident_reference")
-    .eq("id", incidentId)
-    .maybeSingle();
-  const incidentLabel = !referenceError && referenceRow?.incident_reference
-    ? `Incident ${referenceRow.incident_reference}`
-    : "Your incident";
   let targetProfileIds: number[] = [];
   let title = "TACResQ update";
-  let body = `${incidentLabel} was updated.`;
+  let body = `Incident #${incidentId} was updated.`;
   if (event === "incident_created") {
     if (actor.role !== "requester" || actor.id !== incident.requester_id) return json({ error: "Not allowed to notify for this incident" }, 403);
     const { data: dispatchers, error: dispatcherError } = await admin.from("profiles").select("id").eq("role", "dispatcher").eq("account_status", "active");
     if (dispatcherError) return json({ error: "Could not resolve notification recipients" }, 500);
     targetProfileIds = (dispatchers ?? []).map((profile) => profile.id as number);
     title = "New emergency request";
-    body = `${incidentLabel} is waiting in the dispatch queue.`;
+    body = `Incident #${incidentId} is waiting in the dispatch queue.`;
   } else if (event === "incident_assigned") {
     if (actor.role !== "dispatcher" || incident.status !== "assigned" || !incident.assigned_to) return json({ error: "Only dispatchers can notify a unit assignment" }, 403);
     targetProfileIds = [incident.assigned_to as number];
     title = "New dispatch assignment";
-    body = `${incidentLabel} has been assigned to you.`;
+    body = `Incident #${incidentId} has been assigned to you.`;
   } else {
     if (!["responder", "driver"].includes(actor.role) || actor.id !== incident.assigned_to) return json({ error: "Only the assigned unit can notify status changes" }, 403);
     targetProfileIds = [incident.requester_id as number];
     title = "Emergency request update";
-    body = `${incidentLabel} status: ${incident.status}.`;
+    body = `Incident #${incidentId} status: ${incident.status}.`;
   }
   if (targetProfileIds.length === 0) return json({ sent: 0, reason: "No target accounts are provisioned" });
 
