@@ -315,6 +315,11 @@ fun IncidentCard(
                 if (statusLabel == null) StatusPill(incident.status)
                 else StatusPill(statusLabel, incident.status)
             }
+            Text(
+                incident.publicNumberLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             val time = formatTime(incident.createdAt)
             if (time.isNotEmpty()) {
                 Text("Submitted $time", style = MaterialTheme.typography.labelSmall,
