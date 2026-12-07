@@ -63,7 +63,8 @@ assert 'aria-controls="confirm-password"' in HOME
 assert 'setPassword("");\n      setConfirmation("");' in HOME
 assert 'aria-busy={submitting}' in HOME
 assert 'If an account matches that email address' in HOME
-assert 'Too many sign-in requests were received' in HOME
+assert 'Supabase Auth has temporarily limited sign-in requests from this network' in HOME
+assert 'Supabase Auth has temporarily limited recovery emails' in HOME
 assert 'Forgot password?' in HOME
 
 assert 'Authentication → Rate Limits' not in SETTINGS
