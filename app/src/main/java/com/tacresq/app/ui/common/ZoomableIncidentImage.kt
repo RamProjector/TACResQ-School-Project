@@ -1,5 +1,25 @@
 package com.tacresq.app.ui.common
 
+import kotlinx.coroutines.withContext
+
+import kotlinx.coroutines.Dispatchers
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.runtime.produceState
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.clickable
+
+import androidx.compose.foundation.background
+
+import android.media.MediaMetadataRetriever
+
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
@@ -34,6 +54,77 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.abs
+
+/**
+ * Extract a bounded representative frame from a local incident video.
+ * The retriever is always released; malformed/unsupported files return null.
+ */
+fun extractIncidentVideoThumbnail(videoPath: String): ImageBitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(videoPath)
+        val frame = retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            ?: return null
+        val maxDimension = 1280
+        val scale = minOf(1f, maxDimension.toFloat() / maxOf(frame.width, frame.height))
+        val bounded = if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                frame,
+                (frame.width * scale).toInt().coerceAtLeast(1),
+                (frame.height * scale).toInt().coerceAtLeast(1),
+                true,
+            ).also { if (it !== frame) frame.recycle() }
+        } else frame
+        bounded.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+/** Reusable video cover with a play affordance; playback remains an explicit user action. */
+@Composable
+fun IncidentVideoThumbnail(
+    videoPath: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+    contentDescription: String = "Play incident video",
+) {
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, videoPath) {
+        value = withContext(Dispatchers.IO) { extractIncidentVideoThumbnail(videoPath) }
+    }
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (thumbnail != null) {
+            Image(
+                bitmap = thumbnail!!,
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Text(
+                "VIDEO",
+                modifier = Modifier.padding(16.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier.size(52.dp)
+                .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("▶", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
 
 /**
  * Decode review images with bounded dimensions so full-resolution phone photos
