@@ -134,7 +134,6 @@ import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
-import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -264,8 +263,24 @@ data class RequesterUiState(
     val editMediaError: String? = null,
 )
 
-internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String =
-    incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"
+internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int? {
+    val ordered = incidents.distinctBy { it.id }.sortedWith(
+        compareBy<Incident> {
+            it.createdAt?.let { value -> runCatching { Instant.parse(value).toEpochMilli() }.getOrNull() }
+                ?: Long.MAX_VALUE
+        }.thenBy { it.id },
+    )
+    return ordered.indexOfFirst { it.id == incidentId }.takeIf { it >= 0 }?.plus(1)
+}
+
+internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String {
+    val sequence = requesterSequenceNumber(incidentId, incidents)
+    return if (sequence == null) {
+        "Request reference #$incidentId"
+    } else {
+        "Your request #$sequence · reference #$incidentId"
+    }
+}
 
 internal fun requesterEditResponseMatches(
     updated: Incident,
@@ -798,9 +813,9 @@ class RequesterViewModel(
                             attachments.forEach { media -> runCatching { File(media.filePath).delete() } }
                         }
                         val mediaError = when {
-                            !queueSaved -> "Your SOS was sent, but the private retry queue could not be saved. Evidence remains on this phone; do not resend the SOS."
-                            failed.isNotEmpty() -> "Your SOS was sent, but ${failed.size} attachment(s) still need uploading. Retry the remaining evidence; do not send another SOS."
-                            !queueFinalized -> "Your SOS was sent and its evidence uploaded, but local retry metadata could not be cleared. Keep the app data intact until it can be reconciled."
+                            !queueSaved -> "SOS #${created.id} was sent, but the private retry queue could not be saved. Evidence remains on this phone; do not resend the SOS."
+                            failed.isNotEmpty() -> "SOS #${created.id} was sent, but ${failed.size} attachment(s) still need uploading. Retry the remaining evidence; do not send another SOS."
+                            !queueFinalized -> "SOS #${created.id} was sent and its evidence uploaded, but local retry metadata could not be cleared. Keep the app data intact until it can be reconciled."
                             else -> null
                         }
                         val locationError = if (!locationConfirmed) {
@@ -823,8 +838,6 @@ class RequesterViewModel(
                                 failedMediaUploads = retained,
                             )
                         }
-                        // Load the database-generated public number from the authorized incident list.
-                        refresh()
                     }
                     .onFailure { e ->
                         val canDiscard = (e as? ApiException)?.httpCode?.let(::isDefinitiveIncidentRejection) == true
@@ -1104,7 +1117,7 @@ class RequesterViewModel(
                 _state.update { current ->
                     current.copy(
                         sending = false,
-                        incidents = current.incidents.map { if (it.id == updated.id) updated.withPublicReferenceFrom(it) else it },
+                        incidents = current.incidents.map { if (it.id == updated.id) updated else it },
                         notice = if (matches) requesterRequestLabel(updated.id, current.incidents) + " updated. Dispatch can see the corrected details." else null,
                         error = if (matches) null else "The server accepted the edit, but the returned details did not match what you reviewed. Contact dispatch to verify the request before making more changes.",
                     )
@@ -1135,7 +1148,7 @@ class RequesterViewModel(
                     _state.update { current ->
                         current.copy(
                             sending = false,
-                            incidents = current.incidents.map { if (it.id == cancelled.id) cancelled.withPublicReferenceFrom(it) else it },
+                            incidents = current.incidents.map { if (it.id == cancelled.id) cancelled else it },
                             notice = requesterRequestLabel(cancelled.id, current.incidents) + " was cancelled before dispatch assignment.",
                         )
                     }
@@ -2001,7 +2014,7 @@ fun RequesterScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Saved request", style = MaterialTheme.typography.labelMedium)
+                                    Text("Request reference #${cached.incidentId}", style = MaterialTheme.typography.labelMedium)
                                     Text(cached.type.label, style = MaterialTheme.typography.bodySmall)
                                 }
                                 StatusPill(cached.status.requesterLabel, cached.status)
@@ -2028,7 +2041,7 @@ fun RequesterScreen(
                         } else if (!state.hasCurrentIncidentStatus) {
                             "Current incident status isn't confirmed. Reconnect and refresh before continuing this request. Your draft is preserved."
                         } else if (activeIncident != null) {
-                            "An incident request is already active. Your draft is preserved but cannot be sent while this request is active."
+                            "Request #${activeIncident.id} is active. Your draft is preserved but cannot be sent while this request is active."
                         } else {
                             "A previously saved SOS still needs confirmation. Your draft is preserved; retry or resolve the saved SOS before creating another request."
                         },
@@ -2440,7 +2453,7 @@ fun RequesterScreen(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Your SOS was already sent.", fontWeight = FontWeight.SemiBold)
+                        Text("SOS #${state.mediaUploadIncidentId} was already sent.", fontWeight = FontWeight.SemiBold)
                         Text(
                             "${state.failedMediaUploads.size} attachment(s) still need uploading. Retrying will reuse their original upload IDs and will not create another SOS.",
                             style = MaterialTheme.typography.bodySmall,
@@ -2757,11 +2770,6 @@ fun RequesterScreen(
                         "video" -> {
                             val path = previewEditMediaVideoPath
                             if (path != null) {
-                                IncidentVideoThumbnail(
-                                    videoPath = path,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 190.dp),
-                                    contentDescription = "Requester video attachment preview",
-                                )
                                 key(attachment.attachmentId) {
                                     AndroidView(
                                         factory = { viewContext ->

@@ -162,10 +162,26 @@ function getTechnicalReference(event: AdminInvestigationEvent, key: string): str
   return null;
 }
 
+function getEventRequestCorrelationId(event: AdminInvestigationEvent): string | null {
+  // Only Laravel API-operation records use correlation_id as a request-scoped
+  // reference. Other sources generate row-local IDs that must not be presented
+  // as cross-source correlation keys.
+  if (event.source !== "api_operation_logs") return null;
+  return getTechnicalReference(event, "correlation_id");
+}
+
 function parseOptionalPositiveId(value: string): number | null {
   if (!value.trim() || !/^[1-9]\d*$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function formatUtcTimestamp(value: string): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) {
+    throw new Error("An Activity Log timestamp was invalid; no CSV was downloaded.");
+  }
+  return new Date(timestamp).toISOString();
 }
 
 function csvCell(value: string): string {
@@ -178,7 +194,7 @@ function exportVisibleInvestigationEvents(events: AdminInvestigationEvent[], pro
   const rows = [
     ["Event reference", "Recorded at (UTC)", "Source", "Category", "Event type", "Actor", "Target", "Incident reference", "Summary"],
     ...events.map((event) => [
-      event.event_id, event.occurred_at, sourceDisplay(event.source), categoryLabels[event.category],
+      event.event_id, formatUtcTimestamp(event.occurred_at), sourceDisplay(event.source), categoryLabels[event.category],
       formatDetailLabel(event.event_type), actorDisplay(event, profile), event.target_label ?? "",
       event.incident_id === null ? "" : String(event.incident_id), event.summary,
     ]),
@@ -445,6 +461,10 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
         </div>
       </div>
 
+      <p className="admin-activity-log__coverage" role="note" aria-label="Activity log coverage">
+        This feed shows only events recorded by connected sources. Direct Supabase Auth and uninstrumented Android/browser activity may be absent; an empty result does not prove no suspicious activity occurred. IP and device details appear only when the source records them.
+      </p>
+
       <div className="admin-activity-log__filters">
         <div className="admin-activity-log__filter-primary">
           <label className="admin-search admin-activity-log__search">
@@ -562,12 +582,12 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                         </dd>
                       </div>
                     )}
-                    {getTechnicalReference(event, "correlation_id") && (
+                    {getEventRequestCorrelationId(event) && (
                       <div>
-                        <dt>Correlation ID</dt>
+                        <dt>Laravel request correlation ID</dt>
                         <dd>
-                          <code>{getTechnicalReference(event, "correlation_id")}</code>
-                          <button type="button" onClick={() => findRelatedEvents(getTechnicalReference(event, "correlation_id") || "")} aria-label="Find events with this correlation ID" title="Find related events">Find related</button>
+                          <code>{getEventRequestCorrelationId(event)}</code>
+                          <button type="button" onClick={() => findRelatedEvents(getEventRequestCorrelationId(event) || "")} aria-label="Find API operations with this Laravel request correlation ID" title="Find related API operations">Find related</button>
                         </dd>
                       </div>
                     )}
@@ -612,6 +632,9 @@ export default function AuditLogsPage({ profile }: AuditLogsPageProps) {
                     {event.incident_id !== null && <div><dt>Incident reference</dt><dd>{event.incident_id}</dd></div>}
                     <div><dt>Exact timestamp</dt><dd><code>{event.occurred_at}</code></dd></div>
                   </dl>
+                  {!getTechnicalReference(event, "trace_id") && !getTechnicalReference(event, "auth_session_id") && (
+                    <p role="note">No Auth-session or W3C trace reference was recorded for this event. Do not infer a relationship from timestamps or account names.</p>
+                  )}
                 </section>
               </div>
                       </td>

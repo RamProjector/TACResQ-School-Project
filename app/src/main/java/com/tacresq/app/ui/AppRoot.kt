@@ -5,11 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,53 +90,6 @@ import com.tacresq.app.ui.profile.TotpSettingsSection
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-
-@Composable
-private fun ProfileNavigationCard(
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun GuidanceCard(title: String, description: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 private fun openAppNotificationSettings(context: Context) {
     context.startActivity(
@@ -419,7 +370,7 @@ fun AppRoot(
                             val vmState by vm.state.collectAsStateWithLifecycle()
                             RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, _ ->
                                 if (selectedChatIncidentId != null && destination == AppDestination.CHAT) {
-                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
+                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
                                 } else if (destination == AppDestination.PRIMARY) RequesterScreen(vm, user, logout, onOpenChat = openChat, onOpenNotifications = openNotifications)
                                 else RoleSectionScreen(
                                     destination, user, logout, vmState.incidents,
@@ -454,7 +405,7 @@ fun AppRoot(
                             }
                             RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident ->
                                 if (selectedChatIncidentId != null) {
-                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); responderLogout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
+                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); responderLogout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
                                 } else if (destination == AppDestination.PRIMARY) ResponderScreen(
                                     vm,
                                     user,
@@ -497,7 +448,7 @@ fun AppRoot(
                                 onNotificationTapConsumed = consumePushNotificationTap,
                             ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident ->
                                 if (selectedChatIncidentId != null) {
-                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
+                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
                                 } else if (destination == AppDestination.PRIMARY) {
                                     DispatcherScreen(vm, user, logout, focusedIncidentId = selectedIncidentId, onOpenChat = openChat, onOpenNotifications = openNotifications, onShowLocation = openMapIncident)
                                 } else RoleSectionScreen(
@@ -633,20 +584,13 @@ internal fun RoleSectionScreen(
         notificationsEnabled = PushTokenCoordinator.notificationsAllowed(context)
     }
     if (destination == AppDestination.ALERTS) {
-        NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat, incidents = incidents)
+        NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat)
         return
     }
     var showSignOutConfirmation by remember(user.id) { mutableStateOf(false) }
     var showPrivacyPolicyDialog by remember(user.id) { mutableStateOf(false) }
     var showAccountDeletionDialog by remember(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by remember(user.id) { mutableStateOf(false) }
-    var profileSubpage by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
-    BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null) {
-        profileSubpage = null
-    }
-    LaunchedEffect(destination) {
-        if (destination != AppDestination.PROFILE) profileSubpage = null
-    }
     val role = user.role
     val isHistory = destination == AppDestination.SECONDARY && role != Role.DISPATCHER && role != Role.ADMIN
     val title = when (destination) {
@@ -658,7 +602,7 @@ internal fun RoleSectionScreen(
         }
         AppDestination.CHAT -> "Messages"
         AppDestination.ALERTS -> "Notifications"
-        AppDestination.PROFILE -> profileSubpage ?: "Profile"
+        AppDestination.PROFILE -> "Profile"
         AppDestination.PRIMARY, AppDestination.MAP -> "TACResQ"
     }
     val activeCount = incidents.count { it.status.isActive }
@@ -705,113 +649,44 @@ internal fun RoleSectionScreen(
 
         when {
             destination == AppDestination.SECONDARY && role == Role.DISPATCHER -> {
-                var unitFilter by rememberSaveable(user.id) { mutableStateOf("all") }
-                var showUnitFilter by remember { mutableStateOf(false) }
-                val visibleUnits = remember(units, unitFilter) {
-                    val filtered = when (unitFilter) {
-                        "online" -> units.filter { it.isOnline == true }
-                        "offline" -> units.filter { it.isOnline != true }
-                        else -> units
-                    }
-                    filtered.sortedWith(
-                        compareByDescending<User> { it.isOnline == true }
-                            .thenBy { it.name.lowercase() },
-                    )
-                }
-                Row(
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Responder and driver presence", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Field units", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         Text(
-                            when (unitFilter) {
-                                "online" -> "${visibleUnits.size} online"
-                                "offline" -> "${visibleUnits.size} offline"
-                                else -> "${visibleUnits.count { it.isOnline == true }} online · online first"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "${units.size} unit profiles returned",
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
-                    }
-                    val filterIconColor = MaterialTheme.colorScheme.onSurface
-                    Box {
-                        androidx.compose.material3.IconButton(
-                            onClick = { showUnitFilter = true },
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                val stroke = Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                                val path = androidx.compose.ui.graphics.Path().apply {
-                                    moveTo(w * 0.12f, h * 0.2f)
-                                    lineTo(w * 0.88f, h * 0.2f)
-                                    lineTo(w * 0.58f, h * 0.53f)
-                                    lineTo(w * 0.58f, h * 0.82f)
-                                    lineTo(w * 0.42f, h * 0.72f)
-                                    lineTo(w * 0.42f, h * 0.53f)
-                                    close()
-                                }
-                                drawPath(path, color = filterIconColor, style = stroke)
-                            }
-                        }
-                        androidx.compose.material3.DropdownMenu(
-                            expanded = showUnitFilter,
-                            onDismissRequest = { showUnitFilter = false },
-                        ) {
-                            listOf("all" to "All units · online first", "online" to "Online only", "offline" to "Offline only").forEach { (value, label) ->
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        unitFilter = value
-                                        showUnitFilter = false
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
                 if (units.isEmpty()) {
                     EmptySectionCard("No field units returned", "Check the connection and refresh the queue before making staffing decisions.")
-                } else if (visibleUnits.isEmpty()) {
-                    EmptySectionCard(
-                        if (unitFilter == "online") "No units online" else "No offline units",
-                        if (unitFilter == "online") "No responder or driver currently has a fresh authenticated session." else "All returned field units currently have fresh authenticated sessions.",
-                    )
                 } else {
-                    visibleUnits.forEach { unit ->
-                        val unitPresenceColor = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        val unitDotColor = if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    units.forEach { unit ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(unit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(unit.role.label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    androidx.compose.foundation.Canvas(Modifier.size(8.dp)) {
-                                        drawCircle(
-                                            color = unitDotColor,
-                                        )
-                                    }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (unit.isOnline == true) "Online" else "Offline",
-                                        color = unitPresenceColor,
+                                        unit.name,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        unit.dutyStatus?.label ?: "Status unavailable",
+                                        color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
+                                Text(unit.role.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                unit.phone?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
@@ -841,7 +716,7 @@ internal fun RoleSectionScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        incident.publicNumberLabel,
+                                        "Incident #${incident.id}",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                     )
@@ -871,152 +746,152 @@ internal fun RoleSectionScreen(
                     .joinToString("")
                     .ifBlank { "TR" }
 
-                Column(
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    if (profileSubpage == null) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            colors = androidx.compose.material3.CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        // User Identity Header
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            Surface(
+                                modifier = Modifier.size(56.dp),
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(56.dp),
-                                    shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(initials, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(user.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    StatusPill(role.label, MaterialTheme.colorScheme.primary)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        initials,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
                                 }
                             }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    user.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    user.email,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                StatusPill(role.label, MaterialTheme.colorScheme.primary)
+                            }
                         }
-                        ProfileNavigationCard("Account", "Contact details and sign-in session") { profileSubpage = "Account" }
-                        ProfileNavigationCard("Security", "Two-step verification and account protection") { profileSubpage = "Security" }
-                        ProfileNavigationCard("App settings", "Appearance and notification preferences") { profileSubpage = "App settings" }
-                        ProfileNavigationCard("Privacy & account", "Privacy notice and account information") { profileSubpage = "Privacy & account" }
-                        ProfileNavigationCard("Safety & help", "Emergency guidance and location-sharing information") { profileSubpage = "Safety & help" }
-                    } else {
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        // The identity header already contains name, email, and role.
+                        user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        TotpSettingsSection(repository = repository, accountId = user.id)
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        // Appearance and notification preferences belong with app settings, not account identity.
+                        Text(
+                            "App settings",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            androidx.compose.material3.TextButton(onClick = { profileSubpage = null }) {
-                                Text("Back to profile")
+                            com.tacresq.app.ui.theme.ThemeMode.entries.forEach { mode ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = themeMode == mode,
+                                    onClick = { onThemeModeChanged(mode) },
+                                    label = { Text(mode.label) },
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
-                        when (profileSubpage) {
-                            "Account" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        ProfileDetail("Name", user.name)
-                                        ProfileDetail("Email", user.email)
-                                        ProfileDetail("Role", role.label)
-                                        user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
-                                    }
-                                }
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { showSignOutConfirmation = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                ) { Text("Sign out") }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Notifications", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (notificationsEnabled) "Enabled on this device" else "Disabled on this device",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            "Security" -> {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("Two-step verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("Use an authenticator app to add a rotating six-digit code to your account sign-in security.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    TotpSettingsSection(repository = repository, accountId = user.id)
-                                }
-                            }
-                            "App settings" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            com.tacresq.app.ui.theme.ThemeMode.entries.forEach { mode ->
-                                                androidx.compose.material3.FilterChip(
-                                                    selected = themeMode == mode,
-                                                    onClick = { onThemeModeChanged(mode) },
-                                                    label = { Text(mode.label) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                        }
-                                        androidx.compose.material3.HorizontalDivider()
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text("Notifications", style = MaterialTheme.typography.titleSmall)
-                                                Text(
-                                                    if (notificationsEnabled) "Enabled on this device" else "Disabled on this device",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            androidx.compose.material3.Switch(
-                                                checked = notificationsEnabled,
-                                                onCheckedChange = { enabled ->
-                                                    if (enabled) onRequestNotificationPermission()
-                                                    else openAppNotificationSettings(context)
-                                                },
-                                            )
-                                        }
-                                        Text(
-                                            "Android controls notification permission. Changes made in system settings are reflected here when you return.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                            "Privacy & account" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text("Privacy notice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        Text("Review what information TACResQ uses during emergency response and how account information is handled.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        androidx.compose.material3.OutlinedButton(
-                                            onClick = { showPrivacyPolicyDialog = true },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        ) { Text("Read Privacy Policy") }
-                                        androidx.compose.material3.TextButton(
-                                            onClick = { showAccountDeletionDialog = true },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Account deletion information") }
-                                    }
-                                }
-                            }
-                            "Safety & help" -> {
-                                Text("Safety & privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                GuidanceCard("Emergency help", "For immediate danger, contact local emergency services. Do not wait for an app update.")
-                                GuidanceCard("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
-                                GuidanceCard("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
-                                GuidanceCard("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { showHelpGuideDialog = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                ) { Text("Emergency Help & Operation Guide") }
-                            }
+                            androidx.compose.material3.Switch(
+                                checked = notificationsEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) onRequestNotificationPermission()
+                                    else openAppNotificationSettings(context)
+                                },
+                            )
+                        }
+                        Text(
+                            "Android controls notification permission. Changes made in system settings are reflected here when you return.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        // Privacy and account actions. Only expose controls that have a real action.
+                        Text(
+                            "Privacy & account",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { showPrivacyPolicyDialog = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text("Read Privacy Policy (RA 10173 & TACRU)")
+                        }
+
+                        androidx.compose.material3.TextButton(
+                            onClick = { showAccountDeletionDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Account deletion information")
+                        }
+
+                        androidx.compose.material3.HorizontalDivider()
+
+                        // Safety & Privacy Guidance (Preserves Contract Text)
+                        Text("Safety & privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        ProfileDetail("Emergency help", "For immediate danger, contact local emergency services. Do not wait for an app update.")
+                        ProfileDetail("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
+                        ProfileDetail("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
+                        ProfileDetail("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
+
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { showHelpGuideDialog = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text("Emergency Help & Operation Guide")
+                        }
+
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { showSignOutConfirmation = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) {
+                            Text("Sign out")
                         }
                     }
                 }
@@ -1288,7 +1163,7 @@ private fun IncidentHistoryAdaptiveScaffold(
                         detailIncident != null -> {
                             AdaptivePaneHeader(
                                 eyebrow = "SELECTED INCIDENT",
-                                title = detailIncident.publicNumberLabel,
+                                title = "Incident #${detailIncident.id}",
                                 supportingText = "Review the latest incident information and available actions",
                             )
                             com.tacresq.app.ui.common.IncidentHistoryDetail(

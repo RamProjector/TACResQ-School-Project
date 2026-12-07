@@ -6,8 +6,13 @@ CONSOLE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="
 WORKSPACE = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text(encoding="utf-8")
 TYPES = (ROOT / "backend/web/src/pages/adminSettingsTypes.ts").read_text(encoding="utf-8")
 CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
-assert '{ id: "settings", label: "Settings", icon: Settings }' in CONSOLE
-assert '["overview", "users", "audit", "security", "settings"]' in CONSOLE
+PASSWORD_CSS = (ROOT / "backend/web/src/components/AdminPasswordSettings.css").read_text(encoding="utf-8")
+COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
+assert '{ id: "settings", label: "Settings", icon: "settings" }' in CONSOLE
+assert '["overview", "users", "audit", "settings"]' in CONSOLE
+assert 'label: "Analytics & reports"' not in CONSOLE
+assert 'label: "Device security"' not in CONSOLE
+assert "AdminDeviceSecurity" not in CONSOLE
 assert 'url.searchParams.set("adminPage", "settings")' in CONSOLE
 assert '"security"].includes(page ?? "")' in CONSOLE
 assert '"notifications"' not in TYPES and '"privacy"' not in TYPES
@@ -22,9 +27,7 @@ assert 'import AdminPasswordSettings from "@/components/AdminPasswordSettings"' 
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in WORKSPACE
 assert 'import AdminPasskeys from "@/components/AdminPasskeys"' in WORKSPACE
 assert '<AdminPasswordSettings />' in WORKSPACE and '<AdminTotpSettings />' in WORKSPACE and '<AdminSecurityStatus />' in WORKSPACE and '<AdminPasskeys />' in WORKSPACE
-assert 'label: "Device security"' in CONSOLE
 assert '<AdminSecurityStatus />' not in CONSOLE and '<AdminPasskeys />' not in CONSOLE
-assert '<AdminDeviceSecurity' in CONSOLE
 password_settings = (ROOT / "backend/web/src/components/AdminPasswordSettings.tsx").read_text(encoding="utf-8")
 assert 'auth.updateUser({' in password_settings and 'current_password: currentPassword' in password_settings
 assert 'setCurrentPassword("")' in password_settings and 'setNewPassword("")' in password_settings
@@ -32,13 +35,38 @@ assert 'console.' not in password_settings and 'localStorage' not in password_se
 assert 'settingsPage === "accessibility"' in WORKSPACE
 assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
-assert 'Saved on this device' in WORKSPACE
-assert 'admin-settings-overview' in WORKSPACE
+assert 'Saved on this device' in WORKSPACE, "The clean preferences state must identify its local persistence scope."
+# The directory rows selector and Settings must edit the same staged preference.
+assert "setPageSize(nextPageSize); setPreferences((current) => ({ ...current, directoryPageSize: nextPageSize }))" in CONSOLE
+assert 'admin-settings-overview' not in WORKSPACE
+assert 'from "lucide-react"' in WORKSPACE and "RotateCcw" in WORKSPACE and "Save" in WORKSPACE
+assert "SlidersHorizontal" not in WORKSPACE and "LockKeyhole" not in WORKSPACE and "Eye," not in WORKSPACE
+assert "icon:" not in WORKSPACE and "<Icon" not in WORKSPACE
 assert 'admin-settings-security-grid' in WORKSPACE
-assert '.admin-settings-overview {' in CSS
-assert '.admin-settings-security-card {' in CSS
+assert '.admin-workspace .admin-settings-grid,' in COMPOSITION
+assert '.admin-workspace .admin-settings-card,' in COMPOSITION
+assert '.admin-workspace .admin-settings-nav__item--active' in COMPOSITION
 assert 'admin-settings-nav__item--active' in CSS
 print("PASS: Settings is reachable from the Admin sidebar and deep-link resolver.")
 print("PASS: Functional Workspace, Accessibility, and Sign-in & security settings render.")
 print("PASS: Contextual guidance is a real persisted preference, not a decorative control.")
 print("PASS: Settings has a responsive, dedicated visual treatment.")
+
+password_settings = (ROOT / "backend/web/src/components/AdminPasswordSettings.tsx").read_text(encoding="utf-8")
+assert 'import { Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react"' in password_settings
+assert 'aria-label={currentPasswordVisible ? "Hide current password" : "Show current password"}' in password_settings
+assert 'aria-label={newPasswordVisible ? "Hide new password" : "Show new password"}' in password_settings
+assert 'aria-label={confirmationVisible ? "Hide confirmation password" : "Show confirmation password"}' in password_settings
+assert 'aria-pressed={currentPasswordVisible}' in password_settings and 'aria-pressed={newPasswordVisible}' in password_settings and 'aria-pressed={confirmationVisible}' in password_settings
+assert 'setCurrentPasswordVisible(false)' in password_settings and 'setNewPasswordVisible(false)' in password_settings and 'setConfirmationVisible(false)' in password_settings
+assert '.admin-password-settings__visibility:focus-visible' in PASSWORD_CSS
+
+assert "reload this page to use the other tab's saved settings" in CONSOLE
+
+assert '<div className="admin-password-settings__field">' in password_settings
+assert '<label className="admin-password-settings__field"' not in password_settings, "Interactive visibility controls must not be nested inside label elements."
+
+assert 'aria-describedby="admin-password-policy"' in password_settings
+assert 'id="admin-password-policy"' in password_settings
+assert password_settings.count('autoCapitalize="off" autoCorrect="off" spellCheck={false}') == 3
+

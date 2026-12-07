@@ -235,7 +235,7 @@ export default function AdminAttachmentInventory() {
     : 0;
 
   return (
-    <section className="admin-attachment-live" aria-labelledby="admin-attachment-live-title">
+    <section className="admin-attachment-live" aria-labelledby="admin-attachment-live-title" aria-busy={loading || uploadLoading || deletionLoading || downloadLoading}>
       <div className="admin-attachment-live__heading">
         <div>
           <p className="admin-eyebrow">PROTECTED LIVE INVENTORY</p>
@@ -291,7 +291,7 @@ export default function AdminAttachmentInventory() {
             <div><span>Newest object</span><strong>{formatDate(objects.newest_object_created_at)}</strong></div>
           </div>
 
-          <div className="admin-attachment-live__signals" aria-label="Inventory warning breakdown">
+          <div className="admin-attachment-live__signals" role="group" aria-label="Inventory warning breakdown">
             <div><span>Path ownership mismatches</span><strong>{formatCount(objects.path_owner_mismatch_count)}</strong></div>
             <div><span>Message metadata mismatches</span><strong>{formatCount(objects.message_metadata_mismatch_count)}</strong></div>
             <div><span>Reservation metadata mismatches</span><strong>{formatCount(objects.reservation_metadata_mismatch_count)}</strong></div>
@@ -328,7 +328,7 @@ export default function AdminAttachmentInventory() {
                 ))}
               </ol>
             )}
-            {uploadTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Upload event pages"><span>Page {uploadPageIndex + 1} of {Math.ceil(uploadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, uploadPageIndex - 1); setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || uploadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = uploadPageIndex + 1; setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || (uploadPageIndex + 1) * 10 >= uploadTotal}>Next</button></div></div>}
+            {uploadTotal > 10 && <div className="admin-attachment-live__pagination" role="navigation" aria-label="Upload event pages"><span>Page {uploadPageIndex + 1} of {Math.ceil(uploadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, uploadPageIndex - 1); setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || uploadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = uploadPageIndex + 1; setUploadPageIndex(next); void loadUploadPage(next); }} disabled={uploadLoading || (uploadPageIndex + 1) * 10 >= uploadTotal}>Next</button></div></div>}
           </section>
 
           <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-deletion-events-title">
@@ -351,7 +351,7 @@ export default function AdminAttachmentInventory() {
                 ))}
               </ol>
             )}
-            {deletionTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Deletion event pages"><span>Page {deletionPageIndex + 1} of {Math.ceil(deletionTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, deletionPageIndex - 1); setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || deletionPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = deletionPageIndex + 1; setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || (deletionPageIndex + 1) * 10 >= deletionTotal}>Next</button></div></div>}
+            {deletionTotal > 10 && <div className="admin-attachment-live__pagination" role="navigation" aria-label="Deletion event pages"><span>Page {deletionPageIndex + 1} of {Math.ceil(deletionTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, deletionPageIndex - 1); setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || deletionPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = deletionPageIndex + 1; setDeletionPageIndex(next); void loadDeletionPage(next); }} disabled={deletionLoading || (deletionPageIndex + 1) * 10 >= deletionTotal}>Next</button></div></div>}
           </section>
 
           <section className="admin-attachment-live__uploads" aria-labelledby="admin-attachment-download-events-title">
@@ -374,7 +374,7 @@ export default function AdminAttachmentInventory() {
                 ))}
               </ol>
             )}
-            {downloadTotal > 10 && <div className="admin-attachment-live__pagination" aria-label="Download response pages"><span>Page {downloadPageIndex + 1} of {Math.ceil(downloadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, downloadPageIndex - 1); setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || downloadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = downloadPageIndex + 1; setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || (downloadPageIndex + 1) * 10 >= downloadTotal}>Next</button></div></div>}
+            {downloadTotal > 10 && <div className="admin-attachment-live__pagination" role="navigation" aria-label="Download response pages"><span>Page {downloadPageIndex + 1} of {Math.ceil(downloadTotal / 10)}</span><div><button type="button" onClick={() => { const next = Math.max(0, downloadPageIndex - 1); setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || downloadPageIndex === 0}>Previous</button><button type="button" onClick={() => { const next = downloadPageIndex + 1; setDownloadPageIndex(next); void loadDownloadPage(next); }} disabled={downloadLoading || (downloadPageIndex + 1) * 10 >= downloadTotal}>Next</button></div></div>}
           </section>
 
       {inventory && bucket && objects && reservations && (

@@ -133,7 +133,7 @@ responder = read("app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen
 dispatcher = read("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt")
 for required in (
     "NotificationsViewModel",
-    "NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat, incidents = incidents)",
+    "NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat)",
     "destination == AppDestination.ALERTS",
     "destination = AppDestination.CHAT",
     "focusedIncidentId = selectedIncidentId",
@@ -147,12 +147,6 @@ for required in (
 ):
     assert required in root, f"Notification screen routing missing: {required}"
 
-gps = read("app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt")
-assert "GpsMapActionControls(" in gps and "onLocate = {" in gps, "GPS map must retain one map-side current-location control"
-assert 'contentDescription = "Locate me or refresh my current location"' in gps, "map-side locator must describe its actual action"
-assert "fun showAllVisiblePoints()" in gps and "onShowAll = ::showAllVisiblePoints" in gps, "map overview action must remain available in the consolidated map controls"
-assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" not in gps, "GPS map must not duplicate the locator in the top header"
-assert "LocationButton(" in gps and "onPrecisePermissionResult = { granted ->" in gps, "secure precise-location entry point must remain in the map controls"
 shell = read("app/src/main/java/com/tacresq/app/ui/RoleShell.kt")
 assert 'MAP("GPS Map")' in shell, "GPS Map must remain a top-level destination"
 assert "GpsMapNavigationItem(selected, onDestinationSelected)" in shell
@@ -160,19 +154,10 @@ assert shell.count("NavigationItem(destinations[") >= 4, "The four non-map desti
 assert "GPS Map" in shell, "GPS Map must remain visible in the central navigation item"
 assert 'ALERTS("Notifications")' in shell, "notifications remain available as a dedicated top-app-bar destination"
 assert 'title = "Notifications"' in screen, "notifications must have a focused notification-center title"
-assert 'label = { Text("Search notifications") }' in screen, "notification inbox must provide searchable alerts"
-assert 'listOf("All", "Unread", "Incidents", "Account")' in screen, "notification inbox must provide category and unread filters"
-assert 'Last updated ${formatNotificationSyncTime(it)}' in screen, "notification inbox must expose last successful sync time"
-assert "Showing the last successfully loaded notifications" in screen, "refresh failures must preserve and identify stale inbox data"
-assert "BorderStroke(" in screen and "CardDefaults.cardElevation" in screen, "notification cards must have a clear card hierarchy"
 profile = root
 profile_start = profile.index("destination == AppDestination.PROFILE -> {")
 profile_section = profile[profile_start:]
 assert 'Text("Safety & privacy"' in profile_section, "safety guidance must be available under Profile / settings"
-assert 'var profileSubpage by rememberSaveable(user.id)' in profile, "profile options must open dedicated subpages"
-assert 'BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null)' in profile, "profile subpages must support system Back"
-for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & help"):
-    assert f'ProfileNavigationCard("{page}"' in profile_section, f"profile navigation missing {page} subpage"
 for safety_item in ("Emergency help", "Confirm your location", "Location sharing", "Personal information"):
     assert safety_item in profile_section, f"Profile safety guidance missing: {safety_item}"
 

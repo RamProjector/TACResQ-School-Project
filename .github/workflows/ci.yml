@@ -603,10 +603,6 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_chat_contract.py
 
-      - name: Check public incident reference display and ID separation
-        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        run: python3 tools/test_public_incident_reference.py
-
       - name: Check Android activity and incident lifecycle failure safety
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_activity_lifecycle_failure_safety.py
@@ -733,7 +729,18 @@ jobs:
 
       - name: Exercise the Admin portal in a real browser
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        env:
+          TACRESQ_ADMIN_SCREENSHOT_DIR: artifacts/admin-portal
         run: python3 tools/test_admin_portal_browser.py
+
+      - name: Upload Admin portal screen captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: admin-portal-screen-captures
+          path: artifacts/admin-portal/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Check RPC and table privilege grants
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}

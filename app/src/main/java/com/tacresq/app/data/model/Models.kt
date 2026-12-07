@@ -118,19 +118,8 @@ data class Incident(
     @SerializedName("location_source") val locationSource: String? = null,
     @SerializedName("requester_edit_count") val requesterEditCount: Int = 0,
     @SerializedName("requester_last_edited_at") val requesterLastEditedAt: String? = null,
-    @SerializedName("incident_reference") val incidentReference: String? = null,
     @SerializedName("is_claimable") val isClaimable: Boolean = false,
-) {
-    /** User-facing identifier; never fall back to the internal database primary key. */
-    val publicNumberLabel: String
-        get() = incidentReference?.takeIf { it.matches(Regex("TRQ-[A-F0-9]{8}-[A-F0-9]{8}")) }
-            ?.let { "Incident $it" }
-            ?: "Incident number syncing"
-
-    /** Preserve the immutable public number when an older RPC response omits it. */
-    fun withPublicReferenceFrom(previous: Incident?): Incident =
-        if (incidentReference.isNullOrBlank()) copy(incidentReference = previous?.incidentReference) else this
-}
+)
 
 data class ClaimIncidentResult(
     val status: String,

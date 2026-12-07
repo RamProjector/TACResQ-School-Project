@@ -83,14 +83,14 @@ assert "if (!visibleEventIds.current.has(eventId)) return;" in copy_handler
 # this action finds records sharing the exact reference without inventing links.
 for marker in (
     'function getTechnicalReference(event: AdminInvestigationEvent, key: string): string | null',
-    'getTechnicalReference(event, "correlation_id")',
+    'getEventRequestCorrelationId(event)',
     'getTechnicalReference(event, "auth_session_id")',
     'aria-label="Find events from this Auth session"',
     'findRelatedEvents(getTechnicalReference(event, "auth_session_id") || "")',
     'getTechnicalReference(event, "provider_request_id")',
-    'aria-label="Find events with this correlation ID"',
+    'aria-label="Find API operations with this Laravel request correlation ID"',
     'aria-label="Find events with this provider request ID"',
-    'findRelatedEvents(getTechnicalReference(event, "correlation_id") || "")',
+    'findRelatedEvents(getEventRequestCorrelationId(event) || "")',
     'findRelatedEvents(getTechnicalReference(event, "provider_request_id") || "")',
 ):
     assert marker in AUDIT_PAGE, f"Missing searchable investigation reference behavior: {marker}"

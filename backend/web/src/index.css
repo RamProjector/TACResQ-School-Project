@@ -413,3 +413,33 @@ a { color: inherit; }
   .login-page--recovery .login-form-wrap { min-height:100vh; padding:25px 23px; }
   .login-page--recovery .login-form-card { padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
 }
+
+/* Auth form micro-interactions inspired by Uiverse input patterns. */
+.auth-password-control { position: relative; display: flex; width: 100%; min-width: 0; align-items: center; }
+.login-form .auth-password-control > input { min-width: 0; padding-right: 50px; }
+.auth-password-toggle {
+  position: absolute; right: 7px; top: 50%; display: grid; width: 34px; height: 34px;
+  place-items: center; padding: 0; transform: translateY(-50%); border: 0; border-radius: 6px;
+  color: #6d7d79; background: transparent; cursor: pointer;
+  transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+.auth-password-toggle:hover { color: var(--ink-deep); background: #edf2ec; }
+.auth-password-toggle:active { transform: translateY(-50%) scale(.94); }
+.auth-password-toggle:focus-visible { outline: 3px solid rgba(243,106,67,.38); outline-offset: 2px; }
+.login-form .auth-password-control > input:focus + .auth-password-toggle { color: var(--ember-dark); }
+.login-form .auth-password-control > input { transition: border-color .18s ease, box-shadow .18s ease, background .18s ease; }
+.login-form .auth-password-control > input:focus { background: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-password-toggle, .login-form .auth-password-control > input { transition: none; }
+}
+
+.login-form input:disabled {
+  cursor: wait;
+  opacity: .72;
+}
+.auth-password-toggle:disabled,
+.login-recovery-link:disabled,
+.login-form__back:disabled {
+  cursor: wait;
+  opacity: .58;
+}

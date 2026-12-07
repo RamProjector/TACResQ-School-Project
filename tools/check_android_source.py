@@ -86,7 +86,7 @@ map_contract = {
         "sheetPeekHeight = 120.dp",
         "Location access is off",
         "contentDescription = \"Back from GPS map\"",
-        'contentDescription = "Locate me or refresh my current location"',
+        "contentDescription = if (deviceFix == null) \"Locate me\" else \"Refresh location\"",
         ".statusBarsPadding()",
         ".navigationBarsPadding()",
     ),
@@ -183,19 +183,16 @@ gps_map_location_contract = {
         "LocationCaptureResult.TimedOut",
         "LocationCaptureResult.InvalidFix",
         "deviceFix == null",
+        "Refresh location",
         "import androidx.compose.ui.semantics.LiveRegionMode",
         "liveRegion = LiveRegionMode.Polite",
         "if (locationStatus != null || showAppSettingsAction) liveRegion = LiveRegionMode.Polite",
         "var isLocationRequestInProgress by remember { mutableStateOf(false) }",
+        "if (role != Role.REQUESTER && isLocationRequestInProgress)",
         "if (isLocationRequestInProgress) return",
+        "LocationButton(",
+        "onPermissionResult = { granted ->",
         "isLocationRequestInProgress = false",
-        "onLocate = {",
-        "if (locationProvider.hasPermission()) locateOnce() else onLocateClick()",
-        "showPreciseLocationButton = mapStyleLoaded && role != Role.REQUESTER && !locationProvider.hasPrecisePermission()",
-        "isLocationRequestInProgress = isLocationRequestInProgress",
-        "LocationButtonTextType.None",
-        "onPermissionResult = onPrecisePermissionResult",
-        'contentDescription = "Locate me or refresh my current location"',
         "val latestDeviceFix by rememberUpdatedState(deviceFix)",
         "!locationProvider.hasPermission() && latestDeviceFix != null",
         "Previous preview cleared.",
@@ -226,12 +223,18 @@ for relative_path, required_text in gps_map_location_contract.items():
         )
 
 gps_map_source = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
-if "if (role != Role.REQUESTER && isLocationRequestInProgress)" in gps_map_source:
-    raise SystemExit("GPS map local-location contract failed: duplicate top-header locator remains.")
-if "LocationButton(" not in gps_map_source:
-    raise SystemExit("GPS map local-location contract failed: secure precise-location control is missing.")
-if "fun showAllVisiblePoints()" not in gps_map_source:
-    raise SystemExit("GPS map local-location contract failed: fit-all-visible-locations action is missing.")
+progress_button = re.search(
+    r"if \(role != Role.REQUESTER && isLocationRequestInProgress\) \{\s*(.*?)\n\s*\}\s*else if",
+    gps_map_source,
+    re.DOTALL,
+)
+if not progress_button or not all(
+    marker in progress_button.group(1)
+    for marker in ("FilledTonalIconButton(", "enabled = false")
+):
+    raise SystemExit(
+        "GPS map local-location contract failed: the in-progress state must render a disabled location action."
+    )
 app_root_source = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
 role_app_calls_are_wired = (
     app_root_source.count("RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap)") == 1
@@ -332,7 +335,7 @@ navigation_contract = {
         "GpsMapNavigationItem(selected, onDestinationSelected)",
     ),
     "app/src/main/java/com/tacresq/app/ui/AppRoot.kt": (
-        'AppDestination.PROFILE -> profileSubpage ?: "Profile"',
+        'AppDestination.PROFILE -> "Profile"',
     ),
     "docs/NAVIGATION_REVIEW.md": (
         "Do not add a sixth tab",

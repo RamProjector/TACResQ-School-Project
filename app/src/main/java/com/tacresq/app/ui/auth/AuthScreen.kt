@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -18,8 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,10 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,9 +62,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-private val AuthControlShape = RoundedCornerShape(14.dp)
-private val AuthCardShape = RoundedCornerShape(28.dp)
 
 enum class PasswordRecoveryStage {
     NONE,
@@ -548,22 +537,15 @@ fun AuthScreen(
         }
     }
 
-    val selectionHandle = MaterialTheme.colorScheme.primary
-    val selectionColors = remember(selectionHandle) {
-        TextSelectionColors(handleColor = selectionHandle, backgroundColor = selectionHandle.copy(alpha = 0.28f))
-    }
-
     if (state.recoveryStage != PasswordRecoveryStage.NONE) {
-        CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
-            PasswordRecoveryScreen(
+        PasswordRecoveryScreen(
             state = state,
             email = recoveryEmail,
             onEmailChanged = { recoveryEmail = it },
             onRequest = { vm.requestPasswordRecovery(recoveryEmail) },
             onUpdatePassword = vm::updateRecoveredPassword,
-                onCancel = vm::cancelPasswordRecovery,
-            )
-        }
+            onCancel = vm::cancelPasswordRecovery,
+        )
         return
     }
 
@@ -575,38 +557,13 @@ fun AuthScreen(
         }
     }
 
-    val patternColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.055f)
-    CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                        MaterialTheme.colorScheme.surface,
-                    ),
-                ),
-            )
-            .drawBehind {
-                val spacing = 30.dp.toPx()
-                val radius = 1.25.dp.toPx()
-                var y = spacing / 2f
-                while (y < size.height) {
-                    var x = spacing / 2f
-                    while (x < size.width) {
-                        drawCircle(patternColor, radius, Offset(x, y))
-                        x += spacing
-                    }
-                    y += spacing
-                }
-            }
             .safeDrawingPadding()
-            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -616,7 +573,7 @@ fun AuthScreen(
             Image(
                 painter = painterResource(id = R.mipmap.ic_launcher),
                 contentDescription = "TACResQ app icon",
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)),
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -635,15 +592,15 @@ fun AuthScreen(
 
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            shape = AuthCardShape,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+            shape = MaterialTheme.shapes.large,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = androidx.compose.material3.CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 8.dp),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
@@ -655,17 +612,27 @@ fun AuthScreen(
                     if (registering) {
                         "Enter your details to request emergency assistance."
                     } else {
-                        "Sign in to continue to your TACResQ workspace."
+                        "Sign in to access your role-specific emergency tools."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 infoMessage?.let { message ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AuthStatusBanner(message, AuthStatusTone.INFO)
-                        TextButton(onClick = onInfoMessageDismissed, modifier = Modifier.align(Alignment.End)) {
-                            Text("Dismiss")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            TextButton(
+                                onClick = onInfoMessageDismissed,
+                                modifier = Modifier.align(Alignment.End),
+                            ) { Text("Dismiss") }
                         }
                     }
                 }
@@ -692,7 +659,6 @@ fun AuthScreen(
                         }
                     }
                     OutlinedTextField(
-                        shape = AuthControlShape,
                         value = mfaCode,
                         onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
                         label = { Text("Authenticator code") },
@@ -700,13 +666,14 @@ fun AuthScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    state.info?.let { AuthStatusBanner(it, AuthStatusTone.INFO) }
-                    state.mfaError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
+                    state.mfaError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    }
                     Button(
                         onClick = { vm.completeMfaLogin(mfaCode) },
                         enabled = !state.loading && mfaCode.length == 6,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = AuthControlShape,
+                        shape = RoundedCornerShape(14.dp),
                     ) {
                         if (state.loading) {
                             CircularProgressIndicator(
@@ -773,7 +740,6 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
-                        shape = AuthControlShape,
                         value = name,
                         onValueChange = { name = it; vm.clearFieldError("name") },
                         label = { Text("Full name (required)") },
@@ -785,7 +751,6 @@ fun AuthScreen(
                         },
                     )
                     OutlinedTextField(
-                        shape = AuthControlShape,
                         value = phone,
                         onValueChange = { phone = it; vm.clearFieldError("phone") },
                         label = { Text("Mobile number (required)") },
@@ -799,7 +764,6 @@ fun AuthScreen(
                     )
                 }
                 OutlinedTextField(
-                        shape = AuthControlShape,
                     value = email,
                     onValueChange = { email = it; vm.clearFieldError("email") },
                     label = { Text("Email address (required)") },
@@ -816,7 +780,6 @@ fun AuthScreen(
                     },
                 )
                 OutlinedTextField(
-                        shape = AuthControlShape,
                     value = password,
                     onValueChange = { password = it; vm.clearFieldError("password") },
                     label = { Text("Password (required)") },
@@ -848,7 +811,19 @@ fun AuthScreen(
                 }
 
                 state.info?.let { message ->
-                    AuthStatusBanner(message, if (message.contains("confirmation", ignoreCase = true)) AuthStatusTone.WARNING else AuthStatusTone.SUCCESS)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    ) {
+                        Text(
+                            message,
+                            modifier = Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
                 if (state.info?.contains("confirmation email", ignoreCase = true) == true) {
                     TextButton(
@@ -860,10 +835,20 @@ fun AuthScreen(
                     }
                 }
 
-                state.error?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
+                state.error?.let { message ->
+                    Text(
+                        message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
 
                 if (!registering && state.retryAfterSeconds > 0) {
-                    AuthStatusBanner("You can try again in ${state.retryAfterSeconds} seconds.", AuthStatusTone.WARNING)
+                    Text(
+                        "You can try again in ${state.retryAfterSeconds} seconds.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
 
                 Button(
@@ -872,8 +857,8 @@ fun AuthScreen(
                         if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
                     },
                     enabled = !state.loading && (registering || state.retryAfterSeconds == 0),
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = AuthControlShape,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     if (state.loading) {
                         CircularProgressIndicator(
@@ -900,35 +885,7 @@ fun AuthScreen(
             }
         }
     }
-    }
 
-}
-
-private enum class AuthStatusTone { INFO, SUCCESS, WARNING, ERROR }
-
-@Composable
-private fun AuthStatusBanner(message: String, tone: AuthStatusTone) {
-    val scheme = MaterialTheme.colorScheme
-    val (container, content, label) = when (tone) {
-        AuthStatusTone.INFO -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, "INFO")
-        AuthStatusTone.SUCCESS -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, "SUCCESS")
-        AuthStatusTone.WARNING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, "ACTION NEEDED")
-        AuthStatusTone.ERROR -> Triple(scheme.errorContainer, scheme.onErrorContainer, "ERROR")
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AuthControlShape,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = container),
-        border = BorderStroke(1.dp, content.copy(alpha = 0.16f)),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(label, color = content, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            Text(message, color = content, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
 }
 
 @Composable
@@ -949,15 +906,14 @@ private fun PasswordRecoveryScreen(
         PasswordRecoveryStage.EMAIL_SENT,
     )
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("TACResQ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            shape = AuthCardShape,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -980,7 +936,6 @@ private fun PasswordRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
-                        shape = AuthControlShape,
                         value = email,
                         onValueChange = onEmailChanged,
                         label = { Text("Email address") },
@@ -991,19 +946,16 @@ private fun PasswordRecoveryScreen(
                     )
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.EMAIL_SENT) {
-                    AuthStatusBanner(state.recoveryInfo.orEmpty(), AuthStatusTone.SUCCESS)
+                    Text(
+                        state.recoveryInfo.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.VERIFYING ||
                     state.recoveryStage == PasswordRecoveryStage.SAVING_PASSWORD
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Text(
-                            if (state.recoveryStage == PasswordRecoveryStage.VERIFYING) "Verifying your recovery link…" else "Updating your password…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    CircularProgressIndicator()
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.SET_PASSWORD) {
                     Text(
@@ -1012,7 +964,6 @@ private fun PasswordRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
-                        shape = AuthControlShape,
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         label = { Text("New password") },
@@ -1027,7 +978,6 @@ private fun PasswordRecoveryScreen(
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                     OutlinedTextField(
-                        shape = AuthControlShape,
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = { Text("Confirm new password") },
@@ -1038,45 +988,45 @@ private fun PasswordRecoveryScreen(
                     )
                 }
                 state.recoveryInfo?.takeIf { state.recoveryStage != PasswordRecoveryStage.EMAIL_SENT }?.let {
-                    AuthStatusBanner(it, AuthStatusTone.SUCCESS)
+                    Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
                 }
-                state.recoveryError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
+                state.recoveryError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 if (state.recoveryRetryAfterSeconds > 0) {
-                    AuthStatusBanner("Try again in ${state.recoveryRetryAfterSeconds} seconds.", AuthStatusTone.WARNING)
+                    Text(
+                        "Try again in ${state.recoveryRetryAfterSeconds} seconds.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 when (state.recoveryStage) {
                     PasswordRecoveryStage.REQUEST -> Button(
-                        shape = AuthControlShape,
                         onClick = onRequest,
                         enabled = email.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send recovery link") }
                     PasswordRecoveryStage.SENDING -> Button(
-                        shape = AuthControlShape,
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     PasswordRecoveryStage.EMAIL_SENT -> Button(
-                        shape = AuthControlShape,
                         onClick = onRequest,
                         enabled = state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send another link") }
                     PasswordRecoveryStage.SET_PASSWORD -> Button(
-                        shape = AuthControlShape,
                         onClick = { onUpdatePassword(newPassword, confirmPassword) },
                         enabled = newPassword.isNotBlank() && confirmPassword.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Update password") }
                     PasswordRecoveryStage.SAVING_PASSWORD -> Button(
-                        shape = AuthControlShape,
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     PasswordRecoveryStage.COMPLETE -> Button(
-                        shape = AuthControlShape,
                         onClick = onCancel,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Back to sign in") }

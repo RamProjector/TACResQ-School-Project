@@ -34,8 +34,6 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.core.content.ContextCompat
-import androidx.core.locationbutton.compose.LocationButton
-import androidx.core.locationbutton.compose.LocationButtonTextType
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +75,8 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.locationbutton.compose.LocationButton
+import androidx.core.locationbutton.compose.LocationButtonTextType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -475,16 +475,12 @@ private fun GpsMapActionControls(
     modifier: Modifier = Modifier,
     hasIncidents: Boolean,
     hasActiveUnits: Boolean,
+    hasLocations: Boolean,
     showFieldUnits: Boolean,
     enabled: Boolean,
     onShowIncidents: () -> Unit,
     onShowActiveUnits: () -> Unit,
     onShowAll: () -> Unit,
-    onLocate: () -> Unit,
-    showPreciseLocationButton: Boolean,
-    isLocationRequestInProgress: Boolean,
-    onPrecisePermissionResult: (Boolean) -> Unit,
-    onPreciseLocationError: (Throwable) -> Unit,
 ) {
     Column(
         modifier = modifier,
@@ -525,64 +521,17 @@ private fun GpsMapActionControls(
         }
         androidx.compose.material3.FilledTonalIconButton(
             onClick = onShowAll,
-            enabled = enabled,
+            enabled = enabled && hasLocations,
             modifier = Modifier.size(52.dp).semantics {
                 contentDescription = "Fit all visible map locations"
             },
             shape = RoundedCornerShape(18.dp),
         ) {
             androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
+                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
                 contentDescription = null,
                 modifier = Modifier.size(23.dp),
             )
-        }
-        when {
-            isLocationRequestInProgress -> {
-                androidx.compose.material3.FilledTonalIconButton(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.size(52.dp).semantics {
-                        contentDescription = "Getting your location"
-                        liveRegion = LiveRegionMode.Polite
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
-            showPreciseLocationButton -> {
-                LocationButton(
-                    modifier = Modifier.size(52.dp).semantics {
-                        contentDescription = "Use precise location"
-                    },
-                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    cornerRadius = 18.dp,
-                    textType = LocationButtonTextType.None,
-                    onPermissionResult = onPrecisePermissionResult,
-                    onError = onPreciseLocationError,
-                )
-            }
-            else -> {
-                androidx.compose.material3.FilledTonalIconButton(
-                    onClick = onLocate,
-                    enabled = enabled,
-                    modifier = Modifier.size(52.dp).semantics {
-                        contentDescription = "Locate me or refresh my current location"
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                        contentDescription = null,
-                        modifier = Modifier.size(23.dp),
-                    )
-                }
-            }
         }
     }
 }
@@ -776,7 +725,7 @@ fun GpsMapScreen(
         else ->
             "No incident pins yet."
     }
-    val roleMapTitle = selectedIncident?.let { "${it.publicNumberLabel} · ${it.type.label}" } ?: when (role) {
+    val roleMapTitle = selectedIncident?.let { "Incident #${it.id} · ${it.type.label}" } ?: when (role) {
         Role.REQUESTER -> if (deviceFix != null) "Your location" else "Your map"
         Role.RESPONDER, Role.DRIVER -> "Response map"
         Role.DISPATCHER -> "Dispatch overview"
@@ -845,7 +794,7 @@ fun GpsMapScreen(
             routeIncidentId = null
             routeStatus = null
             selectedIncidentId = null
-            locationStatus = "The selected incident is no longer active or visible. Its selection and route preview were cleared."
+            locationStatus = "Incident #$selectedId is no longer active or visible. Its selection and route preview were cleared."
         }
     }
 
@@ -983,7 +932,7 @@ fun GpsMapScreen(
                         val lng = incident.longitude ?: return@leafLoop
                         added += GpsMapMarkerTarget(
                             GpsMapMarkerType.INCIDENT, LatLng(lat, lng),
-                            "${incident.publicNumberLabel} · ${incident.type.label}",
+                            "Incident #${incident.id} · ${incident.type.label}",
                             "Status: ${incident.status.label} · ${incident.locationAgeStatus().first}",
                             incidentId = incident.id,
                         )
@@ -995,7 +944,7 @@ fun GpsMapScreen(
                         val freshness = unit.mapFreshness() ?: return@leafLoop
                         added += GpsMapMarkerTarget(
                             GpsMapMarkerType.FIELD_UNIT, LatLng(unit.latitude, unit.longitude),
-                            "Responder #${unit.userId}",
+                            "Responder #${unit.userId} · Incident #${unit.incidentId}",
                             if (freshness == MapLocationFreshness.STALE) {
                                 "Last known location · ${formatLocationAge(age)} ago · not live"
                             } else "${freshness.label} · last reported ${formatLocationAge(age)} ago",
@@ -1364,21 +1313,6 @@ fun GpsMapScreen(
         }
     }
 
-    fun showAllVisiblePoints() {
-        val points = buildList {
-            addAll(validIncidentPoints)
-            if (role == Role.DISPATCHER) addAll(validResponderPoints)
-            deviceFix?.let { add(LatLng(it.latitude, it.longitude)) }
-        }.distinctBy { it.latitude to it.longitude }
-        if (points.isEmpty()) {
-            locationStatus = "There are no visible map locations to fit."
-            return
-        }
-        if (!ensureMapReadyForCamera()) return
-        fitMapPoints(points)
-        locationStatus = "Showing ${points.size} visible map locations."
-    }
-
     fun focusIncidentOnMap(incident: Incident) {
         selectedResponderKey = null
         routeSelectionGeneration += 1
@@ -1387,13 +1321,13 @@ fun GpsMapScreen(
         val latitude = incident.latitude
         val longitude = incident.longitude
         if (!incident.hasValidMapCoordinates() || latitude == null || longitude == null) {
-            locationStatus = "${incident.publicNumberLabel} has no usable map coordinates."
+            locationStatus = "Incident #${incident.id} has no usable map coordinates."
             return
         }
         if (!ensureMapReadyForCamera()) return
         deviceFix = null
         animateToPoint(LatLng(latitude, longitude), 15.0)
-        locationStatus = "Centered on ${incident.publicNumberLabel}. Check the recorded location time before navigating."
+        locationStatus = "Centered on incident #${incident.id}. Check the recorded location time before navigating."
     }
 
     // Dispatcher queue navigation must move the camera, not merely select the drawer.
@@ -1425,6 +1359,33 @@ fun GpsMapScreen(
                 fitMapPoints(validResponderPoints)
                 locationStatus = "Showing field-unit locations: $freshResponderCount fresh, $agingResponderCount aging, $staleResponderCount stale. Stale pins are not live."
             }
+        }
+    }
+
+    fun showAllVisiblePoints() {
+        val mapPoints = if (role == Role.DISPATCHER) {
+            validIncidentPoints + validResponderPoints
+        } else {
+            validIncidentPoints
+        }
+        val points = mapPoints + listOfNotNull(deviceFix?.let { LatLng(it.latitude, it.longitude) })
+        if (points.isEmpty()) {
+            locationStatus = "No valid map locations are available to show yet."
+            return
+        }
+        if (mapLibreMap == null || !mapStyleLoaded) {
+            locationStatus = "Map is still loading. Try again in a moment."
+            return
+        }
+        fitMapPoints(points)
+        locationStatus = if (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) {
+            "Showing all incident and field-unit locations. Stale unit pins are last known, not live."
+        } else if (deviceFix != null && mapPoints.isNotEmpty()) {
+            "Showing incident locations and your one-time device preview."
+        } else if (points.size == 1) {
+            "Showing the available map location."
+        } else {
+            "Showing all available incident locations."
         }
     }
 
@@ -2004,7 +1965,7 @@ fun GpsMapScreen(
                         val lat = incident.latitude ?: return@mapNotNull null
                         val lng = incident.longitude ?: return@mapNotNull null
                         GpsMapMarkerTarget(GpsMapMarkerType.INCIDENT, LatLng(lat, lng),
-                            "${incident.publicNumberLabel} · ${incident.type.label}",
+                            "Incident #${incident.id} · ${incident.type.label}",
                             "Status: ${incident.status.label} · ${incident.locationAgeStatus().first}",
                             incidentId = incident.id)
                     }
@@ -2018,7 +1979,7 @@ fun GpsMapScreen(
                         val age = unit.mapAgeSeconds() ?: return@mapNotNull null
                         val freshness = unit.mapFreshness() ?: return@mapNotNull null
                         GpsMapMarkerTarget(GpsMapMarkerType.FIELD_UNIT, LatLng(unit.latitude, unit.longitude),
-                            "Responder #${unit.userId}",
+                            "Responder #${unit.userId} · Incident #${unit.incidentId}",
                             if (freshness == MapLocationFreshness.STALE) {
                                 "Last known location · ${formatLocationAge(age)} ago · not live"
                             } else "${freshness.label} · last reported ${formatLocationAge(age)} ago",
@@ -2139,7 +2100,7 @@ fun GpsMapScreen(
                     GpsMapMarkerTarget(
                         type = GpsMapMarkerType.INCIDENT,
                         position = LatLng(lat, lng),
-                        title = "${incident.publicNumberLabel} · ${incident.type.label}",
+                        title = "Incident #${incident.id} · ${incident.type.label}",
                         summary = "Status: ${incident.status.label} · ${incident.locationAgeStatus().first}",
                         incidentId = incident.id,
                     )
@@ -2162,7 +2123,7 @@ fun GpsMapScreen(
                     GpsMapMarkerTarget(
                         type = GpsMapMarkerType.FIELD_UNIT,
                         position = LatLng(unit.latitude, unit.longitude),
-                        title = "Responder #${unit.userId}",
+                        title = "Responder #${unit.userId} · Incident #${unit.incidentId}",
                         summary = if (freshness == MapLocationFreshness.STALE) {
                             "Last known location · ${formatLocationAge(age)} ago · not live"
                         } else "${freshness.label} · last reported ${formatLocationAge(age)} ago",
@@ -2736,7 +2697,7 @@ fun GpsMapScreen(
                                 ) {
                                     Text(
                                     text = buildString {
-                                        append("Responder #${location.userId} · ")
+                                        append("Responder #${location.userId} · Incident #${location.incidentId} · ")
                                         append(freshness?.label ?: "Freshness unavailable")
                                         if (ageSeconds != null) append(" · last reported ${formatLocationAge(ageSeconds)}")
                                         location.accuracyM.validAccuracyLabel(" · accuracy about ")?.let { append(it) }
@@ -2749,7 +2710,7 @@ fun GpsMapScreen(
                                         .semantics {
                                             contentDescription = buildString {
                                                 append(if (isSelectedResponder) "Selected. " else "")
-                                                append("Center map on responder ${location.userId}. ")
+                                                append("Center map on responder ${location.userId}, incident ${location.incidentId}. ")
                                                 append(freshness?.label ?: "Freshness unavailable")
                                                 if (ageSeconds != null) append(", last reported ${formatLocationAge(ageSeconds)}")
                                                 if (freshness == MapLocationFreshness.STALE) append(". Last known position, not live")
@@ -2875,7 +2836,71 @@ fun GpsMapScreen(
                             )
                         }
                     }
-
+                    if (role != Role.REQUESTER && isLocationRequestInProgress) {
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = {},
+                            enabled = false,
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = "Getting your location"
+                            },
+                        ) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .semantics {
+                                        contentDescription = "Getting your location"
+                                    },
+                                strokeWidth = 2.dp,
+                            )
+                        }
+                    } else if (role != Role.REQUESTER && locationProvider.hasPrecisePermission()) {
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = ::locateOnce,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
+                            )
+                        }
+                    } else if (role != Role.REQUESTER && !locationProvider.hasApproximatePermission()) {
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = onLocateClick,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
+                            )
+                        }
+                    } else if (role != Role.REQUESTER) {
+                        LocationButton(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .semantics {
+                                    contentDescription = "Use precise location for a one-time map preview"
+                                },
+                            backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            textType = LocationButtonTextType.None,
+                            cornerRadius = 24.dp,
+                            onPermissionResult = { granted ->
+                                if (granted) {
+                                    locateOnce()
+                                } else if (locationProvider.hasApproximatePermission()) {
+                                    locateOnce()
+                                } else {
+                                    deviceFix = null
+                                    showAppSettingsAction = true
+                                    locationStatus = "Location permission not granted. Incident pins remain available; choose a map location manually or allow Location in app settings."
+                                }
+                            },
+                            onError = {
+                                locationStatus = "The secure location button could not start. Incident pins remain available; try again."
+                            },
+                        )
+                    }
 
         }
 
@@ -2888,33 +2913,14 @@ fun GpsMapScreen(
                         .padding(end = 16.dp, bottom = 144.dp),
                     hasIncidents = validIncidentPoints.isNotEmpty(),
                     hasActiveUnits = validResponderLocations.isNotEmpty(),
+                    hasLocations = validIncidentPoints.isNotEmpty() ||
+                        (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
+                        deviceFix != null,
                     showFieldUnits = role == Role.DISPATCHER,
                     enabled = mapStyleLoaded,
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
                     onShowAll = ::showAllVisiblePoints,
-                    onLocate = {
-                        if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
-                    },
-                    showPreciseLocationButton = mapStyleLoaded && role != Role.REQUESTER && !locationProvider.hasPrecisePermission(),
-                    isLocationRequestInProgress = isLocationRequestInProgress,
-                    onPrecisePermissionResult = { granted ->
-                        if (granted || locationProvider.hasApproximatePermission()) {
-                            showAppSettingsAction = false
-                            locateOnce()
-                        } else {
-                            showAppSettingsAction = true
-                            locationStatus = "Precise location was not granted. Approximate location and incident pins remain available."
-                        }
-                    },
-                    onPreciseLocationError = {
-                        if (locationProvider.hasApproximatePermission()) {
-                            locateOnce()
-                        } else {
-                            showAppSettingsAction = true
-                            locationStatus = "Could not open the secure precise-location control. Approximate location and incident pins remain available."
-                        }
-                    },
                 )
             }
         }
@@ -2926,6 +2932,7 @@ fun GpsMapScreen(
 
 @Composable
 private fun IncidentMapActions(
+    incidentId: Long,
     needsConfirmation: Boolean,
     stacked: Boolean,
     showNavigation: Boolean = true,
@@ -2936,9 +2943,9 @@ private fun IncidentMapActions(
     val navigatePadding = focusPadding
     if (stacked) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            IncidentMapFocusButton(onFocus, Modifier.fillMaxWidth(), focusPadding)
+            IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
             if (showNavigation) {
-                IncidentMapNavigateButton(needsConfirmation, onNavigate, Modifier.fillMaxWidth(), navigatePadding)
+                IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.fillMaxWidth(), navigatePadding)
             }
         }
     } else {
@@ -2947,10 +2954,10 @@ private fun IncidentMapActions(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (showNavigation) {
-                IncidentMapFocusButton(onFocus, Modifier.weight(1f), focusPadding)
-                IncidentMapNavigateButton(needsConfirmation, onNavigate, Modifier.weight(1f), navigatePadding)
+                IncidentMapFocusButton(incidentId, onFocus, Modifier.weight(1f), focusPadding)
+                IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.weight(1f), navigatePadding)
             } else {
-                IncidentMapFocusButton(onFocus, Modifier.fillMaxWidth(), focusPadding)
+                IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
             }
         }
     }
@@ -2958,6 +2965,7 @@ private fun IncidentMapActions(
 
 @Composable
 private fun IncidentMapFocusButton(
+    incidentId: Long,
     onClick: () -> Unit,
     modifier: Modifier,
     padding: PaddingValues,
@@ -2965,7 +2973,7 @@ private fun IncidentMapFocusButton(
     androidx.compose.material3.FilledTonalButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).semantics {
-            contentDescription = "Show selected incident on map"
+            contentDescription = "Show incident #$incidentId on map"
         },
         contentPadding = padding,
     ) {
@@ -2975,6 +2983,7 @@ private fun IncidentMapFocusButton(
 
 @Composable
 private fun IncidentMapNavigateButton(
+    incidentId: Long,
     needsConfirmation: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -2984,9 +2993,9 @@ private fun IncidentMapNavigateButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).semantics {
             contentDescription = if (needsConfirmation) {
-                "Review the selected incident location before opening Google Maps"
+                "Review incident location before opening Google Maps for incident #$incidentId"
             } else {
-                "Open Google Maps driving directions to the selected incident"
+                "Open Google Maps driving directions to incident #$incidentId"
             }
         },
         contentPadding = padding,
@@ -3032,7 +3041,7 @@ private fun MapIncidentCard(
                 if (maxWidth < 360.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "${incident.publicNumberLabel} · ${incident.type.label}",
+                            "Incident #${incident.id} · ${incident.type.label}",
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.fillMaxWidth(),
@@ -3052,7 +3061,7 @@ private fun MapIncidentCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "${incident.publicNumberLabel} · ${incident.type.label}",
+                            "Incident #${incident.id} · ${incident.type.label}",
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
@@ -3102,6 +3111,7 @@ private fun MapIncidentCard(
                 // Keep the two actions identical across compact and regular widths.
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     IncidentMapActions(
+                        incidentId = incident.id,
                         needsConfirmation = needsConfirmation,
                         stacked = maxWidth < 320.dp,
                         showNavigation = showNavigationActions,

@@ -96,7 +96,6 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
       <div className="admin-account-sessions__heading">
         <div>
           <h4 id={"admin-account-sessions-title-" + profileId}>User sessions</h4>
-          <p>Session records for {accountName}.</p>
         </div>
         <div className="admin-account-sessions__heading-actions">
           {expanded && (
@@ -138,7 +137,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                 <ShieldCheck size={14} /> Source: Supabase Auth · Status: {page.source_status} · Retrieved {formatManilaDateTime(page.observed_at)} (Asia/Manila)
               </p>
               {page.items.length === 0 ? (
-                <p className="admin-account-sessions__message">No session records were returned for this account by the selected source.</p>
+                <p className="admin-account-sessions__message">No sessions were returned by Supabase Auth.</p>
               ) : (
                 <ol className="admin-account-sessions__list">
                   {page.items.map((session) => (
@@ -155,7 +154,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
                           >
                             <Search size={13} /> Open logs
                           </button>
-                          <span>Record present</span>
+                          
                         </div>
                         <dl>
                           <div><dt>Created</dt><dd>{formatManilaDateTime(session.created_at)}</dd></div>
@@ -176,7 +175,7 @@ export default function AdminAccountSessions({ profileId, accountName, onFindSes
               </div>
             </>
           ) : (
-            <p className="admin-account-sessions__message">Session records have not been loaded.</p>
+            <p className="admin-account-sessions__message">No session data loaded.</p>
           )}
         </div>
       )}
