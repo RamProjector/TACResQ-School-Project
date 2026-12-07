@@ -144,7 +144,7 @@ class SupabaseTacApi private constructor(
             // session rather than leaving an unsupported AAL1 session alive.
             auth.logout("Bearer $accessToken")
             throw UnsupportedMfaFactorException(
-                "This account has a verified MFA type that this recovery flow cannot verify. Use email recovery or contact support."
+                "This account has an MFA method this app cannot verify. Contact TACResQ support for recovery."
             )
         }
         return PhonePasswordRecoveryChallenge(
