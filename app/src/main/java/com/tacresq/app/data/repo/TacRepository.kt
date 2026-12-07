@@ -505,15 +505,27 @@ class TacRepository(
         val verified = accountApi.verifyPhoneChange(phone, code)
         val current = (sessionState.value as? SessionState.LoggedIn)?.session
             ?: throw ApiException("Your session ended. Sign in again before refreshing account details.")
-        // phone_change verification returns a replacement Auth session. Persist it
-        // before fetching the profile so subsequent requests use the fresh JWT.
-        val refreshedSession = current.copy(token = verified.accessToken ?: current.token)
-        store.save(refreshedSession)
-        mutableSessionState.value = SessionState.LoggedIn(refreshedSession)
+        // Phone-change verification returns a replacement Auth session. Publish it
+        // through the same guarded path used for MFA elevation so the API token
+        // provider is updated before the follow-up profile request.
+        val refreshedToken = verified.accessToken ?: current.token
+        saveElevatedSession(refreshedToken)
+        val refreshedSession = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session changed. Sign in again before refreshing account details.")
         val refreshedUser = api.me()
         val updated = refreshedSession.copy(user = refreshedUser)
-        store.save(updated)
-        mutableSessionState.value = SessionState.LoggedIn(updated)
+        val checkedRevision = sessionPublicationGate.currentRevision()
+        val saved = sessionPublicationGate.transitionIfCurrent(checkedRevision) {
+            if (runCatching { store.session.first() }.getOrNull() != refreshedSession) {
+                throw ApiException("Your session changed. Sign in again before refreshing account details.")
+            }
+            store.save(updated)
+            tokenHolder.value = updated.token
+            mutableSessionState.value = SessionState.LoggedIn(updated)
+        }
+        if (saved == null) {
+            throw ApiException("Your session changed. Sign in again before refreshing account details.")
+        }
         verified
     }
 
