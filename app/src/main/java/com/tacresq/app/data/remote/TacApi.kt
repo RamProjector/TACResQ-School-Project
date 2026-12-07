@@ -47,6 +47,9 @@ interface TacAccountApi {
 interface TacPasswordRecoveryApi {
     suspend fun requestPasswordRecovery(email: String)
     suspend fun verifyPasswordRecovery(tokenHash: String): PasswordRecoverySession
+    suspend fun requestPhonePasswordRecovery(phone: String)
+    suspend fun verifyPhonePasswordRecovery(phone: String, code: String): PhonePasswordRecoveryChallenge
+    suspend fun verifyPhonePasswordRecoveryMfa(accessToken: String, factorId: String, code: String): PasswordRecoverySession
     suspend fun updatePassword(accessToken: String, password: String)
 }
 
@@ -343,6 +346,11 @@ data class AuthResponse(
 data class PasswordRecoverySession(
     val accessToken: String,
     val expiresInSeconds: Long,
+)
+
+data class PhonePasswordRecoveryChallenge(
+    val recoverySession: PasswordRecoverySession,
+    val mfaFactors: List<TotpFactor>,
 )
 
 data class DutyStatusRequest(@SerializedName("duty_status") val dutyStatus: DutyStatus)
