@@ -13,6 +13,7 @@ APP_AUDIT_REPLAY = (ROOT / "tools/test_app_action_audit.sql").read_text()
 # Direct profile identity writes remain blocked; only a trusted Auth trigger can project them.
 assert "pg_trigger_depth() = 1" in MIGRATION
 assert "private.tacresq_profile_identity_projection_permits" in MIGRATION
+assert "ENABLE ROW LEVEL SECURITY" in MIGRATION
 assert "transaction_id = txid_current()" in MIGRATION
 assert "ON CONFLICT (transaction_id, auth_user_id) DO NOTHING" in MIGRATION
 assert "tacresq_sync_auth_identity_to_profile_trigger" in MIGRATION
