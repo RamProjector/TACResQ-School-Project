@@ -302,8 +302,9 @@ final class SupabaseBridge
     }
 
     /**
-     * Extract the signed Auth session claim only after /auth/v1/user has
-     * successfully validated the bearer token. This does not verify the JWT
+     * Extract the signed Auth session claim only from a token returned by a
+     * successful Supabase password-grant response, or after /auth/v1/user has
+     * validated a caller-supplied bearer token. This does not verify the JWT
      * locally and never trusts role/profile claims from its payload.
      */
     private function sessionIdFromVerifiedToken(string $accessToken, string $verifiedUserId): ?string
