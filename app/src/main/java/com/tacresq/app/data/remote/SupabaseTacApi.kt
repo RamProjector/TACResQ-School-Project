@@ -92,20 +92,9 @@ class SupabaseTacApi private constructor(
         if (expiresInSeconds !in 1L..86_400L) {
             throw IOException("The recovery session returned an invalid expiry.")
         }
-        val user = auth.factors("Bearer $accessToken")
-        val verifiedFactors = user.all.orEmpty()
-            .filter { it.status.equals("verified", ignoreCase = true) }
-            .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
-        if (verifiedFactors.any { !it.factorType.equals("totp", ignoreCase = true) }) {
-            auth.logout("Bearer $accessToken")
-            throw UnsupportedMfaFactorException(
-                "This account has an MFA method this app cannot verify. Contact TACResQ support for recovery."
-            )
-        }
         return PasswordRecoverySession(
             accessToken = accessToken,
             expiresInSeconds = expiresInSeconds,
-            mfaFactors = verifiedFactors,
         )
     }
 
