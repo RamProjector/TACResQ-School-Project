@@ -477,6 +477,7 @@ private fun GpsMapActionControls(
     enabled: Boolean,
     onShowIncidents: () -> Unit,
     onShowActiveUnits: () -> Unit,
+    onShowAll: () -> Unit,
     onLocate: () -> Unit,
 ) {
     Column(
@@ -515,6 +516,20 @@ private fun GpsMapActionControls(
                     modifier = Modifier.size(23.dp),
                 )
             }
+        }
+        androidx.compose.material3.FilledTonalIconButton(
+            onClick = onShowAll,
+            enabled = enabled,
+            modifier = Modifier.size(52.dp).semantics {
+                contentDescription = "Fit all visible map locations"
+            },
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                contentDescription = null,
+                modifier = Modifier.size(23.dp),
+            )
         }
         androidx.compose.material3.FilledTonalIconButton(
             onClick = onLocate,
@@ -2838,6 +2853,7 @@ fun GpsMapScreen(
                     enabled = mapStyleLoaded,
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
+                    onShowAll = ::showAllVisiblePoints,
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
                     },
