@@ -4,8 +4,9 @@
 
 - **Overview:** administrator-facing account totals, recent recorded system activity, and period-scoped request reporting. It includes a daily area/line trend, current status doughnut, average-versus-median assignment comparison bars, a 7/30/90-day period selector, and CSV export. It is not a dispatch operations dashboard.
 - **Users & roles:** application users, assigned roles, protected role changes, per-user activity, and each user's recorded authentication sessions.
+- **Security:** current administrator account protection (password, TOTP on/off, backup authenticators, WebAuthn passkeys, MFA assurance) and read-only session inventory for the signed-in account.
 - **System logs:** the protected event-investigation workspace for recorded user operations and session activity. Source coverage varies; an empty feed is not proof that no suspicious activity occurred.
-- **Settings:** browser-local workspace preferences and accessibility options, plus account protection controls for password changes, TOTP, backup authenticators, WebAuthn factors, and current-account session management.
+- **Settings:** browser-local workspace preferences and accessibility options only.
 
 The separate **Device Security** page is retired. Device-security source records may still be relevant to System Logs when those records exist, but the Admin portal does not present a separate global device inventory or claim that a trusted device-event feed is active.
 
