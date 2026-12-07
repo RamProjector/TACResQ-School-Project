@@ -960,7 +960,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("button", name="Sign-in & security", exact=True)).to_have_count(0)
     completed.append("Settings contains only workspace and accessibility preferences; account protection is not duplicated here")
 
-    # An account with TOTP off can still reach Settings to explicitly enable it.
+    # An account with TOTP off can still reach Security to explicitly enable it.
     off_page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(off_page, login="valid", role="admin", aal="aal1", totp_enabled=False)
     off_page.goto(BASE_URL, wait_until="domcontentloaded")
