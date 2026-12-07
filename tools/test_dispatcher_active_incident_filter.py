@@ -45,8 +45,8 @@ assert 'if (availableUnits.isEmpty())' not in pending_section and '"No responder
 assert 'Text("Review")' in pending_section and 'Text("Chat")' in pending_section, (
     "Review and chat must remain available as compact, grouped secondary actions."
 )
-assert 'horizontalArrangement = Arrangement.spacedBy(8.dp)' in pending_section, (
-    "Secondary actions must be grouped in a compact horizontal action row."
+assert 'horizontalArrangement = Arrangement.spacedBy(4.dp)' in pending_section, (
+    "Secondary actions must use the current compact horizontal spacing."
 )
 
 dialog_start = screen.index("currentAssignmentCandidate?.let")
