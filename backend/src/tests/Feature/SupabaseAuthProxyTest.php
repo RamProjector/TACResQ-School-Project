@@ -10,6 +10,7 @@ class SupabaseAuthProxyTest extends TestCase
 {
     private const EMAIL = 'android-throttle@example.test';
     private const IP = '203.0.113.10';
+    private const AUTH_USER_ID = '8e2f9d11-23b4-4c55-8c67-8f9e0a1b2c3d';
 
     protected function setUp(): void
     {
