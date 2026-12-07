@@ -80,7 +80,7 @@ private data class PendingMfaLogin(
 
 private data class PendingPhoneRecoveryMfa(
     val accessToken: String,
-    val expiresInSeconds: Long,
+    val expiresAtEpochMillis: Long,
     val factors: List<TotpFactor>,
 )
 
@@ -340,7 +340,7 @@ class TacRepository(
         if (verifiedFactors.isNotEmpty()) {
             pendingPhoneRecoveryMfa = PendingPhoneRecoveryMfa(
                 accessToken = recovery.accessToken,
-                expiresInSeconds = recovery.expiresInSeconds,
+                expiresAtEpochMillis = System.currentTimeMillis() + recovery.expiresInSeconds * 1_000L,
                 factors = verifiedFactors,
             )
             true
@@ -359,7 +359,7 @@ class TacRepository(
         require(code.matches(Regex("^[0-9]{6}$"))) {
             "Enter the six-digit code from your authenticator app."
         }
-        if (pending.expiresInSeconds !in 1L..86_400L) {
+        if (pending.expiresAtEpochMillis <= System.currentTimeMillis()) {
             pendingPhoneRecoveryMfa = null
             throw ApiException("The recovery session expired. Request a new code.")
         }
