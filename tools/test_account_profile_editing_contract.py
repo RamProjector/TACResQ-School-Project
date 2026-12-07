@@ -72,6 +72,9 @@ assert "phone_change_requested" in PHONE_MIGRATION
 assert "NEW.phone_confirmed_at IS NULL" in PHONE_MIGRATION
 assert "NEW.phone IS DISTINCT FROM OLD.phone" in PHONE_MIGRATION
 assert "Mobile number changes require SMS verification" in PHONE_MIGRATION
+assert "IF v_phone IS DISTINCT FROM pg_catalog.btrim(coalesce(v_profile.phone, ''))" in PHONE_MIGRATION
+assert "'{name}'" in PHONE_MIGRATION
+assert "'{phone}'" not in PHONE_MIGRATION
 assert "raw_user_meta_data.phone" in PHONE_MIGRATION
 assert "phone_confirmed_at" in PHONE_MIGRATION
 assert "[89][0-9]{9}" in PHONE_MIGRATION
