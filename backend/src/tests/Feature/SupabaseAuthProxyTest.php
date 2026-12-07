@@ -74,6 +74,8 @@ class SupabaseAuthProxyTest extends TestCase
             && ! array_key_exists('access_token', $request->data())
             && ! array_key_exists('refresh_token', $request->data())
         );
+        Http::assertSentCount(2); // Auth password grant plus the separate metadata-only audit write; no /auth/v1/user round-trip.
+
     }
 
     public function test_successful_login_does_not_attribute_a_mismatched_token_subject(): void
