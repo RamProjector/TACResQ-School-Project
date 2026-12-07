@@ -397,10 +397,19 @@ COMMENT ON FUNCTION public.api_my_account_deletion_request() IS
   'Returns only the authenticated caller own latest account-deletion request.';
 COMMENT ON FUNCTION public.api_withdraw_account_deletion_request() IS
   'Withdraws only the caller own request while it is still in requested state.';
-
-COMMIT;
 COMMENT ON FUNCTION public.api_admin_list_account_deletion_requests(integer, integer) IS
   'Bounded Admin AAL2-only account-deletion request queue. Direct table access remains revoked.';
 COMMENT ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text, text) IS
   'Admin AAL2-only compare-and-set review action for account-deletion requests. Approval does not itself delete Auth identities or emergency records.';
+
+REVOKE ALL ON FUNCTION public.api_admin_list_account_deletion_requests(integer, integer)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text, text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.api_admin_list_account_deletion_requests(integer, integer)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text, text)
+  TO authenticated;
+
+COMMIT;
 
