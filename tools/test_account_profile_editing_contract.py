@@ -26,7 +26,7 @@ assert "'changed_fields'" in MIGRATION
 assert "raw_user_meta_data" in MIGRATION
 assert "Name must contain between 1 and 120 characters" in MIGRATION
 assert "Mobile number must contain 7 to 15 digits" in MIGRATION
-assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in MIGRATION
+assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in " ".join(MIGRATION.split())
 
 # Android uses the RPC for name/phone and Supabase Auth for email confirmation.
 assert "interface TacAccountApi" in API
