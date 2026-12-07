@@ -4,7 +4,7 @@ This document holds implementation details and operational caveats that do not b
 
 ## Admin navigation and authorization
 
-The Admin website's primary navigation is Overview, Users & roles, System logs, and Settings. Period-scoped request reporting is consolidated into Overview, using the existing protected analytics summary RPC and distinct daily trend, status composition, and assignment-time comparison charts. Personal account security is managed inside Settings → Sign-in & security. The separate Device Security workspace has been removed from the Admin UI because the connected device registry and event writer are not operationally populated; this does not remove the underlying database sources or their inclusion in System Logs investigation results when records exist.
+The Admin website's primary navigation is Overview, Users & roles, Security, System logs, and Settings. Security contains the signed-in administrator's password, TOTP, backup-authenticator, passkey, MFA-assurance, and read-only Auth-session controls. Settings contains browser-local workspace and accessibility preferences only. The separate Device Security workspace remains retired because the connected device registry and event writer are not operationally populated; this does not remove the underlying database sources or their inclusion in System Logs investigation results when records exist.
 
 Authorization and audit requirements remain part of the application design:
 - Resolve the authenticated account and session.
@@ -15,7 +15,7 @@ Authorization and audit requirements remain part of the application design:
 
 ## Administrator TOTP setting
 
-The account-level TOTP switch is in Settings → Sign-in & security.
+The account-level TOTP switch is in Security → Account protection.
 
 ### Enable
 1. Read the current Supabase Auth factor inventory.
@@ -150,3 +150,11 @@ The System Logs screen now places a concise source-coverage disclosure below its
 Interpretation: the database contains useful session/trace-attributed application and incident events, but this is not yet complete IDS/IPS coverage. The missing device telemetry, database Auth mirror, security alert types, and exact coursework log-field contract remain open work. The Activity Log must not imply that an empty source means no suspicious activity occurred.
 
 The requirement for an administrator warning and notification remains unverified as a live feature. Do not claim role-discrepancy alerts or unauthorized-operation notifications are working until the eligibility policy, trusted event writer, notification fan-out, and delivery evidence are implemented and tested.
+
+
+## Security workspace boundaries
+
+- The Security workspace manages the currently signed-in Supabase administrator account. It does not manage the separate local Laravel Sanctum identity namespace.
+- Authenticator enrollment/removal, password changes, passkeys, and the account-wide Supabase sign-out remain bound to the existing provider session and AAL2/TOTP checks. The UI does not create a recovery bypass or claim that local Sanctum recovery is available.
+- The current account's Auth-session inventory is read-only. Returned rows prove that records were present in the selected source at retrieval time; they do not prove that a session is still valid or that an access token has expired.
+- System Logs remains the investigation surface. Its source coverage is not complete: provider Auth audit events that are not mirrored into the protected database feed, direct client requests without a writer, and absent device-security telemetry cannot be reconstructed from timestamps or account names. Empty results do not establish that no suspicious activity occurred.
