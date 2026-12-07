@@ -1310,6 +1310,21 @@ fun GpsMapScreen(
         }
     }
 
+    fun showAllVisiblePoints() {
+        val points = buildList {
+            addAll(validIncidentPoints)
+            if (role == Role.DISPATCHER) addAll(validResponderPoints)
+            deviceFix?.let { add(LatLng(it.latitude, it.longitude)) }
+        }.distinctBy { it.latitude to it.longitude }
+        if (points.isEmpty()) {
+            locationStatus = "There are no visible map locations to fit."
+            return
+        }
+        if (!ensureMapReadyForCamera()) return
+        fitMapPoints(points)
+        locationStatus = "Showing ${points.size} visible map locations."
+    }
+
     fun focusIncidentOnMap(incident: Incident) {
         selectedResponderKey = null
         routeSelectionGeneration += 1
