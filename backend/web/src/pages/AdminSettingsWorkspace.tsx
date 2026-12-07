@@ -54,7 +54,7 @@ export default function AdminSettingsWorkspace({
       <div className="admin-panel__heading">
         <h2 id="admin-settings-title">{settingsTitles[settingsPage]}</h2>
         <span className="admin-count">
-          {editablePage ? (preferencesDirty ? "Unsaved changes" : "No unsaved changes") : "Account security"}
+          {editablePage ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Account security"}
         </span>
       </div>
 
