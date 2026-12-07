@@ -225,6 +225,8 @@ class SessionStore(
         val savedAtEpochMillis: Long = System.currentTimeMillis(),
     )
 
+    enum class RequesterDraftField { INCIDENT_TYPE, DESCRIPTION, LOCATION_NOTES }
+
     data class CachedRequesterIncidents(
         val ownerUserId: Long,
         val statusesJson: String?,
@@ -475,6 +477,60 @@ class SessionStore(
                 if (saved.ownerUserId != ownerUserId) throw PendingIncidentConflictException("This chat retry belongs to another account.")
                 prefs.remove(pendingChatMessageKey)
             }
+        }
+    }
+
+    /**
+     * Merge one changed form field into the encrypted requester draft immediately.
+     * Separate field updates prevent an older UI snapshot from overwriting another field.
+     */
+    suspend fun updateRequesterDraftField(
+        ownerUserId: Long,
+        field: RequesterDraftField,
+        value: String,
+    ) = requesterDraftMutex.withLock {
+        require(ownerUserId > 0L) { "A signed-in requester account is required to save a draft." }
+        val normalized = when (field) {
+            RequesterDraftField.INCIDENT_TYPE -> value.take(64)
+            RequesterDraftField.DESCRIPTION -> value.take(2_000)
+            RequesterDraftField.LOCATION_NOTES -> value.take(500)
+        }
+
+        fun merge(current: RequesterDraft?): RequesterDraft {
+            if (current != null) requireDraftOwner(current, ownerUserId)
+            val draft = current ?: RequesterDraft(ownerUserId = ownerUserId)
+            return when (field) {
+                RequesterDraftField.INCIDENT_TYPE -> draft.copy(
+                    type = normalized.takeIf(String::isNotBlank),
+                    savedAtEpochMillis = System.currentTimeMillis(),
+                )
+                RequesterDraftField.DESCRIPTION -> draft.copy(
+                    description = normalized,
+                    savedAtEpochMillis = System.currentTimeMillis(),
+                )
+                RequesterDraftField.LOCATION_NOTES -> draft.copy(
+                    locationNotes = normalized,
+                    savedAtEpochMillis = System.currentTimeMillis(),
+                )
+            }
+        }
+
+        if (!persistSessions) {
+            inMemoryRequesterDraft = merge(inMemoryRequesterDraft)
+            return@withLock
+        }
+
+        dataStore.edit { prefs ->
+            val encoded = prefs[encryptedRequesterDraftKey]
+            val current = encoded?.let { stored ->
+                runCatching {
+                    gson.fromJson(decrypt(stored), RequesterDraft::class.java)
+                }.getOrElse {
+                    throw PendingIncidentConflictException("The saved request draft could not be restored safely.")
+                } ?: throw PendingIncidentConflictException("The saved request draft could not be restored safely.")
+            }
+            val updated = merge(current)
+            prefs[encryptedRequesterDraftKey] = encrypt(gson.toJson(updated))
         }
     }
 
