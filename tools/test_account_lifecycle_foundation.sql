@@ -381,6 +381,34 @@ BEGIN
 END;
 $profile_audit_contract$;
 
+-- A pending Auth email change is recorded without exposing the address or
+-- prematurely changing the profile's confirmed email.
+DO $email_change_request_audit_contract$
+BEGIN
+  UPDATE auth.users
+  SET email_change = 'pending-email-change@example.test'
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata = '{"changed_fields":["email_change_requested"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Pending email-change request did not create a privacy-safe audit event';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND email = 'account-lifecycle-991@example.test'
+  ) THEN
+    RAISE EXCEPTION 'Pending email-change request must not change the confirmed profile email';
+  END IF;
+END;
+$email_change_request_audit_contract$;
+
 -- Trusted fixture setup simulates the future atomic suspension transaction.
 -- Clear only the test connection's claims for the privileged fixture write,
 -- then restore the exact same JWT subject without refreshing or revoking it.
