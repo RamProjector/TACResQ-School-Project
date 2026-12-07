@@ -893,6 +893,18 @@ class TacRepository(
         )
     }
 
+    suspend fun saveRequesterDraftField(
+        field: SessionStore.RequesterDraftField,
+        value: String,
+    ): Result<Unit> = call {
+        val ownerUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+            ?: throw ApiException("Sign in as the original requester account to save this draft.")
+        if (field == SessionStore.RequesterDraftField.INCIDENT_TYPE && value.isNotBlank()) {
+            require(IncidentType.entries.any { it.name == value }) { "Choose a valid emergency type." }
+        }
+        store.updateRequesterDraftField(ownerUserId, field, value)
+    }
+
     suspend fun requesterDraft(): Result<SessionStore.RequesterDraft?> = call {
         val ownerUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
             ?: throw ApiException("Sign in as the original requester account to restore this draft.")
