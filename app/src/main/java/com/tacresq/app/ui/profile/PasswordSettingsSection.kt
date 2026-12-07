@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -82,7 +84,7 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Outlined.Lock,
+                        Icons.Outlined.Security,
                         contentDescription = null,
                         modifier = Modifier.padding(10.dp),
                     )
