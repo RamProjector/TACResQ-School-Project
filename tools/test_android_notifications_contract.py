@@ -150,9 +150,9 @@ for required in (
 gps = read("app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt")
 assert "GpsMapActionControls(" in gps and "onLocate = {" in gps, "GPS map must retain one map-side current-location control"
 assert 'contentDescription = "Locate me or refresh my current location"' in gps, "map-side locator must describe its actual action"
-assert "fun showAllVisiblePoints()" not in gps, "remove obsolete map overview callback after consolidating the locator"
+assert "fun showAllVisiblePoints()" in gps and "onShowAll = ::showAllVisiblePoints" in gps, "map overview action must remain available in the consolidated map controls"
 assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" not in gps, "GPS map must not duplicate the locator in the top header"
-assert "LocationButton(" not in gps, "secure location request must not remain as a second top locator control"
+assert "LocationButton(" in gps and "onPrecisePermissionResult = { granted ->" in gps, "secure precise-location entry point must remain in the map controls"
 shell = read("app/src/main/java/com/tacresq/app/ui/RoleShell.kt")
 assert 'MAP("GPS Map")' in shell, "GPS Map must remain a top-level destination"
 assert "GpsMapNavigationItem(selected, onDestinationSelected)" in shell
