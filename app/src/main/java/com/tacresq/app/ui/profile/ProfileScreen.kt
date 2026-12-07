@@ -345,7 +345,7 @@ fun ProfileScreen(
                                                     accountBusy = false
                                                 }
                                             },
-                                            enabled = !accountBusy,
+                                            enabled = repository.supportsAccountEditing && !accountBusy,
                                             modifier = Modifier.fillMaxWidth(),
                                         ) { Text("Refresh after email verification") }
                                         accountFeedback?.let {
