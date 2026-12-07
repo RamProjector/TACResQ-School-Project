@@ -69,6 +69,8 @@ for required in (
     "metadata = '{\"changed_fields\":[\"name\",\"phone\"]}'::jsonb",
     "direct profile identity update unexpectedly succeeded",
     "suspended caller unexpectedly updated account profile details",
+    "Auth metadata trigger unexpectedly accepted an empty name",
+    "Auth metadata trigger unexpectedly accepted an invalid phone",
     "suspended-email-change@example.test",
     "suspended caller unexpectedly changed auth metadata",
 ):
