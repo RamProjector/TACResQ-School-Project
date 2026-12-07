@@ -1,14 +1,13 @@
-## 2026-12-07 — Android Profile Security workspace
+## 2026-12-07 — Android Profile Security Material 3 refinement
 
 - Base: latest `main`; branch: `agent/android-profile-security-workspace`; PR #416 targets `main`.
-- Profile → Security now contains a Material 3 account-protection overview, signed-in password change, and the existing TOTP enrollment/management controls.
-- Password change uses the active Supabase Auth bearer token. The repository requires a live signed-in session and checks the provider's MFA assurance state before calling the existing authenticated `PUT /auth/v1/user` update. Password and confirmation values stay in composition memory, are never saved with `rememberSaveable`, and are cleared after a successful update.
-- TOTP remains backend-capability-gated, preserving verified-factor selection, pending-factor cancellation, and explicit enable/disable verification.
-- **Device-security inventory and device-management controls are intentionally excluded** from Profile → Security. No registered-device list, device history, or device revocation UI is connected to Profile.
-- Notification permission controls remain in Profile → App settings. No admin-only passkeys, provider-session inventory, or authentication-event feed is represented as an available Android feature.
-- Added `tools/test_android_profile_security_contract.py` and wired it into Source checks CI. The exact-head contract passed. Frontend review, read-only profile verification, RPC grant contract, and QA workflows have also passed.
-- Exact-head TACResQ CI (including Android debug/release builds and migration replay) and Android CodeQL are still running at the latest check. Emulator/device acceptance remains unverified.
-- PR #416 targets `main`; the branch was 0 commits behind `main` at the latest comparison and changes are limited to 7 files. No production migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed.
+- Refined Profile → Security with Material 3 theme shape tokens, tonal color roles, and clearer backend capability labels. “Available” means the configured backend supports the operation; it does not claim a password or authenticator is already configured.
+- Password form now uses theme shape tokens and persistent inline guidance for the eight-character minimum and confirmation field.
+- Authenticator enabled, disabled, and incomplete-setup states use distinct Material 3 tonal status chips. The temporary setup key is presented on a dedicated tonal surface.
+- Existing password session/MFA checks and TOTP enrollment, verified-factor, pending-factor cancellation, and disable safeguards remain unchanged.
+- Device-security inventory and device-management controls remain intentionally excluded. Notification settings remain under Profile → App settings.
+- The prior exact head `6af2adf404609282cadb91ba6cfb4a1cd8079a4b` passed its Android debug/release builds, JVM tests, lint, CodeQL, source contracts, local migration replay, integration, and QA checks. The Material 3 follow-up commits require a fresh CI run; emulator/physical-device acceptance remains unverified.
+- No production migration, Auth configuration, Edge Function, secret, Render configuration, or live data was changed.
 
 ---
 ## 2026-12-07 — Correlate Android password sign-in with trusted Auth session
