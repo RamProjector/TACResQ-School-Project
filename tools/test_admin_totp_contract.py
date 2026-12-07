@@ -6,7 +6,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 gate = (ROOT / "backend/web/src/components/AdminMfaGate.tsx").read_text()
 totp_settings = (ROOT / "backend/web/src/components/AdminTotpSettings.tsx").read_text()
-settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
 security_workspace = (ROOT / "backend/web/src/pages/AdminSecurityWorkspace.tsx").read_text()
 home = (ROOT / "backend/web/src/pages/Home.tsx").read_text()
 admin = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
@@ -34,8 +33,8 @@ assert "const refreshVersion = useRef(0)" in totp_settings, "TOTP settings refre
 assert "const requestId = ++refreshVersion.current" in totp_settings
 assert "if (requestId !== refreshVersion.current) return" in totp_settings
 assert "if (requestId === refreshVersion.current) setLoading(false)" in totp_settings, "Only the newest TOTP status request may clear the loading state."
-assert "refreshVersion.current += 1;" in totp_settings and "mountedRef.current = false;" in totp_settings, "Pending TOTP status reads and actions must be invalidated when the Settings component unmounts."
-assert "const mountedRef = useRef(false)" in totp_settings, "TOTP actions must not update the Settings view after it unmounts."
+assert "refreshVersion.current += 1;" in totp_settings and "mountedRef.current = false;" in totp_settings, "Pending TOTP status reads and actions must be invalidated when the Security workspace unmounts."
+assert "const mountedRef = useRef(false)" in totp_settings, "TOTP actions must not update the Security view after it unmounts."
 assert "mountedRef.current = true" in totp_settings and "mountedRef.current = false" in totp_settings
 assert "cleanupOwnedPendingEnrollment" not in totp_settings and "pendingEnrollmentId" not in totp_settings, (
     "Navigation must not automatically unenroll a pending factor: Supabase has no atomic conditional unenroll, "
@@ -113,9 +112,9 @@ assert "const actionInFlightRef = useRef(false)" in totp_settings
 for handler in ("startEnrollment", "verifyEnrollment", "cancelPendingEnrollment", "disableTotp"):
     body = totp_settings.split(f"async function {handler}", 1)[1].split("\n  }", 1)[0]
     assert "actionInFlightRef.current" in body, f"{handler} must synchronously lock duplicate Auth mutations."
-assert "if (busy || actionInFlightRef.current || loading || enabled || pending.length > 0) return;" in totp_settings, "The Settings enrollment flow must only enable TOTP when the account currently has no verified factor and no Auth mutation is in flight."
+assert "if (busy || actionInFlightRef.current || loading || enabled || pending.length > 0) return;" in totp_settings, "The Security page TOTP enable flow must only enable TOTP when the account currently has no verified factor and no Auth mutation is in flight."
 assert "admin-totp-security-note" not in totp_settings, "Technical implementation notes belong in repository documentation, not the Admin UI."
-assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Settings and explicitly enable it."
+assert 'return { state: "ready" };' in gate, "An administrator with TOTP off must be able to reach Security and explicitly enable it."
 
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
@@ -208,7 +207,7 @@ assert "auth.mfa.unenroll({ factorId: currentFactor.id })" in security_status, "
 cancel_backup_body = security_status.split("async function cancelBackupEnrollment()", 1)[1].split("\n  return (", 1)[0]
 assert "auth.mfa.listFactors()" in cancel_backup_body and 'currentFactor.status !== "unverified"' in cancel_backup_body, "Backup cancellation must re-read provider status and refuse to remove a factor verified in another session."
 assert cancel_backup_body.find('currentFactor.status !== "unverified"') < cancel_backup_body.find("auth.mfa.unenroll({ factorId: currentFactor.id })"), "A fresh unverified-status check must precede backup-factor cancellation."
-assert "if (!mountedRef.current) return;" in cancel_backup_body, "Backup cancellation must stop before provider mutation if the Settings view has unmounted."
+assert "if (!mountedRef.current) return;" in cancel_backup_body, "Backup cancellation must stop before provider mutation if the Security view has unmounted."
 assert "auth.mfa.unenroll(" not in gate, "The sign-in gate must not add or remove authenticator factors."
 assert "cancelEnrollment" not in gate, "Pending-factor cleanup belongs to the account Settings control."
 assert "auth.mfa.unenroll(" not in gate.split("async function prepareAdminMfa()", 1)[1].split("export default function AdminMfaGate", 1)[0], "Sign-in preparation must not delete pending factors from other devices."
