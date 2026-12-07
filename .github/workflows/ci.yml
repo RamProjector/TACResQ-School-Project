@@ -603,6 +603,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_android_chat_contract.py
 
+      - name: Check public incident reference display and ID separation
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_public_incident_reference.py
+
       - name: Check Android activity and incident lifecycle failure safety
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_activity_lifecycle_failure_safety.py
