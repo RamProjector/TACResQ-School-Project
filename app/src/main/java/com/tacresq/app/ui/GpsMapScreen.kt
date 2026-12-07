@@ -532,7 +532,7 @@ private fun GpsMapActionControls(
             shape = RoundedCornerShape(18.dp),
         ) {
             androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                imageVector = androidx.compose.material.icons.Icons.Default.ZoomOutMap,
                 contentDescription = null,
                 modifier = Modifier.size(23.dp),
             )
@@ -2896,7 +2896,7 @@ fun GpsMapScreen(
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
                     },
-                    showPreciseLocationButton = role != Role.REQUESTER && !locationProvider.hasPrecisePermission(),
+                    showPreciseLocationButton = mapStyleLoaded && role != Role.REQUESTER && !locationProvider.hasPrecisePermission(),
                     isLocationRequestInProgress = isLocationRequestInProgress,
                     onPrecisePermissionResult = { granted ->
                         if (granted || locationProvider.hasApproximatePermission()) {
@@ -2911,6 +2911,7 @@ fun GpsMapScreen(
                         if (locationProvider.hasApproximatePermission()) {
                             locateOnce()
                         } else {
+                            showAppSettingsAction = true
                             locationStatus = "Could not open the secure precise-location control. Approximate location and incident pins remain available."
                         }
                     },
