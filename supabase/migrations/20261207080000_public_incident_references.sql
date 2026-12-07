@@ -28,6 +28,42 @@ BEGIN
 END;
 $$;
 
+-- Do not return the internal incident primary key in the duplicate-request error.
+-- The caller already knows they have an active request; the internal ID is not a public reference.
+CREATE OR REPLACE FUNCTION public.tacresq_guard_single_active_incident()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  active_id bigint;
+BEGIN
+  PERFORM 1
+    FROM public.profiles
+   WHERE id = NEW.requester_id
+   FOR UPDATE;
+
+  SELECT id
+    INTO active_id
+    FROM public.incidents
+   WHERE requester_id = NEW.requester_id
+     AND status NOT IN ('resolved', 'cancelled')
+   ORDER BY created_at DESC
+   LIMIT 1;
+
+  IF active_id IS NOT NULL THEN
+    RAISE EXCEPTION
+      'You already have an active request. Cancel it while pending or contact dispatch if a unit may be responding.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.tacresq_guard_single_active_incident() FROM PUBLIC, anon, authenticated;
+
 -- Keep all existing authorization predicates and payload fields; expose only the
 -- new public label in addition to the internal id needed by app operations.
 CREATE OR REPLACE FUNCTION public.api_my_incidents()

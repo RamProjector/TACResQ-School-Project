@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261023031810_requester_single_active_and_cancel.sql").read_text().lower()
 GUARD_FIX = (ROOT / "supabase/migrations/20261112215815_allow_requester_pending_cancellation.sql").read_text().lower()
+PUBLIC_REFERENCE_FIX = (ROOT / "supabase/migrations/20261207080000_public_incident_references.sql").read_text().lower()
 DISPATCHER_FIX = (ROOT / "supabase/migrations/20261122050825_dispatch_managed_incident_progress.sql").read_text().lower()
 SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text()
 REPO = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
@@ -14,7 +15,7 @@ FAKE = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt").re
 checks = {
     "database trigger serializes all incident creation by requester": "before insert on public.incidents" in MIGRATION and "from public.profiles" in MIGRATION and "for update" in MIGRATION,
     "resolved and cancelled requests do not block a new request": "status not in ('resolved', 'cancelled')" in MIGRATION,
-    "active duplicate request gets a clear rejection": "you already have active request #%" in MIGRATION,
+    "active duplicate request gets a clear rejection without exposing the internal ID": "you already have active request #%" in MIGRATION and "you already have an active request." in PUBLIC_REFERENCE_FIX and "active request #%" not in PUBLIC_REFERENCE_FIX,
     "idempotent RPC takes a row lock before insert": "from public.profiles" in MIGRATION and "for update;" in MIGRATION,
     "cancellation requires authenticated requester role": "auth.uid() is null" in MIGRATION and "profile_row.role <> 'requester'" in MIGRATION,
     "cancellation only applies to requests owned by requester": "requester_id = profile_row.id" in MIGRATION,

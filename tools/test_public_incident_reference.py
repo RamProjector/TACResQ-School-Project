@@ -18,6 +18,8 @@ NOTIFY = (ROOT / "supabase/functions/tacresq-notify/index.ts").read_text()
 assert "ADD COLUMN IF NOT EXISTS incident_reference text NOT NULL" in MIGRATION
 assert "incidents_incident_reference_uidx" in MIGRATION
 assert "incidents_incident_reference_format_check" in MIGRATION
+assert "active request #%" not in MIGRATION.lower()
+assert "you already have an active request." in MIGRATION.lower()
 assert MIGRATION.count("'incident_reference', i.incident_reference") >= 2
 assert "'incident_reference',i.incident_reference" in MIGRATION
 assert '@SerializedName("incident_reference") val incidentReference: String?' in MODEL
