@@ -57,13 +57,13 @@ def test_current_overview_directory_and_logs_have_distinct_compositions():
 
 def test_primary_navigation_keeps_reporting_inside_overview():
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
+    expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Security"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
     assert 'name === "analytics"' not in NAV_ICON
-    assert '["overview", "users", "audit", "settings"]' in SOURCE
+    assert '["overview", "users", "audit", "security", "settings"]' in SOURCE
     assert 'label: "Analytics & reports"' not in nav
-    for removed in ("Data & continuity", 'label: "Security"', 'label: "Device security"'):
+    for removed in ("Data & continuity", 'label: "Device security"'):
         assert removed not in nav
 
 
@@ -108,10 +108,12 @@ def test_shared_resolution_styles_load_before_page_composition_styles():
     assert SOURCE.index('import "./AdminResolution.css";') < SOURCE.index('import "./AdminPageComposition.css";')
 
 
-def test_retired_device_security_route_is_not_a_primary_workspace():
-    assert '"security"' not in SOURCE.split("type AdminSection =", 1)[1].split(";", 1)[0]
-    assert '"security"' not in SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    assert '"security"' not in SOURCE.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
+def test_account_security_is_primary_but_device_registry_workspace_remains_retired():
+    assert '"security"' in SOURCE.split("type AdminSection =", 1)[1].split(";", 1)[0]
+    assert 'label: "Security"' in SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
+    assert '"security"' in SOURCE.split("function resolveAdminSection", 1)[1].split("\\n}", 1)[0]
+    assert 'import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace"' in SOURCE
+    assert "<AdminSecurityWorkspace" in SOURCE
     assert "AdminDeviceSecurity" not in SOURCE
     assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").exists()
     assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").exists()
