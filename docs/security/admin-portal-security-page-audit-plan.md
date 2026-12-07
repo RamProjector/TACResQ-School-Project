@@ -175,3 +175,13 @@ The sole-factor warning and contradictory Remove control are implemented. The lo
 - Before enrolling a backup authenticator, the page re-reads the factor inventory and checks the current TOTP factor count and names. The client-side count is a usability guard, not a replacement for Supabase-side limits.
 - Static source-contract assertions cover centralized TOTP parsing, fresh inventory reads, stale target handling, last-factor protection, and enrollment-limit checks.
 - Cross-device races still require disposable-project integration tests. A read followed by a mutation is not a database transaction, and this client-side guard does not establish server-side serialization.
+
+
+## Dedicated Security workspace restoration (2026-12-07)
+
+- Restored Security as a top-level Admin destination and moved the signed-in administrator's account-protection controls out of Settings. Settings now contains only browser-local workspace and accessibility preferences.
+- The Security workspace groups password change, the primary TOTP on/off control, current Supabase Auth assurance/factor status, backup-authenticator management, WebAuthn passkeys, and the current administrator's read-only Auth-session inventory.
+- Existing provider-side AAL2/TOTP checks, factor inventory validation, sole-factor lockout protection, and global sign-out behavior remain in their existing components. This page composition does not create a new recovery endpoint or bypass.
+- The session inventory is a source-scoped, read-only list. A returned Auth session row is not proof of current validity; the reader does not expose token material or terminate sessions.
+- The separate Device Security registry workspace remains retired in this PR. System Logs remains the investigation surface and does not claim to be a complete alert engine. Missing provider Auth mirror/device telemetry is not inferred from timestamps or account names.
+- Legacy `adminPage=settings&adminSettings=security` bookmarks resolve to the new Security destination; no account data, migrations, grants, Auth provider settings, or production configuration changed.
