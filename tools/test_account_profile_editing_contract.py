@@ -7,6 +7,7 @@ REMOTE = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.k
 API = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
 REPOSITORY = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt").read_text()
+REPLAY = (ROOT / "tools/test_supabase_migration_replay.sh").read_text()
 
 # Direct profile identity writes remain blocked; only a trusted Auth trigger can project them.
 assert "pg_trigger_depth() = 1" in MIGRATION
@@ -16,6 +17,7 @@ assert "ON CONFLICT (transaction_id, auth_user_id) DO NOTHING" in MIGRATION
 assert "tacresq_sync_auth_identity_to_profile_trigger" in MIGRATION
 assert "AFTER UPDATE OF email, email_change, raw_user_meta_data ON auth.users" in MIGRATION
 assert "NEW.email_change IS DISTINCT FROM OLD.email_change" in MIGRATION
+assert "email_change text" in REPLAY
 assert "NEW.id IS DISTINCT FROM OLD.id" in MIGRATION
 assert "NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id" in MIGRATION
 
