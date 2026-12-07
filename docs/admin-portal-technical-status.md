@@ -158,3 +158,29 @@ The requirement for an administrator warning and notification remains unverified
 - Authenticator enrollment/removal, password changes, passkeys, and the account-wide Supabase sign-out remain bound to the existing provider session and AAL2/TOTP checks. The UI does not create a recovery bypass or claim that local Sanctum recovery is available.
 - The current account's Auth-session inventory is read-only. Returned rows prove that records were present in the selected source at retrieval time; they do not prove that a session is still valid or that an access token has expired.
 - System Logs remains the investigation surface. Its source coverage is not complete: provider Auth audit events that are not mirrored into the protected database feed, direct client requests without a writer, and absent device-security telemetry cannot be reconstructed from timestamps or account names. Empty results do not establish that no suspicious activity occurred.
+
+## 2026-12-07 connected source and error-log verification
+
+A read-only inspection of the connected Supabase project returned the following current counts:
+
+| Source | Rows | Auth-session references |
+|---|---:|---:|
+| `app_action_audit_logs` | 76 | 76 |
+| `api_operation_logs` | 45 | 0 |
+| `incident_status_logs` | 64 | 62 |
+| `incident_assignment_events` | 14 | 14 |
+| `admin_audit_logs` | 1 | 0 |
+| `account_lifecycle_audit_logs` | 0 | 0 |
+| `device_security_events` | 0 | 0 |
+| `auth.audit_log_entries` | 0 | — |
+| `fcm_delivery_attempts` | 0 | — |
+
+The 45 API-operation rows comprised 41 successful and 4 rejected Supabase password sign-ins. All had trace IDs, but none had a trusted Auth actor/session reference. Persistent notifications contained 112 incident-only records; no security-alert event type was present. The separate external `auth_audit_logs` stream contained 49 entries in the queried 24-hour window, but those are not mirrored into the Postgres Auth table used by the Admin investigation RPC.
+
+The deployed Edge Function inventory contained `tacresq-notify` and `tacresq-incident-chat-download`; `tacresq-device-verifier` was not deployed. The device registry/event tables remain unpopulated in this snapshot.
+
+The preceding 24-hour unified-log query returned 2,081 Edge API requests and no HTTP 5xx responses. It showed 19 HTTP 403 `bad_jwt` responses on `/auth/v1/user` and 8 HTTP 401 responses on notification/FCM RPC paths. Four PostgREST SQLSTATE 42501 entries were permission-denied calls to authenticated-only functions; a live ACL query confirmed `authenticated` has EXECUTE and `anon` does not for the affected RPCs. Do not broaden grants to hide missing/invalid bearer-token failures. Two SQL errors came from the separate management API query path, not the PostgREST application path.
+
+Repository branch `agent/android-login-session-correlation` adds actor/session attribution to future successful Android password-grant audit events only when the trusted Supabase response user UUID matches the token subject and a valid session UUID is present. It does not backfill existing rows, collect IP/device metadata, or cover Admin web direct Auth operations. This is code on a review branch, not a deployed production fix.
+
+The full IDS/IPS and alerting gap remains: role eligibility is undefined; direct-client denied-operation evidence is incomplete; trusted device event ingestion is not deployed; the Auth Postgres mirror is empty; and no security-alert event writer, notification fan-out, or security-delivery monitoring is live. No production database, Auth setting, Edge Function, secret, Render configuration, or live record was changed by this verification.
