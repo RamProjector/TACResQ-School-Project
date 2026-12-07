@@ -88,7 +88,7 @@ import com.tacresq.app.ui.notifications.NotificationsViewModel
 import com.tacresq.app.ui.notifications.NotificationsAndSafetyScreen
 import com.tacresq.app.ui.chat.IncidentChatViewModel
 import com.tacresq.app.ui.chat.IncidentChatScreen
-import com.tacresq.app.ui.profile.TotpSettingsSection
+import com.tacresq.app.ui.profile.ProfileScreen
 import com.tacresq.app.data.repo.TacRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -636,17 +636,6 @@ internal fun RoleSectionScreen(
         NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat, incidents = incidents)
         return
     }
-    var showSignOutConfirmation by remember(user.id) { mutableStateOf(false) }
-    var showPrivacyPolicyDialog by remember(user.id) { mutableStateOf(false) }
-    var showAccountDeletionDialog by remember(user.id) { mutableStateOf(false) }
-    var showHelpGuideDialog by remember(user.id) { mutableStateOf(false) }
-    var profileSubpage by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
-    BackHandler(enabled = destination == AppDestination.PROFILE && profileSubpage != null) {
-        profileSubpage = null
-    }
-    LaunchedEffect(destination) {
-        if (destination != AppDestination.PROFILE) profileSubpage = null
-    }
     val role = user.role
     val isHistory = destination == AppDestination.SECONDARY && role != Role.DISPATCHER && role != Role.ADMIN
     val title = when (destination) {
@@ -658,13 +647,13 @@ internal fun RoleSectionScreen(
         }
         AppDestination.CHAT -> "Messages"
         AppDestination.ALERTS -> "Notifications"
-        AppDestination.PROFILE -> profileSubpage ?: "Profile"
+        AppDestination.PROFILE -> "Profile"
         AppDestination.PRIMARY, AppDestination.MAP -> "TACResQ"
     }
     val activeCount = incidents.count { it.status.isActive }
     val completedCount = incidents.count { !it.status.isActive }
     val sectionScrollState = rememberScrollState()
-    val sectionScrollModifier = if (destination == AppDestination.CHAT) {
+    val sectionScrollModifier = if (destination == AppDestination.CHAT || destination == AppDestination.PROFILE) {
         // A LazyColumn must not be measured inside a vertically scrolling parent.
         // Keep the conversation list as the single scroll container when requests exist.
         Modifier
@@ -865,254 +854,18 @@ internal fun RoleSectionScreen(
             destination == AppDestination.ALERTS -> Unit
 
             destination == AppDestination.PROFILE -> {
-                val initials = user.name.split(" ")
-                    .mapNotNull { it.firstOrNull()?.toString() }
-                    .take(2)
-                    .joinToString("")
-                    .ifBlank { "TR" }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    if (profileSubpage == null) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            colors = androidx.compose.material3.CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(56.dp),
-                                    shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(initials, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(user.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    StatusPill(role.label, MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                        ProfileNavigationCard("Account", "Contact details and sign-in session") { profileSubpage = "Account" }
-                        ProfileNavigationCard("Security", "Two-step verification and account protection") { profileSubpage = "Security" }
-                        ProfileNavigationCard("App settings", "Appearance and notification preferences") { profileSubpage = "App settings" }
-                        ProfileNavigationCard("Privacy & account", "Privacy notice and account information") { profileSubpage = "Privacy & account" }
-                        ProfileNavigationCard("Safety & help", "Emergency guidance and location-sharing information") { profileSubpage = "Safety & help" }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            androidx.compose.material3.TextButton(onClick = { profileSubpage = null }) {
-                                Text("Back to profile")
-                            }
-                        }
-                        when (profileSubpage) {
-                            "Account" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        ProfileDetail("Name", user.name)
-                                        ProfileDetail("Email", user.email)
-                                        ProfileDetail("Role", role.label)
-                                        user.phone?.takeIf { it.isNotBlank() }?.let { ProfileDetail("Mobile", it) }
-                                    }
-                                }
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { showSignOutConfirmation = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                ) { Text("Sign out") }
-                            }
-                            "Security" -> {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("Two-step verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("Use an authenticator app to add a rotating six-digit code to your account sign-in security.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    TotpSettingsSection(repository = repository, accountId = user.id)
-                                }
-                            }
-                            "App settings" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            com.tacresq.app.ui.theme.ThemeMode.entries.forEach { mode ->
-                                                androidx.compose.material3.FilterChip(
-                                                    selected = themeMode == mode,
-                                                    onClick = { onThemeModeChanged(mode) },
-                                                    label = { Text(mode.label) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                        }
-                                        androidx.compose.material3.HorizontalDivider()
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text("Notifications", style = MaterialTheme.typography.titleSmall)
-                                                Text(
-                                                    if (notificationsEnabled) "Enabled on this device" else "Disabled on this device",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            androidx.compose.material3.Switch(
-                                                checked = notificationsEnabled,
-                                                onCheckedChange = { enabled ->
-                                                    if (enabled) onRequestNotificationPermission()
-                                                    else openAppNotificationSettings(context)
-                                                },
-                                            )
-                                        }
-                                        Text(
-                                            "Android controls notification permission. Changes made in system settings are reflected here when you return.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                            "Privacy & account" -> {
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text("Privacy notice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        Text("Review what information TACResQ uses during emergency response and how account information is handled.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        androidx.compose.material3.OutlinedButton(
-                                            onClick = { showPrivacyPolicyDialog = true },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        ) { Text("Read Privacy Policy") }
-                                        androidx.compose.material3.TextButton(
-                                            onClick = { showAccountDeletionDialog = true },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Account deletion information") }
-                                    }
-                                }
-                            }
-                            "Safety & help" -> {
-                                Text("Safety & privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                GuidanceCard("Emergency help", "For immediate danger, contact local emergency services. Do not wait for an app update.")
-                                GuidanceCard("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
-                                GuidanceCard("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
-                                GuidanceCard("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { showHelpGuideDialog = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                ) { Text("Emergency Help & Operation Guide") }
-                            }
-                        }
-                    }
-                }
-
-                // Privacy Policy Dialog (RA 10173 DPA & TACRU Standards)
-                if (showPrivacyPolicyDialog) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { showPrivacyPolicyDialog = false },
-                        title = { Text("TACResQ Privacy Notice (RA 10173)") },
-                        text = {
-                            Column(
-                                modifier = Modifier.verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    "In compliance with the Philippine Data Privacy Act of 2012 (RA 10173) and Tacloban City Rescue Unit (TACRU) standards:",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text("• Personal Information Controller: Tacloban City Rescue Unit (TACRU) & TACResQ Project.", style = MaterialTheme.typography.bodySmall)
-                                Text("• Data Collected: User contact details, exact device GPS location fixes, emergency request notes, and incident chat communication.", style = MaterialTheme.typography.bodySmall)
-                                Text("• Purpose & Lawful Basis: Emergency response dispatch, field unit coordination, and public safety under RA 10121 and RA 10173.", style = MaterialTheme.typography.bodySmall)
-                                Text("• Data Subject Rights: Under RA 10173, you have the right to be informed, access, object, request erasure/blocking, and file complaints.", style = MaterialTheme.typography.bodySmall)
-                                Text("• Retention & Security: Data is transmitted over encrypted channels and retained strictly for official emergency response logs and audit compliance.", style = MaterialTheme.typography.bodySmall)
-                            }
-                        },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = { showPrivacyPolicyDialog = false },
-                            ) { Text("Close") }
-                        },
-                    )
-                }
-
-                // Information only: no deletion request is sent by this dialog.
-                if (showAccountDeletionDialog) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { showAccountDeletionDialog = false },
-                        title = { Text("Account deletion information") },
-                        text = {
-                            Text(
-                                "An in-app deletion request is not connected yet. This dialog does not submit or register a request. Contact the TACResQ administrator through your organization's official support channel and wait for confirmation. Emergency response records may be retained where legally required."
-                            )
-                        },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = { showAccountDeletionDialog = false },
-                            ) { Text("Close") }
-                        },
-                    )
-                }
-
-                // Help Guide Dialog
-                if (showHelpGuideDialog) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { showHelpGuideDialog = false },
-                        title = { Text("Emergency Help & Operation Guide") },
-                        text = {
-                            Column(
-                                modifier = Modifier.verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text("TACResQ System Usage Guidelines", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                Text("1. Emergency Requests: Tap the SOS request button, pick the incident type (Medical, Fire, Vehicular, Disaster, Other), add optional notes, check the map pin, and confirm.", style = MaterialTheme.typography.bodySmall)
-                                Text("2. Location Verification: Verify the map pin against an accessible landmark. GPS can drift indoors or in high-density areas.", style = MaterialTheme.typography.bodySmall)
-                                Text("3. Status Updates: Dispatchers assign available responders. Responders update their status (En Route, On Scene, Transporting, Resolved) step by step.", style = MaterialTheme.typography.bodySmall)
-                                Text("4. Immediate Life Danger: For immediate life-threatening emergencies, call TACRU or local emergency hotlines directly. Do not wait solely for an app notification.", style = MaterialTheme.typography.bodySmall)
-                            }
-                        },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = { showHelpGuideDialog = false },
-                            ) { Text("Got it") }
-                        },
-                    )
-                }
-                if (showSignOutConfirmation) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { showSignOutConfirmation = false },
-                        title = { Text("Sign out of TACResQ?") },
-                        text = { Text("Your emergency requests will remain active. Signing out only ends this account session.") },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = {
-                                    showSignOutConfirmation = false
-                                    logout()
-                                },
-                            ) { Text("Sign out") }
-                        },
-                        dismissButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = { showSignOutConfirmation = false },
-                            ) { Text("Cancel") }
-                        },
-                    )
-                }
+                ProfileScreen(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    user = user,
+                    repository = repository,
+                    themeMode = themeMode,
+                    onThemeModeChanged = onThemeModeChanged,
+                    notificationsEnabled = notificationsEnabled,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onOpenNotificationSettings = { openAppNotificationSettings(context) },
+                    onSignOut = logout,
+                )
+            }
             }
         }
     }
