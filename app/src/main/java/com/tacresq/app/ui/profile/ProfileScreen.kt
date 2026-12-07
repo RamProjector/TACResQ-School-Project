@@ -296,7 +296,7 @@ fun ProfileScreen(
                                             onValueChange = { accountEmail = it },
                                             label = { Text("New email address") },
                                             singleLine = true,
-                                            enabled = !accountBusy,
+                                            enabled = repository.supportsAccountEditing && !accountBusy,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                         Button(
