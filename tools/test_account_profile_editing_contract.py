@@ -52,6 +52,9 @@ assert "pendingEmailChange" in REMOTE
 assert "new_email" in REMOTE
 assert "Request email change" in SCREEN
 assert "Refresh after email verification" in SCREEN
+assert "import androidx.compose.foundation.text.KeyboardOptions" in SCREEN
+assert "KeyboardType.Phone" in SCREEN
+assert "KeyboardType.Email" in SCREEN
 assert "accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()" in SCREEN
 assert "repository.supportsAccountEditing && !accountBusy" in SCREEN
 assert "account audit log" in SCREEN
