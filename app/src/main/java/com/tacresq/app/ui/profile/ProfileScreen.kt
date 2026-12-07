@@ -736,14 +736,55 @@ fun ProfileScreen(
                                 }
                                 "Safety & help" -> {
                                     ProfileInfoCard {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier.size(44.dp),
+                                                shape = MaterialTheme.shapes.large,
+                                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.HelpOutline,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(23.dp),
+                                                    )
+                                                }
+                                            }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            ) {
+                                                Text("Help for safer response", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    "Practical reminders for emergencies and location sharing",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    ProfileInfoCard {
+                                        Text("Emergency response", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         GuidanceItem("Emergency help", "For immediate danger, contact local emergency services. Do not wait for an app update.")
+                                    }
+                                    ProfileInfoCard {
+                                        Text("Location awareness", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         GuidanceItem("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                         GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
+                                    }
+                                    ProfileInfoCard {
+                                        Text("Protect personal information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         GuidanceItem("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
                                         OutlinedButton(
                                             onClick = { showHelpGuideDialog = true },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        ) { Text("Emergency Help & Operation Guide") }
+                                        ) { Text("Open emergency operation guide") }
                                     }
                                 }
                             }
