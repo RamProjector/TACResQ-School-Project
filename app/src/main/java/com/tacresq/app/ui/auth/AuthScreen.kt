@@ -86,6 +86,12 @@ enum class PasswordRecoveryStage {
     REQUEST,
     SENDING,
     EMAIL_SENT,
+    PHONE_REQUEST,
+    PHONE_SENDING,
+    PHONE_SENT,
+    PHONE_VERIFYING,
+    MFA_REQUIRED,
+    MFA_VERIFYING,
     VERIFYING,
     SET_PASSWORD,
     SAVING_PASSWORD,
@@ -105,6 +111,9 @@ data class AuthUiState(
     val recoveryInfo: String? = null,
     val recoveryError: String? = null,
     val recoveryRetryAfterSeconds: Int = 0,
+    val recoveryMfaFactors: List<TotpFactor> = emptyList(),
+    val selectedRecoveryMfaFactorId: String? = null,
+    val recoveryMfaError: String? = null,
     val mfaRequired: Boolean = false,
     val mfaFactors: List<TotpFactor> = emptyList(),
     val selectedMfaFactorId: String? = null,
@@ -153,6 +162,22 @@ class AuthViewModel internal constructor(
             recoveryStage = PasswordRecoveryStage.REQUEST,
             recoveryInfo = null,
             recoveryError = null,
+            recoveryMfaFactors = emptyList(),
+            selectedRecoveryMfaFactorId = null,
+            recoveryMfaError = null,
+        )
+    }
+
+    fun beginPhonePasswordRecovery() {
+        _state.value = _state.value.copy(
+            error = null,
+            info = null,
+            recoveryStage = PasswordRecoveryStage.PHONE_REQUEST,
+            recoveryInfo = null,
+            recoveryError = null,
+            recoveryMfaFactors = emptyList(),
+            selectedRecoveryMfaFactorId = null,
+            recoveryMfaError = null,
         )
     }
 
@@ -207,6 +232,153 @@ class AuthViewModel internal constructor(
                     recoveryStage = PasswordRecoveryStage.EMAIL_SENT,
                     recoveryError = null,
                     recoveryInfo = "If an account matches that address, a recovery link will be sent.",
+                )
+            }
+        }
+    }
+
+    fun requestPhonePasswordRecovery(phone: String) {
+        val normalizedPhone = phone.trim()
+        if (!normalizedPhone.matches(Regex("^\\+63[89][0-9]{9}$"))) {
+            _state.value = _state.value.copy(
+                recoveryStage = PasswordRecoveryStage.PHONE_REQUEST,
+                recoveryError = "Enter a valid Philippine mobile number in +63 format.",
+            )
+            return
+        }
+        val remaining = recoveryCooldown.remainingSeconds(elapsedRealtime())
+        if (remaining > 0) {
+            _state.value = _state.value.copy(recoveryRetryAfterSeconds = remaining)
+            startRecoveryCooldownTicker()
+            return
+        }
+        if (_state.value.recoveryStage == PasswordRecoveryStage.PHONE_SENDING) return
+        _state.value = _state.value.copy(
+            recoveryStage = PasswordRecoveryStage.PHONE_SENDING,
+            recoveryError = null,
+            recoveryInfo = null,
+            recoveryMfaError = null,
+        )
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            val result = repo.requestPhonePasswordRecovery(normalizedPhone)
+            val failure = result.exceptionOrNull()
+            if (failure != null) {
+                val rateLimited = failure is ApiException && failure.httpCode == 429
+                val retryAfter = if (rateLimited) {
+                    (failure as? ApiException)?.retryAfterSeconds?.coerceIn(1, 900) ?: 60
+                } else null
+                if (retryAfter != null) {
+                    recoveryCooldown.start(elapsedRealtime(), retryAfter * 1_000L)
+                    startRecoveryCooldownTicker()
+                }
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.PHONE_REQUEST,
+                    recoveryError = if (rateLimited) {
+                        "Too many recovery requests. Wait before trying again."
+                    } else {
+                        "We couldn't process that request right now. Check the number or try again later."
+                    },
+                )
+            } else {
+                recoveryCooldown.start(elapsedRealtime(), 60_000L)
+                startRecoveryCooldownTicker()
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.PHONE_SENT,
+                    recoveryError = null,
+                    recoveryInfo = "If an account matches that number, a recovery code will be sent.",
+                )
+            }
+        }
+    }
+
+    fun verifyPhonePasswordRecovery(phone: String, code: String) {
+        if (!code.matches(Regex("^[0-9]{6}$"))) {
+            _state.value = _state.value.copy(recoveryError = "Enter the six-digit SMS code.")
+            return
+        }
+        if (_state.value.recoveryStage == PasswordRecoveryStage.PHONE_VERIFYING) return
+        _state.value = _state.value.copy(
+            recoveryStage = PasswordRecoveryStage.PHONE_VERIFYING,
+            recoveryError = null,
+            recoveryInfo = null,
+        )
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            val result = repo.verifyPhonePasswordRecovery(phone.trim(), code)
+            val failure = result.exceptionOrNull()
+            if (failure != null) {
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.PHONE_SENT,
+                    recoveryError = when (failure) {
+                        is UnsupportedMfaFactorException -> failure.message
+                            ?: "This account uses an authenticator that this recovery flow cannot verify. Use email recovery or contact support."
+                        is ApiException -> if (failure.httpCode == 429) {
+                            "Too many verification attempts. Wait before trying again."
+                        } else {
+                            "The code could not be verified. Check it and request a new code if it has expired."
+                        }
+                        else -> "The code could not be verified. Check it and request a new code if it has expired."
+                    },
+                )
+            } else if (result.getOrNull() == true) {
+                val factors = repo.pendingRecoveryMfaFactors
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.MFA_REQUIRED,
+                    recoveryMfaFactors = factors,
+                    selectedRecoveryMfaFactorId = factors.firstOrNull()?.id,
+                    recoveryError = null,
+                    recoveryInfo = "This account has two-step verification enabled. Verify an authenticator before changing the password.",
+                )
+            } else {
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                    recoveryError = null,
+                    recoveryInfo = "Your mobile number has been verified. Choose a new password.",
+                )
+            }
+        }
+    }
+
+    fun selectRecoveryMfaFactor(factorId: String) {
+        if (_state.value.recoveryStage != PasswordRecoveryStage.MFA_REQUIRED) return
+        if (_state.value.recoveryMfaFactors.none { it.id == factorId }) return
+        _state.value = _state.value.copy(
+            selectedRecoveryMfaFactorId = factorId,
+            recoveryMfaError = null,
+        )
+    }
+
+    fun completePhonePasswordRecoveryMfa(code: String) {
+        if (_state.value.recoveryStage != PasswordRecoveryStage.MFA_REQUIRED) return
+        if (!code.matches(Regex("^[0-9]{6}$"))) {
+            _state.value = _state.value.copy(recoveryMfaError = "Enter the six-digit authenticator code.")
+            return
+        }
+        val factorId = _state.value.selectedRecoveryMfaFactorId
+        if (factorId.isNullOrBlank() || _state.value.recoveryMfaFactors.none { it.id == factorId }) {
+            _state.value = _state.value.copy(recoveryMfaError = "Choose an authenticator linked to this account.")
+            return
+        }
+        _state.value = _state.value.copy(
+            recoveryStage = PasswordRecoveryStage.MFA_VERIFYING,
+            recoveryMfaError = null,
+        )
+        recoveryJob?.cancel()
+        recoveryJob = viewModelScope.launch {
+            val result = repo.completePhonePasswordRecoveryMfa(code, factorId)
+            if (result.isSuccess) {
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
+                    recoveryInfo = "Your mobile number and authenticator have been verified. Choose a new password.",
+                    recoveryError = null,
+                    recoveryMfaError = null,
+                )
+            } else {
+                _state.value = _state.value.copy(
+                    recoveryStage = PasswordRecoveryStage.MFA_REQUIRED,
+                    recoveryMfaError = result.exceptionOrNull()?.message
+                        ?: "The authenticator code could not be verified.",
                 )
             }
         }
@@ -313,6 +485,7 @@ class AuthViewModel internal constructor(
     fun cancelPasswordRecovery() {
         recoveryJob?.cancel()
         recoveryJob = null
+        repo.cancelPhonePasswordRecovery()
         recoveryCooldownJob?.cancel()
         recoveryCooldownJob = null
         viewModelScope.launch { repo.clearPasswordRecovery() }
@@ -566,11 +739,18 @@ fun AuthScreen(
     if (state.recoveryStage != PasswordRecoveryStage.NONE) {
         CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
             PasswordRecoveryScreen(
-            state = state,
-            email = recoveryEmail,
-            onEmailChanged = { recoveryEmail = it },
-            onRequest = { vm.requestPasswordRecovery(recoveryEmail) },
-            onUpdatePassword = vm::updateRecoveredPassword,
+                state = state,
+                email = recoveryEmail,
+                onEmailChanged = { recoveryEmail = it },
+                onRequest = { vm.requestPasswordRecovery(recoveryEmail) },
+                onRequestPhone = vm::requestPhonePasswordRecovery,
+                onVerifyPhone = vm::verifyPhonePasswordRecovery,
+                onSelectMethod = { usePhone ->
+                    if (usePhone) vm.beginPhonePasswordRecovery() else vm.beginPasswordRecovery()
+                },
+                onSelectRecoveryMfaFactor = vm::selectRecoveryMfaFactor,
+                onCompleteRecoveryMfa = vm::completePhonePasswordRecoveryMfa,
+                onUpdatePassword = vm::updateRecoveredPassword,
                 onCancel = vm::cancelPasswordRecovery,
             )
         }
@@ -1010,18 +1190,33 @@ private fun PasswordRecoveryScreen(
     email: String,
     onEmailChanged: (String) -> Unit,
     onRequest: () -> Unit,
+    onRequestPhone: (String) -> Unit,
+    onVerifyPhone: (String, String) -> Unit,
+    onSelectMethod: (Boolean) -> Unit,
+    onSelectRecoveryMfaFactor: (String) -> Unit,
+    onCompleteRecoveryMfa: (String) -> Unit,
     onUpdatePassword: (String, String) -> Unit,
     onCancel: () -> Unit,
 ) {
+    var method by rememberSaveable { mutableStateOf("email") }
+    var phone by remember { mutableStateOf("") }
+    var smsCode by remember { mutableStateOf("") }
+    var mfaCode by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    val requesting = state.recoveryStage in setOf(
+    val emailRequesting = state.recoveryStage in setOf(
         PasswordRecoveryStage.REQUEST,
         PasswordRecoveryStage.SENDING,
         PasswordRecoveryStage.EMAIL_SENT,
+    )
+    val phoneRequesting = state.recoveryStage in setOf(
+        PasswordRecoveryStage.PHONE_REQUEST,
+        PasswordRecoveryStage.PHONE_SENDING,
+        PasswordRecoveryStage.PHONE_SENT,
+        PasswordRecoveryStage.PHONE_VERIFYING,
     )
     val patternColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.055f)
     Column(
@@ -1090,6 +1285,8 @@ private fun PasswordRecoveryScreen(
                 Text(
                     when (state.recoveryStage) {
                         PasswordRecoveryStage.VERIFYING -> "Verifying recovery link"
+                        PasswordRecoveryStage.PHONE_VERIFYING -> "Verifying SMS code"
+                        PasswordRecoveryStage.MFA_REQUIRED, PasswordRecoveryStage.MFA_VERIFYING -> "Verify your authenticator"
                         PasswordRecoveryStage.SET_PASSWORD, PasswordRecoveryStage.SAVING_PASSWORD -> "Set a new password"
                         PasswordRecoveryStage.COMPLETE -> "Password updated"
                         else -> "Reset your password"
@@ -1097,30 +1294,167 @@ private fun PasswordRecoveryScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                if (requesting) {
+                if (emailRequesting || phoneRequesting) {
                     Text(
-                        "Enter the email address associated with your TACResQ account. For privacy, the response will not reveal whether an account exists.",
+                        "Choose a recovery method. For privacy, TACResQ will not reveal whether an account matches the details you enter.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (method != "email") {
+                                    method = "email"
+                                    onSelectMethod(false)
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = state.recoveryStage !in setOf(
+                                PasswordRecoveryStage.SENDING,
+                                PasswordRecoveryStage.PHONE_SENDING,
+                                PasswordRecoveryStage.PHONE_VERIFYING,
+                            ),
+                            shape = AuthControlShape,
+                        ) { Text("Email") }
+                        OutlinedButton(
+                            onClick = {
+                                if (method != "phone") {
+                                    method = "phone"
+                                    onSelectMethod(true)
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = state.recoveryStage !in setOf(
+                                PasswordRecoveryStage.SENDING,
+                                PasswordRecoveryStage.PHONE_SENDING,
+                                PasswordRecoveryStage.PHONE_VERIFYING,
+                            ),
+                            shape = AuthControlShape,
+                        ) { Text("Mobile number") }
+                    }
+                }
+                if (method == "email" && emailRequesting) {
                     OutlinedTextField(
                         shape = AuthControlShape,
                         value = email,
                         onValueChange = { onEmailChanged(it.take(254)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { onRequest() }),
+                        keyboardActions = KeyboardActions(onDone = onRequest),
                         label = { Text("Email address") },
                         singleLine = true,
                         enabled = state.recoveryStage != PasswordRecoveryStage.SENDING,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (state.recoveryStage == PasswordRecoveryStage.EMAIL_SENT) {
+                if (method == "phone" && phoneRequesting) {
+                    OutlinedTextField(
+                        shape = AuthControlShape,
+                        value = phone,
+                        onValueChange = { phone = it.filter { char -> char.isDigit() || char == '+' }.take(13) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                        label = { Text("Confirmed mobile number (+63)") },
+                        supportingText = { Text("Use the number already verified on your TACResQ account.") },
+                        singleLine = true,
+                        enabled = state.recoveryStage !in setOf(
+                            PasswordRecoveryStage.PHONE_SENDING,
+                            PasswordRecoveryStage.PHONE_VERIFYING,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (method == "phone" && state.recoveryStage in setOf(
+                        PasswordRecoveryStage.PHONE_SENT,
+                        PasswordRecoveryStage.PHONE_VERIFYING,
+                    )
+                ) {
+                    OutlinedTextField(
+                        shape = AuthControlShape,
+                        value = smsCode,
+                        onValueChange = { smsCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onVerifyPhone(phone, smsCode) }),
+                        label = { Text("Six-digit SMS code") },
+                        singleLine = true,
+                        enabled = state.recoveryStage != PasswordRecoveryStage.PHONE_VERIFYING,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (state.recoveryStage == PasswordRecoveryStage.MFA_REQUIRED ||
+                    state.recoveryStage == PasswordRecoveryStage.MFA_VERIFYING
+                ) {
+                    Text(
+                        "This account has two-step verification enabled. SMS verification alone is not enough to reset its password.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.recoveryMfaFactors.size > 1) {
+                        Text("Choose an authenticator:")
+                        state.recoveryMfaFactors.forEachIndexed { index, factor ->
+                            val label = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
+                                ?: "Authenticator ${index + 1}"
+                            val selected = factor.id == state.selectedRecoveryMfaFactorId
+                            OutlinedButton(
+                                onClick = { onSelectRecoveryMfaFactor(factor.id) },
+                                enabled = state.recoveryStage == PasswordRecoveryStage.MFA_REQUIRED,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = AuthControlShape,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surface,
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    RadioButton(selected = selected, onClick = null)
+                                    Text(label)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        shape = AuthControlShape,
+                        value = mfaCode,
+                        onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onCompleteRecoveryMfa(mfaCode) }),
+                        label = { Text("Authenticator code") },
+                        singleLine = true,
+                        enabled = state.recoveryStage == PasswordRecoveryStage.MFA_REQUIRED,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.recoveryMfaError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
+                    Button(
+                        onClick = { onCompleteRecoveryMfa(mfaCode) },
+                        enabled = state.recoveryStage == PasswordRecoveryStage.MFA_REQUIRED && mfaCode.length == 6,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AuthControlShape,
+                    ) {
+                        if (state.recoveryStage == PasswordRecoveryStage.MFA_VERIFYING) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Verify authenticator")
+                        }
+                    }
+                }
+                if (state.recoveryStage == PasswordRecoveryStage.EMAIL_SENT ||
+                    state.recoveryStage == PasswordRecoveryStage.PHONE_SENT
+                ) {
                     AuthStatusBanner(state.recoveryInfo.orEmpty(), AuthStatusTone.SUCCESS)
                 }
                 if (state.recoveryStage in setOf(
                         PasswordRecoveryStage.SENDING,
+                        PasswordRecoveryStage.PHONE_SENDING,
                         PasswordRecoveryStage.VERIFYING,
+                        PasswordRecoveryStage.PHONE_VERIFYING,
+                        PasswordRecoveryStage.MFA_VERIFYING,
                         PasswordRecoveryStage.SAVING_PASSWORD,
                     )
                 ) {
@@ -1128,8 +1462,11 @@ private fun PasswordRecoveryScreen(
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         Text(
                             when (state.recoveryStage) {
-                                PasswordRecoveryStage.SENDING -> "Sending your recovery link…"
+                                PasswordRecoveryStage.SENDING -> "Sending your recovery email…"
+                                PasswordRecoveryStage.PHONE_SENDING -> "Sending your SMS code…"
                                 PasswordRecoveryStage.VERIFYING -> "Verifying your recovery link…"
+                                PasswordRecoveryStage.PHONE_VERIFYING -> "Checking your SMS code…"
+                                PasswordRecoveryStage.MFA_VERIFYING -> "Checking your authenticator…"
                                 else -> "Updating your password…"
                             },
                             style = MaterialTheme.typography.bodyMedium,
@@ -1139,7 +1476,7 @@ private fun PasswordRecoveryScreen(
                 }
                 if (state.recoveryStage == PasswordRecoveryStage.SET_PASSWORD) {
                     Text(
-                        "Your recovery link has been verified. Choose a new password to finish resetting your account.",
+                        "Your recovery proof has been verified. Choose a new password to finish resetting your account.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1176,40 +1513,68 @@ private fun PasswordRecoveryScreen(
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                 }
-                state.recoveryInfo?.takeIf { state.recoveryStage != PasswordRecoveryStage.EMAIL_SENT }?.let {
-                    AuthStatusBanner(it, AuthStatusTone.SUCCESS)
+                state.recoveryInfo?.takeIf {
+                    it.isNotBlank() &&
+                        state.recoveryStage !in setOf(PasswordRecoveryStage.EMAIL_SENT, PasswordRecoveryStage.PHONE_SENT)
+                }?.let {
+                    AuthStatusBanner(it, AuthStatusTone.INFO)
                 }
                 state.recoveryError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
                 if (state.recoveryRetryAfterSeconds > 0) {
                     AuthStatusBanner("Try again in ${state.recoveryRetryAfterSeconds} seconds.", AuthStatusTone.WARNING)
                 }
                 when (state.recoveryStage) {
-                    PasswordRecoveryStage.REQUEST -> Button(
+                    PasswordRecoveryStage.REQUEST -> if (method == "email") Button(
                         shape = AuthControlShape,
                         onClick = onRequest,
                         enabled = email.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Send recovery link") }
+                    ) { Text("Send recovery email") }
                     PasswordRecoveryStage.SENDING -> Unit
-                    PasswordRecoveryStage.EMAIL_SENT -> Button(
+                    PasswordRecoveryStage.EMAIL_SENT -> if (method == "email") Button(
                         shape = AuthControlShape,
                         onClick = onRequest,
                         enabled = state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Send another link") }
+                    ) { Text("Send another email") }
+                    PasswordRecoveryStage.PHONE_REQUEST -> if (method == "phone") Button(
+                        shape = AuthControlShape,
+                        onClick = { onRequestPhone(phone) },
+                        enabled = phone.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Send SMS code") }
+                    PasswordRecoveryStage.PHONE_SENT -> if (method == "phone") {
+                        Button(
+                            shape = AuthControlShape,
+                            onClick = { onVerifyPhone(phone, smsCode) },
+                            enabled = smsCode.length == 6,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Verify SMS code") }
+                        OutlinedButton(
+                            shape = AuthControlShape,
+                            onClick = { onRequestPhone(phone) },
+                            enabled = state.recoveryRetryAfterSeconds == 0,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Resend SMS code") }
+                    }
+                    PasswordRecoveryStage.PHONE_SENDING,
+                    PasswordRecoveryStage.PHONE_VERIFYING,
+                    PasswordRecoveryStage.VERIFYING,
+                    PasswordRecoveryStage.MFA_REQUIRED,
+                    PasswordRecoveryStage.MFA_VERIFYING,
+                    PasswordRecoveryStage.SAVING_PASSWORD -> Unit
                     PasswordRecoveryStage.SET_PASSWORD -> Button(
                         shape = AuthControlShape,
                         onClick = { onUpdatePassword(newPassword, confirmPassword) },
                         enabled = newPassword.isNotBlank() && confirmPassword.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Update password") }
-                    PasswordRecoveryStage.SAVING_PASSWORD -> Unit
                     PasswordRecoveryStage.COMPLETE -> Button(
                         shape = AuthControlShape,
                         onClick = onCancel,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Back to sign in") }
-                    PasswordRecoveryStage.VERIFYING, PasswordRecoveryStage.NONE -> Unit
+                    PasswordRecoveryStage.NONE -> Unit
                 }
                 if (state.recoveryStage != PasswordRecoveryStage.COMPLETE) {
                     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
