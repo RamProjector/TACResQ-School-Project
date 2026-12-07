@@ -1173,7 +1173,6 @@ private fun PasswordRecoveryScreen(
                                 Text(if (confirmPasswordVisible) "Hide" else "Show")
                             }
                         },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                 }
