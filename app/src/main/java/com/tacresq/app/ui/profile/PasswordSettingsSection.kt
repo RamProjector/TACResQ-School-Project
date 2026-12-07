@@ -64,8 +64,8 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -79,7 +79,7 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
             ) {
                 androidx.compose.material3.Surface(
                     modifier = Modifier.size(42.dp),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
@@ -106,7 +106,7 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
                 singleLine = true,
                 enabled = !busy,
                 isError = passwordError != null,
-                supportingText = { passwordError?.let { Text(it) } },
+                supportingText = { Text(passwordError ?: "Use at least 8 characters.") },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                 trailingIcon = {
@@ -123,7 +123,7 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
                 singleLine = true,
                 enabled = !busy,
                 isError = confirmationError != null,
-                supportingText = { confirmationError?.let { Text(it) } },
+                supportingText = { Text(confirmationError ?: "Re-enter the new password to confirm.") },
                 visualTransformation = if (confirmationVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 trailingIcon = {
