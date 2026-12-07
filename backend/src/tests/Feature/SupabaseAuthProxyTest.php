@@ -11,6 +11,7 @@ class SupabaseAuthProxyTest extends TestCase
     private const EMAIL = 'android-throttle@example.test';
     private const IP = '203.0.113.10';
     private const AUTH_USER_ID = '8e2f9d11-23b4-4c55-8c67-8f9e0a1b2c3d';
+    private const AUTH_SESSION_ID = '10000000-0000-4000-8000-000000000501';
 
     protected function setUp(): void
     {
@@ -48,7 +49,7 @@ class SupabaseAuthProxyTest extends TestCase
             ]);
 
         $response->assertOk()
-            ->assertJsonPath('access_token', 'supabase-access-token')
+            ->assertJsonPath('access_token', $accessToken)
             ->assertJsonPath('refresh_token', 'supabase-refresh-token')
             ->assertHeader('Cache-Control', 'no-store, private');
 
