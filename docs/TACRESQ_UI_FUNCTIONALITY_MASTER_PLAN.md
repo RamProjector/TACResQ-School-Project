@@ -893,3 +893,14 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Use theme-driven tonal surfaces, typography hierarchy, shape tokens, and category icons so the information is easier to scan on compact and expanded layouts.
 - Extend the Android Profile source contract to guard the privacy hero, category icons, notice action, and explicit account-deletion limitation.
 - This is a presentation-only change. It does not add data collection, a privacy request endpoint, account deletion, retention controls, or backend behavior. Device/emulator acceptance and exact-head CI remain required.
+
+
+## Section 187 — Add an authenticated account-deletion request and clearer guidance
+
+- Replace the informational-only account-deletion dialog with a caller-authenticated request flow. The user must type `DELETE` and may provide an optional reason; the app loads the user's latest request, prevents duplicate open requests, and permits withdrawal while the request remains in `requested`.
+- Add `account_deletion_requests` with a private table boundary and caller-bound Supabase RPCs for submission, status lookup, and withdrawal. The RPC derives identity from `auth.uid()`, checks the current profile is active, and never accepts a client-supplied profile or Auth user ID.
+- A submitted request is a review request, not an immediate deletion. The account and emergency-response records remain intact until an authorized review determines what can lawfully be removed and what must be retained. No production migration was applied and no live account was deleted.
+- Rename Profile → Safety & help to **Safety & guidance**. Expand the operation guide with requester submission and follow-up, location accuracy/background sharing, responder/driver conduct, account protection, and emergency escalation reminders.
+- The app does not invent TACRU contact details: it explicitly states that a verified phone number, privacy contact, or support email is not currently published in-app.
+- Remaining release gaps: an Admin-facing request review/processing workspace and a verified external account-deletion web resource are not yet connected. Do not claim full Google Play account-deletion compliance until both the actual deletion/retention process and required external resource are operational and verified. The request RPC is an in-app initiation step only.
+- Regression coverage is updated in `tools/test_android_profile_security_contract.py`; exact-head CI, migration replay, and emulator/physical-device acceptance remain required.
