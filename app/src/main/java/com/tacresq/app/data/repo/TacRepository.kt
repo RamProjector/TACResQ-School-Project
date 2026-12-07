@@ -366,7 +366,7 @@ class TacRepository(
                 "This account has an MFA method this app cannot verify. Contact TACResQ support for recovery."
             )
         }
-        if (verifiedFactors.isNotEmpty()) {
+        return if (verifiedFactors.isNotEmpty()) {
             pendingPasswordRecoveryMfa = PendingPasswordRecoveryMfa(
                 accessToken = recovery.accessToken,
                 expiresAtEpochMillis = System.currentTimeMillis() + recovery.expiresInSeconds * 1_000L,
