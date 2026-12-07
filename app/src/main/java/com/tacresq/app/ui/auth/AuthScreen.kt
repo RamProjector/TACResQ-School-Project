@@ -657,7 +657,7 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    if (registering) "Create a requester account" else "Welcome back",
+                    if (registering) "Create a requester account" else "Sign in to TACResQ",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
