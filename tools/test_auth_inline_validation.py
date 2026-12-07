@@ -61,6 +61,19 @@ required = (
     "import androidx.compose.ui.semantics.contentType",
     'vm.clearFieldError("email")',
     'vm.clearFieldError("password")',
+    "import androidx.compose.foundation.text.KeyboardActions",
+    "import androidx.compose.ui.focus.FocusDirection",
+    "import androidx.compose.ui.text.input.ImeAction",
+    "KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })",
+    "KeyboardActions(onDone = onRequest)",
+    "KeyboardActions(onDone = { onUpdatePassword(newPassword, confirmPassword) })",
+    "name = it.take(120)",
+    "phone = it.take(25)",
+    "email = it.take(254)",
+    "Creating account…",
+    "Signing in…",
+    "Verifying…",
+    "Sending…",
 )
 missing = [snippet for snippet in required if snippet not in source]
 if missing:
