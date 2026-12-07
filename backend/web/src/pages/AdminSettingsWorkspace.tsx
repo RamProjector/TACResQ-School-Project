@@ -1,8 +1,4 @@
 import { RotateCcw, Save } from "lucide-react";
-import AdminTotpSettings from "@/components/AdminTotpSettings";
-import AdminSecurityStatus from "@/components/AdminSecurityStatus";
-import AdminPasskeys from "@/components/AdminPasskeys";
-import AdminPasswordSettings from "@/components/AdminPasswordSettings";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "./adminSettingsTypes";
 
 type AdminSettingsWorkspaceProps = {
@@ -23,13 +19,11 @@ type AdminSettingsWorkspaceProps = {
 const settingsPages = [
   { id: "general", label: "Workspace" },
   { id: "accessibility", label: "Accessibility" },
-  { id: "security", label: "Sign-in & security" },
 ] satisfies { id: AdminSettingsPage; label: string }[];
 
 const settingsTitles: Record<AdminSettingsPage, string> = {
   general: "Workspace preferences",
   accessibility: "Accessibility",
-  security: "Sign-in & security",
 };
 
 /** Presentation-only settings workspace. Persistence and route guards stay in AdminConsole. */
@@ -54,7 +48,7 @@ export default function AdminSettingsWorkspace({
       <div className="admin-panel__heading">
         <h2 id="admin-settings-title">{settingsTitles[settingsPage]}</h2>
         <span className="admin-count">
-          {editablePage ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Account security"}
+          {preferencesDirty ? "Unsaved changes" : "Saved on this device"}
         </span>
       </div>
 
@@ -125,20 +119,6 @@ export default function AdminSettingsWorkspace({
         <div className="admin-settings-actions">
           <button className="admin-refresh" type="button" onClick={onReset} disabled={!preferencesDirty}><RotateCcw size={15} /> Reset defaults</button>
           <button className="admin-settings-save" type="button" onClick={onSave} disabled={!preferencesDirty}><Save size={15} /> Save preferences</button>
-        </div>
-      )}
-
-      {settingsPage === "security" && (
-        <div className="admin-settings-subsection admin-settings-security">
-          <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-          <h3>Sign-in security</h3>
-          <p>Manage the password and authenticators used to protect your administrator account.</p>
-          <div className="admin-settings-security-grid">
-            <AdminPasswordSettings />
-            <AdminTotpSettings />
-            <AdminSecurityStatus />
-            <AdminPasskeys />
-          </div>
         </div>
       )}
     </section>
