@@ -139,6 +139,14 @@ class SupabaseTacApi private constructor(
             .distinctBy { it.id }
             .filter { it.status.equals("verified", ignoreCase = true) }
             .map { TotpFactor(it.id, it.status, it.factorType, it.friendlyName) }
+        if (verifiedFactors.any { !it.factorType.equals("totp", ignoreCase = true) }) {
+            // The recovery screen currently verifies TOTP only. Revoke the first-factor
+            // session rather than leaving an unsupported AAL1 session alive.
+            auth.logout("Bearer $accessToken")
+            throw UnsupportedMfaFactorException(
+                "This account has a verified MFA type that this recovery flow cannot verify. Use email recovery or contact support."
+            )
+        }
         return PhonePasswordRecoveryChallenge(
             recoverySession = PasswordRecoverySession(accessToken, expiresIn),
             mfaFactors = verifiedFactors,
