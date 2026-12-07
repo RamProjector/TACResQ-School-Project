@@ -29,6 +29,7 @@ interface TacAccountApi {
     suspend fun updateMyProfile(name: String, phone: String): User
     /** Returns the pending email address when Supabase requires confirmation. */
     suspend fun requestEmailChange(email: String): String?
+    suspend fun pendingEmailChange(): String?
 }
 
 /** Supabase Auth password recovery is separate from legacy Sanctum password changes. */
