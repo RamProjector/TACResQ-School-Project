@@ -884,21 +884,21 @@ def run_browser_tests(browser: Browser) -> list[str]:
     navigation.get_by_role("button", name="Settings", exact=True).click()
     expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
     capture_admin_screen(page, "06-settings-workspace")
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     density = page.get_by_label("Layout density")
     density.select_option("compact")
     expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
     save_preferences = page.get_by_role("button", name="Save preferences")
     expect(save_preferences).to_be_enabled()
     save_preferences.click()
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).density") == "compact"
     density.select_option("comfortable")
     expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
     page.get_by_role("button", name="Reset defaults").click()
     expect(density).to_have_value("comfortable")
     save_preferences.click()
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).density") == "comfortable"
 
     # Accessibility preferences must preview, persist, and restore on their own screen.
@@ -910,7 +910,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.locator(".admin-shell")).to_have_class(re.compile(r"admin-shell--reduced-motion"))
     expect(page.locator(".admin-shell")).to_have_class(re.compile(r"admin-shell--high-contrast"))
     save_preferences.click()
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     assert page.evaluate("""() => {
       const saved = JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1'));
       return saved.reducedMotion === true && saved.highContrast === true;
@@ -921,7 +921,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(reduced_motion).not_to_be_checked()
     expect(high_contrast).not_to_be_checked()
     save_preferences.click()
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
 
     # Contextual guidance is a workspace preference and is tested on that screen.
     page.get_by_role("button", name="Workspace", exact=True).click()
@@ -929,14 +929,14 @@ def run_browser_tests(browser: Browser) -> list[str]:
     contextual_help.uncheck()
     expect(page.locator(".admin-shell")).to_have_class(re.compile(r"admin-shell--hide-context-help"))
     save_preferences.click()
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).contextualHelp === false")
     contextual_help.check()
     expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
     page.get_by_role("button", name="Reset defaults").click()
     expect(contextual_help).to_be_checked()
     save_preferences.click()
-    expect(page.get_by_text("No unsaved changes", exact=True)).to_be_visible()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).contextualHelp === true")
     for label in ("Workspace", "Accessibility", "Sign-in & security"):
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
