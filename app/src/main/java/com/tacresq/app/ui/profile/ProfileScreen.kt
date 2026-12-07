@@ -66,6 +66,7 @@ import com.tacresq.app.ui.profile.AccountInputRules.isValidSmsCode
 import com.tacresq.app.ui.profile.AccountInputRules.normalizePhilippineMobile
 import com.tacresq.app.ui.profile.AccountInputRules.validateFullName
 import com.tacresq.app.data.repo.TacRepository
+import com.tacresq.app.data.remote.AccountDeletionRequest
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
@@ -81,7 +82,7 @@ private val profilePages = listOf(
     ProfilePage("Security", "Password and authenticator protection", Icons.Outlined.Security),
     ProfilePage("App settings", "Appearance and notifications", Icons.Outlined.Tune),
     ProfilePage("Privacy & account", "Privacy notice and account information", Icons.Outlined.PrivacyTip),
-    ProfilePage("Safety & help", "Emergency and location guidance", Icons.Outlined.HelpOutline),
+    ProfilePage("Safety & guidance", "Emergency, location, and app guidance", Icons.Outlined.HelpOutline),
 )
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -112,6 +113,11 @@ fun ProfileScreen(
     var showPrivacyPolicyDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showAccountDeletionDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by rememberSaveable(user.id) { mutableStateOf(false) }
+    var deletionConfirmation by rememberSaveable(user.id) { mutableStateOf("") }
+    var deletionReason by rememberSaveable(user.id) { mutableStateOf("") }
+    var deletionBusy by remember(user.id) { mutableStateOf(false) }
+    var deletionFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var deletionRequest by remember(user.id) { mutableStateOf<AccountDeletionRequest?>(null) }
     var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
@@ -142,6 +148,13 @@ fun ProfileScreen(
 
     val initials = remember(user.name) {
         user.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").ifBlank { "TR" }
+    }
+
+    LaunchedEffect(selectedPage, user.id, repository.supportsAccountDeletionRequests) {
+        if (selectedPage == "Privacy & account" && repository.supportsAccountDeletionRequests) {
+            repository.myAccountDeletionRequest().onSuccess { deletionRequest = it }
+                .onFailure { deletionFeedback = it.message ?: "Deletion request status could not be loaded." }
+        }
     }
 
     LaunchedEffect(selectedPage, user.id, repository) {
@@ -857,18 +870,61 @@ fun ProfileScreen(
                                                 }
                                             }
                                             Text(
-                                                "The app cannot submit or track an account-deletion request. Review the current process and contact your TACResQ administrator through your organization's official support channel.",
+                                                "Submitting a request starts an administrator review; it does not immediately erase your sign-in identity or emergency-response records. Records may need to be retained for response accountability or legal obligations.",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-                                            OutlinedButton(
-                                                onClick = { showAccountDeletionDialog = true },
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text("View account deletion information") }
+                                            if (!repository.supportsAccountDeletionRequests) {
+                                                Text(
+                                                    "Requests are unavailable with the currently configured backend.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                )
+                                            } else {
+                                                deletionRequest?.let { request ->
+                                                    Text(
+                                                        "Current request: ${request.status.replace('_', ' ').replaceFirstChar { it.uppercase() }} · ${request.requestedAt}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    if (request.status == "requested") {
+                                                        TextButton(
+                                                            onClick = {
+                                                                scope.launch {
+                                                                    deletionBusy = true
+                                                                    repository.withdrawAccountDeletionRequest().onSuccess { withdrawn ->
+                                                                        if (withdrawn) {
+                                                                            deletionRequest = request.copy(status = "withdrawn")
+                                                                            deletionFeedback = "Your request was withdrawn."
+                                                                        }
+                                                                    }.onFailure {
+                                                                        deletionFeedback = it.message ?: "The request could not be withdrawn."
+                                                                    }
+                                                                    deletionBusy = false
+                                                                }
+                                                            },
+                                                            enabled = !deletionBusy,
+                                                        ) { Text("Withdraw request") }
+                                                    }
+                                                }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        deletionConfirmation = ""
+                                                        deletionReason = ""
+                                                        deletionFeedback = null
+                                                        showAccountDeletionDialog = true
+                                                    },
+                                                    enabled = deletionRequest?.status !in setOf("requested", "in_review", "approved") && !deletionBusy,
+                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                                ) { Text(if (deletionRequest?.status in setOf("requested", "in_review", "approved")) "Request already submitted" else "Request account deletion") }
+                                            }
+                                            deletionFeedback?.let {
+                                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                            }
                                         }
                                     }
                                 }
-                                "Safety & help" -> {
+                                "Safety & guidance" -> {
                                     ProfileInfoCard {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -893,9 +949,9 @@ fun ProfileScreen(
                                                 modifier = Modifier.weight(1f),
                                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                                             ) {
-                                                Text("Help for safer response", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                                Text("Emergency and app guidance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                                 Text(
-                                                    "Practical reminders for emergencies and location sharing",
+                                                    "Practical instructions for emergency requests, location, and account privacy",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
@@ -978,14 +1034,66 @@ fun ProfileScreen(
     }
     if (showAccountDeletionDialog) {
         AlertDialog(
-            onDismissRequest = { showAccountDeletionDialog = false },
-            title = { Text("Account deletion information") },
+            onDismissRequest = { if (!deletionBusy) showAccountDeletionDialog = false },
+            title = { Text("Request account deletion") },
             text = {
-                Text(
-                    "An in-app deletion request is not connected yet. This dialog does not submit or register a request. Contact the TACResQ administrator through your organization's official support channel and wait for confirmation. Emergency response records may be retained where legally required.",
-                )
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "This sends a request for review. It does not immediately delete your account. An authorized administrator must review active incidents, response records, and applicable retention obligations before processing deletion.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedTextField(
+                        value = deletionReason,
+                        onValueChange = { deletionReason = it.take(500) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Reason (optional)") },
+                        supportingText = { Text("${deletionReason.length}/500") },
+                        minLines = 2,
+                        maxLines = 4,
+                        enabled = !deletionBusy,
+                    )
+                    OutlinedTextField(
+                        value = deletionConfirmation,
+                        onValueChange = { deletionConfirmation = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Type DELETE to confirm") },
+                        singleLine = true,
+                        enabled = !deletionBusy,
+                    )
+                    Text(
+                        "Your account stays active until the request is reviewed. You can withdraw it while its status is still Requested.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             },
-            confirmButton = { TextButton(onClick = { showAccountDeletionDialog = false }) { Text("Close") } },
+            confirmButton = {
+                TextButton(
+                    enabled = deletionConfirmation == "DELETE" && !deletionBusy,
+                    onClick = {
+                        scope.launch {
+                            deletionBusy = true
+                            repository.requestAccountDeletion(deletionReason.ifBlank { null }).fold(
+                                onSuccess = {
+                                    deletionRequest = it
+                                    deletionFeedback = "Your account-deletion request was submitted for review."
+                                    showAccountDeletionDialog = false
+                                },
+                                onFailure = {
+                                    deletionFeedback = it.message ?: "The request could not be submitted."
+                                },
+                            )
+                            deletionBusy = false
+                        }
+                    },
+                ) { Text(if (deletionBusy) "Submitting…" else "Submit request") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccountDeletionDialog = false }, enabled = !deletionBusy) { Text("Cancel") }
+            },
         )
     }
     if (showHelpGuideDialog) {
@@ -997,11 +1105,20 @@ fun ProfileScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("TACResQ System Usage Guidelines", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                    Text("1. Emergency Requests: Tap the SOS request button, pick the incident type (Medical, Fire, Vehicular, Disaster, Other), add optional notes, check the map pin, and confirm.", style = MaterialTheme.typography.bodySmall)
-                    Text("2. Location Verification: Verify the map pin against an accessible landmark. GPS can drift indoors or in high-density areas.", style = MaterialTheme.typography.bodySmall)
-                    Text("3. Status Updates: Dispatchers assign available responders. Responders update their status (En Route, On Scene, Transporting, Resolved) step by step.", style = MaterialTheme.typography.bodySmall)
-                    Text("4. Immediate Life Danger: For immediate life-threatening emergencies, call TACRU or local emergency hotlines directly. Do not wait solely for an app notification.", style = MaterialTheme.typography.bodySmall)
+                    Text("Using emergency requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Open the SOS/request flow, choose the closest incident type, add only relevant details, review the location pin, then confirm. Do not submit another request just because the first screen is still loading; check Requests for its current status.", style = MaterialTheme.typography.bodySmall)
+                    Text("After submitting", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Keep your phone reachable and check request updates and incident messages. If your situation changes, use the request's available update or cancellation controls and provide dispatch with the corrected details.", style = MaterialTheme.typography.bodySmall)
+                    Text("Location accuracy and sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Check the map marker against a nearby landmark. GPS may drift indoors, under roofs, or near tall buildings. Location sharing depends on Android permission and the active response workflow; background updates may continue during an en-route response when enabled.", style = MaterialTheme.typography.bodySmall)
+                    Text("Responder and driver use", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Keep duty availability accurate, review assignment details before proceeding, and follow the status prompts shown by the app. Do not share another person's location or incident details outside the response team.", style = MaterialTheme.typography.bodySmall)
+                    Text("Immediate danger", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("For immediate life-threatening danger, contact local emergency services directly. Do not wait solely for an app notification, GPS update, or in-app message.", style = MaterialTheme.typography.bodySmall)
+                    Text("Account and privacy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Keep your password and authenticator codes private. Use Security to update your password and manage your authenticator. Use Privacy & account to read the privacy notice and submit an account-deletion request for review.", style = MaterialTheme.typography.bodySmall)
+                    Text("Getting assistance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("This app does not currently display a verified TACRU phone number, privacy contact, or support email. Use the official contact details provided by your organization. For a real emergency, contact local emergency services directly.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { showHelpGuideDialog = false }) { Text("Got it") } },
