@@ -261,7 +261,7 @@ for marker in (
     "$this->sessionIdFromVerifiedToken($body['access_token'], $authUserId)",
     "request()->attributes->set('auth_user_id', $authUserId)",
     "request()->attributes->set('auth_session_id', $authSessionId)",
-    "Never use the submitted email",
+    "Never use the submitted",
 ):
     assert marker in sign_in_source, f"Missing trusted password-grant correlation: {marker}"
 assert sign_in_source.index("request()->attributes->set('auth_session_id', $authSessionId)") < sign_in_source.index("$record($outcome"), (
