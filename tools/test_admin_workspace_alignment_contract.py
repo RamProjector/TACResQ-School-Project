@@ -4,9 +4,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
 RESOLUTION = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text(encoding="utf-8")
 COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_text(encoding="utf-8")
+NAV_ICON = (ROOT / "backend/web/src/components/AdminNavigationIcon.tsx").read_text(encoding="utf-8")
 
 
-def test_four_page_admin_workspace_uses_one_aligned_frame():
+def test_admin_workspace_uses_one_aligned_frame():
     assert "--admin-page-gutter: clamp(16px, 2vw, 30px);" in RESOLUTION
     assert "--admin-page-gap: 18px;" in RESOLUTION
     assert ".admin-workspace {" in RESOLUTION
@@ -54,13 +55,43 @@ def test_current_overview_directory_and_logs_have_distinct_compositions():
     assert "nth-child(4)" in COMPOSITION and "nth-child(5)" in COMPOSITION
 
 
-def test_primary_navigation_restores_settings_without_readding_retired_workspaces():
+def test_primary_navigation_keeps_reporting_inside_overview():
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
     expected = ('label: "Overview"', 'label: "Users & roles"', 'label: "System logs"', 'label: "Settings"')
     for marker in expected:
         assert marker in nav
-    for removed in ("Analytics & reports", "Data & continuity", 'label: "Security"'):
+    assert 'name === "analytics"' not in NAV_ICON
+    assert '["overview", "users", "audit", "settings"]' in SOURCE
+    assert 'label: "Analytics & reports"' not in nav
+    for removed in ("Data & continuity", 'label: "Security"', 'label: "Device security"'):
         assert removed not in nav
+
+
+def test_overview_contains_period_scoped_source_backed_charts():
+    assert 'id="admin-overview-charts-title"' in SOURCE
+    assert "Operational trends" in SOURCE
+    assert "Requests over time" in SOURCE
+    assert "Request status mix" in SOURCE
+    assert "Current status of requests created during the selected period; this is not a status-transition timeline." in SOURCE
+    assert "Time to first assignment" in SOURCE
+    assert "Other / unclassified" in SOURCE
+    assert "admin-overview-trend" in SOURCE
+    assert "admin-overview-donut" in SOURCE
+    assert "admin-overview-assignment-bars" in SOURCE
+    assert 'aria-label="Overview reporting period"' in SOURCE
+    assert 'function reloadAnalyticsReport(days: 7 | 30 | 90 = analyticsDays)' in SOURCE
+    assert 'setAnalyticsRefreshVersion((version) => version + 1)' in SOURCE
+    assert 'aria-label="Export incident performance report as CSV"' in SOURCE
+    assert '["Other / unclassified", Math.max(0, summary.total_requests - summary.pending - summary.active - summary.resolved - summary.cancelled)]' in SOURCE
+    assert "getAdminAnalyticsSummary(range.from, range.to)" in SOURCE
+    assert "No daily request data for this period." in SOURCE
+    assert "Loading operational trends…" in SOURCE
+    assert 'if (activeSection !== "overview") return;' in SOURCE
+    assert 'activeSection === "analytics"' not in SOURCE
+    chart_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
+    for selector in (".admin-overview-chart-grid", ".admin-overview-trend__line", ".admin-overview-donut", ".admin-overview-assignment-bars__track"):
+        assert selector in chart_css
+    assert "If the problem continues, ask the system maintainer" not in SOURCE
 
 
 def test_responsive_gutters_and_keyboard_focus_are_preserved():
@@ -75,3 +106,12 @@ def test_shared_resolution_styles_load_before_page_composition_styles():
     assert 'import "./AdminResolution.css";' in SOURCE
     assert 'import "./AdminPageComposition.css";' in SOURCE
     assert SOURCE.index('import "./AdminResolution.css";') < SOURCE.index('import "./AdminPageComposition.css";')
+
+
+def test_retired_device_security_route_is_not_a_primary_workspace():
+    assert '"security"' not in SOURCE.split("type AdminSection =", 1)[1].split(";", 1)[0]
+    assert '"security"' not in SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
+    assert '"security"' not in SOURCE.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
+    assert "AdminDeviceSecurity" not in SOURCE
+    assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").exists()
+    assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").exists()

@@ -709,3 +709,147 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Exact PR head `978b22768f52d8835ee5e67234e72adfbe1ddcb8` passed all seven workflow groups: Source checks, Android debug/release builds, local Supabase migration replay, clean PostgreSQL migration replay, Laravel/dashboard integration, Android/Web/GitHub Actions CodeQL, repository security guardrails, RPC grant contract, QA stress/prototype capture, frontend review, read-only profile contract, and Render endpoint smoke.
 - The archive regression is synthetic/offline coverage. It does not establish a production backup, real encryption, remote upload, restore, or disaster-recovery drill. No production database, Supabase, Render, or user data was changed.
 - PR #370 remains open and unmerged pending independent human review and the previously documented hosted/device/recovery acceptance gates.
+
+## Section 165 — Preserve Supabase Auth as the Admin browser sign-in boundary
+
+- Admin web password sign-in continues to call Supabase Auth directly with `signInWithPassword`; the Supabase client persists and refreshes the session.
+- Supabase Auth 429/rate-limit responses receive a clear wait-and-retry message. The browser does not implement a local countdown, client-side lockout, or separate password-attempt counter.
+- The Render `POST /api/supabase/auth/login` proxy remains part of the Android authentication path; do not route Admin browser password sign-in through that endpoint.
+- Supabase provider rate limits remain the protection for the Admin browser's direct Auth request. Project-specific quotas must be verified in the Supabase dashboard; no hosted Auth settings are changed by this UI work.
+- Recovery email, password update, refresh, sign-out, MFA challenge/verification, and authenticator management remain direct Supabase Auth operations. No new Laravel login endpoint, Auth table, or custom lockout is part of the Admin UI work.
+- Regression coverage verifies direct Supabase sign-in, provider 429 guidance without a browser timer, and the separate Android Render proxy contract.
+
+## Section 166 — Preserve the provenance of Activity Log correlation references
+
+- The Activity Log previously displayed `correlation_id` for every source. In several application audit tables this is a row-local UUID, not an end-to-end or cross-source correlation key.
+- The UI now exposes the Laravel request correlation ID only for `api_operation_logs`, where that field has request-scoped semantics. Other sources no longer present row-local UUIDs as cross-source links.
+- Expanded event details explicitly state when neither an Auth-session ID nor a W3C trace ID was recorded. Operators must not infer a relationship from timestamps or account names.
+- Auth-session IDs and W3C trace IDs remain distinct technical references. A trace ID is request-level context, not actor authentication or authorization evidence.
+
+## Section 167 — Connected IDS/IPS source-coverage snapshot
+
+- A read-only connected Supabase inspection on 2026-12-06 found 75 application-action rows (all with actor, Auth-session, and trace references), 43 API-operation rows (all with trace references but no actor/Auth-session references), 64 incident-status rows (62 with session/trace and all with an actor), and 14 assignment rows (all with actor/session/trace).
+- The same snapshot found zero `device_security_events`, zero rows in the device registry/session/challenge/integrity tables, zero Postgres `auth.audit_log_entries`, and zero FCM delivery attempts. The external Supabase log explorer returned 49 `auth_audit_logs` rows in its current query window; these were not mirrored into the Postgres Auth audit table.
+- Persistent notifications contained incident workflow event types but no security-discrepancy or intrusion-alert event type. No device-verifier Edge Function appeared in the deployed function inventory.
+- The inspected audit source tables do not yet satisfy the exact coursework record contract `session_id, log_id, actions, description, ip_address, timestamp, device_used`; in particular, IP/device fields and normalized ADD/EDIT/DELETE action values were not established.
+- These are live read-only observations, not a claim that all events are absent outside the inspected sources. No production data, schema, Auth setting, Edge Function, Render configuration, or deployment was changed.
+
+## Section 168 — Make Activity Log source-coverage limits visible
+
+- The Activity Log now displays a compact source-coverage note directly below its heading, without adding another nested card or promotional panel.
+- It explains that the feed contains only events recorded by connected sources, that direct Supabase Auth and uninstrumented Android/browser activity may be absent, and that an empty result does not prove there was no suspicious activity.
+- A regression contract requires this disclosure to remain visible. This is an operator-interpretation safeguard, not new telemetry or a claim of complete IDS/IPS coverage.
+- No schema, RPC, grant, event writer, hosted configuration, or production data changed.
+
+## Section 169 — Flatten User Management account details and remove redundant session labels
+
+- Keep one clear outer account-details surface. The expanded per-user activity results now use a simple divider and transparent background instead of a rounded, bordered card nested inside the account panel.
+- Shorten the activity controls and empty/loading copy while preserving the per-user actor/target query, pagination, refresh, and error/retry behavior.
+- The session inventory keeps its source/freshness metadata and per-session “Open logs” action, but removes the repeated account-name subtitle and the meaningless “Record present” label.
+- The account activity and session lists remain source-bounded; this presentation change does not claim a complete account history or alter the protected AAL2/TOTP readers.
+- Regression coverage was added to the existing Admin directory contract. No RPC, schema, role, or production behavior changed.
+
+## Section 170 — Keep Overview administrative and use the custom SVG icon family
+
+- Rename the Overview metric region's accessible label from “Operational snapshot” to “Administration snapshot”; its two measures are matching directory accounts and recorded log entries today, not dispatch operations.
+- Use the purpose-built Admin SVG icons for the Overview activity heading and User Management account-directory heading instead of generic Lucide symbols.
+- Remove the redundant “Directory results” subtitle under the matching-account metric and shorten the zero-record state to “No matching records today.”
+- Preserve the Overview's source-backed activity list and direct “Open today's logs” action. Do not add an analytics dashboard or operational dispatch metrics to this page.
+- The existing Admin directory contract now checks the accessible label and icon selection. No data query, role, permission, or production behavior changed.
+
+## Section 171 — Keep Device Security feed labels source-specific
+
+- Replace the misleading “GLOBAL EVENT STREAM” eyebrow with “DEVICE SECURITY FEED”; the component is not a unified alert engine.
+- Change the loading and empty states to “Loading device-security events…” and “No events recorded in this feed.” This describes the selected source without implying that all security activity has been monitored.
+- Preserve the existing explicit scope note and the trace/device/Auth-session search actions on recorded events.
+- Regression coverage keeps the source-specific wording. No device-verifier writer, Edge Function deployment, notification rule, schema, or production setting was added or changed.
+
+## Section 172 — Role-discrepancy detection needs an explicit eligibility policy
+
+- The coursework PDF says an administrator must be warned when a role/permission is assigned to a non-applicable user, but it does not define applicability for requester, responder, driver, or dispatcher accounts.
+- The live `profiles` table has one `role` column and no eligibility/verification marker or separate responder/driver/dispatcher profile table. The existing admin role RPC allowlists the four operational roles, uses the privileged admin flow, blocks changes during active incident assignments, and audits successful role changes; it does not decide whether a target user is eligible for a given role.
+- Keep the existing role set; do not add extra roles or invent eligibility criteria. Ask for the policy before implementing discrepancy detection or notifications.
+
+## Section 173 — Record the live IDS/IPS log-contract gap without masking it in UI
+
+- The coursework PDF requires the exact fields `session_id`, `log_id`, `actions`, `description`, `ip_address`, `timestamp`, and `device_used`, with operation classes limited to ADD, EDIT, and DELETE.
+- Read-only inspection of the connected database shows the current audit sources use different names and shapes: `event_id`/`event_type`/`occurred_at`/`auth_session_id`, plus source-specific details. The investigation RPC returns JSONB and does not expose the full seven-field contract as a normalized record.
+- The raw `api_operation_logs`, `admin_audit_logs`, `app_action_audit_logs`, and `account_lifecycle_audit_logs` tables do not all carry IP/device fields. `auth.sessions` has 45 session rows with IP and user-agent data, while `auth.audit_log_entries` has zero rows in the inspected snapshot. The current `app_action_audit_logs` values are `duty_status_changed`, `incident_message_sent`, and `notification_marked_read`; they are not normalized to ADD/EDIT/DELETE.
+- The Activity Log now explicitly states that IP/device details appear only where a source records them. This is an honest coverage disclosure, not a claim that the coursework requirement is complete.
+- No database schema, RPC, trigger, audit writer, or production data was changed. A normalized seven-field projection and complete action instrumentation require a separately reviewed backend design and approval; do not simulate compliance by relabeling incomplete fields in the browser.
+
+## Section 174 — Security-alert source and notification pipeline are not live
+
+- Read-only live checks returned `device_security_events = 0`, `user_devices = 0`, `auth.audit_log_entries = 0`, and `auth.sessions = 45`. The Supabase Edge Function inventory contains `tacresq-notify` and `tacresq-incident-chat-download`, but no deployed `tacresq-device-verifier`.
+- `user_notifications` currently contains only incident event types (`incident_assigned`, `incident_cancelled`, `incident_message`, `incident_request_created`, `incident_request_updated`, `incident_status_changed)); there is no role-discrepancy or device-security alert event type in the inspected data.
+- Therefore the empty Device Security feed is not caused only by missing correlation links: the trusted device-event writer is not deployed, the device registry/event tables are empty, and the notification data has no security-alert records. Existing correlation search is useful only after a trusted source writes an event with trace/Auth-session/device references.
+- Do not fabricate browser alerts or infer compromise from missing records. A trusted writer, event classification policy, admin notification fan-out, and delivery monitoring require a separately reviewed backend task and explicit approval.
+
+## Section 175 — Make Notification Center empty states state-specific
+
+- Replace the casual “All caught up” header with “No unread items” and “No notifications yet” with “No notifications recorded.”
+- Keep the notification popover generic so it can render any trusted notification written to `user_notifications`; do not fabricate security alerts or imply that incident-only notifications are a complete security feed.
+- The live notification table currently contains incident event types only. Security-alert generation remains a backend source/notification-pipeline task, not a browser-only UI simulation.
+- Regression coverage lives in `tools/test_admin_hci_layout_contract.py`.
+
+## Section 176 — Historical decision: separate Analytics workspace
+
+- The separate Analytics & Reports workspace was originally introduced to keep period-scoped request aggregates apart from the operational Overview.
+- That separation was later reconsidered because the Overview already serves as the administrator's entry point and the additional page duplicated reporting navigation.
+- The current implementation decision is recorded in Section 182: keep the protected period-scoped reporting data, but render the charts directly inside Overview. Do not restore a separate Analytics sidebar page without a new requirement.
+
+## Section 177 — Make Device Security event history compact and expandable
+
+- The captured Device Security screen rendered 25 events as fully expanded multi-line records, producing a 7,874px full-page capture. The page was technically paginated, but each event consumed excessive vertical space.
+- Event rows now show a compact summary (event type, account, severity, timestamp) and place the reason, source/device/session status, and exact trace/device/Auth-session search actions inside a native expandable “Event details” disclosure.
+- All existing reference-search actions remain available and retain the exact recorded identifiers. No event data is removed from the UI, and the 25-row server page, export cap, source-scope warning, and severity classification remain unchanged.
+- Regression coverage verifies the disclosure structure, all three reference-search actions, and compact desktop/mobile layout. This is a presentation improvement only; it does not create missing device events or a unified alert engine.
+
+## Section 178 — Retire the separate Device Security Admin page
+
+- Remove Device Security from the Admin primary navigation, route allowlist, and page rendering. A stale `?adminPage=security` URL resolves to the Overview rather than exposing a retired workspace.
+- Remove the page component and its page-specific styles. Keep personal account protection (TOTP, backup authenticators, WebAuthn, and current-account session controls) in Settings → Sign-in & security.
+- Keep System Logs as the Admin investigation surface. Existing device-security source records may still be included there when present; this does not create a separate device inventory, event feed, or alert engine.
+- Do not delete device-security database tables, migrations, RPCs, or native verifier code as part of a UI-only page retirement. Those backend assets are separate implementation scope and must not be changed or deployed implicitly.
+- Regression coverage verifies that Device Security is absent from the primary navigation and page component while account-security settings and the System Logs investigation surface remain intact.
+
+
+## Section 179 — Keep Settings navigation, operator guidance, and regression coverage aligned
+
+- The primary Admin navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Device Security is retired as a separate page; it must not reappear in the primary navigation, route allowlist, or page component.
+- Settings retains three subpages: Workspace, Accessibility, and Sign-in & security. The security subpage remains the home for password changes, TOTP, backup authenticators, WebAuthn, and current-account session controls.
+- Workspace and accessibility preferences are browser-local. They preview in the current Admin shell, save to the versioned local-storage key, synchronize across Admin tabs without overwriting dirty edits, and warn before discarding unsaved changes. Do not describe these preferences as account-wide server settings.
+- Align `tools/test_admin_settings_navigation_contract.py` with the retired Device Security route and the actual Settings composition stylesheet. Keep explicit regression assertions that account-security controls remain in Settings.
+- Update the operator guide to include Analytics & reports, remove the retired Device Security page from the available-section list, and accurately disclose that source coverage and the unauthorized-action notification pipeline are not fully verified.
+- No database schema, migrations, Auth provider settings, privileged RPCs, Render configuration, or production deployment changes are part of this documentation and regression-alignment task.
+
+
+## Section 180 — Preserve reporting aggregate definitions and Manila date labels
+
+- Keep the status distribution denominator equal to `total_requests`. The database aggregate may leave part of the total unclassified; the Overview doughnut chart must show that remainder as **Other / unclassified** instead of silently dropping it.
+- Keep daily trend labels tied to the Manila calendar-day buckets returned by the RPC. Format date-only buckets with an explicit `en-PH` locale and UTC parsing/formatting so a browser's local timezone cannot shift the displayed day.
+- Preserve the accessible daily-values table as the exact-value alternative to the visual trend.
+- Keep the status mix explicitly scoped to the current status of requests created during the selected period; it is not a historical status-transition chart.
+- No query, RPC, schema, or production data behavior changes.
+
+
+## Section 181 — Overview snapshot independence and workspace shortcuts
+
+- Overview now has its own unfiltered account-count read. It calls the existing protected `api_admin_list_users_page` wrapper with an empty query, `all` roles, offset zero, and a one-row page, then uses the RPC's exact `total_count`. It must not reuse the Users & Roles directory's search text, role filter, page, or page size.
+- The Overview refresh action refreshes both the total-account snapshot and today's recorded-activity preview. Directory refresh remains scoped to Users & Roles.
+- The two snapshot metrics are explicitly labeled **Total accounts** and **Log records today**. The latter remains the exact count returned by the protected investigation RPC for the Manila calendar day; it is not a count of only the five preview rows.
+- Keep Overview quick access limited to Users & Roles and System Logs; reporting is displayed directly in Overview rather than routed to a separate workspace.
+- Browser regression coverage checks the total-account label and value, the two remaining quick-access controls, and that changing directory search/role filters does not contaminate the Overview count.
+- No new RPC, database migration, schema, permission, or production deployment is introduced.
+
+
+## Section 182 — Consolidate reporting into Overview with distinct chart types
+
+- Remove Analytics & reports from the primary navigation and from the active Admin section route allowlist. A legacy `?adminPage=analytics` URL resolves to Overview; it does not open a hidden second reporting page.
+- Keep Overview as the single administrator dashboard. Alongside the unfiltered total-account snapshot and today's recorded-activity preview, show period-scoped request reporting with 7/30/90-day selection and the existing CSV export.
+- Use distinct chart forms for distinct questions: an area/line chart for daily request volume, a doughnut chart for current request-status composition, and horizontal comparison bars for average versus median time to first assignment.
+- The doughnut chart must account for any unclassified remainder. The status labels must not imply historical status transitions. The assignment comparison is unavailable when no requests have recorded assignment timestamps.
+- Keep a daily-values table as a screen-reader and exact-value alternative to the trend visualization. All chart values must come from the existing protected `api_admin_analytics_summary` RPC; preserve its Admin AAL2/TOTP enforcement and input/result validation.
+- The Overview period selector, refresh action, CSV export, chart loading/error/empty states, and Manila timezone labels remain within the same workspace. Do not fabricate chart points or fallback sample data.
+- Uiverse research informed presentation only: the Analytics overview and Revenue chart originals demonstrate date-range controls, readable line/area trends, and compact chart composition. Uiverse's chart guide recommends line/area charts for time-series data and bars for categorical comparisons. Adapt the layout ideas to TACResQ's existing charcoal/sage/coral tokens; do not copy their seeded example data or introduce fictitious values. References: https://www.uiverse.tech/screen/o-analytics-overview, https://www.uiverse.tech/component/o-revenue-chart, and https://uiverse.io/blog/animating-data-visualizations-an-expert-guide.
+- Update the Admin browser test and source contracts to assert that Analytics navigation is absent and all three chart types render in Overview. No new database objects, migrations, grants, RPCs, or production deployment are introduced.

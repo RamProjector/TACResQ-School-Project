@@ -79,6 +79,7 @@ function safeAuthErrorMessage(error: unknown, fallback: string) {
     "Verify your authenticator again before removing a factor.",
     "This authenticator is no longer registered. Refresh the security status.",
     "Keep at least one verified authenticator registered for administrator access.",
+    "This backup authenticator is already verified. Manage it from the registered factor list.",
   ]);
   if (error instanceof Error && knownMessages.has(error.message)) return error.message;
   if (["mfa_verification_failed", "invalid_otp", "mfa_verification_rejected"].includes(code)) {
@@ -104,8 +105,9 @@ export default function AdminSecurityStatus() {
   const [confirmGlobalSignOut, setConfirmGlobalSignOut] = useState(false);
   const [confirmRemoveFactorId, setConfirmRemoveFactorId] = useState<string | null>(null);
   const [removalCode, setRemovalCode] = useState("");
+  const backupCodeInputRef = useRef<HTMLInputElement>(null);
+  const removalCodeInputRef = useRef<HTMLInputElement>(null);
   const refreshVersion = useRef(0);
-  const pendingEnrollmentId = useRef<string | null>(null);
   const mountedRef = useRef(false);
   // React state updates are asynchronous; lock privileged Auth mutations before
   // a second click can start a duplicate enrollment, verification, or revocation.
@@ -165,22 +167,6 @@ export default function AdminSecurityStatus() {
     };
   }, [refresh]);
 
-  useEffect(() => () => {
-    // Navigating away must not leave an abandoned, unverified factor behind.
-    // This is best-effort cleanup; Supabase remains the authority on factor state.
-    // A rejected cleanup must not become an unhandled promise after this view unmounts.
-    const factorId = pendingEnrollmentId.current;
-    if (!factorId) return;
-    try {
-      void getSupabase().auth.mfa.unenroll({ factorId }).catch(() => {
-        // The component is already unmounted, so there is no safe UI surface
-        // for retrying. Keep this explicitly best-effort rather than leaking
-        // an unhandled rejection; the next security-status read is authoritative.
-      });
-    } catch {
-      // Client initialization may also fail during teardown.
-    }
-  }, []);
 
   const verifiedFactors = snapshot?.factors.filter((factor) => factor.status === "verified") ?? [];
   const pendingFactors = snapshot?.factors.filter((factor) => factor.status !== "verified") ?? [];
@@ -222,27 +208,18 @@ export default function AdminSecurityStatus() {
       });
       if (enrollError) throw enrollError;
       const validatedEnrollment = parseTotpEnrollment(data);
-      pendingEnrollmentId.current = validatedEnrollment.factorId;
-      // The enrollment request may resolve after navigation has already run
-      // teardown. In that case, immediately cancel the newly-created pending
-      // factor instead of leaving an abandoned enrollment in the account.
-      if (!mountedRef.current) {
-        try {
-          const { error: cleanupError } = await auth.mfa.unenroll({ factorId: validatedEnrollment.factorId });
-          if (!cleanupError) pendingEnrollmentId.current = null;
-        } catch {
-          // Best-effort cleanup; a later factor inventory remains authoritative.
-        }
-        return;
-      }
+      // Preserve the pending factor if navigation occurs during enrollment.
+      // Supabase has no atomic "unenroll only while unverified" operation;
+      // automatic teardown could remove a factor verified in another session.
+      if (!mountedRef.current) return;
       setEnrollment(validatedEnrollment);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
     } catch (cause) {
-      setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
+      if (mountedRef.current) setActionError(safeAuthErrorMessage(cause, "A backup authenticator could not be started. Check your access and connection, then retry."));
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -252,6 +229,7 @@ export default function AdminSecurityStatus() {
     actionInFlightRef.current = true;
     setBusy(true);
     setActionError(null);
+    let factorVerified = false;
     try {
       const auth = getSupabase().auth;
       const { error: verifyError } = await auth.mfa.challengeAndVerify({
@@ -259,10 +237,9 @@ export default function AdminSecurityStatus() {
         code: verificationCode,
       });
       if (verifyError) throw verifyError;
-      // challengeAndVerify has now verified this factor. Clear the pending
-      // enrollment marker immediately so unmount cleanup cannot unenroll a
-      // verified backup factor if the follow-up assurance read fails.
-      pendingEnrollmentId.current = null;
+      factorVerified = true;
+      // challengeAndVerify has now verified this factor. The pending enrollment
+      // is retained only in local UI state; unmount never removes provider factors.
       setEnrollment(null);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
@@ -275,10 +252,21 @@ export default function AdminSecurityStatus() {
       await refresh();
       setNotice("Backup authenticator verified and added.");
     } catch (cause) {
-      setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
+      if (factorVerified) {
+        if (mountedRef.current) {
+          await refresh();
+          if (mountedRef.current) {
+            setActionError("The backup authenticator was verified, but this session could not be confirmed at TOTP-verified AAL2. Refresh the status and verify the authenticator again before relying on it.");
+          }
+        }
+      } else if (mountedRef.current) {
+        setVerificationCode("");
+        setActionError(safeAuthErrorMessage(cause, "The authenticator code could not be verified. Check the current six-digit code and try again."));
+        backupCodeInputRef.current?.focus();
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -379,7 +367,6 @@ export default function AdminSecurityStatus() {
       }
       const { error: unenrollError } = await auth.mfa.unenroll({ factorId: confirmedTarget.id });
       if (unenrollError) throw unenrollError;
-      if (pendingEnrollmentId.current === factor.id) pendingEnrollmentId.current = null;
       if (enrollment?.factorId === factor.id) {
         setEnrollment(null);
         setVerificationCode("");
@@ -391,6 +378,7 @@ export default function AdminSecurityStatus() {
     } catch (cause) {
       setRemovalCode("");
       setActionError(safeAuthErrorMessage(cause, "The authenticator factor could not be removed. Refresh the factor list and retry."));
+      removalCodeInputRef.current?.focus();
     } finally {
       actionInFlightRef.current = false;
       setBusy(false);
@@ -403,19 +391,40 @@ export default function AdminSecurityStatus() {
     setBusy(true);
     setActionError(null);
     try {
-      const { error: unenrollError } = await getSupabase().auth.mfa.unenroll({ factorId: enrollment.factorId });
+      const auth = getSupabase().auth;
+      // Re-read provider state immediately before cancellation. A second
+      // browser may have verified this factor since the QR setup was opened.
+      const { data, error: factorsError } = await auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+      const currentFactor = parseTotpFactorInventory(data?.all)
+        .find((factor) => factor.id === enrollment.factorId);
+      if (!mountedRef.current) return;
+      if (!currentFactor) {
+        setEnrollment(null);
+        setVerificationCode("");
+        setShowEnrollmentSecret(false);
+        await refresh();
+        if (mountedRef.current) setNotice("Unverified backup enrollment was already removed.");
+        return;
+      }
+      if (currentFactor.status !== "unverified") {
+        throw new Error("This backup authenticator is already verified. Manage it from the registered factor list.");
+      }
+      const { error: unenrollError } = await auth.mfa.unenroll({ factorId: currentFactor.id });
       if (unenrollError) throw unenrollError;
-      pendingEnrollmentId.current = null;
+      if (!mountedRef.current) return;
       setEnrollment(null);
       setVerificationCode("");
       setShowEnrollmentSecret(false);
       await refresh();
-      setNotice("Unverified backup enrollment cancelled.");
+      if (mountedRef.current) setNotice("Unverified backup enrollment cancelled.");
     } catch (cause) {
-      setActionError(safeAuthErrorMessage(cause, "The pending enrollment could not be cancelled. Refresh the factor list and retry."));
+      if (mountedRef.current) {
+        setActionError(safeAuthErrorMessage(cause, "The backup enrollment could not be cancelled. Refresh the authenticator list and retry."));
+      }
     } finally {
       actionInFlightRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -472,7 +481,7 @@ export default function AdminSecurityStatus() {
                       <span className="admin-security-status__actions" role="group" aria-label={`Confirm removal of ${factor.name}`} aria-live="polite" aria-atomic="true">
                         <label className="admin-security-status__remove-code" htmlFor={`admin-remove-totp-${factor.id}`}>
                           <span>Current Google Authenticator code</span>
-                          <input id={`admin-remove-totp-${factor.id}`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removalCode} onChange={(event) => setRemovalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
+                          <input ref={removalCodeInputRef} id={`admin-remove-totp-${factor.id}`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removalCode} onChange={(event) => setRemovalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
                         </label>
                         <button className="admin-refresh" type="button" onClick={() => { setConfirmRemoveFactorId(null); setRemovalCode(""); }} disabled={busy}>Keep</button>
                         <button className="admin-refresh admin-security-status__danger-action" type="button" onClick={() => { void removeAuthenticatorFactor(factor); }} disabled={busy || !canManageFactors || removalCode.length !== 6 || (factor.status === "verified" && verifiedFactors.length <= 1)}>{busy ? "Removing…" : "Confirm remove"}</button>
@@ -532,7 +541,7 @@ export default function AdminSecurityStatus() {
               </div>
               <small id="admin-backup-secret-guidance">The key is hidden until you choose to reveal it. Treat it like a password and do not share it.</small>
               <label htmlFor="admin-backup-code">Six-digit code</label>
-              <input id="admin-backup-code" type="text" aria-describedby="admin-backup-enrollment-guidance" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+              <input ref={backupCodeInputRef} id="admin-backup-code" type="text" aria-describedby="admin-backup-enrollment-guidance" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
               <div className="admin-security-status__actions">
                 <button className="admin-refresh" type="button" onClick={() => { void cancelBackupEnrollment(); }} disabled={busy}>Cancel</button>
                 <button className="admin-refresh" type="submit" disabled={busy || verificationCode.length !== 6}>{busy ? "Verifying…" : "Verify backup device"}</button>

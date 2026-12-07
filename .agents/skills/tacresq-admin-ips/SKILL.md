@@ -13,7 +13,7 @@ The detailed and authoritative design specification is:
 
 - [TACResQ Admin IPS — Web UI/UX Redesign Master Plan](../../../docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md)
 
-Read the complete master plan before substantial design or implementation work. It is the canonical source for the research, repository audits, IDS/IPS coursework requirements, architecture boundaries, page-level requirements, Material 3 findings, responsive strategy, and acceptance criteria. For the current session/security-event correlation diagnosis and implementation gates, also read Section 74. This skill is the concise operating procedure; it does not replace or fork that plan. When the plan is extended, keep this skill's workflow aligned and link to the new sections rather than copying the entire plan here.
+Read the complete master plan before substantial design or implementation work. It is the canonical source for the research, repository audits, IDS/IPS coursework requirements, architecture boundaries, page-level requirements, Material 3 findings, responsive strategy, and acceptance criteria. The current master plan has no Section 74 (its numbering jumps from 73 to 75); use Sections 76–84, 98–105, 117, 127, and 162–167 for current security/session, Activity Log, and device-verifier context. Do not treat the missing Section 74 as an available specification. This skill is the concise operating procedure; it does not replace or fork that plan. When the plan is extended, keep this skill's workflow aligned and link to the new sections rather than copying the entire plan here.
 
 Also follow repository-wide instructions in `AGENTS.md`, `CURRENT_TASK.md`, and `docs/AGENT_WORKFLOW.md`. The user's latest explicit instruction takes precedence.
 
@@ -21,7 +21,7 @@ Also follow repository-wide instructions in `AGENTS.md`, `CURRENT_TASK.md`, and 
 
 Apply this skill when the user asks to:
 - redesign, improve, research, or implement the Admin IPS website;
-- continue Admin dashboard, navigation, Overview, User Management, Security, Analytics, Activity Log, Data & Continuity, Settings, or Help work;
+- continue Admin dashboard, navigation, Overview charts, Users & roles, System Logs, or Settings work;
 - refine visual hierarchy, typography, SVG icons, adaptive layouts, tables, forms, dialogs, notifications, or responsive behavior;
 - assess whether an Admin feature is supported by the actual backend, RPCs, policies, or database;
 - update or consolidate the Admin IPS blueprint, design research, acceptance criteria, or implementation roadmap.
@@ -95,17 +95,13 @@ Do not silently turn a documentation/research request into an application change
 
 ### Information architecture
 
-The existing primary Admin destinations are:
+The current primary Admin destinations are:
 - Overview
-- User management
-- Security
-- Analytics & reports
-- Activity log
-- Data & continuity
+- Users & roles
+- System logs
 - Settings
-- Help & about
 
-Verify current route labels and implementation before changing them. Settings has URL-backed subpages; do not collapse separate Security and Settings responsibilities or create duplicate destinations.
+Period-scoped request reporting is part of Overview, not a separate Analytics destination. Account protection (password, TOTP, backup authenticators, WebAuthn, and current-account sessions) is reached through Settings → Sign-in & security. System logs is the event-level investigation destination. Verify current route labels and implementation before changing them; do not reintroduce retired navigation entries without a new requirement.
 
 ### Shell and navigation
 
@@ -122,16 +118,12 @@ Do not force every page into a generic card dashboard.
 
 | Page | Preferred composition |
 |---|---|
-| Overview | Compact verified summaries; recent recorded activity as primary content; dependency reachability as supporting content; limited shortcuts |
-| User management | Search/filter toolbar, paginated directory table, contextual account details, guarded actions |
-| Security | Current administrator assurance/session controls, authenticator safeguards, explicitly scoped security evidence |
-| Analytics & reports | Period/timezone controls, verified aggregates, readable charts with data/table equivalents, scoped export |
-| Activity log | Filter/search toolbar, dense event table/list, expandable evidence, source-coverage limits |
-| Data & continuity | Evidence inventory, dated inspections, honest unavailable/not-connected states |
-| Settings | Grouped working preferences; distinguish browser-local settings from server policy |
-| Help & about | Searchable concise operator guidance |
+| Overview | Unfiltered account snapshot, recent recorded activity, period-scoped request charts, 7/30/90-day selector, and CSV export |
+| Users & roles | Search/filter toolbar, paginated directory table, contextual account details, guarded role changes, per-user activity and session views |
+| System logs | Filter/search toolbar, paginated event investigation, expandable evidence, source-coverage limits |
+| Settings | Browser-local workspace/accessibility preferences and account protection controls under Sign-in & security |
 
-For the Overview, Section 34 of the master plan is the source-grounded composition audit: full-width verified metric summaries, an asymmetric activity/dependency workspace when width permits, container-aware stacking, compact shortcuts, and expandable technical caveats. The existing data semantics and coverage limitations must remain visible.
+For Overview, keep the unfiltered account total and today's recorded-activity count distinct from period-scoped request aggregates. Use different chart forms for different questions: area/line for daily volume, doughnut for current status composition (including any unclassified remainder), and horizontal bars for average-versus-median assignment time. Keep the daily-values table as an accessible exact-value alternative. All values must come from the existing protected analytics RPC; do not fabricate chart data or imply historical status transitions.
 
 ### Typography, surfaces, and copy
 

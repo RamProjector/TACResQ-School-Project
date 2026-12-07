@@ -50,9 +50,10 @@ export default function AdminTotpSettings() {
   const [selectedFactor, setSelectedFactor] = useState("");
   const [disableRequested, setDisableRequested] = useState(false);
   const actionInFlightRef = useRef(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
   const refreshVersion = useRef(0);
   const mountedRef = useRef(false);
-    const refresh = useCallback(async () => {
+  const refresh = useCallback(async () => {
     if (!mountedRef.current) return;
     const requestId = ++refreshVersion.current;
     setLoading(true);
@@ -190,7 +191,9 @@ export default function AdminTotpSettings() {
           if (mountedRef.current) setError("The authenticator was verified, but the elevated session could not be confirmed. Use Retry AAL2 confirmation before continuing.");
         }
       } else if (mountedRef.current) {
+        setCode("");
         setError("That code could not be verified. Enter the current six-digit code from your authenticator app.");
+        codeInputRef.current?.focus();
       }
     } finally {
       actionInFlightRef.current = false;
@@ -280,7 +283,9 @@ export default function AdminTotpSettings() {
       if (mountedRef.current) {
         await refresh();
         if (mountedRef.current) {
+          setCode("");
           setError("TOTP could not be disabled. The factor list was not assumed to be cleared; review the refreshed status and try again.");
+          codeInputRef.current?.focus();
         }
       }
     } finally {
@@ -293,18 +298,18 @@ export default function AdminTotpSettings() {
     <article className="admin-settings-security-card admin-totp-card">
       <span className="admin-settings-security-card__icon">{enabled ? <ShieldCheck size={18} /> : <ShieldOff size={18} />}</span>
       <div className="admin-totp-card__body">
-        <div className="admin-totp-card__heading"><strong>Administrator TOTP</strong><span className={enabled ? "admin-totp-state admin-totp-state--on" : "admin-totp-state"}>{loading ? "CHECKING" : statusUnavailable ? "UNAVAILABLE" : enabled ? "ON" : "OFF"}</span></div>
+        <div className="admin-totp-card__heading"><strong>Administrator TOTP</strong><span id="admin-totp-state" className={enabled ? "admin-totp-state admin-totp-state--on" : "admin-totp-state"}>{loading ? "CHECKING" : statusUnavailable ? "UNAVAILABLE" : enabled ? "ON" : "OFF"}</span></div>
         <p>{statusUnavailable ? "Authenticator state could not be verified." : enabled ? verified.length + " verified authenticator" + (verified.length === 1 ? "" : "s") + " on this account." : "No verified authenticator is active on this account."}</p>
         {pending.length > 0 && <div className="admin-totp-pending"><strong>Unfinished setup</strong><span>{pending.length} pending authenticator{pending.length === 1 ? "" : "s"}. Cancel an abandoned setup before starting another.</span>{pending.map((factor) => <button key={factor.id} className="button button--quiet" type="button" onClick={() => { void cancelPendingEnrollment(factor.id); }} disabled={busy}>Cancel pending setup</button>)}</div>}
         {enrollment && (
           <div className="admin-totp-enrollment">
-            <p>"Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on."</p>
+            <p>Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on.</p>
             <img className="mfa-qr" src={enrollment.qrCode} alt="TOTP enrollment QR code" />
             <label htmlFor="admin-totp-secret">Manual setup key</label>
             <div className="mfa-secret-field"><input id="admin-totp-secret" type={showSecret ? "text" : "password"} readOnly value={enrollment.secret} autoComplete="off" /><button className="button button--quiet" type="button" onClick={() => setShowSecret((value) => !value)}>{showSecret ? "Hide key" : "Show key"}</button></div>
             <form className="admin-totp-form" onSubmit={(event) => { void verifyEnrollment(event); }}>
               <label htmlFor="admin-totp-enroll-code">Six-digit code</label>
-              <input id="admin-totp-enroll-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+              <input ref={codeInputRef} id="admin-totp-enroll-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
               <button className="button button--primary" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and enable TOTP"}</button>
               <button className="button button--quiet" type="button" disabled={busy} onClick={() => { void cancelPendingEnrollment(enrollment.id); }}>Cancel setup</button>
             </form>
@@ -316,14 +321,14 @@ export default function AdminTotpSettings() {
             {verified.length > 1 && <label htmlFor="admin-totp-disable-factor">Authenticator</label>}
             {verified.length > 1 && <select id="admin-totp-disable-factor" value={selectedFactor} onChange={(event) => setSelectedFactor(event.target.value)}>{verified.map((factor) => <option key={factor.id} value={factor.id}>{factor.name}</option>)}</select>}
             <label htmlFor="admin-totp-disable-code">Current six-digit code</label>
-            <input id="admin-totp-disable-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+            <input ref={codeInputRef} id="admin-totp-disable-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
             <button className="button button--danger" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying and disabling…" : "Confirm turn TOTP off"}</button>
             <button className="button button--quiet" type="button" disabled={busy} onClick={() => { setDisableRequested(false); setCode(""); }}>Cancel</button>
           </form>
         )}
-        {!enabled && !enrollment && pending.length === 0 && <button className="button button--primary" type="button" role="switch" aria-checked={false} aria-label="Enable administrator TOTP" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}>{busy ? "Preparing…" : "Turn TOTP on"}</button>}
+        {!enabled && !enrollment && pending.length === 0 && <div className="admin-totp-toggle-row"><button className="admin-totp-toggle" type="button" role="switch" aria-label="Administrator TOTP" aria-checked={false} aria-describedby="admin-totp-state" onClick={() => { void startEnrollment(); }} disabled={loading || busy || statusUnavailable}><span>Administrator TOTP</span></button>{busy && <span className="admin-totp-toggle-row__progress" role="status"><LoaderCircle size={15} className="spin" /> Starting setup…</span>}</div>}
         {enabled && !disableRequested && <p>Backup authenticators can be managed in the backup-authenticator section below.</p>}
-        {enabled && !disableRequested && <button className="button button--danger" type="button" role="switch" aria-checked={true} aria-label="Disable administrator TOTP" onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}>Turn TOTP off</button>}
+        {enabled && !disableRequested && <div className="admin-totp-toggle-row"><button className="admin-totp-toggle admin-totp-toggle--on" type="button" role="switch" aria-label="Administrator TOTP" aria-checked={true} aria-describedby="admin-totp-state" onClick={() => { setDisableRequested(true); setCode(""); setError(null); }} disabled={loading || busy || statusUnavailable}><span>Administrator TOTP</span></button></div>}
         {aalConfirmationPending && <div className="admin-totp-recovery"><p>The authenticator is enrolled and verified. Confirm the current session assurance level before using privileged Admin actions.</p><button className="button button--quiet" type="button" onClick={() => { void retryAalConfirmation(); }} disabled={busy}> {busy ? "Checking session…" : "Retry AAL2 confirmation"} </button></div>}
         {statusUnavailable && <button className="button button--quiet" type="button" onClick={() => { void refresh(); }} disabled={loading || busy}>Retry status check</button>}
         {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={16} />{error}</div>}

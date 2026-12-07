@@ -49,7 +49,6 @@ for marker in (
     "if (requestId !== requestVersion.current) return",
     "page.source_status",
     "session.session_id.slice(-8)",
-    "Record present",
     '"View sessions"',
     "onFindSessionActivity: (sessionId: string) => void",
     "onClick={() => onFindSessionActivity(session.session_id)}",
@@ -60,6 +59,7 @@ for marker in (
     "aria-busy={loading}",
 ):
     assert marker in component, f"Missing session inventory UI behavior: {marker}"
+assert "Record present" not in component, "Session inventory must not display the redundant Record present label."
 
 # The inventory can always be collapsed, including while its request is pending.
 # Collapsing invalidates that request so a late response cannot reopen or repopulate it.

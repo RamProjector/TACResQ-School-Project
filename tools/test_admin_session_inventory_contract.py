@@ -20,7 +20,6 @@ app_action_test = (ROOT / "tools/test_app_action_audit.sql").read_text()
 api_operation_test = (ROOT / "tools/test_admin_api_operation_investigation.sql").read_text()
 admin_console_source = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 admin_console_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
-device_security_source = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
 
 required = (
     "CREATE OR REPLACE FUNCTION public.api_admin_list_auth_sessions_page",
@@ -286,15 +285,14 @@ for marker in (
 assert "'severity', d.severity" in session_feed_migration
 assert "'trace_id', d.trace_id" in trace_migration
 
-# Session and trace correlation remains actionable in the device-security
-# event stream; Activity Log is the single searchable history workspace.
-assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console_source
-for marker in (
-    'onFindRelated(event.trace_id!)',
-    'onFindRelated(event.device_id!)',
-    'onFindRelated(event.auth_session_id!)',
-    'Find session activity',
-):
-    assert marker in device_security_source, f"Device security does not link related Activity Log records: {marker}"
+# The separate Device Security page is retired. Trusted source records remain in
+# the protected System Logs feed, while account session inspection stays in Users & roles.
+assert "AdminDeviceSecurity" not in admin_console_source
+assert 'label: "Device security"' not in admin_console_source
+assert 'import AdminAccountSessions from "@/components/AdminAccountSessions"' in admin_console_source
+assert 'onFindSessionActivity={(sessionId) => navigateToSection("audit", sessionId)}' in admin_console_source
+assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin_console_source
+assert "device_security_events" in session_feed_migration
+assert "device_security_events" in api_operation_test
 assert "Recent authentication and device-security events" not in admin_console_source
-print("PASS: Admin session inventory authorization, pagination, privacy, and security-event navigation contracts are present.")
+print("PASS: Admin session inventory authorization, pagination, privacy, and System Logs source-retention contracts are present.")
