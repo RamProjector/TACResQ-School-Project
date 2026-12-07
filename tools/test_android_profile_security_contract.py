@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static contract checks for the Android Profile > Security screen."""
+"""Static contract checks for Android Profile Security and App settings."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,6 +10,7 @@ password_ui = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/PasswordSett
 supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
+app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
@@ -72,6 +73,20 @@ checks = {
         and "notificationsEnabled" in profile
         and "notificationsEnabled" not in security
         and "onRequestNotificationPermission" not in security
+    ),
+    "App settings use Material 3 appearance guidance and truthful notification permission actions": (
+        '"Appearance"' in app_settings
+        and '"Choose how TACResQ looks on this device."' in app_settings
+        and '"Follows your Android display theme."' in app_settings
+        and '"Keeps the app in light appearance."' in app_settings
+        and '"Keeps the app in dark appearance."' in app_settings
+        and '"Allowed"' in app_settings
+        and '"Blocked"' in app_settings
+        and '"Manage notification permission"' in app_settings
+        and '"Enable notifications"' in app_settings
+        and "onOpenNotificationSettings()" in app_settings
+        and "onRequestNotificationPermission()" in app_settings
+        and "androidx.compose.material3.Switch(" not in app_settings
     ),
     "device-security inventory is not included in Profile Security": (
         "MyDevicesPanel" not in security
