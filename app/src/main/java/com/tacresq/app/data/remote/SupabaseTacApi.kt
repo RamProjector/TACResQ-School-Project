@@ -41,7 +41,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
         val token = session.accessToken?.takeIf(String::isNotBlank)
@@ -102,6 +102,35 @@ class SupabaseTacApi private constructor(
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
     }
+
+    override suspend fun updateMyProfile(name: String, phone: String): User {
+        val normalizedName = name.trim()
+        val normalizedPhone = phone.trim()
+        require(normalizedName.isNotBlank() && normalizedName.length <= 120) {
+            "Name must contain between 1 and 120 characters."
+        }
+        require(normalizedPhone.length <= 25 && normalizedPhone.matches(Regex("^[0-9+() -]+$"))) {
+            "Enter a valid mobile number."
+        }
+        val digits = normalizedPhone.filter(Char::isDigit)
+        require(digits.length in 7..15) { "Mobile number must contain 7 to 15 digits." }
+        return rpc.updateMyProfile(UpdateMyProfileRpc(normalizedName, normalizedPhone))
+    }
+
+    override suspend fun requestEmailChange(email: String): String? {
+        val normalized = email.trim().lowercase()
+        require(
+            normalized.length <= 254 &&
+                Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(normalized)
+        ) {
+            "Enter a valid email address."
+        }
+        val response = auth.updateUser(UpdateAuthEmailRequest(normalized), AppConfig.AUTH_REDIRECT_URL)
+        return response.newEmail?.takeIf(String::isNotBlank)
+    }
+
+    override suspend fun pendingEmailChange(): String? =
+        auth.factors().newEmail?.takeIf(String::isNotBlank)
 
     override suspend fun requiresMfaForSession(accessToken: String): Boolean {
         require(accessToken.isNotBlank())
@@ -876,6 +905,12 @@ private interface SupabaseAuthWire {
         @Header("Authorization") authorization: String,
     ): ResponseBody
 
+    @PUT("auth/v1/user")
+    suspend fun updateUser(
+        @Body body: UpdateAuthEmailRequest,
+        @Query("redirect_to") redirectTo: String,
+    ): AuthEmailChangeResponse
+
     @POST("auth/v1/signup")
     suspend fun signup(
         @Body body: SignupBody,
@@ -993,6 +1028,9 @@ private interface SupabaseRpcWire {
 
     @POST("rest/v1/rpc/api_me")
     suspend fun me(@Header("Authorization") authorization: String? = null, @Body body: EmptyRpcBody = EmptyRpcBody()): User
+
+    @POST("rest/v1/rpc/api_update_my_profile")
+    suspend fun updateMyProfile(@Body body: UpdateMyProfileRpc): User
 
     @POST("rest/v1/rpc/api_set_duty_status")
     suspend fun setDutyStatus(@Body body: DutyStatusRpc): User
@@ -1150,6 +1188,7 @@ private data class SupabaseSession(
 )
 private data class SupabaseMfaFactors(
     val factors: List<SupabaseMfaFactor>?,
+    @SerializedName("new_email") val newEmail: String? = null,
 ) {
     val all: List<SupabaseMfaFactor>? get() = factors
     val totp: List<SupabaseMfaFactor>? get() = factors?.filter { it.factorType.equals("totp", ignoreCase = true) }

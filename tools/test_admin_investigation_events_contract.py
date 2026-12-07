@@ -7,7 +7,7 @@ action_migration = (ROOT / "supabase/migrations/20261123045611_20261122230000_ap
 operation_migration = (ROOT / "supabase/migrations/20261127030000_admin_investigation_api_operation_correlation.sql").read_text()
 operation_session_migration = (ROOT / "supabase/migrations/20261127050000_add_auth_session_ids_to_audit_events.sql").read_text()
 local_actor_migration = (ROOT / "supabase/migrations/20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql").read_text()
-final_feed_migration = (ROOT / "supabase/migrations/20261130235500_admin_investigation_upload_telemetry.sql").read_text()
+final_feed_migration = (ROOT / "supabase/migrations/20261207130000_admin_account_profile_investigation_events.sql").read_text()
 event_session_migration = (ROOT / "supabase/migrations/20261127060000_admin_event_session_context.sql").read_text()
 session_feed_migration = (ROOT / "supabase/migrations/20261127070000_admin_session_activity_feed.sql").read_text()
 trace_migration = (ROOT / "supabase/migrations/20261127080000_admin_trace_context_correlation.sql").read_text()
@@ -133,6 +133,9 @@ for marker in (
     "e.details ->> 'trace_id' = v_query",
     "'fcm_delivery_attempts'",
     "'incident_chat_upload_events'",
+    "WHEN 'profile_updated' THEN 'authentication'",
+    "WHEN a.action = 'profile_updated' THEN 'Account profile details updated'",
+    "THEN 'Account email change requested'",
     "FROM public.fcm_delivery_attempts AS d",
     "FROM public.incident_chat_upload_events AS u",
     "PERFORM private.tacresq_require_admin_mfa()",

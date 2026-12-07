@@ -58,7 +58,8 @@ DECLARE
     'public.api_send_incident_message(bigint,text,uuid)',
     'public.api_set_incident_claimable(bigint,boolean)',
     'public.api_units()',
-    'public.api_update_my_incident(bigint,text,text,double precision,double precision,real,text,timestamp with time zone,text,boolean)'
+    'public.api_update_my_incident(bigint,text,text,double precision,double precision,real,text,timestamp with time zone,text,boolean)',
+    'public.api_update_my_profile(text,text)'
   ];
   expected_invoker_signatures text[] := ARRAY[
     'public.api_active_responder_locations()',
@@ -173,6 +174,26 @@ BEGIN
   IF unexpected_signature IS NOT NULL THEN
     RAISE EXCEPTION 'New authenticated-callable public application invoker needs explicit authorization review: %',
       unexpected_signature;
+  END IF;
+
+  -- Self-service profile writes are permitted only for the caller's active profile.
+  -- They update Auth-owned metadata, which the trusted Auth trigger projects into
+  -- public.profiles; the RPC must never accept a caller-supplied profile identifier.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_update_my_profile(text,text)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%auth.uid()%'
+      AND p.prosrc LIKE '%v_profile.account_status IS DISTINCT FROM ''active''%'
+      AND p.prosrc LIKE '%FOR UPDATE%'
+      AND p.prosrc LIKE '%UPDATE auth.users%'
+      AND p.prosrc LIKE '%raw_user_meta_data%'
+      AND p.prosrc LIKE '%public.profiles%'
+  ) THEN
+    RAISE EXCEPTION 'Self-service profile RPC must be pinned SECURITY DEFINER, caller-bound, and active-account-only';
   END IF;
 
   -- Initial SOS media upload RPCs must derive the active profile from auth.uid().
@@ -442,8 +463,8 @@ BEGIN
     RAISE EXCEPTION 'Active emergency alert recovery must be caller-scoped, role/actionability filtered, active-profile, and keyset paged';
   END IF;
 
-  IF cardinality(expected_signatures) <> 49 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 44 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+  IF cardinality(expected_signatures) <> 50 OR cardinality(expected_invoker_signatures) <> 11 THEN
+    RAISE EXCEPTION 'Inventory contract must contain 45 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -459,14 +480,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 55
-     OR api_definer_count <> 44
+  IF api_callable_count <> 56
+     OR api_definer_count <> 45
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 55/44/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 56/45/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 44 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 45 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'

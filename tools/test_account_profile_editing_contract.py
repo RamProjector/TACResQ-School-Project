@@ -1,0 +1,61 @@
+"""Contracts for the authenticated Android self-service account editing path."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = (ROOT / "supabase/migrations/20261207120000_self_service_profile_updates.sql").read_text()
+REMOTE = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+API = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text()
+REPOSITORY = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
+SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt").read_text()
+REPLAY = (ROOT / "tools/test_supabase_migration_replay.sh").read_text()
+APP_AUDIT_REPLAY = (ROOT / "tools/test_app_action_audit.sql").read_text()
+
+# Direct profile identity writes remain blocked; only a trusted Auth trigger can project them.
+assert "pg_trigger_depth() = 1" in MIGRATION
+assert "private.tacresq_profile_identity_projection_permits" in MIGRATION
+assert "ENABLE ROW LEVEL SECURITY" in MIGRATION
+assert "transaction_id = txid_current()" in MIGRATION
+assert "ON CONFLICT (transaction_id, auth_user_id) DO NOTHING" in MIGRATION
+assert "tacresq_sync_auth_identity_to_profile_trigger" in MIGRATION
+assert "AFTER UPDATE OF email, email_change, raw_user_meta_data ON auth.users" in MIGRATION
+assert "NEW.email_change IS DISTINCT FROM OLD.email_change" in MIGRATION
+assert "email_change text" in REPLAY
+assert "NEW.id IS DISTINCT FROM OLD.id" in MIGRATION
+assert "NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id" in MIGRATION
+
+# Client-editable fields are validated server-side and audit metadata contains field names only.
+assert "api_update_my_profile" in MIGRATION
+assert "GRANT EXECUTE ON FUNCTION public.api_update_my_profile(text, text) TO authenticated" in " ".join(MIGRATION.split())
+assert "profile_updated" in MIGRATION
+assert "'changed_fields'" in MIGRATION
+assert "raw_user_meta_data" in MIGRATION
+assert "Name must contain between 1 and 120 characters" in MIGRATION
+assert "Mobile number must contain 7 to 15 digits" in MIGRATION
+assert "An active account is required to change account identity" in MIGRATION
+assert "'email_change_requested'" in MIGRATION
+assert "NEW.email_change IS NOT NULL" in MIGRATION
+assert "pg_catalog.btrim(NEW.email_change) <> ''" in MIGRATION
+assert "Confirmed Auth email was not projected to the profile" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
+assert "Pending email-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
+assert "FOR UPDATE" in MIGRATION
+assert "v_profile.account_status IS DISTINCT FROM 'active'" in MIGRATION
+assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in " ".join(MIGRATION.split())
+
+# Android uses the RPC for name/phone and Supabase Auth for email confirmation.
+assert "interface TacAccountApi" in API
+assert "api_update_my_profile" in REMOTE
+assert 'auth.updateUser(UpdateAuthEmailRequest(normalized), AppConfig.AUTH_REDIRECT_URL)' in REMOTE
+assert "requestAccountEmailChange" in REPOSITORY
+assert "pendingAccountEmailChange" in REPOSITORY
+assert "updateAccountProfile" in REPOSITORY
+assert "pendingEmailChange" in REMOTE
+assert "new_email" in REMOTE
+assert "Request email change" in SCREEN
+assert "Refresh after email verification" in SCREEN
+assert "import androidx.compose.foundation.text.KeyboardOptions" in SCREEN
+assert "KeyboardType.Phone" in SCREEN
+assert "KeyboardType.Email" in SCREEN
+assert "accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()" in SCREEN
+assert "repository.supportsAccountEditing && !accountBusy" in SCREEN
+assert "account audit log" in SCREEN
+assert "'profile_updated'" in APP_AUDIT_REPLAY

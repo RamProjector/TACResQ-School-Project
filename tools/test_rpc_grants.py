@@ -2,6 +2,8 @@
 """Offline contract test for least-privilege application RPC grants."""
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 SQL = Path("supabase/migrations/20261021103206_restrict_anonymous_rpc_execution.sql").read_text()
 
@@ -55,6 +57,7 @@ ACTIVE_CLIENT_RPCS = {
     "api_create_incident_v4",
     "api_cancel_my_incident",
     "api_update_my_incident",
+    "api_update_my_profile",
     "api_me",
     "api_my_incidents",
     "api_my_notification",
@@ -473,3 +476,11 @@ for default_grant in (
     assert default_grant in REPLAY_FIXTURE, (
         f"Migration replay is missing hosted public default ACL fixture: {default_grant}"
     )
+
+
+# Run the dedicated self-service account editing contract in the same CI gate
+# that validates the authenticated RPC grants and PostgreSQL callable inventory.
+subprocess.run(
+    [sys.executable, "tools/test_account_profile_editing_contract.py"],
+    check=True,
+)

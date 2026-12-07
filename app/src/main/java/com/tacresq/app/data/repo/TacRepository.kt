@@ -33,6 +33,7 @@ import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacMfaApi
+import com.tacresq.app.data.remote.TacAccountApi
 import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.UnsupportedMfaFactorException
 import com.tacresq.app.data.remote.TotpEnrollment
@@ -442,6 +443,42 @@ class TacRepository(
     }
 
     suspend fun me(): Result<User> = call { api.me() }
+
+    suspend fun refreshAccountProfile(): Result<User> = call {
+        val refreshed = api.me()
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again to refresh account details.")
+        val updated = current.copy(user = refreshed)
+        store.save(updated)
+        mutableSessionState.value = SessionState.LoggedIn(updated)
+        refreshed
+    }
+
+    val supportsAccountEditing: Boolean get() = api is TacAccountApi
+
+    suspend fun updateAccountProfile(name: String, phone: String): Result<User> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Account editing is available only with the Supabase-backed app.")
+        val updatedUser = accountApi.updateMyProfile(name, phone)
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again before editing your account.")
+        val updatedSession = current.copy(user = updatedUser)
+        store.save(updatedSession)
+        mutableSessionState.value = SessionState.LoggedIn(updatedSession)
+        updatedUser
+    }
+
+    suspend fun requestAccountEmailChange(email: String): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Email changes are available only with the Supabase-backed app.")
+        accountApi.requestEmailChange(email)
+    }
+
+    suspend fun pendingAccountEmailChange(): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Email changes are available only with the Supabase-backed app.")
+        accountApi.pendingEmailChange()
+    }
 
     suspend fun setDutyStatus(status: DutyStatus): Result<User> = call {
         val user = api.setDutyStatus(DutyStatusRequest(status))
