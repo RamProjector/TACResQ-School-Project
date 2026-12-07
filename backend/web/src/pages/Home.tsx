@@ -63,7 +63,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
       const { error: authError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
       if (authError) {
         setError(isAuthRateLimitError(authError)
-          ? "Too many sign-in requests were received. Wait before trying again."
+          ? "Supabase Auth has temporarily limited sign-in requests from this network. Wait before trying again."
           : "The email or password is incorrect. Check your details and try again.");
       } else {
         setPassword("");
@@ -86,7 +86,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
       const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (resetError) {
         setError(isAuthRateLimitError(resetError)
-          ? "Too many recovery requests were received. Wait before requesting another email."
+          ? "Supabase Auth has temporarily limited recovery emails. Wait before requesting another email."
           : "We couldn't send the recovery request right now. Please try again later.");
         return;
       }
