@@ -185,7 +185,8 @@ assert '.admin-security-status__enrollment { display:none !important; }' in admi
 # Security workspace code keeps functional controls; technical coverage notes live in repository docs.
 assert "AdminDeviceSecurity" not in admin_console
 assert 'label: "Device security"' not in admin_console
-assert '<AdminSecurityStatus />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text() and '<AdminPasskeys />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+security_workspace = (ROOT / "backend/web/src/pages/AdminSecurityWorkspace.tsx").read_text()
+assert '<AdminSecurityStatus />' in security_workspace and '<AdminPasskeys />' in security_workspace
 assert 'Security coverage &amp; deployment notes' not in admin_security
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console

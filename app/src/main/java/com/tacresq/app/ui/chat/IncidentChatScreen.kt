@@ -504,6 +504,7 @@ fun IncidentChatScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onOpenNotifications: () -> Unit = {},
+    incidentNumberLabel: String = "Incident conversation",
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -569,7 +570,7 @@ fun IncidentChatScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to conversations")
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Incident #$incidentId", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(incidentNumberLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("Visible to authorized incident participants", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = onOpenNotifications) {

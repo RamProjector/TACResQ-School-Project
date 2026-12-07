@@ -272,6 +272,24 @@ data class RequesterUiState(
 internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String =
     incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"
 
+/** Stable requester-local ordinal; the public TRQ reference remains a separate identifier. */
+internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int {
+    val chronological = incidents.sortedWith(compareBy<Incident> { it.createdAt.orEmpty() }.thenBy { it.id })
+    val index = chronological.indexOfFirst { it.id == incidentId }
+    return if (index < 0) 0 else index + 1
+}
+
+internal fun requesterHistoryLabel(incidentId: Long, incidents: List<Incident>): String {
+    val incident = incidents.firstOrNull { it.id == incidentId } ?: return requesterRequestLabel(incidentId, incidents)
+    val sequence = requesterSequenceNumber(incidentId, incidents)
+    val reference = incident.incidentReference?.takeIf { it.isNotBlank() }
+    return if (sequence > 0 && reference != null) {
+        "Your request #$sequence · reference #$reference"
+    } else {
+        requesterRequestLabel(incidentId, incidents)
+    }
+}
+
 internal fun requesterEditResponseMatches(
     updated: Incident,
     type: IncidentType,
@@ -2570,7 +2588,7 @@ fun RequesterScreen(
         items(state.incidents, key = { it.id }) { incident ->
             IncidentCard(incident, statusLabel = incident.status.requesterLabel) {
                 Text(
-                    requesterRequestLabel(incident.id, state.incidents),
+                    requesterHistoryLabel(incident.id, state.incidents),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
