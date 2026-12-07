@@ -117,6 +117,7 @@ fun ProfileScreen(
     var deletionReason by rememberSaveable(user.id) { mutableStateOf("") }
     var deletionBusy by remember(user.id) { mutableStateOf(false) }
     var deletionFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var deletionFeedbackIsSuccess by rememberSaveable(user.id) { mutableStateOf(false) }
     var deletionRequest by remember(user.id) { mutableStateOf<AccountDeletionRequest?>(null) }
     var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
@@ -863,7 +864,7 @@ fun ProfileScreen(
                                                         fontWeight = FontWeight.SemiBold,
                                                     )
                                                     Text(
-                                                        "Not available as an in-app request",
+                                                        "Submitted for administrator review",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
@@ -896,9 +897,11 @@ fun ProfileScreen(
                                                                         if (withdrawn) {
                                                                             deletionRequest = request.copy(status = "withdrawn")
                                                                             deletionFeedback = "Your request was withdrawn."
+                                                                            deletionFeedbackIsSuccess = true
                                                                         }
                                                                     }.onFailure {
                                                                         deletionFeedback = it.message ?: "The request could not be withdrawn."
+                                                                        deletionFeedbackIsSuccess = false
                                                                     }
                                                                     deletionBusy = false
                                                                 }
@@ -912,6 +915,7 @@ fun ProfileScreen(
                                                         deletionConfirmation = ""
                                                         deletionReason = ""
                                                         deletionFeedback = null
+                                                        deletionFeedbackIsSuccess = false
                                                         showAccountDeletionDialog = true
                                                     },
                                                     enabled = deletionRequest?.status !in setOf<String?>("requested", "in_review", "approved") && !deletionBusy,
@@ -919,7 +923,7 @@ fun ProfileScreen(
                                                 ) { Text(if (deletionRequest?.status in setOf<String?>("requested", "in_review", "approved")) "Request already submitted" else "Request account deletion") }
                                             }
                                             deletionFeedback?.let {
-                                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                                Text(it, style = MaterialTheme.typography.bodySmall, color = if (deletionFeedbackIsSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                             }
                                         }
                                     }
@@ -1080,10 +1084,12 @@ fun ProfileScreen(
                                 onSuccess = {
                                     deletionRequest = it
                                     deletionFeedback = "Your account-deletion request was submitted for review."
+                                    deletionFeedbackIsSuccess = true
                                     showAccountDeletionDialog = false
                                 },
                                 onFailure = {
                                     deletionFeedback = it.message ?: "The request could not be submitted."
+                                    deletionFeedbackIsSuccess = false
                                 },
                             )
                             deletionBusy = false
