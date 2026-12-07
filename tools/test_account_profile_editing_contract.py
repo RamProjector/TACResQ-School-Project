@@ -68,6 +68,10 @@ assert "'profile_updated'" in APP_AUDIT_REPLAY
 
 # Phone changes remain pending in Auth until a phone_change OTP is verified.
 assert "NEW.phone_change IS DISTINCT FROM OLD.phone_change" in PHONE_MIGRATION
+assert "pg_advisory_xact_lock" in PHONE_MIGRATION
+assert "hashtextextended" in PHONE_MIGRATION
+assert "This mobile number cannot be used for verification" in PHONE_MIGRATION
+assert "Duplicate pending phone-change number was unexpectedly accepted" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "phone_change_requested" in PHONE_MIGRATION
 assert "NEW.phone_confirmed_at IS NULL" in PHONE_MIGRATION
 assert "NEW.phone IS DISTINCT FROM OLD.phone" in PHONE_MIGRATION
