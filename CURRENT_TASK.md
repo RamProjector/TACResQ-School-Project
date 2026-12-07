@@ -1,3 +1,13 @@
+## 2026-12-07 — Restore the dedicated Admin Security workspace
+
+- Restored **Security** as a top-level Admin route on the existing Admin feature PR. It now owns the signed-in administrator's password, TOTP on/off, current MFA/factor status, backup-authenticator, WebAuthn passkey, and read-only Auth-session controls.
+- Moved those account-protection components out of Settings; Settings now contains only browser-local workspace and accessibility preferences. Legacy `adminPage=settings&adminSettings=security` links resolve to Security.
+- Added a Security workspace composition and regression coverage for route resolution, navigation, account-protection placement, current-account session inventory, and the browser flow. Preserved the separate Device Security registry retirement; System Logs remains the scoped investigation surface.
+- Existing Supabase MFA/AAL2 enforcement, sole-factor protection, factor-inventory checks, global sign-out, and protected session RPC are reused without changing backend authorization or database schema. No production Auth settings, sessions, data, migrations, Render configuration, or deployment were changed.
+- Validation status: source/browser contract changes are committed for exact-head CI; no test/build pass is claimed until the new workflow results are inspected. Manual visual review and live Auth-factor/session behavior remain unverified.
+
+---
+
 ## 2026-12-07 — Settings and account-security follow-up (PR #401)
 
 - Continued only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`; all implementation commits remain consolidated there.
