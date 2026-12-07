@@ -24,14 +24,13 @@ assert "email_change text" in REPLAY
 assert "NEW.id IS DISTINCT FROM OLD.id" in MIGRATION
 assert "NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id" in MIGRATION
 
-# Client-editable fields are validated server-side and audit metadata contains field names only.
+# Name edits are validated server-side; phone ownership is established only by Auth OTP.
 assert "api_update_my_profile" in MIGRATION
 assert "GRANT EXECUTE ON FUNCTION public.api_update_my_profile(text, text) TO authenticated" in " ".join(MIGRATION.split())
 assert "profile_updated" in MIGRATION
 assert "'changed_fields'" in MIGRATION
 assert "raw_user_meta_data" in MIGRATION
 assert "Name must contain between 1 and 120 characters" in MIGRATION
-assert "Mobile number must contain 7 to 15 digits" in MIGRATION
 assert "An active account is required to change account identity" in MIGRATION
 assert "'email_change_requested'" in MIGRATION
 assert "NEW.email_change IS NOT NULL" in MIGRATION
@@ -39,12 +38,13 @@ assert "pg_catalog.btrim(NEW.email_change) <> ''" in MIGRATION
 assert "Confirmed Auth email was not projected to the profile" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "Pending email-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "Pending phone-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
+assert "Unverified user metadata phone unexpectedly changed the trusted profile phone" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "Confirmed phone change did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "FOR UPDATE" in MIGRATION
 assert "v_profile.account_status IS DISTINCT FROM 'active'" in MIGRATION
 assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in " ".join(MIGRATION.split())
 
-# Android uses the RPC for name/phone and Supabase Auth for email confirmation.
+# Android uses the RPC for name only; Supabase Auth owns email and phone confirmation.
 assert "interface TacAccountApi" in API
 assert "api_update_my_profile" in REMOTE
 assert 'auth.updateUser(UpdateAuthEmailRequest(normalized), AppConfig.AUTH_REDIRECT_URL)' in REMOTE
