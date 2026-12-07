@@ -13,6 +13,7 @@ security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
 privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & help" ->', 1)[0]
 safety = profile.split('"Safety & help" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
+privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
@@ -101,6 +102,19 @@ checks = {
         and "PrivacySummaryRow(" in profile
         and "showPrivacyPolicyDialog = true" in privacy
         and "showAccountDeletionDialog = true" in privacy
+        and '"An in-app deletion request is not available."' in profile
+    ),
+    "privacy notice explains data purposes, location, rights, and gaps without unsupported retention or encryption claims": (
+        '"Information TACResQ handles"' in privacy_notice
+        and '"Why this information is used"' in privacy_notice
+        and '"Location awareness"' in privacy_notice
+        and '"Your privacy rights"' in privacy_notice
+        and '"Retention, service providers, and requests"' in privacy_notice
+        and '"This in-app notice does not publish a specific retention period' in privacy_notice
+        and '"The applicable lawful basis and any additional uses must be explained' in privacy_notice
+        and '"Do not treat this screen as confirmation that a request has been submitted."' in privacy_notice
+        and '"Data is transmitted over encrypted channels"' not in privacy_notice
+        and '"retained strictly for official emergency response logs and audit compliance."' not in privacy_notice
     ),
     "Safety and help guidance is grouped into emergency, location, and personal-information topics": (
         '"Help for safer response"' in safety
