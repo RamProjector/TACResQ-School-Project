@@ -389,7 +389,9 @@ class AuthViewModel internal constructor(
             _state.value = _state.value.copy(
                 loading = false,
                 error = failure?.message,
-                info = "If this address has a pending signup, you can request another confirmation email. Check your inbox and spam folder.",
+                info = if (failure == null) {
+                    "If this address has a pending signup, you can request another confirmation email. Check your inbox and spam folder."
+                } else null,
             )
         }
     }
