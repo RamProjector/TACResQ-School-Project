@@ -41,6 +41,7 @@
 | 41 | `api_finalize_incident_media_edit_upload(uuid)` | PR #390 — requester media edit finalization | Recheck active requester, incident ownership/status/assignment under incident lock; validate uploaded Storage metadata; atomically add attachment, soft-replace prior attachment, and record private edit event |
 | 42 | `api_remove_incident_media_attachment(uuid)` | PR #390 — requester media soft removal | Resolve active requester; lock owned pending unassigned incident before attachment; soft-remove metadata and audit event; never delete Storage object |
 
+| 50 | `api_update_my_profile(text,text)` | PR #411 — self-service profile editing | Resolve only `auth.uid()`, require active account, validate metadata, audit changed field names, and preserve direct profile identity-write denial |
 ## Website Admin transition (client-callable)
 
 The website invokes `public.api_admin_set_account_status(bigint,text,text,text)` through the Supabase authenticated client. The follow-up migration grants EXECUTE only to `authenticated`; the function requires AAL2 with TOTP and an active Admin profile, prevents self-change and Admin targets, locks the target, compares the expected prior status under that lock, and commits the status change with an immutable audit event. The same migration updates the shared Admin MFA helper to reject suspended Admins and adds `account_status` to the bounded website directory response. Anonymous and PUBLIC execution remain revoked.
