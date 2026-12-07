@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,8 +73,8 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -87,7 +88,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
             ) {
                 androidx.compose.material3.Surface(
                     modifier = Modifier.size(42.dp),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
@@ -106,12 +107,6 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     )
                 }
             }
-            Text(
-                "Your authenticator app generates a rotating six-digit code for sign-in verification.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             if (loading) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator()
@@ -122,7 +117,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 Text("The app could not confirm whether two-step verification is enabled. Retry before changing this setting.")
                 TextButton(onClick = { refreshFactors() }, enabled = !busy) { Text("Retry") }
             } else if (verified != null && enrollment == null) {
-                Text("Enabled", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                 Text("A verified authenticator app is linked to this account.")
                 if (verifiedFactors.size > 1) {
                     Text("Choose which authenticator to remove:")
@@ -172,12 +167,19 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
             } else if (enrollment != null) {
                 Text("Add TACResQ to your authenticator app", style = MaterialTheme.typography.titleSmall)
                 Text("In your authenticator app, choose to add an account manually and enter this setup key:")
-                Text(
-                    enrollment!!.secret,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = FontFamily.Monospace,
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Text(
+                        enrollment!!.secret,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
                 Text(
                     "Keep this key private. It is shown only during setup. Enter the current six-digit code below to finish enabling verification.",
                     style = MaterialTheme.typography.bodySmall,
@@ -232,7 +234,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     enabled = !busy,
                 ) { Text("Cancel setup") }
             } else if (pending != null) {
-                Text("Setup incomplete", color = MaterialTheme.colorScheme.tertiary)
+                TotpStatusChip("Setup incomplete", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                 Text("A previous setup was not verified. Cancel it before starting again.")
                 TextButton(
                     onClick = {
@@ -253,7 +255,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     enabled = !busy,
                 ) { Text("Cancel incomplete setup") }
             } else {
-                Text("Disabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                TotpStatusChip("Disabled", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(
                     onClick = {
                         busy = true
@@ -299,6 +301,25 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     }
 }
 
+
+@Composable
+private fun TotpStatusChip(
+    label: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
 
 /** Returns only the exact unverified TOTP factor eligible for explicit cancellation. */
 internal fun pendingTotpFactorToCancel(
