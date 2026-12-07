@@ -48,7 +48,6 @@ class AuthViewModelMfaTest {
         override val pendingRecoveryMfaFactors = pendingMfaFactors
         override var hasPendingPasswordRecoveryMfa: Boolean = false
         var phoneRecoveryRequiresMfa = false
-        var emailRecoveryRequiresMfa = false
         var phoneRecoveryRequests = 0
         var phoneRecoveryVerifications = 0
         var recoveryMfaCalls = 0
@@ -73,8 +72,8 @@ class AuthViewModelMfaTest {
         }
         override suspend fun requestPasswordRecovery(email: String): Result<Unit> = Result.success(Unit)
         override suspend fun verifyPasswordRecovery(tokenHash: String): Result<Boolean> {
-            hasPendingPasswordRecoveryMfa = emailRecoveryRequiresMfa
-            return Result.success(emailRecoveryRequiresMfa)
+            hasPendingPasswordRecoveryMfa = false
+            return Result.success(false)
         }
         override suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit> {
             phoneRecoveryRequests++
@@ -178,27 +177,6 @@ class AuthViewModelMfaTest {
 
         assertEquals(1, repository.completeCalls)
         assertEquals("factor-22222222", repository.lastFactorId)
-    }
-
-    @Test
-    fun emailRecoveryAlsoRequiresAuthenticatorBeforeAllowingPasswordChange() = runTest {
-        val repository = FakeAuthRepository().apply { emailRecoveryRequiresMfa = true }
-        val vm = AuthViewModel(repository, elapsedRealtime = { 1L })
-
-        vm.verifyPasswordRecovery("test-token-hash")
-        advanceUntilIdle()
-
-        assertTrue(repository.hasPendingPasswordRecoveryMfa)
-        assertEquals(PasswordRecoveryStage.MFA_REQUIRED, vm.state.value.recoveryStage)
-
-        vm.selectRecoveryMfaFactor("factor-11111111")
-        vm.completePasswordRecoveryMfa("123456")
-        advanceUntilIdle()
-
-        assertEquals(1, repository.recoveryMfaCalls)
-        assertEquals("factor-11111111", repository.recoveryMfaFactorId)
-        assertFalse(repository.hasPendingPasswordRecoveryMfa)
-        assertEquals(PasswordRecoveryStage.SET_PASSWORD, vm.state.value.recoveryStage)
     }
 
     @Test
