@@ -41,6 +41,26 @@ checks = {
         and "TotpSettingsSection(repository = repository, accountId = user.id)" in security
         and "val supportsTotp: Boolean get() = api is TacMfaApi" in repository
     ),
+    "Security overview uses Material 3 theme roles and accurate backend capability labels": (
+        "MaterialTheme.shapes.extraLarge" in security
+        and "MaterialTheme.colorScheme.secondaryContainer" in security
+        and '"Available"' in security
+        and '"Not available"' in security
+        and '"Password updates are supported by this backend."' in security
+        and '"Authenticator setup and management are supported by this backend."' in security
+    ),
+    "password form uses theme shapes and persistent inline guidance": (
+        "MaterialTheme.shapes.large" in password_ui
+        and '"Use at least 8 characters."' in password_ui
+        and '"Re-enter the new password to confirm."' in password_ui
+    ),
+    "authenticator state and setup key use Material 3 tonal surfaces": (
+        "TotpStatusChip(\"Enabled\"" in totp
+        and "TotpStatusChip(\"Disabled\"" in totp
+        and "TotpStatusChip(\"Setup incomplete\"" in totp
+        and "MaterialTheme.colorScheme.surfaceContainerHigh" in totp
+        and "MaterialTheme.shapes.large" in totp
+    ),
     "TOTP retains verified-factor and pending-factor safeguards": (
         "pendingTotpFactorToCancel" in totp
         and "selectedVerifiedTotpFactor" in totp
