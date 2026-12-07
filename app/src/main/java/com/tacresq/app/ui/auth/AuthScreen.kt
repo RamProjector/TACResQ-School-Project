@@ -1199,7 +1199,7 @@ private fun PasswordRecoveryScreen(
     onUpdatePassword: (String, String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var method by rememberSaveable { mutableStateOf("email") }
+    var method by remember { mutableStateOf("email") }
     var phone by remember { mutableStateOf("") }
     var smsCode by remember { mutableStateOf("") }
     var mfaCode by remember { mutableStateOf("") }
