@@ -17,7 +17,7 @@ assert "NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id" in MIGRATION
 
 # Client-editable fields are validated server-side and audit metadata contains field names only.
 assert "api_update_my_profile" in MIGRATION
-assert "GRANT EXECUTE ON FUNCTION public.api_update_my_profile(text, text) TO authenticated" in MIGRATION
+assert "GRANT EXECUTE ON FUNCTION public.api_update_my_profile(text, text) TO authenticated" in " ".join(MIGRATION.split())
 assert "profile_updated" in MIGRATION
 assert "'changed_fields'" in MIGRATION
 assert "raw_user_meta_data" in MIGRATION
