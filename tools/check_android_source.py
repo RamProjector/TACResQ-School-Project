@@ -332,7 +332,7 @@ navigation_contract = {
         "GpsMapNavigationItem(selected, onDestinationSelected)",
     ),
     "app/src/main/java/com/tacresq/app/ui/AppRoot.kt": (
-        'AppDestination.PROFILE -> profileSubpage ?: "Profile"',
+        'AppDestination.PROFILE -> "Profile"',
     ),
     "docs/NAVIGATION_REVIEW.md": (
         "Do not add a sixth tab",
