@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tacresq.app.data.model.User
+import com.tacresq.app.ui.MyDevicesPanel
 import com.tacresq.app.ui.profile.AccountInputRules.normalizeFullName
 import com.tacresq.app.ui.profile.AccountInputRules.normalizeSmsCode
 import com.tacresq.app.ui.profile.AccountInputRules.isValidSmsCode
@@ -484,12 +485,72 @@ fun ProfileScreen(
                                     ) { Text("Sign out") }
                                 }
                                 "Security" -> {
-                                    Text(
-                                        "Use an authenticator app to add a rotating six-digit code to your account sign-in security.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    TotpSettingsSection(repository = repository, accountId = user.id)
+                                    ProfileInfoCard {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier.size(44.dp),
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Security,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(23.dp),
+                                                    )
+                                                }
+                                            }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            ) {
+                                                Text("Account protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    "Manage your authenticator and review devices registered to this account.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        androidx.compose.material3.HorizontalDivider()
+                                        SecurityCapabilityRow(
+                                            title = "Authenticator verification",
+                                            detail = if (repository.supportsTotp) {
+                                                "Manage your six-digit authenticator and backup factors."
+                                            } else {
+                                                "Available with the Supabase-backed app; unavailable in demo mode."
+                                            },
+                                            available = repository.supportsTotp,
+                                        )
+                                        SecurityCapabilityRow(
+                                            title = "Registered devices",
+                                            detail = if (repository.supportsDeviceSecurity) {
+                                                "Review device history and revoke a lost or untrusted registration."
+                                            } else {
+                                                "Device inventory is unavailable with the configured backend."
+                                            },
+                                            available = repository.supportsDeviceSecurity,
+                                        )
+                                    }
+                                    if (repository.supportsTotp) {
+                                        TotpSettingsSection(repository = repository, accountId = user.id)
+                                    }
+                                    if (repository.supportsDeviceSecurity) {
+                                        MyDevicesPanel(repository = repository, userId = user.id)
+                                    }
+                                    ProfileInfoCard {
+                                        Text("Session protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Device registration revocation and Supabase sign-out are separate actions. Revoking a registered device does not end its Supabase Auth session. Use Sign out in Profile to end the current app session.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                                 "App settings" -> {
                                     ProfileInfoCard {
@@ -640,6 +701,35 @@ fun ProfileScreen(
                 }) { Text("Sign out") }
             },
             dismissButton = { TextButton(onClick = { showSignOutConfirmation = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SecurityCapabilityRow(
+    title: String,
+    detail: String,
+    available: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = if (available) Icons.Outlined.Security else Icons.Outlined.HelpOutline,
+            contentDescription = null,
+            tint = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp).size(18.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            if (available) "Available" else "Unavailable",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
