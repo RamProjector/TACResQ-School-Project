@@ -335,8 +335,8 @@ END;
 $active_account_contract$;
 RESET ROLE;
 
--- Auth metadata is user-editable through Supabase Auth, so the trusted trigger
--- must validate it independently of the Android form and public profile RPC.
+-- Auth metadata is user-editable through Supabase Auth. The trusted trigger
+-- validates name metadata independently, but never treats metadata phone as verified.
 DO $auth_metadata_validation$
 BEGIN
   BEGIN
