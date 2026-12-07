@@ -414,6 +414,7 @@ fun NotificationsAndSafetyScreen(
     onLogout: () -> Unit,
     onOpenIncident: (Long) -> Unit,
     onOpenChat: (Long) -> Unit,
+    incidents: List<Incident> = emptyList(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val realtimeState by vm.realtimeState.collectAsStateWithLifecycle()
@@ -425,12 +426,16 @@ fun NotificationsAndSafetyScreen(
         prioritizeFocusedNotification(state.items, state.focusedNotification)
     }
     val pinnedNotification = displayedNotifications.firstOrNull { it.id == state.focusedNotificationId }
-    val filteredNotifications = remember(displayedNotifications, searchQuery, selectedFilter) {
+    val filteredNotifications = remember(displayedNotifications, searchQuery, selectedFilter, incidents) {
         val query = searchQuery.trim().lowercase(Locale.ROOT)
         displayedNotifications.filter { notification ->
             val matchesQuery = query.isBlank() ||
                 notification.title.orEmpty().lowercase(Locale.ROOT).contains(query) ||
-                notification.body.orEmpty().lowercase(Locale.ROOT).contains(query)
+                notification.body.orEmpty().lowercase(Locale.ROOT).contains(query) ||
+                notification.incidentId?.let { incidentId ->
+                    incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel
+                        ?.lowercase(Locale.ROOT)?.contains(query)
+                } == true
             val event = notification.eventType.orEmpty().lowercase(Locale.ROOT)
             val matchesFilter = when (selectedFilter) {
                 "Unread" -> notification.readAt == null
@@ -662,6 +667,9 @@ fun NotificationsAndSafetyScreen(
                             focused = notification.id == state.focusedNotificationId,
                             busy = notification.id in state.busyIds,
                             canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                            incidentNumberLabel = notification.incidentId?.let { id ->
+                                incidents.firstOrNull { it.id == id }?.publicNumberLabel
+                            },
                             onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                             onMarkRead = { vm.markRead(notification) },
                             onOpenIncident = { incidentId ->
@@ -688,6 +696,9 @@ fun NotificationsAndSafetyScreen(
                                 focused = false,
                                 busy = notification.id in state.busyIds,
                                 canAcknowledge = isEmergencyAlertForRole(notification, user.role),
+                                incidentNumberLabel = notification.incidentId?.let { id ->
+                                    incidents.firstOrNull { it.id == id }?.publicNumberLabel
+                                },
                                 onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                                 onMarkRead = { vm.markRead(notification) },
                                 onOpenIncident = { incidentId ->
@@ -722,6 +733,7 @@ private fun NotificationCard(
     focused: Boolean,
     busy: Boolean,
     canAcknowledge: Boolean,
+    incidentNumberLabel: String?,
     onAcknowledge: () -> Unit,
     onMarkRead: () -> Unit,
     onOpenIncident: (Long) -> Unit,
@@ -772,7 +784,7 @@ private fun NotificationCard(
                     color = MaterialTheme.colorScheme.primary)
             }
             Text(body, style = MaterialTheme.typography.bodyMedium)
-            val incidentLabel = incidentId?.let { "Incident update · " }.orEmpty()
+            val incidentLabel = incidentId?.let { "${incidentNumberLabel ?: "Incident update"} · " }.orEmpty()
             Text(
                 incidentLabel + formatNotificationTime(notification.createdAt),
                 style = MaterialTheme.typography.labelSmall,

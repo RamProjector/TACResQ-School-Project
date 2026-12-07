@@ -133,7 +133,7 @@ responder = read("app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen
 dispatcher = read("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt")
 for required in (
     "NotificationsViewModel",
-    "NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat)",
+    "NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat, incidents = incidents)",
     "destination == AppDestination.ALERTS",
     "destination = AppDestination.CHAT",
     "focusedIncidentId = selectedIncidentId",
