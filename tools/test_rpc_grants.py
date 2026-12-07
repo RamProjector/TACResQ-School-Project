@@ -55,6 +55,7 @@ ACTIVE_CLIENT_RPCS = {
     "api_create_incident_v4",
     "api_cancel_my_incident",
     "api_update_my_incident",
+    "api_update_my_profile",
     "api_me",
     "api_my_incidents",
     "api_my_notification",
