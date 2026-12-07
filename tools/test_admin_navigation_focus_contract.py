@@ -13,7 +13,7 @@ def test_top_level_navigation_updates_the_route_and_moves_keyboard_focus():
     assert 'if (url.searchParams.get("adminPage") !== route) url.searchParams.set("adminPage", route);' in SOURCE
     assert 'if (url.toString() !== window.location.href) {' in SOURCE
     resolver = SOURCE.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-    assert '["overview", "users", "audit", "settings"]' in resolver
+    assert '["overview", "users", "audit", "security", "settings"]' in resolver
     assert 'if (route === "audit-logs") return "audit";' in resolver
     assert ': "overview";' in resolver
 
@@ -60,7 +60,7 @@ def test_navigation_items_keep_accessible_names_and_current_page_state():
     assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
     assert 'aria-current={activeSection === id ? "page" : undefined}' in SOURCE
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    for label in ("Overview", "Users & roles", "System logs", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         assert f'label: "{label}"' in nav
     assert 'label: "Analytics & reports"' not in nav
 
