@@ -57,7 +57,7 @@ BEGIN
         USING ERRCODE = '22023';
     END IF;
     phone_value := pg_catalog.btrim(coalesce(NEW.phone, ''));
-    IF phone_value !~ '^\+63[89][0-9]{8}$' THEN
+    IF phone_value !~ '^\+63[89][0-9]{9}$' THEN
       RAISE EXCEPTION 'Enter a verified Philippine mobile number in E.164 format'
         USING ERRCODE = '22023';
     END IF;
