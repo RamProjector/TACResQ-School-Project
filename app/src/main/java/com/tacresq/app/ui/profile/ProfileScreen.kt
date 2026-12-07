@@ -587,6 +587,11 @@ fun ProfileScreen(
                                 "App settings" -> {
                                     ProfileInfoCard {
                                         Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Choose how TACResQ looks on this device.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -600,29 +605,69 @@ fun ProfileScreen(
                                                 )
                                             }
                                         }
-                                        androidx.compose.material3.HorizontalDivider()
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = MaterialTheme.shapes.medium,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        ) {
+                                            Text(
+                                                when (themeMode) {
+                                                    ThemeMode.SYSTEM -> "Follows your Android display theme."
+                                                    ThemeMode.LIGHT -> "Keeps the app in light appearance."
+                                                    ThemeMode.DARK -> "Keeps the app in dark appearance."
+                                                },
+                                                modifier = Modifier.padding(12.dp),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    ProfileInfoCard {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text("Notifications", style = MaterialTheme.typography.titleSmall)
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("Notifications", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                                 Text(
-                                                    if (notificationsEnabled) "Enabled on this device" else "Disabled on this device",
+                                                    "Emergency and account updates",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
-                                            androidx.compose.material3.Switch(
-                                                checked = notificationsEnabled,
-                                                onCheckedChange = { enabled ->
-                                                    if (enabled) onRequestNotificationPermission() else onOpenNotificationSettings()
-                                                },
-                                            )
+                                            Surface(
+                                                shape = MaterialTheme.shapes.large,
+                                                color = if (notificationsEnabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = if (notificationsEnabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ) {
+                                                Text(
+                                                    if (notificationsEnabled) "Allowed" else "Blocked",
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
                                         }
                                         Text(
-                                            "Android controls notification permission. Changes made in system settings are reflected here when you return.",
+                                            if (notificationsEnabled) {
+                                                "TACResQ can show notifications on this device. You can review or change the permission in Android settings."
+                                            } else {
+                                                "Notifications are currently unavailable. Allow them to receive response and account updates."
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        androidx.compose.material3.Button(
+                                            onClick = {
+                                                if (notificationsEnabled) onOpenNotificationSettings() else onRequestNotificationPermission()
+                                            },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) {
+                                            Text(if (notificationsEnabled) "Manage notification permission" else "Enable notifications")
+                                        }
+                                        Text(
+                                            "Notification access is controlled by Android. TACResQ cannot override a permission denied in system settings.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
