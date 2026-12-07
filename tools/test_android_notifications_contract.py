@@ -426,21 +426,25 @@ for required in (
 
 
 # Notification permission remains optional; its entry point lives under Profile > App settings.
-profile_screen = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
+app_root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
+profile_screen = read("app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt")
 inbox_screen = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
 for required in (
     "Settings.ACTION_APP_NOTIFICATION_SETTINGS",
     '"Notifications"',
+):
+    assert required in app_root, f"Profile notification settings integration missing: {required}"
+for required in (
     'androidx.compose.material3.Switch(',
     'onRequestNotificationPermission()',
+    'onOpenNotificationSettings()',
+    '"App settings"',
 ):
     assert required in profile_screen, f"Profile notification settings entry missing: {required}"
 # The inbox no longer repeats the optional-push explanation; notification settings live under Profile > App settings.
 assert "Manage Android notification settings" not in inbox_screen, "Settings shortcut must not remain in the notification inbox"
-profile_start = profile_screen.index("destination == AppDestination.PROFILE -> {")
-profile_section = profile_screen[profile_start:]
-assert '"App settings"' in profile_section, "Profile must group preferences under App settings"
-assert "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)" in profile_screen, "Notification switch must refresh after returning from Android settings"
+assert "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)" in app_root, "Notification switch must refresh after returning from Android settings"
+assert "notificationsEnabled = notificationsEnabled" in app_root, "Current OS permission state must flow into Profile settings"
 
 
 # Dedicated emergency notification channel: field-unit assignments and new dispatcher requests are urgent.
