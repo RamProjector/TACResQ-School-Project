@@ -350,7 +350,7 @@ class AuthViewModel internal constructor(
         )
     }
 
-    fun completePhonePasswordRecoveryMfa(code: String) {
+    fun completePasswordRecoveryMfa(code: String) {
         if (_state.value.recoveryStage != PasswordRecoveryStage.MFA_REQUIRED) return
         if (!code.matches(Regex("^[0-9]{6}$"))) {
             _state.value = _state.value.copy(recoveryMfaError = "Enter the six-digit authenticator code.")
@@ -367,11 +367,11 @@ class AuthViewModel internal constructor(
         )
         recoveryJob?.cancel()
         recoveryJob = viewModelScope.launch {
-            val result = repo.completePhonePasswordRecoveryMfa(code, factorId)
+            val result = repo.completePasswordRecoveryMfa(code, factorId)
             if (result.isSuccess) {
                 _state.value = _state.value.copy(
                     recoveryStage = PasswordRecoveryStage.SET_PASSWORD,
-                    recoveryInfo = "Your mobile number and authenticator have been verified. Choose a new password.",
+                    recoveryInfo = "Your recovery proof and authenticator have been verified. Choose a new password.",
                     recoveryError = null,
                     recoveryMfaError = null,
                 )
@@ -393,17 +393,26 @@ class AuthViewModel internal constructor(
         recoveryJob?.cancel()
         recoveryJob = viewModelScope.launch {
             val result = repo.verifyPasswordRecovery(tokenHash)
-            if (result.isSuccess) {
+            val failure = result.exceptionOrNull()
+            if (failure == null && result.getOrNull() == true) {
+                val factors = repo.pendingRecoveryMfaFactors
+                _state.value = AuthUiState(
+                    recoveryStage = PasswordRecoveryStage.MFA_REQUIRED,
+                    recoveryMfaFactors = factors,
+                    selectedRecoveryMfaFactorId = factors.firstOrNull()?.id,
+                    recoveryInfo = "This account has two-step verification enabled. Verify an authenticator before changing the password.",
+                )
+            } else if (failure == null) {
                 _state.value = AuthUiState(recoveryStage = PasswordRecoveryStage.SET_PASSWORD)
             } else {
-                val failure = result.exceptionOrNull() as? ApiException
-                val invalidProof = failure?.httpCode == 400 || failure?.httpCode == 401 || failure?.httpCode == 403
+                val invalidProof = failure is ApiException &&
+                    (failure.httpCode == 400 || failure.httpCode == 401 || failure.httpCode == 403)
                 _state.value = AuthUiState(
                     recoveryStage = PasswordRecoveryStage.REQUEST,
                     recoveryError = if (invalidProof) {
                         "This recovery link is invalid, expired, or already used. Request a new link."
                     } else {
-                        failure?.message ?: "We couldn't verify the recovery link. Check your connection and try again."
+                        failure.message ?: "We couldn't verify the recovery link. Check your connection and try again."
                     },
                 )
             }
@@ -486,7 +495,7 @@ class AuthViewModel internal constructor(
     fun cancelPasswordRecovery() {
         recoveryJob?.cancel()
         recoveryJob = null
-        repo.cancelPhonePasswordRecovery()
+        repo.cancelPasswordRecoveryMfa()
         recoveryCooldownJob?.cancel()
         recoveryCooldownJob = null
         viewModelScope.launch { repo.clearPasswordRecovery() }
@@ -750,7 +759,7 @@ fun AuthScreen(
                     if (usePhone) vm.beginPhonePasswordRecovery() else vm.beginPasswordRecovery()
                 },
                 onSelectRecoveryMfaFactor = vm::selectRecoveryMfaFactor,
-                onCompleteRecoveryMfa = vm::completePhonePasswordRecoveryMfa,
+                onCompleteRecoveryMfa = vm::completePasswordRecoveryMfa,
                 onUpdatePassword = vm::updateRecoveredPassword,
                 onCancel = vm::cancelPasswordRecovery,
             )
@@ -1389,7 +1398,7 @@ private fun PasswordRecoveryScreen(
                     state.recoveryStage == PasswordRecoveryStage.MFA_VERIFYING
                 ) {
                     Text(
-                        "This account has two-step verification enabled. SMS verification alone is not enough to reset its password.",
+                        "This account has two-step verification enabled. The first recovery step alone is not enough to reset this password.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
