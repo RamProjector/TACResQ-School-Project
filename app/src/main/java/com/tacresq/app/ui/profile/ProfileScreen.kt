@@ -1054,7 +1054,9 @@ fun ProfileScreen(
                         onValueChange = { deletionReason = it.take(500) },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Reason (optional)") },
-                        supportingText = { Text("${deletionReason.length}/500") },
+                        supportingText = {
+                            Text("Optional · ${deletionReason.length}/500. Do not include passwords, medical details, or emergency information.")
+                        },
                         minLines = 2,
                         maxLines = 4,
                         enabled = !deletionBusy,
