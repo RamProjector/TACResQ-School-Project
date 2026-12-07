@@ -25,8 +25,18 @@ import retrofit2.http.Path
  * the current persistent notification RPCs are Supabase-specific.
  */
 /** Supabase-backed self-service account profile and email operations. */
+data class AccountPhoneState(
+    val phone: String?,
+    val phoneConfirmedAt: String?,
+    val pendingPhone: String?,
+)
+
 interface TacAccountApi {
     suspend fun updateMyProfile(name: String, phone: String): User
+    suspend fun accountPhoneState(): AccountPhoneState
+    suspend fun requestPhoneChange(phone: String): String?
+    suspend fun verifyPhoneChange(phone: String, code: String): AccountPhoneState
+    suspend fun resendPhoneChange(phone: String)
     /** Returns the pending email address when Supabase requires confirmation. */
     suspend fun requestEmailChange(email: String): String?
     suspend fun pendingEmailChange(): String?
