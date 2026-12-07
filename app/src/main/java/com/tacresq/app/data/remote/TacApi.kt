@@ -346,6 +346,7 @@ data class AuthResponse(
 data class PasswordRecoverySession(
     val accessToken: String,
     val expiresInSeconds: Long,
+    val mfaFactors: List<TotpFactor> = emptyList(),
 )
 
 data class PhonePasswordRecoveryChallenge(
