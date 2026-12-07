@@ -38,8 +38,8 @@ class AuthCallbackMessageTest {
             AuthCallbackMessage.from("tacresq://auth/callback?type=email_change&token_hash=untrusted"),
         )
         assertEquals(
-            AuthCallbackMessage.MESSAGE,
-            AuthCallbackMessage.from("tacresq://auth/callback?type=email_change#access_token=untrusted"),
+            AuthCallbackMessage.EMAIL_CHANGE_MESSAGE,
+            AuthCallbackMessage.from("tacresq://auth/callback?access_token=untrusted#type=email_change"),
         )
     }
 
