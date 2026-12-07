@@ -34,6 +34,7 @@ import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacMfaApi
 import com.tacresq.app.data.remote.TacAccountApi
+import com.tacresq.app.data.remote.AccountPhoneState
 import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.UnsupportedMfaFactorException
 import com.tacresq.app.data.remote.TotpEnrollment
@@ -478,6 +479,37 @@ class TacRepository(
         val accountApi = api as? TacAccountApi
             ?: throw ApiException("Email changes are available only with the Supabase-backed app.")
         accountApi.pendingEmailChange()
+    }
+
+    suspend fun accountPhoneState(): Result<AccountPhoneState> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        accountApi.accountPhoneState()
+    }
+
+    suspend fun requestAccountPhoneChange(phone: String): Result<String?> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        accountApi.requestPhoneChange(phone)
+    }
+
+    suspend fun resendAccountPhoneChange(phone: String): Result<Unit> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        accountApi.resendPhoneChange(phone)
+    }
+
+    suspend fun verifyAccountPhoneChange(phone: String, code: String): Result<AccountPhoneState> = call {
+        val accountApi = api as? TacAccountApi
+            ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
+        val verified = accountApi.verifyPhoneChange(phone, code)
+        val refreshedUser = api.me()
+        val current = (sessionState.value as? SessionState.LoggedIn)?.session
+            ?: throw ApiException("Your session ended. Sign in again before refreshing account details.")
+        val updated = current.copy(user = refreshedUser)
+        store.save(updated)
+        mutableSessionState.value = SessionState.LoggedIn(updated)
+        verified
     }
 
     suspend fun setDutyStatus(status: DutyStatus): Result<User> = call {
