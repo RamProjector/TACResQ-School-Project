@@ -62,7 +62,8 @@ class SupabaseAccountApiTest {
             assertEquals("new-person@example.com", api.requestEmailChange("New-Person@example.com"))
             val update = server.takeRequest()
             assertEquals("PUT", update.method)
-            assertEquals("/auth/v1/user", update.path)
+            assertTrue(update.path!!.startsWith("/auth/v1/user?redirect_to="))
+            assertTrue(update.path!!.contains("tacresq%3A%2F%2Fauth%2Fcallback"))
             assertEquals("Bearer account-session-token", update.getHeader("Authorization"))
             assertTrue(update.body.readUtf8().contains("\"email\":\"new-person@example.com\""))
 
