@@ -75,6 +75,43 @@ class SupabaseAuthProxyTest extends TestCase
         );
     }
 
+    public function test_successful_login_does_not_attribute_a_mismatched_token_subject(): void
+    {
+        $accessToken = $this->syntheticAccessToken(
+            '10000000-0000-4000-8000-000000000599',
+            self::AUTH_SESSION_ID,
+        );
+
+        Http::fake(function ($request) use ($accessToken) {
+            if (str_contains($request->url(), '/auth/v1/token?grant_type=password')) {
+                return Http::response([
+                    'access_token' => $accessToken,
+                    'refresh_token' => 'supabase-refresh-token',
+                    'user' => ['id' => self::AUTH_USER_ID],
+                ], 200);
+            }
+            if (str_contains($request->url(), '/rest/v1/api_operation_logs')) {
+                return Http::response([], 201);
+            }
+            return Http::response([], 404);
+        });
+
+        $this->withHeaders($this->trustedHeaders())
+            ->postJson('/api/supabase/auth/login', [
+                'email' => self::EMAIL,
+                'password' => 'correct-password',
+            ])
+            ->assertOk();
+
+        Http::assertSent(fn ($request) =>
+            str_contains($request->url(), '/rest/v1/api_operation_logs')
+            && ($request['operation'] ?? null) === 'auth.sign_in_with_password'
+            && ($request['outcome'] ?? null) === 'success'
+            && ($request['actor_auth_user_id'] ?? null) === null
+            && ($request['auth_session_id'] ?? null) === null
+        );
+    }
+
     public function test_five_invalid_password_attempts_are_allowed_then_the_sixth_is_throttled(): void
     {
         $authCalls = 0;
