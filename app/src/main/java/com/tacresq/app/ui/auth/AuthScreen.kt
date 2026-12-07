@@ -22,6 +22,9 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -682,12 +685,34 @@ fun AuthScreen(
                         state.mfaFactors.forEachIndexed { index, factor ->
                             val label = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
                                 ?: "Authenticator ${index + 1}"
-                            TextButton(
+                            val selected = factor.id == state.selectedMfaFactorId
+                            OutlinedButton(
                                 onClick = { vm.selectMfaFactor(factor.id) },
                                 enabled = !state.loading,
                                 modifier = Modifier.fillMaxWidth(),
+                                shape = AuthControlShape,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surface,
+                                ),
                             ) {
-                                Text(if (factor.id == state.selectedMfaFactorId) "Selected: $label" else label)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    RadioButton(selected = selected, onClick = null)
+                                    Text(
+                                        label,
+                                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                        else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
                     }
@@ -741,32 +766,41 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            TextButton(
+                            OutlinedButton(
                                 onClick = { email = "requester@demo.com"; password = "demo123" },
                                 modifier = Modifier.weight(1f),
+                                shape = AuthControlShape,
                             ) { Text("Requester") }
-                            TextButton(
+                            OutlinedButton(
                                 onClick = { email = "responder@demo.com"; password = "demo123" },
                                 modifier = Modifier.weight(1f),
+                                shape = AuthControlShape,
                             ) { Text("Responder") }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            TextButton(
+                            OutlinedButton(
                                 onClick = { email = "driver@demo.com"; password = "demo123" },
                                 modifier = Modifier.weight(1f),
+                                shape = AuthControlShape,
                             ) { Text("Driver") }
-                            TextButton(
+                            OutlinedButton(
                                 onClick = { email = "dispatcher@demo.com"; password = "demo123" },
                                 modifier = Modifier.weight(1f),
+                                shape = AuthControlShape,
                             ) { Text("Dispatcher") }
                         }
                     }
                 }
 
                 if (registering) {
+                    Text(
+                        "Your details",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Text(
                         "All four fields are required. Public sign-up creates requester accounts only; other accounts are provisioned separately.",
                         style = MaterialTheme.typography.bodySmall,
@@ -851,12 +885,17 @@ fun AuthScreen(
                     AuthStatusBanner(message, if (message.contains("confirmation", ignoreCase = true)) AuthStatusTone.WARNING else AuthStatusTone.SUCCESS)
                 }
                 if (state.info?.contains("confirmation email", ignoreCase = true) == true) {
-                    TextButton(
+                    OutlinedButton(
                         onClick = { vm.resendSignupConfirmation(email) },
                         enabled = !state.loading,
                         modifier = Modifier.align(Alignment.Start),
+                        shape = AuthControlShape,
                     ) {
-                        Text(if (state.loading) "Sending…" else "Resend confirmation email")
+                        if (state.loading) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Resend confirmation email")
+                        }
                     }
                 }
 
@@ -943,6 +982,7 @@ private fun PasswordRecoveryScreen(
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
     val requesting = state.recoveryStage in setOf(
         PasswordRecoveryStage.REQUEST,
         PasswordRecoveryStage.SENDING,
@@ -993,13 +1033,20 @@ private fun PasswordRecoveryScreen(
                 if (state.recoveryStage == PasswordRecoveryStage.EMAIL_SENT) {
                     AuthStatusBanner(state.recoveryInfo.orEmpty(), AuthStatusTone.SUCCESS)
                 }
-                if (state.recoveryStage == PasswordRecoveryStage.VERIFYING ||
-                    state.recoveryStage == PasswordRecoveryStage.SAVING_PASSWORD
+                if (state.recoveryStage in setOf(
+                        PasswordRecoveryStage.SENDING,
+                        PasswordRecoveryStage.VERIFYING,
+                        PasswordRecoveryStage.SAVING_PASSWORD,
+                    )
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         Text(
-                            if (state.recoveryStage == PasswordRecoveryStage.VERIFYING) "Verifying your recovery link…" else "Updating your password…",
+                            when (state.recoveryStage) {
+                                PasswordRecoveryStage.SENDING -> "Sending your recovery link…"
+                                PasswordRecoveryStage.VERIFYING -> "Verifying your recovery link…"
+                                else -> "Updating your password…"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1032,7 +1079,12 @@ private fun PasswordRecoveryScreen(
                         onValueChange = { confirmPassword = it },
                         label = { Text("Confirm new password") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                                Text(if (confirmPasswordVisible) "Hide" else "Show")
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
@@ -1051,12 +1103,7 @@ private fun PasswordRecoveryScreen(
                         enabled = email.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send recovery link") }
-                    PasswordRecoveryStage.SENDING -> Button(
-                        shape = AuthControlShape,
-                        onClick = {},
-                        enabled = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    PasswordRecoveryStage.SENDING -> Unit
                     PasswordRecoveryStage.EMAIL_SENT -> Button(
                         shape = AuthControlShape,
                         onClick = onRequest,
@@ -1069,12 +1116,7 @@ private fun PasswordRecoveryScreen(
                         enabled = newPassword.isNotBlank() && confirmPassword.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Update password") }
-                    PasswordRecoveryStage.SAVING_PASSWORD -> Button(
-                        shape = AuthControlShape,
-                        onClick = {},
-                        enabled = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    PasswordRecoveryStage.SAVING_PASSWORD -> Unit
                     PasswordRecoveryStage.COMPLETE -> Button(
                         shape = AuthControlShape,
                         onClick = onCancel,
