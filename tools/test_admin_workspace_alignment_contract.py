@@ -111,7 +111,7 @@ def test_shared_resolution_styles_load_before_page_composition_styles():
 def test_account_security_is_primary_but_device_registry_workspace_remains_retired():
     assert '"security"' in SOURCE.split("type AdminSection =", 1)[1].split(";", 1)[0]
     assert 'label: "Security"' in SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    assert '"security"' in SOURCE.split("function resolveAdminSection", 1)[1].split("\\n}", 1)[0]
+    assert '"security"' in SOURCE.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
     assert 'import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace"' in SOURCE
     assert "<AdminSecurityWorkspace" in SOURCE
     assert "AdminDeviceSecurity" not in SOURCE
