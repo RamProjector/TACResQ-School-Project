@@ -4,6 +4,7 @@ root = Path(__file__).resolve().parents[1]
 gradle = (root / "app/build.gradle.kts").read_text()
 source = (root / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
 navigation = (root / "app/src/main/java/com/tacresq/app/ui/RoleShell.kt").read_text()
+profile = (root / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt").read_text()
 
 for artifact in (
     "androidx.compose.material3.adaptive:adaptive:1.3.0",
@@ -13,6 +14,20 @@ for artifact in (
     assert artifact in gradle, f"Missing Material 3 adaptive dependency: {artifact}"
 
 assert "IncidentHistoryAdaptiveScaffold(" in source
+assert "rememberListDetailPaneScaffoldNavigator<String>" in profile
+assert "NavigableListDetailPaneScaffold(" in profile
+assert "BackNavigationBehavior.PopUntilContentChange" in profile
+assert "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key)" in profile
+assert "navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)" in profile
+assert "AnimatedPane" in profile
+assert "NavigationDrawerItem(" in profile
+assert "minWidthDp >= 840" in profile
+assert "ProfilePage(\"Account\"" in profile
+assert "ProfilePage(\"Security\"" in profile
+assert "ProfilePage(\"App settings\"" in profile
+assert "ProfilePage(\"Privacy & account\"" in profile
+assert "ProfilePage(\"Safety & help\"" in profile
+
 assert "rememberListDetailPaneScaffoldNavigator<Long>(" in source
 assert "NavigableListDetailPaneScaffold(" in source
 assert "ListDetailPaneScaffoldRole.Detail" in source
