@@ -884,3 +884,12 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Preserve the honest limitation that account deletion cannot be requested in-app and that the informational dialog does not submit a request.
 - Extend the Android Profile source contract to check these notice sections and guard against reintroducing the unsupported retention/encryption claims.
 - This is a client-side disclosure and presentation update only. No backend endpoint, retention policy, privacy contact, data export, deletion workflow, database schema, migration, Auth setting, or production data was changed. TACRU must still supply and approve the authoritative privacy policy details before this notice can be treated as complete legal documentation.
+
+
+## Section 186 — Redesign Android Privacy & account as a clear privacy workspace
+
+- Replace the former plain information card with a Material 3 privacy overview surface, a concise RA 10173 context label, and visually separated data-category rows for contact details, GPS location fixes, and emergency activity.
+- Give the full privacy notice a dedicated primary action and keep account deletion in a separate neutral, clearly unavailable section. The deletion section does not imply that an in-app request can be submitted or tracked.
+- Use theme-driven tonal surfaces, typography hierarchy, shape tokens, and category icons so the information is easier to scan on compact and expanded layouts.
+- Extend the Android Profile source contract to guard the privacy hero, category icons, notice action, and explicit account-deletion limitation.
+- This is a presentation-only change. It does not add data collection, a privacy request endpoint, account deletion, retention controls, or backend behavior. Device/emulator acceptance and exact-head CI remain required.
