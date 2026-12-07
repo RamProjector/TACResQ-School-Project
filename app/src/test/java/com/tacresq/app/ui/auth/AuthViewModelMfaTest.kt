@@ -45,6 +45,13 @@ class AuthViewModelMfaTest {
             TotpFactor("factor-11111111", "verified", "totp", "Primary phone"),
             TotpFactor("factor-22222222", "verified", "totp", "Backup phone"),
         )
+        override val pendingRecoveryMfaFactors = pendingMfaFactors
+        override var hasPendingPhoneRecoveryMfa: Boolean = false
+        var phoneRecoveryRequiresMfa = false
+        var phoneRecoveryRequests = 0
+        var phoneRecoveryVerifications = 0
+        var recoveryMfaCalls = 0
+        var recoveryMfaFactorId: String? = null
         var completeCalls = 0
         var cancelCalls = 0
         var lastFactorId: String? = null
@@ -65,6 +72,24 @@ class AuthViewModelMfaTest {
         }
         override suspend fun requestPasswordRecovery(email: String): Result<Unit> = Result.success(Unit)
         override suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit> = Result.success(Unit)
+        override suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit> {
+            phoneRecoveryRequests++
+            return Result.success(Unit)
+        }
+        override suspend fun verifyPhonePasswordRecovery(phone: String, code: String): Result<Boolean> {
+            phoneRecoveryVerifications++
+            hasPendingPhoneRecoveryMfa = phoneRecoveryRequiresMfa
+            return Result.success(phoneRecoveryRequiresMfa)
+        }
+        override suspend fun completePhonePasswordRecoveryMfa(code: String, factorId: String): Result<Unit> {
+            recoveryMfaCalls++
+            recoveryMfaFactorId = factorId
+            hasPendingPhoneRecoveryMfa = false
+            return Result.success(Unit)
+        }
+        override fun cancelPhonePasswordRecovery() {
+            hasPendingPhoneRecoveryMfa = false
+        }
         override suspend fun hasPasswordRecoverySession(): Boolean = false
         override suspend fun completePasswordRecovery(password: String): Result<Unit> = Result.success(Unit)
         override suspend fun clearPasswordRecovery() = Unit
@@ -149,6 +174,41 @@ class AuthViewModelMfaTest {
 
         assertEquals(1, repository.completeCalls)
         assertEquals("factor-22222222", repository.lastFactorId)
+    }
+
+    @Test
+    fun phoneRecoveryRequiresAuthenticatorBeforeAllowingPasswordChange() = runTest {
+        val repository = FakeAuthRepository().apply { phoneRecoveryRequiresMfa = true }
+        val vm = AuthViewModel(repository, elapsedRealtime = { 1L })
+
+        vm.beginPhonePasswordRecovery()
+        vm.verifyPhonePasswordRecovery("+639171234567", "123456")
+        advanceUntilIdle()
+
+        assertEquals(1, repository.phoneRecoveryVerifications)
+        assertTrue(repository.hasPendingPhoneRecoveryMfa)
+        assertEquals(PasswordRecoveryStage.MFA_REQUIRED, vm.state.value.recoveryStage)
+
+        vm.selectRecoveryMfaFactor("factor-22222222")
+        vm.completePhonePasswordRecoveryMfa("654321")
+        advanceUntilIdle()
+
+        assertEquals(1, repository.recoveryMfaCalls)
+        assertEquals("factor-22222222", repository.recoveryMfaFactorId)
+        assertFalse(repository.hasPendingPhoneRecoveryMfa)
+        assertEquals(PasswordRecoveryStage.SET_PASSWORD, vm.state.value.recoveryStage)
+    }
+
+    @Test
+    fun phoneRecoveryRejectsMalformedSmsCodesBeforeCallingRepository() = runTest {
+        val repository = FakeAuthRepository()
+        val vm = AuthViewModel(repository, elapsedRealtime = { 1L })
+
+        vm.beginPhonePasswordRecovery()
+        vm.verifyPhonePasswordRecovery("+639171234567", "１２３４５６")
+
+        assertEquals(0, repository.phoneRecoveryVerifications)
+        assertNotNull(vm.state.value.recoveryError)
     }
 
     @Test
