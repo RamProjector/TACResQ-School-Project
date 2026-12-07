@@ -260,7 +260,10 @@ fun ProfileScreen(
                                                             accountBusy = false
                                                         }
                                                     },
-                                                    enabled = !accountBusy && accountName.isNotBlank() && accountPhone.isNotBlank(),
+                                                    enabled = !accountBusy &&
+                                                        accountName.isNotBlank() &&
+                                                        accountPhone.isNotBlank() &&
+                                                        (accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()),
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                                 ) { Text(if (accountBusy) "Saving…" else "Save changes") }
                                                 OutlinedButton(
