@@ -100,6 +100,14 @@ checks = {
         and '"View account deletion information"' in privacy
         and '"An in-app deletion request is not available."' in profile
         and "PrivacySummaryRow(" in profile
+        and '"PRIVACY OVERVIEW"' in privacy
+        and '"Information covered"' in privacy
+        and '"Read the full privacy notice"' in privacy
+        and "MaterialTheme.shapes.extraLarge" in privacy
+        and "Icons.Outlined.LocationOn" in privacy
+        and "Icons.Outlined.ChatBubbleOutline" in privacy
+        and "Icons.Outlined.DeleteOutline" in privacy
+        and "Not available as an in-app request" in privacy
         and "showPrivacyPolicyDialog = true" in privacy
         and "showAccountDeletionDialog = true" in privacy
         and '"An in-app deletion request is not available."' in profile
