@@ -71,32 +71,9 @@ assert "ownStatus != IncidentStatus.EN_ROUTE" in responder
 assert "GPS sharing reports your location; it does not confirm arrival" in responder
 
 # Dispatcher and requester surfaces use the shared incident milestone.
-pending_section_start = dispatcher.index('items(pending, key = { "pending-" + it.id })')
-pending_section_end = dispatcher.index('SectionHeading(\n                "Active incidents"', pending_section_start)
-pending_section = dispatcher[pending_section_start:pending_section_end]
-assert 'Text("Respond")' in pending_section
-assert 'enabled = !state.busy' in pending_section
-assert 'state.assignmentDataFresh && availableUnits.isNotEmpty()' not in pending_section
-assert 'Text("Review")' in pending_section and 'Text("Location")' in pending_section and 'Text("Chat")' in pending_section
-assert 'Disable field claiming' in pending_section and 'Allow field claiming' in pending_section
-assert 'No responders or drivers are currently available' not in dispatcher
-assert 'No units were marked available in the last loaded snapshot' not in dispatcher
-assert 'Incident location is unavailable or invalid.' not in pending_section
 assert "StatusPill(incident.status)" in dispatcher
 assert "memberStatus" not in dispatcher
 assert "Dispatch records one shared progress milestone for the assigned team." in dispatcher
-active_section_start = dispatcher.index('items(activeIncidents, key = { "active-" + it.id })')
-active_section_end = dispatcher.index('if (recentClosedIncidents.isNotEmpty())', active_section_start)
-active_section = dispatcher[active_section_start:active_section_end]
-assert 'Text("Response team"' in active_section, "The active incident card must show its assigned response team."
-assert '"Assign response team"' in active_section
-assert 'nextStep' in active_section
-assert 'Text("Review")' in active_section and 'Text("Location")' in active_section and 'Text("Chat")' in active_section
-assert 'Assignment history' in active_section
-assert 'Open conversation' not in active_section
-assert 'Team progress' not in active_section
-assert "Assignment requires an eligible online, available field unit." not in active_section
-assert "Unavailable" not in active_section and "No units available" not in active_section
 assert "val requesterLabel: String" in models
 assert 'PENDING -> "Request received"' in models
 assert 'ASSIGNED -> "Team assigned"' in models
@@ -107,21 +84,6 @@ assert 'RESOLVED -> "Response completed"' in models
 assert 'activeIncident.status.requesterLabel' in requester
 assert 'activeIncident.status.requesterDescription' in requester
 assert "fun StatusPill(status: IncidentStatus)" in components
-review_start = dispatcher.index("private fun IncidentReviewScreen(")
-review_end = dispatcher.index("\n    selectedAttachmentIndex?.let", review_start)
-review_screen = dispatcher[review_start:review_end]
-assert "incident.publicNumberLabel.uppercase()" in review_screen
-assert 'StatusPill(incident.status)' in review_screen
-assert 'Text("Emergency report"' in review_screen
-assert 'Text("Location"' in review_screen
-assert 'Text("Response team"' in review_screen
-assert 'Text("Evidence"' in review_screen
-assert 'heightIn(min = 150.dp, max = 230.dp)' in review_screen
-assert 'contentScale = ContentScale.Crop' in review_screen
-assert 'selectedAttachmentIndex = index' in review_screen
-assert 'Retry loading evidence' in review_screen
-assert 'onDownload(attachment.storagePath)' in review_screen
-assert 'No response team assigned.' in review_screen
 
 print("PASS: assignment rows remain available as compatibility mirrors, not independent responder progress.")
 print("PASS: Supabase, Laravel, and fake mode enforce dispatcher-owned incident milestones.")

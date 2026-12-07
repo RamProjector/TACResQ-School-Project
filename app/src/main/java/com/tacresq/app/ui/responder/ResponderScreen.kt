@@ -83,7 +83,6 @@ import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.actionLabel
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
-import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -309,9 +308,9 @@ class ResponderViewModel(
             } else null
 
             val successMsg = if (outcome?.status == "claimed") {
-                "Incident claimed successfully."
+                "Incident #${incidentId} claimed successfully!"
             } else if (outcome?.status == "already_assigned") {
-                "You are already assigned to this incident."
+                "You are already assigned to incident #${incidentId}."
             } else null
 
             _state.update { s ->
@@ -987,16 +986,7 @@ fun ResponderScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentDescription = "Request photo evidence",
                         )
-                        videoPath != null -> Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            IncidentVideoThumbnail(
-                                videoPath = videoPath,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 220.dp),
-                                contentDescription = "Responder video evidence preview",
-                            )
-                            AndroidView(
+                        videoPath != null -> AndroidView(
                             factory = { viewContext ->
                                 VideoView(viewContext).apply {
                                     val controls = MediaController(viewContext)
@@ -1010,9 +1000,8 @@ fun ResponderScreen(
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            )
-                        }
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     previewEvidenceError?.let { message ->
                         Text(message, color = Color.White, modifier = Modifier.padding(16.dp))

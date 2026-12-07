@@ -188,3 +188,12 @@
   .admin-recovery-evidence__list-heading { align-items: stretch; }
   .admin-recovery-evidence__export { width: 100%; }
 }
+
+.admin-recovery-evidence__fields :where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--admin-accent, #547565);
+  outline-offset: 2px;
+}
+.admin-recovery-evidence__fields :where(input, select, textarea):disabled {
+  cursor: wait;
+  opacity: .65;
+}

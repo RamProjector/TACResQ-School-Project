@@ -202,7 +202,7 @@ for marker in (
 assert "REFERENCES auth.sessions" not in trace_migration
 assert "auth.uid()" not in trace_migration
 for marker in (
-    "Correlation ID",
+    "Laravel request correlation ID",
     "Auth session ID",
     "Provider request ID",
     'placeholder="Search users, operations, sessions, or log references"',
@@ -210,7 +210,10 @@ for marker in (
     "W3C trace ID",
     "function findRelatedEvents(reference: string)",
     'findRelatedEvents(getTechnicalReference(event, "trace_id") || "")',
-    'findRelatedEvents(getTechnicalReference(event, "correlation_id") || "")',
+    "function getEventRequestCorrelationId(event: AdminInvestigationEvent): string | null",
+    'if (event.source !== "api_operation_logs") return null;',
+    'findRelatedEvents(getEventRequestCorrelationId(event) || "")',
+    'aria-label="Find API operations with this Laravel request correlation ID"',
     'findRelatedEvents(getTechnicalReference(event, "auth_session_id") || "")',
     'findRelatedEvents(getTechnicalReference(event, "provider_request_id") || "")',
     "Correlation searches must cross source/category boundaries.",

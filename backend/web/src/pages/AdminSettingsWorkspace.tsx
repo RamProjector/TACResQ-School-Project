@@ -1,8 +1,4 @@
-import { Eye, LockKeyhole, RotateCcw, Save, Settings, SlidersHorizontal } from "lucide-react";
-import AdminTotpSettings from "@/components/AdminTotpSettings";
-import AdminSecurityStatus from "@/components/AdminSecurityStatus";
-import AdminPasskeys from "@/components/AdminPasskeys";
-import AdminPasswordSettings from "@/components/AdminPasswordSettings";
+import { RotateCcw, Save } from "lucide-react";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "./adminSettingsTypes";
 
 type AdminSettingsWorkspaceProps = {
@@ -21,15 +17,13 @@ type AdminSettingsWorkspaceProps = {
 };
 
 const settingsPages = [
-  { id: "general", label: "Workspace", icon: SlidersHorizontal },
-  { id: "accessibility", label: "Accessibility", icon: Eye },
-  { id: "security", label: "Sign-in & security", icon: LockKeyhole },
-] satisfies { id: AdminSettingsPage; label: string; icon: typeof Settings }[];
+  { id: "general", label: "Workspace" },
+  { id: "accessibility", label: "Accessibility" },
+] satisfies { id: AdminSettingsPage; label: string }[];
 
 const settingsTitles: Record<AdminSettingsPage, string> = {
   general: "Workspace preferences",
   accessibility: "Accessibility",
-  security: "Sign-in & security",
 };
 
 /** Presentation-only settings workspace. Persistence and route guards stay in AdminConsole. */
@@ -52,25 +46,14 @@ export default function AdminSettingsWorkspace({
   return (
     <section className="admin-panel admin-settings-panel" aria-labelledby="admin-settings-title">
       <div className="admin-panel__heading">
-        <div>
-          <p className="admin-eyebrow">YOUR WORKSPACE</p>
-          <h2 id="admin-settings-title"><Settings size={19} /> {settingsTitles[settingsPage]}</h2>
-        </div>
+        <h2 id="admin-settings-title">{settingsTitles[settingsPage]}</h2>
         <span className="admin-count">
-          {editablePage ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Account security"}
+          {preferencesDirty ? "Unsaved changes" : "Saved on this device"}
         </span>
       </div>
 
-      <div className="admin-settings-overview">
-        <div className="admin-settings-overview__copy">
-          <span className="admin-settings-overview__mark"><Settings size={18} /></span>
-          <div><strong>Workspace preferences</strong><p>Adjust the interface and accessibility settings.</p></div>
-        </div>
-        <div className="admin-settings-overview__meta"><span>WORKSPACE</span><span>ACCOUNT SECURITY</span></div>
-      </div>
-
       <nav className="admin-settings-nav" aria-label="Settings pages">
-        {settingsPages.map(({ id, label, icon: Icon }) => (
+        {settingsPages.map(({ id, label }) => (
           <button
             key={id}
             type="button"
@@ -78,7 +61,7 @@ export default function AdminSettingsWorkspace({
             aria-current={settingsPage === id ? "page" : undefined}
             onClick={() => onNavigate(id)}
           >
-            <Icon size={15} aria-hidden="true" /><span>{label}</span>
+            {label}
           </button>
         ))}
       </nav>
@@ -136,20 +119,6 @@ export default function AdminSettingsWorkspace({
         <div className="admin-settings-actions">
           <button className="admin-refresh" type="button" onClick={onReset} disabled={!preferencesDirty}><RotateCcw size={15} /> Reset defaults</button>
           <button className="admin-settings-save" type="button" onClick={onSave} disabled={!preferencesDirty}><Save size={15} /> Save preferences</button>
-        </div>
-      )}
-
-      {settingsPage === "security" && (
-        <div className="admin-settings-subsection admin-settings-security">
-          <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-          <h3>Sign-in security</h3>
-          <p>Manage the password and authenticators used to protect your administrator account.</p>
-          <div className="admin-settings-security-grid">
-            <AdminPasswordSettings />
-            <AdminTotpSettings />
-            <AdminSecurityStatus />
-            <AdminPasskeys />
-          </div>
         </div>
       )}
     </section>

@@ -86,7 +86,6 @@ import com.tacresq.app.ui.common.SectionHeading
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
-import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -220,8 +219,8 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                 _state.update { state ->
                     state.copy(
                         busy = false,
-                        notice = "The incident was assigned to ${names.ifBlank { "the selected response team" }}.",
-                        incidents = state.incidents.map { if (it.id == updated.id) updated.withPublicReferenceFrom(it) else it },
+                        notice = "Incident #${updated.id} assigned to ${names.ifBlank { "the selected response team" }}.",
+                        incidents = state.incidents.map { if (it.id == updated.id) updated else it },
                     )
                 }
                 refresh()
@@ -253,8 +252,8 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     _state.update { current ->
                         current.copy(
                             busy = false,
-                            notice = "$releasedName was released from the incident.",
-                            incidents = current.incidents.map { if (it.id == updated.id) updated.withPublicReferenceFrom(it) else it },
+                            notice = "$releasedName released from incident #${updated.id}.",
+                            incidents = current.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
                     refresh()
@@ -283,8 +282,8 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     _state.update { current ->
                         current.copy(
                             busy = false,
-                            notice = "Incident status updated to ${to.label}.",
-                            incidents = current.incidents.map { if (it.id == updated.id) updated.withPublicReferenceFrom(it) else it },
+                            notice = "Incident #${updated.id} updated to ${to.label}.",
+                            incidents = current.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
                     refresh()
@@ -315,9 +314,9 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     _state.update { state ->
                         state.copy(
                             busy = false,
-                            notice = if (claimable) "The incident is now available for field claiming."
-                            else "Field claiming was disabled for the incident.",
-                            incidents = state.incidents.map { if (it.id == updated.id) updated.withPublicReferenceFrom(it) else it },
+                            notice = if (claimable) "Incident #${updated.id} is now available for field claiming."
+                            else "Field claiming disabled for incident #${updated.id}.",
+                            incidents = state.incidents.map { if (it.id == updated.id) updated else it },
                         )
                     }
                     // Let an in-flight refresh finish; refresh() coalesces a follow-up pass.
@@ -575,6 +574,19 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 if (state.assignmentDataFresh) "Oldest requests first" else "Last loaded queue · unconfirmed",
             )
         }
+        if (pending.isNotEmpty() && availableUnits.isEmpty()) {
+            item {
+                Text(
+                    if (state.assignmentDataFresh) {
+                        "No responders or drivers are currently available. Team assignment and field claiming must wait until a unit goes on duty."
+                    } else {
+                        "No units were marked available in the last loaded snapshot. Current availability is unconfirmed; refresh before relying on it."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (state.loading && state.incidents.isEmpty()) {
             item {
                 Card(
@@ -615,75 +627,74 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(pending, key = { "pending-" + it.id }) { incident ->
-            val hasValidLocation =
-                incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
             IncidentCard(incident) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        waitingAgeLabel(incident.createdAt, queueClock),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Text(
+                    waitingAgeLabel(incident.createdAt, queueClock),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Button(
                         onClick = {
                             selectedUnitIds = emptySet()
                             assignmentCandidate = incident
                         },
                         enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Respond")
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    OutlinedButton(
+                        onClick = { onShowLocation(incident.id) },
+                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
-                        TextButton(
-                            onClick = { vm.openIncidentReview(incident.id) },
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Review")
-                        }
-                        TextButton(
-                            onClick = { onShowLocation(incident.id) },
-                            enabled = hasValidLocation,
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Location")
-                        }
-                        TextButton(
-                            onClick = { onOpenChat(incident.id) },
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Chat")
-                        }
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Show location")
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        TextButton(
-                            onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
-                            enabled = !state.busy && state.assignmentDataFresh,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
-                        }
-                    }
+                }
+                if (availableUnits.isEmpty()) {
+                    Text(
+                        "No responders available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(
+                    onClick = { vm.openIncidentReview(incident.id) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                ) {
+                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Review incident and attachments")
+                }
+                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
+                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
+                ) {
+                    Text(
+                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(
+                    onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
+                    enabled = !state.busy && state.assignmentDataFresh,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
+                }
+                TextButton(onClick = { onOpenChat(incident.id) }) {
+                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open conversation")
                 }
             }
         }
@@ -712,163 +723,147 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(activeIncidents, key = { "active-" + it.id }) { incident ->
-            val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
-            val teamNames = state.units.filter { it.id in teamIds }.joinToString(", ") { it.name }
-            val remainingTeamSlots = (5 - teamIds.size).coerceAtLeast(0)
-            val nextStep = incident.status.nextSteps().firstOrNull()
-            val hasValidLocation =
-                incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
             IncidentCard(incident) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
+                val teamNames = state.units.filter { it.id in teamIds }.joinToString(", ") { it.name }
+                val remainingTeamSlots = (5 - teamIds.distinct().size).coerceAtLeast(0)
+                Text("Response team", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    if (teamIds.isEmpty()) "No response team assigned"
+                    else "${teamIds.distinct().size} assigned · ${teamNames.ifBlank { "Member details unavailable" }}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (incident.status == IncidentStatus.PENDING) {
+                    Button(
+                        onClick = {
+                            selectedUnitIds = emptySet()
+                            assignmentCandidate = incident
+                        },
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Text("Response team", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Respond")
+                    }
+                    if (availableUnits.isEmpty()) {
                         Text(
-                            "${teamIds.size} / 5 assigned",
-                            style = MaterialTheme.typography.labelMedium,
+                            "A response team cannot be assigned until an eligible field unit is available.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+                if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.distinct().size > 1) {
+                    teamIds.distinct().forEach { memberId ->
+                        val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(memberName, style = MaterialTheme.typography.bodySmall)
+                            TextButton(
+                                onClick = { releaseCandidate = incident to memberId },
+                                enabled = !state.busy && state.assignmentDataFresh,
+                            ) { Text("Release") }
+                        }
+                    }
+                }
+                Text("Team progress", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { vm.openIncidentReview(incident.id) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Review")
+                    }
+                    OutlinedButton(
+                        onClick = { onShowLocation(incident.id) },
+                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null,
+                            modifier = Modifier.size(18.dp))
+                        Text("Location")
+                    }
+                }
+                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
+                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
+                ) {
                     Text(
-                        if (teamIds.isEmpty()) "No field units assigned"
-                        else teamNames.ifBlank { "${teamIds.size} assigned · member details unavailable" },
-                        style = MaterialTheme.typography.bodyMedium,
+                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (incident.status == IncidentStatus.PENDING) {
-                        Button(
-                            onClick = {
-                                selectedUnitIds = emptySet()
-                                assignmentCandidate = incident
-                            },
-                            enabled = !state.busy && state.assignmentDataFresh && availableUnits.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Assign response team")
-                        }
-                    } else if (nextStep != null) {
-                        Button(
-                            onClick = { vm.advanceIncident(incident, nextStep) },
-                            enabled = !state.busy && state.assignmentDataFresh,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                when (nextStep) {
-                                    IncidentStatus.EN_ROUTE -> "Mark team deployed"
-                                    IncidentStatus.ON_SCENE -> "Mark team on scene"
-                                    IncidentStatus.TRANSPORTING -> "Mark transport in progress"
-                                    IncidentStatus.RESOLVED -> "Complete incident"
-                                    else -> nextStep.label
-                                }
-                            )
-                        }
-                    }
-                    if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.size > 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            teamIds.forEach { memberId ->
-                                val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(memberName, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(
-                                        onClick = { releaseCandidate = incident to memberId },
-                                        enabled = !state.busy && state.assignmentDataFresh,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    ) { Text("Release") }
-                                }
+                }
+                incident.status.nextSteps().forEach { next ->
+                    OutlinedButton(
+                        onClick = { vm.advanceIncident(incident, next) },
+                        enabled = !state.busy && state.assignmentDataFresh,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            when (next) {
+                                IncidentStatus.EN_ROUTE -> "Mark team deployed"
+                                IncidentStatus.ON_SCENE -> "Mark team on scene"
+                                IncidentStatus.TRANSPORTING -> "Mark transport in progress"
+                                IncidentStatus.RESOLVED -> "Complete incident"
+                                else -> next.label
                             }
-                        }
+                        )
                     }
-                    if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && remainingTeamSlots > 0 && availableUnits.isNotEmpty()) {
+                }
+                if (incident.status == IncidentStatus.ASSIGNED || incident.status == IncidentStatus.EN_ROUTE) {
+                    if (remainingTeamSlots == 0) {
+                        Text("Response team is full (5 units).")
+                    } else if (availableUnits.isNotEmpty()) {
                         OutlinedButton(
                             onClick = {
                                 selectedUnitIds = emptySet()
                                 assignmentCandidate = incident
                             },
                             enabled = !state.busy && state.assignmentDataFresh,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Add responders")
                         }
                     }
-                    if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && remainingTeamSlots == 0) {
-                        Text("Response team full · 5 units", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        TextButton(
-                            onClick = { vm.openIncidentReview(incident.id) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Review")
-                        }
-                        TextButton(
-                            onClick = { onShowLocation(incident.id) },
-                            enabled = hasValidLocation,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Location")
-                        }
-                        TextButton(
-                            onClick = { onOpenChat(incident.id) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Chat")
-                        }
-                    }
-                    if (!hasValidLocation) {
-                        Text(
-                            "Incident location is unavailable or invalid.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    val showHistory = expandedHistoryIncidentId == incident.id
-                    TextButton(
-                        onClick = {
-                            expandedHistoryIncidentId = if (showHistory) null else incident.id
-                            if (!showHistory) vm.loadAssignmentHistory(incident.id)
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        Text(if (showHistory) "Hide assignment history" else "Assignment history")
-                    }
-                    if (showHistory) {
-                        AssignmentHistoryPanel(
-                            incidentId = incident.id,
-                            historyIncidentId = state.assignmentHistoryIncidentId,
-                            history = state.assignmentHistory,
-                            loading = state.assignmentHistoryLoading,
-                            error = state.assignmentHistoryError,
-                            units = state.units,
-                            currentUserId = user.id,
-                            onRetry = { vm.loadAssignmentHistory(incident.id) },
-                        )
-                    }
+                }
+                TextButton(onClick = { onOpenChat(incident.id) }) {
+                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open conversation")
+                }
+                val showHistory = expandedHistoryIncidentId == incident.id
+                TextButton(
+                    onClick = {
+                        expandedHistoryIncidentId = if (showHistory) null else incident.id
+                        if (!showHistory) vm.loadAssignmentHistory(incident.id)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (showHistory) "Hide assignment history" else "View assignment history") }
+                if (showHistory) {
+                    AssignmentHistoryPanel(
+                        incidentId = incident.id,
+                        historyIncidentId = state.assignmentHistoryIncidentId,
+                        history = state.assignmentHistory,
+                        loading = state.assignmentHistoryLoading,
+                        error = state.assignmentHistoryError,
+                        units = state.units,
+                        currentUserId = user.id,
+                        onRetry = { vm.loadAssignmentHistory(incident.id) },
+                    )
                 }
             }
         }
@@ -880,6 +875,18 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
                 IncidentCard(incident) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            incident.createdAt?.let(::formatTime) ?: "Submission time unavailable",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        StatusPill(incident.status)
+                    }
                     TextButton(
                         onClick = {
                             expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
@@ -938,7 +945,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 ) {
                     Text(
                         if (incident.status == IncidentStatus.PENDING)
-                            "Choose 1–5 available responders or drivers. Assignments are submitted together."
+                            "Choose 1–5 available responders or drivers for ${incident.publicNumberLabel}. Assignments are submitted together."
                         else
                             "Choose up to ${maxTeamSelection} additional available responders or drivers. New members can be added only before the incident reaches the scene."
                     )
@@ -1161,9 +1168,7 @@ private fun RowScope.DispatchMetric(value: Int, label: String) {
 
 @Composable
 private fun UnitCard(unit: User) {
-    // Assignment eligibility still uses duty status and fresh online presence.
-    // The compact field-unit roster shows one clear presence state only.
-    val presenceLabel = if (unit.isOnline == true) "Online" else "Offline"
+    val available = unit.dutyStatus == DutyStatus.AVAILABLE
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -1193,10 +1198,27 @@ private fun UnitCard(unit: User) {
                     )
                 }
             }
-            StatusPill(
-                presenceLabel,
-                if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                StatusPill(
+                    unit.dutyStatus?.label ?: "Unknown",
+                    if (available) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                StatusPill(
+                    when (unit.isOnline) {
+                        true -> "Online"
+                        false -> "Offline"
+                        null -> "Presence unknown"
+                    },
+                    if (unit.isOnline == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { timestamp ->
+                    Text(
+                        if (unit.isOnline == true) "Updated ${formatTime(timestamp)}" else "Last seen ${formatTime(timestamp)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 
@@ -1289,7 +1311,7 @@ private fun IncidentReviewScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -1297,289 +1319,162 @@ private fun IncidentReviewScreen(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
-                Text("Back to queue")
-            }
+            TextButton(onClick = onBack) { Text("Back to queue") }
             Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(incident.publicNumberLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(incident.type.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                StatusPill(incident.status)
-                Text(
-                    "Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Emergency report", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
-
+        Text(incident.publicNumberLabel, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("${incident.type.label} · ${incident.status.label}", style = MaterialTheme.typography.titleMedium)
+        Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}", style = MaterialTheme.typography.bodySmall)
+        SectionHeading("Emergency report")
+        Text(incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.")
+        SectionHeading("Location")
+        Text(
+            incident.locationNotes?.takeIf { it.isNotBlank() }
+                ?: "No landmark or access detail was provided.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
         val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    incident.locationNotes?.takeIf { it.isNotBlank() }
-                        ?: "No landmark or access detail was provided.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (coordinatesValid) {
-                    Text(
-                        "${incident.latitude}, ${incident.longitude}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(
-                        onClick = { onShowLocation(incident.id) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    ) { Text("Show on GPS map") }
-                } else {
-                    Text(
-                        "Valid incident coordinates unavailable",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        if (coordinatesValid) {
+            Text("Coordinates: ${incident.latitude}, ${incident.longitude}", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { onShowLocation(incident.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Show on GPS map")
             }
+        } else {
+            Text("No valid incident coordinates are available.", color = MaterialTheme.colorScheme.error)
         }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Response team", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                when {
-                    teamNames.isNotEmpty() -> teamNames.forEach { name ->
-                        Text(name, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    teamIds.isNotEmpty() -> Text(
-                        "Assigned field-unit details are unavailable.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    else -> Text(
-                        "No response team assigned.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
+        SectionHeading("Response team")
+        Text(
+            when {
+                teamNames.isNotEmpty() -> teamNames.joinToString(", ")
+                teamIds.isNotEmpty() -> "Assigned field-unit details are unavailable."
+                else -> "No response team assigned."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
         val photoCount = attachments.count { it.mediaKind == "image" }
         val videoCount = attachments.count { it.mediaKind == "video" }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
+        SectionHeading("Evidence · ${attachments.size}")
+        if (!loading && error == null && attachments.isNotEmpty()) {
+            Text(
+                "$photoCount photos · $videoCount videos submitted",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        when {
+            loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text("Loading attachments…", modifier = Modifier.padding(start = 10.dp))
+            }
+            error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(error, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = onRetry) { Text("Retry loading attachments") }
+            }
+            attachments.isEmpty() -> Text("No photos or videos were attached to this SOS.")
+            else -> attachments.forEach { attachment ->
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
-                    Text("Evidence", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${attachments.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (!loading && error == null && attachments.isNotEmpty()) {
-                    Text(
-                        "$photoCount photos · $videoCount videos",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                when {
-                    loading -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("Loading evidence…", modifier = Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = onRetry) { Text("Retry loading evidence") }
-                    }
-                    attachments.isEmpty() -> Text(
-                        "No photos or videos were attached to this SOS.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    else -> attachments.forEachIndexed { index, attachment ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        "${if (attachment.mediaKind == "video") "Video" else "Photo"} ${index + 1}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Attachment ${attachments.indexOf(attachment) + 1} of ${attachments.size} · ${if (attachment.mediaKind == "video") "Video" else "Photo"}",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "${attachment.mimeType} · ${"%.1f".format(attachment.sizeBytes / 1_048_576.0)} MiB · ${formatTime(attachment.uploadedAt)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val image = imageBytes[attachment.attachmentId]
+                        val videoPath = videoPaths[attachment.attachmentId]
+                        when {
+                            image != null && attachment.mediaKind == "image" -> {
+                                val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = "Incident photo attachment · tap to enlarge",
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
+                                            .clickable { selectedAttachmentIndex = attachments.indexOf(attachment) },
+                                        contentScale = ContentScale.Fit,
                                     )
-                                    Text(
-                                        if (attachment.mediaKind == "video") "VIDEO" else "PHOTO",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Text(
-                                    "${attachment.mimeType} · ${"%.1f".format(attachment.sizeBytes / 1_048_576.0)} MiB · ${formatTime(attachment.uploadedAt)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                val image = imageBytes[attachment.attachmentId]
-                                val videoPath = videoPaths[attachment.attachmentId]
-                                when {
-                                    image != null && attachment.mediaKind == "image" -> {
-                                        val bitmap = remember(image) { decodeIncidentMediaBitmap(image) }
-                                        if (bitmap != null) {
-                                            Image(
-                                                bitmap = bitmap,
-                                                contentDescription = "Incident photo attachment ${index + 1} of ${attachments.size}; tap to enlarge",
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 230.dp)
-                                                    .clickable { selectedAttachmentIndex = index },
-                                                contentScale = ContentScale.Crop,
-                                            )
-                                            TextButton(
-                                                onClick = { selectedAttachmentIndex = index },
-                                                modifier = Modifier.fillMaxWidth(),
-                                            ) { Text("View full photo") }
-                                        } else {
-                                            Text("This image could not be displayed.", color = MaterialTheme.colorScheme.error)
-                                            TextButton(onClick = { imageBytes = imageBytes - attachment.attachmentId }) {
-                                                Text("Reload photo")
-                                            }
-                                        }
+                                } else {
+                                    Text("This image could not be displayed.", color = MaterialTheme.colorScheme.error)
+                                    TextButton(onClick = { imageBytes = imageBytes - attachment.attachmentId }) {
+                                        Text("Reload photo")
                                     }
-                                    videoPath != null && attachment.mediaKind == "video" -> {
-                                        IncidentVideoThumbnail(
-                                            videoPath = videoPath,
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 210.dp),
-                                            onClick = { selectedAttachmentIndex = index },
-                                            contentDescription = "Video attachment ${index + 1} of ${attachments.size}; play full-screen",
-                                        )
-                                        OutlinedButton(
-                                            onClick = { selectedAttachmentIndex = index },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                                        ) { Text("Play video full screen") }
-                                        videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
-                                            Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                            TextButton(
-                                                onClick = {
-                                                    videoPaths[attachment.attachmentId]?.let { File(it).delete() }
-                                                    videoPaths = videoPaths - attachment.attachmentId
-                                                    videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
-                                                },
-                                            ) { Text("Reload video") }
-                                        }
-                                    }
-                                    else -> {
-                                        OutlinedButton(
-                                            enabled = attachment.attachmentId !in downloading,
-                                            onClick = {
-                                                downloading = downloading + attachment.attachmentId
-                                                downloadErrors = downloadErrors - attachment.attachmentId
-                                                scope.launch {
-                                                    onDownload(attachment.storagePath)
-                                                        .onSuccess { bytes ->
-                                                            if (attachment.mediaKind == "image") {
-                                                                imageBytes = imageBytes + (attachment.attachmentId to bytes)
-                                                            } else {
-                                                                val file = withContext(Dispatchers.IO) {
-                                                                    val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                                                    File.createTempFile(
-                                                                        "tacresq-${attachment.attachmentId}-",
-                                                                        ".$extension",
-                                                                        context.cacheDir,
-                                                                    ).apply { writeBytes(bytes) }
-                                                                }
-                                                                temporaryVideoFiles += file
-                                                                videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
-                                                            }
-                                                        }
-                                                        .onFailure { failure ->
-                                                            downloadErrors = downloadErrors + (
-                                                                attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
-                                                            )
-                                                        }
-                                                    downloading = downloading - attachment.attachmentId
-                                                }
-                                            },
-                                        ) {
-                                            Text(
-                                                when {
-                                                    attachment.attachmentId in downloading -> "Loading…"
-                                                    attachment.mediaKind == "video" -> "Load video"
-                                                    else -> "Load photo"
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                                downloadErrors[attachment.attachmentId]?.let {
-                                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
+                            videoPath != null && attachment.mediaKind == "video" -> {
+                                OutlinedButton(
+                                    onClick = { selectedAttachmentIndex = attachments.indexOf(attachment) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Play video full screen") }
+                                videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
+                                    Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(
+                                        onClick = {
+                                            videoPaths[attachment.attachmentId]?.let { File(it).delete() }
+                                            videoPaths = videoPaths - attachment.attachmentId
+                                            videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
+                                        },
+                                    ) { Text("Reload video") }
+                                }
+                            }
+                            else -> {
+                                OutlinedButton(
+                                    enabled = attachment.attachmentId !in downloading,
+                                    onClick = {
+                                        downloading = downloading + attachment.attachmentId
+                                        downloadErrors = downloadErrors - attachment.attachmentId
+                                        scope.launch {
+                                            onDownload(attachment.storagePath)
+                                                .onSuccess { bytes ->
+                                                    if (attachment.mediaKind == "image") {
+                                                        imageBytes = imageBytes + (attachment.attachmentId to bytes)
+                                                    } else {
+                                                        val file = withContext(Dispatchers.IO) {
+                                                            val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                                                            File.createTempFile(
+                                                                "tacresq-${attachment.attachmentId}-",
+                                                                ".$extension",
+                                                                context.cacheDir,
+                                                            ).apply { writeBytes(bytes) }
+                                                        }
+                                                        temporaryVideoFiles += file
+                                                        videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
+                                                    }
+                                                }
+                                                .onFailure { failure ->
+                                                    downloadErrors = downloadErrors + (
+                                                        attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
+                                                    )
+                                                }
+                                            downloading = downloading - attachment.attachmentId
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        when {
+                                            attachment.attachmentId in downloading -> "Loading…"
+                                            attachment.mediaKind == "video" -> "Load and play video"
+                                            else -> "Load photo"
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        downloadErrors[attachment.attachmentId]?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

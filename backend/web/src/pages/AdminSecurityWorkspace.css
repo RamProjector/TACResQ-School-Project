@@ -1,0 +1,9 @@
+.admin-security-workspace { display:grid; gap:22px; min-width:0; }
+.admin-security-workspace__intro { max-width:76ch; margin:0; color:var(--admin-muted,#66736b); font-size:.9rem; line-height:1.55; }
+.admin-security-workspace__section { display:grid; gap:12px; min-width:0; }
+.admin-security-workspace__section-heading { display:grid; gap:4px; min-width:0; }
+.admin-security-workspace__section-heading h2 { margin:0; color:var(--admin-text,#26372f); font-size:1.05rem; font-weight:650; }
+.admin-security-workspace__section-heading p:last-child { max-width:76ch; margin:0; color:var(--admin-muted,#66736b); font-size:.84rem; line-height:1.5; }
+.admin-security-workspace .admin-settings-security-grid { max-width:100%; }
+.admin-security-workspace .admin-account-sessions { min-width:0; }
+@media (max-width:760px) { .admin-security-workspace { gap:18px; } .admin-security-workspace__section-heading h2 { font-size:1rem; } }

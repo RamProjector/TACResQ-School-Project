@@ -101,7 +101,7 @@ fun ScreenHeader(title: String, subtitle: String = "", onOpenNotifications: (() 
 @Composable
 fun SectionHeading(title: String, supportingText: String? = null) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 5.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
@@ -298,15 +298,10 @@ fun IncidentCard(
         shape = MaterialTheme.shapes.medium,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
-        ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -320,6 +315,11 @@ fun IncidentCard(
                 if (statusLabel == null) StatusPill(incident.status)
                 else StatusPill(statusLabel, incident.status)
             }
+            Text(
+                incident.publicNumberLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             val time = formatTime(incident.createdAt)
             if (time.isNotEmpty()) {
                 Text("Submitted $time", style = MaterialTheme.typography.labelSmall,

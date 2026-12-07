@@ -83,17 +83,6 @@ checks = {
         and repository.split("suspend fun claimIncident(", 1)[1].split("suspend fun getClaimableIncidents()", 1)[0].index("heartbeatResponderPresence()")
         < repository.split("suspend fun claimIncident(", 1)[1].split("suspend fun getClaimableIncidents()", 1)[0].index("api.claimIncident(incidentId)")
     ),
-    "dispatcher field-unit directory defaults to online-first and exposes presence filters": (
-        'var unitFilter by rememberSaveable(user.id) { mutableStateOf("all") }' in app_root
-        and '"online" -> units.filter { it.isOnline == true }' in app_root
-        and '"offline" -> units.filter { it.isOnline != true }' in app_root
-        and 'compareByDescending<User> { it.isOnline == true }' in app_root
-        and '"all" to "All units · online first"' in app_root
-        and '"online" to "Online only"' in app_root
-        and '"offline" to "Offline only"' in app_root
-        and 'androidx.compose.material3.IconButton(' in app_root
-        and 'unit.role.label' in app_root
-    ),
     "dispatcher model parses online and last-seen metadata": (
         '@SerializedName("is_online") val isOnline: Boolean? = null' in models
         and '@SerializedName("last_seen_at") val lastSeenAt: String? = null' in models
@@ -118,23 +107,15 @@ checks = {
         and "statement_timestamp() - interval '120 seconds'" in replay
         and "Dispatcher must not assign a responder whose presence heartbeat has expired" in replay
     ),
-    "both dispatcher field-unit lists show one online/offline presence state without duty-status duplication": (
-        'if (unit.isOnline == true) "Online" else "Offline"' in app_root
-        and 'unit.dutyStatus?.label ?: "Status unavailable"' not in app_root
-        and 'unit.dutyStatus?.label' not in app_root.split('destination == AppDestination.SECONDARY && role == Role.DISPATCHER -> {', 1)[1].split('destination == AppDestination.CHAT -> {', 1)[0]
-    ),
     "only fresh, unassigned responders are eligible for a new team": (
         "val activelyAssignedUnitIds = state.incidents" in dispatcher_screen
         and "it.id !in activelyAssignedUnitIds" in dispatcher_screen
         and "val availableUnits = if (state.assignmentDataFresh)" in dispatcher_screen
         and "it.dutyStatus == DutyStatus.AVAILABLE &&" in dispatcher_screen
         and "it.isOnline == true &&" in dispatcher_screen
-        and 'val presenceLabel = if (unit.isOnline == true) "Online" else "Offline"' in dispatcher_screen
-        and 'presenceLabel,' in dispatcher_screen
-        and 'unit.dutyStatus?.label' not in dispatcher_screen.split("private fun UnitCard(unit: User)", 1)[1].split("private fun waitingAgeLabel", 1)[0]
-        and 'unit.lastSeenAt' not in dispatcher_screen.split("private fun UnitCard(unit: User)", 1)[1].split("private fun waitingAgeLabel", 1)[0]
-        and "it.dutyStatus == DutyStatus.AVAILABLE &&" in dispatcher_screen
-        and "it.isOnline == true &&" in dispatcher_screen
+        and 'true -> "Online"' in dispatcher_screen
+        and 'false -> "Offline"' in dispatcher_screen
+        and 'Last seen ${formatTime(timestamp)}' in dispatcher_screen
     ),
 }
 

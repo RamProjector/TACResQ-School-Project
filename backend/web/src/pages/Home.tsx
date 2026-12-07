@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { AlertCircle, ArrowLeft, ArrowUpRight, CheckCircle2, LoaderCircle, LogOut, Mail, ShieldAlert } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, CheckCircle2, Eye, EyeOff, LoaderCircle, LogOut, Mail, ShieldAlert } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import AdminMfaGate from "@/components/AdminMfaGate";
 import { getMyProfile, getSupabase } from "@/lib/supabase";
 import type { TacruProfile } from "@/lib/supabase";
+import "./PortalVisualFoundation.css";
 
 const AdminConsole = lazy(() => import("@/pages/AdminConsole"));
 
@@ -23,6 +24,18 @@ function authErrorStatus(cause: unknown): number | null {
   return typeof status === "number" ? status : null;
 }
 
+function isAuthRateLimitError(cause: unknown): boolean {
+  if (authErrorStatus(cause) === 429) return true;
+  if (typeof cause !== "object" || cause === null) return false;
+  if ("code" in cause) {
+    const code = (cause as { code?: unknown }).code;
+    if (code === "over_request_rate_limit" || code === "over_email_send_rate_limit") return true;
+  }
+  if (!("message" in cause)) return false;
+  const message = (cause as { message?: unknown }).message;
+  return typeof message === "string" && /rate limit|too many requests/i.test(message);
+}
+
 function AdminWorkspaceLoading() {
   return (
     <main className="loading-screen" aria-live="polite">
@@ -36,11 +49,11 @@ function AdminWorkspaceLoading() {
 function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
@@ -49,13 +62,15 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
     try {
       const { error: authError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
       if (authError) {
-        if (authErrorStatus(authError) === 429 || /rate limit|too many requests/i.test(authError.message)) {
-          throw new Error("Too many sign-in requests were received. Supabase Auth has temporarily limited this network; wait before trying again.");
-        }
-        throw new Error("The email or password is incorrect. Check your details and try again.");
+        setError(isAuthRateLimitError(authError)
+          ? "Supabase Auth has temporarily limited sign-in requests from this network. Wait before trying again."
+          : "The email or password is incorrect. Check your details and try again.");
+      } else {
+        setPassword("");
+        setShowPassword(false);
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in did not complete. Check your details and try again.");
+    } catch {
+      setError("Sign-in could not be completed. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -70,14 +85,14 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
       const redirectTo = ADMIN_PORTAL_RECOVERY_REDIRECT_URL;
       const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (resetError) {
-        if (authErrorStatus(resetError) === 429 || /rate limit|too many requests/i.test(resetError.message)) {
-          throw new Error("A recovery request was recently sent. Wait before requesting another email.");
-        }
-        throw new Error("We couldn't send the recovery request right now. Please try again later.");
+        setError(isAuthRateLimitError(resetError)
+          ? "Supabase Auth has temporarily limited recovery emails. Wait before requesting another email."
+          : "We couldn't send the recovery request right now. Please try again later.");
+        return;
       }
       setNotice("If an account matches that email address, a password-reset link will be sent. Check your inbox and spam folder.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't send the recovery request right now. Please try again later.");
+    } catch {
+      setError("We couldn't send the recovery request right now. Please try again later.");
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +104,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
         <Brand inverse />
         <div className="login-story__body">
           <p className="eyebrow eyebrow--light"><span className="login-story__signal-dot" /> TACRESQ · ADMIN PORTAL</p>
-          <h1>A clear view of the accounts and activity behind TACResQ.</h1>
+          <h1>Administration</h1>
           <div className="login-story__visual" aria-hidden="true">
             <svg viewBox="0 0 620 270" role="presentation">
               <defs>
@@ -122,10 +137,8 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
                 <text x="16" y="42" fill="#52666A" fontFamily="DM Sans, sans-serif" fontSize="11">For approved administrators only</text>
               </g>
             </svg>
-            <div className="login-story__visual-caption"><span>ADMIN TOOLS</span><strong>Accounts <i>·</i> Permissions <i>·</i> Activity</strong></div>
           </div>
         </div>
-        <div className="login-story__footer"><span>ADMINISTRATOR ACCESS</span><span>APPROVED ADMINISTRATORS ONLY</span></div>
       </section>
       <section className="login-form-wrap">
         <div className="login-form-card">
@@ -133,13 +146,16 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
           <p className="eyebrow">ADMIN PORTAL ACCESS</p>
           <h2>{mode === "forgot" ? "Reset your password" : "Administrator sign in"}</h2>
           <p className="muted">{mode === "forgot" ? "Enter the email address associated with your TACResQ account. We'll send a recovery link if an account matches." : "Sign in with the email and password for your TACResQ administrator account."}</p>
-          <form className="login-form" onSubmit={mode === "forgot" ? handleForgotPassword : handleSubmit}>
+          <form className="login-form" onSubmit={mode === "forgot" ? handleForgotPassword : handleSubmit} aria-busy={submitting}>
             <label htmlFor="email">Email address</label>
-            <input id="email" name="email" type="email" autoComplete="username" placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <input id="email" name="email" type="email" autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="admin@example.org" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={submitting} />
             {mode === "signin" && <>
               <label htmlFor="password">Password</label>
-              <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-              <div className="login-form__aux"><button className="login-recovery-link" type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>Forgot password?</button></div>
+              <div className="auth-password-control">
+                <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={submitting} />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-controls="password" disabled={submitting}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
+              <div className="login-form__aux"><button className="login-recovery-link" type="button" disabled={submitting} onClick={() => { setMode("forgot"); setPassword(""); setShowPassword(false); setError(null); setNotice(null); }}>Forgot password?</button></div>
             </>}
             {recoveryLinkInvalid && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />This password-reset link is invalid or expired. Request a new recovery link to continue.</div>}
             {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
@@ -147,7 +163,7 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
             <button className="button button--primary button--wide" type="submit" disabled={submitting}>
               {submitting ? <><LoaderCircle size={17} className="spin" /> {mode === "forgot" ? "Sending recovery link…" : "Verifying access…"}</> : mode === "forgot" ? <>Send recovery link <Mail size={17} /></> : <>Open admin portal <ArrowUpRight size={17} /></>}
             </button>
-            {mode === "forgot" && <button className="login-form__back" type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
+            {mode === "forgot" && <button className="login-form__back" type="button" disabled={submitting} onClick={() => { setMode("signin"); setError(null); setNotice(null); }}><ArrowLeft size={15} /> Back to sign in</button>}
           </form>
         </div>
       </section>
@@ -158,6 +174,8 @@ function LoginScreen({ recoveryLinkInvalid = false }: { recoveryLinkInvalid?: bo
 function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => void }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -177,6 +195,10 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
     try {
       const { error: updateError } = await getSupabase().auth.updateUser({ password });
       if (updateError) throw updateError;
+      setPassword("");
+      setConfirmation("");
+      setShowPassword(false);
+      setShowConfirmation(false);
       setCompleted(true);
       const recoveryUrl = new URL(window.location.href);
       ["auth", "code", "error", "error_code", "error_description", "type"].forEach((key) => recoveryUrl.searchParams.delete(key));
@@ -197,12 +219,18 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
           <h2>{completed ? "Password updated" : "Choose a new password"}</h2>
           <p className="muted">{completed ? "Your TACResQ password has been updated. Return to sign in with the new password." : "Use a new password for your TACResQ account. Your recovery link must still be valid."}</p>
           {!completed ? (
-            <form className="login-form" onSubmit={handleUpdate}>
+            <form className="login-form" onSubmit={handleUpdate} aria-busy={submitting}>
               <label htmlFor="new-password">New password</label>
-              <input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <div className="auth-password-control">
+                <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-describedby="recovery-password-policy" minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required disabled={submitting} />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide new password" : "Show new password"} aria-controls="new-password" disabled={submitting}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
               <label htmlFor="confirm-password">Confirm new password</label>
-              <input id="confirm-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
-              <p className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
+              <div className="auth-password-control">
+                <input id="confirm-password" type={showConfirmation ? "text" : "password"} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-describedby="recovery-password-policy" minLength={12} maxLength={72} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required disabled={submitting} />
+                <button className="auth-password-toggle" type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"} aria-controls="confirm-password" disabled={submitting}>{showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
+              <p id="recovery-password-policy" className="login-password-hint">12–72 characters. Choose a password you do not use elsewhere.</p>
               {error && <div className="inline-alert inline-alert--error" role="alert"><AlertCircle size={17} />{error}</div>}
               <button className="button button--primary button--wide" type="submit" disabled={submitting}>{submitting ? <><LoaderCircle size={17} className="spin" /> Updating password…</> : "Update password"}</button>
             </form>
@@ -214,6 +242,7 @@ function PasswordRecoveryScreen({ onReturnToSignIn }: { onReturnToSignIn: () => 
     </main>
   );
 }
+
 
 function AccessScreen({ title, description, onSignOut, icon = "shield" }: {
   title: string;

@@ -12,6 +12,14 @@
 - New passwords are checked in the client for 12–72 characters and matching confirmation; Supabase Auth remains authoritative for password policy and update acceptance.
 - The recovery request success message does not reveal whether an account exists.
 
+## Authentication UI and error handling
+
+- Password fields provide an explicit show/hide control. The control changes only local presentation state and does not copy or persist credentials.
+- Password-reset requests keep the account-enumeration-safe success response. Provider and network exception messages are not echoed into the browser UI; only a recognized rate-limit response receives specific wait-and-retry guidance. A response is recognized when its status is 429 or its error code or message identifies a rate limit.
+- MFA verification uses a numeric one-time-code field. A failed verification clears the entered code, and changing the selected authenticator also clears the code and prior error.
+- The TOTP setting's switch visual reflects the verified Supabase factor inventory. Activating it begins the existing enrollment or verified disable workflow; it does not bypass QR enrollment, current-code verification, AAL2 confirmation, or the global sign-out performed after a successful disable.
+- These visual controls are inspired by Uiverse's open-source login-form and toggle-switch collections. They are implemented with TACResQ's existing design tokens and are not copied as unmodified third-party components.
+
 ## Shared Android and Admin recovery contract
 
 The recovery template in `supabase/templates/recovery.html` uses `{{ .RedirectTo }}?type=recovery&amp;token_hash={{ .TokenHash }}`. This is intentional:
@@ -27,7 +35,7 @@ Do not deploy the recovery template until the Admin portal token-hash callback i
 
 The Admin website uses Supabase Auth, not the Laravel Sanctum `/api/login` endpoint. Laravel's account/source and IP throttles therefore do not protect this browser sign-in flow and must not be described as doing so.
 
-Supabase Auth provides endpoint rate limiting, including IP-based limits on Auth token requests and per-user timing controls for password-reset requests. The project-specific quotas are managed under **Authentication → Rate Limits**. The browser now handles 429 responses explicitly, but a client-side cooldown is deliberately not used as a security control.
+Supabase Auth provides endpoint rate limiting, including IP-based limits on Auth token requests and per-user timing controls for password-reset requests. The current Supabase documentation lists a default of 150 token-endpoint requests per five minutes per IP (covering password and refresh grants), and 15 MFA challenge/verification requests per minute per IP. These are provider defaults, not proof of TACResQ's configured values. The project-specific quotas are managed under **Authentication → Rate Limits**. The browser handles 429 responses explicitly, but a client-side cooldown is deliberately not used as a security control.
 
 No project-level Auth configuration was changed by this repository commit. The actual deployed quota values and any CAPTCHA requirement still need verification in the Supabase project dashboard. If a stronger failed-password account lockout is required beyond Supabase's native endpoint limits, it must be designed as a server-enforced flow that cannot be bypassed by direct Auth API calls; do not implement a browser-only counter.
 

@@ -59,16 +59,19 @@ assert "incident queue" in web_readme.lower()
 # Keep the portal focused on implemented administrative capabilities.
 admin_console = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+security_workspace = (ROOT / "backend/web/src/pages/AdminSecurityWorkspace.tsx").read_text()
 technical_status = (ROOT / "docs/admin-portal-technical-status.md").read_text()
 admin_supabase = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 assert "p_expected_account_status" in admin_supabase.split("api_admin_set_account_status:", 1)[1].splitlines()[0], "Admin lifecycle RPC type must match the compare-and-set SQL signature."
 assert "p_expected_account_status: expectedStatus" in admin_supabase, "Admin lifecycle RPC call must send the expected status for compare-and-set."
 assert 'if (["42501", "22023", "P0002", "55006"].includes(error.code ?? "")) throwAdminError(error);' in admin_supabase, "Blocked suspension must preserve the actionable active-assignment error."
 audit_page = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text()
-for page in ('"overview"', '"users"', '"security"', '"analytics"', '"audit"'):
+for page in ('"overview"', '"users"', '"audit"', '"security"', '"settings'):
     assert page in admin_console
+assert '"analytics"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
+assert '"security"' in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '"settings"' in admin_console
-assert "AdminSettingsPage" in admin_console
+assert "AdminSettingsWorkspace" in admin_console
 assert "navigateToSettingsPage" in admin_console
 assert '"backups"' not in admin_console
 assert 'import AuditLogsPage from "@/pages/AuditLogsPage"' in admin_console
@@ -102,8 +105,6 @@ assert "revoke all on function public.api_admin_list_users_page_internal" in ema
 admin_css = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text()
 admin_resolution_css = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text()
 admin_security = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
-admin_device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
-admin_device_security_css = (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").read_text()
 assert "@media (max-width: 760px)" in admin_css
 assert ".admin-navigation {" in admin_css
 assert "overflow-x: auto" in admin_css
@@ -138,7 +139,8 @@ assert 'disabled={refreshing || directoryFilterPending || Boolean(directoryError
 assert 'aria-busy={loading || refreshing || directoryFilterPending}' in admin_console
 
 # Overview metrics must expose their scope and avoid presenting loading or failed data as zero.
-assert 'directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()' in admin_console
+assert 'overviewAccountError ? "Unavailable" : overviewAccountLoading ? "Loading" : overviewAccountCount === null ? "—" : overviewAccountCount.toLocaleString()' in admin_console
+assert "independent of directory filters" in admin_console
 assert 'todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()' in admin_console
 assert "setTodayActivityCount(result.total_count)" in admin_console
 assert 'role="status" aria-live="polite"><LoaderCircle' in admin_console
@@ -149,7 +151,9 @@ assert ".admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }" in ad
 assert '<div className="admin-overview-summary" hidden={activeSection !== "overview"}>' in admin_console
 assert 'className="admin-overview-grid" aria-label="Overview workspace"' in admin_console
 assert 'className="admin-panel admin-overview-activity"' in admin_console
-assert "admin-overview-shortcuts" not in admin_console
+assert 'className="admin-panel admin-overview-shortcuts"' in admin_console
+assert "Manage accounts" in admin_console and "Investigate system logs" in admin_console
+assert "Review analytics" not in admin_console
 assert "admin-overview-disclosure" not in admin_console
 assert "admin-health-limitations" not in admin_console
 assert "dependencyHealthLoading" not in admin_console
@@ -180,10 +184,9 @@ assert 'id="admin-backup-enrollment-guidance"' in admin_security
 assert '.admin-security-status__enrollment { display:none !important; }' in admin_css
 
 # Security workspace code keeps functional controls; technical coverage notes live in repository docs.
-assert 'className="admin-security-intro"' in admin_console
-assert '<h2 id="admin-security-page-title"><ShieldCheck size={20} /> Device security</h2>' in admin_console
-assert '<AdminSecurityStatus />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text() and '<AdminPasskeys />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
-assert '<AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />' in admin_console
+assert "AdminDeviceSecurity" not in admin_console
+assert 'label: "Device security"' not in admin_console
+assert '<AdminSecurityStatus />' in security_workspace and '<AdminPasskeys />' in security_workspace
 assert 'Security coverage &amp; deployment notes' not in admin_security
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console
@@ -194,17 +197,21 @@ assert '.admin-security-status { break-inside:auto !important; }' in admin_css
 assert '.admin-security-status__factor-list li,' in admin_css
 assert '.admin-security-status__confirm { display:none !important; }' in admin_css
 
-# Analytics announcements and labels must communicate only the changed state and its scope.
-assert '<section className="admin-panel admin-analytics-panel"' in admin_console
-assert 'aria-labelledby="admin-analytics-title"' in admin_console
+# Overview chart announcements and labels remain scoped to the existing protected aggregate.
+assert '<section className="admin-panel admin-overview-charts"' in admin_console
+assert 'aria-labelledby="admin-overview-charts-title"' in admin_console
 assert 'aria-busy={analyticsLoading}' in admin_console
-assert '<div className="admin-empty" role="status" aria-live="polite"><LoaderCircle' in admin_console
-assert '<section className="admin-analytics-card admin-analytics-status-chart" aria-labelledby="admin-status-distribution-title">' in admin_console
-assert '<h3 id="admin-status-distribution-title">Request status distribution</h3>' in admin_console
-assert "Current status of requests created in the selected reporting period; this is not a historical status-transition chart." in admin_console
-assert '<span>Period (Manila time)</span>' in admin_console
-assert 'No daily buckets were returned for this reporting period.' in admin_console
+assert '<div className="admin-empty" role="status"><LoaderCircle' in admin_console
+assert 'Request status mix' in admin_console
+assert 'Requests over time' in admin_console
+assert 'Time to first assignment' in admin_console
+assert 'Other / unclassified' in admin_console
+assert 'admin-overview-trend' in admin_console and 'admin-overview-donut' in admin_console
+assert 'admin-overview-assignment-bars' in admin_console
+assert 'aria-label="Overview reporting period"' in admin_console
+assert 'No daily request data for this period.' in admin_console
 assert 'No daily data for this period.' not in admin_console
+assert 'activeSection === "analytics"' not in admin_console
 
 # A shrinking server-side account set must move the directory back to its last valid page.
 assert "if (page > 0 && page * pageSize >= userPage.total_count)" in admin_console
@@ -401,8 +408,9 @@ for ui_only in (
     "admin-ips-flowchart",
     "Cross-source alerts are not currently generated.",
 ):
-    assert ui_only not in settings_workspace + admin_console + admin_device_security, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
-assert "admin-device-security__warning" not in admin_device_security_css, "Implementation-status warning styling must not remain in the website."
+    assert ui_only not in settings_workspace + admin_console, f"Documentation-only copy leaked into the Admin UI: {ui_only}"
+assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").exists()
+assert not (ROOT / "backend/web/src/components/AdminDeviceSecurity.css").exists()
 for documented in (
     "Account-level failed-password lockout",
     "Notification delivery",

@@ -5,6 +5,7 @@ CSS = (ROOT / "backend/web/src/pages/AdminResolution.css").read_text(encoding="u
 ADMIN_CSS = (ROOT / "backend/web/src/pages/AdminConsole.css").read_text(encoding="utf-8")
 SOURCE = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text(encoding="utf-8")
 GUIDE = (ROOT / "docs/admin-portal-operator-guide.md").read_text(encoding="utf-8")
+NOTIFICATIONS = (ROOT / "backend/web/src/pages/AdminNotificationCenter.tsx").read_text(encoding="utf-8")
 
 # Desktop sidebar scrolls independently; mobile switches to an overlay drawer while preserving workspace width.
 assert ".admin-shell > .admin-sidebar {" in CSS
@@ -27,6 +28,10 @@ assert "querySelectorAll<HTMLElement>" in SOURCE and "element.getClientRects().l
 assert 'document.body.style.overflow = "hidden"' in SOURCE
 assert "closeMobileSidebar(true);" in SOURCE
 assert "visibility: hidden" in CSS and "visibility: visible" in CSS
+assert '"No unread items"' in NOTIFICATIONS
+assert '"No notifications recorded."' in NOTIFICATIONS
+assert 'className="admin-notification-state" role="status"' in NOTIFICATIONS
+assert "All caught up" not in NOTIFICATIONS
 
 # Nested panels are visually flattened into subsections, not card-on-card surfaces.
 assert ".admin-shell .admin-panel .admin-panel {" in CSS
@@ -82,7 +87,6 @@ for required in (
     ".admin-settings-nav",
     ".admin-analytics-data__table-wrap",
     ".admin-table-wrap",
-    ".admin-analytics-bars",
     ".admin-modal",
 ):
     assert required in CSS, f"Admin scrollbar affordance is missing {required}"

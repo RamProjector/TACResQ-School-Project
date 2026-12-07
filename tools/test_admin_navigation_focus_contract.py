@@ -18,6 +18,22 @@ def test_top_level_navigation_updates_the_route_and_moves_keyboard_focus():
     assert ': "overview";' in resolver
 
 
+
+def test_primary_navigation_uses_the_custom_admin_svg_icon_family():
+    icons = (ROOT / "backend/web/src/components/AdminNavigationIcon.tsx").read_text(encoding="utf-8")
+    assert 'import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";' in SOURCE
+    assert 'icon: AdminNavigationIconName' in SOURCE
+    assert '<AdminNavigationIcon name={icon} size={17} />' in SOURCE
+    assert '<AdminNavigationIcon name={activeSectionIcon} size={22} />' in SOURCE
+    for name in ("overview", "users", "audit", "security", "settings"):
+        assert f'name === "{name}"' in icons
+    assert 'name === "analytics"' not in icons
+    assert 'viewBox="0 0 24 24"' in icons
+    assert 'stroke: "currentColor"' in icons
+    assert 'aria-hidden="true"' in icons
+    assert 'focusable="false"' in icons
+
+
 def test_mobile_drawer_stays_hidden_until_open_and_supports_escape_and_backdrop():
     for marker in (
         ".admin-sidebar.admin-sidebar--mobile-open",
@@ -44,5 +60,13 @@ def test_navigation_items_keep_accessible_names_and_current_page_state():
     assert 'aria-label={label} title={sidebarCollapsed ? label : undefined}' in SOURCE
     assert 'aria-current={activeSection === id ? "page" : undefined}' in SOURCE
     nav = SOURCE.split("const adminSections:", 1)[1].split("];", 1)[0]
-    for label in ("Overview", "Users & roles", "System logs", "Device security", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         assert f'label: "{label}"' in nav
+    assert 'label: "Analytics & reports"' not in nav
+
+def test_responsive_drawer_returns_focus_to_visible_controls():
+    assert 'sidebarCollapseRef.current?.focus();\n    };\n    window.addEventListener("resize", closeWhenDesktop)' in SOURCE
+    assert 'restoreFocus && window.matchMedia("(max-width: 900px)").matches' in SOURCE
+    assert 'document.getElementById("admin-workspace-main")?.focus();' in SOURCE
+    assert 'mobileSidebarCloseRef.current?.focus();' in SOURCE
+    assert 'else sidebarCollapseRef.current?.focus()' not in SOURCE

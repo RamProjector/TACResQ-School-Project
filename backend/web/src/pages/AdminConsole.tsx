@@ -2,14 +2,9 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Activity,
-  BarChart3,
   Download,
-  History,
   HardDrive,
   Images,
-  Settings,
-  LayoutDashboard,
-  ShieldAlert,
   ArrowDownUp,
   ArrowUp,
   PanelLeftClose,
@@ -25,11 +20,12 @@ import {
   X,
 } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";
 import AuditLogsPage from "@/pages/AuditLogsPage";
+import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
-import AdminDeviceSecurity from "@/components/AdminDeviceSecurity";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
 import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
 import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
@@ -51,7 +47,6 @@ import type {
   TacruProfile,
 } from "@/lib/supabase";
 import "./AdminConsole.css";
-import "./PortalVisualFoundation.css";
 import "./AdminResolution.css";
 import "./AdminPageComposition.css";
 
@@ -61,7 +56,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "security" | "analytics" | "audit" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "audit" | "security" | "recovery" | "settings";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -104,24 +99,26 @@ function readAdminPreferences(): AdminPreferences {
   }
 }
 
-const adminSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "users", label: "Users & roles", icon: Users },
-  { id: "audit", label: "System logs", icon: History },
-  { id: "security", label: "Device security", icon: ShieldCheck },
-  { id: "settings", label: "Settings", icon: Settings },
+const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIconName }[] = [
+  { id: "overview", label: "Overview", icon: "overview" },
+  { id: "users", label: "Users & roles", icon: "users" },
+  { id: "audit", label: "System logs", icon: "audit" },
+  { id: "security", label: "Security", icon: "security" },
+  { id: "settings", label: "Settings", icon: "settings" },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
 function resolveSettingsPage(search: string): AdminSettingsPage {
   const page = new URLSearchParams(search).get("adminSettings");
-  return ["general", "accessibility", "security"].includes(page ?? "") ? page as AdminSettingsPage : "general";
+  return ["general", "accessibility"].includes(page ?? "") ? page as AdminSettingsPage : "general";
 }
 
 function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
+  // Preserve old bookmarks by moving the former Settings → Sign-in & security URL to Security.
+  if (route === "settings" && params.get("adminSettings") === "security") return "security";
   return ["overview", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
@@ -172,6 +169,56 @@ function formatManilaDateTime(value: string) {
   }).format(date);
 }
 
+function formatAnalyticsDay(value: string) {
+  const date = new Date(value + "T00:00:00Z");
+  if (Number.isNaN(date.getTime())) return value;
+  // The RPC returns Manila calendar-day buckets. Format the date-only value
+  // in UTC so a browser in another timezone cannot shift it to the prior day.
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
+
+function getAnalyticsStatusSegments(summary: AdminAnalyticsSummary) {
+  const segments = [
+    { label: "Pending", value: summary.pending, color: "#d69a62" },
+    { label: "Active", value: summary.active, color: "#6f9b96" },
+    { label: "Resolved", value: summary.resolved, color: "#7eaa8d" },
+    { label: "Cancelled", value: summary.cancelled, color: "#c78378" },
+  ];
+  const classified = segments.reduce((total, segment) => total + segment.value, 0);
+  const unclassified = Math.max(0, summary.total_requests - classified);
+  if (unclassified > 0) segments.push({ label: "Other / unclassified", value: unclassified, color: "#a5aaa3" });
+  return segments;
+}
+
+function buildDailyRequestTrend(summary: AdminAnalyticsSummary) {
+  const values = summary.daily_requests;
+  const maximum = Math.max(1, ...values.map((point) => point.requests));
+  const left = 28;
+  const right = 692;
+  const baseline = 166;
+  const top = 20;
+  const points = values.map((point, index) => ({
+    day: point.day,
+    requests: point.requests,
+    x: values.length <= 1 ? (left + right) / 2 : left + (index / (values.length - 1)) * (right - left),
+    y: baseline - (point.requests / maximum) * (baseline - top),
+  }));
+  const polyline = points.map((point) => point.x + "," + point.y).join(" ");
+  const areaPath = points.length
+    ? "M " + left + " " + baseline + " L " + points.map((point) => point.x + " " + point.y).join(" L ") + " L " + right + " " + baseline + " Z"
+    : "";
+  const labelIndexes = [...new Set([0, Math.floor((values.length - 1) / 2), values.length - 1])];
+  const labels = labelIndexes
+    .map((index) => values[index])
+    .filter((point): point is (typeof values)[number] => point !== undefined);
+  return { points, maximum, polyline, areaPath, labels };
+}
+
 function formatDate(value: string | null | undefined) {
   if (!value) return "Time unavailable";
   const date = new Date(value);
@@ -203,6 +250,7 @@ function exportAnalyticsCsv(summary: AdminAnalyticsSummary) {
     ["Active", summary.active],
     ["Resolved", summary.resolved],
     ["Cancelled", summary.cancelled],
+    ["Other / unclassified", Math.max(0, summary.total_requests - summary.pending - summary.active - summary.resolved - summary.cancelled)],
     ["Average assignment minutes", summary.average_assignment_minutes ?? "Not available"],
     ["Median assignment minutes", summary.median_assignment_minutes ?? "Not available"],
     ["Requests with assignment time", summary.assigned_request_count],
@@ -288,6 +336,10 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [todayActivityError, setTodayActivityError] = useState<string | null>(null);
   const [todayActivityLoadedAt, setTodayActivityLoadedAt] = useState<string | null>(null);
   const todayActivityRequest = useRef(0);
+  const [overviewAccountCount, setOverviewAccountCount] = useState<number | null>(null);
+  const [overviewAccountLoading, setOverviewAccountLoading] = useState(false);
+  const [overviewAccountError, setOverviewAccountError] = useState<string | null>(null);
+  const overviewAccountRequest = useRef(0);
   const roleToastTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -329,6 +381,37 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   }, [query]);
   const [activeSection, setActiveSection] = useState<AdminSection>(() => resolveAdminSection(window.location.search));
   const [continuityPage, setContinuityPage] = useState<AdminContinuityPage>(() => new URLSearchParams(window.location.search).get("adminPage") === "attachments" ? "attachments" : "recovery");
+  const refreshOverviewAccountCount = useCallback(async () => {
+    const requestId = ++overviewAccountRequest.current;
+    setOverviewAccountLoading(true);
+    setOverviewAccountError(null);
+    try {
+      // The Overview count is intentionally independent of the directory's
+      // current search, role filter, page, and page size.
+      const result = await getAdminUsersPage(1, 0, "", "all");
+      if (requestId !== overviewAccountRequest.current) return;
+      setOverviewAccountCount(result.total_count);
+    } catch {
+      if (requestId !== overviewAccountRequest.current) return;
+      setOverviewAccountCount(null);
+      setOverviewAccountError("The total account count is unavailable.");
+    } finally {
+      if (requestId === overviewAccountRequest.current) setOverviewAccountLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection !== "overview") {
+      overviewAccountRequest.current += 1;
+      setOverviewAccountLoading(false);
+      return;
+    }
+    void refreshOverviewAccountCount();
+    return () => {
+      overviewAccountRequest.current += 1;
+    };
+  }, [activeSection, refreshOverviewAccountCount]);
+
   const refreshTodayActivity = useCallback(async () => {
     const requestId = ++todayActivityRequest.current;
     setTodayActivityLoading(true);
@@ -402,7 +485,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     const closeWhenDesktop = () => {
       if (!window.matchMedia("(min-width: 901px)").matches) return;
       setMobileSidebarOpen(false);
-      mobileSidebarTriggerRef.current?.focus();
+      sidebarCollapseRef.current?.focus();
     };
     window.addEventListener("resize", closeWhenDesktop);
     return () => window.removeEventListener("resize", closeWhenDesktop);
@@ -412,8 +495,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     if (!mobileSidebarOpen) return;
     const previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    if (mobileSidebarOpen) mobileSidebarCloseRef.current?.focus();
-    else sidebarCollapseRef.current?.focus();
+    mobileSidebarCloseRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -483,7 +565,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         }
       }
       if (preferencesDirty) {
-        setPreferencesError("Display preferences changed in another Admin tab. Save your edits to overwrite them, or discard your edits to use the other tab's settings.");
+        setPreferencesError("Display preferences changed in another Admin tab. Save your edits to overwrite them, or reload this page to use the other tab's saved settings.");
         return;
       }
       setPreferences(next);
@@ -555,7 +637,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
   function closeMobileSidebar(restoreFocus = false) {
     setMobileSidebarOpen(false);
-    if (restoreFocus) mobileSidebarTriggerRef.current?.focus();
+    if (restoreFocus && window.matchMedia("(max-width: 900px)").matches) {
+      mobileSidebarTriggerRef.current?.focus();
+    }
   }
 
   function navigateToSettingsPage(page: AdminSettingsPage) {
@@ -641,7 +725,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         return;
       }
       setMobileSidebarOpen(false);
-      mobileSidebarTriggerRef.current?.focus();
+      document.getElementById("admin-workspace-main")?.focus();
       setActiveSection(resolveAdminSection(window.location.search));
       setSettingsPage(resolveSettingsPage(window.location.search));
       setContinuityPage(new URLSearchParams(window.location.search).get("adminPage") === "attachments" ? "attachments" : "recovery");
@@ -657,6 +741,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   const [analyticsExportNotice, setAnalyticsExportNotice] = useState<string | null>(null);
   const [analyticsDays, setAnalyticsDays] = useState<7 | 30 | 90>(30);
   const [analyticsRefreshVersion, setAnalyticsRefreshVersion] = useState(0);
+
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<AdminPageSize>(() => readAdminPreferences().directoryPageSize);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -791,7 +876,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     } catch {
       if (requestId !== accountActivityRequestVersion.current) return;
       setAccountActivityEvents([]);
-      setAccountActivityError("Recent account activity is unavailable. Check Admin access and connection, then retry.");
+      setAccountActivityError("Activity is unavailable. Check Admin access or connection, then retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoading(false);
     }
@@ -821,7 +906,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       // endless button that repeatedly requests the same offsets.
       setAccountActivityHasMore(madeProgress && (hasMoreActor || hasMoreTarget));
       if (!madeProgress && (hasMoreActor || hasMoreTarget)) {
-        setAccountActivityError("No additional rows were returned. The source totals may have changed; refresh the activity timeline before continuing.");
+        setAccountActivityError("No older rows were returned. Refresh the activity timeline and try again.");
       }
       setAccountActivityEvents((current) => {
         const merged = new Map(current.map((event) => [event.event_id, event]));
@@ -829,7 +914,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         return [...merged.values()].sort((left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at));
       });
     } catch {
-      if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older account activity could not be loaded. Refresh the account history and retry.");
+      if (requestId === accountActivityRequestVersion.current) setAccountActivityError("Older activity could not be loaded. Refresh and retry.");
     } finally {
       if (requestId === accountActivityRequestVersion.current) setAccountActivityLoadingMore(false);
     }
@@ -879,7 +964,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     setUsers([]);
     setTotalUsers(0);
     setExpandedAccountId(null);
-    if (activeSection !== "overview" && activeSection !== "users") {
+    if (activeSection !== "users") {
       setLoading(false);
       setRefreshing(false);
       return;
@@ -923,7 +1008,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
   useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
-    if (activeSection !== "analytics") return;
+    if (activeSection !== "overview") return;
     let active = true;
     const range = getManilaAnalyticsRange(analyticsDays);
     setAnalyticsLoading(true);
@@ -936,7 +1021,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
       .catch((cause: unknown) => {
         if (!active) return;
         setAnalytics(null);
-        setAnalyticsError("Analytics could not be loaded. Check Admin access and connection, then retry.");
+        setAnalyticsError("Analytics could not be loaded. Check your access and connection, then retry.");
       })
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
@@ -1036,7 +1121,12 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
     }
   }
 
-  const ActiveSectionIcon = adminSections.find((section) => section.id === activeSection)?.icon ?? LayoutDashboard;
+  const activeSectionIcon = adminSections.find((section) => section.id === activeSection)?.icon ?? "overview";
+  const analyticsStatusSegments = analytics ? getAnalyticsStatusSegments(analytics) : [];
+  const dailyTrend = analytics ? buildDailyRequestTrend(analytics) : null;
+  const assignmentMaximum = analytics
+    ? Math.max(1, analytics.average_assignment_minutes ?? 0, analytics.median_assignment_minutes ?? 0)
+    : 1;
 
   return (
     <div className={"admin-shell" + (sidebarCollapsed ? " admin-shell--sidebar-collapsed" : "") + (preferences.density === "compact" ? " admin-shell--compact" : "") + (preferences.reducedMotion ? " admin-shell--reduced-motion" : "") + (preferences.highContrast ? " admin-shell--high-contrast" : "") + (!preferences.contextualHelp ? " admin-shell--hide-context-help" : "")}>
@@ -1071,13 +1161,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </button>
         </div>
         <nav className="admin-navigation" aria-label="Admin sections">
-          {adminSections.map(({ id, label, icon: Icon }, index) => (
+          {adminSections.map(({ id, label, icon }, index) => (
             <div className="admin-nav-entry" key={id}>
               {index === 0 && <div className="admin-navigation__group-label">WORKSPACE</div>}
               {index === 1 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">GOVERNANCE</div>}
               {index === 4 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
               <button type="button" className={"admin-nav-item" + (activeSection === id ? " admin-nav-item--active" : "")} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={activeSection === id ? "page" : undefined} onClick={() => navigateToSection(id)}>
-                <Icon size={17} aria-hidden="true" /><span>{label}</span>
+                <AdminNavigationIcon name={icon} size={17} /><span>{label}</span>
               </button>
             </div>
           ))}
@@ -1130,14 +1220,21 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         <div className="admin-workspace">
           <div className="admin-heading">
             <div className="admin-heading__identity">
-              <span className="admin-heading__icon"><ActiveSectionIcon size={22} aria-hidden="true" /></span>
+              <span className="admin-heading__icon"><AdminNavigationIcon name={activeSectionIcon} size={22} /></span>
               <div>
                 <p className="admin-eyebrow">ADMINISTRATION</p>
                 <h1 ref={adminHeadingRef} tabIndex={-1}>{adminSections.find((section) => section.id === activeSection)?.label ?? "Overview"}</h1>
               </div>
             </div>
-            {(activeSection === "overview" || activeSection === "users") && <button className="admin-refresh" type="button" onClick={() => { void refresh(); }} disabled={refreshing}>
-              <RefreshCw size={16} className={refreshing ? "admin-spin" : ""} /> Refresh data
+            {(activeSection === "overview" || activeSection === "users") && <button className="admin-refresh" type="button" onClick={() => {
+              if (activeSection === "overview") {
+                void Promise.all([refreshOverviewAccountCount(), refreshTodayActivity()]);
+                reloadAnalyticsReport();
+              } else {
+                void refresh();
+              }
+            }} disabled={activeSection === "overview" ? overviewAccountLoading || todayActivityLoading || analyticsLoading : refreshing}>
+              <RefreshCw size={16} className={activeSection === "overview" ? (overviewAccountLoading || todayActivityLoading || analyticsLoading ? "admin-spin" : "") : (refreshing ? "admin-spin" : "")} /> Refresh data
             </button>}
           </div>
 
@@ -1157,15 +1254,100 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           )}
 
           <div className="admin-overview-summary" hidden={activeSection !== "overview"}>
-            <section className="admin-metrics" aria-label="Operational snapshot">
-              <article><span>MATCHING ACCOUNTS</span><strong>{directoryError ? "Unavailable" : loading && users.length === 0 ? "Loading" : totalUsers.toLocaleString()}</strong><small>Directory results</small></article>
-              <article><span>LOG RECORDS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Manila time</small></article>
+            <section className="admin-metrics" aria-label="Administration snapshot">
+              <article><span>TOTAL ACCOUNTS</span><strong>{overviewAccountError ? "Unavailable" : overviewAccountLoading ? "Loading" : overviewAccountCount === null ? "—" : overviewAccountCount.toLocaleString()}</strong><small>All roles · independent of directory filters</small></article>
+              <article><span>LOG RECORDS TODAY</span><strong>{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading" : todayActivityCount === null ? "—" : todayActivityCount.toLocaleString()}</strong><small>Recorded events · Manila time</small></article>
             </section>
           </div>
+          <section className="admin-panel admin-overview-charts" aria-labelledby="admin-overview-charts-title" aria-busy={analyticsLoading} hidden={activeSection !== "overview"}>
+            <div className="admin-panel__heading admin-overview-charts__heading">
+              <div><p className="admin-eyebrow">REQUEST PERFORMANCE · ASIA/MANILA</p><h2 id="admin-overview-charts-title"><Activity size={18} aria-hidden="true" /> Operational trends</h2></div>
+              <div className="admin-overview-charts__controls">
+                <label className="admin-analytics-range"><span>Period</span><select value={analyticsDays} onChange={(event) => reloadAnalyticsReport(Number(event.target.value) as 7 | 30 | 90)} aria-label="Overview reporting period"><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label>
+                <button className="admin-refresh" type="button" onClick={() => { if (!analytics) return; try { const filename = exportAnalyticsCsv(analytics); setAnalyticsExportNotice("Export prepared: " + filename); } catch { setAnalyticsExportNotice("The CSV export could not be prepared. Try again or refresh the report."); } }} disabled={analyticsLoading || !analytics || Boolean(analyticsError)} aria-label="Export incident performance report as CSV"><Download size={14} /> Export</button>
+                <span className="admin-data-freshness" data-state={analyticsError ? "error" : analyticsLoading ? "loading" : analyticsLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{analyticsError ? "Unavailable" : analyticsLoading ? "Loading…" : analyticsLoadedAt ? "Updated " + formatManilaDateTime(analyticsLoadedAt) : "Not yet retrieved"}</span>
+              </div>
+            </div>
+            {analyticsExportNotice && <p className="admin-analytics-export-notice" role="status" aria-live="polite">{analyticsExportNotice}</p>}
+            {analyticsLoading ? (
+              <div className="admin-empty" role="status"><LoaderCircle size={19} className="admin-spin" /> Loading operational trends…</div>
+            ) : analyticsError ? (
+              <div className="admin-health-unavailable" role="alert"><strong>Request metrics unavailable.</strong> {analyticsError}</div>
+            ) : analytics ? (
+              <>
+                <div className="admin-overview-chart-summary"><span><strong>{analytics.total_requests.toLocaleString()}</strong> requests created in this period</span><small>{analytics.assigned_request_count.toLocaleString()} with a recorded first assignment</small></div>
+                <div className="admin-overview-chart-grid">
+                  <section className="admin-overview-chart admin-overview-chart--trend" aria-labelledby="admin-request-trend-title">
+                    <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">VOLUME · AREA / LINE</p><h3 id="admin-request-trend-title">Requests over time</h3></div><span>Daily totals</span></div>
+                    {analytics.daily_requests.length === 0 ? <div className="admin-empty" role="status">No daily request data for this period.</div> : (
+                      <>
+                        <svg className="admin-overview-trend" viewBox="0 0 720 194" role="img" aria-label={"Daily request trend across " + analytics.daily_requests.length + " days; expand the daily values table for exact counts."}>
+                          {[20, 68, 116, 166].map((y) => <line key={y} x1="28" x2="692" y1={y} y2={y} />)}
+                          <text className="admin-overview-trend__axis-label" x="3" y="23">{dailyTrend?.maximum.toLocaleString() ?? ""}</text>
+                          <text className="admin-overview-trend__axis-label" x="12" y="169">0</text>
+                          <path className="admin-overview-trend__area" d={dailyTrend?.areaPath ?? ""} />
+                          <polyline className="admin-overview-trend__line" points={dailyTrend?.polyline ?? ""} />
+                          {dailyTrend?.points.map((point) => <circle key={point.day} cx={point.x} cy={point.y} r="3.5"><title>{point.day}: {point.requests} requests</title></circle>)}
+                        </svg>
+                        <div className="admin-overview-trend__labels">{dailyTrend?.labels.map((point) => <span key={point.day}>{formatAnalyticsDay(point.day)}</span>)}</div>
+                        <details className="admin-analytics-data"><summary>View daily values</summary><div className="admin-analytics-data__table-wrap"><table><caption>Daily request counts for the selected Overview period</caption><thead><tr><th scope="col">Date</th><th scope="col">Requests</th></tr></thead><tbody>{analytics.daily_requests.map((point) => <tr key={point.day}><th scope="row">{point.day}</th><td>{point.requests.toLocaleString()}</td></tr>)}</tbody></table></div></details>
+                      </>
+                    )}
+                  </section>
+                  <section className="admin-overview-chart admin-overview-chart--status" aria-labelledby="admin-status-distribution-title">
+                    <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">COMPOSITION · DOUGHNUT</p><h3 id="admin-status-distribution-title">Request status mix</h3></div><span>Current status</span></div>
+                    <p className="admin-overview-chart__description">Current status of requests created during the selected period; this is not a status-transition timeline. Unclassified remainder is shown separately.</p>
+                    {analytics.total_requests === 0 ? <div className="admin-empty" role="status">No requests in this period.</div> : (
+                      <div className="admin-overview-donut-layout">
+                        <svg className="admin-overview-donut" viewBox="0 0 180 180" role="img" aria-label={analyticsStatusSegments.map((item) => item.label + ": " + item.value).join("; ")}>
+                          <circle className="admin-overview-donut__track" cx="90" cy="90" r="62" />
+                          {analyticsStatusSegments.map((item, index) => {
+                            const circumference = 2 * Math.PI * 62;
+                            const offset = analyticsStatusSegments.slice(0, index).reduce((sum, segment) => sum + segment.value, 0);
+                            const length = item.value / analytics.total_requests * circumference;
+                            return <circle key={item.label} cx="90" cy="90" r="62" fill="none" stroke={item.color} strokeWidth="19" strokeDasharray={length + " " + circumference} strokeDashoffset={-offset / analytics.total_requests * circumference} transform="rotate(-90 90 90)" />;
+                          })}
+                          <text className="admin-overview-donut__value" x="90" y="87" textAnchor="middle">{analytics.total_requests.toLocaleString()}</text>
+                          <text className="admin-overview-donut__label" x="90" y="105" textAnchor="middle">REQUESTS</text>
+                        </svg>
+                        <ul className="admin-overview-donut__legend">{analyticsStatusSegments.map((item) => <li key={item.label}><span><i style={{ backgroundColor: item.color }} />{item.label}</span><div className="admin-overview-donut__legend-values"><strong>{item.value.toLocaleString()}</strong><small>{(item.value / analytics.total_requests * 100).toFixed(1)}%</small></div></li>)}</ul>
+                      </div>
+                    )}
+                  </section>
+                  <section className="admin-overview-chart admin-overview-chart--assignment" aria-labelledby="admin-assignment-time-title">
+                    <div className="admin-overview-chart__title"><div><p className="admin-eyebrow">DISPATCH · COMPARISON BARS</p><h3 id="admin-assignment-time-title">Time to first assignment</h3></div><span>Minutes</span></div>
+                    {analytics.assigned_request_count === 0 ? <div className="admin-empty" role="status">No requests with a recorded first-assignment time in this period.</div> : (
+                      <div className="admin-overview-assignment-bars">
+                        {[{ label: "Average", value: analytics.average_assignment_minutes }, { label: "Median", value: analytics.median_assignment_minutes }].map((item) => <div key={item.label} className="admin-overview-assignment-bars__row"><div><span>{item.label}</span><strong>{item.value === null ? "—" : item.value.toLocaleString() + " min"}</strong></div><div className="admin-overview-assignment-bars__track"><i style={{ width: (item.value === null ? 0 : item.value / assignmentMaximum * 100) + "%" }} /></div></div>)}
+                        <p>Based on {analytics.assigned_request_count.toLocaleString()} requests with a recorded assignment timestamp.</p>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              </>
+            ) : <div className="admin-empty" role="status">Request metrics have not been retrieved.</div>}
+          </section>
           <div className="admin-overview-grid" aria-label="Overview workspace">
+          <section className="admin-panel admin-overview-shortcuts" aria-labelledby="admin-overview-shortcuts-title" hidden={activeSection !== "overview"}>
+            <div className="admin-panel__heading">
+              <div><p className="admin-eyebrow">ADMIN WORKSPACES</p><h2 id="admin-overview-shortcuts-title">Quick access</h2></div>
+            </div>
+            <div className="admin-overview-shortcuts__grid">
+              <button type="button" onClick={() => navigateToSection("users")}>
+                <Users size={19} aria-hidden="true" />
+                <span><strong>Manage accounts</strong><small>Review profiles, roles, and account access</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" onClick={() => navigateToSection("audit")}>
+                <Search size={19} aria-hidden="true" />
+                <span><strong>Investigate system logs</strong><small>Search recorded activity and events</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
           <section className="admin-panel admin-overview-activity" aria-labelledby="admin-overview-activity-title" aria-busy={todayActivityLoading} hidden={activeSection !== "overview"}>
             <div className="admin-panel__heading">
-              <div><p className="admin-eyebrow">TODAY · ASIA/MANILA</p><h2 id="admin-overview-activity-title"><Activity size={18} /> Recent recorded activity</h2></div>
+              <div><p className="admin-eyebrow">TODAY · ASIA/MANILA</p><h2 id="admin-overview-activity-title"><AdminNavigationIcon name="audit" size={18} /> Recent recorded activity</h2></div>
               <div className="admin-overview-activity__actions">
                 <span className="admin-data-freshness" data-state={todayActivityError ? "error" : todayActivityLoading ? "loading" : todayActivityLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{todayActivityError ? "Unavailable" : todayActivityLoading ? "Loading…" : todayActivityLoadedAt ? "Updated " + formatManilaDateTime(todayActivityLoadedAt) : "Not yet retrieved"}</span>
                 <button type="button" className="admin-refresh" onClick={() => void refreshTodayActivity()} disabled={todayActivityLoading}><RefreshCw size={14} className={todayActivityLoading ? "admin-spin" : ""} /> {todayActivityError ? "Retry" : "Refresh"}</button>
@@ -1177,7 +1359,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             ) : todayActivityLoading ? (
               <div className="admin-empty" role="status"><LoaderCircle size={17} className="admin-spin" /> Loading today's recorded activity…</div>
             ) : todayActivityEvents.length === 0 ? (
-              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No matching log entries were returned today." : "No recent log entries to display."}</div>
+              <div className="admin-empty" role="status">{todayActivityCount === 0 ? "No matching records today." : "No recent log entries to display."}</div>
             ) : (
               <ol className="admin-overview-activity__list">
                 {todayActivityEvents.map((event) => (
@@ -1195,13 +1377,13 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
 
           <section className="admin-panel" id="admin-user-management" aria-labelledby="admin-user-management-title" hidden={activeSection !== "users"}>
             <div className="admin-panel__heading">
-              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><Users size={19} /> Account directory</h2></div></div>
+              <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">IDENTITY &amp; ACCESS</p><h2 id="admin-user-management-title"><AdminNavigationIcon name="users" size={19} /> Account directory</h2></div></div>
               <span className="admin-count">{directoryError ? "Account results unavailable" : totalUsers === 0 ? "0 matching accounts" : (page * pageSize + 1) + "–" + Math.min((page + 1) * pageSize, totalUsers) + " of " + totalUsers + " matching"}</span>
             </div>
             <div className="admin-toolbar">
               <label className="admin-search"><Search size={16} aria-hidden="true" /><input ref={directorySearchRef} id="admin-directory-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={120} placeholder="Search name, email or profile ID" aria-label="Search users" aria-controls="admin-account-directory-table" aria-describedby="admin-directory-status" /><kbd aria-hidden="true">/</kbd></label>
               <label className="admin-role-filter"><span>Role</span><select id="admin-directory-role-filter" value={roleFilter} onChange={(event) => { setPage(0); setRoleFilter(event.target.value as RoleFilter); }} aria-label="Filter users by role" aria-controls="admin-account-directory-table" aria-describedby="admin-directory-status"><option value="all">All roles</option><option value="requester">Requester</option><option value="responder">Responder</option><option value="driver">Driver</option><option value="dispatcher">Dispatcher</option><option value="admin">Admin</option></select></label>
-              <label className="admin-page-size"><span>Rows</span><select id="admin-directory-page-size" value={pageSize} onChange={(event) => { setPage(0); setPageSize(Number(event.target.value) as 10 | 25 | 50 | 100); }} aria-label="Accounts per page" aria-controls="admin-account-directory-table"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+              <label className="admin-page-size"><span>Rows</span><select id="admin-directory-page-size" value={pageSize} onChange={(event) => { const nextPageSize = Number(event.target.value) as AdminPageSize; setPage(0); setPageSize(nextPageSize); setPreferences((current) => ({ ...current, directoryPageSize: nextPageSize })); }} aria-label="Accounts per page" aria-controls="admin-account-directory-table"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
               {hasDirectoryFilters && <button className="admin-filter-reset" type="button" onClick={() => { setQuery(""); setDebouncedQuery(""); setRoleFilter("all"); setPage(0); }} disabled={refreshing}>Clear filters</button>}
             </div>
             <p className="admin-directory-status" id="admin-directory-status" role="status" aria-live="polite">{directoryFilterPending ? "Updating account results…" : refreshing ? "Updating account results…" : directoryError ? "Account results could not be retrieved. Use Refresh data to try again." : hasDirectoryFilters ? "Showing " + totalUsers.toLocaleString() + " matching accounts. Search and role filters are applied on the server." : "Showing all accounts. Search and role filters are applied on the server."}{directoryLoadedAt && !directoryError ? " Last successful retrieval: " + formatManilaDateTime(directoryLoadedAt) + " (Asia/Manila)." : ""}</p>
@@ -1266,25 +1448,25 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                   className="admin-account-details"
                                   type="button"
                                   aria-expanded={accountActivityAccountId === user.id}
-                                  aria-label={(accountActivityAccountId === user.id ? "Hide recent activity for " : "Load recent activity for ") + user.name}
+                                  aria-label={(accountActivityAccountId === user.id ? "Hide activity for " : "View activity for ") + user.name}
                                   onClick={() => toggleAccountActivity(user)}
                                 >
-                                  {accountActivityAccountId === user.id ? "Hide recent activity" : "Load recent activity"}
+                                  {accountActivityAccountId === user.id ? "Hide activity" : "View activity"}
                                 </button>
                                 {accountActivityAccountId === user.id && (
                                   <div className="admin-account-activity__results" aria-live="polite">
                                     <button className="admin-account-details" type="button" onClick={() => { void loadAccountActivity(user); }} disabled={accountActivityLoading || accountActivityLoadingMore}>
-                                      {accountActivityLoading ? "Refreshing activity…" : "Refresh activity"}
+                                      {accountActivityLoading ? "Refreshing…" : "Refresh activity"}
                                     </button>
                                     {accountActivityLoading ? (
-                                      <p role="status"><LoaderCircle size={15} className="admin-spin" /> Loading protected account activity…</p>
+                                      <p role="status"><LoaderCircle size={15} className="admin-spin" /> Loading activity…</p>
                                     ) : accountActivityError ? (
                                       <p role="status">{accountActivityError}</p>
                                     ) : accountActivityEvents.length === 0 ? (
-                                      <p>No matching events were returned for this profile.</p>
+                                      <p>No events in connected sources.</p>
                                     ) : (
                                       <>
-                                        <p>{accountActivityEvents.length.toLocaleString()} matching log entries.</p>
+                                        <p>{accountActivityEvents.length.toLocaleString()} entries.</p>
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
@@ -1295,7 +1477,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                         </ul>
                                         {accountActivityHasMore && (
                                           <button className="admin-account-details" type="button" onClick={() => { void loadMoreAccountActivity(user.id); }} disabled={accountActivityLoadingMore}>
-                                            {accountActivityLoadingMore ? "Loading older events…" : "Load older events"}
+                                            {accountActivityLoadingMore ? "Loading older…" : "Load older"}
                                           </button>
                                         )}
                                       </>
@@ -1318,77 +1500,11 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
-          {activeSection === "analytics" && (
-            <section className="admin-panel admin-analytics-panel" aria-labelledby="admin-analytics-title" aria-busy={analyticsLoading}>
-              <div className="admin-panel__heading">
-                <div className="admin-panel__title-with-help"><div><p className="admin-eyebrow">INCIDENT OPERATIONS</p><h2 id="admin-analytics-title"><BarChart3 size={19} /> Request performance</h2></div></div>
-                <div className="admin-analytics-controls">
-                  <label className="admin-analytics-range"><span>Period (Manila time)</span><select value={analyticsDays} onChange={(event) => reloadAnalyticsReport(Number(event.target.value) as 7 | 30 | 90)} aria-label="Analytics reporting period"><option value={7}>Last 7 calendar days</option><option value={30}>Last 30 calendar days</option><option value={90}>Last 90 calendar days</option></select></label>
-                  <button className="admin-refresh" type="button" onClick={() => { if (!analytics) return; try { const filename = exportAnalyticsCsv(analytics); setAnalyticsExportNotice("Export prepared: " + filename); } catch { setAnalyticsExportNotice("The CSV export could not be prepared. Try again or refresh the report."); } }} disabled={analyticsLoading || !analytics || Boolean(analyticsError)} aria-label="Export incident performance report as CSV"><Download size={15} /> Export CSV</button>
-                  <span className="admin-data-freshness" data-state={analyticsError ? "error" : analyticsLoading ? "loading" : analyticsLoadedAt ? "success" : "empty"} role="status" aria-live="polite">{analyticsError ? "Unavailable" : analyticsLoading ? "Refreshing…" : analyticsLoadedAt ? "Updated " + formatManilaDateTime(analyticsLoadedAt) + " · Asia/Manila" : "Not yet retrieved"}</span>
-                  <button className="admin-refresh" type="button" onClick={() => reloadAnalyticsReport()} disabled={analyticsLoading}><RefreshCw size={15} className={analyticsLoading ? "admin-spin" : ""} /> {analyticsError ? "Retry report" : "Refresh report"}</button>
-                </div>
-              </div>
-              {analyticsExportNotice && <p className="admin-analytics-export-notice" role="status" aria-live="polite">{analyticsExportNotice}</p>}
-              {analyticsLoading ? (
-                <div className="admin-empty" role="status" aria-live="polite"><LoaderCircle size={19} className="admin-spin" /> Loading protected incident aggregates…</div>
-              ) : analyticsError ? (
-                <div className="admin-health-unavailable" role="alert"><strong>Analytics unavailable.</strong> {analyticsError} Check your connection and access, then use Retry report above. If the problem continues, ask the system maintainer to verify that the analytics service is deployed and reachable.</div>
-              ) : analytics ? (
-                <>
-                  <div className="admin-analytics-metrics">
-                    <article><span>TOTAL REQUESTS</span><strong>{analytics.total_requests.toLocaleString()}</strong><small>Created during selected period</small></article>
-                  </div>
-                  <div className="admin-analytics-detail-grid">
-                    <section className="admin-analytics-card admin-analytics-status-chart" aria-labelledby="admin-status-distribution-title">
-                      <p className="admin-eyebrow">CURRENT STATUS MIX</p><h3 id="admin-status-distribution-title">Request status distribution</h3>
-                      <p className="admin-analytics-status-chart__description">Current status of requests created in the selected reporting period; this is not a historical status-transition chart.</p>
-                      <div className="admin-analytics-status-chart__rows">
-                        {[
-                          { label: "Pending", value: analytics.pending },
-                          { label: "Active", value: analytics.active },
-                          { label: "Resolved", value: analytics.resolved },
-                          { label: "Cancelled", value: analytics.cancelled },
-                        ].map((item) => (
-                          <div className="admin-analytics-status-chart__row" key={item.label}>
-                            <div><span>{item.label}</span><strong>{item.value.toLocaleString()}</strong></div>
-                            <div className="admin-analytics-status-chart__track" aria-hidden="true"><i style={{ width: (analytics.total_requests > 0 ? Math.min(100, item.value / analytics.total_requests * 100) : 0) + "%" }} /></div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                    <section className="admin-analytics-card" aria-labelledby="admin-assignment-time-title">
-                      <p className="admin-eyebrow">DISPATCH EFFICIENCY</p><h3 id="admin-assignment-time-title">Time to first assignment</h3>
-                      <div className="admin-analytics-time"><strong>{analytics.average_assignment_minutes === null ? "—" : analytics.average_assignment_minutes.toLocaleString() + " min"}</strong><span>Average</span></div>
-                      <div className="admin-analytics-secondary"><span>Median</span><strong>{analytics.median_assignment_minutes === null ? "—" : analytics.median_assignment_minutes.toLocaleString() + " min"}</strong></div>
-                    </section>
-                    <section className="admin-analytics-card admin-analytics-card--wide" aria-labelledby="admin-request-trend-title">
-                      <p className="admin-eyebrow">REQUEST VOLUME</p><h3 id="admin-request-trend-title">Daily requests</h3>
-                      {analytics.daily_requests.length === 0 ? <div className="admin-empty" role="status">No daily buckets were returned for this reporting period.</div> : <div className="admin-analytics-bars" role="img" aria-label={analytics.daily_requests.map((point) => point.day + ": " + point.requests + " requests").join("; ")}>
-                        {analytics.daily_requests.map((point) => {
-                          const maximum = Math.max(1, ...analytics.daily_requests.map((item) => item.requests));
-                          return <div className="admin-analytics-bar-column" key={point.day} title={point.day + ": " + point.requests + " requests"}><span>{point.requests || ""}</span><div><i style={{ height: Math.max(point.requests > 0 ? 4 : 0, point.requests / maximum * 100) + "%" }} /></div><small>{new Date(point.day + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}</small></div>;
-                        })}
-                      </div>}
-                      {analytics.daily_requests.length > 0 && (
-                        <details className="admin-analytics-data">
-                          <summary>View daily values</summary>
-                          <div className="admin-analytics-data__table-wrap">
-                            <table>
-                              <caption>Daily request counts for the selected reporting period</caption>
-                              <thead><tr><th scope="col">Date</th><th scope="col">Requests</th></tr></thead>
-                              <tbody>{analytics.daily_requests.map((point) => (
-                                <tr key={point.day}><th scope="row">{point.day}</th><td>{point.requests.toLocaleString()}</td></tr>
-                              ))}</tbody>
-                            </table>
-                          </div>
-                        </details>
-                      )}
-                    </section>
-                  </div>
-                </>
-              ) : null}
-            </section>
+          {activeSection === "security" && (
+            <AdminSecurityWorkspace
+              profile={profile}
+              onFindRelated={(reference) => navigateToSection("audit", reference)}
+            />
           )}
           {activeSection === "settings" && (
             <AdminSettingsWorkspace
@@ -1409,18 +1525,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               onReset={resetPreferences}
               onSave={savePreferences}
             />
-          )}
-          {activeSection === "security" && (
-            <>
-              <section className="admin-security-intro" aria-labelledby="admin-security-page-title">
-                <div>
-                  <p className="admin-eyebrow">ACCOUNT PROTECTION</p>
-                  <h2 id="admin-security-page-title"><ShieldCheck size={20} /> Device security</h2>
-                </div>
-                <p>Inspect registered device bindings and their security events. Account passwords and authenticators are managed in Settings.</p>
-              </section>
-              <AdminDeviceSecurity onFindRelated={(reference) => navigateToSection("audit", reference)} />
-            </>
           )}
           {activeSection === "recovery" && (
             <nav className="admin-continuity-nav" aria-label="Data and continuity views">

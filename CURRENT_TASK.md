@@ -1,3 +1,126 @@
+## 2026-12-07 — Restore the dedicated Admin Security workspace
+
+- Restored **Security** as a top-level Admin route on the existing Admin feature PR. It now owns the signed-in administrator's password, TOTP on/off, current MFA/factor status, backup-authenticator, WebAuthn passkey, and read-only Auth-session controls.
+- Moved those account-protection components out of Settings; Settings now contains only browser-local workspace and accessibility preferences. Legacy `adminPage=settings&adminSettings=security` links resolve to Security.
+- Added a Security workspace composition and regression coverage for route resolution, navigation, account-protection placement, current-account session inventory, and the browser flow. Preserved the separate Device Security registry retirement; System Logs remains the scoped investigation surface.
+- Existing Supabase MFA/AAL2 enforcement, sole-factor protection, factor-inventory checks, global sign-out, and protected session RPC are reused without changing backend authorization or database schema. No production Auth settings, sessions, data, migrations, Render configuration, or deployment were changed.
+- Validation status on PR #401 head `b0ffac3b562207bbf6c897dff9db316ec0d1a9ea`: Admin frontend type-check and production build passed; the real Playwright Admin portal smoke test passed, including Security page controls, read-only session inventory, TOTP-off/AAL1 access, and Settings separation; Admin-specific source contracts (workspace alignment, directory pagination, Settings navigation, auth recovery, TOTP, session inventory, navigation focus) passed; repository security guardrails and web CodeQL passed. The broad Source checks job still has unrelated pre-existing app-contract failures (requester active/edit/cancel, responder-location SQL, GPS accessibility/fullscreen/detail sheet/role presentation, notification lifecycle, public incident reference, website visual foundation). Android debug/release validation also fails its GPS map local-location source contract. These are not Security-page failures. Migration replay, RPC grant contract, stress smoke test, and remaining CodeQL checks were still running at last inspection. PR remains open and must not be merged until required checks are green. Live production Auth-factor/session behavior and a real administrator login remain unverified.
+
+---
+
+## 2026-12-07 — Settings and account-security follow-up (PR #401)
+
+- Continued only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`; all implementation commits remain consolidated there.
+- Added opt-in show/hide controls to all three Settings → Sign-in & security password-change fields. Each control has a field-specific accessible name, pressed state, and keyboard focus styling; visibility returns to hidden after a successful password update. Password length checks, current-password verification, and the direct Supabase Auth update call are unchanged.
+- Associated the new-password policy hint with both new-password fields and disabled capitalization, autocorrection, and spellcheck transformations on all password inputs, including while revealed.
+- Hardened TOTP retry behavior: a failed enrollment or disable verification clears the one-time code and returns focus to the code field. The TOTP enrollment/disable flow, pending-factor safeguards, AAL2 confirmation, and global sign-out behavior remain unchanged.
+- Applied the same retry handling to backup-authenticator enrollment and factor removal: failed verification clears the one-time code and restores focus to the relevant field, without weakening the verified-factor retention guard.
+- Distinguished a failed backup-code challenge from a successful factor verification followed by an AAL2-read failure; the latter now refreshes the factor inventory and reports the true partial-success state instead of claiming the code was invalid.
+- Hardened passkey removal retries: failed TOTP verification clears the one-time code and restores focus to the still-open confirmation field; stale factor-inventory branches close the obsolete prompt without attempting to focus an unmounted field. The code field now references its instructions, and long passkey labels wrap safely on narrow screens.
+- Corrected responsive sidebar focus handling: opening the mobile drawer focuses its visible close button; resizing to desktop restores focus to the visible desktop sidebar control; desktop navigation no longer returns focus to the hidden mobile trigger; and browser history changes focus the main workspace instead of a hidden control. Added regression assertions for each breakpoint/navigation path.
+- Continued through the Admin sign-in and recovery screens: credential fields and password-visibility/recovery controls are now locked while Supabase Auth requests are in flight, preventing the displayed values from changing while an earlier snapshot is being submitted. Password inputs disable capitalization/autocorrection/spellcheck, and both recovery password fields reference the visible 12–72 character policy hint. Enumeration-safe recovery responses and Auth calls are unchanged.
+- Corrected WebAuthn configuration error recognition to include Supabase's documented `mfa_web_authn_enroll_not_enabled` and `mfa_web_authn_verify_not_enabled` codes while retaining the previous aliases. Added contract assertions. Source: Supabase Auth error-code reference (WebAuthn disabled codes).
+- Reviewed the Backup & recovery evidence register and prevented its six draft fields from changing while an append-only evidence submission is in flight, avoiding accidental loss of edits entered after the submitted snapshot. Added visible keyboard focus and disabled-state styling plus a dedicated regression contract. Evidence recording rules, validation, pagination, and CSV export behavior are unchanged.
+- Reviewed the Incident attachments inventory and gave its upload, deletion, and download pagination controls semantic navigation landmarks; the warning breakdown is now a named group, and the inventory exposes combined loading state to assistive technology. Added a dedicated accessibility regression contract. Data queries and read-only behavior are unchanged.
+- Updated static regression contracts for the password visibility controls and failed-TOTP retry behavior.
+- Corrected the cross-tab preference conflict guidance: it now directs an operator to reload to consume another tab's saved preferences, rather than promising a discard action that the current UI does not provide. Added a regression assertion for the recovery instruction.
+- The current task explicitly defers full CI/build/browser/security check review until the implementation pass is further along. These latest commits have not yet been validated by those checks; do not describe them as passing.
+- No Supabase schema/data, Auth project settings, migrations, Render configuration, Edge Functions, or production deployment were changed. No merge was performed.
+
+---
+
+## 2026-12-07 — Consolidate Admin reporting into Overview (PR #401)
+
+- Removed Analytics & reports as a separate Admin navigation section and removed its standalone page rendering. Legacy `adminPage=analytics` URLs resolve to Overview.
+- Moved the existing 7/30/90-day reporting selector and CSV export into Overview. The same protected `api_admin_analytics_summary` RPC remains the data source; no database objects, migrations, grants, or production settings changed.
+- Added three different visualizations from returned aggregate data: daily area/line trend, current request-status doughnut (including any unclassified remainder), and average-versus-median first-assignment comparison bars. Retained a daily-values table alternative.
+- Updated browser coverage and source contracts for the new Overview chart experience and removed stale assertions that required the separate Analytics page. Exact-head browser/build/CI validation is still required.
+- Uiverse research used its Analytics overview and Revenue chart originals plus chart-type guidance as layout references; TACResQ's charcoal/sage/coral tokens remain authoritative, and no seeded Uiverse data is reused. References: https://www.uiverse.tech/screen/o-analytics-overview, https://www.uiverse.tech/component/o-revenue-chart, and https://uiverse.io/blog/animating-data-visualizations-an-expert-guide.
+- No merge, production migration, Render configuration change, or deployment was performed.
+
+---
+
+## 2026-12-07 — Continue Admin screen-by-screen refinements (PR #401)
+
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. Do not create a parallel PR or merge without explicit instruction.
+- The Device Security page is retired. The current primary navigation is Overview, Users & roles, System logs, and Settings; period-scoped request charts are consolidated into Overview. Personal account protection remains under Settings → Sign-in & security.
+- Settings regression coverage and the operator guide now match the current navigation. Overview uses a separate unfiltered total-account count, refreshes its snapshot and reporting data, displays the period-scoped request charts, and provides direct shortcuts to Users and System Logs. Workspace/accessibility preferences are browser-local; password/MFA/WebAuthn controls use Supabase Auth.
+- Keep IDS/IPS source coverage truthful: do not fabricate seven-field audit records, role-eligibility decisions, security alerts, or notification delivery. Backend writers/policies remain separate reviewed scope.
+- Exact-head workflow status before this follow-up: read-only profile verification, Frontend Review, QA, Security, and RPC grant contract succeeded; TACResQ CI was still in progress. Recheck all workflows on the newest commit.
+- No production database changes, migrations, Auth settings, Edge Function deployments, Render configuration, or deployments are authorized by this UI follow-up.
+
+---
+
+## 2026-12-07 — Retire the separate Device Security page (PR #401)
+
+- Removed Device Security from the Admin primary navigation, route allowlist, and rendered page. A stale `?adminPage=security` route now falls back to Overview.
+- Deleted the unused `AdminDeviceSecurity.tsx` page component and its page-specific stylesheet; removed the obsolete page styles from `AdminConsole.css`.
+- Kept personal account protection (TOTP, backup authenticators, WebAuthn, and current-account session controls) in Settings → Sign-in & security.
+- Kept System Logs as the event-investigation surface. Device-security source records may still appear there when present; no separate device inventory/feed or device-security telemetry feature is required for this UI scope.
+- Retained underlying database sources, migrations, RPCs, and native verifier code unchanged. No production schema/data, Auth settings, Edge Functions, Render configuration, or deployments were changed.
+- Updated navigation, browser, account-security, and workspace regression contracts; updated the Admin technical status, master plan, and PR description.
+- Latest implementation commit at this checkpoint: `be7970a1df3c32496ee9c00f7b8819bf996ee458`. Recheck exact-head CI; no merge performed.
+
+---
+
+## 2026-12-06 — Latest PR #401 follow-up: screen-by-screen UI refinements
+
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`. Keep all related work in this PR; do not create a parallel PR.
+- Admin browser password sign-in remains direct Supabase Auth `signInWithPassword`. Supabase provider 429 responses receive clear wait-and-retry guidance; do not add a Laravel proxy, custom account lockout, browser countdown, or new Auth table. The Render login proxy remains Android-specific.
+- Preserve the existing show/hide password controls, credential clearing after successful sign-in, account-enumeration-safe recovery, TOTP enrollment/disable flow, WebAuthn, and AAL2 checks.
+- Completed screen refinements in this PR:
+  - Login: accessible password visibility and provider rate-limit feedback without a client-side timer.
+  - Overview: administrative snapshot wording, meaningful matching-account/log metrics, concise empty state, and custom SVG icons.
+  - Analytics & reports: restore the separate, URL-addressable reporting workspace beside Overview, with period-scoped aggregates, status mix, first-assignment timing, daily trend, and CSV export.
+  - Users & Roles: flattened nested activity results, shorter per-user activity controls, and removal of redundant session labels while retaining per-user logs and session drill-down.
+  - System Logs: source-scoped Laravel request correlation IDs and a visible source-coverage disclosure.
+  - Device Security: separate page retired; System Logs remains the investigation surface for source records when present.
+  - Settings: compact navigation and flatter sections, with the promotional overview markup removed.
+  - Notifications: use precise inbox empty states (“No unread items” / “No notifications recorded”) without implying security-alert coverage.
+- Uiverse login-form and toggle-switch collections are interaction-pattern references only. Keep TACResQ's existing charcoal/sage/coral design tokens and accessible behavior; do not copy third-party components wholesale.
+- The CodeRabbit review was COMMENTED, not formally CHANGES_REQUESTED. Its nine actionable findings were rechecked against current code; all seven inline review threads are resolved. Preserve the fixes for password-toggle semantics, MFA contrast/factor locking/focus restoration, and TOTP switch contrast/progress/accessibility.
+- The Activity Log correlation correction remains: only `api_operation_logs` exposes its request-scoped Laravel correlation ID; row-local UUIDs from other sources are not cross-source links. Events missing Auth-session and W3C trace references say so explicitly.
+- The Activity Log coverage note states that direct Supabase Auth and uninstrumented client activity may be absent; an empty result is not proof that no suspicious activity occurred.
+- Read-only live checks during this review show `device_security_events = 0`, `user_devices = 0`, `auth.audit_log_entries = 0`, and `auth.sessions = 45`. Only `tacresq-notify` and `tacresq-incident-chat-download` are deployed; `tacresq-device-verifier` is absent. `user_notifications` contains incident event types only, with no role-discrepancy or device-security alert type. The empty security feed is therefore a missing trusted event/notification source, not just a correlation-link problem. FCM delivery attempts were also zero in the earlier snapshot recorded below.
+- Read-only live DB review confirms the PDF's seven fields are not yet a normalized record: the investigation RPC exposes `event_id`/`event_type`/`occurred_at`/`auth_session_id`; raw audit sources do not all carry IP/device fields; `auth.sessions` has 45 rows with IP/user-agent while `auth.audit_log_entries` has 0; app action values are domain events, not normalized ADD/EDIT/DELETE. The Activity Log now discloses source-dependent IP/device coverage; no schema or writer was changed.
+- Role-discrepancy detection is blocked by missing applicability rules: `profiles` has one role column and no eligibility marker or separate responder/driver/dispatcher profile table. The admin role RPC allowlists the existing roles, requires its privileged flow, blocks changes during active assignments, and audits successful changes, but does not define which account is eligible for each operational role. Do not invent that rule.
+- No production database writes, migrations, Edge Function deployments, hosted Auth changes, Render environment changes, or production deployments were made.
+- Recheck all required workflows on the newest PR head before any merge decision. Do not merge with pending, cancelled, or failing checks.
+- Next tasks: finish exact-head CI; complete Settings validation and review Analytics & reports on the captured screen; then define role applicability before implementing discrepancy alerts, and design the trusted writer for the exact seven-field IDS/IPS log contract. Keep production changes gated by explicit approval.
+
+
+---
+
+## 2026-12-06 — Continue Admin IPS work in the existing latest PR #401 (baseline)
+
+- Continue only on PR [#401](https://github.com/RamProjector/TACResQ-School-Project/pull/401), branch `feat/authentication-ui-hardening-uiverse`, based on `main`. Do not create another PR or move these changes to a different feature branch.
+- The branch was compared with `main`: zero commits behind; GitHub reported it mergeable at the latest check. Existing review threads were resolved. Recheck exact-head status before any merge decision.
+- Admin login/recovery/MFA/TOTP and navigation improvements remain in this PR. Uiverse login-form and toggle-switch collections are interaction references only; keep TACResQ's charcoal/sage/coral design tokens and accessible behavior.
+- Admin web password sign-in remains direct Supabase Auth `signInWithPassword`; provider 429 responses receive clear retry guidance without a browser timer or custom per-account lockout. The Render `POST /api/supabase/auth/login` proxy remains Android-specific. Recovery email, refresh, sign-out, password update, and MFA/factor operations remain direct Supabase Auth.
+- Activity Log correlation semantics were corrected: only `api_operation_logs` exposes its request-scoped Laravel `correlation_id`; row-local UUIDs from other sources are no longer presented as cross-source links. Event details now state when Auth-session and W3C trace references are both absent.
+- Updated the Admin auth contract, Android-only Render proxy contract, direct-Supabase browser smoke tests, auth boundary documentation, technical status, and Admin IPS master plan. Corrected the Admin IPS skill's stale Section 74 reference: the current plan numbering jumps from Section 73 to Section 75; the relevant current context is now linked to Sections 76–84, 98–105, 117, 127, and 162–167.
+- Read-only connected Supabase snapshot at 2026-12-06 15:29 UTC:
+  - `api_operation_logs`: 43 rows; all have trace IDs, none have Auth-session or actor references.
+  - `app_action_audit_logs`: 75 rows; all have actor, Auth-session, and trace references. Current action strings are `duty_status_changed` (39), `incident_message_sent` (14), and `notification_marked_read` (22).
+  - `incident_status_logs`: 64 rows; 62 have Auth-session/trace references and all have actor references.
+  - `incident_assignment_events`: 14 rows; all have actor/session/trace references.
+  - `device_security_events`, device registry/session/challenge/integrity tables, Postgres `auth.audit_log_entries`, and `fcm_delivery_attempts`: zero rows.
+  - Supabase log explorer showed 49 `auth_audit_logs` in its current query window; these are not mirrored into Postgres `auth.audit_log_entries`.
+  - Persistent notifications contain incident workflow event types only; no security-discrepancy/intrusion alert type was found.
+  - The deployed Edge Function inventory did not include the device-verifier function.
+  - The inspected audit-source tables do not yet satisfy the exact coursework field contract `session_id, log_id, actions, description, ip_address, timestamp, device_used`; IP/device fields and normalized ADD/EDIT/DELETE action values were not established.
+- No production migrations, Auth settings, Edge Functions, Render configuration, or database data were changed. No production deployment was performed.
+- Latest exact-head validation snapshot: Frontend Review passed; Admin frontend TypeScript/Vite build passed; migration replay and read-only profile verification passed. Source checks, Android debug/release builds, CodeQL, RPC grant checks, and QA stress/browser capture were still running at the last observation. Do not merge while any required check is pending or failing.
+- Next task order:
+  1. Finish exact-head CI and resolve any failures without regressing main.
+  2. Continue screen-by-screen UI and logic review in this same PR, starting with Overview and Users & Roles, then System Logs and Settings. Do not restore the separate Device Security page unless a documented requirement changes.
+  3. Close the IDS/IPS coursework data-contract gap: exact seven fields, per-user/session records, and ADD/EDIT/DELETE normalization must be supported by trusted writers, not UI-only labels.
+  4. Keep device-verifier telemetry and device-security alerting deferred; they are not prerequisites for the Admin UI and must not be presented as required page work without a documented criterion.
+  5. Investigate FCM delivery coverage separately; zero delivery-attempt rows do not prove push delivery.
+- Preserve the user's existing constraints: no unnecessary role expansion, keep the single role-per-profile model unless a reviewed requirement requires otherwise, no destructive production changes, and no merge with pending/failing checks.
+
+---
+
 ## 2026-12-03 — Protect the Activity Log workflow and repair Admin stylesheet artifact
 
 - Added an Activity Log regression contract covering search, category/source filters, Manila date presets, actor/target/incident filters, active-filter clearing, refresh, pagination, bounded complete CSV export, event detail expansion, sensitive-field redaction, and technical correlation searches.

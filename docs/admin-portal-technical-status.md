@@ -4,7 +4,7 @@ This document holds implementation details and operational caveats that do not b
 
 ## Admin navigation and authorization
 
-The Admin website's primary navigation is Overview, Users & roles, System logs, Device security, and Settings. Personal account security is managed inside Settings → Sign-in & security; Device security is reserved for global device-registry investigation. The former IDS/IPS flowchart page has been removed because it duplicated coursework/process documentation without providing an operational control.
+The Admin website's primary navigation is Overview, Users & roles, Security, System logs, and Settings. Security contains the signed-in administrator's password, TOTP, backup-authenticator, passkey, MFA-assurance, and read-only Auth-session controls. Settings contains browser-local workspace and accessibility preferences only. The separate Device Security workspace remains retired because the connected device registry and event writer are not operationally populated; this does not remove the underlying database sources or their inclusion in System Logs investigation results when records exist.
 
 Authorization and audit requirements remain part of the application design:
 - Resolve the authenticated account and session.
@@ -15,7 +15,7 @@ Authorization and audit requirements remain part of the application design:
 
 ## Administrator TOTP setting
 
-The account-level TOTP switch is in Settings → Sign-in & security.
+The account-level TOTP switch is in Security → Account protection.
 
 ### Enable
 1. Read the current Supabase Auth factor inventory.
@@ -47,7 +47,7 @@ The website password-recovery flow uses Supabase Auth recovery email, a canonica
 
 ## Settings pages
 
-The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Sign-in & security contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, and current-account session revocation. The separate Device security page is for global device-registry investigation, not personal account settings. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
+The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Sign-in & security contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, and current-account session revocation. Device registry management is not currently exposed as a separate Admin page. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
 
 ### Privacy request workflow
 
@@ -65,7 +65,7 @@ The repository contains the `tacresq-device-verifier` Edge Function, Android Key
 
 ## Security event correlation
 
-The Security workspace exposes a source-specific device-security feed and exact-reference cross-source investigation search. The Security event actions pass recorded trace, Auth-session, or device references into System logs; the investigation search clears prior source/category/date/actor/target filters so matching events from other sources are not hidden. This is reference-based investigation, not an automatic correlated-alert engine.
+The Admin UI no longer exposes a separate Device Security workspace. System Logs remains the event investigation surface and can include device-security records from the existing source when such records exist. Exact-reference searches are source-backed investigation, not an automatic correlated-alert engine.
 
 ### Connected Supabase source snapshot — 2026-12-03
 
@@ -121,3 +121,40 @@ Do not claim measured RPO/RTO, backup freshness, off-site-copy availability, or 
 - Do not store passwords, TOTP secrets, recovery tokens, or raw access tokens in logs or documentation.
 - Run the focused TOTP, recovery, Admin navigation, attachment inventory, and frontend build contracts after changes.
 - A green source contract is not a substitute for live account testing. Verify enrollment, step-up, disable, global sign-out, and a subsequent AAL1 login in a controlled administrator account.
+
+## Connected Supabase read-only snapshot — 2026-12-06 15:29 UTC
+
+The connected TACResQ Supabase project was inspected read-only. No SQL writes, migrations, configuration changes, or production deployments were performed.
+
+| Source | Rows | Auth-session linkage | Trace linkage | Actor linkage |
+|---|---:|---:|---:|---:|
+| `api_operation_logs` | 43 | 0 | 43 | 0 |
+| `app_action_audit_logs` | 75 | 75 | 75 | 75 |
+| `incident_status_logs` | 64 | 62 | 62 | 64 |
+| `incident_assignment_events` | 14 | 14 | 14 | 14 |
+| `device_security_events` | 0 | 0 | 0 | 0 |
+| `auth.audit_log_entries` | 0 | 0 | 0 | 0 |
+| `fcm_delivery_attempts` | 0 | — | — | — |
+
+Additional findings:
+
+- The Supabase log explorer showed 49 `auth_audit_logs` rows in its current query window, while `auth.audit_log_entries` in Postgres remained empty. Provider logs exist outside the database-backed Activity Log; do not describe them as mirrored.
+- Device registry tables `user_devices`, `device_sessions`, `device_challenges`, and `device_integrity_checks` each contained zero rows. The deployed Edge Function inventory did not include the device-verifier function.
+- The persistent notification table contained incident workflow events only: incident status changes, incident messages, cancellations, request creation/updates, and assignments. No security-discrepancy or intrusion-alert event type was present.
+- Current profile roles were one admin, one dispatcher, one driver, three requesters, and one responder. The live profile model stores one role per profile; no separate public role/permission matrix tables were found in the inspected schema.
+- The inspected audit-source schemas do not expose the coursework's exact seven fields as a single record contract. Existing names include `event_id`, `auth_session_id`, `action`, `summary`, and `created_at`; `ip_address` and `device_used` were not present in the inspected operation/action source tables.
+- `app_action_audit_logs` currently contains `duty_status_changed` (39), `incident_message_sent` (14), and `notification_marked_read` (22), not a normalized `ADD`/`EDIT`/`DELETE` action field.
+
+The System Logs screen now places a concise source-coverage disclosure below its heading so operators are not led to interpret an empty filtered result as proof of safety.
+
+Interpretation: the database contains useful session/trace-attributed application and incident events, but this is not yet complete IDS/IPS coverage. The missing device telemetry, database Auth mirror, security alert types, and exact coursework log-field contract remain open work. The Activity Log must not imply that an empty source means no suspicious activity occurred.
+
+The requirement for an administrator warning and notification remains unverified as a live feature. Do not claim role-discrepancy alerts or unauthorized-operation notifications are working until the eligibility policy, trusted event writer, notification fan-out, and delivery evidence are implemented and tested.
+
+
+## Security workspace boundaries
+
+- The Security workspace manages the currently signed-in Supabase administrator account. It does not manage the separate local Laravel Sanctum identity namespace.
+- Authenticator enrollment/removal, password changes, passkeys, and the account-wide Supabase sign-out remain bound to the existing provider session and AAL2/TOTP checks. The UI does not create a recovery bypass or claim that local Sanctum recovery is available.
+- The current account's Auth-session inventory is read-only. Returned rows prove that records were present in the selected source at retrieval time; they do not prove that a session is still valid or that an access token has expired.
+- System Logs remains the investigation surface. Its source coverage is not complete: provider Auth audit events that are not mirrored into the protected database feed, direct client requests without a writer, and absent device-security telemetry cannot be reconstructed from timestamps or account names. Empty results do not establish that no suspicious activity occurred.

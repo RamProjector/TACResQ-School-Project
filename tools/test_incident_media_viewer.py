@@ -33,26 +33,6 @@ if "decodeIncidentMediaBitmap(bytes)" not in requester or "decodeIncidentMediaBi
     missing.append("requester and dispatcher use the bounded shared photo decoder")
 if "while (bounds.outWidth / sample > 2200" not in viewer:
     missing.append("photo decoding bounds memory before touch zoom")
-video_thumbnail_contract = (
-    "fun extractIncidentVideoThumbnail(videoPath: String): ImageBitmap?",
-    "MediaMetadataRetriever()",
-    "getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)",
-    "retriever.release()",
-    "maxDimension = 1280",
-    "fun IncidentVideoThumbnail(",
-    '"VIDEO"',
-)
-for item in video_thumbnail_contract:
-    if item not in viewer:
-        missing.append(f"shared video thumbnail extractor missing {item}")
-if "IncidentVideoThumbnail(" not in dispatcher or "videoPath = videoPath" not in dispatcher:
-    missing.append("dispatcher evidence cards show extracted video thumbnails")
-if "IncidentVideoThumbnail(" not in requester or "videoPath = path" not in requester:
-    missing.append("requester edit preview shows extracted video thumbnails")
-if "IncidentVideoThumbnail(" not in responder or "videoPath = videoPath" not in responder:
-    missing.append("responder evidence preview shows extracted video thumbnails")
-if "setOnPreparedListener" not in requester or "setOnPreparedListener" not in responder:
-    missing.append("video thumbnail additions preserve native video playback")
 if "onSwipePrevious =" not in requester or "onSwipeNext =" not in requester:
     missing.append("requester media preview wires previous/next swipe navigation")
 for surface, source in (("dispatcher", dispatcher), ("requester", requester)):

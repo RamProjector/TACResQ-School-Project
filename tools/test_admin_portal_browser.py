@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -28,6 +29,20 @@ PORT = 4173
 BASE_URL = f"http://{HOST}:{PORT}/admin/"
 SUPABASE_URL = "https://tacresq-browser-test.invalid"
 PUBLISHABLE_KEY = "sb_publishable_browser_test_only"
+
+def capture_admin_screen(page: Page, name: str) -> None:
+    """Save deterministic Admin screen captures when CI provides an output directory."""
+    output_dir = os.environ.get("TACRESQ_ADMIN_SCREENSHOT_DIR")
+    if not output_dir:
+        return
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    page.screenshot(
+        path=str(destination / f"{name}.png"),
+        full_page=True,
+        animations="disabled",
+    )
+
 
 
 def fixture_session(aal: str = "aal1") -> dict[str, Any]:
@@ -142,6 +157,27 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         "created_at": "2026-10-01T00:00:00.000Z",
     }
 
+    notification_fixtures: list[dict[str, Any]] = [
+        {
+            "id": 41,
+            "incident_id": 100,
+            "event_type": "incident_assigned",
+            "title": "Incident assigned",
+            "body": "An incident was assigned to your response team.",
+            "created_at": "2026-11-29T10:00:00+08:00",
+            "read_at": None,
+        },
+        {
+            "id": 40,
+            "incident_id": 99,
+            "event_type": "incident_status_changed",
+            "title": "Incident status updated",
+            "body": "The incident status changed.",
+            "created_at": "2026-11-29T09:00:00+08:00",
+            "read_at": "2026-11-29T09:05:00+08:00",
+        },
+    ]
+
     def handle(route: Route) -> None:
         nonlocal device_event_history_calls, global_device_event_calls
         request = route.request
@@ -163,8 +199,21 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                     "msg": "Invalid login credentials",
                     "message": "Invalid login credentials",
                 }, status=400)
+            elif login == "rate_limited":
+                fulfill_json(route, {
+                    "code": "over_request_rate_limit",
+                    "message": "Too many requests",
+                }, status=429)
             else:
                 fulfill_json(route, current_session())
+            return
+
+        if "/auth/v1/factors/" in url and request.method == "POST" and url.endswith("/challenge"):
+            fulfill_json(route, {"id": "browser-test-challenge", "type": "totp", "expires_at": int(time.time()) + 60})
+            return
+
+        if "/auth/v1/factors/" in url and request.method == "POST" and url.endswith("/verify"):
+            fulfill_json(route, {"code": "mfa_verification_failed", "message": "Invalid authenticator code"}, status=403)
             return
 
         if "/auth/v1/factors" in url:
@@ -180,12 +229,39 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             fulfill_json(route, current_session()["user"] )
             return
 
+        if "/rest/v1/rpc/api_my_notifications" in url:
+            params = request.post_data_json or {}
+            limit = max(1, min(100, int(params.get("p_limit") or 50)))
+            fulfill_json(route, [dict(item) for item in notification_fixtures[:limit]])
+            return
+
+        if "/rest/v1/rpc/api_mark_notification_read" in url:
+            params = request.post_data_json or {}
+            notification_id = params.get("p_notification_id")
+            matched = next((item for item in notification_fixtures if item["id"] == notification_id), None)
+            if matched is None:
+                fulfill_json(route, False)
+            else:
+                matched["read_at"] = datetime.now().astimezone().isoformat()
+                fulfill_json(route, True)
+            return
+
         if "/rest/v1/rpc/api_me" in url and role:
             fulfill_json(route, profile_for(role))
             return
 
         if "/rest/v1/rpc/api_admin_list_users_page" in url:
-            fulfill_json(route, {"users": [dict(managed_user)], "total_count": 1})
+            params = request.post_data_json or {}
+            query = str(params.get("p_query", "")).strip().casefold()
+            requested_role_filter = str(params.get("p_role", "all"))
+            matches = [dict(managed_user)]
+            if query and not any(query in str(managed_user[field]).casefold() for field in ("name", "email", "id")):
+                matches = []
+            if requested_role_filter != "all" and managed_user["role"] != requested_role_filter:
+                matches = []
+            offset = max(0, int(params.get("p_offset") or 0))
+            limit = max(1, int(params.get("p_limit") or 25))
+            fulfill_json(route, {"users": matches[offset:offset + limit], "total_count": len(matches)})
             return
 
         if "/rest/v1/rpc/api_admin_set_user_role" in url:
@@ -591,10 +667,16 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.goto(BASE_URL, wait_until="domcontentloaded")
     expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
     expect(page.get_by_label("Email address")).to_be_visible()
-    expect(page.get_by_label("Password")).to_be_visible()
+    expect(page.get_by_label("Password", exact=True)).to_be_visible()
+    password_field = page.get_by_label("Password", exact=True)
+    expect(password_field).to_have_attribute("type", "password")
+    page.get_by_role("button", name="Show password").click()
+    expect(password_field).to_have_attribute("type", "text")
+    page.get_by_role("button", name="Hide password").click()
+    expect(password_field).to_have_attribute("type", "password")
     expect(page.locator(".admin-sidebar")).to_have_count(0)
     page.get_by_label("Email address").fill("admin@example.test")
-    page.get_by_label("Password").fill("wrong-password")
+    page.get_by_label("Password", exact=True).fill("wrong-password")
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("alert")).to_contain_text("The email or password is incorrect")
     expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
@@ -602,12 +684,25 @@ def run_browser_tests(browser: Browser) -> list[str]:
     completed.append("invalid credentials remain on the isolated administrator sign-in screen")
     page.close()
 
+    # Supabase Auth's provider 429 is surfaced without a separate browser cooldown.
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    mock_supabase(page, login="rate_limited")
+    page.goto(BASE_URL, wait_until="domcontentloaded")
+    page.get_by_label("Email address").fill("admin@example.test")
+    page.get_by_label("Password", exact=True).fill("wrong-password")
+    page.get_by_role("button", name="Open admin portal").click()
+    expect(page.get_by_role("alert")).to_contain_text("Supabase Auth has temporarily limited sign-in requests from this network")
+    expect(page.get_by_role("button", name="Open admin portal")).to_be_enabled()
+    completed.append("Supabase Auth 429 is surfaced without a client-side login lockout")
+    page.close()
+
+
     # A signed-in non-admin must not enter the Admin workspace.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(page, login="valid", role="dispatcher")
     page.goto(BASE_URL, wait_until="domcontentloaded")
     page.get_by_label("Email address").fill("admin@example.test")
-    page.get_by_label("Password").fill("fixture-password")
+    page.get_by_label("Password", exact=True).fill("fixture-password")
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Dispatch is handled in the Android app.")).to_be_visible(timeout=10000)
     expect(page.locator(".admin-sidebar")).to_have_count(0)
@@ -621,46 +716,110 @@ def run_browser_tests(browser: Browser) -> list[str]:
     mock_supabase(page, login="valid", role="admin", aal="aal1")
     page.goto(BASE_URL, wait_until="domcontentloaded")
     page.get_by_label("Email address").fill("admin@example.test")
-    page.get_by_label("Password").fill("fixture-password")
+    page.get_by_label("Password", exact=True).fill("fixture-password")
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Verify your identity")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Enter the current six-digit code from Google Authenticator")).to_be_visible()
+    capture_admin_screen(page, "09-admin-mfa-gate")
     expect(page.locator(".admin-sidebar")).to_have_count(0)
+    mfa_code = page.get_by_label("Six-digit authenticator code")
+    mfa_code.fill("000000")
+    mfa_code.press("Enter")
+    expect(page.get_by_role("alert")).to_contain_text("could not be verified", timeout=10000)
+    expect(mfa_code).to_be_focused(timeout=5000)
+    mfa_code.fill("000000")
+    page.get_by_role("button", name="Verify and continue").click()
+    expect(page.get_by_role("alert")).to_contain_text("could not be verified", timeout=10000)
+    expect(mfa_code).to_be_focused(timeout=5000)
+    completed.append("MFA verification restores keyboard focus after failed Enter and button submissions")
     completed.append("Admin credentials cannot bypass the verified TOTP/AAL2 gate")
     page.close()
 
-    # A verified AAL2 Admin sees the operational sections, Device security, and Settings.
+    # A verified AAL2 Admin sees the current operational workspaces and Settings.
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(page, login="valid", role="admin", aal="aal2")
     page.goto(BASE_URL, wait_until="domcontentloaded")
     page.get_by_label("Email address").fill("admin@example.test")
-    page.get_by_label("Password").fill("fixture-password")
+    page.get_by_label("Password", exact=True).fill("fixture-password")
     page.get_by_role("button", name="Open admin portal").click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
+    expect(page.locator(".admin-overview-charts")).to_have_attribute("aria-busy", "false", timeout=10000)
+    capture_admin_screen(page, "01-overview")
+    overview_metrics = page.locator(".admin-metrics article")
+    expect(overview_metrics).to_have_count(2)
+    expect(overview_metrics.nth(0).locator("span")).to_have_text("TOTAL ACCOUNTS")
+    expect(overview_metrics.nth(0).locator("strong")).to_have_text("1")
+    expect(overview_metrics.nth(0).locator("small")).to_contain_text("independent of directory filters")
+    expect(overview_metrics.nth(1).locator("span")).to_have_text("LOG RECORDS TODAY")
+    expect(overview_metrics.nth(1).locator("strong")).to_have_text("0")
+    expect(page.get_by_text("No matching records today.", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Quick access")).to_be_visible()
+    expect(page.get_by_role("button", name="Manage accounts Review profiles, roles, and account access")).to_be_visible()
+    expect(page.get_by_role("button", name="Investigate system logs Search recorded activity and events")).to_be_visible()
+
+    # The notification inbox filters only persisted incident notifications and restores focus on Escape.
+    notification_trigger = page.locator(".admin-notification-trigger")
+    expect(notification_trigger).to_have_attribute("aria-label", "Notifications, 1 unread")
+    notification_trigger.click()
+    notification_dialog = page.get_by_role("dialog", name="Notifications")
+    expect(notification_dialog).to_be_visible()
+    expect(notification_dialog.get_by_text("1 unread", exact=True)).to_be_visible()
+    notification_dialog.get_by_role("button", name="Unread").click()
+    expect(notification_dialog.get_by_text("Incident assigned", exact=True)).to_be_visible()
+    expect(notification_dialog.get_by_text("Incident status updated", exact=True)).to_have_count(0)
+    notification_dialog.get_by_role("button", name="Mark Incident assigned as read").click()
+    expect(notification_dialog.get_by_text("No unread items", exact=True)).to_be_visible()
+    expect(notification_dialog.get_by_text("No unread notifications.", exact=True)).to_be_visible()
+    notification_dialog.get_by_role("button", name="All").click()
+    expect(notification_dialog.get_by_text("Incident assigned", exact=True)).to_be_visible()
+    expect(notification_dialog.get_by_text("Incident status updated", exact=True)).to_be_visible()
+    notification_dialog.get_by_role("button", name="Refresh notifications").click()
+    capture_admin_screen(page, "11-notification-center")
+    page.keyboard.press("Escape")
+    expect(notification_dialog).to_have_count(0)
+    expect(notification_trigger).to_be_focused()
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "System logs", "Device security", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
-    for removed in ("Analytics & reports", "Data & continuity"):
+    for removed in ("Analytics & reports", "Data & continuity", "Device security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
-    completed.append("verified AAL2 Admin enters the portal with Overview, Users & roles, System logs, Device security, and Settings")
-
-    navigation.get_by_role("button", name="Device security", exact=True).click()
-    expect(page.get_by_role("heading", name="Device security", level=1)).to_be_visible()
-    expect(page.locator(".admin-device-security")).to_be_visible()
-    completed.append("Device security exposes the global device-registry investigation workspace")
+    expect(page.get_by_role("heading", name="Operational trends")).to_be_visible()
+    expect(page.get_by_label("Overview reporting period")).to_be_visible()
+    expect(page.get_by_role("button", name="Export incident performance report as CSV")).to_be_visible()
+    expect(page.get_by_role("heading", name="Request status mix")).to_be_visible()
+    expect(page.get_by_text("Current status of requests created during the selected period; this is not a status-transition timeline. Unclassified remainder is shown separately.")).to_be_visible()
+    expect(page.locator(".admin-overview-donut__legend li").filter(has_text="Resolved").locator("strong")).to_have_text("1")
+    expect(page.locator(".admin-overview-donut__legend li").filter(has_text="Resolved").locator("small")).to_have_text("100.0%")
+    expect(page.get_by_role("heading", name="Requests over time")).to_be_visible()
+    expect(page.locator(".admin-overview-trend circle")).to_have_count(1)
+    expect(page.locator(".admin-overview-trend__axis-label").first).to_have_text("1")
+    expect(page.locator(".admin-overview-trend__axis-label").nth(1)).to_have_text("0")
+    expect(page.get_by_role("heading", name="Time to first assignment")).to_be_visible()
+    expect(page.locator(".admin-overview-assignment-bars__row")).to_have_count(2)
+    expect(page.get_by_text("5 min", exact=True)).to_be_visible()
+    expect(page.get_by_text("4 min", exact=True)).to_be_visible()
+    daily_values = page.locator(".admin-analytics-data")
+    daily_values.locator("summary").click()
+    expect(daily_values.get_by_role("table", name="Daily request counts for the selected Overview period")).to_be_visible()
+    page.get_by_label("Overview reporting period").select_option("7")
+    expect(page.locator(".admin-overview-charts")).to_have_attribute("aria-busy", "false", timeout=10000)
+    expect(page.get_by_role("heading", name="Requests over time")).to_be_visible()
+    capture_admin_screen(page, "02-overview-charts")
+    completed.append("Overview consolidates the reporting period, CSV export, area/line trend, doughnut status mix, assignment comparison bars, and daily value table; Analytics navigation is retired")
 
     # User directory: inspect account details, read-only sessions, and a reason-gated role change.
     navigation.get_by_role("button", name="Users & roles", exact=True).click()
     expect(page.get_by_role("heading", name="Users & roles", level=1)).to_be_visible()
     expect(page.get_by_role("heading", name="Account directory")).to_be_visible()
     expect(page.get_by_role("table", name="Administrator account directory")).to_be_visible()
-    expect(page.get_by_text("Test Requester")).to_be_visible()
+    expect(page.get_by_text("Test Requester", exact=True)).to_be_visible()
     expect(page.get_by_text("requester@example.test")).to_be_visible()
+    capture_admin_screen(page, "04-users-roles")
     page.get_by_role("button", name="View details for Test Requester").click()
     page.get_by_role("button", name="View sessions", exact=True).click()
-    expect(page.get_by_text("No session records were returned for this account by the selected source.")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("No sessions were returned by Supabase Auth.")).to_be_visible(timeout=10000)
     expect(page.get_by_role("button", name="Open logs for this session")).to_have_count(0)
     expect(page.get_by_role("button", name="Suspend account for Test Requester")).to_have_count(0)
     expect(page.get_by_role("button", name="Reactivate account for Test Requester")).to_have_count(0)
@@ -677,7 +836,24 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Test Requester's role changed from Requester to Responder. The action was recorded in the audit log.")).to_be_visible()
-    completed.append("account directory, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
+
+    # Search and role filters must be server-parameterized and clearable.
+    directory_search = page.get_by_label("Search users")
+    directory_search.fill("no-such-account")
+    expect(page.get_by_text("No accounts match this filter")).to_be_visible(timeout=10000)
+    expect(page.get_by_role("button", name="Clear filters")).to_be_enabled()
+    page.get_by_role("button", name="Clear filters").click()
+    expect(page.get_by_text("Test Requester", exact=True)).to_be_visible(timeout=10000)
+    role_filter = page.get_by_label("Filter users by role")
+    role_filter.select_option("requester")
+    expect(page.get_by_text("No accounts match this filter")).to_be_visible(timeout=10000)
+    role_filter.select_option("responder")
+    expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
+    navigation.get_by_role("button", name="Overview", exact=True).click()
+    expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
+    expect(page.locator(".admin-metrics article").nth(0).locator("strong")).to_have_text("1")
+    completed.append("account directory search, role filters, clearing, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
+    completed.append("Overview total account count remains global after directory search and role filters are changed")
 
     # System logs: exercise the actual search, date controls, refresh, and pagination.
     navigation.get_by_role("button", name="System logs", exact=True).click()
@@ -690,45 +866,112 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("More filters", exact=False)).to_be_visible()
     expect(page.get_by_role("button", name="Refresh investigation activity")).to_be_visible()
     expect(page.get_by_role("navigation", name="Activity log pagination")).to_be_visible()
+    capture_admin_screen(page, "05-system-logs")
     page.get_by_label("Search system logs").fill("no-such-test-event")
     expect(page.get_by_text("No matching activity")).to_be_visible(timeout=10000)
-    completed.append("System logs exposes live search, date presets, advanced filters, refresh, and pagination")
+    page.get_by_label("Source").select_option("api_operation_logs")
+    page.get_by_label("Search system logs").fill("failure")
+    expect(page.get_by_text("API operation auth.get_user (failure)", exact=True)).to_be_visible(timeout=10000)
+    with page.expect_download() as download_info:
+        page.get_by_role("button", name="Export CSV", exact=True).click()
+    exported_csv = Path(download_info.value.path()).read_text(encoding="utf-8-sig")
+    assert "Recorded at (UTC)" in exported_csv
+    assert "2026-11-29T02:30:00.000Z" in exported_csv
+    assert "2026-11-29T10:30:00+08:00" not in exported_csv
+    completed.append("System logs exposes live search, date presets, advanced filters, refresh, pagination, and UTC-normalized CSV export")
     
-    # Settings exposes only working preferences and the account TOTP control.
-    navigation.get_by_role("button", name="Settings", exact=True).click()
-    expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
-    for label in ("Workspace", "Accessibility", "Sign-in & security"):
-        expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
-    page.get_by_role("button", name="Sign-in & security", exact=True).click()
-    expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
-    expect(page.get_by_text("Administrator TOTP", exact=True)).to_be_visible()
-    expect(page.get_by_text("ON", exact=True)).to_be_visible()
-    expect(page.get_by_role("switch", name="Disable administrator TOTP")).to_be_visible()
-    expect(page.get_by_text("Backup authenticators can be managed in the backup-authenticator section below.", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
+    # Security owns account protection and the read-only current-account session inventory.
+    navigation.get_by_role("button", name="Security", exact=True).click()
+    expect(page.get_by_role("heading", name="Security", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="Account protection")).to_be_visible()
+    expect(page.get_by_role("heading", name="Current MFA status")).to_be_visible()
     expect(page.get_by_role("heading", name="Change password")).to_be_visible()
-    expect(page.get_by_label("Current password")).to_be_visible()
-    expect(page.get_by_label("New password", exact=True)).to_be_visible()
-    expect(page.get_by_label("Confirm new password")).to_be_visible()
     expect(page.get_by_role("heading", name="WebAuthn passkeys")).to_be_visible()
-    page.get_by_role("switch", name="Disable administrator TOTP").click()
+    expect(page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
+    page.get_by_role("button", name="View sessions", exact=True).click()
+    expect(page.get_by_text("No sessions were returned by Supabase Auth.", exact=True)).to_be_visible(timeout=10000)
+    capture_admin_screen(page, "06-security")
+    page.get_by_role("switch", name="Administrator TOTP").click()
     expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
     page.get_by_role("button", name="Cancel", exact=True).click()
-    completed.append("Settings exposes the enabled TOTP switch and the security consequence before disabling it")
+    completed.append("Security exposes current MFA assurance, password/TOTP/passkey controls, backup authenticator management, and read-only Auth-session inventory")
 
-    # An account with TOTP off can still reach Settings to explicitly enable it.
+    # Settings exposes only working workspace and accessibility preferences.
+    navigation.get_by_role("button", name="Settings", exact=True).click()
+    expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
+    capture_admin_screen(page, "07-settings-workspace")
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+    density = page.get_by_label("Layout density")
+    density.select_option("compact")
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
+    save_preferences = page.get_by_role("button", name="Save preferences")
+    expect(save_preferences).to_be_enabled()
+    save_preferences.click()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).density") == "compact"
+    density.select_option("comfortable")
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Reset defaults").click()
+    expect(density).to_have_value("comfortable")
+    save_preferences.click()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).density") == "comfortable"
+
+    # Accessibility preferences must preview, persist, and restore on their own screen.
+    page.get_by_role("button", name="Accessibility", exact=True).click()
+    reduced_motion = page.get_by_label("Reduce motion")
+    high_contrast = page.get_by_label("High contrast")
+    reduced_motion.check()
+    high_contrast.check()
+    expect(page.locator(".admin-shell")).to_have_class(re.compile(r"admin-shell--reduced-motion"))
+    expect(page.locator(".admin-shell")).to_have_class(re.compile(r"admin-shell--high-contrast"))
+    save_preferences.click()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+    assert page.evaluate("""() => {
+      const saved = JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1'));
+      return saved.reducedMotion === true && saved.highContrast === true;
+    }""")
+    high_contrast.uncheck()
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Reset defaults").click()
+    expect(reduced_motion).not_to_be_checked()
+    expect(high_contrast).not_to_be_checked()
+    save_preferences.click()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+
+    # Contextual guidance is a workspace preference and is tested on that screen.
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    contextual_help = page.get_by_label("Contextual guidance")
+    contextual_help.uncheck()
+    expect(page.locator(".admin-shell")).to_have_class(re.compile(r"admin-shell--hide-context-help"))
+    save_preferences.click()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).contextualHelp === false")
+    contextual_help.check()
+    expect(page.get_by_text("Unsaved changes", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Reset defaults").click()
+    expect(contextual_help).to_be_checked()
+    save_preferences.click()
+    expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).contextualHelp === true")
+    for label in ("Workspace", "Accessibility"):
+        expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Sign-in & security", exact=True)).to_have_count(0)
+    completed.append("Settings contains only workspace and accessibility preferences; account protection is not duplicated here")
+
+    # An account with TOTP off can still reach Security to explicitly enable it.
     off_page = browser.new_page(viewport={"width": 1440, "height": 900})
     mock_supabase(off_page, login="valid", role="admin", aal="aal1", totp_enabled=False)
     off_page.goto(BASE_URL, wait_until="domcontentloaded")
     off_page.get_by_label("Email address").fill("admin@example.test")
-    off_page.get_by_label("Password").fill("fixture-password")
+    off_page.get_by_label("Password", exact=True).fill("fixture-password")
     off_page.get_by_role("button", name="Open admin portal").click()
     expect(off_page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
-    off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Settings", exact=True).click()
-    off_page.get_by_role("button", name="Sign-in & security", exact=True).click()
+    off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security", exact=True).click()
     expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
-    expect(off_page.get_by_role("switch", name="Enable administrator TOTP")).to_be_visible()
-    completed.append("an AAL1 account with TOTP off can reach Settings and sees the enable control")
+    expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+    completed.append("an AAL1 account with TOTP off can reach Security and sees the enable control")
     off_page.close()
 
     # The authenticated workspace must fit a phone viewport and its drawer must route and close.
@@ -743,6 +986,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     mobile_navigation.get_by_role("button", name="Users & roles", exact=True).click()
     expect(mobile_navigation).to_have_count(0)
     expect(page.get_by_role("heading", name="Users & roles", level=1)).to_be_visible()
+    capture_admin_screen(page, "10-users-roles-mobile")
     completed.append("mobile Admin navigation opens, routes to Users & roles, closes, and fits a 390px viewport")
     page.close()
 
@@ -754,9 +998,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
         page = browser.new_page(viewport=viewport)
         page.goto(BASE_URL, wait_until="domcontentloaded")
         expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
+        capture_admin_screen(page, "08-admin-login-" + label)
         story = page.locator(".login-story")
         if story_visible:
             expect(story).to_be_visible()
+            expect(story.get_by_role("heading", name="Administration", level=1)).to_be_visible()
+            expect(story.locator(".login-story__visual")).to_be_visible()
         else:
             expect(story).to_be_hidden()
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
