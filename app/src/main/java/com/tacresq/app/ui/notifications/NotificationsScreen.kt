@@ -430,8 +430,7 @@ fun NotificationsAndSafetyScreen(
         displayedNotifications.filter { notification ->
             val matchesQuery = query.isBlank() ||
                 notification.title.orEmpty().lowercase(Locale.ROOT).contains(query) ||
-                notification.body.orEmpty().lowercase(Locale.ROOT).contains(query) ||
-                notification.incidentId?.toString()?.contains(query) == true
+                notification.body.orEmpty().lowercase(Locale.ROOT).contains(query)
             val event = notification.eventType.orEmpty().lowercase(Locale.ROOT)
             val matchesFilter = when (selectedFilter) {
                 "Unread" -> notification.readAt == null
@@ -773,7 +772,7 @@ private fun NotificationCard(
                     color = MaterialTheme.colorScheme.primary)
             }
             Text(body, style = MaterialTheme.typography.bodyMedium)
-            val incidentLabel = incidentId?.let { "Request #$it · " }.orEmpty()
+            val incidentLabel = incidentId?.let { "Incident update · " }.orEmpty()
             Text(
                 incidentLabel + formatNotificationTime(notification.createdAt),
                 style = MaterialTheme.typography.labelSmall,

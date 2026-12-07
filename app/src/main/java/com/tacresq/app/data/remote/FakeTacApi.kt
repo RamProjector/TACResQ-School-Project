@@ -485,10 +485,11 @@ class FakeTacApi(
                 throw httpError(403, "Only requesters can send emergency requests.")
             }
             incidents.firstOrNull { requesterOf[it.id] == me.id && it.status.isActive }?.let { active ->
-                throw httpError(422, "You already have active request #${active.id}. Cancel it while pending or contact dispatch if a unit is responding.")
+                throw httpError(422, "You already have an active request. Cancel it while pending or contact dispatch if a unit is responding.")
             }
             val incident = Incident(
                 id = nextIncidentId++,
+                incidentReference = newIncidentReference(),
                 type = body.type,
                 description = body.description,
                 latitude = body.latitude,
@@ -889,6 +890,11 @@ class FakeTacApi(
                 readAt = null,
             ),
         )
+    }
+
+    private fun newIncidentReference(): String {
+        val token = UUID.randomUUID().toString().replace("-", "").uppercase()
+        return "TRQ-${token.take(8)}-${token.drop(8).take(8)}"
     }
 
     private fun issueToken(userId: Long): String =

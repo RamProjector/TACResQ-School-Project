@@ -400,7 +400,7 @@ fun AppRoot(
                             val vmState by vm.state.collectAsStateWithLifecycle()
                             RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, _ ->
                                 if (selectedChatIncidentId != null && destination == AppDestination.CHAT) {
-                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
+                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) RequesterScreen(vm, user, logout, onOpenChat = openChat, onOpenNotifications = openNotifications)
                                 else RoleSectionScreen(
                                     destination, user, logout, vmState.incidents,
@@ -435,7 +435,7 @@ fun AppRoot(
                             }
                             RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident ->
                                 if (selectedChatIncidentId != null) {
-                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); responderLogout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
+                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); responderLogout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) ResponderScreen(
                                     vm,
                                     user,
@@ -478,7 +478,7 @@ fun AppRoot(
                                 onNotificationTapConsumed = consumePushNotificationTap,
                             ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident ->
                                 if (selectedChatIncidentId != null) {
-                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() })
+                                    IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) {
                                     DispatcherScreen(vm, user, logout, focusedIncidentId = selectedIncidentId, onOpenChat = openChat, onOpenNotifications = openNotifications, onShowLocation = openMapIncident)
                                 } else RoleSectionScreen(
@@ -822,7 +822,7 @@ internal fun RoleSectionScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        "Incident #${incident.id}",
+                                        incident.publicNumberLabel,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                     )
@@ -1269,7 +1269,7 @@ private fun IncidentHistoryAdaptiveScaffold(
                         detailIncident != null -> {
                             AdaptivePaneHeader(
                                 eyebrow = "SELECTED INCIDENT",
-                                title = "Incident #${detailIncident.id}",
+                                title = detailIncident.publicNumberLabel,
                                 supportingText = "Review the latest incident information and available actions",
                             )
                             com.tacresq.app.ui.common.IncidentHistoryDetail(

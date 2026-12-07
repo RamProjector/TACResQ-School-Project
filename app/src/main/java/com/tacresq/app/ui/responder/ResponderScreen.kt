@@ -309,9 +309,9 @@ class ResponderViewModel(
             } else null
 
             val successMsg = if (outcome?.status == "claimed") {
-                "Incident #${incidentId} claimed successfully!"
+                "Incident claimed successfully."
             } else if (outcome?.status == "already_assigned") {
-                "You are already assigned to incident #${incidentId}."
+                "You are already assigned to this incident."
             } else null
 
             _state.update { s ->
@@ -640,7 +640,7 @@ fun ResponderScreen(
                     ) {
                         Icon(Icons.Filled.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Claim Incident #${incident.id}")
+                        Text("Claim ${incident.publicNumberLabel}")
                     }
                 }
             }
@@ -1037,7 +1037,7 @@ private fun ResponderRequestDetails(incident: Incident) {
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "Incident #${incident.id}",
+            incident.publicNumberLabel,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
