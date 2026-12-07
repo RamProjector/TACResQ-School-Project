@@ -14,7 +14,8 @@ assert "private.tacresq_profile_identity_projection_permits" in MIGRATION
 assert "transaction_id = txid_current()" in MIGRATION
 assert "ON CONFLICT (transaction_id, auth_user_id) DO NOTHING" in MIGRATION
 assert "tacresq_sync_auth_identity_to_profile_trigger" in MIGRATION
-assert "AFTER UPDATE OF email, raw_user_meta_data ON auth.users" in MIGRATION
+assert "AFTER UPDATE OF email, email_change, raw_user_meta_data ON auth.users" in MIGRATION
+assert "NEW.email_change IS DISTINCT FROM OLD.email_change" in MIGRATION
 assert "NEW.id IS DISTINCT FROM OLD.id" in MIGRATION
 assert "NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id" in MIGRATION
 
