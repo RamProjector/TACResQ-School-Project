@@ -1340,7 +1340,7 @@ private fun PasswordRecoveryScreen(
                         value = email,
                         onValueChange = { onEmailChanged(it.take(254)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = onRequest),
+                        keyboardActions = KeyboardActions(onDone = { onRequest() }),
                         label = { Text("Email address") },
                         singleLine = true,
                         enabled = state.recoveryStage != PasswordRecoveryStage.SENDING,
