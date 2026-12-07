@@ -40,7 +40,7 @@ assert 'requesterEditResponseMatches(' in SCREEN
 assert 'coordinateMatches(updated.latitude, latitude)' in SCREEN
 assert '<= 0.000001' in SCREEN
 assert 'requesterRequestLabel(incidentId: Long, incidents: List<Incident>)' in SCREEN
-assert 'incident number syncing' in SCREEN and 'publicNumberLabel' in SCREEN
+assert 'Incident number syncing' in SCREEN and 'publicNumberLabel' in SCREEN
 assert 'requesterRequestLabel(incident.id, state.incidents)' in SCREEN
 assert 'MapLoadStatusOverlay(isLoading = !mapDataLoaded && !mapLoadError)' in SCREEN
 assert 'rest/v1/rpc/api_cancel_my_incident' in API
