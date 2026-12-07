@@ -26,6 +26,15 @@ class AccountInputRulesTest {
     }
 
     @Test
+    fun normalizesAndValidatesSixDigitSmsCodes() {
+        assertEquals("123456", AccountInputRules.normalizeSmsCode("12 34a56"))
+        assertEquals("123456", AccountInputRules.normalizeSmsCode("123456789"))
+        assertEquals(true, AccountInputRules.isValidSmsCode("123456"))
+        assertEquals(false, AccountInputRules.isValidSmsCode("12345"))
+        assertEquals(false, AccountInputRules.isValidSmsCode("12a456"))
+    }
+
+    @Test
     fun trimsAndCollapsesFullNameWhitespace() {
         assertEquals("Juan Dela Cruz", AccountInputRules.normalizeFullName("  Juan   Dela Cruz  "))
         assertNull(AccountInputRules.validateFullName("  Juan   Dela Cruz  "))
