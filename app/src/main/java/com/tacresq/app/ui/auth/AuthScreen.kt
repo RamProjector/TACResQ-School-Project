@@ -1306,6 +1306,9 @@ private fun PasswordRecoveryScreen(
                             onClick = {
                                 if (method != "email") {
                                     method = "email"
+                                    phone = ""
+                                    smsCode = ""
+                                    mfaCode = ""
                                     onSelectMethod(false)
                                 }
                             },
@@ -1321,6 +1324,8 @@ private fun PasswordRecoveryScreen(
                             onClick = {
                                 if (method != "phone") {
                                     method = "phone"
+                                    smsCode = ""
+                                    mfaCode = ""
                                     onSelectMethod(true)
                                 }
                             },
