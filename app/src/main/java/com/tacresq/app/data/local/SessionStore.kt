@@ -516,7 +516,10 @@ class SessionStore(
         }
 
         if (!persistSessions) {
-            inMemoryRequesterDraft = merge(inMemoryRequesterDraft)
+            val updated = merge(inMemoryRequesterDraft)
+            inMemoryRequesterDraft = updated.takeUnless {
+                it.type.isNullOrBlank() && it.description.isBlank() && it.locationNotes.isBlank()
+            }
             return@withLock
         }
 
@@ -530,30 +533,46 @@ class SessionStore(
                 } ?: throw PendingIncidentConflictException("The saved request draft could not be restored safely.")
             }
             val updated = merge(current)
-            prefs[encryptedRequesterDraftKey] = encrypt(gson.toJson(updated))
+            if (updated.type.isNullOrBlank() && updated.description.isBlank() && updated.locationNotes.isBlank()) {
+                prefs.remove(encryptedRequesterDraftKey)
+            } else {
+                prefs[encryptedRequesterDraftKey] = encrypt(gson.toJson(updated))
+            }
         }
     }
 
     suspend fun saveRequesterDraft(draft: RequesterDraft) = requesterDraftMutex.withLock {
         require(draft.ownerUserId > 0L) { "A signed-in requester account is required to save a draft." }
+        val isEmpty = draft.type.isNullOrBlank() && draft.description.isBlank() && draft.locationNotes.isBlank()
         if (!persistSessions) {
-            inMemoryRequesterDraft = draft
+            inMemoryRequesterDraft = draft.takeUnless { isEmpty }
             return@withLock
         }
         dataStore.edit { prefs ->
-            prefs[encryptedRequesterDraftKey] = encrypt(gson.toJson(draft))
+            if (isEmpty) prefs.remove(encryptedRequesterDraftKey)
+            else prefs[encryptedRequesterDraftKey] = encrypt(gson.toJson(draft))
         }
     }
 
     suspend fun getRequesterDraft(ownerUserId: Long): RequesterDraft? = requesterDraftMutex.withLock {
         require(ownerUserId > 0L) { "A signed-in requester account is required to restore a draft." }
         if (!persistSessions) {
-            return@withLock inMemoryRequesterDraft?.also { requireDraftOwner(it, ownerUserId) }
+            val draft = inMemoryRequesterDraft ?: return@withLock null
+            requireDraftOwner(draft, ownerUserId)
+            if (draft.type.isNullOrBlank() && draft.description.isBlank() && draft.locationNotes.isBlank()) {
+                inMemoryRequesterDraft = null
+                return@withLock null
+            }
+            return@withLock draft
         }
         val encoded = dataStore.data.first()[encryptedRequesterDraftKey] ?: return@withLock null
         val draft = runCatching { gson.fromJson(decrypt(encoded), RequesterDraft::class.java) }
             .getOrElse { throw PendingIncidentConflictException("The saved request draft could not be restored safely.") }
         requireDraftOwner(draft, ownerUserId)
+        if (draft.type.isNullOrBlank() && draft.description.isBlank() && draft.locationNotes.isBlank()) {
+            dataStore.edit { prefs -> prefs.remove(encryptedRequesterDraftKey) }
+            return@withLock null
+        }
         draft
     }
 
