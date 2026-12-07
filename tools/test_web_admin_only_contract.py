@@ -59,16 +59,17 @@ assert "incident queue" in web_readme.lower()
 # Keep the portal focused on implemented administrative capabilities.
 admin_console = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 settings_workspace = (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+security_workspace = (ROOT / "backend/web/src/pages/AdminSecurityWorkspace.tsx").read_text()
 technical_status = (ROOT / "docs/admin-portal-technical-status.md").read_text()
 admin_supabase = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 assert "p_expected_account_status" in admin_supabase.split("api_admin_set_account_status:", 1)[1].splitlines()[0], "Admin lifecycle RPC type must match the compare-and-set SQL signature."
 assert "p_expected_account_status: expectedStatus" in admin_supabase, "Admin lifecycle RPC call must send the expected status for compare-and-set."
 assert 'if (["42501", "22023", "P0002", "55006"].includes(error.code ?? "")) throwAdminError(error);' in admin_supabase, "Blocked suspension must preserve the actionable active-assignment error."
 audit_page = (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text()
-for page in ('"overview"', '"users"', '"audit"', '"settings"'):
+for page in ('"overview"', '"users"', '"audit"', '"security"', '"settings'):
     assert page in admin_console
 assert '"analytics"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-assert '"security"' not in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
+assert '"security"' in admin_console.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
 assert '"settings"' in admin_console
 assert "AdminSettingsWorkspace" in admin_console
 assert "navigateToSettingsPage" in admin_console
@@ -185,7 +186,7 @@ assert '.admin-security-status__enrollment { display:none !important; }' in admi
 # Security workspace code keeps functional controls; technical coverage notes live in repository docs.
 assert "AdminDeviceSecurity" not in admin_console
 assert 'label: "Device security"' not in admin_console
-assert '<AdminSecurityStatus />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text() and '<AdminPasskeys />' in (ROOT / "backend/web/src/pages/AdminSettingsWorkspace.tsx").read_text()
+assert '<AdminSecurityStatus />' in security_workspace and '<AdminPasskeys />' in security_workspace
 assert 'Security coverage &amp; deployment notes' not in admin_security
 assert '<section className="admin-panel admin-roadmap-panel">' not in admin_console
 assert 'Recent authentication and device-security events' not in admin_console
