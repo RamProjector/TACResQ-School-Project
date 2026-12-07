@@ -207,6 +207,18 @@ class SupabaseAuthProxyTest extends TestCase
         );
     }
 
+    private function syntheticAccessToken(string $userId, string $sessionId): string
+    {
+        $header = rtrim(strtr(base64_encode(json_encode(['alg' => 'HS256', 'typ' => 'JWT'], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        $payload = rtrim(strtr(base64_encode(json_encode([
+            'sub' => $userId,
+            'session_id' => $sessionId,
+            'exp' => time() + 300,
+        ], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+
+        return $header.'.'.$payload.'.'.rtrim(strtr(base64_encode('synthetic'), '+/', '-_'), '=');
+    }
+
     private function trustedHeaders(string $ip = self::IP): array
     {
         return ['CF-Connecting-IP' => $ip];
