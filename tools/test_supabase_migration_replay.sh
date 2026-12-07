@@ -34,6 +34,8 @@ CREATE TABLE auth.users (
   email text,
   email_change text,
   phone text,
+  phone_change text,
+  phone_confirmed_at timestamptz,
   raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );

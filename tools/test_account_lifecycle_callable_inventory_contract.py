@@ -64,13 +64,13 @@ assert "expected 56/45/11" in callable_runtime_contract
 
 profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text(encoding="utf-8").lower()
 for required in (
-    "public.api_update_my_profile('updated contract name', '+63917000992')",
+    "public.api_update_my_profile('updated contract name', '+63917000991')",
     "action = 'profile_updated'",
-    "metadata = '{\"changed_fields\":[\"name\",\"phone\"]}'::jsonb",
+    "metadata = '{\"changed_fields\":[\"name\"]}'::jsonb",
     "direct profile identity update unexpectedly succeeded",
     "suspended caller unexpectedly updated account profile details",
     "auth metadata trigger unexpectedly accepted an empty name",
-    "auth metadata trigger unexpectedly accepted an invalid phone",
+    "unverified user metadata phone unexpectedly changed the trusted profile phone",
     "suspended-email-change@example.test",
     "suspended caller unexpectedly changed auth metadata",
 ):

@@ -57,6 +57,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tacresq.app.data.model.User
+import com.tacresq.app.ui.profile.AccountInputRules.normalizeFullName
+import com.tacresq.app.ui.profile.AccountInputRules.normalizeSmsCode
+import com.tacresq.app.ui.profile.AccountInputRules.isValidSmsCode
+import com.tacresq.app.ui.profile.AccountInputRules.normalizePhilippineMobile
+import com.tacresq.app.ui.profile.AccountInputRules.validateFullName
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
@@ -111,6 +116,26 @@ fun ProfileScreen(
     var accountBusy by remember(user.id) { mutableStateOf(false) }
     var accountFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
     var pendingEmail by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var verifiedPhone by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var pendingPhone by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var phoneOtpCode by rememberSaveable(user.id) { mutableStateOf("") }
+    var phoneFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(user.id, repository.supportsAccountEditing) {
+        if (repository.supportsAccountEditing) {
+            repository.accountPhoneState().onSuccess { state ->
+                verifiedPhone = state.phone.takeIf { !state.phoneConfirmedAt.isNullOrBlank() }
+                pendingPhone = state.pendingPhone
+                accountPhone = state.pendingPhone ?: state.phone ?: user.phone.orEmpty()
+            }.onFailure {
+                phoneFeedback = it.message ?: "Phone verification status could not be loaded."
+            }
+        }
+    }
+    val normalizedName = normalizeFullName(accountName)
+    val nameError = validateFullName(accountName)
+    val normalizedPhone = normalizePhilippineMobile(accountPhone)
+    val phoneError = if (accountPhone.isBlank()) "Mobile number is required." else if (normalizedPhone == null) "Enter a valid Philippine mobile number (08/09XXXXXXXXX or +63 format)." else null
+    val emailError = if (accountEmail.isBlank()) "Email address is required." else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(accountEmail.trim()).matches()) "Enter a valid email address." else if (accountEmail.trim().equals(user.email, ignoreCase = true)) "Enter an email different from your current address." else null
 
     val initials = remember(user.name) {
         user.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").ifBlank { "TR" }
@@ -238,15 +263,8 @@ fun ProfileScreen(
                                                 label = { Text("Full name") },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                                                 singleLine = true,
-                                                enabled = !accountBusy,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                            OutlinedTextField(
-                                                value = accountPhone,
-                                                onValueChange = { accountPhone = it },
-                                                label = { Text("Mobile number") },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-                                                singleLine = true,
+                                                isError = nameError != null,
+                                                supportingText = { nameError?.let { Text(it) } },
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
@@ -255,7 +273,7 @@ fun ProfileScreen(
                                                     onClick = {
                                                         scope.launch {
                                                             accountBusy = true
-                                                            val result = repository.updateAccountProfile(accountName, accountPhone)
+                                                            val result = repository.updateAccountProfile(normalizedName, user.phone.orEmpty())
                                                             result.onSuccess {
                                                                 accountEditMode = false
                                                                 accountFeedback = "Account details saved and recorded in the account audit log."
@@ -266,15 +284,12 @@ fun ProfileScreen(
                                                         }
                                                     },
                                                     enabled = !accountBusy &&
-                                                        accountName.isNotBlank() &&
-                                                        accountPhone.isNotBlank() &&
-                                                        (accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()),
+                                                        nameError == null && normalizedName != user.name,
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                                 ) { Text(if (accountBusy) "Saving…" else "Save changes") }
                                                 OutlinedButton(
                                                     onClick = {
                                                         accountName = user.name
-                                                        accountPhone = user.phone.orEmpty()
                                                         accountEditMode = false
                                                         accountFeedback = null
                                                     },
@@ -284,27 +299,131 @@ fun ProfileScreen(
                                             }
                                         } else {
                                             ProfileDetail("Name", user.name)
-                                            ProfileDetail("Mobile", user.phone?.takeIf { it.isNotBlank() } ?: "Not set")
                                             OutlinedButton(
                                                 onClick = {
                                                     accountName = user.name
-                                                    accountPhone = user.phone.orEmpty()
                                                     accountEditMode = true
                                                     accountFeedback = null
                                                 },
                                                 enabled = repository.supportsAccountEditing,
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text("Edit name and mobile") }
+                                            ) { Text("Edit name") }
+                                        }
+                                        androidx.compose.material3.HorizontalDivider()
+                                        Text("Mobile verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        ProfileDetail("Verified mobile", verifiedPhone ?: "Not verified")
+                                        if (pendingPhone != null) {
+                                            Text(
+                                                "SMS code sent to ••••${pendingPhone?.takeLast(4).orEmpty()}. Enter it within the code validity period.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.tertiary,
+                                            )
+                                            OutlinedTextField(
+                                                value = phoneOtpCode,
+                                                onValueChange = { phoneOtpCode = normalizeSmsCode(it) },
+                                                label = { Text("Six-digit SMS code") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                                singleLine = true,
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Button(
+                                                onClick = {
+                                                    scope.launch {
+                                                        accountBusy = true
+                                                        repository.verifyAccountPhoneChange(pendingPhone.orEmpty(), phoneOtpCode).onSuccess { state ->
+                                                            verifiedPhone = state.phone
+                                                            pendingPhone = state.pendingPhone
+                                                            accountPhone = state.phone.orEmpty()
+                                                            phoneOtpCode = ""
+                                                            phoneFeedback = "Mobile number verified and saved to your account."
+                                                        }.onFailure {
+                                                            phoneFeedback = it.message ?: "The SMS code could not be verified."
+                                                        }
+                                                        accountBusy = false
+                                                    }
+                                                },
+                                                enabled = !accountBusy && isValidSmsCode(phoneOtpCode),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text(if (accountBusy) "Verifying…" else "Verify mobile number") }
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        accountBusy = true
+                                                        repository.resendAccountPhoneChange(pendingPhone.orEmpty()).onSuccess {
+                                                            phoneFeedback = "A new SMS code was requested."
+                                                        }.onFailure {
+                                                            phoneFeedback = it.message ?: "A new SMS code could not be sent."
+                                                        }
+                                                        accountBusy = false
+                                                    }
+                                                },
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text("Resend SMS code") }
+                                        } else {
+                                            OutlinedTextField(
+                                                value = accountPhone,
+                                                onValueChange = { accountPhone = it.filter { character -> character.isDigit() || character in "+ ()-." }.take(20) },
+                                                label = { Text("Philippine mobile number") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                                                singleLine = true,
+                                                isError = phoneError != null,
+                                                supportingText = { Text(phoneError ?: "A six-digit SMS code will be sent to this number.") },
+                                                enabled = !accountBusy && repository.supportsAccountEditing,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Button(
+                                                onClick = {
+                                                    scope.launch {
+                                                        accountBusy = true
+                                                        repository.requestAccountPhoneChange(normalizedPhone.orEmpty()).onSuccess { requested ->
+                                                            pendingPhone = requested ?: normalizedPhone
+                                                            phoneOtpCode = ""
+                                                            phoneFeedback = "SMS verification code requested. Check your messages."
+                                                        }.onFailure {
+                                                            phoneFeedback = it.message ?: "The verification code could not be sent."
+                                                        }
+                                                        accountBusy = false
+                                                    }
+                                                },
+                                                enabled = repository.supportsAccountEditing && !accountBusy &&
+                                                    normalizedPhone != null && normalizedPhone != verifiedPhone,
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text(if (accountBusy) "Sending…" else "Send SMS verification code") }
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    accountBusy = true
+                                                    repository.accountPhoneState().onSuccess { state ->
+                                                        verifiedPhone = state.phone.takeIf { !state.phoneConfirmedAt.isNullOrBlank() }
+                                                        pendingPhone = state.pendingPhone
+                                                        accountPhone = state.pendingPhone ?: state.phone ?: user.phone.orEmpty()
+                                                        phoneFeedback = "Phone verification status refreshed."
+                                                    }.onFailure {
+                                                        phoneFeedback = it.message ?: "Phone verification status could not be refreshed."
+                                                    }
+                                                    accountBusy = false
+                                                }
+                                            },
+                                            enabled = repository.supportsAccountEditing && !accountBusy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text("Refresh phone status") }
+                                        phoneFeedback?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Text("Sign-in email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         ProfileDetail("Current email", user.email)
                                         OutlinedTextField(
                                             value = accountEmail,
-                                            onValueChange = { accountEmail = it },
+                                            onValueChange = { accountEmail = it.trimStart() },
                                             label = { Text("New email address") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                                             singleLine = true,
+                                            isError = emailError != null,
+                                            supportingText = { emailError?.let { Text(it) } },
                                             enabled = repository.supportsAccountEditing && !accountBusy,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
@@ -312,7 +431,7 @@ fun ProfileScreen(
                                             onClick = {
                                                 scope.launch {
                                                     accountBusy = true
-                                                    val result = repository.requestAccountEmailChange(accountEmail)
+                                                    val result = repository.requestAccountEmailChange(accountEmail.trim())
                                                     result.onSuccess { returnedPendingEmail ->
                                                         pendingEmail = returnedPendingEmail ?: accountEmail.trim()
                                                         accountFeedback = "Email change requested. Follow the confirmation instructions in the email(s) sent by Supabase. Your current address remains active until the change is confirmed."
@@ -322,7 +441,7 @@ fun ProfileScreen(
                                                     accountBusy = false
                                                 }
                                             },
-                                            enabled = repository.supportsAccountEditing && !accountBusy && accountEmail.isNotBlank() && !accountEmail.equals(user.email, ignoreCase = true),
+                                            enabled = repository.supportsAccountEditing && !accountBusy && emailError == null,
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         ) { Text("Request email change") }
                                         pendingEmail?.let {

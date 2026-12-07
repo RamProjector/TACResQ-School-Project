@@ -192,6 +192,7 @@ dependencies {
     add("implementation", "androidx.work:work-runtime-ktx:2.12.0")
 
     add("implementation", "com.google.code.gson:gson:2.15.0")
+    add("implementation", "com.googlecode.libphonenumber:libphonenumber:9.0.45")
     add("implementation", "com.squareup.retrofit2:retrofit:3.0.0")
     add("implementation", "com.squareup.retrofit2:converter-gson:3.0.0")
     add("implementation", "com.squareup.okhttp3:logging-interceptor:5.5.1")
