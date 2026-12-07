@@ -57,6 +57,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tacresq.app.data.model.User
+import com.tacresq.app.ui.profile.AccountInputRules.normalizeFullName
+import com.tacresq.app.ui.profile.AccountInputRules.normalizePhilippineMobile
+import com.tacresq.app.ui.profile.AccountInputRules.validateFullName
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
@@ -111,6 +114,11 @@ fun ProfileScreen(
     var accountBusy by remember(user.id) { mutableStateOf(false) }
     var accountFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
     var pendingEmail by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    val normalizedName = normalizeFullName(accountName)
+    val nameError = validateFullName(accountName)
+    val normalizedPhone = normalizePhilippineMobile(accountPhone)
+    val phoneError = if (accountPhone.isBlank()) "Mobile number is required." else if (normalizedPhone == null) "Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX)." else null
+    val emailError = if (accountEmail.isBlank()) "Email address is required." else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(accountEmail.trim()).matches()) "Enter a valid email address." else if (accountEmail.trim().equals(user.email, ignoreCase = true)) "Enter an email different from your current address." else null
 
     val initials = remember(user.name) {
         user.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").ifBlank { "TR" }
@@ -238,15 +246,19 @@ fun ProfileScreen(
                                                 label = { Text("Full name") },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                                                 singleLine = true,
+                                                isError = nameError != null,
+                                                supportingText = { nameError?.let { Text(it) } },
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                             OutlinedTextField(
                                                 value = accountPhone,
-                                                onValueChange = { accountPhone = it },
+                                                onValueChange = { accountPhone = it.filter { character -> character.isDigit() || character in "+ ()-." }.take(20) },
                                                 label = { Text("Mobile number") },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                                                 singleLine = true,
+                                                isError = phoneError != null,
+                                                supportingText = { Text(phoneError ?: "Accepted: 09XXXXXXXXX or +639XXXXXXXXX") },
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
@@ -255,7 +267,7 @@ fun ProfileScreen(
                                                     onClick = {
                                                         scope.launch {
                                                             accountBusy = true
-                                                            val result = repository.updateAccountProfile(accountName, accountPhone)
+                                                            val result = repository.updateAccountProfile(normalizedName, normalizedPhone ?: accountPhone.trim())
                                                             result.onSuccess {
                                                                 accountEditMode = false
                                                                 accountFeedback = "Account details saved and recorded in the account audit log."
@@ -266,9 +278,8 @@ fun ProfileScreen(
                                                         }
                                                     },
                                                     enabled = !accountBusy &&
-                                                        accountName.isNotBlank() &&
-                                                        accountPhone.isNotBlank() &&
-                                                        (accountName.trim() != user.name || accountPhone.trim() != user.phone.orEmpty()),
+                                                        nameError == null && phoneError == null &&
+                                                        (normalizedName != user.name || normalizedPhone != user.phone.orEmpty()),
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                                 ) { Text(if (accountBusy) "Saving…" else "Save changes") }
                                                 OutlinedButton(
@@ -301,10 +312,12 @@ fun ProfileScreen(
                                         ProfileDetail("Current email", user.email)
                                         OutlinedTextField(
                                             value = accountEmail,
-                                            onValueChange = { accountEmail = it },
+                                            onValueChange = { accountEmail = it.trimStart() },
                                             label = { Text("New email address") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                                             singleLine = true,
+                                            isError = emailError != null,
+                                            supportingText = { emailError?.let { Text(it) } },
                                             enabled = repository.supportsAccountEditing && !accountBusy,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
@@ -312,7 +325,7 @@ fun ProfileScreen(
                                             onClick = {
                                                 scope.launch {
                                                     accountBusy = true
-                                                    val result = repository.requestAccountEmailChange(accountEmail)
+                                                    val result = repository.requestAccountEmailChange(accountEmail.trim())
                                                     result.onSuccess { returnedPendingEmail ->
                                                         pendingEmail = returnedPendingEmail ?: accountEmail.trim()
                                                         accountFeedback = "Email change requested. Follow the confirmation instructions in the email(s) sent by Supabase. Your current address remains active until the change is confirmed."
@@ -322,7 +335,7 @@ fun ProfileScreen(
                                                     accountBusy = false
                                                 }
                                             },
-                                            enabled = repository.supportsAccountEditing && !accountBusy && accountEmail.isNotBlank() && !accountEmail.equals(user.email, ignoreCase = true),
+                                            enabled = repository.supportsAccountEditing && !accountBusy && emailError == null,
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         ) { Text("Request email change") }
                                         pendingEmail?.let {
