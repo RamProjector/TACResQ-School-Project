@@ -1,3 +1,16 @@
+## 2026-12-07 — Android Profile Security workspace
+
+- Base: latest `main`; branch: `agent/android-profile-security-workspace`.
+- The existing Android Profile → Security destination only rendered TOTP controls. The already-implemented owner-scoped `MyDevicesPanel` existed separately and was not reachable from Profile navigation.
+- Integrated an account-protection overview, TOTP controls, and My Devices inventory/history/revocation/lost-device recovery into the Profile Security destination.
+- Added repository capability gating so My Devices is hidden on the in-memory `FakeTacApi` rather than presenting demo placeholders as live device records. TOTP is likewise capability-gated.
+- Clarified that device-registry revocation does not terminate Supabase Auth sessions; current app sign-out remains a separate Profile action. The existing new-device-registration pause and SOS availability notice are preserved.
+- Notification permission controls remain in App settings. No admin-only passkeys, Auth session inventory, or authentication-event feed is falsely exposed on mobile.
+- Added `tools/test_android_profile_security_contract.py` and wired it into `.github/workflows/ci.yml`.
+- Not yet verified: exact-head Source checks, Android debug/release compilation, emulator/device acceptance. No production changes were made.
+
+---
+
 ## 2026-12-07 — Correlate Android password sign-in with trusted Auth session
 
 - Base revision: current `main` at `b247f02172f33b5b6ee08109924f2c4c29550978`.
