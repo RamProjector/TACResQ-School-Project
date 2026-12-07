@@ -46,12 +46,14 @@ checks = {
         and 'android:name="android.permission.USE_LOCATION_BUTTON"' in manifest
         and "LocationButton(" in map_screen
         and "LocationButtonTextType.None" in map_screen
-        and "onPermissionResult = { granted ->" in map_screen
+        and "onPermissionResult = onPrecisePermissionResult" in map_screen
+        and "onPrecisePermissionResult = { granted ->" in map_screen
     ),
     "approximate location remains available without granting session precision": (
         "locationProvider.hasApproximatePermission()" in map_screen
-        and "else if (locationProvider.hasApproximatePermission())" in map_screen
-        and "locationProvider.hasPrecisePermission()" in map_screen
+        and "fun hasApproximatePermission(): Boolean" in location_provider
+        and "hasPrecisePermission() || isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)" in location_provider
+        and "locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)" in map_screen
         and "Incident pins remain available" in map_screen
     ),
     "Android requests approximate updates with movement and cadence limits": all(text in location_provider for text in ('responderForegroundUpdates()', 'GRANULARITY_COARSE', 'RESPONDER_INTERVAL_MS = 12_000L', 'RESPONDER_MIN_DISTANCE_M = 20f')),
