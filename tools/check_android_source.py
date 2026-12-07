@@ -191,7 +191,7 @@ gps_map_location_contract = {
         "isLocationRequestInProgress = false",
         "onLocate = {",
         "if (locationProvider.hasPermission()) locateOnce() else onLocateClick()",
-        "showPreciseLocationButton = role != Role.REQUESTER && !locationProvider.hasPrecisePermission()",
+        "showPreciseLocationButton = mapStyleLoaded && role != Role.REQUESTER && !locationProvider.hasPrecisePermission()",
         "isLocationRequestInProgress = isLocationRequestInProgress",
         "LocationButtonTextType.None",
         "onPermissionResult = onPrecisePermissionResult",
