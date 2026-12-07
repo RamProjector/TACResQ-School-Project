@@ -584,7 +584,7 @@ for required in (
     "public.api_finalize_incident_media_edit_upload(uuid)",
     "public.api_remove_incident_media_attachment(uuid)",
     "left(p.proname, 4) = 'api_'",
-    "api_callable_count <> 56",
+    "api_callable_count <> 61",
     "api_invoker_count <> 11",
 ):
     assert required in definer_inventory, f"Application callable inventory is incomplete: {required}"
