@@ -308,17 +308,17 @@ BEGIN
   IF visible_profile_count <> 1 THEN
     RAISE EXCEPTION 'Active-account restrictive RLS must preserve the caller profile read';
   END IF;
-  PERFORM public.api_update_my_profile('Updated Contract Name', '+63917000992');
+  PERFORM public.api_update_my_profile('Updated Contract Name', '+63917000991');
   IF NOT EXISTS (
     SELECT 1 FROM public.profiles
     WHERE auth_user_id = auth.uid()
       AND name = 'Updated Contract Name'
-      AND phone = '+63917000992'
+      AND phone = '+63917000991'
   ) THEN
-    RAISE EXCEPTION 'Authenticated profile update did not project validated Auth metadata';
+    RAISE EXCEPTION 'Authenticated name update changed the existing profile phone or failed to project the name';
   END IF;
   BEGIN
-    PERFORM public.api_update_my_profile('', '+63917000992');
+    PERFORM public.api_update_my_profile('', '+63917000991');
     RAISE EXCEPTION 'Profile RPC unexpectedly accepted an empty name';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
@@ -350,19 +350,79 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
+  UPDATE auth.users
+  SET raw_user_meta_data = jsonb_set(
+    coalesce(raw_user_meta_data, '{}'::jsonb),
+    '{phone}', '"invalid-phone"'::jsonb, true
+  )
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND phone = '+63917000991'
+  ) THEN
+    RAISE EXCEPTION 'Unverified user metadata phone unexpectedly changed the trusted profile phone';
+  END IF;
+END;
+$auth_metadata_validation$;
+
+-- Pending Auth phone changes are audited without changing the trusted profile phone.
+DO $phone_change_request_contract$
+BEGIN
+  UPDATE auth.users
+  SET phone_change = '+639170000992'
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND phone = '+63917000991'
+  ) THEN
+    RAISE EXCEPTION 'Pending phone-change request unexpectedly changed the trusted profile phone';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND metadata = '{"changed_fields":["phone_change_requested"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Pending phone-change request did not create a privacy-safe audit event';
+  END IF;
+
   BEGIN
     UPDATE auth.users
-    SET raw_user_meta_data = jsonb_set(
-      coalesce(raw_user_meta_data, '{}'::jsonb),
-      '{phone}', '"invalid-phone"'::jsonb, true
-    )
+    SET phone = '+639170000992',
+        phone_confirmed_at = NULL
     WHERE id = auth.uid();
-    RAISE EXCEPTION 'Auth metadata trigger unexpectedly accepted an invalid phone';
+    RAISE EXCEPTION 'Auth trigger unexpectedly accepted an unverified phone change';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
+
+  UPDATE auth.users
+  SET phone = '+639170000992',
+      phone_confirmed_at = now(),
+      phone_change = ''
+  WHERE id = auth.uid();
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND phone = '+639170000992'
+  ) THEN
+    RAISE EXCEPTION 'Confirmed Auth phone was not projected to the profile';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND metadata = '{"changed_fields":["phone"]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Confirmed phone change did not create a privacy-safe audit event';
+  END IF;
 END;
-$auth_metadata_validation$;
+$phone_change_request_contract$;
 
 -- Audit rows are intentionally unreadable to authenticated clients. Verify the
 -- server-written event as the migration owner while retaining the same JWT
