@@ -38,6 +38,8 @@ assert "NEW.email_change IS NOT NULL" in MIGRATION
 assert "pg_catalog.btrim(NEW.email_change) <> ''" in MIGRATION
 assert "Confirmed Auth email was not projected to the profile" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "Pending email-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
+assert "Pending phone-change request did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
+assert "Confirmed phone change did not create a privacy-safe audit event" in (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text()
 assert "FOR UPDATE" in MIGRATION
 assert "v_profile.account_status IS DISTINCT FROM 'active'" in MIGRATION
 assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in " ".join(MIGRATION.split())
