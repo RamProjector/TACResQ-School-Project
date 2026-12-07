@@ -204,8 +204,6 @@ PENDING = {
     # PR #411: applied to hosted Supabase under the live ledger version alias below.
     "20261207120000_self_service_profile_updates.sql",
     "20261207130000_admin_account_profile_investigation_events.sql",
-    # PR #412: Auth-verified phone changes; repository-only until migration approval.
-    "20261207150000_require_verified_phone_for_profile.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -229,6 +227,10 @@ LIVE_VERSION_ALIASES = {
     "20261207130000_admin_account_profile_investigation_events.sql": (
         "20261207050526",
         "admin_account_profile_investigation_events",
+    ),
+    "20261207150000_require_verified_phone_for_profile.sql": (
+        "20261207063307",
+        "require_verified_phone_for_profile",
     ),
 }
 UNAPPLIED_DRAFTS = {
@@ -294,8 +296,6 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: do not apply to hosted Supabase until explicitly approved.
     "20261207080000_public_incident_references.sql",
-    # PR #412: Auth-verified phone changes and duplicate pending-number guard; not deployed.
-    "20261207150000_require_verified_phone_for_profile.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second
