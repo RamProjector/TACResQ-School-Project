@@ -391,7 +391,7 @@ fun IncidentHistoryListItem(
                     StatusPill(incident.status)
                 }
                 Text(
-                    "Incident #${incident.id}",
+                    incident.publicNumberLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -439,7 +439,7 @@ fun IncidentHistoryDetail(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Incident #${incident.id}",
+                        incident.publicNumberLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
