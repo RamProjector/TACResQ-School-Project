@@ -51,6 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tacresq.app.data.model.User
@@ -233,6 +236,7 @@ fun ProfileScreen(
                                                 value = accountName,
                                                 onValueChange = { accountName = it },
                                                 label = { Text("Full name") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                                                 singleLine = true,
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
@@ -241,6 +245,7 @@ fun ProfileScreen(
                                                 value = accountPhone,
                                                 onValueChange = { accountPhone = it },
                                                 label = { Text("Mobile number") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                                                 singleLine = true,
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
@@ -298,6 +303,7 @@ fun ProfileScreen(
                                             value = accountEmail,
                                             onValueChange = { accountEmail = it },
                                             label = { Text("New email address") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                                             singleLine = true,
                                             enabled = repository.supportsAccountEditing && !accountBusy,
                                             modifier = Modifier.fillMaxWidth(),
