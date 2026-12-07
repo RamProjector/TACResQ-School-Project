@@ -227,6 +227,13 @@ BEGIN
     RAISE EXCEPTION 'Mobile number must contain 7 to 15 digits' USING ERRCODE = '22023';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.auth_user_id = v_uid AND p.account_status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'An active account is required to edit profile details' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_user
   FROM auth.users
   WHERE id = v_uid
