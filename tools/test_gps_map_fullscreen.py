@@ -40,7 +40,10 @@ assert 'Text("Field units", maxLines = 1)' not in map_screen
 assert "onLocate = {" in map_screen
 assert "if (locationProvider.hasPermission()) locateOnce() else onLocateClick()" in map_screen
 assert "if (role != Role.REQUESTER && isLocationRequestInProgress)" not in map_screen
-assert "LocationButton(" not in map_screen
+assert "LocationButton(" in map_screen
+assert "showPreciseLocationButton = mapStyleLoaded && role != Role.REQUESTER && !locationProvider.hasPrecisePermission()" in map_screen
+assert "onPrecisePermissionResult = { granted ->" in map_screen
+assert "fun showAllVisiblePoints()" in map_screen
 assert "showNavigationActions = role != Role.REQUESTER" in map_screen
 assert "MapLoadStatusOverlay(isLoading = !mapDataLoaded && !mapLoadError)" in map_screen
 assert "if (isLocationRequestInProgress) return" in map_screen
