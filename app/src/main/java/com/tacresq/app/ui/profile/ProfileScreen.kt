@@ -279,7 +279,7 @@ fun ProfileScreen(
                                                     },
                                                     enabled = !accountBusy &&
                                                         nameError == null && phoneError == null &&
-                                                        (normalizedName != user.name || normalizedPhone != user.phone.orEmpty()),
+                                                        (normalizedName != user.name || normalizedPhone != normalizePhilippineMobile(user.phone.orEmpty())),
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                                 ) { Text(if (accountBusy) "Saving…" else "Save changes") }
                                                 OutlinedButton(
