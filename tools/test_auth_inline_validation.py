@@ -75,6 +75,8 @@ required = (
     "Signing in…",
     "Verifying…",
     "Sending…",
+    "Account recovery",
+    "contentDescription = \"TACResQ app icon\"",
 )
 missing = [snippet for snippet in required if snippet not in source]
 if missing:
