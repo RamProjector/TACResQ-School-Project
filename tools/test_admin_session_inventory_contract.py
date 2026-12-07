@@ -276,6 +276,7 @@ for marker in (
     "actor_auth_user_id",
     "auth_session_id",
     "test_successful_login_does_not_attribute_a_mismatched_token_subject",
+    "Http::assertSentCount(2)",
 ):
     assert marker in auth_proxy_test, f"Missing password-grant correlation regression: {marker}"
 assert app_action_test.startswith("BEGIN;")
