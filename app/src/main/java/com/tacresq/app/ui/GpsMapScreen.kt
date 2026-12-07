@@ -2860,7 +2860,7 @@ fun GpsMapScreen(
                         ) {
                             androidx.compose.material3.Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
+                                contentDescription = "Locate me or refresh my current location",
                             )
                         }
                     } else if (role != Role.REQUESTER && !locationProvider.hasApproximatePermission()) {
@@ -2870,7 +2870,7 @@ fun GpsMapScreen(
                         ) {
                             androidx.compose.material3.Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                contentDescription = if (deviceFix == null) "Locate me" else "Refresh location",
+                                contentDescription = "Locate me or refresh my current location",
                             )
                         }
                     } else if (role != Role.REQUESTER) {
