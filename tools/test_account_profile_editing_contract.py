@@ -31,12 +31,14 @@ assert "raw_user_meta_data" in MIGRATION
 assert "Name must contain between 1 and 120 characters" in MIGRATION
 assert "Mobile number must contain 7 to 15 digits" in MIGRATION
 assert "An active account is required to change account identity" in MIGRATION
+assert "FOR UPDATE" in MIGRATION
+assert "v_profile.account_status IS DISTINCT FROM 'active'" in MIGRATION
 assert "REVOKE ALL ON FUNCTION public.api_update_my_profile(text, text) FROM PUBLIC, anon" in " ".join(MIGRATION.split())
 
 # Android uses the RPC for name/phone and Supabase Auth for email confirmation.
 assert "interface TacAccountApi" in API
 assert "api_update_my_profile" in REMOTE
-assert 'auth.updateUser(UpdateAuthEmailRequest(normalized))' in REMOTE
+assert 'auth.updateUser(UpdateAuthEmailRequest(normalized), AppConfig.AUTH_REDIRECT_URL)' in REMOTE
 assert "requestAccountEmailChange" in REPOSITORY
 assert "pendingAccountEmailChange" in REPOSITORY
 assert "updateAccountProfile" in REPOSITORY
