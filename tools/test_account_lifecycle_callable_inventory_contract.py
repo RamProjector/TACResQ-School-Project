@@ -58,7 +58,7 @@ assert "55 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_signatures) <> 49" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 55" in callable_runtime_contract
+assert "api_callable_count <> 56" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 assert "expected 55/44/11" in callable_runtime_contract
 
@@ -549,7 +549,7 @@ for required in (
     "public.api_finalize_incident_media_edit_upload(uuid)",
     "public.api_remove_incident_media_attachment(uuid)",
     "left(p.proname, 4) = 'api_'",
-    "api_callable_count <> 55",
+    "api_callable_count <> 56",
     "api_invoker_count <> 11",
 ):
     assert required in definer_inventory, f"Application callable inventory is incomplete: {required}"
