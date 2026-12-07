@@ -96,7 +96,7 @@ checks = {
         and '"Emergency activity"' in privacy
         and '"View full privacy notice"' in privacy
         and '"View account deletion information"' in privacy
-        and '"An in-app deletion request is not available."' in privacy
+        and '"An in-app deletion request is not available."' in profile
         and "PrivacySummaryRow(" in profile
         and "showPrivacyPolicyDialog = true" in privacy
         and "showAccountDeletionDialog = true" in privacy
