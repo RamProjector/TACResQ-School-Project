@@ -298,7 +298,7 @@ class TacRepository(
         val recoveryApi = api as? TacPasswordRecoveryApi
             ?: throw ApiException("Password recovery is unavailable in demo mode.")
         val recovery = recoveryApi.verifyPasswordRecovery(tokenHash)
-        prepareRecoverySession(recovery, recovery.mfaFactors)
+        prepareRecoverySession(recovery, emptyList())
     }
 
     override suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit> = call {
