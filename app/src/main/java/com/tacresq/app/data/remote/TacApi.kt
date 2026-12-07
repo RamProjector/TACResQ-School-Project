@@ -89,6 +89,22 @@ data class AuthEmailChangeResponse(
     @SerializedName("new_email") val newEmail: String? = null,
 )
 
+/** Supabase-backed, caller-scoped account-deletion request workflow. */
+interface TacAccountDeletionApi {
+    suspend fun requestAccountDeletion(confirmation: String, reason: String?): AccountDeletionRequest
+    suspend fun myAccountDeletionRequest(): AccountDeletionRequest?
+    suspend fun withdrawAccountDeletionRequest(): Boolean
+}
+
+data class AccountDeletionRequest(
+    @SerializedName("request_id") val requestId: String,
+    val status: String,
+    @SerializedName("requested_at") val requestedAt: String,
+    @SerializedName("reviewed_at") val reviewedAt: String? = null,
+    @SerializedName("review_note") val reviewNote: String? = null,
+    @SerializedName("completed_at") val completedAt: String? = null,
+)
+
 interface TacNotificationApi {
     suspend fun myNotifications(limit: Int): List<UserNotification>
     suspend fun myUnreadNotificationsPage(
