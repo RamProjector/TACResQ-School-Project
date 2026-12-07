@@ -11,6 +11,8 @@ import java.net.URISyntaxException
 internal object AuthCallbackMessage {
     const val MESSAGE =
         "TACResQ received the return link. For your safety, sign in with your email and password. If sign-in fails, reopen the confirmation email or request a new confirmation link."
+    const val EMAIL_CHANGE_MESSAGE =
+        "TACResQ received the email-change return link. Open Account and refresh to check the email address confirmed by Supabase."
 
     fun recoveryTokenHash(rawUri: String?): String? {
         val uri = parseExpectedCallback(rawUri) ?: return null
@@ -39,7 +41,29 @@ internal object AuthCallbackMessage {
         if (rawUri.isNullOrBlank()) return null
         if (parseExpectedCallback(rawUri) == null) return null
         if (recoveryTokenHash(rawUri) != null) return null
+        if (isEmailChangeReturn(rawUri)) return EMAIL_CHANGE_MESSAGE
         return MESSAGE
+    }
+
+    /**
+     * The URI is never treated as proof of email verification. It only selects
+     * safe guidance; the Account screen must confirm the result from Supabase.
+     */
+    private fun isEmailChangeReturn(rawUri: String?): Boolean {
+        val uri = parseExpectedCallback(rawUri) ?: return false
+        if (uri.rawFragment != null) return false
+        val pairs = uri.rawQuery?.split('&') ?: return false
+        return try {
+            pairs.mapNotNull { pair ->
+                val separator = pair.indexOf('=')
+                if (separator <= 0) return@mapNotNull null
+                val key = java.net.URLDecoder.decode(pair.substring(0, separator), Charsets.UTF_8.name())
+                val value = java.net.URLDecoder.decode(pair.substring(separator + 1), Charsets.UTF_8.name())
+                key to value
+            }.filter { it.first == "type" }.singleOrNull()?.second == "email_change"
+        } catch (_: IllegalArgumentException) {
+            false
+        }
     }
 
     private fun parseExpectedCallback(rawUri: String?): URI? {
