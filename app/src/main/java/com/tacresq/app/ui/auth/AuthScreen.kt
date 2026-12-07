@@ -700,7 +700,6 @@ fun AuthScreen(
                     state.info?.let { AuthStatusBanner(it, AuthStatusTone.INFO) }
                     state.mfaError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
                     Button(
-                        shape = RoundedCornerShape(14.dp),
                         onClick = { vm.completeMfaLogin(mfaCode) },
                         enabled = !state.loading && mfaCode.length == 6,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -865,7 +864,6 @@ fun AuthScreen(
                 }
 
                 Button(
-                        shape = RoundedCornerShape(14.dp),
                     onClick = {
                         passwordVisible = false
                         if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
