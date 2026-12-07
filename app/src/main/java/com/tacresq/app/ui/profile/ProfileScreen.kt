@@ -52,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.repo.TacRepository
-import com.tacresq.app.ui.StatusPill
+import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 
