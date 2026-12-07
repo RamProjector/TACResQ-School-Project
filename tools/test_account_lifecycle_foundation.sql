@@ -376,6 +376,30 @@ $auth_metadata_validation$;
 -- Pending Auth phone changes are audited without changing the trusted profile phone.
 DO $phone_change_request_contract$
 BEGIN
+  -- A second account reserves another pending number. A duplicate pending
+  -- request must fail before Auth can issue an OTP for the same destination.
+  INSERT INTO auth.users (id, email, raw_user_meta_data)
+  VALUES (
+    '00000000-0000-4000-8000-000000000997',
+    'account-lifecycle-phone-collision@example.test',
+    '{"name":"Phone Collision Contract","phone":"+63917000997","role":"requester"}'::jsonb
+  );
+  UPDATE auth.users
+  SET phone_change = '+639170000993'
+  WHERE id = '00000000-0000-4000-8000-000000000997';
+
+  BEGIN
+    UPDATE auth.users
+    SET phone_change = '+639170000993'
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Duplicate pending phone-change number was unexpectedly accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  DELETE FROM auth.users
+  WHERE id = '00000000-0000-4000-8000-000000000997';
+
   UPDATE auth.users
   SET phone_change = '+639170000992'
   WHERE id = auth.uid();
