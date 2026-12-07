@@ -41,6 +41,7 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,6 +111,12 @@ fun ProfileScreen(
 
     val initials = remember(user.name) {
         user.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").ifBlank { "TR" }
+    }
+
+    LaunchedEffect(selectedPage, user.id, repository) {
+        if (selectedPage == "Account" && repository.supportsAccountEditing) {
+            repository.pendingAccountEmailChange().onSuccess { pendingEmail = it }
+        }
     }
 
     NavigableListDetailPaneScaffold(
