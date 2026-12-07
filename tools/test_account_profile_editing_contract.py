@@ -30,7 +30,10 @@ assert "interface TacAccountApi" in API
 assert "api_update_my_profile" in REMOTE
 assert 'auth.updateUser(UpdateAuthEmailRequest(normalized))' in REMOTE
 assert "requestAccountEmailChange" in REPOSITORY
+assert "pendingAccountEmailChange" in REPOSITORY
 assert "updateAccountProfile" in REPOSITORY
+assert "pendingEmailChange" in REMOTE
+assert "new_email" in REMOTE
 assert "Request email change" in SCREEN
 assert "Refresh after email verification" in SCREEN
 assert "account audit log" in SCREEN
