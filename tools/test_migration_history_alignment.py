@@ -201,6 +201,10 @@ PENDING = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: source migration is committed but not applied to hosted Supabase.
     "20261207080000_public_incident_references.sql",
+    # PR #411: self-service account profile and Auth email synchronization; repository-only until approval.
+    "20261207120000_self_service_profile_updates.sql",
+    # PR #411: expose profile update audit events in the protected Admin investigation feed.
+    "20261207130000_admin_account_profile_investigation_events.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
