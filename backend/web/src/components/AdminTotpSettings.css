@@ -11,3 +11,32 @@
 .admin-totp-enrollment .mfa-secret-field { display: flex; gap: 8px; min-width: 0; }
 .admin-totp-enrollment .mfa-secret-field input { min-width: 0; flex: 1; }
 .admin-totp-pending { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--admin-border, #d5dbe2); border-radius: 8px; }
+
+/* Switch-inspired setting control: the displayed state remains provider-derived;
+   clicking starts the existing verified enrollment or removal workflow. */
+.admin-totp-toggle {
+  position: relative; display: inline-flex; align-items: center; width: fit-content; min-height: 42px;
+  padding: 5px 0 5px 62px; border: 0; border-radius: 6px; color: var(--admin-text, #263c3e);
+  background: transparent; font: inherit; font-size: 12px; font-weight: 750; text-align: left;
+  cursor: pointer; transition: color .16s ease, opacity .16s ease;
+}
+.admin-totp-toggle::before {
+  position: absolute; left: 0; top: 50%; width: 48px; height: 28px; content: "";
+  transform: translateY(-50%); border: 2px solid #263c3e; border-radius: 999px;
+  background: #64756d; transition: background .18s ease, border-color .18s ease;
+}
+.admin-totp-toggle::after {
+  position: absolute; left: 4px; top: 50%; width: 20px; height: 20px; content: "";
+  transform: translateY(-50%); border: 1px solid #263c3e; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(20,42,49,.2); transition: transform .18s ease;
+}
+.admin-totp-toggle[aria-checked="true"]::before { border-color: #28735d; background: #28735d; }
+.admin-totp-toggle[aria-checked="true"]::after { transform: translate(20px, -50%); }
+.admin-totp-toggle:hover:not(:disabled) { color: #28735d; }
+.admin-totp-toggle:focus-visible { outline: 3px solid rgba(243,106,67,.35); outline-offset: 3px; }
+.admin-totp-toggle:disabled { opacity: .78; cursor: not-allowed; }
+.admin-totp-toggle-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.admin-totp-toggle-row__progress { display: inline-flex; align-items: center; gap: 6px; color: #43574e; font-size: 12px; font-weight: 650; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-totp-toggle, .admin-totp-toggle::before, .admin-totp-toggle::after { transition: none; }
+}

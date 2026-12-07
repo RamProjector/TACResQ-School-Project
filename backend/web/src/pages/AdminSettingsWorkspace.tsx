@@ -1,4 +1,4 @@
-import { Eye, LockKeyhole, RotateCcw, Save, Settings, SlidersHorizontal } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
 import AdminTotpSettings from "@/components/AdminTotpSettings";
 import AdminSecurityStatus from "@/components/AdminSecurityStatus";
 import AdminPasskeys from "@/components/AdminPasskeys";
@@ -21,10 +21,10 @@ type AdminSettingsWorkspaceProps = {
 };
 
 const settingsPages = [
-  { id: "general", label: "Workspace", icon: SlidersHorizontal },
-  { id: "accessibility", label: "Accessibility", icon: Eye },
-  { id: "security", label: "Sign-in & security", icon: LockKeyhole },
-] satisfies { id: AdminSettingsPage; label: string; icon: typeof Settings }[];
+  { id: "general", label: "Workspace" },
+  { id: "accessibility", label: "Accessibility" },
+  { id: "security", label: "Sign-in & security" },
+] satisfies { id: AdminSettingsPage; label: string }[];
 
 const settingsTitles: Record<AdminSettingsPage, string> = {
   general: "Workspace preferences",
@@ -52,25 +52,14 @@ export default function AdminSettingsWorkspace({
   return (
     <section className="admin-panel admin-settings-panel" aria-labelledby="admin-settings-title">
       <div className="admin-panel__heading">
-        <div>
-          <p className="admin-eyebrow">YOUR WORKSPACE</p>
-          <h2 id="admin-settings-title"><Settings size={19} /> {settingsTitles[settingsPage]}</h2>
-        </div>
+        <h2 id="admin-settings-title">{settingsTitles[settingsPage]}</h2>
         <span className="admin-count">
           {editablePage ? (preferencesDirty ? "Unsaved changes" : "Saved on this device") : "Account security"}
         </span>
       </div>
 
-      <div className="admin-settings-overview">
-        <div className="admin-settings-overview__copy">
-          <span className="admin-settings-overview__mark"><Settings size={18} /></span>
-          <div><strong>Workspace preferences</strong><p>Adjust the interface and accessibility settings.</p></div>
-        </div>
-        <div className="admin-settings-overview__meta"><span>WORKSPACE</span><span>ACCOUNT SECURITY</span></div>
-      </div>
-
       <nav className="admin-settings-nav" aria-label="Settings pages">
-        {settingsPages.map(({ id, label, icon: Icon }) => (
+        {settingsPages.map(({ id, label }) => (
           <button
             key={id}
             type="button"
@@ -78,7 +67,7 @@ export default function AdminSettingsWorkspace({
             aria-current={settingsPage === id ? "page" : undefined}
             onClick={() => onNavigate(id)}
           >
-            <Icon size={15} aria-hidden="true" /><span>{label}</span>
+            {label}
           </button>
         ))}
       </nav>

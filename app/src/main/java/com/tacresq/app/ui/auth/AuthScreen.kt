@@ -71,6 +71,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+private val AuthControlShape = RoundedCornerShape(14.dp)
+private val AuthCardShape = RoundedCornerShape(28.dp)
+
 enum class PasswordRecoveryStage {
     NONE,
     REQUEST,
@@ -632,7 +635,7 @@ fun AuthScreen(
 
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = AuthCardShape,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
             colors = androidx.compose.material3.CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -689,7 +692,7 @@ fun AuthScreen(
                         }
                     }
                     OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         value = mfaCode,
                         onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
                         label = { Text("Authenticator code") },
@@ -703,7 +706,7 @@ fun AuthScreen(
                         onClick = { vm.completeMfaLogin(mfaCode) },
                         enabled = !state.loading && mfaCode.length == 6,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                     ) {
                         if (state.loading) {
                             CircularProgressIndicator(
@@ -770,7 +773,7 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         value = name,
                         onValueChange = { name = it; vm.clearFieldError("name") },
                         label = { Text("Full name (required)") },
@@ -782,7 +785,7 @@ fun AuthScreen(
                         },
                     )
                     OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         value = phone,
                         onValueChange = { phone = it; vm.clearFieldError("phone") },
                         label = { Text("Mobile number (required)") },
@@ -796,7 +799,7 @@ fun AuthScreen(
                     )
                 }
                 OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                     value = email,
                     onValueChange = { email = it; vm.clearFieldError("email") },
                     label = { Text("Email address (required)") },
@@ -813,7 +816,7 @@ fun AuthScreen(
                     },
                 )
                 OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                     value = password,
                     onValueChange = { password = it; vm.clearFieldError("password") },
                     label = { Text("Password (required)") },
@@ -870,7 +873,7 @@ fun AuthScreen(
                     },
                     enabled = !state.loading && (registering || state.retryAfterSeconds == 0),
                     modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = AuthControlShape,
                 ) {
                     if (state.loading) {
                         CircularProgressIndicator(
@@ -914,7 +917,7 @@ private fun AuthStatusBanner(message: String, tone: AuthStatusTone) {
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = AuthControlShape,
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = container),
         border = BorderStroke(1.dp, content.copy(alpha = 0.16f)),
     ) {
@@ -954,7 +957,7 @@ private fun PasswordRecoveryScreen(
         Text("TACResQ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = AuthCardShape,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -977,7 +980,7 @@ private fun PasswordRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         value = email,
                         onValueChange = onEmailChanged,
                         label = { Text("Email address") },
@@ -1009,7 +1012,7 @@ private fun PasswordRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         label = { Text("New password") },
@@ -1024,7 +1027,7 @@ private fun PasswordRecoveryScreen(
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                     OutlinedTextField(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = { Text("Confirm new password") },
@@ -1043,37 +1046,37 @@ private fun PasswordRecoveryScreen(
                 }
                 when (state.recoveryStage) {
                     PasswordRecoveryStage.REQUEST -> Button(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         onClick = onRequest,
                         enabled = email.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send recovery link") }
                     PasswordRecoveryStage.SENDING -> Button(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     PasswordRecoveryStage.EMAIL_SENT -> Button(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         onClick = onRequest,
                         enabled = state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send another link") }
                     PasswordRecoveryStage.SET_PASSWORD -> Button(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         onClick = { onUpdatePassword(newPassword, confirmPassword) },
                         enabled = newPassword.isNotBlank() && confirmPassword.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Update password") }
                     PasswordRecoveryStage.SAVING_PASSWORD -> Button(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     PasswordRecoveryStage.COMPLETE -> Button(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         onClick = onCancel,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Back to sign in") }

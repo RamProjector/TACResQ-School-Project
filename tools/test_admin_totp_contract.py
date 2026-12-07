@@ -91,13 +91,17 @@ for state_update in (
 assert "if (mountedRef.current) {\n        await refresh();" in disable_body, (
     "TOTP disable failure must skip refresh after unmount."
 )
-assert 'if (mountedRef.current) {\n          setError("TOTP could not be disabled.' in disable_body, (
+assert re.search(
+    r'if \(mountedRef[.]current\) \{\s*setCode\(""\);\s*setError\("TOTP could not be disabled[.]',
+    disable_body,
+), (
     "TOTP disable failure feedback must be guarded after refresh."
 )
 assert "if (mountedRef.current) setBusy(false);" in disable_body, (
     "TOTP disable finally must not update busy state after unmount."
 )
 assert 'role="switch"' in totp_settings and 'aria-checked={true}' in totp_settings and 'aria-checked={false}' in totp_settings
+assert totp_settings.count('aria-label="Administrator TOTP"') == 2, "Both TOTP switch states must expose one stable, visible-label-matching accessible name."
 assert 'auth.mfa.enroll({' in totp_settings and 'auth.mfa.challengeAndVerify' in totp_settings
 assert 'auth.mfa.unenroll' in totp_settings and 'auth.signOut({ scope: "global" })' in totp_settings
 assert "Previously issued access tokens may remain valid until they expire" in totp_settings, "Disabling MFA must disclose the access-token expiry window before confirmation."
@@ -114,8 +118,8 @@ assert 'return { state: "ready" };' in gate, "An administrator with TOTP off mus
 
 assert "[session?.user.id, session?.access_token, passwordRecovery]" in home, "Profile role must be rechecked when the auth token/session changes, and profile reads must be skipped while a password recovery session is active."
 assert "<AdminMfaGate key={session.access_token}" in home, "A new auth session must restart the Admin MFA gate."
-assert 'className="admin-security-intro"' in admin
-assert "<AdminDeviceSecurity" in admin and "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace
+assert "AdminDeviceSecurity" not in admin and "Device security" not in admin, "The retired Device Security workspace must not reappear in Admin navigation or rendering."
+assert "<AdminSecurityStatus />" in settings_workspace and "<AdminPasskeys />" in settings_workspace, "Personal account security remains in Settings."
 assert "Administrator access requires Google Authenticator TOTP." not in admin
 assert 'activeSection === "audit" && <AuditLogsPage profile={profile} />' in admin and 'aria-labelledby="admin-system-logs-title"' in (ROOT / "backend/web/src/pages/AuditLogsPage.tsx").read_text(), "System logs must use the dedicated searchable investigation page with its visible heading as the accessible name."
 assert "previousFocus = useRef<HTMLElement | null>(null)" in admin, "The role-change dialog must remember its opener for keyboard focus restoration."
@@ -158,7 +162,7 @@ for requirement in (
     assert requirement in analytics_validator, f"Analytics response validation omits {requirement}"
 assert r"/^\d{4}-\d{2}-\d{2}$/" in analytics_validator, "Analytics day validation must use a real YYYY-MM-DD digit pattern."
 assert 'new Date(point.day + "T00:00:00Z")' in analytics_validator, "Analytics day keys must be validated as timezone-neutral dates."
-assert 'new Date(point.day + "T00:00:00Z").toLocaleDateString' in admin and 'timeZone: "UTC"' in admin, "Daily analytics labels must not shift based on the administrator's browser timezone."
+assert 'function formatAnalyticsDay(value: string)' in admin and 'new Date(value + "T00:00:00Z")' in admin and 'timeZone: "UTC"' in admin, "Daily analytics labels must not shift based on the administrator's browser timezone."
 assert "admin-audit-panel" not in admin
 assert "api_admin_list_audit_logs_page" in supabase_client
 assert '<h3 id={"audit-technical-title-" + event.event_id}>Technical context</h3>' in audit_page, "Internal identifiers must remain in the separate technical-context disclosure."
@@ -180,7 +184,6 @@ assert "Do not silently enroll or delete factors during" in gate
 assert 'return { state: "ready" };' in gate
 security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text()
 passkeys = (ROOT / "backend/web/src/components/AdminPasskeys.tsx").read_text()
-device_security = (ROOT / "backend/web/src/components/AdminDeviceSecurity.tsx").read_text()
 assert 'import AdminSecurityStatus from "@/components/AdminSecurityStatus"' in settings_workspace
 assert "<AdminSecurityStatus />" in settings_workspace
 assert "getAuthenticatorAssuranceLevel()" in security_status
@@ -200,7 +203,11 @@ backup_enrollment = security_status.split("async function addBackupAuthenticator
 assert "getAuthenticatorAssuranceLevel()" in backup_enrollment, "Backup enrollment must recheck the live session rather than trust a stale rendered MFA snapshot."
 assert 'aal.currentLevel !== "aal2" || !usedTotp' in backup_enrollment, "Backup enrollment must require fresh TOTP-verified AAL2 immediately before creating a factor."
 assert "enrollment.secret" in security_status and "enrollment.qrCode" in security_status
-assert "auth.mfa.unenroll({ factorId: enrollment.factorId })" in security_status, "Only the pending factor created by this enrollment flow may be cancelled."
+assert "auth.mfa.unenroll({ factorId: currentFactor.id })" in security_status, "Backup cancellation must remove only the freshly re-read factor."
+cancel_backup_body = security_status.split("async function cancelBackupEnrollment()", 1)[1].split("\n  return (", 1)[0]
+assert "auth.mfa.listFactors()" in cancel_backup_body and 'currentFactor.status !== "unverified"' in cancel_backup_body, "Backup cancellation must re-read provider status and refuse to remove a factor verified in another session."
+assert cancel_backup_body.find('currentFactor.status !== "unverified"') < cancel_backup_body.find("auth.mfa.unenroll({ factorId: currentFactor.id })"), "A fresh unverified-status check must precede backup-factor cancellation."
+assert "if (!mountedRef.current) return;" in cancel_backup_body, "Backup cancellation must stop before provider mutation if the Settings view has unmounted."
 assert "auth.mfa.unenroll(" not in gate, "The sign-in gate must not add or remove authenticator factors."
 assert "cancelEnrollment" not in gate, "Pending-factor cleanup belongs to the account Settings control."
 assert "auth.mfa.unenroll(" not in gate.split("async function prepareAdminMfa()", 1)[1].split("export default function AdminMfaGate", 1)[0], "Sign-in preparation must not delete pending factors from other devices."
@@ -229,19 +236,6 @@ assert "currently enabled protected Admin operations" in passkeys
 assert "not a replacement for Google Authenticator TOTP" in passkeys
 assert "complete a real browser or hardware-key test before relying on it" in passkeys
 assert "protected role changes and device-registry revocation may be unavailable" in passkeys
-assert "Mark registration revoked" in device_security
-assert "invalidate already-issued access tokens" in device_security
-assert "not an immediate device lockout" in device_security
-assert "does not revoke Supabase Auth sessions" in device_security
-assert "admin-device-security__scope-note" in device_security
-assert "Android device registration is paused" in device_security
-assert "browser registry enrollment is not implemented" in device_security
-assert "not a complete device inventory" in device_security
-assert "CSV exports are capped at 2,000 records" in device_security
-assert "Auth-session identifiers" in device_security
-assert "store them only in approved restricted locations" in device_security
-assert "Export events (max 2,000)" in device_security
-assert "Export history (max 2,000)" in device_security
 assert "admin-security-status__danger-action" in security_status
 assert "parseTotpFactorInventory(factorsResult.data?.all)" in security_status
 assert 'if (candidate.factor_type !== "totp") continue;' in security_status
@@ -409,9 +403,8 @@ assert audit_insert > profile_update, (
 )
 assert "trim(p_reason)" in role_body and "user_role_changed" in role_body
 
-# Security keeps the live controls visible and moves long deployment caveats
-# into a collapsed disclosure; the Activity Log is the single event-history view.
-assert 'className="admin-security-intro"' in admin
+# Personal account security stays in Settings; the separate device registry page is retired.
+assert "AdminDeviceSecurity" not in admin
 assert '<h2 id="admin-security-status-title"><ShieldCheck size={19} /> Current MFA status</h2>' in security_status, "The live MFA status component must retain its current-status heading."
 assert "Recent authentication and device-security events" not in admin
 assert "Admin access review" not in admin
@@ -540,4 +533,39 @@ for marker in (
 assert "mfa/webauthn" in webauthn_step_up and "totp" not in webauthn_step_up.split("create or replace function private.tacresq_require_recent_admin_webauthn_step_up", 1)[1].split("$function$;", 1)[0], "WebAuthn helper must delegate TOTP/AAL2 enforcement to the shared Admin MFA guard"
 assert "experimental: { passkey: true }" not in (ROOT / "backend/web/src/lib/supabase.ts").read_text(), "MFA WebAuthn must not depend on passwordless passkey opt-in"
 
+assert '<p>Scan the QR code with Google Authenticator, then verify a current six-digit code to turn TOTP on.</p>' in totp_settings
+assert '<p>"Scan the QR code' not in totp_settings, "TOTP enrollment instructions must not display stray quotation marks."
 print("Admin TOTP + WebAuthn step-up, investigation-feed MFA ordering, role-change atomicity, wrapper grants, and audit RLS contracts passed.")
+
+assert 'const codeInputRef = useRef<HTMLInputElement>(null)' in totp_settings
+assert '<input ref={codeInputRef} id="admin-totp-enroll-code"' in totp_settings
+assert '<input ref={codeInputRef} id="admin-totp-disable-code"' in totp_settings
+assert 'setCode("");\n        setError("That code could not be verified.' in totp_settings
+assert 'setCode("");\n          setError("TOTP could not be disabled.' in totp_settings
+assert totp_settings.count('codeInputRef.current?.focus()') == 2, "Failed TOTP verification must clear the one-time code and restore focus to its input."
+
+security_status = (ROOT / "backend/web/src/components/AdminSecurityStatus.tsx").read_text(encoding="utf-8")
+assert 'const backupCodeInputRef = useRef<HTMLInputElement>(null)' in security_status
+assert 'const removalCodeInputRef = useRef<HTMLInputElement>(null)' in security_status
+assert '<input ref={backupCodeInputRef} id="admin-backup-code"' in security_status
+assert '<input ref={removalCodeInputRef}' in security_status
+assert "pendingEnrollmentId" not in security_status, "Navigation must not automatically unenroll a pending factor that another session may have verified."
+assert "useEffect(() => () => {" not in security_status, "Unmount must preserve pending factors; cancellation must remain an explicit account-owner action."
+assert re.search(r'setVerificationCode\(""\);\s*setActionError\(safeAuthErrorMessage\(cause, "The authenticator code could not be verified[.]', security_status), "Failed backup-code verification must clear the code and report a safe error."
+assert re.search(r'setRemovalCode\(""\);\s*setActionError\(safeAuthErrorMessage\(cause, "The authenticator factor could not be removed[.]', security_status), "Failed factor removal must clear the code and report a safe error."
+assert 'backupCodeInputRef.current?.focus()' in security_status and 'removalCodeInputRef.current?.focus()' in security_status
+backup_verify_body = security_status.split("async function verifyBackupAuthenticator", 1)[1].split("async function signOutAllDevices", 1)[0]
+assert "let factorVerified = false" in backup_verify_body and "factorVerified = true" in backup_verify_body
+assert "if (factorVerified)" in backup_verify_body and "await refresh()" in backup_verify_body
+assert "backup authenticator was verified, but this session could not be confirmed at TOTP-verified AAL2" in backup_verify_body
+
+assert 'const totpCodeInputRef = useRef<HTMLInputElement>(null)' in passkeys
+assert '<input ref={totpCodeInputRef} id={`admin-webauthn-totp-${item.id}`}' in passkeys
+assert 'aria-describedby={`admin-webauthn-totp-help-${item.id}`}' in passkeys
+assert 'window.requestAnimationFrame(() => totpCodeInputRef.current?.focus())' in passkeys
+assert 'let keepRemovalPrompt = true' in passkeys
+assert 'keepRemovalPrompt = false;\n        setPendingRemovalId(null);' in passkeys
+assert '.admin-passkeys__item-content > strong' in (ROOT / "backend/web/src/components/AdminPasskeys.css").read_text(encoding="utf-8")
+
+assert 'code === "mfa_web_authn_enroll_not_enabled"' in passkeys, "Use Supabase's documented WebAuthn enrollment-disabled error code."
+assert 'code === "mfa_web_authn_verify_not_enabled"' in passkeys, "Use Supabase's documented WebAuthn verification-disabled error code."

@@ -3,6 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "backend/web/src/pages/AdminConsole.tsx"
 CSS = ROOT / "backend/web/src/pages/AdminConsole.css"
+SESSIONS = ROOT / "backend/web/src/components/AdminAccountSessions.tsx"
 
 
 def test_directory_page_size_is_user_configurable():
@@ -11,7 +12,7 @@ def test_directory_page_size_is_user_configurable():
     assert source.index("const directoryFilterPending =") < source.index("const filteredUsers =")
     assert 'id="admin-directory-page-size"' in source
     assert 'aria-label="Accounts per page"' in source
-    assert "setPage(0); setPageSize(Number(event.target.value)" in source
+    assert "setPage(0); setPageSize(nextPageSize); setPreferences((current) => ({ ...current, directoryPageSize: nextPageSize }))" in source
     assert "getAdminUsersPage(pageSize, page * pageSize" in source
     assert "}, [activeSection, page, pageSize, debouncedQuery, roleFilter]);" in source
     assert '<label className="admin-page-size"><span>Rows</span><select id="admin-directory-page-size" value={pageSize}' in source
@@ -28,7 +29,8 @@ def test_directory_page_size_control_has_visible_keyboard_focus():
 def test_overview_uses_primary_sidebar_navigation_without_duplicate_shortcuts():
     source = SOURCE.read_text(encoding="utf-8")
     assert "function navigateToSection(section: AdminSection, auditQuery?: string)" in source
-    assert 'className="admin-overview-shortcuts"' not in source
+    assert 'className="admin-panel admin-overview-shortcuts"' in source
+    assert 'Review analytics' not in source
     assert 'className="admin-navigation"' in source
     assert 'aria-label="Admin sections"' in source
     assert "Additional Admin workspaces" not in source
@@ -48,13 +50,12 @@ def test_primary_navigation_includes_core_and_settings_workspaces():
     nav = source.split("const adminSections:", 1)[1].split("];", 1)[0]
     for label in ("Overview", "Users & roles", "System logs"):
         assert f'label: "{label}"' in nav
-    for label in ("Analytics & reports", "Data & continuity"):
-        assert label not in nav
-    assert 'label: "Device security"' in nav
+    assert 'label: "Analytics & reports"' not in nav
+    assert "Data & continuity" not in nav
+    assert 'label: "Device security"' not in nav
     assert 'label: "Settings"' in nav
     resolver = source.split("function resolveAdminSection", 1)[1].split("\n}", 1)[0]
-    assert '["overview", "users", "audit", "security", "settings"]' in resolver
-    assert 'activeSection === "security" &&' in source
+    assert '["overview", "users", "audit", "settings"]' in resolver
     assert ': "overview";' in resolver
 
 
@@ -95,6 +96,34 @@ def test_directory_account_details_are_expandable_and_show_user_logs_and_session
     assert "Suspend account for" not in source
     assert "Reactivate account for" not in source
     assert "Recent suspension activity" not in source
+
+
+def test_account_details_keep_activity_flat_and_session_labels_concise():
+    source = SOURCE.read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    sessions = SESSIONS.read_text(encoding="utf-8")
+    assert "View activity" in source
+    assert "Hide activity" in source
+    assert "No events in connected sources." in source
+    assert "matching log entries" not in source
+    results_style = css.split(".admin-account-activity__results {", 1)[1].split("}", 1)[0]
+    assert "border:0" in results_style
+    assert "border-top:1px solid #e8ece5" in results_style
+    assert "border-radius:0" in results_style
+    assert "background:transparent" in results_style
+    assert "Record present" not in sessions
+    assert "Session records for {accountName}" not in sessions
+    assert "No sessions were returned by Supabase Auth." in sessions
+
+
+def test_overview_uses_admin_snapshot_language_and_custom_icons():
+    source = SOURCE.read_text(encoding="utf-8")
+    assert 'aria-label="Administration snapshot"' in source
+    assert 'aria-label="Operational snapshot"' not in source
+    assert '<AdminNavigationIcon name="audit" size={18} /> Recent recorded activity' in source
+    assert '<AdminNavigationIcon name="users" size={19} /> Account directory' in source
+    assert "<small>Directory results</small>" not in source
+    assert "No matching records today." in source
 
 
 def test_directory_refresh_invalidates_old_filter_timestamp_and_expanded_row():

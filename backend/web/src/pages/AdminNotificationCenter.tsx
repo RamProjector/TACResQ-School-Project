@@ -106,7 +106,7 @@ export default function AdminNotificationCenter({
       {open && typeof document !== "undefined" && createPortal(
         <section ref={panelRef} className="admin-notification-panel" id="admin-notification-panel" role="dialog" aria-label="Notifications" aria-modal="false" style={{ top: panelPosition.top, right: panelPosition.right }}>
           <div className="admin-notification-panel__header">
-            <div><h2>Notifications</h2><span>{unreadCount ? `${unreadCount} unread` : "All caught up"}</span></div>
+            <div><h2>Notifications</h2><span>{unreadCount ? `${unreadCount} unread` : "No unread items"}</span></div>
             <div className="admin-notification-panel__actions">
               <button type="button" aria-label="Refresh notifications" title="Refresh notifications" onClick={onRefresh} disabled={loading}>
                 <RefreshCw size={15} className={loading ? "admin-notification-refresh--loading" : undefined} />
@@ -133,7 +133,7 @@ export default function AdminNotificationCenter({
               <button type="button" onClick={onRefresh}>Try again</button>
             </div>
           ) : visibleNotifications.length === 0 ? (
-            <div className="admin-notification-state">{filter === "unread" ? "No unread notifications." : "No notifications yet."}</div>
+            <div className="admin-notification-state" role="status">{filter === "unread" ? "No unread notifications." : "No notifications recorded."}</div>
           ) : (
             <ul className="admin-notification-list" aria-live="polite">
               {visibleNotifications.map((item) => (
