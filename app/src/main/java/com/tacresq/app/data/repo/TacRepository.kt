@@ -34,6 +34,8 @@ import com.tacresq.app.data.remote.TacApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacMfaApi
 import com.tacresq.app.data.remote.TacAccountApi
+import com.tacresq.app.data.remote.TacAccountDeletionApi
+import com.tacresq.app.data.remote.AccountDeletionRequest
 import com.tacresq.app.data.remote.AccountPhoneState
 import com.tacresq.app.data.remote.TotpFactor
 import com.tacresq.app.data.remote.UnsupportedMfaFactorException
@@ -564,6 +566,31 @@ class TacRepository(
         store.save(updated)
         mutableSessionState.value = SessionState.LoggedIn(updated)
         refreshed
+    }
+
+    val supportsAccountDeletionRequests: Boolean get() = api is TacAccountDeletionApi
+
+    suspend fun myAccountDeletionRequest(): Result<AccountDeletionRequest?> = call {
+        val deletionApi = api as? TacAccountDeletionApi
+            ?: throw ApiException("Account-deletion requests are unavailable with the configured backend.")
+        deletionApi.myAccountDeletionRequest()
+    }
+
+    suspend fun requestAccountDeletion(reason: String?): Result<AccountDeletionRequest> = call {
+        val deletionApi = api as? TacAccountDeletionApi
+            ?: throw ApiException("Account-deletion requests are unavailable with the configured backend.")
+        val accessToken = tokenHolder.value?.takeIf(String::isNotBlank)
+            ?: throw ApiException("Sign in again before requesting account deletion.")
+        if (sessionState.value !is SessionState.LoggedIn) {
+            throw ApiException("Your session is no longer active. Sign in again before requesting account deletion.")
+        }
+        deletionApi.requestAccountDeletion("DELETE", reason)
+    }
+
+    suspend fun withdrawAccountDeletionRequest(): Result<Boolean> = call {
+        val deletionApi = api as? TacAccountDeletionApi
+            ?: throw ApiException("Account-deletion requests are unavailable with the configured backend.")
+        deletionApi.withdrawAccountDeletionRequest()
     }
 
     val supportsAccountEditing: Boolean get() = api is TacAccountApi
