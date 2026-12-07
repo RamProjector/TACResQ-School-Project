@@ -691,7 +691,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Email address").fill("admin@example.test")
     page.get_by_label("Password", exact=True).fill("wrong-password")
     page.get_by_role("button", name="Open admin portal").click()
-    expect(page.get_by_role("alert")).to_contain_text("Too many sign-in requests were received")
+    expect(page.get_by_role("alert")).to_contain_text("Supabase Auth has temporarily limited sign-in requests from this network")
     expect(page.get_by_role("button", name="Open admin portal")).to_be_enabled()
     completed.append("Supabase Auth 429 is surfaced without a client-side login lockout")
     page.close()
