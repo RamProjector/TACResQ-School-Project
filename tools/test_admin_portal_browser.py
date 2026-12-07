@@ -780,7 +780,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(notification_trigger).to_be_focused()
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "System logs", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
     for removed in ("Analytics & reports", "Data & continuity", "Device security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
@@ -880,10 +880,27 @@ def run_browser_tests(browser: Browser) -> list[str]:
     assert "2026-11-29T10:30:00+08:00" not in exported_csv
     completed.append("System logs exposes live search, date presets, advanced filters, refresh, pagination, and UTC-normalized CSV export")
     
-    # Settings exposes only working preferences and the account TOTP control.
+    # Security owns account protection and the read-only current-account session inventory.
+    navigation.get_by_role("button", name="Security", exact=True).click()
+    expect(page.get_by_role("heading", name="Security", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="Account protection")).to_be_visible()
+    expect(page.get_by_role("heading", name="Current MFA status")).to_be_visible()
+    expect(page.get_by_role("heading", name="Change password")).to_be_visible()
+    expect(page.get_by_role("heading", name="WebAuthn passkeys")).to_be_visible()
+    expect(page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
+    page.get_by_role("button", name="View sessions", exact=True).click()
+    expect(page.get_by_text("No sessions were returned by Supabase Auth.", exact=True)).to_be_visible(timeout=10000)
+    capture_admin_screen(page, "06-security")
+    page.get_by_role("switch", name="Administrator TOTP").click()
+    expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    completed.append("Security exposes current MFA assurance, password/TOTP/passkey controls, backup authenticator management, and read-only Auth-session inventory")
+
+    # Settings exposes only working workspace and accessibility preferences.
     navigation.get_by_role("button", name="Settings", exact=True).click()
     expect(page.get_by_role("heading", name="Workspace preferences")).to_be_visible()
-    capture_admin_screen(page, "06-settings-workspace")
+    capture_admin_screen(page, "07-settings-workspace")
     expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     density = page.get_by_label("Layout density")
     density.select_option("compact")
@@ -938,25 +955,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     save_preferences.click()
     expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
     assert page.evaluate("() => JSON.parse(localStorage.getItem('tacresq.admin.preferences.v1')).contextualHelp === true")
-    for label in ("Workspace", "Accessibility", "Sign-in & security"):
+    for label in ("Workspace", "Accessibility"):
         expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
-    page.get_by_role("button", name="Sign-in & security", exact=True).click()
-    expect(page.get_by_role("heading", name="Sign-in & security")).to_be_visible()
-    capture_admin_screen(page, "07-settings-security")
-    expect(page.locator(".admin-totp-card__heading").get_by_text("Administrator TOTP", exact=True)).to_be_visible()
-    expect(page.get_by_text("ON", exact=True)).to_be_visible()
-    expect(page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
-    expect(page.get_by_text("Backup authenticators can be managed in the backup-authenticator section below.", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Add backup authenticator", exact=True)).to_be_visible()
-    expect(page.get_by_role("heading", name="Change password")).to_be_visible()
-    expect(page.get_by_role("textbox", name="Current password", exact=True)).to_be_visible()
-    expect(page.get_by_label("New password", exact=True)).to_be_visible()
-    expect(page.get_by_label("Confirm new password")).to_be_visible()
-    expect(page.get_by_role("heading", name="WebAuthn passkeys")).to_be_visible()
-    page.get_by_role("switch", name="Administrator TOTP").click()
-    expect(page.get_by_text("Privileged administrator actions will stay locked until TOTP is enabled again.", exact=False)).to_be_visible()
-    page.get_by_role("button", name="Cancel", exact=True).click()
-    completed.append("Settings exposes the enabled TOTP switch and the security consequence before disabling it")
+    expect(page.get_by_role("button", name="Sign-in & security", exact=True)).to_have_count(0)
+    completed.append("Settings contains only workspace and accessibility preferences; account protection is not duplicated here")
 
     # An account with TOTP off can still reach Settings to explicitly enable it.
     off_page = browser.new_page(viewport={"width": 1440, "height": 900})
@@ -966,11 +968,10 @@ def run_browser_tests(browser: Browser) -> list[str]:
     off_page.get_by_label("Password", exact=True).fill("fixture-password")
     off_page.get_by_role("button", name="Open admin portal").click()
     expect(off_page.get_by_role("heading", name="Overview", level=1)).to_be_visible(timeout=15000)
-    off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Settings", exact=True).click()
-    off_page.get_by_role("button", name="Sign-in & security", exact=True).click()
+    off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security", exact=True).click()
     expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
     expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
-    completed.append("an AAL1 account with TOTP off can reach Settings and sees the enable control")
+    completed.append("an AAL1 account with TOTP off can reach Security and sees the enable control")
     off_page.close()
 
     # The authenticated workspace must fit a phone viewport and its drawer must route and close.
