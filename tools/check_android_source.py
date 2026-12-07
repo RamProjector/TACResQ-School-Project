@@ -86,7 +86,7 @@ map_contract = {
         "sheetPeekHeight = 120.dp",
         "Location access is off",
         "contentDescription = \"Back from GPS map\"",
-        "contentDescription = if (deviceFix == null) \"Locate me\" else \"Refresh location\"",
+        'contentDescription = "Locate me or refresh my current location"',
         ".statusBarsPadding()",
         ".navigationBarsPadding()",
     ),
@@ -191,6 +191,10 @@ gps_map_location_contract = {
         "isLocationRequestInProgress = false",
         "onLocate = {",
         "if (locationProvider.hasPermission()) locateOnce() else onLocateClick()",
+        "showPreciseLocationButton = role != Role.REQUESTER && !locationProvider.hasPrecisePermission()",
+        "isLocationRequestInProgress = isLocationRequestInProgress",
+        "LocationButtonTextType.None",
+        "onPermissionResult = onPrecisePermissionResult",
         'contentDescription = "Locate me or refresh my current location"',
         "val latestDeviceFix by rememberUpdatedState(deviceFix)",
         "!locationProvider.hasPermission() && latestDeviceFix != null",
@@ -224,10 +228,10 @@ for relative_path, required_text in gps_map_location_contract.items():
 gps_map_source = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
 if "if (role != Role.REQUESTER && isLocationRequestInProgress)" in gps_map_source:
     raise SystemExit("GPS map local-location contract failed: duplicate top-header locator remains.")
-if "LocationButton(" in gps_map_source:
-    raise SystemExit("GPS map local-location contract failed: duplicate secure locator remains.")
-if "fun showAllVisiblePoints()" in gps_map_source:
-    raise SystemExit("GPS map local-location contract failed: obsolete map overview action remains.")
+if "LocationButton(" not in gps_map_source:
+    raise SystemExit("GPS map local-location contract failed: secure precise-location control is missing.")
+if "fun showAllVisiblePoints()" not in gps_map_source:
+    raise SystemExit("GPS map local-location contract failed: fit-all-visible-locations action is missing.")
 app_root_source = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
 role_app_calls_are_wired = (
     app_root_source.count("RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap)") == 1
