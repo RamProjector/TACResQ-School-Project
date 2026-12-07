@@ -201,10 +201,6 @@ PENDING = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: source migration is committed but not applied to hosted Supabase.
     "20261207080000_public_incident_references.sql",
-    # PR #411: self-service account profile and Auth email synchronization; repository-only until approval.
-    "20261207120000_self_service_profile_updates.sql",
-    # PR #411: expose profile update audit events in the protected Admin investigation feed.
-    "20261207130000_admin_account_profile_investigation_events.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -220,6 +216,14 @@ LIVE_VERSION_ALIASES = {
     "20261202170000_responder_incident_requester_contact_read.sql": (
         "20261202091710",
         "responder_incident_requester_contact_read",
+    ),
+    "20261207120000_self_service_profile_updates.sql": (
+        "20261207050522",
+        "self_service_profile_updates",
+    ),
+    "20261207130000_admin_account_profile_investigation_events.sql": (
+        "20261207050526",
+        "admin_account_profile_investigation_events",
     ),
 }
 UNAPPLIED_DRAFTS = {
@@ -285,10 +289,6 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: do not apply to hosted Supabase until explicitly approved.
     "20261207080000_public_incident_references.sql",
-    # PR #411: self-service account profile and Auth email synchronization; repository-only until approval.
-    "20261207120000_self_service_profile_updates.sql",
-    # PR #411: expose profile update audit events in the protected Admin investigation feed.
-    "20261207130000_admin_account_profile_investigation_events.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second
