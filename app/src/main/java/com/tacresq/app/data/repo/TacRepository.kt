@@ -334,7 +334,7 @@ class TacRepository(
         val unsupported = verifiedFactors.filterNot { it.factorType.equals("totp", ignoreCase = true) }
         if (unsupported.isNotEmpty()) {
             throw UnsupportedMfaFactorException(
-                "This account has an enabled authenticator type that phone recovery cannot verify. Use email recovery or contact support."
+                "This account has an MFA method this app cannot verify. Contact TACResQ support for recovery."
             )
         }
         if (verifiedFactors.isNotEmpty()) {
