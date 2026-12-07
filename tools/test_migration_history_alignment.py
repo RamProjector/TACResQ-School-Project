@@ -199,6 +199,8 @@ PENDING = {
     "20261205200000_incident_media_read_authorization_forward_fix.sql",
     # PR #390: requester media edits remain unapplied until migration approval.
     "20261205210000_requester_pending_incident_media_edits.sql",
+    # Public incident references: source migration is committed but not applied to hosted Supabase.
+    "20261207080000_public_incident_references.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -277,6 +279,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205200000_incident_media_read_authorization_forward_fix.sql",
     # PR #390: requester media edit reservation/finalization RPCs; repository-only until approval.
     "20261205210000_requester_pending_incident_media_edits.sql",
+    # Public incident references: do not apply to hosted Supabase until explicitly approved.
+    "20261207080000_public_incident_references.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second
