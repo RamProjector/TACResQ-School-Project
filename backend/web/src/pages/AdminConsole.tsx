@@ -22,6 +22,7 @@ import {
 import { Brand } from "@/components/Brand";
 import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";
 import AuditLogsPage from "@/pages/AuditLogsPage";
+import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
@@ -55,7 +56,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "audit" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "audit" | "security" | "recovery" | "settings";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -102,20 +103,23 @@ const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIco
   { id: "overview", label: "Overview", icon: "overview" },
   { id: "users", label: "Users & roles", icon: "users" },
   { id: "audit", label: "System logs", icon: "audit" },
+  { id: "security", label: "Security", icon: "security" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 const roleOptions: AdminManagedRole[] = ["requester", "responder", "driver", "dispatcher"];
 
 function resolveSettingsPage(search: string): AdminSettingsPage {
   const page = new URLSearchParams(search).get("adminSettings");
-  return ["general", "accessibility", "security"].includes(page ?? "") ? page as AdminSettingsPage : "general";
+  return ["general", "accessibility"].includes(page ?? "") ? page as AdminSettingsPage : "general";
 }
 
 function resolveAdminSection(search: string): AdminSection {
   const params = new URLSearchParams(search);
   const route = params.get("adminPage") ?? "overview";
   if (route === "audit-logs") return "audit";
-  return ["overview", "users", "audit", "settings"].includes(route) ? route as AdminSection : "overview";
+  // Preserve old bookmarks by moving the former Settings → Sign-in & security URL to Security.
+  if (route === "settings" && params.get("adminSettings") === "security") return "security";
+  return ["overview", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -1496,6 +1500,12 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
+          {activeSection === "security" && (
+            <AdminSecurityWorkspace
+              profile={profile}
+              onFindRelated={(reference) => navigateToSection("audit", reference)}
+            />
+          )}
           {activeSection === "settings" && (
             <AdminSettingsWorkspace
               settingsPage={settingsPage}
