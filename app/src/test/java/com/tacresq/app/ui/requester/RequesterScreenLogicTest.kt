@@ -12,16 +12,17 @@ class RequesterScreenLogicTest {
     @Test
     fun requesterNumbersAreScopedToItsHistoryAndKeepGlobalReference() {
         val incidents = listOf(
-            incident(42L, "2026-03-05T10:00:00Z"),
-            incident(9L, "2026-01-01T10:00:00Z"),
-            incident(23L, "2026-02-01T10:00:00Z"),
+            incident(42L, "2026-03-05T10:00:00Z").copy(incidentReference = "TRQ-0000002A-0000002A"),
+            incident(9L, "2026-01-01T10:00:00Z").copy(incidentReference = "TRQ-00000009-00000009"),
+            incident(23L, "2026-02-01T10:00:00Z").copy(incidentReference = "TRQ-00000017-00000017"),
         )
 
         assertEquals(1, requesterSequenceNumber(9L, incidents))
         assertEquals(2, requesterSequenceNumber(23L, incidents))
         assertEquals(3, requesterSequenceNumber(42L, incidents))
-        assertEquals("Your request #3 · reference #42", requesterRequestLabel(42L, incidents))
-        assertEquals("Request reference #100", requesterRequestLabel(100L, incidents))
+        assertEquals("Incident TRQ-0000002A-0000002A", requesterRequestLabel(42L, incidents))
+        assertEquals("Your request #3 · reference #TRQ-0000002A-0000002A", requesterHistoryLabel(42L, incidents))
+        assertEquals("Incident number syncing", requesterRequestLabel(100L, incidents))
     }
 
     @Test
