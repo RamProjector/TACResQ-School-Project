@@ -866,7 +866,6 @@ internal fun RoleSectionScreen(
                     onSignOut = logout,
                 )
             }
-            }
         }
     }
 }
