@@ -35,6 +35,8 @@ class FakeTacApi(
     private val tokenProvider: () -> String?,
     private val autoDispatchEnabled: Boolean = false,
 ) : TacApi, TacNotificationApi, TacChatApi, TacDeviceSecurityApi {
+    override val supportsDeviceSecurity: Boolean get() = false
+
 
     private data class Account(val user: User, val password: String)
 
