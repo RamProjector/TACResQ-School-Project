@@ -13,6 +13,10 @@ internal object AccountInputRules {
     fun normalizeFullName(value: String): String =
         value.trim().replace(Regex("\\s+"), " ")
 
+    fun normalizeSmsCode(value: String): String = value.filter(Char::isDigit).take(6)
+
+    fun isValidSmsCode(value: String): Boolean = value.matches(Regex("^[0-9]{6}$"))
+
     fun validateFullName(value: String): String? {
         val normalized = normalizeFullName(value)
         if (normalized.isEmpty()) return "Full name is required."
