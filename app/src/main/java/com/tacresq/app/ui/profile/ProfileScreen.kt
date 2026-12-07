@@ -306,7 +306,7 @@ fun ProfileScreen(
                                                     val result = repository.requestAccountEmailChange(accountEmail)
                                                     result.onSuccess { returnedPendingEmail ->
                                                         pendingEmail = returnedPendingEmail ?: accountEmail.trim()
-                                                        accountFeedback = "Email change requested. Follow the confirmation message sent by Supabase before this address becomes active."
+                                                        accountFeedback = "Email change requested. Follow the confirmation instructions in the email(s) sent by Supabase. Your current address remains active until the change is confirmed."
                                                     }.onFailure {
                                                         accountFeedback = it.message ?: "Email change could not be requested."
                                                     }
