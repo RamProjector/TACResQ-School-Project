@@ -779,7 +779,7 @@ class RequesterViewModel(
                 val landmark = locationNotes.trim().take(500).ifBlank { null }
                 repositoryCallOrFailure { repo.createIncident(type, report, fix, landmark) }
                     .onSuccess { created ->
-                        viewModelScope.launch { repo.clearRequesterDraft() }
+                        clearRequesterDraft()
                         val locationConfirmed = locationResponseMatches(fix, landmark, created)
                         val baseStatus = when {
                             !locationConfirmed -> "SOS request was accepted by the server, but its location response could not be verified."
