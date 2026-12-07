@@ -26,12 +26,13 @@ class SupabaseAuthProxyTest extends TestCase
 
     public function test_successful_login_returns_supabase_session_and_records_metadata_only(): void
     {
-        Http::fake(function ($request) {
+        $accessToken = $this->syntheticAccessToken(self::AUTH_USER_ID, self::AUTH_SESSION_ID);
+        Http::fake(function ($request) use ($accessToken) {
             if (str_contains($request->url(), '/auth/v1/token?grant_type=password')) {
                 return Http::response([
-                    'access_token' => 'supabase-access-token',
+                    'access_token' => $accessToken,
                     'refresh_token' => 'supabase-refresh-token',
-                    'user' => ['id' => '8e2f9d11-23b4-4c55-8c67-8f9e0a1b2c3d'],
+                    'user' => ['id' => self::AUTH_USER_ID],
                 ], 200, ['sb-request-id' => 'provider-request-1']);
             }
             if (str_contains($request->url(), '/rest/v1/api_operation_logs')) {
@@ -64,6 +65,8 @@ class SupabaseAuthProxyTest extends TestCase
             && ($request['provider'] ?? null) === 'supabase'
             && ($request['operation'] ?? null) === 'auth.sign_in_with_password'
             && ($request['outcome'] ?? null) === 'success'
+            && ($request['actor_auth_user_id'] ?? null) === self::AUTH_USER_ID
+            && ($request['auth_session_id'] ?? null) === self::AUTH_SESSION_ID
             && ! array_key_exists('ip_address', $request->data())
             && ! array_key_exists('email', $request->data())
             && ! array_key_exists('password', $request->data())
