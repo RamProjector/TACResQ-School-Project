@@ -16,13 +16,13 @@ interface AuthRepository {
     suspend fun completeMfaLogin(code: String, factorId: String): Result<Unit>
     fun cancelMfaLogin()
     val pendingRecoveryMfaFactors: List<TotpFactor>
-    val hasPendingPhoneRecoveryMfa: Boolean
+    val hasPendingPasswordRecoveryMfa: Boolean
     suspend fun requestPasswordRecovery(email: String): Result<Unit>
-    suspend fun verifyPasswordRecovery(tokenHash: String): Result<Unit>
+    suspend fun verifyPasswordRecovery(tokenHash: String): Result<Boolean>
     suspend fun requestPhonePasswordRecovery(phone: String): Result<Unit>
     suspend fun verifyPhonePasswordRecovery(phone: String, code: String): Result<Boolean>
-    suspend fun completePhonePasswordRecoveryMfa(code: String, factorId: String): Result<Unit>
-    fun cancelPhonePasswordRecovery()
+    suspend fun completePasswordRecoveryMfa(code: String, factorId: String): Result<Unit>
+    fun cancelPasswordRecoveryMfa()
     suspend fun hasPasswordRecoverySession(): Boolean
     suspend fun completePasswordRecovery(password: String): Result<Unit>
     suspend fun clearPasswordRecovery()
