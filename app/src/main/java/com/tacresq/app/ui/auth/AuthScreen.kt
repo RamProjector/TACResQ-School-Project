@@ -903,7 +903,7 @@ private fun AuthStatusBanner(message: String, tone: AuthStatusTone) {
     val scheme = MaterialTheme.colorScheme
     val (container, content, label) = when (tone) {
         AuthStatusTone.INFO -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, "INFO")
-        AuthStatusTone.SUCCESS -> Triple(scheme.secondaryContainer, scheme.onSecondaryContainer, "SUCCESS")
+        AuthStatusTone.SUCCESS -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, "SUCCESS")
         AuthStatusTone.WARNING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, "ACTION NEEDED")
         AuthStatusTone.ERROR -> Triple(scheme.errorContainer, scheme.onErrorContainer, "ERROR")
     }
