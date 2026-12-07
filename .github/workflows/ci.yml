@@ -343,6 +343,9 @@ jobs:
       - name: Check requester offline status cache safety contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_offline_cache.py
+      - name: Check requester draft persistence contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_requester_draft_persistence.py
       - name: Check requester read-only incident authorization
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_read_only_incident_authorization.py
