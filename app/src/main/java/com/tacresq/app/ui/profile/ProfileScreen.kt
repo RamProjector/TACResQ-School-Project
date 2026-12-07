@@ -675,20 +675,63 @@ fun ProfileScreen(
                                 }
                                 "Privacy & account" -> {
                                     ProfileInfoCard {
-                                        Text("Privacy notice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier.size(44.dp),
+                                                shape = MaterialTheme.shapes.large,
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.PrivacyTip,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(23.dp),
+                                                    )
+                                                }
+                                            }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            ) {
+                                                Text("Your information in TACResQ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    "Privacy notice · RA 10173",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            "Review what information TACResQ uses during emergency response and how account information is handled.",
+                                            "TACResQ handles contact details, device location fixes, emergency request notes, and incident chat to support emergency response and field coordination.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Text("Information covered", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        PrivacySummaryRow("Contact details", "Account and contact information")
+                                        PrivacySummaryRow("Location", "Device GPS location fixes")
+                                        PrivacySummaryRow("Emergency activity", "Request notes and incident chat")
+                                        OutlinedButton(
+                                            onClick = { showPrivacyPolicyDialog = true },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text("View full privacy notice") }
+                                    }
+                                    ProfileInfoCard {
+                                        Text("Account deletion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "An in-app deletion request is not available. Review the current process before contacting your TACResQ administrator.",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         OutlinedButton(
-                                            onClick = { showPrivacyPolicyDialog = true },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        ) { Text("Read Privacy Policy") }
-                                        TextButton(
                                             onClick = { showAccountDeletionDialog = true },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Account deletion information") }
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text("View account deletion information") }
                                     }
                                 }
                                 "Safety & help" -> {
@@ -841,6 +884,28 @@ private fun ProfileDetail(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun PrivacySummaryRow(title: String, description: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(7.dp),
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+        ) {}
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
