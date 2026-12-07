@@ -308,6 +308,37 @@ BEGIN
   IF visible_profile_count <> 1 THEN
     RAISE EXCEPTION 'Active-account restrictive RLS must preserve the caller profile read';
   END IF;
+  PERFORM public.api_update_my_profile('Updated Contract Name', '+63917000992');
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE auth_user_id = auth.uid()
+      AND name = 'Updated Contract Name'
+      AND phone = '+63917000992'
+  ) THEN
+    RAISE EXCEPTION 'Authenticated profile update did not project validated Auth metadata';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.app_action_audit_logs
+    WHERE actor_profile_id = private.tacresq_auth_profile_id()
+      AND action = 'profile_updated'
+      AND target_type = 'profile'
+      AND metadata -> 'changed_fields' @> '["name","phone"]'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Successful profile edit did not create a field-name-only audit event';
+  END IF;
+  BEGIN
+    PERFORM public.api_update_my_profile('', '+63917000992');
+    RAISE EXCEPTION 'Profile RPC unexpectedly accepted an empty name';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE public.profiles SET name = 'Direct table write must fail'
+    WHERE auth_user_id = auth.uid();
+    RAISE EXCEPTION 'Direct profile identity update unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
   PERFORM public.test_account_lifecycle_definer_write();
 END;
 $active_account_contract$;
@@ -341,6 +372,12 @@ BEGIN
   BEGIN
     PERFORM public.test_account_lifecycle_definer_write();
     RAISE EXCEPTION 'SECURITY DEFINER table write unexpectedly succeeded for a suspended caller';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_update_my_profile('Suspended edit must fail', '+63917000993');
+    RAISE EXCEPTION 'Suspended caller unexpectedly updated account profile details';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
