@@ -141,7 +141,7 @@ checks = {
         and '"Emergency response"' in safety
         and '"Location awareness"' in safety
         and '"Protect personal information"' in safety
-        and '"Emergency help"' in safety
+        and '"Immediate danger"' in safety
         and '"Confirm your location"' in safety
         and '"Location sharing"' in safety
         and '"Personal information"' in safety
