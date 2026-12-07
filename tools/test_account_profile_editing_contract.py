@@ -10,6 +10,9 @@ SCREEN = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt"
 
 # Direct profile identity writes remain blocked; only a trusted Auth trigger can project them.
 assert "pg_trigger_depth() = 1" in MIGRATION
+assert "private.tacresq_profile_identity_projection_permits" in MIGRATION
+assert "transaction_id = txid_current()" in MIGRATION
+assert "ON CONFLICT (transaction_id, auth_user_id) DO NOTHING" in MIGRATION
 assert "tacresq_sync_auth_identity_to_profile_trigger" in MIGRATION
 assert "AFTER UPDATE OF email, raw_user_meta_data ON auth.users" in MIGRATION
 assert "NEW.id IS DISTINCT FROM OLD.id" in MIGRATION
