@@ -34,6 +34,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.core.content.ContextCompat
+import androidx.core.locationbutton.compose.LocationButton
+import androidx.core.locationbutton.compose.LocationButtonTextType
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -479,6 +481,10 @@ private fun GpsMapActionControls(
     onShowActiveUnits: () -> Unit,
     onShowAll: () -> Unit,
     onLocate: () -> Unit,
+    showPreciseLocationButton: Boolean,
+    isLocationRequestInProgress: Boolean,
+    onPrecisePermissionResult: (Boolean) -> Unit,
+    onPreciseLocationError: (Throwable) -> Unit,
 ) {
     Column(
         modifier = modifier,
@@ -531,19 +537,52 @@ private fun GpsMapActionControls(
                 modifier = Modifier.size(23.dp),
             )
         }
-        androidx.compose.material3.FilledTonalIconButton(
-            onClick = onLocate,
-            enabled = enabled,
-            modifier = Modifier.size(52.dp).semantics {
-                contentDescription = "Locate me or refresh my current location"
-            },
-            shape = RoundedCornerShape(18.dp),
-        ) {
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                contentDescription = null,
-                modifier = Modifier.size(23.dp),
-            )
+        when {
+            isLocationRequestInProgress -> {
+                androidx.compose.material3.FilledTonalIconButton(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.size(52.dp).semantics {
+                        contentDescription = "Getting your location"
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
+            showPreciseLocationButton -> {
+                LocationButton(
+                    modifier = Modifier.size(52.dp).semantics {
+                        contentDescription = "Use precise location"
+                    },
+                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    cornerRadius = 18.dp,
+                    textType = LocationButtonTextType.None,
+                    onPermissionResult = onPrecisePermissionResult,
+                    onError = onPreciseLocationError,
+                )
+            }
+            else -> {
+                androidx.compose.material3.FilledTonalIconButton(
+                    onClick = onLocate,
+                    enabled = enabled,
+                    modifier = Modifier.size(52.dp).semantics {
+                        contentDescription = "Locate me or refresh my current location"
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
+                        contentDescription = null,
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -2856,6 +2895,24 @@ fun GpsMapScreen(
                     onShowAll = ::showAllVisiblePoints,
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
+                    },
+                    showPreciseLocationButton = role != Role.REQUESTER && !locationProvider.hasPrecisePermission(),
+                    isLocationRequestInProgress = isLocationRequestInProgress,
+                    onPrecisePermissionResult = { granted ->
+                        if (granted || locationProvider.hasApproximatePermission()) {
+                            showAppSettingsAction = false
+                            locateOnce()
+                        } else {
+                            showAppSettingsAction = true
+                            locationStatus = "Precise location was not granted. Approximate location and incident pins remain available."
+                        }
+                    },
+                    onPreciseLocationError = {
+                        if (locationProvider.hasApproximatePermission()) {
+                            locateOnce()
+                        } else {
+                            locationStatus = "Could not open the secure precise-location control. Approximate location and incident pins remain available."
+                        }
                     },
                 )
             }
