@@ -8,7 +8,7 @@
 - Notification permission controls remain in Profile → App settings. No admin-only passkeys, provider-session inventory, or authentication-event feed is represented as an available Android feature.
 - Added `tools/test_android_profile_security_contract.py` and wired it into Source checks CI. The exact-head contract passed. Frontend review, read-only profile verification, RPC grant contract, and QA workflows have also passed.
 - Exact-head TACResQ CI (including Android debug/release builds and migration replay) and Android CodeQL are still running at the latest check. Emulator/device acceptance remains unverified.
-- PR #416 currently has 29 commits ahead of `main`, 0 behind, and 7 changed files. No production migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed.
+- PR #416 targets `main`; the branch was 0 commits behind `main` at the latest comparison and changes are limited to 7 files. No production migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed.
 
 ---
 ## 2026-12-07 — Correlate Android password sign-in with trusted Auth session
