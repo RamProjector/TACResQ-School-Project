@@ -546,7 +546,11 @@ fun ProfileScreen(
                                     ProfileInfoCard {
                                         Text("Session protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            "Device registration revocation and Supabase sign-out are separate actions. Revoking a registered device does not end its Supabase Auth session. Use Sign out in Profile to end the current app session.",
+                                            if (repository.supportsDeviceSecurity) {
+                                                "Device registration revocation and Supabase sign-out are separate actions. Revoking a registered device does not end its Supabase Auth session. Use Sign out in Profile to end the current app session."
+                                            } else {
+                                                "Use Sign out in Profile to end the current app session. Device inventory and provider-session controls are not available with the configured demo backend."
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
