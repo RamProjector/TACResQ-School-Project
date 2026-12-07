@@ -87,7 +87,7 @@ assert "Dispatch records one shared progress milestone for the assigned team." i
 active_section_start = dispatcher.index('items(activeIncidents, key = { "active-" + it.id })')
 active_section_end = dispatcher.index('if (recentClosedIncidents.isNotEmpty())', active_section_start)
 active_section = dispatcher[active_section_start:active_section_end]
-assert 'Text("Response team"' not in active_section
+assert 'Text("Response team"' in active_section, "The active incident card must show its assigned response team."
 assert '"Assign response team"' in active_section
 assert 'nextStep' in active_section
 assert 'Text("Review")' in active_section and 'Text("Location")' in active_section and 'Text("Chat")' in active_section
