@@ -822,7 +822,7 @@ fun ProfileScreen(
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text("Location awareness", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Location sharing may continue while an en-route response has location sharing enabled, including when the app is in the background. Check the in-app location controls and Android location permission when you want to review location access.",
+                        "Location sharing may continue while an en-route response has location sharing enabled, including when the app is in the background. Location-sharing behavior depends on the active response flow and Android permission state. Contact TACRU through its official support channel if you need clarification about when sharing applies.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
