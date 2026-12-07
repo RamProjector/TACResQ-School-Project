@@ -143,6 +143,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
 import java.util.Locale
@@ -243,6 +245,9 @@ data class RequesterUiState(
     val pendingSosCheckError: String? = null,
     val restoredDraft: SessionStore.RequesterDraft? = null,
     val draftRestoreComplete: Boolean = false,
+    val draftSaving: Boolean = false,
+    val draftSavedAtEpochMillis: Long? = null,
+    val draftSaveError: String? = null,
     val capturingLocation: Boolean = false,
     val locationFix: GeoFix? = null,
     val locationError: String? = null,
@@ -306,6 +311,8 @@ class RequesterViewModel(
     private var pendingSosCheckJob: Job? = null
     private var pendingSosCheckRequested = false
     private var pendingMediaRestoreJob: Job? = null
+    private val requesterDraftWriteMutex = Mutex()
+    private var requesterDraftWritesInFlight = 0
 
     fun restorePendingRequesterMedia() {
         pendingMediaRestoreJob?.cancel()
@@ -364,25 +371,63 @@ class RequesterViewModel(
     }
 
     fun saveRequesterDraft(type: IncidentType?, description: String, locationNotes: String) {
-        if (type == null && description.isBlank() && locationNotes.isBlank()) return
+        requesterDraftWritesInFlight += 1
+        _state.update { it.copy(draftSaving = true, draftSaveError = null) }
         viewModelScope.launch {
-            repositoryCallOrFailure { repo.saveRequesterDraft(type, description, locationNotes) }
-                .onFailure { failure ->
-                    _state.update {
-                        it.copy(error = failure.message ?: "The request draft could not be saved.")
-                    }
+            try {
+                requesterDraftWriteMutex.withLock {
+                    repositoryCallOrFailure { repo.saveRequesterDraft(type, description, locationNotes) }
+                        .onSuccess {
+                            _state.update { it.copy(draftSavedAtEpochMillis = System.currentTimeMillis()) }
+                        }
+                        .onFailure { failure ->
+                            _state.update {
+                                it.copy(draftSaveError = failure.message ?: "The request draft could not be saved.")
+                            }
+                        }
                 }
+            } finally {
+                requesterDraftWritesInFlight = (requesterDraftWritesInFlight - 1).coerceAtLeast(0)
+                _state.update { it.copy(draftSaving = requesterDraftWritesInFlight > 0) }
+            }
+        }
+    }
+
+    fun saveRequesterDraftField(field: SessionStore.RequesterDraftField, value: String) {
+        requesterDraftWritesInFlight += 1
+        _state.update { it.copy(draftSaving = true, draftSaveError = null) }
+        viewModelScope.launch {
+            try {
+                requesterDraftWriteMutex.withLock {
+                    repositoryCallOrFailure { repo.saveRequesterDraftField(field, value) }
+                        .onSuccess {
+                            _state.update {
+                                it.copy(draftSavedAtEpochMillis = System.currentTimeMillis(), draftSaveError = null)
+                            }
+                        }
+                        .onFailure { failure ->
+                            _state.update {
+                                it.copy(draftSaveError = failure.message ?: "The request field could not be saved on this phone.")
+                            }
+                        }
+                }
+            } finally {
+                requesterDraftWritesInFlight = (requesterDraftWritesInFlight - 1).coerceAtLeast(0)
+                _state.update { it.copy(draftSaving = requesterDraftWritesInFlight > 0) }
+            }
         }
     }
 
     fun clearRequesterDraft() {
         viewModelScope.launch {
-            repositoryCallOrFailure { repo.clearRequesterDraft() }
-                .onFailure { failure ->
-                    _state.update {
-                        it.copy(error = failure.message ?: "The saved request draft could not be cleared.")
+            requesterDraftWriteMutex.withLock {
+                repositoryCallOrFailure { repo.clearRequesterDraft() }
+                    .onFailure { failure ->
+                        _state.update {
+                            it.copy(error = failure.message ?: "The saved request draft could not be cleared.")
+                        }
                     }
-                }
+            }
         }
     }
 
@@ -1587,10 +1632,24 @@ fun RequesterScreen(
         showRequestForm = true
         restoredDraftApplied = true
     }
-    LaunchedEffect(showRequestForm, selectedType, description, locationNotes, state.draftRestoreComplete) {
-        if (showRequestForm && state.draftRestoreComplete) {
-            delay(500)
-            vm.saveRequesterDraft(selectedType, description, locationNotes)
+    val canPersistRequesterDraft = showRequestForm && state.draftRestoreComplete &&
+        (state.restoredDraft == null || restoredDraftApplied)
+    LaunchedEffect(canPersistRequesterDraft, selectedType) {
+        if (canPersistRequesterDraft) {
+            vm.saveRequesterDraftField(
+                SessionStore.RequesterDraftField.INCIDENT_TYPE,
+                selectedType?.name.orEmpty(),
+            )
+        }
+    }
+    LaunchedEffect(canPersistRequesterDraft, description) {
+        if (canPersistRequesterDraft) {
+            vm.saveRequesterDraftField(SessionStore.RequesterDraftField.DESCRIPTION, description)
+        }
+    }
+    LaunchedEffect(canPersistRequesterDraft, locationNotes) {
+        if (canPersistRequesterDraft) {
+            vm.saveRequesterDraftField(SessionStore.RequesterDraftField.LOCATION_NOTES, locationNotes)
         }
     }
     LaunchedEffect(incidentToEdit?.id) {
@@ -2079,9 +2138,15 @@ fun RequesterScreen(
                         }
                         if (selectedType != null || description.isNotBlank() || locationNotes.isNotBlank()) {
                             Text(
-                                "Draft saved on this phone. Nothing is sent to dispatch until you confirm the SOS.",
+                                when {
+                                    state.draftSaveError != null -> "Couldn't save this draft: ${state.draftSaveError}"
+                                    state.draftSaving -> "Saving your changes on this phone…"
+                                    state.draftSavedAtEpochMillis != null -> "Draft saved on this phone. Nothing is sent to dispatch until you confirm the SOS."
+                                    else -> "Changes are saved on this phone as you edit. Nothing is sent to dispatch until you confirm the SOS."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (state.draftSaveError != null) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Text(
