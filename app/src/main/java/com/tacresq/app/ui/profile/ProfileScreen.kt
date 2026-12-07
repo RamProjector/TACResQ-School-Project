@@ -214,6 +214,13 @@ fun ProfileScreen(
                                 "Account" -> {
                                     ProfileInfoCard {
                                         Text("Personal details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        if (!repository.supportsAccountEditing) {
+                                            Text(
+                                                "Account editing is unavailable with the configured demo backend.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                         if (accountEditMode) {
                                             OutlinedTextField(
                                                 value = accountName,
@@ -270,6 +277,7 @@ fun ProfileScreen(
                                                     accountEditMode = true
                                                     accountFeedback = null
                                                 },
+                                                enabled = repository.supportsAccountEditing,
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                             ) { Text("Edit name and mobile") }
                                         }
@@ -298,7 +306,7 @@ fun ProfileScreen(
                                                     accountBusy = false
                                                 }
                                             },
-                                            enabled = !accountBusy && accountEmail.isNotBlank() && !accountEmail.equals(user.email, ignoreCase = true),
+                                            enabled = repository.supportsAccountEditing && !accountBusy && accountEmail.isNotBlank() && !accountEmail.equals(user.email, ignoreCase = true),
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         ) { Text("Request email change") }
                                         pendingEmail?.let {
