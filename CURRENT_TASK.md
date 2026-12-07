@@ -1,3 +1,16 @@
+## 2026-12-08 — Android Profile account deletion request and guidance
+
+- Added a caller-authenticated account-deletion request flow to Profile → Privacy & account. Submission requires typing `DELETE`, allows an optional reason, loads request status, prevents duplicate open requests, and supports withdrawal while status is `requested`.
+- Added the Supabase migration and private RPCs. The caller identity is derived from `auth.uid()`; the request API does not accept profile IDs or Auth user IDs from the client.
+- This is a request-for-review workflow, not immediate account deletion. It preserves account and emergency-response records; no production migration or live deletion was performed.
+- Renamed Profile → Safety & help to **Safety & guidance** and expanded practical guidance for SOS submission/follow-up, location accuracy and background sharing, responder/driver conduct, account privacy, and emergency escalation.
+- No verified TACRU phone number, privacy contact, or support email is present in the repository, so the UI does not invent one.
+- Remaining gaps: Admin review/processing UI and a verified external account-deletion web resource. Full Google Play account-deletion compliance must not be claimed until the external resource and actual reviewed deletion/retention process are live.
+- Updated the Android Profile source contract. Exact-head CI, local migration replay, and emulator/physical-device acceptance are still required.
+- No production migration, Auth configuration, Edge Function, secret, Render configuration, or live data was changed.
+
+---
+
 ## 2026-12-07 — Android Profile Security Material 3 refinement
 
 - Base: latest `main`; branch: `agent/android-profile-security-workspace`; PR #416 targets `main`.
