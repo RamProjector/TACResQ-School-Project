@@ -37,7 +37,31 @@ BEGIN
      AND NEW.phone_change IS NOT NULL
      AND pg_catalog.btrim(NEW.phone_change) <> '' THEN
     phone_value := pg_catalog.btrim(NEW.phone_change);
-    IF phone_value !~ '^\\+63[89][0-9]{9}
+    IF phone_value !~ '^\+63[89][0-9]{9}$' THEN
+      RAISE EXCEPTION 'Enter a valid Philippine mobile number in E.164 format'
+        USING ERRCODE = '22023';
+    END IF;
+
+    -- Serialize same-number requests and reject any existing confirmed or
+    -- pending owner to prevent duplicate Auth phone_change values.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(phone_value, 0)
+    );
+    IF EXISTS (
+      SELECT 1
+      FROM auth.users other_user
+      WHERE other_user.id <> NEW.id
+        AND (
+          other_user.phone = phone_value
+          OR pg_catalog.btrim(coalesce(other_user.phone_change, '')) = phone_value
+        )
+    ) THEN
+      RAISE EXCEPTION 'This mobile number cannot be used for verification'
+        USING ERRCODE = '23505';
+    END IF;
+
+    changed_fields := array_append(changed_fields, 'phone_change_requested');
+  END IF;
 
   IF (NEW.raw_user_meta_data ->> 'name')
       IS DISTINCT FROM (OLD.raw_user_meta_data ->> 'name') THEN
