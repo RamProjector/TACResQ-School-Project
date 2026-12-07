@@ -364,6 +364,32 @@ UPDATE public.profiles
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000991';
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000991', false);
 
+-- Supabase Auth's own user-update endpoint must not let a suspended account
+-- bypass the public RPC guard by changing email or user metadata directly.
+DO $suspended_auth_identity_contract$
+BEGIN
+  BEGIN
+    UPDATE auth.users
+    SET email = 'suspended-email-change@example.test'
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Suspended caller unexpectedly changed Auth email';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE auth.users
+    SET raw_user_meta_data = jsonb_set(
+      coalesce(raw_user_meta_data, '{}'::jsonb),
+      '{name}', '"Suspended Metadata Change"'::jsonb, true
+    )
+    WHERE id = auth.uid();
+    RAISE EXCEPTION 'Suspended caller unexpectedly changed Auth metadata';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$suspended_auth_identity_contract$;
+
 SET ROLE authenticated;
 DO $still_valid_jwt_denial$
 DECLARE
