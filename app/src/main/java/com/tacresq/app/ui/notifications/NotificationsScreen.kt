@@ -46,6 +46,7 @@ import androidx.lifecycle.viewModelScope
 import com.tacresq.app.data.realtime.NoopNotificationRealtime
 import com.tacresq.app.data.realtime.NotificationRealtime
 import com.tacresq.app.data.realtime.RealtimeConnectionState
+import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.model.UserNotification
