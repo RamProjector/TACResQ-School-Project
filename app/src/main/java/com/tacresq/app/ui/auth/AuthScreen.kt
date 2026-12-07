@@ -700,6 +700,7 @@ fun AuthScreen(
                     state.info?.let { AuthStatusBanner(it, AuthStatusTone.INFO) }
                     state.mfaError?.let { AuthStatusBanner(it, AuthStatusTone.ERROR) }
                     Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = { vm.completeMfaLogin(mfaCode) },
                         enabled = !state.loading && mfaCode.length == 6,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -864,6 +865,7 @@ fun AuthScreen(
                 }
 
                 Button(
+                        shape = RoundedCornerShape(14.dp),
                     onClick = {
                         passwordVisible = false
                         if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
@@ -1043,31 +1045,37 @@ private fun PasswordRecoveryScreen(
                 }
                 when (state.recoveryStage) {
                     PasswordRecoveryStage.REQUEST -> Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = onRequest,
                         enabled = email.isNotBlank() && state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send recovery link") }
                     PasswordRecoveryStage.SENDING -> Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     PasswordRecoveryStage.EMAIL_SENT -> Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = onRequest,
                         enabled = state.recoveryRetryAfterSeconds == 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Send another link") }
                     PasswordRecoveryStage.SET_PASSWORD -> Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = { onUpdatePassword(newPassword, confirmPassword) },
                         enabled = newPassword.isNotBlank() && confirmPassword.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Update password") }
                     PasswordRecoveryStage.SAVING_PASSWORD -> Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     PasswordRecoveryStage.COMPLETE -> Button(
+                        shape = RoundedCornerShape(14.dp),
                         onClick = onCancel,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Back to sign in") }
