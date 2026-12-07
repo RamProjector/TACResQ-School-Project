@@ -689,6 +689,7 @@ fun AuthScreen(
                         }
                     }
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = mfaCode,
                         onValueChange = { mfaCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
                         label = { Text("Authenticator code") },
@@ -769,6 +770,7 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = name,
                         onValueChange = { name = it; vm.clearFieldError("name") },
                         label = { Text("Full name (required)") },
@@ -780,6 +782,7 @@ fun AuthScreen(
                         },
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = phone,
                         onValueChange = { phone = it; vm.clearFieldError("phone") },
                         label = { Text("Mobile number (required)") },
@@ -793,6 +796,7 @@ fun AuthScreen(
                     )
                 }
                 OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                     value = email,
                     onValueChange = { email = it; vm.clearFieldError("email") },
                     label = { Text("Email address (required)") },
@@ -809,6 +813,7 @@ fun AuthScreen(
                     },
                 )
                 OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                     value = password,
                     onValueChange = { password = it; vm.clearFieldError("password") },
                     label = { Text("Password (required)") },
@@ -865,7 +870,7 @@ fun AuthScreen(
                     },
                     enabled = !state.loading && (registering || state.retryAfterSeconds == 0),
                     modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     if (state.loading) {
                         CircularProgressIndicator(
@@ -949,6 +954,7 @@ private fun PasswordRecoveryScreen(
         Text("TACResQ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+            shape = RoundedCornerShape(28.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -971,6 +977,7 @@ private fun PasswordRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = email,
                         onValueChange = onEmailChanged,
                         label = { Text("Email address") },
@@ -1002,6 +1009,7 @@ private fun PasswordRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         label = { Text("New password") },
@@ -1016,6 +1024,7 @@ private fun PasswordRecoveryScreen(
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = { Text("Confirm new password") },
