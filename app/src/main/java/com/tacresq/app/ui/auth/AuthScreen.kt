@@ -35,6 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -557,13 +561,36 @@ fun AuthScreen(
         }
     }
 
+    val patternColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.055f)
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.surface,
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                        MaterialTheme.colorScheme.surface,
+                    ),
+                ),
+            )
+            .drawBehind {
+                val spacing = 30.dp.toPx()
+                val radius = 1.25.dp.toPx()
+                var y = spacing / 2f
+                while (y < size.height) {
+                    var x = spacing / 2f
+                    while (x < size.width) {
+                        drawCircle(patternColor, radius, Offset(x, y))
+                        x += spacing
+                    }
+                    y += spacing
+                }
+            }
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -573,7 +600,7 @@ fun AuthScreen(
             Image(
                 painter = painterResource(id = R.mipmap.ic_launcher),
                 contentDescription = "TACResQ app icon",
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -592,15 +619,15 @@ fun AuthScreen(
 
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            shape = MaterialTheme.shapes.large,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
             colors = androidx.compose.material3.CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
@@ -612,7 +639,7 @@ fun AuthScreen(
                     if (registering) {
                         "Enter your details to request emergency assistance."
                     } else {
-                        "Sign in to access your role-specific emergency tools."
+                        "Sign in to continue to your TACResQ workspace."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -857,8 +884,8 @@ fun AuthScreen(
                         if (registering) vm.register(name, email, phone, password) else vm.login(email, password)
                     },
                     enabled = !state.loading && (registering || state.retryAfterSeconds == 0),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
                 ) {
                     if (state.loading) {
                         CircularProgressIndicator(
