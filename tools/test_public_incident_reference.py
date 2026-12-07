@@ -32,6 +32,8 @@ assert "incident.publicNumberLabel" in RESPONDER
 assert "publicNumberLabel" in MAP
 assert "Centered on ${incident.publicNumberLabel}" in MAP
 assert "Incident #${unit.incidentId}" not in MAP
+assert "incident ${location.incidentId}" not in MAP
+assert "incident #$incidentId" not in MAP
 assert "incidentNumberLabel" in CHAT and "Incident #$incidentId" not in CHAT
 assert 'incidentNumberLabel: String?' in NOTIFICATIONS and 'publicNumberLabel' in NOTIFICATIONS
 assert 'Request #$it' not in NOTIFICATIONS

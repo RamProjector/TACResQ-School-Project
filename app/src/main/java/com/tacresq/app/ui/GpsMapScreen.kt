@@ -2680,7 +2680,7 @@ fun GpsMapScreen(
                                         .semantics {
                                             contentDescription = buildString {
                                                 append(if (isSelectedResponder) "Selected. " else "")
-                                                append("Center map on responder ${location.userId}, incident ${location.incidentId}. ")
+                                                append("Center map on responder ${location.userId}. ")
                                                 append(freshness?.label ?: "Freshness unavailable")
                                                 if (ageSeconds != null) append(", last reported ${formatLocationAge(ageSeconds)}")
                                                 if (freshness == MapLocationFreshness.STALE) append(". Last known position, not live")
@@ -2837,7 +2837,6 @@ fun GpsMapScreen(
 
 @Composable
 private fun IncidentMapActions(
-    incidentId: Long,
     needsConfirmation: Boolean,
     stacked: Boolean,
     showNavigation: Boolean = true,
@@ -2848,9 +2847,9 @@ private fun IncidentMapActions(
     val navigatePadding = focusPadding
     if (stacked) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
+            IncidentMapFocusButton(onFocus, Modifier.fillMaxWidth(), focusPadding)
             if (showNavigation) {
-                IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.fillMaxWidth(), navigatePadding)
+                IncidentMapNavigateButton(needsConfirmation, onNavigate, Modifier.fillMaxWidth(), navigatePadding)
             }
         }
     } else {
@@ -2859,10 +2858,10 @@ private fun IncidentMapActions(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (showNavigation) {
-                IncidentMapFocusButton(incidentId, onFocus, Modifier.weight(1f), focusPadding)
-                IncidentMapNavigateButton(incidentId, needsConfirmation, onNavigate, Modifier.weight(1f), navigatePadding)
+                IncidentMapFocusButton(onFocus, Modifier.weight(1f), focusPadding)
+                IncidentMapNavigateButton(needsConfirmation, onNavigate, Modifier.weight(1f), navigatePadding)
             } else {
-                IncidentMapFocusButton(incidentId, onFocus, Modifier.fillMaxWidth(), focusPadding)
+                IncidentMapFocusButton(onFocus, Modifier.fillMaxWidth(), focusPadding)
             }
         }
     }
@@ -2870,7 +2869,6 @@ private fun IncidentMapActions(
 
 @Composable
 private fun IncidentMapFocusButton(
-    incidentId: Long,
     onClick: () -> Unit,
     modifier: Modifier,
     padding: PaddingValues,
@@ -2878,7 +2876,7 @@ private fun IncidentMapFocusButton(
     androidx.compose.material3.FilledTonalButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).semantics {
-            contentDescription = "Show incident #$incidentId on map"
+            contentDescription = "Show selected incident on map"
         },
         contentPadding = padding,
     ) {
@@ -2888,7 +2886,6 @@ private fun IncidentMapFocusButton(
 
 @Composable
 private fun IncidentMapNavigateButton(
-    incidentId: Long,
     needsConfirmation: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -2898,9 +2895,9 @@ private fun IncidentMapNavigateButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).semantics {
             contentDescription = if (needsConfirmation) {
-                "Review incident location before opening Google Maps for incident #$incidentId"
+                "Review the selected incident location before opening Google Maps"
             } else {
-                "Open Google Maps driving directions to incident #$incidentId"
+                "Open Google Maps driving directions to the selected incident"
             }
         },
         contentPadding = padding,
@@ -3016,7 +3013,6 @@ private fun MapIncidentCard(
                 // Keep the two actions identical across compact and regular widths.
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     IncidentMapActions(
-                        incidentId = incident.id,
                         needsConfirmation = needsConfirmation,
                         stacked = maxWidth < 320.dp,
                         showNavigation = showNavigationActions,
