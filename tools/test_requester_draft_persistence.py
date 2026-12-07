@@ -33,6 +33,10 @@ checks = {
         "requesterDraftWriteMutex.withLock" in SCREEN
         and "clearRequesterDraft()" in SCREEN
     ),
+    "empty drafts are removed instead of auto-restored": (
+        "prefs.remove(encryptedRequesterDraftKey)" in STORE
+        and "it.type.isNullOrBlank() && it.description.isBlank() && it.locationNotes.isBlank()" in STORE
+    ),
     "local copy is clearly not server-confirmed": "Draft saved on this phone" in SCREEN and "Nothing is sent to dispatch" in SCREEN,
     "draft clears after confirmed submission": "viewModelScope.launch { repo.clearRequesterDraft() }" in SCREEN,
     "draft clears only after explicit discard": "vm.clearRequesterDraft()" in SCREEN and "Discard this request draft?" in SCREEN,
