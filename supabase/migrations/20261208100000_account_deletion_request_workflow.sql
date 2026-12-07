@@ -167,6 +167,133 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.api_admin_list_account_deletion_requests(
+  p_limit integer DEFAULT 25,
+  p_offset integer DEFAULT 0
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_requests jsonb;
+  v_total bigint;
+BEGIN
+  PERFORM private.tacresq_require_admin_mfa();
+
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100
+     OR p_offset IS NULL OR p_offset < 0 OR p_offset > 1000000 THEN
+    RAISE EXCEPTION 'Account-deletion request pagination is outside the allowed range'
+      USING ERRCODE = '22023';
+  END IF;
+
+  WITH total AS (
+    SELECT count(*)::bigint AS total_count
+      FROM public.account_deletion_requests
+  ),
+  request_page AS (
+    SELECT
+      r.request_id,
+      r.profile_id,
+      coalesce(p.name, 'Unavailable profile') AS requester_name,
+      r.status,
+      r.reason,
+      r.requested_at,
+      r.reviewed_at,
+      r.reviewed_by,
+      r.review_note,
+      r.completed_at
+    FROM public.account_deletion_requests AS r
+    LEFT JOIN public.profiles AS p ON p.id = r.profile_id
+    ORDER BY r.requested_at DESC, r.request_id DESC
+    LIMIT p_limit OFFSET p_offset
+  )
+  SELECT
+    total.total_count,
+    coalesce(
+      jsonb_agg(
+        to_jsonb(request_page)
+        ORDER BY request_page.requested_at DESC, request_page.request_id DESC
+      ) FILTER (WHERE request_page.request_id IS NOT NULL),
+      '[]'::jsonb
+    )
+    INTO v_total, v_requests
+    FROM total
+    LEFT JOIN request_page ON true
+    GROUP BY total.total_count;
+
+  RETURN jsonb_build_object('requests', v_requests, 'total_count', v_total);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.api_admin_review_account_deletion_request(
+  p_request_id uuid,
+  p_action text,
+  p_note text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_actor_profile_id bigint;
+  v_request public.account_deletion_requests%ROWTYPE;
+  v_note text := nullif(left(btrim(coalesce(p_note, '')), 1000), '');
+BEGIN
+  PERFORM private.tacresq_require_admin_mfa();
+
+  SELECT p.id INTO v_actor_profile_id
+    FROM public.profiles AS p
+   WHERE p.auth_user_id = auth.uid();
+  IF v_actor_profile_id IS NULL THEN
+    RAISE EXCEPTION 'The administrator profile could not be confirmed'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_action = 'start_review' THEN
+    UPDATE public.account_deletion_requests
+       SET status = 'in_review', review_note = v_note
+     WHERE request_id = p_request_id AND status = 'requested'
+     RETURNING * INTO v_request;
+  ELSIF p_action = 'approve' THEN
+    UPDATE public.account_deletion_requests
+       SET status = 'approved',
+           reviewed_at = clock_timestamp(),
+           reviewed_by = v_actor_profile_id,
+           review_note = v_note
+     WHERE request_id = p_request_id AND status IN ('requested', 'in_review')
+     RETURNING * INTO v_request;
+  ELSIF p_action = 'reject' THEN
+    UPDATE public.account_deletion_requests
+       SET status = 'rejected',
+           reviewed_at = clock_timestamp(),
+           reviewed_by = v_actor_profile_id,
+           review_note = v_note
+     WHERE request_id = p_request_id AND status IN ('requested', 'in_review')
+     RETURNING * INTO v_request;
+  ELSE
+    RAISE EXCEPTION 'Unsupported account-deletion review action'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF v_request.request_id IS NULL THEN
+    RAISE EXCEPTION 'The request was not found or its status no longer allows this action'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'request_id', v_request.request_id,
+    'status', v_request.status,
+    'requested_at', v_request.requested_at,
+    'reviewed_at', v_request.reviewed_at,
+    'reviewed_by', v_request.reviewed_by,
+    'review_note', v_request.review_note
+  );
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.api_request_account_deletion(text, text)
   FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.api_my_account_deletion_request()
@@ -188,3 +315,8 @@ COMMENT ON FUNCTION public.api_withdraw_account_deletion_request() IS
   'Withdraws only the caller own request while it is still in requested state.';
 
 COMMIT;
+COMMENT ON FUNCTION public.api_admin_list_account_deletion_requests(integer, integer) IS
+  'Bounded Admin AAL2-only account-deletion request queue. Direct table access remains revoked.';
+COMMENT ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text, text) IS
+  'Admin AAL2-only compare-and-set review action for account-deletion requests. Approval does not itself delete Auth identities or emergency records.';
+
