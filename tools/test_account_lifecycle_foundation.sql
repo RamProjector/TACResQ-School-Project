@@ -318,6 +318,12 @@ BEGIN
     RAISE EXCEPTION 'Authenticated name update changed the existing profile phone or failed to project the name';
   END IF;
   BEGIN
+    PERFORM public.api_update_my_profile('Updated Contract Name', '+639170000992');
+    RAISE EXCEPTION 'Profile RPC unexpectedly accepted an unverified phone change';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  BEGIN
     PERFORM public.api_update_my_profile('', '+63917000991');
     RAISE EXCEPTION 'Profile RPC unexpectedly accepted an empty name';
   EXCEPTION WHEN invalid_parameter_value THEN
