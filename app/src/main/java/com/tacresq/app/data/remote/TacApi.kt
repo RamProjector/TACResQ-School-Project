@@ -29,6 +29,7 @@ data class AccountPhoneState(
     val phone: String?,
     val phoneConfirmedAt: String?,
     val pendingPhone: String?,
+    val accessToken: String? = null,
 )
 
 interface TacAccountApi {
