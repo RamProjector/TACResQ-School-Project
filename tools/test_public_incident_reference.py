@@ -29,6 +29,8 @@ assert "incident.publicNumberLabel" in COMPONENTS
 assert "incident.publicNumberLabel" in DISPATCHER
 assert "incident.publicNumberLabel" in RESPONDER
 assert "publicNumberLabel" in MAP
+assert "Centered on ${incident.publicNumberLabel}" in MAP
+assert "Incident #${unit.incidentId}" not in MAP
 assert "incidentNumberLabel" in CHAT and "Incident #$incidentId" not in CHAT
 assert 'Incident update · ' in NOTIFICATIONS and 'Request #$it' not in NOTIFICATIONS
 assert "incidentId?.toString()?.contains(query)" not in NOTIFICATIONS

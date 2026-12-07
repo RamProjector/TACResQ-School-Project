@@ -1324,7 +1324,7 @@ fun GpsMapScreen(
         if (!ensureMapReadyForCamera()) return
         deviceFix = null
         animateToPoint(LatLng(latitude, longitude), 15.0)
-        locationStatus = "Centered on incident #${incident.id}. Check the recorded location time before navigating."
+        locationStatus = "Centered on ${incident.publicNumberLabel}. Check the recorded location time before navigating."
     }
 
     // Dispatcher queue navigation must move the camera, not merely select the drawer.
