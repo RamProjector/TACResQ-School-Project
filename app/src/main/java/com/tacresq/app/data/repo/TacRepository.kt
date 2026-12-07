@@ -503,10 +503,15 @@ class TacRepository(
         val accountApi = api as? TacAccountApi
             ?: throw ApiException("Phone verification is available only with the Supabase-backed app.")
         val verified = accountApi.verifyPhoneChange(phone, code)
-        val refreshedUser = api.me()
         val current = (sessionState.value as? SessionState.LoggedIn)?.session
             ?: throw ApiException("Your session ended. Sign in again before refreshing account details.")
-        val updated = current.copy(user = refreshedUser)
+        // phone_change verification returns a replacement Auth session. Persist it
+        // before fetching the profile so subsequent requests use the fresh JWT.
+        val refreshedSession = current.copy(token = verified.accessToken ?: current.token)
+        store.save(refreshedSession)
+        mutableSessionState.value = SessionState.LoggedIn(refreshedSession)
+        val refreshedUser = api.me()
+        val updated = refreshedSession.copy(user = refreshedUser)
         store.save(updated)
         mutableSessionState.value = SessionState.LoggedIn(updated)
         verified
