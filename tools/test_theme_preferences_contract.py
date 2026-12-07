@@ -10,8 +10,8 @@ preferences = (ROOT / "app/src/main/java/com/tacresq/app/ui/theme/ThemePreferenc
 gradle = (ROOT / "app/build.gradle.kts").read_text()
 
 # Every authenticated role reaches the same Profile section with the real root state.
-assert app_root.count("themeMode = themeMode,") == 3
-assert app_root.count("onThemeModeChanged = onThemeModeChanged,") == 3
+assert app_root.count("themeMode = themeMode,") == 4
+assert app_root.count("onThemeModeChanged = onThemeModeChanged,") == 4
 assert "selected = themeMode == mode" in profile_screen
 assert "onClick = { onThemeModeChanged(mode) }" in profile_screen
 
