@@ -139,8 +139,16 @@ class SupabaseTacApi private constructor(
         require(code.matches(Regex("^[0-9]{6}$"))) {
             "Enter the six-digit SMS verification code."
         }
-        auth.verifyPhoneChange(VerifyPhoneChangeRequest(normalized, code)).use { }
-        val verified = accountPhoneState()
+        val verifiedSession = auth.verifyPhoneChange(VerifyPhoneChangeRequest(normalized, code))
+        val refreshedToken = verifiedSession.accessToken?.takeIf(String::isNotBlank)
+            ?: throw IOException("Supabase verified the code without returning a refreshed session.")
+        val current = auth.factors("Bearer $refreshedToken")
+        val verified = AccountPhoneState(
+            phone = current.authPhone?.takeIf(String::isNotBlank),
+            phoneConfirmedAt = current.phoneConfirmedAt?.takeIf(String::isNotBlank),
+            pendingPhone = current.phoneChange?.takeIf(String::isNotBlank),
+            accessToken = refreshedToken,
+        )
         if (verified.phone != normalized || verified.phoneConfirmedAt.isNullOrBlank()) {
             throw IOException("Supabase has not confirmed this mobile number yet. Refresh the status or try again.")
         }
@@ -953,7 +961,7 @@ private interface SupabaseAuthWire {
     suspend fun updatePhone(@Body body: UpdateAuthPhoneRequest): AuthPhoneChangeResponse
 
     @POST("auth/v1/verify")
-    suspend fun verifyPhoneChange(@Body body: VerifyPhoneChangeRequest): ResponseBody
+    suspend fun verifyPhoneChange(@Body body: VerifyPhoneChangeRequest): SupabaseSession
 
     @POST("auth/v1/resend")
     suspend fun resendPhoneChange(
