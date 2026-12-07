@@ -65,7 +65,7 @@ required = (
     "import androidx.compose.ui.focus.FocusDirection",
     "import androidx.compose.ui.text.input.ImeAction",
     "KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })",
-    "KeyboardActions(onDone = onRequest)",
+    "KeyboardActions(onDone = { onRequest() })",
     "KeyboardActions(onDone = { onUpdatePassword(newPassword, confirmPassword) })",
     "name = it.take(120)",
     "phone = it.take(25)",
