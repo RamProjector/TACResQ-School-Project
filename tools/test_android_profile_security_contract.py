@@ -8,6 +8,7 @@ repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.
 totp = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/TotpSettingsSection.kt").read_text()
 password_ui = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/PasswordSettingsSection.kt").read_text()
 supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+delete_migration = (ROOT / "supabase/migrations/20261208100000_account_deletion_request_workflow.sql").read_text()
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
@@ -106,6 +107,22 @@ checks = {
         and "api_my_account_deletion_request" in supabase
         and "api_withdraw_account_deletion_request" in supabase
         and "AccountDeletionRequest" in supabase
+    ),
+    "account deletion requests are private, caller-bound, reviewable, and auditable without immediate deletion": (
+        "CREATE TABLE public.account_deletion_requests" in delete_migration
+        and "CREATE TABLE public.account_deletion_request_events" in delete_migration
+        and "ENABLE ROW LEVEL SECURITY" in delete_migration
+        and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests" in delete_migration
+        and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_request_events" in delete_migration
+        and "auth.uid()" in delete_migration
+        and "p_confirmation IS DISTINCT FROM 'DELETE'" in delete_migration
+        and "private.tacresq_current_account_active()" in delete_migration
+        and "api_admin_list_account_deletion_requests" in delete_migration
+        and "api_admin_review_account_deletion_request" in delete_migration
+        and "private.tacresq_require_admin_mfa()" in delete_migration
+        and "tacresq_account_deletion_request_events_immutable" in delete_migration
+        and "DELETE FROM auth.users" not in delete_migration
+        and "DELETE FROM public.profiles" not in delete_migration
     ),
     "privacy notice explains data purposes, location, rights, and gaps without unsupported retention or encryption claims": (
         '"Information TACResQ handles"' in privacy_notice
