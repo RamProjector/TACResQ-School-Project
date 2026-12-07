@@ -125,7 +125,7 @@ class SupabaseTacApi private constructor(
         ) {
             "Enter a valid email address."
         }
-        val response = auth.updateUser(UpdateAuthEmailRequest(normalized))
+        val response = auth.updateUser(UpdateAuthEmailRequest(normalized), AppConfig.AUTH_REDIRECT_URL)
         return response.newEmail?.takeIf(String::isNotBlank)
     }
 
@@ -906,7 +906,10 @@ private interface SupabaseAuthWire {
     ): ResponseBody
 
     @PUT("auth/v1/user")
-    suspend fun updateUser(@Body body: UpdateAuthEmailRequest): AuthEmailChangeResponse
+    suspend fun updateUser(
+        @Body body: UpdateAuthEmailRequest,
+        @Query("redirect_to") redirectTo: String,
+    ): AuthEmailChangeResponse
 
     @POST("auth/v1/signup")
     suspend fun signup(
