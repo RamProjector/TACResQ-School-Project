@@ -873,56 +873,41 @@ fun ProfileScreen(
                                     }
                                 }
                                 "Safety & guidance" -> {
-                                    ProfileInfoCard {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            Surface(
-                                                modifier = Modifier.size(44.dp),
-                                                shape = MaterialTheme.shapes.large,
-                                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    androidx.compose.material3.Icon(
-                                                        Icons.Outlined.HelpOutline,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(23.dp),
-                                                    )
-                                                }
-                                            }
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                Text("Emergency and app guidance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    "Practical instructions for emergency requests, location, and account privacy",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                "Emergency and app guidance",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            Text(
+                                                "Practical instructions for emergency requests, location, and account privacy.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
-                                    }
-                                    ProfileInfoCard {
-                                        Text("Emergency response", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        GuidanceItem("Immediate danger", "For immediate danger, contact local emergency services. Do not wait for an app update.")
-                                    }
-                                    ProfileInfoCard {
-                                        Text("Location awareness", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        GuidanceItem("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Emergency response", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Immediate danger", "For immediate danger, contact local emergency services. Do not wait for an app update.")
+                                        }
                                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
-                                    }
-                                    ProfileInfoCard {
-                                        Text("Protect personal information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        GuidanceItem("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
-                                        OutlinedButton(
-                                            onClick = { showHelpGuideDialog = true },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        ) { Text("Open emergency operation guide") }
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Location awareness", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
+                                            GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
+                                        }
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Protect personal information", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
+                                            OutlinedButton(
+                                                onClick = { showHelpGuideDialog = true },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text("Open emergency operation guide") }
+                                        }
                                     }
                                 }
                             }
