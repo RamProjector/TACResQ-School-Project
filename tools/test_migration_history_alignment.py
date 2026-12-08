@@ -302,6 +302,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: do not apply to hosted Supabase until explicitly approved.
     "20261207080000_public_incident_references.sql",
+    # PR #416: caller-bound account-deletion request and Admin review RPCs; not deployed.
+    "20261208100000_account_deletion_request_workflow.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second
