@@ -674,7 +674,8 @@ fun NotificationsAndSafetyScreen(
                             val liveReconnecting = realtimeState == RealtimeConnectionState.CONNECTING ||
                                 realtimeState == RealtimeConnectionState.RECONNECTING
                             val liveLabel = when {
-                                state.realtimeStartError -> "Live updates unavailable"
+                                state.realtimeStartError || realtimeState == RealtimeConnectionState.ERROR ->
+                                    "Live updates unavailable"
                                 liveConnected -> "Live updates connected"
                                 liveReconnecting -> "Live updates reconnecting"
                                 else -> "Periodic sync active"
