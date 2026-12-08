@@ -121,6 +121,7 @@ fun ProfileScreen(
     var emailEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
+    var phoneEditOriginal by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
     var accountEmail by rememberSaveable(user.id) { mutableStateOf(user.email) }
     var accountBusy by remember(user.id) { mutableStateOf(false) }
     var accountFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
@@ -135,6 +136,7 @@ fun ProfileScreen(
                 verifiedPhone = state.phone.takeIf { !state.phoneConfirmedAt.isNullOrBlank() }
                 pendingPhone = state.pendingPhone
                 accountPhone = state.pendingPhone ?: state.phone ?: user.phone.orEmpty()
+                phoneEditOriginal = accountPhone
             }.onFailure {
                 phoneFeedback = it.message ?: "Phone verification status could not be loaded."
             }
@@ -438,6 +440,7 @@ fun ProfileScreen(
                                                             verifiedPhone = state.phone
                                                             pendingPhone = state.pendingPhone
                                                             accountPhone = state.phone.orEmpty()
+                                                            phoneEditOriginal = accountPhone
                                                             phoneEditMode = false
                                                             phoneOtpCode = ""
                                                             phoneFeedback = "Mobile number verified and saved to your account."
@@ -499,7 +502,7 @@ fun ProfileScreen(
 
                                             TextButton(
                                                 onClick = {
-                                                    accountPhone = verifiedPhone ?: user.phone.orEmpty()
+                                                    accountPhone = phoneEditOriginal
                                                     phoneEditMode = false
                                                     phoneFeedback = null
                                                 },
@@ -521,7 +524,7 @@ fun ProfileScreen(
                                                     label = "Edit mobile",
                                                     enabled = repository.supportsAccountEditing && !accountBusy,
                                                     onClick = {
-                                                        accountPhone = verifiedPhone ?: user.phone.orEmpty()
+                                                        phoneEditOriginal = accountPhone
                                                         phoneEditMode = true
                                                         phoneFeedback = null
                                                     },
@@ -536,6 +539,7 @@ fun ProfileScreen(
                                                         verifiedPhone = state.phone.takeIf { !state.phoneConfirmedAt.isNullOrBlank() }
                                                         pendingPhone = state.pendingPhone
                                                         accountPhone = state.pendingPhone ?: state.phone ?: user.phone.orEmpty()
+                phoneEditOriginal = accountPhone
                                                         phoneFeedback = "Phone verification status refreshed."
                                                     }.onFailure {
                                                         phoneFeedback = it.message ?: "Phone verification status could not be refreshed."
@@ -608,7 +612,7 @@ fun ProfileScreen(
                                                 ProfileEditAction(
                                                     compact = windowSizeClass.minWidthDp < 600,
                                                     label = "Edit email",
-                                                    enabled = repository.supportsAccountEditing && !accountBusy,
+                                                    enabled = repository.supportsAccountEditing && !accountBusy && pendingEmail == null,
                                                     onClick = {
                                                         accountEmail = user.email
                                                         emailEditMode = true

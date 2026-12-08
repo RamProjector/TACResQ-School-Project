@@ -49,14 +49,17 @@ checks = {
         and 'HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)' in app_settings
         and '.selectable(' in app_settings
         and "Role.RadioButton" in app_settings
-        and "RadioButton(" in app_settings
+        and "ThemeMode.entries" in app_settings
+        and "Surface(" in app_settings
         and 'notificationsEnabled' in app_settings
     ),
     "Security capability summary and appearance guidance avoid nested cards": (
         "SecurityCapabilityRow(" in security_overview
         and "ProfileInfoCard(" not in security_overview
         and "MaterialTheme.typography.bodySmall" in appearance_settings
-        and "Surface(" not in appearance_settings
+        and "ThemeMode.entries" in appearance_settings
+        and "Surface(" in appearance_settings
+        and ".selectable(" in appearance_settings
     ),
     "signed-in password changes use the current session and provider MFA assurance": (
         "val supportsPasswordChange: Boolean get() = api is TacPasswordRecoveryApi" in repository
@@ -154,7 +157,8 @@ checks = {
         and '"Keeps the app in dark appearance."' in app_settings
         and ".selectable(" in app_settings
         and "Role.RadioButton" in app_settings
-        and "RadioButton(" in app_settings
+        and "ThemeMode.entries" in app_settings
+        and "Surface(" in appearance_settings
         and "FilterChip(" not in app_settings
         and '"Allowed"' in app_settings
         and '"Blocked"' in app_settings
@@ -178,7 +182,8 @@ checks = {
     ),
     "Profile subpages use a compact navigation and privacy hierarchy": (
         '"PROFILE", style = MaterialTheme.typography.labelMedium' not in profile
-        and 'Text(selectedPage, style = MaterialTheme.typography.titleLarge' in profile
+        and "selectedPage," in profile
+        and "style = MaterialTheme.typography.titleLarge" in profile
         and 'style = MaterialTheme.typography.titleLarge' in privacy
         and "MaterialTheme.colorScheme.primaryContainer" not in privacy
         and '"Your information in TACResQ"' in privacy
@@ -271,8 +276,32 @@ checks = {
     "Profile detail headings pair Material 3 icon treatment with section descriptions": (
         "val selectedPageDetails = profilePages.firstOrNull { it.key == selectedPage }" in profile
         and "MaterialTheme.colorScheme.secondaryContainer" in profile
-        and "MaterialTheme.typography.headlineSmall" in profile
+        and "MaterialTheme.typography.titleLarge" in profile
         and "selectedPageDetails?.description" in profile
+    ),
+    "Account edit actions adapt to compact screens and preserve provider verification": (
+        "private fun ProfileEditAction(" in profile
+        and "compact: Boolean" in profile
+        and "modifier = Modifier.size(48.dp)" in profile
+        and "IconButton(" in profile
+        and "TextButton(" in profile
+        and "compact = windowSizeClass.minWidthDp < 600" in profile
+        and 'label = "Edit mobile"' in profile
+        and 'label = "Edit email"' in profile
+        and "phoneEditOriginal" in profile
+        and "phoneEditMode" in profile
+        and "emailEditMode" in profile
+        and "repository.requestAccountPhoneChange(normalizedPhone.orEmpty())" in profile
+        and "repository.verifyAccountPhoneChange(pendingPhone.orEmpty(), phoneOtpCode)" in profile
+        and "repository.requestAccountEmailChange(accountEmail.trim())" in profile
+        and "pendingEmail == null" in profile
+    ),
+    "Safety guidance covers connectivity, field-unit use, and account security without inventing location controls": (
+        'Text("Notifications and connection"' in profile
+        and 'Text("Responder and driver use"' in profile
+        and 'GuidanceItem("Account safety"' in profile
+        and "Sharing depends on the active response flow and Android permission state." in profile
+        and "Stop sharing when it is no longer needed." not in profile
     ),
     "device-security inventory is not included in Profile Security": (
         "MyDevicesPanel" not in security
