@@ -477,7 +477,7 @@ PR #411 adds `public.api_update_my_profile(text,text)` as an authenticated-only 
 
 A trusted `auth.users` update trigger projects validated name/mobile metadata and Supabase-confirmed email changes into `public.profiles`. The trigger requires an active profile for all Auth identity changes, including pending `email_change` requests and the final email commit, so suspended users cannot bypass the RPC guard through Supabase Auth. The profile guard continues to reject direct identity writes; the nested projection receives a transaction-scoped permit stored in the private schema, which only the trusted Auth trigger can create and consume. Successful profile projections append a metadata-only `profile_updated` event to `app_action_audit_logs`, containing exactly the changed field names and no before/after values, credentials, OTPs, or tokens. The Admin investigation feed classifies these events under Authentication and labels them as account profile updates. The email-change request uses Supabase Auth's `PUT /auth/v1/user?redirect_to=tacresq://auth/callback`; the profile email changes only when Auth commits the confirmed email.
 
-The callable inventory is extended to 56 public `api_*` functions (45 SECURITY DEFINER and 11 SECURITY INVOKER). The migration and Android integration are repository-only until CI and the normal production migration approval are complete; no hosted migration has been applied.
+The callable inventory target is 61 public `api_*` functions (50 SECURITY DEFINER and 11 SECURITY INVOKER). The migration and Android integration are repository-only until CI and the normal production migration approval are complete; no hosted migration has been applied.
 
 
 ## PR #416 — Terminal soft-delete lifecycle extension
