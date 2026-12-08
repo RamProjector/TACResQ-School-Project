@@ -262,6 +262,18 @@ checks = {
         and '"Safety & guidance"' in profile
         and '"Safety & help"' not in profile
     ),
+    "Profile identity uses a tonal Material 3 surface and accessible visual hierarchy": (
+        "shape = MaterialTheme.shapes.extraLarge" in profile
+        and "MaterialTheme.colorScheme.surfaceContainerHigh" in profile
+        and "modifier = Modifier.size(56.dp)" in profile
+        and "StatusPill(user.role.label" in profile
+    ),
+    "Profile detail headings pair Material 3 icon treatment with section descriptions": (
+        "val selectedPageDetails = profilePages.firstOrNull { it.key == selectedPage }" in profile
+        and "MaterialTheme.colorScheme.secondaryContainer" in profile
+        and "MaterialTheme.typography.headlineSmall" in profile
+        and "selectedPageDetails?.description" in profile
+    ),
     "device-security inventory is not included in Profile Security": (
         "MyDevicesPanel" not in security
         and "Registered devices" not in security
