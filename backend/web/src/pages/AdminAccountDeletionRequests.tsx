@@ -29,7 +29,7 @@ function statusLabel(status: AdminAccountDeletionStatus) {
   return ({
     requested: "Requested",
     in_review: "In review",
-    approved: "Approved",
+    approved: "Approved for processing",
     rejected: "Rejected",
     withdrawn: "Withdrawn",
     completed: "Completed",
@@ -120,6 +120,7 @@ export default function AdminAccountDeletionRequests() {
   const total = page?.total_count ?? 0;
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageCounts = (page?.requests ?? []).reduce((counts, item) => ({ ...counts, [item.status]: counts[item.status] + 1 }), { requested: 0, in_review: 0, approved: 0, rejected: 0, withdrawn: 0, completed: 0 });
 
   return (
     <section className="admin-deletion-requests" aria-labelledby="admin-deletion-requests-title" aria-busy={loading}>
@@ -141,6 +142,15 @@ export default function AdminAccountDeletionRequests() {
 
       {error && <div className="admin-deletion-requests__feedback is-error" role="alert"><AlertTriangle size={16} />{error}</div>}
       {notice && <div className="admin-deletion-requests__feedback is-success" role="status"><Check size={16} />{notice}</div>}
+
+      <div className="admin-deletion-requests__page-summary" aria-label="Current page status counts">
+        <span>Current page · {page?.requests.length ?? 0} of {total.toLocaleString()} requests</span>
+        <div>
+          <span><b>{pageCounts.requested}</b> Requested</span>
+          <span><b>{pageCounts.in_review}</b> In review</span>
+          <span><b>{pageCounts.approved}</b> Approved</span>
+        </div>
+      </div>
 
       <div className="admin-deletion-requests__layout">
         <div className="admin-deletion-requests__list">
@@ -206,7 +216,7 @@ export default function AdminAccountDeletionRequests() {
                     {selected.event_history.map((event, index) => (
                       <li key={event.action + event.created_at + index}>
                         <span className="admin-deletion-requests__history-dot" />
-                        <div><strong>{eventLabel(event.action)}</strong><small>{formatDate(event.created_at)} · {event.previous_status ? statusLabel(event.previous_status) + " → " : ""}{statusLabel(event.new_status)}</small>{event.note && <p>{event.note}</p>}</div>
+                        <div><strong>{eventLabel(event.action)}</strong><small>{formatDate(event.created_at)} · {event.previous_status ? statusLabel(event.previous_status) + " → " : ""}{statusLabel(event.new_status)}</small>{event.actor_profile_id !== null && <small>Admin profile {event.actor_profile_id}</small>}{event.note && <p>{event.note}</p>}</div>
                       </li>
                     ))}
                   </ol>
