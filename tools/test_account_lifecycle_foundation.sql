@@ -1213,6 +1213,18 @@ BEGIN
 
   denied := false;
   BEGIN
+    PERFORM public.api_admin_set_account_status(
+      target_id, 'deleted', 'suspended', 'Attempt suspension of terminal deleted account'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly moved to suspended';
+  END IF;
+
+  denied := false;
+  BEGIN
     PERFORM public.api_admin_set_user_role(
       target_id, 'responder', 'Attempt role change on terminal deleted account'
     );
