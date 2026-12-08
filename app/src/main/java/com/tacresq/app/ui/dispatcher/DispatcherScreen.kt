@@ -457,6 +457,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     } else null
     PollWhileStarted { vm.refresh() }
     var assignmentCandidate by remember { mutableStateOf<Incident?>(null) }
+    var assignmentReturnToReviewId by remember { mutableStateOf<Long?>(null) }
     var selectedUnitIds by remember { mutableStateOf(setOf<Long>()) }
     var releaseCandidate by remember { mutableStateOf<Pair<Incident, Long>?>(null) }
     // History state is shared so only one incident timeline can be expanded at a time.
@@ -524,6 +525,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 onBack = vm::closeIncidentReview,
                 onShowLocation = onShowLocation,
                 onRespondAssign = {
+                    assignmentReturnToReviewId = reviewIncident.id
                     assignmentCandidate = reviewIncident
                     selectedUnitIds = emptySet()
                     vm.closeIncidentReview()
@@ -567,7 +569,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         if (candidate == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick = { assignmentCandidate = null; selectedUnitIds = emptySet() }) {
+                    IconButton(onClick = {
+                        val reviewId = assignmentReturnToReviewId
+                        assignmentReturnToReviewId = null
+                        assignmentCandidate = null
+                        selectedUnitIds = emptySet()
+                        if (reviewId != null) vm.openIncidentReview(reviewId)
+                    }) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
                     }
                     Text("Assign responders", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -583,7 +591,15 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 maxTeamSelection = maxTeamSelection,
                 busy = state.busy,
                 assignmentDataFresh = state.assignmentDataFresh,
-                onBack = { if (!state.busy) { assignmentCandidate = null; selectedUnitIds = emptySet() } },
+                onBack = {
+                    if (!state.busy) {
+                        val reviewId = assignmentReturnToReviewId
+                        assignmentReturnToReviewId = null
+                        assignmentCandidate = null
+                        selectedUnitIds = emptySet()
+                        if (reviewId != null) vm.openIncidentReview(reviewId)
+                    }
+                },
                 onToggleUnit = { unitId, checked ->
                     selectedUnitIds = if (checked) {
                         if (selectedUnitIds.size < maxTeamSelection) selectedUnitIds + unitId else selectedUnitIds
@@ -593,6 +609,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 onAssign = {
                     val ids = selectedUnitIds.toList()
                     assignmentCandidate = null
+                    assignmentReturnToReviewId = null
                     selectedUnitIds = emptySet()
                     vm.assign(candidate, ids)
                 },
