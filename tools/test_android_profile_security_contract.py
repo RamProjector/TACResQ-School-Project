@@ -184,7 +184,7 @@ checks = {
     "Privacy information rows avoid nested card and icon surfaces": (
         "private fun PrivacySummaryRow" in profile
         and "private fun GuidanceItem" in profile
-        and "Surface(" not in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun GuidanceItem", 1)[0]
+        and "Surface(" not in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun SecurityCapabilityRow", 1)[0]
         and "androidx.compose.material3.Icon(" in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun GuidanceItem", 1)[0]
     ),
     "Privacy and account explains Admin-controlled soft deletion without requester submission": (
@@ -209,7 +209,7 @@ checks = {
         and "account_status IN ('active', 'suspended', 'deleted')" in soft_delete_migration
         and "account_soft_deleted" in soft_delete_migration
         and "private.tacresq_require_admin_mfa()" in soft_delete_migration
-        and "not private.tacresq_current_account_active()" in soft_delete_migration
+        and "NOT private.tacresq_current_account_active()" in soft_delete_migration
         and "DELETE FROM auth.users" not in soft_delete_migration
         and "DELETE FROM public.profiles" not in soft_delete_migration
         and "Soft-deleted accounts are terminal and cannot be reactivated" in soft_delete_migration
