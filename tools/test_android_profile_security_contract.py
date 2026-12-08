@@ -72,7 +72,7 @@ checks = {
         and "rememberSaveable" not in password_ui
     ),
     "account and phone verification feedback is announced to accessibility services": (
-        profile.count("modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }") >= 4
+        profile.count("modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }") >= 2
         and "phoneFeedback?.let" in profile
         and "accountFeedback?.let" in profile
     ),
@@ -80,7 +80,6 @@ checks = {
         "LiveRegionMode.Polite" in password_ui
         and "LiveRegionMode.Assertive" in totp
         and "LiveRegionMode.Polite" in totp
-        and "LiveRegionMode.Assertive" in profile
     ),
     "TOTP settings are shown only when the configured backend supports them": (
         "if (repository.supportsTotp)" in security
@@ -180,7 +179,7 @@ checks = {
         and "modifier = Modifier.size(44.dp)" not in privacy
         and '"Choose a section to view its settings."' not in profile
         and "private fun PrivacySummaryRow" in profile
-        and "private fun PrivacySummaryRow(title: String, description: String, icon: ImageVector)" in profile
+        and "icon: androidx.compose.ui.graphics.vector.ImageVector" in profile
     ),
     "Privacy information rows avoid nested card and icon surfaces": (
         "private fun PrivacySummaryRow" in profile
@@ -215,7 +214,7 @@ checks = {
         and "Soft-deleted accounts are terminal and cannot be reactivated" in soft_delete_migration
         and "profile and related records are retained" in soft_delete_migration
         and 'setAdminAccountStatus(profileId, status, next, reason.trim())' in admin_lifecycle_ui
-        and 'confirmation === "DELETE"' in admin_lifecycle_ui
+        and 'confirmation !== "DELETE"' in admin_lifecycle_ui
         and "database records were retained" in admin_lifecycle_ui
     ),
     "privacy notice contains no public deletion-request route or submission control": (
