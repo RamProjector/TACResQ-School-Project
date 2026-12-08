@@ -291,6 +291,28 @@ class NotificationsViewModelTest {
     }
 
     @Test
+    fun markLoadedAsReadUsesScopedReadActionForOnlyUnreadRows() = runTest {
+        val alreadyRead = unreadNotification.copy(id = 3L, readAt = "2026-12-01T10:00:00Z")
+        val secondUnread = unreadNotification.copy(id = 99L)
+        val markedIds = mutableListOf<Long>()
+        val repository = FakeNotificationRepository(
+            markRead = { id ->
+                markedIds += id
+                Result.success(true)
+            },
+        )
+        val viewModel = NotificationsViewModel(repository)
+
+        viewModel.markLoadedAsRead(listOf(unreadNotification, alreadyRead, secondUnread))
+        advanceUntilIdle()
+
+        assertEquals(setOf(unreadNotification.id, secondUnread.id), markedIds.toSet())
+        assertEquals(2, markedIds.size)
+        assertTrue(viewModel.state.value.busyIds.isEmpty())
+        assertNull(viewModel.state.value.actionError)
+    }
+
+    @Test
     fun markReadUpdatesFocusedNotificationOutsideInboxPage() = runTest {
         val recent = unreadNotification.copy(id = 900L, title = "Recent notification")
         val older = unreadNotification.copy(id = 42L, title = "Older notification")
