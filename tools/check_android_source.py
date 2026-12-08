@@ -367,7 +367,7 @@ dispatcher_availability_notice_contract = (
 )
 dispatcher_source = (ROOT / dispatcher_availability_notice_contract[0]).read_text(encoding="utf-8")
 availability_block_start = dispatcher_source.index(dispatcher_availability_notice_contract[1])
-availability_block_end = dispatcher_source.index("\\n        }", availability_block_start)
+availability_block_end = dispatcher_source.index("\n        }", availability_block_start)
 availability_block = dispatcher_source[availability_block_start:availability_block_end]
 missing = [snippet for snippet in dispatcher_availability_notice_contract[2:] if snippet not in availability_block]
 if missing:
