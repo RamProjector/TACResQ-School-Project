@@ -58,7 +58,7 @@ assert "cardinality(expected_signatures) <> 50" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
 assert "api_callable_count <> 56" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-soft_delete_migration = (ROOT / "supabase/migrations/20261208110000_account_lifecycle_soft_delete.sql").read_text(encoding="utf-8").lower()
+soft_delete_migration = (ROOT / "supabase/migrations/20261208211825_account_lifecycle_soft_delete.sql").read_text(encoding="utf-8").lower()
 for required in (
     "add column deleted_at timestamptz",
     "add column deleted_by bigint",
