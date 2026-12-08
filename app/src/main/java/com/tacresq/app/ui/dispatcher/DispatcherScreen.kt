@@ -226,9 +226,9 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                 unit.isOnline == true &&
                 unit.id !in assignedUnitIds
         }.map { it.id }.toSet()
-        val existingTeamCount = if (currentIncident.status == IncidentStatus.PENDING) 0 else {
-            currentIncident.assignedUserIds.ifEmpty { listOfNotNull(currentIncident.assignedTo) }.distinct().size
-        }
+        val existingTeamCount = currentIncident.assignedUserIds
+            .ifEmpty { listOfNotNull(currentIncident.assignedTo) }
+            .distinct().size
         if (userIds.any { it !in currentlyAvailableIds } ||
             userIds.size > (5 - existingTeamCount).coerceAtLeast(0)
         ) {
@@ -612,8 +612,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
     }
     val existingTeamCount = currentAssignmentCandidate?.let { candidate ->
-        if (candidate.status == IncidentStatus.PENDING) 0
-        else candidate.assignedUserIds.ifEmpty { listOfNotNull(candidate.assignedTo) }.distinct().size
+        candidate.assignedUserIds.ifEmpty { listOfNotNull(candidate.assignedTo) }.distinct().size
     } ?: 0
     val maxTeamSelection = (5 - existingTeamCount).coerceAtLeast(0)
 
@@ -1147,6 +1146,7 @@ private fun DispatcherAssignmentScreen(
     onAssign: () -> Unit,
 ) {
     val isPending = incident.status == IncidentStatus.PENDING
+    val hasCurrentTeam = currentTeam.isNotEmpty()
     var responderQuery by remember(incident.id) { mutableStateOf("") }
     val matchingAvailableUnits = availableUnits.filter { matchesAssignmentResponderSearch(it, responderQuery) }
     Column(
@@ -1162,8 +1162,8 @@ private fun DispatcherAssignmentScreen(
         }
         Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (isPending) "Build response team" else "Add to response team", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (isPending) "Select 1–5 available responders or drivers for this incident." else "Select up to $maxTeamSelection additional responders or drivers. Team additions are available before the incident reaches the scene.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (isPending && !hasCurrentTeam) "Build response team" else "Add to response team", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (isPending && !hasCurrentTeam) "Select 1–5 available responders or drivers for this incident." else "Select up to $maxTeamSelection additional responders or drivers. Team additions are available before the incident reaches the scene.", style = MaterialTheme.typography.bodyMedium)
                 Text("Selected: ${selectedUnitIds.size} / $maxTeamSelection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -1210,7 +1210,9 @@ private fun DispatcherAssignmentScreen(
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = { if (responderQuery.isNotBlank()) IconButton(onClick = { responderQuery = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear responder search") } },
         )
-        if (loading) {
+        if (maxTeamSelection == 0) {
+            Text("This response team has reached its five-member limit. No additional responders can be assigned.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (loading) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Text("Refreshing responder availability…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
