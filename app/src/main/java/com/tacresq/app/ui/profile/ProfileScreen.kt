@@ -117,6 +117,8 @@ fun ProfileScreen(
     var showPrivacyPolicyDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
+    var phoneEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
+    var emailEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
     var accountEmail by rememberSaveable(user.id) { mutableStateOf(user.email) }
@@ -436,6 +438,7 @@ fun ProfileScreen(
                                                             verifiedPhone = state.phone
                                                             pendingPhone = state.pendingPhone
                                                             accountPhone = state.phone.orEmpty()
+                                                            phoneEditMode = false
                                                             phoneOtpCode = ""
                                                             phoneFeedback = "Mobile number verified and saved to your account."
                                                         }.onFailure {
@@ -462,7 +465,7 @@ fun ProfileScreen(
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
                                             ) { Text("Resend SMS code") }
-                                        } else {
+                                        } else if (phoneEditMode) {
                                             OutlinedTextField(
                                                 value = accountPhone,
                                                 onValueChange = { accountPhone = it.filter { character -> character.isDigit() || character in "+ ()-." }.take(20) },
@@ -480,6 +483,7 @@ fun ProfileScreen(
                                                         accountBusy = true
                                                         repository.requestAccountPhoneChange(normalizedPhone.orEmpty()).onSuccess { requested ->
                                                             pendingPhone = requested ?: normalizedPhone
+                                                            phoneEditMode = false
                                                             phoneOtpCode = ""
                                                             phoneFeedback = "SMS verification code requested. Check your messages."
                                                         }.onFailure {
@@ -492,6 +496,37 @@ fun ProfileScreen(
                                                     normalizedPhone != null && normalizedPhone != verifiedPhone,
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                             ) { Text(if (accountBusy) "Sending…" else "Send SMS verification code") }
+
+                                            TextButton(
+                                                onClick = {
+                                                    accountPhone = verifiedPhone ?: user.phone.orEmpty()
+                                                    phoneEditMode = false
+                                                    phoneFeedback = null
+                                                },
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text("Cancel") }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text("Mobile number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(accountPhone.ifBlank { "Not added" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                                }
+                                                ProfileEditAction(
+                                                    compact = windowSizeClass.minWidthDp < 600,
+                                                    label = "Edit mobile",
+                                                    enabled = repository.supportsAccountEditing && !accountBusy,
+                                                    onClick = {
+                                                        accountPhone = verifiedPhone ?: user.phone.orEmpty()
+                                                        phoneEditMode = true
+                                                        phoneFeedback = null
+                                                    },
+                                                )
+                                            }
                                         }
                                         TextButton(
                                             onClick = {
@@ -521,7 +556,7 @@ fun ProfileScreen(
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Text("Sign-in email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        ProfileDetail("Current email", user.email)
+                                        if (emailEditMode) {
                                         OutlinedTextField(
                                             value = accountEmail,
                                             onValueChange = { accountEmail = it.trimStart() },
@@ -540,6 +575,7 @@ fun ProfileScreen(
                                                     val result = repository.requestAccountEmailChange(accountEmail.trim())
                                                     result.onSuccess { returnedPendingEmail ->
                                                         pendingEmail = returnedPendingEmail ?: accountEmail.trim()
+                                                        emailEditMode = false
                                                         accountFeedback = "Email change requested. Follow the confirmation instructions in the email(s) sent by Supabase. Your current address remains active until the change is confirmed."
                                                     }.onFailure {
                                                         accountFeedback = it.message ?: "Email change could not be requested."
@@ -550,6 +586,37 @@ fun ProfileScreen(
                                             enabled = repository.supportsAccountEditing && !accountBusy && emailError == null,
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         ) { Text("Request email change") }
+                                            TextButton(
+                                                onClick = {
+                                                    accountEmail = user.email
+                                                    emailEditMode = false
+                                                    accountFeedback = null
+                                                },
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text("Cancel") }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text("Current email", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(user.email, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                                }
+                                                ProfileEditAction(
+                                                    compact = windowSizeClass.minWidthDp < 600,
+                                                    label = "Edit email",
+                                                    enabled = repository.supportsAccountEditing && !accountBusy,
+                                                    onClick = {
+                                                        accountEmail = user.email
+                                                        emailEditMode = true
+                                                        accountFeedback = null
+                                                    },
+                                                )
+                                            }
+                                        }
                                         pendingEmail?.let {
                                             Text("Awaiting confirmation for $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                                         }
@@ -966,6 +1033,40 @@ fun ProfileScreen(
             },
             dismissButton = { TextButton(onClick = { showSignOutConfirmation = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun ProfileEditAction(
+    compact: Boolean,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    if (compact) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.size(48.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = label,
+            )
+        }
+    } else {
+        TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text("Edit", modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }
 
