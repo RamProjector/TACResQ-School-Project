@@ -8,7 +8,7 @@ repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.
 totp = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/TotpSettingsSection.kt").read_text()
 password_ui = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/PasswordSettingsSection.kt").read_text()
 supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
-soft_delete_migration = (ROOT / "supabase/migrations/20261208110000_account_lifecycle_soft_delete.sql").read_text()
+soft_delete_migration = (ROOT / "supabase/migrations/20261208211825_account_lifecycle_soft_delete.sql").read_text()
 admin_lifecycle_ui = (ROOT / "backend/web/src/components/AdminAccountLifecycleControl.tsx").read_text()
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
