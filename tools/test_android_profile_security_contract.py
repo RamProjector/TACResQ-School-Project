@@ -97,7 +97,7 @@ checks = {
         and '"Type DELETE to confirm"' in profile
         and '"Submit request"' in profile
         and '"Withdraw request"' in profile
-        and '"Your account stays active until the request is reviewed."' in profile
+        and '"Your account stays active while the request is reviewed; approval does not immediately delete it."' in profile
         and "supportsAccountDeletionRequests" in repository
         and "requestAccountDeletion" in repository
         and "myAccountDeletionRequest" in repository
