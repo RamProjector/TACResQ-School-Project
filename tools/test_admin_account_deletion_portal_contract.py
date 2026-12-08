@@ -11,6 +11,7 @@ admin = read("backend/web/src/pages/AdminAccountDeletionRequests.tsx")
 console = read("backend/web/src/pages/AdminConsole.tsx")
 navigation_icon = read("backend/web/src/components/AdminNavigationIcon.tsx")
 android_profile = read("app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt")
+browser_test = read("tools/test_admin_portal_browser.py")
 
 checks = {
     "public deletion route is an explicit opt-in route and does not bypass Supabase initialization": (
@@ -51,6 +52,13 @@ checks = {
         and "window.confirm(prompt)" in admin
         and "Approval is not deletion" in admin
         and "This will not delete any account data" in admin
+    ),
+    "real-browser coverage exercises public requester submission and Admin review": (
+        'BASE_URL + "?account-deletion=1"' in browser_test
+        and 'name="Account requests"' in browser_test
+        and 'name="Approve"' in browser_test
+        and 'name="Withdraw request"' in browser_test
+        and "public account-deletion route authenticates a requester" in browser_test
     ),
     "Admin navigation icon is custom and typed": (
         '| "account-requests"' in navigation_icon
