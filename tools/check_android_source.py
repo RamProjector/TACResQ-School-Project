@@ -335,6 +335,30 @@ for relative_path, required_text in incident_card_contract.items():
         raise SystemExit("Material 3 incident-card contract failed: each incident card must expose exactly one primary status pill.")
 print("Material 3 incident-card contract OK: one status pill, clear incident identity, timestamp/location metadata, and tonal surface.")
 
+section_count_contract = {
+    "app/src/main/java/com/tacresq/app/ui/common/Components.kt": (
+        "fun SectionHeading(title: String, supportingText: String? = null, count: Int? = null)",
+        "MaterialTheme.colorScheme.surfaceContainerHighest",
+        "total.toString()",
+    ),
+    "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt": (
+        'count = pending.size',
+        'count = activeIncidents.size',
+        'count = recentClosedIncidents.size',
+        'count = state.units.size',
+    ),
+}
+for relative_path, required_text in section_count_contract.items():
+    source = (ROOT / relative_path).read_text(encoding="utf-8")
+    missing = [snippet for snippet in required_text if snippet not in source]
+    if missing:
+        raise SystemExit(
+            f"Dispatcher section-count contract failed for {relative_path}: missing "
+            + ", ".join(missing)
+        )
+print("Dispatcher section-count contract OK: pending, active, closed, and field-unit totals are visible.")
+
+
 
 password_breach_contract = {
     "app/src/main/java/com/tacresq/app/security/PasswordBreachChecker.kt": (
