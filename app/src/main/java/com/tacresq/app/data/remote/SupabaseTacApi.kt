@@ -41,7 +41,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi, TacAccountDeletionApi {
+) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
         val token = session.accessToken?.takeIf(String::isNotBlank)
@@ -201,21 +201,6 @@ class SupabaseTacApi private constructor(
         require(accessToken.isNotBlank())
         auth.updatePassword(UpdatePasswordRequest(password), "Bearer $accessToken").use { }
     }
-
-    override suspend fun requestAccountDeletion(
-        confirmation: String,
-        reason: String?,
-    ): AccountDeletionRequest {
-        require(confirmation == "DELETE") { "Type DELETE to confirm the request." }
-        val normalizedReason = reason?.trim()?.take(500)?.takeIf(String::isNotBlank)
-        return rpc.requestAccountDeletion(AccountDeletionRequestRpc(confirmation, normalizedReason))
-    }
-
-    override suspend fun myAccountDeletionRequest(): AccountDeletionRequest? =
-        rpc.myAccountDeletionRequest(EmptyRpcBody())
-
-    override suspend fun withdrawAccountDeletionRequest(): Boolean =
-        rpc.withdrawAccountDeletionRequest(EmptyRpcBody())
 
     override suspend fun updateMyProfile(name: String, phone: String): User {
         val normalizedName = name.trim()
@@ -1209,15 +1194,6 @@ private interface SupabaseRpcWire {
         @Header("Authorization") authorization: String,
     )
 
-    @POST("rest/v1/rpc/api_request_account_deletion")
-    suspend fun requestAccountDeletion(@Body body: AccountDeletionRequestRpc): AccountDeletionRequest
-
-    @POST("rest/v1/rpc/api_my_account_deletion_request")
-    suspend fun myAccountDeletionRequest(@Body body: EmptyRpcBody): AccountDeletionRequest?
-
-    @POST("rest/v1/rpc/api_withdraw_account_deletion_request")
-    suspend fun withdrawAccountDeletionRequest(@Body body: EmptyRpcBody): Boolean
-
     @POST("rest/v1/rpc/api_me")
     suspend fun me(@Header("Authorization") authorization: String? = null, @Body body: EmptyRpcBody = EmptyRpcBody()): User
 
@@ -1348,10 +1324,7 @@ private interface SupabaseStorageWire {
     ): ResponseBody
 }
 
-private data class AccountDeletionRequestRpc(
-    @SerializedName("p_confirmation") val confirmation: String,
-    @SerializedName("p_reason") val reason: String?,
-)
+
 private data class ReserveIncidentMediaUploadRpc(
     @SerializedName("p_incident_id") val incidentId: Long,
     @SerializedName("p_client_upload_id") val clientUploadId: String,
