@@ -46,6 +46,7 @@ export default function AccountDeletionPortal() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const authEventVersion = useRef(0);
+  const profileRequestVersion = useRef(0);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -58,7 +59,15 @@ export default function AccountDeletionPortal() {
     let active = true;
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
       authEventVersion.current += 1;
-      if (active) setSession(nextSession);
+      profileRequestVersion.current += 1;
+      if (active) {
+        if (!nextSession) {
+          setProfile(null);
+          setRequest(null);
+          setLoading(false);
+        }
+        setSession(nextSession);
+      }
     });
     const initialVersion = authEventVersion.current;
     void client.auth.getSession().then(({ data, error: sessionError }) => {
@@ -75,25 +84,33 @@ export default function AccountDeletionPortal() {
 
   const refresh = useCallback(async () => {
     if (!session) return;
+    const authVersion = authEventVersion.current;
+    const requestVersion = ++profileRequestVersion.current;
     setLoading(true);
     setError(null);
     try {
       const [nextProfile, nextRequest] = await Promise.all([getMyProfile(), getMyAccountDeletionRequest()]);
+      if (authVersion !== authEventVersion.current || requestVersion !== profileRequestVersion.current) return;
       setProfile(nextProfile);
       setRequest(nextRequest);
     } catch (cause) {
+      if (authVersion !== authEventVersion.current || requestVersion !== profileRequestVersion.current) return;
       setError(cause instanceof Error ? cause.message : "Account-deletion details could not be loaded.");
       setProfile(null);
       setRequest(null);
     } finally {
-      setLoading(false);
+      if (authVersion === authEventVersion.current && requestVersion === profileRequestVersion.current) {
+        setLoading(false);
+      }
     }
   }, [session]);
 
   useEffect(() => {
     if (!session) {
+      profileRequestVersion.current += 1;
       setProfile(null);
       setRequest(null);
+      setLoading(false);
       return;
     }
     void refresh();
@@ -166,6 +183,8 @@ export default function AccountDeletionPortal() {
     try {
       const { error: signOutError } = await getSupabase().auth.signOut({ scope: "local" });
       if (signOutError) throw signOutError;
+      authEventVersion.current += 1;
+      profileRequestVersion.current += 1;
       setSession(null);
       setProfile(null);
       setRequest(null);
