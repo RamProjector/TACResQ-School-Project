@@ -35,6 +35,13 @@ checks = {
         and 'Text("Protect personal information"' in profile
         and 'Text("Open emergency operation guide")' in profile
     ),
+    "Profile overview identity header is not wrapped in a decorative card": (
+        "Card(" not in profile
+        and "CardDefaults" not in profile
+        and "private fun ProfileInfoCard" not in profile
+        and "StatusPill(user.role.label" in profile
+        and "Text(user.email" in profile
+    ),
     "Account and App settings use flat section grouping instead of full-page cards": (
         'ProfileInfoCard {' not in profile.split('"Account" -> {', 1)[1].split('"Security" -> {', 1)[0]
         and 'ProfileInfoCard {' not in app_settings
