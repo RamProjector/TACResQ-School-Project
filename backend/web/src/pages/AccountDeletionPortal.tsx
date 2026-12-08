@@ -82,7 +82,7 @@ export default function AccountDeletionPortal() {
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token, session?.user.id]);
+  }, [session]);
 
   useEffect(() => {
     if (!session) {
@@ -91,7 +91,7 @@ export default function AccountDeletionPortal() {
       return;
     }
     void refresh();
-  }, [refresh, session?.access_token]);
+  }, [refresh]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +109,7 @@ export default function AccountDeletionPortal() {
     }
   }
 
-  async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (confirmation !== "DELETE") {
       setError("Type DELETE exactly to confirm your account-deletion request.");
