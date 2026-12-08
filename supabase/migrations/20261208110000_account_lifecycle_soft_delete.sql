@@ -1,0 +1,218 @@
+BEGIN;
+
+-- Terminal soft deletion: keep the profile and all related operational records.
+-- The existing active-account guards already deny reads/writes when status != active.
+ALTER TABLE public.profiles
+  ADD COLUMN deleted_at timestamptz,
+  ADD COLUMN deleted_by bigint,
+  ADD COLUMN deletion_reason text;
+
+ALTER TABLE public.profiles
+  DROP CONSTRAINT profiles_account_status_check,
+  ADD CONSTRAINT profiles_account_status_check
+    CHECK (account_status IN ('active', 'suspended', 'deleted'));
+
+ALTER TABLE public.profiles
+  DROP CONSTRAINT profiles_account_suspension_metadata_check,
+  ADD CONSTRAINT profiles_account_lifecycle_metadata_check
+    CHECK (
+      (
+        account_status = 'active'
+        AND suspended_at IS NULL AND suspended_by IS NULL AND suspension_reason IS NULL
+        AND deleted_at IS NULL AND deleted_by IS NULL AND deletion_reason IS NULL
+      )
+      OR
+      (
+        account_status = 'suspended'
+        AND suspended_at IS NOT NULL AND suspended_by IS NOT NULL
+        AND suspension_reason IS NOT NULL
+        AND length(btrim(suspension_reason)) BETWEEN 10 AND 500
+        AND deleted_at IS NULL AND deleted_by IS NULL AND deletion_reason IS NULL
+      )
+      OR
+      (
+        account_status = 'deleted'
+        AND suspended_at IS NULL AND suspended_by IS NULL AND suspension_reason IS NULL
+        AND deleted_at IS NOT NULL AND deleted_by IS NOT NULL
+        AND deletion_reason IS NOT NULL
+        AND length(btrim(deletion_reason)) BETWEEN 10 AND 500
+      )
+    );
+
+COMMENT ON COLUMN public.profiles.account_status IS
+  'Account access lifecycle: active, suspended, or terminal deleted. Deleted accounts are blocked from normal authenticated operations; profile and related records are retained.';
+COMMENT ON COLUMN public.profiles.deleted_at IS
+  'Server timestamp when the account was soft-deleted. This is an access-state marker, not a physical data deletion.';
+COMMENT ON COLUMN public.profiles.deleted_by IS
+  'Profile ID of the AAL2 administrator who soft-deleted the account.';
+COMMENT ON COLUMN public.profiles.deletion_reason IS
+  'Required operator reason retained with the account lifecycle audit trail.';
+
+ALTER TABLE public.account_lifecycle_audit_logs
+  DROP CONSTRAINT account_lifecycle_audit_logs_action_check,
+  DROP CONSTRAINT account_lifecycle_audit_logs_previous_status_check,
+  DROP CONSTRAINT account_lifecycle_audit_logs_new_status_check,
+  DROP CONSTRAINT account_lifecycle_audit_transition_check,
+  ADD CONSTRAINT account_lifecycle_audit_logs_action_check
+    CHECK (action IN ('account_suspended', 'account_reactivated', 'account_soft_deleted')),
+  ADD CONSTRAINT account_lifecycle_audit_logs_previous_status_check
+    CHECK (previous_status IN ('active', 'suspended')),
+  ADD CONSTRAINT account_lifecycle_audit_logs_new_status_check
+    CHECK (new_status IN ('active', 'suspended', 'deleted')),
+  ADD CONSTRAINT account_lifecycle_audit_transition_check CHECK (
+    (action = 'account_suspended' AND previous_status = 'active' AND new_status = 'suspended')
+    OR (action = 'account_reactivated' AND previous_status = 'suspended' AND new_status = 'active')
+    OR (action = 'account_soft_deleted' AND previous_status IN ('active', 'suspended') AND new_status = 'deleted')
+  );
+
+COMMENT ON TABLE public.account_lifecycle_audit_logs IS
+  'Append-only, server-authored history of account suspension, reactivation, and terminal soft deletion. Soft deletion retains all application records.';
+
+CREATE OR REPLACE FUNCTION public.api_admin_set_account_status(
+  p_target_profile_id bigint,
+  p_expected_account_status text,
+  p_account_status text,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_actor_id bigint;
+  v_actor_name text;
+  v_actor_email text;
+  v_target public.profiles%ROWTYPE;
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_audit_id bigint;
+  v_audit_created_at timestamptz;
+  v_action text;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('tacresq-admin-account-lifecycle'));
+  PERFORM private.tacresq_require_admin_mfa();
+
+  SELECT p.id, p.name, p.email
+    INTO v_actor_id, v_actor_name, v_actor_email
+    FROM public.profiles p
+   WHERE p.auth_user_id = auth.uid()
+     AND p.role = 'admin'
+     AND p.account_status = 'active'
+   FOR SHARE;
+
+  IF v_actor_id IS NULL THEN
+    RAISE EXCEPTION 'Active administrator access required' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_target_profile_id IS NULL OR p_target_profile_id < 1
+     OR p_expected_account_status NOT IN ('active', 'suspended')
+     OR p_expected_account_status IS NULL
+     OR p_account_status NOT IN ('active', 'suspended', 'deleted')
+     OR p_account_status IS NULL THEN
+    RAISE EXCEPTION 'Account lifecycle target or status is invalid' USING ERRCODE = '22023';
+  END IF;
+  IF length(v_reason) NOT BETWEEN 10 AND 500 THEN
+    RAISE EXCEPTION 'Account lifecycle reason must be between 10 and 500 characters' USING ERRCODE = '22023';
+  END IF;
+  IF p_target_profile_id = v_actor_id THEN
+    RAISE EXCEPTION 'Administrators cannot change their own account status' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT p.* INTO v_target
+    FROM public.profiles p
+   WHERE p.id = p_target_profile_id
+   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Target account was not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_target.role = 'admin' THEN
+    RAISE EXCEPTION 'Administrator accounts cannot be changed through this workflow' USING ERRCODE = '42501';
+  END IF;
+  IF v_target.account_status IS DISTINCT FROM p_expected_account_status THEN
+    RAISE EXCEPTION 'Account status changed since it was reviewed; refresh before retrying' USING ERRCODE = '40001';
+  END IF;
+
+  -- Do not disable or soft-delete a field unit that still owns active response work.
+  IF p_account_status IN ('suspended', 'deleted') AND (
+    EXISTS (
+      SELECT 1 FROM public.incidents i
+       WHERE i.assigned_to = v_target.id
+         AND i.status IN ('assigned', 'en_route', 'on_scene', 'transporting')
+       FOR UPDATE
+    )
+    OR EXISTS (
+      SELECT 1
+        FROM public.incident_assignments ia
+        JOIN public.incidents i ON i.id = ia.incident_id
+       WHERE ia.user_id = v_target.id
+         AND ia.responder_status IN ('assigned', 'en_route', 'on_scene', 'transporting')
+         AND i.status NOT IN ('resolved', 'cancelled')
+       FOR UPDATE OF ia, i
+    )
+  ) THEN
+    RAISE EXCEPTION 'Release or complete active incident assignments before changing this account'
+      USING ERRCODE = '55006';
+  END IF;
+
+  IF v_target.account_status = p_account_status THEN
+    RETURN jsonb_build_object('status', 'unchanged',
+      'target_profile_id', v_target.id, 'account_status', v_target.account_status);
+  END IF;
+
+  IF p_account_status = 'suspended' THEN
+    v_action := 'account_suspended';
+    UPDATE public.profiles
+       SET account_status = 'suspended',
+           suspended_at = clock_timestamp(),
+           suspended_by = v_actor_id,
+           suspension_reason = v_reason,
+           deleted_at = NULL, deleted_by = NULL, deletion_reason = NULL
+     WHERE id = v_target.id;
+  ELSIF p_account_status = 'active' THEN
+    IF v_target.account_status = 'deleted' THEN
+      RAISE EXCEPTION 'Soft-deleted accounts are terminal and cannot be reactivated'
+        USING ERRCODE = '42501';
+    END IF;
+    v_action := 'account_reactivated';
+    UPDATE public.profiles
+       SET account_status = 'active',
+           suspended_at = NULL, suspended_by = NULL, suspension_reason = NULL
+     WHERE id = v_target.id;
+  ELSE
+    v_action := 'account_soft_deleted';
+    UPDATE public.profiles
+       SET account_status = 'deleted',
+           suspended_at = NULL, suspended_by = NULL, suspension_reason = NULL,
+           deleted_at = clock_timestamp(),
+           deleted_by = v_actor_id,
+           deletion_reason = v_reason
+     WHERE id = v_target.id;
+  END IF;
+
+  INSERT INTO public.account_lifecycle_audit_logs (
+    actor_profile_id, actor_identity, target_profile_id, action,
+    previous_status, new_status, reason
+  ) VALUES (
+    v_actor_id,
+    left(coalesce(nullif(btrim(v_actor_name), ''), nullif(btrim(v_actor_email), ''),
+      'Admin profile #' || v_actor_id::text), 200),
+    v_target.id, v_action, v_target.account_status, p_account_status, v_reason
+  )
+  RETURNING id, created_at INTO v_audit_id, v_audit_created_at;
+
+  RETURN jsonb_build_object('status', 'changed', 'action', v_action,
+    'target_profile_id', v_target.id, 'account_status', p_account_status,
+    'audit_id', v_audit_id, 'changed_at', v_audit_created_at);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text)
+  TO authenticated;
+COMMENT ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text) IS
+  'AAL2-only Admin account lifecycle transition. Soft deletion is terminal, denies normal account operations through existing active-account guards, preserves all profile and related data, and commits immutable audit history atomically.';
+
+COMMIT;
