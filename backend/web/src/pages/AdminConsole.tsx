@@ -1445,7 +1445,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               <div><span>Profile identifier</span><strong>#{user.id}</strong></div>
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
-                              <div><span>Account access</span><strong>{user.account_status === "deleted" ? "Deleted · blocked" : user.account_status === "suspended" ? "Suspended" : "Active"}</strong></div>
                               {user.role !== "admin" && <AdminAccountLifecycleControl
                                 profileId={user.id}
                                 accountName={user.name}
