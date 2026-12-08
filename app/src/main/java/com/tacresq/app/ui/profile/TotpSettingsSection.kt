@@ -207,7 +207,13 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 }
             } else if (verifiedFactors.isNotEmpty() && enrollment == null) {
                 TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-                Text("The previously selected authenticator is no longer available. Choose an active authenticator again before removing it.")
+                Text(
+                    if (selectedVerifiedFactorId == null) {
+                        "Choose which authenticator to manage. No authenticator is preselected when multiple are linked."
+                    } else {
+                        "The previously selected authenticator is no longer available. Choose an active authenticator again before removing it."
+                    },
+                )
                 Text(
                     "Choose an active authenticator to manage:",
                     style = MaterialTheme.typography.bodySmall,
@@ -431,9 +437,9 @@ internal fun selectedVerifiedTotpFactor(
     val verified = factors.filter {
         it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
     }
-    return if (selectedFactorId == null) {
-        verified.firstOrNull()
-    } else {
-        verified.firstOrNull { it.id == selectedFactorId }
+    return when {
+        selectedFactorId != null -> verified.firstOrNull { it.id == selectedFactorId }
+        verified.size == 1 -> verified.single()
+        else -> null
     }
 }
