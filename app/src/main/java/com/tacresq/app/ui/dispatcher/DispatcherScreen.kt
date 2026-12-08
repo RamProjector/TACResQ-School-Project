@@ -436,6 +436,14 @@ internal fun matchesDispatcherUnitSearch(unit: User, query: String): Boolean {
         .any { it.contains(normalized, ignoreCase = true) }
 }
 
+internal fun dispatcherProgressActionLabel(next: IncidentStatus): String = when (next) {
+    IncidentStatus.EN_ROUTE -> "Mark team deployed"
+    IncidentStatus.ON_SCENE -> "Mark team on scene"
+    IncidentStatus.TRANSPORTING -> "Mark transport in progress"
+    IncidentStatus.RESOLVED -> "Complete incident"
+    else -> next.label
+}
+
 @Composable
 fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, focusedIncidentId: Long? = null, onOpenChat: (Long) -> Unit = {}, onOpenNotifications: () -> Unit = {}, onShowLocation: (Long) -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -806,8 +814,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         }
                     }
                 }
-                Text("Team progress", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Incident actions",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -828,6 +839,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     ) {
                         Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null,
                             modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Location")
                     }
                 }
@@ -840,21 +852,30 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                incident.status.nextSteps().forEach { next ->
-                    OutlinedButton(
-                        onClick = { vm.advanceIncident(incident, next) },
-                        enabled = !state.busy && state.assignmentDataFresh,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            when (next) {
-                                IncidentStatus.EN_ROUTE -> "Mark team deployed"
-                                IncidentStatus.ON_SCENE -> "Mark team on scene"
-                                IncidentStatus.TRANSPORTING -> "Mark transport in progress"
-                                IncidentStatus.RESOLVED -> "Complete incident"
-                                else -> next.label
-                            }
-                        )
+                val nextSteps = incident.status.nextSteps()
+                if (nextSteps.isNotEmpty()) {
+                    Text(
+                        "Update dispatch progress",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    nextSteps.forEach { next ->
+                        val action = @Composable {
+                            Text(dispatcherProgressActionLabel(next))
+                        }
+                        if (nextSteps.size == 1) {
+                            Button(
+                                onClick = { vm.advanceIncident(incident, next) },
+                                enabled = !state.busy && state.assignmentDataFresh,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            ) { action() }
+                        } else {
+                            OutlinedButton(
+                                onClick = { vm.advanceIncident(incident, next) },
+                                enabled = !state.busy && state.assignmentDataFresh,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { action() }
+                        }
                     }
                 }
                 if (incident.status == IncidentStatus.ASSIGNED || incident.status == IncidentStatus.EN_ROUTE) {
