@@ -213,6 +213,14 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 },
             )
             return
+        if "/auth/v1/logout" in url and request.method == "POST":
+            route.fulfill(
+                status=204,
+                headers={"Access-Control-Allow-Origin": "http://127.0.0.1:4173"},
+                body="",
+            )
+            return
+
         if "/auth/v1/token" in url and "grant_type=password" in url:
             if login == "invalid":
                 fulfill_json(route, {
@@ -1163,6 +1171,9 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(public_page.get_by_text("Your request has been withdrawn.", exact=True)).to_be_visible(timeout=10000)
     expect(public_page.get_by_role("heading", name="Submit another request")).to_be_visible()
     expect(public_page.locator(".admin-sidebar")).to_have_count(0)
+    public_page.get_by_role("button", name="Sign out", exact=True).click()
+    expect(public_page.get_by_role("heading", name="Sign in to continue")).to_be_visible(timeout=10000)
+    expect(public_page.get_by_text("You have been signed out.", exact=True)).to_be_visible()
     capture_admin_screen(public_page, "13-public-account-deletion")
     completed.append("public account-deletion route authenticates a requester, requires exact DELETE confirmation, shows status, and supports withdrawal without Admin access")
     public_page.close()
