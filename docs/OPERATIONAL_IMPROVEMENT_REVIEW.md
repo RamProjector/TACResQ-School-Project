@@ -149,7 +149,7 @@ Existing SOS idempotency, cached status handling, and chat image retry protectio
 
 ### F. Account lifecycle
 
-The screen review records incomplete password recovery, account deletion request handling, and server-enforced step-up verification. Implement only real backend-backed workflows; do not restore local-only toggles or success messages that imply a server operation occurred.
+The screen review records incomplete password recovery and server-enforced step-up verification. Account lifecycle is now an Admin-controlled terminal soft-delete flag with retained data; do not add a requester-submitted deletion request or imply that the flag physically erases records. Implement only real backend-backed workflows; do not restore local-only toggles or success messages that imply a server operation occurred.
 
 ## 6. Prioritized implementation sequence
 
