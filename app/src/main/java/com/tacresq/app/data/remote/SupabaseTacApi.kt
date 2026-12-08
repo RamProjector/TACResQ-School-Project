@@ -1324,7 +1324,6 @@ private interface SupabaseStorageWire {
     ): ResponseBody
 }
 
-
 private data class ReserveIncidentMediaUploadRpc(
     @SerializedName("p_incident_id") val incidentId: Long,
     @SerializedName("p_client_upload_id") val clientUploadId: String,
