@@ -46,7 +46,9 @@ assert 'confirmation !== "DELETE"' in admin_ui
 assert "Confirm soft deletion" in admin_ui
 assert 'mark account deleted' in admin_ui.lower()
 assert "database records were retained" in admin_ui.lower()
-assert "all existing profile and related tacresq records remain stored" in admin_ui.lower()
+assert "the auth identity, profile, and related tacresq records remain stored" in admin_ui.lower()
+assert "the auth identity and database records were retained" in admin_ui.lower()
+assert "the auth identity and all tacresq data remain stored" in admin_ui.lower()
 assert 'status === "deleted"' in admin_ui
 assert "cannot be reactivated here" in admin_ui.lower()
 assert "AdminAccountLifecycleControl" in admin_console
