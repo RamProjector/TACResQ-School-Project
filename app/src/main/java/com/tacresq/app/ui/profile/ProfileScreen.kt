@@ -69,7 +69,6 @@ import com.tacresq.app.ui.profile.AccountInputRules.isValidSmsCode
 import com.tacresq.app.ui.profile.AccountInputRules.normalizePhilippineMobile
 import com.tacresq.app.ui.profile.AccountInputRules.validateFullName
 import com.tacresq.app.data.repo.TacRepository
-import com.tacresq.app.data.remote.AccountDeletionRequest
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
@@ -118,17 +117,7 @@ fun ProfileScreen(
 
     var showSignOutConfirmation by rememberSaveable(user.id) { mutableStateOf(false) }
     var showPrivacyPolicyDialog by rememberSaveable(user.id) { mutableStateOf(false) }
-    var showAccountDeletionDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by rememberSaveable(user.id) { mutableStateOf(false) }
-    var deletionConfirmation by rememberSaveable(user.id) { mutableStateOf("") }
-    var deletionReason by remember(user.id) { mutableStateOf("") }
-    var deletionBusy by remember(user.id) { mutableStateOf(false) }
-    var deletionFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
-    var deletionFeedbackIsSuccess by rememberSaveable(user.id) { mutableStateOf(false) }
-    var deletionRequest by remember(user.id) { mutableStateOf<AccountDeletionRequest?>(null) }
-    var deletionStatusLoading by remember(user.id) { mutableStateOf(false) }
-    var deletionStatusLoaded by remember(user.id) { mutableStateOf(false) }
-    var deletionStatusError by remember(user.id) { mutableStateOf<String?>(null) }
     var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
@@ -159,25 +148,6 @@ fun ProfileScreen(
 
     val initials = remember(user.name) {
         user.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").ifBlank { "TR" }
-    }
-
-    LaunchedEffect(selectedPage, user.id, repository.supportsAccountDeletionRequests) {
-        if (selectedPage == "Privacy & account" && repository.supportsAccountDeletionRequests) {
-            deletionStatusLoading = true
-            deletionStatusLoaded = false
-            deletionRequest = null
-            deletionStatusError = null
-            repository.myAccountDeletionRequest().fold(
-                onSuccess = {
-                    deletionRequest = it
-                    deletionStatusLoaded = true
-                },
-                onFailure = {
-                    deletionStatusError = it.message ?: "Deletion request status could not be loaded."
-                },
-            )
-            deletionStatusLoading = false
-        }
     }
 
     LaunchedEffect(selectedPage, user.id, repository) {
@@ -704,7 +674,7 @@ fun ProfileScreen(
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                         Text(
-                                            "Review information purposes, location handling, privacy rights, and account-request details.",
+                                            "Review information purposes, location handling, privacy rights, and account status.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -713,200 +683,20 @@ fun ProfileScreen(
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         ) { Text("View full privacy notice") }
                                     }
-                                    Surface(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.DeleteOutline,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                                Column(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                                ) {
-                                                    Text(
-                                                        "Account deletion",
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    )
-                                                    Text(
-                                                        "Review required before deletion",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                "Your account stays active while the request is reviewed; approval does not immediately delete it. Sign-in identity and emergency-response records are not immediately erased, and some records may need to be retained for response accountability or legal obligations.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            if (!repository.supportsAccountDeletionRequests) {
-                                                Text(
-                                                    "Requests are unavailable with the currently configured backend.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.error,
-                                                )
-                                            } else {
-                                                if (deletionStatusLoading) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                    ) {
-                                                        CircularProgressIndicator(
-                                                            modifier = Modifier.size(18.dp),
-                                                            strokeWidth = 2.dp,
-                                                        )
-                                                        Text(
-                                                            "Checking your current request…",
-                                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        )
-                                                    }
-                                                }
-                                                deletionStatusError?.let { message ->
-                                                    Text(
-                                                        message,
-                                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.error,
-                                                    )
-                                                    TextButton(
-                                                        onClick = {
-                                                            scope.launch {
-                                                                deletionStatusLoading = true
-                                                                deletionStatusError = null
-                                                                repository.myAccountDeletionRequest().fold(
-                                                                    onSuccess = {
-                                                                        deletionRequest = it
-                                                                        deletionStatusLoaded = true
-                                                                    },
-                                                                    onFailure = {
-                                                                        deletionStatusError = it.message
-                                                                            ?: "Deletion request status could not be loaded."
-                                                                    },
-                                                                )
-                                                                deletionStatusLoading = false
-                                                            }
-                                                        },
-                                                        enabled = !deletionStatusLoading && !deletionBusy,
-                                                    ) { Text("Retry status check") }
-                                                }
-                                                deletionRequest?.let { request ->
-                                                    Column(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                                    ) {
-                                                        Text(
-                                                            "Status: ${request.status.replace('_', ' ').replaceFirstChar { it.uppercase() }}",
-                                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                        )
-                                                        Text(
-                                                            "Submitted ${formatDeletionRequestTimestamp(request.requestedAt)}",
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        )
-                                                        request.reviewedAt?.let { reviewedAt ->
-                                                            Text(
-                                                                "Reviewed ${formatDeletionRequestTimestamp(reviewedAt)}",
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            )
-                                                        }
-                                                        request.reviewNote?.takeIf(String::isNotBlank)?.let { note ->
-                                                            Text(
-                                                                "Review note: $note",
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                            )
-                                                        }
-                                                        request.completedAt?.let { completedAt ->
-                                                            Text(
-                                                                "Completed ${formatDeletionRequestTimestamp(completedAt)}",
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            )
-                                                        }
-                                                    }
-                                                    if (request.status == "requested") {
-                                                        TextButton(
-                                                            onClick = {
-                                                                scope.launch {
-                                                                    deletionBusy = true
-                                                                    repository.withdrawAccountDeletionRequest().fold(
-                                                                        onSuccess = { withdrawn ->
-                                                                            if (withdrawn) {
-                                                                                deletionRequest = request.copy(status = "withdrawn")
-                                                                                deletionFeedback = "Your request was withdrawn."
-                                                                                deletionFeedbackIsSuccess = true
-                                                                            } else {
-                                                                                deletionFeedback = "The request is no longer available to withdraw. Refresh its status."
-                                                                                deletionFeedbackIsSuccess = false
-                                                                                deletionRequest = null
-                                                                                deletionStatusLoaded = false
-                                                                                deletionStatusError = "The request status changed. Check the latest status before submitting another request."
-                                                                            }
-                                                                        },
-                                                                        onFailure = {
-                                                                            deletionFeedback = it.message ?: "The request could not be withdrawn."
-                                                                            deletionFeedbackIsSuccess = false
-                                                                        },
-                                                                    )
-                                                                    deletionBusy = false
-                                                                }
-                                                            },
-                                                            enabled = !deletionBusy && !deletionStatusLoading,
-                                                        ) { Text("Withdraw request") }
-                                                    }
-                                                }
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        deletionConfirmation = ""
-                                                        deletionReason = ""
-                                                        deletionFeedback = null
-                                                        deletionFeedbackIsSuccess = false
-                                                        showAccountDeletionDialog = true
-                                                    },
-                                                    enabled = deletionStatusLoaded &&
-                                                        deletionRequest?.status !in setOf("requested", "in_review", "approved") &&
-                                                        !deletionBusy && !deletionStatusLoading,
-                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                                ) {
-                                                    Text(
-                                                        when {
-                                                            !deletionStatusLoaded -> "Check request status first"
-                                                            deletionRequest?.status in setOf("requested", "in_review", "approved") -> "Request already submitted"
-                                                            else -> "Request account deletion"
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                            deletionFeedback?.let {
-                                                Text(
-                                                    it,
-                                                    modifier = Modifier.semantics {
-                                                        liveRegion = if (deletionFeedbackIsSuccess) LiveRegionMode.Polite else LiveRegionMode.Assertive
-                                                    },
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = if (deletionFeedbackIsSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            "Account access",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "An authorized TACRU administrator can mark an account as deleted to block normal sign-in and app operations. This is a soft deletion: the profile and related emergency-response, assignment, message, and audit records remain in the database. Deleted accounts are not reactivated through the app.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                                 "Safety & guidance" -> {
@@ -988,21 +778,15 @@ fun ProfileScreen(
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text("Your privacy rights", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "The Philippine Data Privacy Act of 2012 (RA 10173) provides data-subject rights, which may include being informed, access, objection, and requesting erasure or blocking, subject to applicable conditions and exceptions. You can start an account-deletion request from Privacy & account; submission starts a review and does not immediately delete your sign-in identity or emergency-response records.",
+                        "The Philippine Data Privacy Act of 2012 (RA 10173) provides data-subject rights, which may include being informed, access, objection, and requesting erasure or blocking, subject to applicable conditions and exceptions. When TACRU marks an account as deleted, normal access is blocked while the profile and emergency-response records remain retained in the database.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Text("Retention, service providers, and requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Retention and account status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "This in-app notice does not publish a specific retention period, a complete list of service providers, or a named privacy contact. You can also submit and track a request on TACResQ's external account-deletion webpage. A deletion request is reviewed before any account data is removed; emergency-response and audit records may be subject to retention obligations. Ask TACRU through its official support channel for the current policy and applicable procedures. Reading this notice does not submit a request.",
+                        "This in-app notice does not publish a specific retention period, a complete list of service providers, or a named privacy contact. Soft deletion disables account access without physically deleting the profile or related emergency-response records. Ask TACRU through its official support channel for the current retention policy and applicable procedures.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedButton(
-                        onClick = {
-                            uriHandler.openUri("https://tacresq-school-project.onrender.com/admin/?account-deletion=1")
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Open deletion webpage") }
                 }
             },
             confirmButton = {
@@ -1010,74 +794,7 @@ fun ProfileScreen(
             },
         )
     }
-    if (showAccountDeletionDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!deletionBusy) showAccountDeletionDialog = false },
-            title = { Text("Request account deletion") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        "This sends a request for review. It does not immediately delete your account. An authorized administrator must review active incidents, response records, and applicable retention obligations before processing deletion.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    OutlinedTextField(
-                        value = deletionReason,
-                        onValueChange = { deletionReason = it.take(500) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Reason (optional)") },
-                        supportingText = {
-                            Text("Optional · ${deletionReason.length}/500. Do not include passwords, medical details, or emergency information.")
-                        },
-                        minLines = 2,
-                        maxLines = 4,
-                        enabled = !deletionBusy,
-                    )
-                    OutlinedTextField(
-                        value = deletionConfirmation,
-                        onValueChange = { deletionConfirmation = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Type DELETE to confirm") },
-                        singleLine = true,
-                        enabled = !deletionBusy,
-                    )
-                    Text(
-                        "Your account stays active until the request is reviewed. You can withdraw it while its status is still Requested.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = deletionConfirmation == "DELETE" && !deletionBusy,
-                    onClick = {
-                        scope.launch {
-                            deletionBusy = true
-                            repository.requestAccountDeletion(deletionReason.takeIf(String::isNotBlank)).fold(
-                                onSuccess = {
-                                    deletionRequest = it
-                                    deletionFeedback = "Your account-deletion request was submitted for review."
-                                    deletionFeedbackIsSuccess = true
-                                    showAccountDeletionDialog = false
-                                },
-                                onFailure = {
-                                    deletionFeedback = it.message ?: "The request could not be submitted."
-                                    deletionFeedbackIsSuccess = false
-                                },
-                            )
-                            deletionBusy = false
-                        }
-                    },
-                ) { Text(if (deletionBusy) "Submitting…" else "Submit request") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAccountDeletionDialog = false }, enabled = !deletionBusy) { Text("Cancel") }
-            },
-        )
-    }
+
     if (showHelpGuideDialog) {
         AlertDialog(
             onDismissRequest = { showHelpGuideDialog = false },
@@ -1098,7 +815,7 @@ fun ProfileScreen(
                     Text("Responder and driver use", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("Keep duty availability accurate, review assignment details before proceeding, and follow the status prompts shown by the app. Confirm the incident location before travel. Report assignment or status mismatches through your organization's verified dispatch channel; do not share another person's location or incident details outside the response team.", style = MaterialTheme.typography.bodySmall)
                     Text("Account safety", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Never share your password, authenticator setup key, one-time code, or recovery link. Sign out on shared devices. If you suspect someone else has access, change your password and review authenticator settings from Security. Use Privacy & account to submit or track an account-deletion request.", style = MaterialTheme.typography.bodySmall)
+                    Text("Never share your password, authenticator setup key, one-time code, or recovery link. Sign out on shared devices. If you suspect someone else has access, change your password and review authenticator settings from Security. Contact TACRU through its official support channel for account-access or privacy questions.", style = MaterialTheme.typography.bodySmall)
                     Text("Emergency help", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("For immediate life-threatening danger, contact local emergency services directly. Do not wait solely for an app notification, GPS update, or in-app message.", style = MaterialTheme.typography.bodySmall)
                     Text("Getting assistance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
