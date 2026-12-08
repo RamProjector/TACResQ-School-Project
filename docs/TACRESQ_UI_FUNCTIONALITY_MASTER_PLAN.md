@@ -899,7 +899,7 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 - Supersede the requester-submitted deletion-request design. TACResQ does not create a requester queue, approval/rejection workflow, withdrawal action, or public deletion-request route.
 - Extend the existing Admin account-lifecycle state with a terminal `deleted` status. The Admin directory exposes status controls only for non-Admin accounts and requires an operator reason plus exact `DELETE` confirmation for soft deletion.
-- Require the existing AAL2/TOTP-protected Admin lifecycle RPC, target-row lock, expected-status compare-and-set, self/Admin-target protection, active-assignment guard, and atomic immutable audit event.
+- Require the existing AAL2/TOTP plus recent-WebAuthn-protected Admin lifecycle RPC, target-row lock, expected-status compare-and-set, self/Admin-target protection, active-assignment guard, and atomic immutable audit event.
 - Soft deletion changes lifecycle metadata only. It blocks normal account operations through the current-database-state active-account guards while retaining the Auth identity, profile, incidents, assignments, chat, location, media, notifications, FCM/SOS metadata, and audit history.
 - Deleted accounts are terminal in this workflow and cannot be reactivated. Suspended accounts may still be reactivated through the existing lifecycle control.
 - Profile → Privacy & account explains the Admin-controlled access-state behavior without offering a request submission button or external request link.
