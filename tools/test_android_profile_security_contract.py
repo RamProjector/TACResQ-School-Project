@@ -16,7 +16,7 @@ privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & guida
 safety = profile.split('"Safety & guidance" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
 privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
 security_overview = security.split("if (repository.supportsPasswordChange)", 1)[0]
-appearance_settings = app_settings.split("ProfileInfoCard {", 1)[1].split("ProfileInfoCard {", 1)[0]
+appearance_settings = app_settings
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
@@ -34,6 +34,13 @@ checks = {
         and 'Text("Location awareness"' in profile
         and 'Text("Protect personal information"' in profile
         and 'Text("Open emergency operation guide")' in profile
+    ),
+    "Account and App settings use flat section grouping instead of full-page cards": (
+        'ProfileInfoCard {' not in profile.split('"Account" -> {', 1)[1].split('"Security" -> {', 1)[0]
+        and 'ProfileInfoCard {' not in app_settings
+        and 'HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)' in app_settings
+        and 'FilterChip(' in app_settings
+        and 'notificationsEnabled' in app_settings
     ),
     "Security capability summary and appearance guidance avoid nested cards": (
         "SecurityCapabilityRow(" in security_overview
