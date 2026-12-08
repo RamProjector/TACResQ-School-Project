@@ -49,8 +49,12 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import com.tacresq.app.R
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -411,6 +415,27 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
     fun dismissMessages() = _state.update { it.copy(notice = null, error = null) }
 }
 
+internal fun matchesDispatcherSearch(incident: Incident, query: String): Boolean {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return true
+    return listOfNotNull(
+        incident.publicNumberLabel,
+        incident.incidentReference,
+        incident.type.label,
+        incident.description,
+        incident.requesterName,
+        incident.requesterPhone,
+        incident.locationNotes,
+    ).any { it.contains(normalized, ignoreCase = true) }
+}
+
+internal fun matchesDispatcherUnitSearch(unit: User, query: String): Boolean {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return true
+    return listOfNotNull(unit.name, unit.role.label, unit.phone, unit.dutyStatus?.label)
+        .any { it.contains(normalized, ignoreCase = true) }
+}
+
 @Composable
 fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, focusedIncidentId: Long? = null, onOpenChat: (Long) -> Unit = {}, onOpenNotifications: () -> Unit = {}, onShowLocation: (Long) -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -428,6 +453,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     // History state is shared so only one incident timeline can be expanded at a time.
     var expandedHistoryIncidentId by remember { mutableStateOf<Long?>(null) }
     var queueClock by remember { mutableStateOf(Instant.now()) }
+    var dispatcherSearchQuery by remember { mutableStateOf("") }
+    val normalizedSearchQuery = dispatcherSearchQuery.trim()
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000)
@@ -437,7 +464,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
 
     // Oldest known submissions stay at the top. Missing/invalid timestamps are surfaced
     // first with an explicit warning rather than silently treating them as recent.
-    val pending = state.incidents
+    val matchingIncidents = state.incidents.filter { matchesDispatcherSearch(it, normalizedSearchQuery) }
+    val pending = matchingIncidents
         .filter { it.status == IncidentStatus.PENDING }
         .sortedWith(compareBy<Incident> { incident ->
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
@@ -448,13 +476,15 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         IncidentStatus.ON_SCENE,
         IncidentStatus.TRANSPORTING,
     )
-    val activeIncidents = state.incidents.filter { it.status in activeAssignmentStatuses }
-    val recentClosedIncidents = state.incidents
+    val activeIncidents = matchingIncidents.filter { it.status in activeAssignmentStatuses }
+    val allClosedIncidents = matchingIncidents
         .filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }
         .sortedByDescending { incident ->
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
         }
-        .take(5)
+        .let { if (normalizedSearchQuery.isBlank()) it.take(5) else it }
+    val recentClosedIncidents = allClosedIncidents
+    val filteredUnits = state.units.filter { matchesDispatcherUnitSearch(it, normalizedSearchQuery) }
     val active = activeIncidents.size
     val activelyAssignedUnitIds = state.incidents
         .filter { incident ->
@@ -564,8 +594,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
         item {
             SummaryCard(
-                pending = pending.size,
-                active = active,
+                pending = state.incidents.count { it.status == IncidentStatus.PENDING },
+                active = state.incidents.count { it.status in activeAssignmentStatuses },
                 available = availableUnits.size,
                 availabilityConfirmed = state.assignmentDataFresh,
             )
@@ -573,6 +603,23 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         state.notice?.let { item { Banner(it, isError = false, onDismiss = vm::dismissMessages) } }
         state.error?.let { item { Banner(it, isError = true, onDismiss = vm::dismissMessages) } }
 
+        item {
+            OutlinedTextField(
+                value = dispatcherSearchQuery,
+                onValueChange = { dispatcherSearchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search incidents and field units") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (dispatcherSearchQuery.isNotEmpty()) {
+                        IconButton(onClick = { dispatcherSearchQuery = "" }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+            )
+        }
         item {
             SectionHeading(
                 "Pending incidents",
@@ -623,6 +670,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             "No pending incidents in the last loaded queue. Current status is unconfirmed; refresh before relying on this list."
                         state.loading ->
                             "Checking for pending incidents…"
+                        normalizedSearchQuery.isNotBlank() -> "No matching pending incidents."
                         else ->
                             "No pending incidents."
                     },
@@ -721,10 +769,10 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         if (!state.loading && activeIncidents.isEmpty()) {
             item {
                 Text(
-                    if (state.syncError != null) {
-                        "No active incidents in the last loaded queue. Current status is unconfirmed; refresh before relying on this list."
-                    } else {
-                        "No active incidents right now. Newly submitted requests will appear in the pending queue."
+                    when {
+                        normalizedSearchQuery.isNotBlank() -> "No matching active incidents."
+                        state.syncError != null -> "No active incidents in the last loaded queue. Current status is unconfirmed; refresh before relying on this list."
+                        else -> "No active incidents right now. Newly submitted requests will appear in the pending queue."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -856,13 +904,18 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
 
-        if (recentClosedIncidents.isNotEmpty()) {
+        if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank()) {
             item {
                 SectionHeading(
                     "Closed incidents",
                     "Latest 5 by request date · resolved or cancelled · read-only history",
                     count = recentClosedIncidents.size,
                 )
+            }
+            if (recentClosedIncidents.isEmpty()) {
+                item {
+                    Text("No matching closed incidents.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
@@ -899,7 +952,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             SectionHeading(
                 "Field units",
                 if (state.assignmentDataFresh) "Current availability" else "Last loaded availability · unconfirmed",
-                count = state.units.size,
+                count = filteredUnits.size,
             )
         }
         if (state.loading && state.units.isEmpty()) {
@@ -914,8 +967,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 )
             }
         }
+        if (filteredUnits.isEmpty() && normalizedSearchQuery.isNotBlank()) {
+            item {
+                Text("No matching field units.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         // Put actionable units first without hiding other statuses or changing assignment eligibility.
-        items(state.units.sortedBy { it.dutyStatus != DutyStatus.AVAILABLE }, key = { "unit-" + it.id }) { unit ->
+        items(filteredUnits.sortedBy { it.dutyStatus != DutyStatus.AVAILABLE }, key = { "unit-" + it.id }) { unit ->
             UnitCard(unit)
         }
     }
