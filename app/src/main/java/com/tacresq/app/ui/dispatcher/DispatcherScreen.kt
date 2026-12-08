@@ -442,12 +442,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         .sortedWith(compareBy<Incident> { incident ->
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
         }.thenBy { it.id })
-    val activeIncidents = state.incidents.filter { it.status in setOf(
+    val activeAssignmentStatuses = setOf(
         IncidentStatus.ASSIGNED,
         IncidentStatus.EN_ROUTE,
         IncidentStatus.ON_SCENE,
         IncidentStatus.TRANSPORTING,
-    ) }
+    )
+    val activeIncidents = state.incidents.filter { it.status in activeAssignmentStatuses }
     val recentClosedIncidents = state.incidents
         .filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }
         .sortedByDescending { incident ->
@@ -455,12 +456,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
         .take(5)
     val active = activeIncidents.size
-    val activeAssignmentStatuses = setOf(
-        IncidentStatus.ASSIGNED,
-        IncidentStatus.EN_ROUTE,
-        IncidentStatus.ON_SCENE,
-        IncidentStatus.TRANSPORTING,
-    )
     val activelyAssignedUnitIds = state.incidents
         .filter { incident ->
             incident.status in activeAssignmentStatuses ||
@@ -742,27 +737,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (incident.status == IncidentStatus.PENDING) {
-                    Button(
-                        onClick = {
-                            selectedUnitIds = emptySet()
-                            assignmentCandidate = incident
-                        },
-                        enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Respond")
-                    }
-                    if (availableUnits.isEmpty()) {
-                        Text(
-                            "A response team cannot be assigned until an eligible field unit is available.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
                 if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.distinct().size > 1) {
                     teamIds.distinct().forEach { memberId ->
                         val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
