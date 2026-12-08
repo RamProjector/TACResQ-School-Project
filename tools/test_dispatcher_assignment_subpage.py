@@ -19,13 +19,15 @@ checks = {
     "available roster is sourced from the fresh availability-filtered list": "availableUnits: List<User>" in assignment
         and "val availableUnits = if (state.assignmentDataFresh)" in screen,
     "responder role and duty status are visible": "unit.role.label" in assignment and "unit.dutyStatus?.label" in assignment,
-    "responder connection and last presence are visible": "unit.isOnline" in assignment and "unit.lastSeenAt" in assignment,
+    "responder connection and last presence are visible": "Connection · Online" in assignment and "unit.lastSeenAt" in assignment
+        and "it.isOnline == true" in screen,
     "responder contact number is visible when provided": "unit.phone" in assignment and "Not provided" in assignment,
     "team selection remains bounded by available slots": "selectedUnitIds.size < maxTeamSelection" in assignment
         and "selectedUnitIds.size <= maxTeamSelection" in assignment,
     "assignment stays disabled until fresh data and a selection exist": "!busy && assignmentDataFresh && selectedUnitIds.isNotEmpty()" in assignment,
-    "assignment still calls the existing view-model repository workflow": "vm.assign(candidate, ids)" in screen,
-    "stale availability can be refreshed from the assignment page": '"Refresh availability"' in assignment and "onRefresh = vm::refresh" in screen,
+    "assignment still calls the existing view-model repository workflow": "vm.assign(candidate, selectedUnitIds.toList())" in screen
+        and "repo.assignIncident(currentIncident.id, userIds)" in screen,
+    "stale availability can be refreshed from the assignment page": '"Refresh availability"' in assignment and "onRefresh = { vm.dismissMessages(); vm.refresh() }" in screen,
 }
 checks.update({
     "assignment remains open while the save is in progress": "onAssign = { vm.assign(candidate, selectedUnitIds.toList()) }" in screen
