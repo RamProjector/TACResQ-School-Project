@@ -44,6 +44,9 @@ checks.update({
         'SectionHeading("Incident details"', "incident.type.label", "incident.requesterName",
         "incident.requesterPhone", "incident.locationNotes",
     )),
+    "availability refresh shows progress instead of a false empty-roster message": "loading = state.loading" in screen
+        and "if (loading)" in assignment and "Refreshing responder availability" in assignment,
+
 })
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
