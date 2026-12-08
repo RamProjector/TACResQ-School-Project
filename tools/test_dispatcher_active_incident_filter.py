@@ -68,7 +68,9 @@ closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty())")
 closed_end = dispatcher.index('SectionHeading(\n                "Field units"', closed_start)
 closed_history = dispatcher[closed_start:closed_end]
 assert "items(recentClosedIncidents, key = { \"closed-${it.id}\" })" in closed_history
-assert "IncidentCard(incident)" in closed_history and "StatusPill(incident.status)" not in closed_history, (\n    "Closed cards must show the status once, through their shared card header."\n)
+assert "IncidentCard(incident)" in closed_history and "StatusPill(incident.status)" not in closed_history, (
+    "Closed cards must show the status once, through their shared card header."
+)
 assert "View assignment history" in closed_history
 for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandidate =", "onOpenChat("):
     assert forbidden not in closed_history, (
