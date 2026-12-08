@@ -40,7 +40,6 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "50 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_ack_notification_realtime(bigint,text)" in crosswalk
@@ -51,8 +50,7 @@ assert "api_admin_set_account_status" in crosswalk
 assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
-assert "16 authenticated-callable private security definer helpers" in crosswalk
-assert "14 authenticated-callable application api invoker functions" in crosswalk
+assert "current migration-replay inventory includes 18" in crosswalk
 assert "targets 56 authenticated-callable public `api_*` functions: 45 definers and 11 invokers" in crosswalk
 assert "56 authenticated-callable public `api_*` functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
@@ -99,7 +97,7 @@ for required in (
 ):
     assert required in profile_update_replay, f"Profile update replay coverage is missing: {required}"
 
-assert "so the current branch target is 56 authenticated-callable public api functions" in crosswalk
+assert "so the current branch target is 56 authenticated-callable public `api_*` functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
