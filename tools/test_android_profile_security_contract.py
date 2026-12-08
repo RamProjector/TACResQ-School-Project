@@ -121,6 +121,15 @@ checks = {
         and "onRequestNotificationPermission()" in app_settings
         and "androidx.compose.material3.Switch(" not in app_settings
     ),
+    "Profile destinations retain adaptive list-detail navigation and Back behavior": (
+        "NavigableListDetailPaneScaffold(" in profile
+        and "rememberListDetailPaneScaffoldNavigator<String>" in profile
+        and "defaultBackBehavior = BackNavigationBehavior.PopUntilContentChange" in profile
+        and "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key)" in profile
+        and "navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)" in profile
+        and '"Back to Profile"' in profile
+        and "val wideWindow = windowSizeClass.minWidthDp >= 840 && !compactHeight" in profile
+    ),
     "Profile subpages use a compact navigation and privacy hierarchy": (
         '"PROFILE", style = MaterialTheme.typography.labelMedium' not in profile
         and 'Text(selectedPage, style = MaterialTheme.typography.titleLarge' in profile
