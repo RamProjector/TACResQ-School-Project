@@ -64,6 +64,7 @@ checks = {
         and "length(coalesce(v_note, '')) < 10" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_request_events" in migration
+        and "FROM PUBLIC, anon, service_role" in migration
         and "tacresq_account_deletion_request_events_immutable" in migration
         and "DELETE FROM auth.users" not in migration
         and "DELETE FROM public.profiles" not in migration
