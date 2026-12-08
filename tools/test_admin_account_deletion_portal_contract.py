@@ -60,6 +60,7 @@ checks = {
         "auth.uid()" in migration
         and "private.tacresq_current_account_active()" in migration
         and "private.tacresq_require_admin_mfa()" in migration
+        and "length(coalesce(v_note, '')) < 10" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_request_events" in migration
         and "tacresq_account_deletion_request_events_immutable" in migration
