@@ -103,7 +103,6 @@ function readAdminPreferences(): AdminPreferences {
 const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIconName }[] = [
   { id: "overview", label: "Overview", icon: "overview" },
   { id: "users", label: "Users & roles", icon: "users" },
-  { id: "account-requests", label: "Account requests", icon: "account-requests" },
   { id: "audit", label: "System logs", icon: "audit" },
   { id: "security", label: "Security", icon: "security" },
   { id: "settings", label: "Settings", icon: "settings" },
@@ -121,7 +120,7 @@ function resolveAdminSection(search: string): AdminSection {
   if (route === "audit-logs") return "audit";
   // Preserve old bookmarks by moving the former Settings → Sign-in & security URL to Security.
   if (route === "settings" && params.get("adminSettings") === "security") return "security";
-  return ["overview", "users", "account-requests", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
