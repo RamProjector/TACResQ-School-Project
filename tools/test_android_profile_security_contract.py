@@ -136,6 +136,8 @@ checks = {
         and 'style = MaterialTheme.typography.titleLarge' in privacy
         and "MaterialTheme.colorScheme.primaryContainer" not in privacy
         and '"Your information in TACResQ"' in privacy
+        and "modifier = Modifier.size(44.dp)" not in privacy
+        and '"Choose a section to view its settings."' not in profile
         and "private fun PrivacySummaryRow" in profile
         and "private fun PrivacySummaryRow(title: String, description: String, icon: ImageVector)" in profile
     ),
