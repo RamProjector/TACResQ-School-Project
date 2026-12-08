@@ -106,7 +106,7 @@ BEGIN
   END IF;
 
   IF p_target_profile_id IS NULL OR p_target_profile_id < 1
-     OR p_expected_account_status NOT IN ('active', 'suspended')
+     OR p_expected_account_status NOT IN ('active', 'suspended', 'deleted')
      OR p_expected_account_status IS NULL
      OR p_account_status NOT IN ('active', 'suspended', 'deleted')
      OR p_account_status IS NULL THEN
