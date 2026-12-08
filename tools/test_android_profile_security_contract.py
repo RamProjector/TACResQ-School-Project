@@ -119,6 +119,14 @@ checks = {
         and 'style = MaterialTheme.typography.titleLarge' in privacy
         and "MaterialTheme.colorScheme.primaryContainer" not in privacy
         and '"Your information in TACResQ"' in privacy
+        and "private fun PrivacySummaryRow" in profile
+        and "private fun PrivacySummaryRow(title: String, description: String, icon: ImageVector)" in profile
+    ),
+    "Privacy information rows avoid nested card and icon surfaces": (
+        "private fun PrivacySummaryRow" in profile
+        and "private fun GuidanceItem" in profile
+        and "Surface(" not in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun GuidanceItem", 1)[0]
+        and "androidx.compose.material3.Icon(" in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun GuidanceItem", 1)[0]
     ),
     "Privacy and account supports authenticated, confirmed account-deletion requests": (
         '"Request account deletion"' in privacy
