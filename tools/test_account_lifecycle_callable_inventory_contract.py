@@ -97,7 +97,7 @@ for required in (
 ):
     assert required in profile_update_replay, f"Profile update replay coverage is missing: {required}"
 
-assert "so the current branch target is 56 authenticated-callable public api functions" in crosswalk
+assert "so the current branch target is 61 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
