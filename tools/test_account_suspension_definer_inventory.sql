@@ -375,6 +375,32 @@ BEGIN
     RAISE EXCEPTION 'Role, account-lifecycle, and device-revocation wrappers must all enforce recent WebAuthn MFA';
   END IF;
 
+  -- Soft deletion extends only the private implementation; the public
+  -- entry point must continue enforcing the recent WebAuthn step-up wrapper.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('private.api_admin_set_account_status_webauthn_internal(bigint,text,text,text)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%account_soft_deleted%'
+      AND p.prosrc LIKE '%deleted_at%'
+      AND p.prosrc LIKE '%deleted_by%'
+      AND p.prosrc LIKE '%deletion_reason%'
+      AND p.prosrc LIKE '%Soft-deleted accounts are terminal%'
+      AND p.prosrc LIKE '%private.tacresq_require_admin_mfa()%'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_admin_set_account_status(bigint,text,text,text)')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%private.tacresq_require_recent_admin_webauthn_step_up()%'
+      AND p.prosrc LIKE '%private.api_admin_set_account_status_webauthn_internal%'
+  ) THEN
+    RAISE EXCEPTION 'Soft deletion must remain behind the private AAL2/TOTP implementation and public recent-WebAuthn wrapper';
+  END IF;
+
   -- Presence heartbeat must bind to the signed Auth session and reject suspended
   -- or non-field-unit profiles. Session-end deliberately remains available to the
   -- same authenticated JWT so a suspended account can clear only its own presence row.
