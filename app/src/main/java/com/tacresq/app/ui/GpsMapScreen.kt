@@ -645,6 +645,7 @@ fun GpsMapScreen(
     val latestDeviceFix by rememberUpdatedState(deviceFix)
     var hasAutoFramedInitialMapPoints by remember { mutableStateOf(false) }
     var hasAutoFramedIncidentPoints by remember { mutableStateOf(false) }
+    var hasAutoCenteredOnSharedUnitLocations by remember { mutableStateOf(false) }
     var freshnessTick by remember { mutableStateOf(0) }
     var locationStatus by remember { mutableStateOf<String?>(null) }
     var selectedResponderKey by remember { mutableStateOf<String?>(null) }
@@ -1425,6 +1426,36 @@ fun GpsMapScreen(
                 deviceFix = null
                 fitMapPoints(validResponderPoints)
                 locationStatus = "Showing field-unit locations: $freshResponderCount fresh, $agingResponderCount aging, $staleResponderCount stale. Stale pins are not live."
+            }
+        }
+    }
+
+    // When a dispatcher first receives an eligible shared field-unit location,
+    // bring that location into view automatically. Do this once per map screen
+    // session so subsequent GPS updates do not fight a dispatcher who is panning
+    // or inspecting another incident. Stale-only reports are never auto-followed.
+    androidx.compose.runtime.LaunchedEffect(
+        mapStyleLoaded,
+        validResponderLocations,
+        selectedIncidentId,
+    ) {
+        if (role != Role.DISPATCHER || !mapStyleLoaded ||
+            hasAutoCenteredOnSharedUnitLocations || selectedIncidentId != null
+        ) return@LaunchedEffect
+        val sharedPoints = validResponderLocations
+            .filter { it.mapFreshness(mapNow) != MapLocationFreshness.STALE }
+            .map { LatLng(it.latitude, it.longitude) }
+            .distinctBy { it.latitude to it.longitude }
+        if (sharedPoints.isEmpty()) return@LaunchedEffect
+        hasAutoCenteredOnSharedUnitLocations = true
+        mapView.post {
+            if (mapLibreMap != null && mapStyleLoaded) {
+                fitMapPoints(sharedPoints)
+                locationStatus = if (sharedPoints.size == 1) {
+                    "Map centered on the newly shared field-unit location."
+                } else {
+                    "Showing ${sharedPoints.size} shared field-unit locations."
+                }
             }
         }
     }
