@@ -219,4 +219,40 @@ GRANT EXECUTE ON FUNCTION public.api_admin_set_account_status(bigint, text, text
 COMMENT ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text) IS
   'Admin account lifecycle transition requiring active Admin, AAL2/TOTP, and recent WebAuthn step-up. Delegates to a private compare-and-set implementation supporting suspension, reactivation, and terminal soft deletion with retained data and atomic audit.';
 
+
+-- Keep the existing non-active write guard's behavior, but make its denial
+-- message accurate for both suspended and terminal soft-deleted accounts.
+CREATE OR REPLACE FUNCTION private.tacresq_reject_suspended_account_write()
+RETURNS trigger
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+BEGIN
+  IF auth.uid() IS NOT NULL
+     AND NOT private.tacresq_current_account_active() THEN
+    IF TG_OP = 'DELETE' AND TG_TABLE_SCHEMA = 'public' AND TG_TABLE_NAME = 'fcm_tokens' THEN
+      IF current_setting('tacresq.allow_suspended_fcm_self_cleanup', true) = 'on'
+         AND OLD.profile_id = private.tacresq_auth_profile_id_for_token_cleanup() THEN
+        RETURN OLD;
+      END IF;
+    END IF;
+
+    RAISE EXCEPTION 'Inactive or soft-deleted accounts cannot perform protected writes'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.tacresq_reject_suspended_account_write()
+  FROM PUBLIC, anon, authenticated, service_role;
+COMMENT ON FUNCTION private.tacresq_reject_suspended_account_write() IS
+  'Rejects public-table row writes made with a non-active end-user JWT, including suspended and soft-deleted accounts, even inside SECURITY DEFINER RPCs. Trusted no-user-JWT server/Auth operations retain their existing path.';
+
 COMMIT;
