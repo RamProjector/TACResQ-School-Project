@@ -18,6 +18,7 @@ assert "add column deletion_reason text" in migration
 assert "account_status in ('active', 'suspended', 'deleted')" in migration
 assert "account_soft_deleted" in migration
 assert "soft-deleted accounts are terminal and cannot be reactivated" in migration
+assert "p_expected_account_status not in ('active', 'suspended', 'deleted')" in migration
 assert "private.tacresq_require_admin_mfa()" in migration
 assert "for update" in migration
 assert "p_expected_account_status" in migration
@@ -41,6 +42,7 @@ assert 'confirmation !== "DELETE"' in admin_ui
 assert "Confirm soft deletion" in admin_ui
 assert 'mark account deleted' in admin_ui.lower()
 assert "database records were retained" in admin_ui.lower()
+assert "all existing profile and related tacresq records remain stored" in admin_ui.lower()
 assert 'status === "deleted"' in admin_ui
 assert "cannot be reactivated here" in admin_ui.lower()
 assert "AdminAccountLifecycleControl" in admin_console
