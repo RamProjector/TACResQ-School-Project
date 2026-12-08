@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -536,20 +538,26 @@ fun ProfileScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        androidx.compose.material3.SingleChoiceSegmentedButtonRow(
+                                        Row(
                                             modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
-                                            ThemeMode.entries.forEachIndexed { index, mode ->
-                                                androidx.compose.material3.SegmentedButton(
-                                                    selected = themeMode == mode,
-                                                    onClick = { onThemeModeChanged(mode) },
-                                                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
-                                                        index = index,
-                                                        count = ThemeMode.entries.size,
-                                                    ),
-                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                            ThemeMode.entries.forEach { mode ->
+                                                Row(
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                                        .selectable(
+                                                            selected = themeMode == mode,
+                                                            role = Role.RadioButton,
+                                                            onClick = { onThemeModeChanged(mode) },
+                                                        ),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                                 ) {
-                                                    Text(mode.label)
+                                                    androidx.compose.material3.RadioButton(
+                                                        selected = themeMode == mode,
+                                                        onClick = null,
+                                                    )
+                                                    Text(mode.label, style = MaterialTheme.typography.labelMedium)
                                                 }
                                             }
                                         }
