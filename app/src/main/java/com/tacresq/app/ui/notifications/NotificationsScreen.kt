@@ -402,9 +402,70 @@ class NotificationsViewModel(
         }
     }
 
-    /** Marks only this loaded inbox page, using the existing caller-scoped read RPC per row. */
+    /**
+     * Marks only this loaded inbox page as read, serially using the existing
+     * caller-scoped RPC. Avoids flooding the API with up to 50 parallel writes.
+     */
     fun markLoadedAsRead(notifications: List<UserNotification>) {
-        notifications.filter { it.readAt == null }.forEach(::markRead)
+        val pending = notifications.filter {
+            it.readAt == null && it.id !in _state.value.busyIds
+        }.distinctBy { it.id }
+        if (pending.isEmpty()) return
+        val pendingIds = pending.map { it.id }.toSet()
+        _state.update { it.copy(busyIds = it.busyIds + pendingIds, actionError = null) }
+        viewModelScope.launch {
+            try {
+                for (notification in pending) {
+                    try {
+                        repo.markNotificationRead(notification.id)
+                            .onSuccess { marked ->
+                                if (marked) {
+                                    val readAt = Instant.now().toString()
+                                    _state.update { current ->
+                                        current.copy(
+                                            items = current.items.map {
+                                                if (it.id == notification.id) it.copy(readAt = it.readAt ?: readAt) else it
+                                            },
+                                            focusedNotification = current.focusedNotification?.let { focused ->
+                                                if (focused.id == notification.id) {
+                                                    focused.copy(readAt = focused.readAt ?: readAt)
+                                                } else focused
+                                            },
+                                            busyIds = current.busyIds - notification.id,
+                                        )
+                                    }
+                                } else {
+                                    _state.update {
+                                        it.copy(
+                                            busyIds = it.busyIds - notification.id,
+                                            actionError = "Some notifications could not be updated. Refresh the inbox and try again.",
+                                        )
+                                    }
+                                }
+                            }
+                            .onFailure { failure ->
+                                _state.update {
+                                    it.copy(
+                                        busyIds = it.busyIds - notification.id,
+                                        actionError = failure.message ?: "Some notifications could not be marked as read.",
+                                    )
+                                }
+                            }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        _state.update {
+                            it.copy(
+                                busyIds = it.busyIds - notification.id,
+                                actionError = "Some notifications could not be marked as read.",
+                            )
+                        }
+                    }
+                }
+            } finally {
+                _state.update { it.copy(busyIds = it.busyIds - pendingIds) }
+            }
+        }
     }
 
     fun dismissActionError() = _state.update { it.copy(actionError = null) }
@@ -497,7 +558,7 @@ fun NotificationsAndSafetyScreen(
         }
     }
 
-    val unreadCount = displayedNotifications.count { it.readAt == null }
+    val unreadCount = state.items.count { it.readAt == null }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
