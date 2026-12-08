@@ -48,6 +48,12 @@ The lifecycle action requires a reason of 10–500 characters and an exact `DELE
 
 The immutable `account_lifecycle_audit_logs` table records the actor identity, target profile, previous status, new status, reason, and timestamp. Direct client access to the audit table remains revoked.
 
+## Separate Laravel Sanctum identity boundary
+
+The repository also contains a legacy/local Laravel Sanctum account store with its own `users.is_suspended` lifecycle. Those local accounts are deliberately not linked to Supabase Auth profiles by email or another inferred identifier. This Supabase soft-delete transition therefore does not mutate a local Sanctum user. The Supabase-backed Android app and Supabase bridge are blocked by the profile status; an independently provisioned local Sanctum identity remains governed by its own local lifecycle and must not be assumed to represent the same person.
+
+If TACRU later requires local Sanctum accounts to support terminal soft deletion, that needs a separate local-admin workflow with its own authenticated actor, TOTP/re-authentication, append-only local audit, and protected-route tests. Do not add automatic cross-provider matching.
+
 ## Explicit non-goals
 
 - No public account-deletion request route or requester submission API.
