@@ -55,6 +55,9 @@ assert "Account soft-deleted (records retained)" in admin_console
 assert 'user.account_status === "deleted" ? (' in admin_console
 assert "Terminal account" in admin_console
 assert 'user.account_status === "deleted"' in admin_console
+assert 'result.action !== expectedAction' in api
+assert "result.audit_id == null" in api
+assert "Number.isFinite(auditTimestamp)" in api
 assert '"active" | "suspended" | "deleted"' in api
 assert '["active", "suspended", "deleted"]' in api
 
