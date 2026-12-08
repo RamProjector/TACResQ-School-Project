@@ -314,22 +314,28 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 fulfill_json(route, {"code": "22023", "message": "Invalid test account status change"}, status=400)
                 return
             managed_user["account_status"] = next_status
+            audit_id = len(managed_lifecycle_events) + 1
+            changed_at = datetime.now().astimezone().isoformat()
+            action = "account_suspended" if next_status == "suspended" else "account_soft_deleted" if next_status == "deleted" else "account_reactivated"
             managed_lifecycle_events.append({
-                "id": len(managed_lifecycle_events) + 1,
+                "id": audit_id,
                 "actor_profile_id": 1001,
                 "actor_identity": "admin@example.test",
                 "target_profile_id": managed_user["id"],
                 "target_name": managed_user["name"],
-                "action": "account_suspended" if next_status == "suspended" else "account_soft_deleted" if next_status == "deleted" else "account_reactivated",
+                "action": action,
                 "previous_status": expected_status,
                 "new_status": next_status,
                 "reason": reason,
-                "created_at": datetime.now().astimezone().isoformat(),
+                "created_at": changed_at,
             })
             fulfill_json(route, {
                 "status": "changed",
+                "action": action,
                 "target_profile_id": managed_user["id"],
                 "account_status": next_status,
+                "audit_id": audit_id,
+                "changed_at": changed_at,
             })
             return
 
