@@ -55,7 +55,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
       <section className="admin-lifecycle-control" aria-label={"Deleted account status for " + accountName}>
         <div className="admin-lifecycle-control__status">
           <strong>Deleted · access blocked</strong>
-          <span>The profile and related emergency, assignment, message, and audit records remain stored. This terminal status cannot be reactivated here.</span>
+          <span>All existing profile and related TACResQ records remain stored. This terminal status cannot be reactivated here.</span>
         </div>
         {feedback && <p role={feedbackError ? "alert" : "status"}>{feedback}</p>}
       </section>
