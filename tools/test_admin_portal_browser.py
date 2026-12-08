@@ -912,7 +912,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(request_item).to_be_visible()
     request_item.click()
     expect(page.get_by_text("Request submitted", exact=True)).to_be_visible()
-    expect(page.get_by_text("I no longer need the account.", exact=True)).to_be_visible()
+    expect(page.locator(".admin-deletion-requests__facts dd").filter(has_text="I no longer need the account.")).to_be_visible()
     expect(page.locator("#admin-deletion-review-note")).to_be_visible()
     page.locator("#admin-deletion-review-note").fill("Internal retention note.")
     page.once("dialog", lambda dialog: dialog.accept())
