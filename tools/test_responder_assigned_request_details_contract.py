@@ -7,6 +7,8 @@ responder = (ROOT / "app/src/main/java/com/tacresq/app/ui/responder/ResponderScr
 api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text(encoding="utf-8")
 
 assert 'val active = state.incidents.filter { it.status.isActive }' in responder
+assert 'title = "Field response"' in responder, "Responder screen title must describe the complete field workflow, not imply a current active call."
+assert 'SectionHeading("Incident history", "Resolved and cancelled assignments"' in responder, "Terminal history includes cancelled incidents and must not be labelled only as completed."
 active_items = responder.split('items(active, key = { it.id })', 1)[1].split('if (history.isNotEmpty())', 1)[0]
 assert 'Text(if (requestDetailsExpanded) "Hide request details" else "View request details")' in active_items, (
     "Each active assigned incident must expose an explicit request-details action."
