@@ -78,6 +78,8 @@ CREATE UNIQUE INDEX account_deletion_one_open_request_per_user
   WHERE status IN ('requested', 'in_review', 'approved');
 CREATE INDEX account_deletion_requests_recent_idx
   ON public.account_deletion_requests (requested_at DESC, request_id DESC);
+CREATE INDEX account_deletion_requests_user_recent_idx
+  ON public.account_deletion_requests (auth_user_id, requested_at DESC, request_id DESC);
 
 ALTER TABLE public.account_deletion_requests ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests
@@ -350,7 +352,7 @@ BEGIN
 
   IF p_action = 'start_review' THEN
     UPDATE public.account_deletion_requests
-       SET status = 'in_review', review_note = v_note
+       SET status = 'in_review'
      WHERE request_id = p_request_id AND status = 'requested'
      RETURNING * INTO v_request;
   ELSIF p_action = 'approve' THEN
