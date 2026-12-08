@@ -12,8 +12,6 @@ DECLARE
   expected_signatures text[] := ARRAY[
     'public.api_admin_analytics_summary(timestamp with time zone,timestamp with time zone)',
     'public.api_admin_list_account_lifecycle_events(integer,integer)',
-    'public.api_admin_list_account_deletion_requests(integer,integer)',
-    'public.api_admin_review_account_deletion_request(uuid,text,text)',
     'public.api_admin_list_auth_sessions_page(bigint,integer,timestamp with time zone,uuid)',
     'public.api_admin_incident_chat_attachment_inventory()',
     'public.api_admin_list_incident_chat_upload_events(integer,integer)',
@@ -43,12 +41,10 @@ DECLARE
     'public.api_mark_notification_read(bigint)',
     'public.api_my_incident_messages(bigint,integer,bigint)',
     'public.api_my_notification(bigint)',
-    'public.api_my_account_deletion_request()',
     'public.api_my_notifications(integer)',
     'public.api_my_unacknowledged_emergency_alerts_page(integer,timestamp with time zone,bigint)',
     'public.api_my_unread_notifications_page(integer,timestamp with time zone,bigint)',
     'public.api_register_fcm_token(text)',
-    'public.api_request_account_deletion(text,text)',
     'public.api_unregister_fcm_token(text)',
     'public.api_reserve_incident_image_upload(bigint,text,bigint,uuid)',
     'public.api_reserve_incident_media_upload(bigint,uuid,text,bigint)',
@@ -63,8 +59,7 @@ DECLARE
     'public.api_set_incident_claimable(bigint,boolean)',
     'public.api_units()',
     'public.api_update_my_incident(bigint,text,text,double precision,double precision,real,text,timestamp with time zone,text,boolean)',
-    'public.api_update_my_profile(text,text)',
-    'public.api_withdraw_account_deletion_request()'
+    'public.api_update_my_profile(text,text)'
   ];
   expected_invoker_signatures text[] := ARRAY[
     'public.api_active_responder_locations()',
@@ -283,58 +278,6 @@ BEGIN
     RAISE EXCEPTION 'Private FCM token hash helper must be invoker-only, schema-pinned, portable, and non-callable by clients or service role';
   END IF;
 
-  -- Account-deletion requests are caller-bound and never perform direct deletion.
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_proc AS p
-    WHERE p.oid = to_regprocedure('public.api_request_account_deletion(text,text)')
-      AND p.prosecdef
-      AND p.provolatile = 'v'
-      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
-      AND p.prosrc LIKE '%auth.uid()%'
-      AND p.prosrc LIKE '%private.tacresq_current_account_active()%'
-      AND p.prosrc LIKE '%p_confirmation IS DISTINCT FROM ''DELETE''%'
-      AND p.prosrc LIKE '%INSERT INTO public.account_deletion_requests%'
-      AND p.prosrc LIKE '%INSERT INTO public.account_deletion_request_events%'
-  ) THEN
-    RAISE EXCEPTION 'Account-deletion submission must be caller-bound, active-account-only, explicitly confirmed, and event-audited';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_proc AS p
-    WHERE p.oid = to_regprocedure('public.api_my_account_deletion_request()')
-      AND p.prosecdef
-      AND p.provolatile = 's'
-      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
-      AND p.prosrc LIKE '%auth.uid()%'
-      AND p.prosrc LIKE '%auth_user_id = v_auth_user_id%'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_proc AS p
-    WHERE p.oid = to_regprocedure('public.api_withdraw_account_deletion_request()')
-      AND p.prosecdef
-      AND p.provolatile = 'v'
-      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
-      AND p.prosrc LIKE '%auth.uid()%'
-      AND p.prosrc LIKE '%auth_user_id = v_auth_user_id%'
-  ) THEN
-    RAISE EXCEPTION 'Account-deletion status must be stable and caller-scoped; withdrawal must remain volatile, caller-scoped, and search-path pinned';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM pg_catalog.pg_proc AS p
-    WHERE p.oid IN (
-      to_regprocedure('public.api_admin_list_account_deletion_requests(integer,integer)'),
-      to_regprocedure('public.api_admin_review_account_deletion_request(uuid,text,text)')
-    )
-      AND (
-        NOT p.prosecdef
-        OR p.provolatile <> 'v'
-        OR NOT (coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog'])
-        OR p.prosrc NOT LIKE '%private.tacresq_require_admin_mfa()%'
-      )
-  ) THEN
-    RAISE EXCEPTION 'Account-deletion Admin queue and review RPCs must remain pinned SECURITY DEFINER functions guarded by Admin AAL2/TOTP';
-  END IF;
-
   -- The Admin session inventory is a new callable definer. Its own body
   -- must reuse the current active-Admin/AAL2/TOTP guard and expose only the
   -- provider-owned Auth session reader behind that boundary.
@@ -520,7 +463,7 @@ BEGIN
     RAISE EXCEPTION 'Active emergency alert recovery must be caller-scoped, role/actionability filtered, active-profile, and keyset paged';
   END IF;
 
-  IF cardinality(expected_signatures) <> 55 OR cardinality(expected_invoker_signatures) <> 11 THEN
+  IF cardinality(expected_signatures) <> 50 OR cardinality(expected_invoker_signatures) <> 11 THEN
     RAISE EXCEPTION 'Inventory contract must contain 50 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
