@@ -31,7 +31,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
     try {
       await setAdminAccountStatus(profileId, status, next, reason.trim());
       setFeedback(next === "deleted"
-        ? accountName + " was soft-deleted. Sign-in and normal app operations are blocked; database records were retained."
+        ? accountName + " was soft-deleted. Normal TACResQ app access and operations are blocked; database records were retained."
         : next === "suspended" ? accountName + " was suspended." : accountName + " was reactivated.");
       setReason("");
       setConfirmation("");
