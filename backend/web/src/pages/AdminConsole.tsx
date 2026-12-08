@@ -1486,7 +1486,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
-                                              <span>{event.summary}</span>
+                                              <span>{event.source === "account_lifecycle_audit_logs" && event.event_type === "account_soft_deleted"
+                                                ? "Account soft-deleted (records retained)"
+                                                : event.summary}</span>
                                               <small>{event.source.replaceAll("_", " ")} · {formatManilaDateTime(event.occurred_at)}</small>
                                             </li>
                                           ))}
