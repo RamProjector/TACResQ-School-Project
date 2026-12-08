@@ -526,7 +526,10 @@ fun ProfileScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                     )
-                                    ProfileInfoCard {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
                                         SecurityCapabilityRow(
                                             title = "Password",
                                             description = "Change your TACResQ sign-in password.",
@@ -578,22 +581,15 @@ fun ProfileScreen(
                                                 )
                                             }
                                         }
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = MaterialTheme.shapes.medium,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        ) {
-                                            Text(
-                                                when (themeMode) {
-                                                    ThemeMode.SYSTEM -> "Follows your Android display theme."
-                                                    ThemeMode.LIGHT -> "Keeps the app in light appearance."
-                                                    ThemeMode.DARK -> "Keeps the app in dark appearance."
-                                                },
-                                                modifier = Modifier.padding(12.dp),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
+                                        Text(
+                                            when (themeMode) {
+                                                ThemeMode.SYSTEM -> "Follows your Android display theme."
+                                                ThemeMode.LIGHT -> "Keeps the app in light appearance."
+                                                ThemeMode.DARK -> "Keeps the app in dark appearance."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     ProfileInfoCard {
                                         Row(
