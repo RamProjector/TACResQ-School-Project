@@ -41,6 +41,12 @@ checks = {
         and 'password = ""' in password_ui
         and "rememberSaveable" not in password_ui
     ),
+    "password and authenticator feedback is announced to accessibility services": (
+        "LiveRegionMode.Polite" in password_ui
+        and "LiveRegionMode.Assertive" in totp
+        and "LiveRegionMode.Polite" in totp
+        and "LiveRegionMode.Assertive" in profile
+    ),
     "TOTP settings are shown only when the configured backend supports them": (
         "if (repository.supportsTotp)" in security
         and "TotpSettingsSection(repository = repository, accountId = user.id)" in security
