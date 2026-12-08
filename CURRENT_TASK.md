@@ -4398,3 +4398,16 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The live project has only `tacresq-notify` and `tacresq-incident-chat-download` deployed. The dedicated `tacresq_device_verifier` role and private routines exist, but `rolcanlogin=false`; the verifier Edge Function is not deployed and `device_security_events` remains empty.
 - Deployment prerequisites are a controlled dedicated-role credential, `TACRESQ_DEVICE_VERIFIER_DATABASE_URL` configured for the hosted transaction pooler, `TACRESQ_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON`, and verified pooler `session_user`/TLS behavior. No secrets were read or modified.
 - Updated the Admin technical status, live correlation findings, and task log. No production migration, role change, Edge Function deployment, secret, Auth setting, session, Render configuration, or production data was changed.
+
+
+## 2026-12-08 — Connect account-deletion requests to the public portal and Admin workspace
+
+- Added a public, authenticated request page at `/admin/?account-deletion=1`. It uses the signed-in user's own identity, shows request status/review notes, submits a typed-`DELETE` request, and permits withdrawal only while status is `requested`.
+- Added caller-scoped client RPC wrappers with runtime response validation for request submission, status lookup, and withdrawal. The public page does not call Admin RPCs or access request tables directly.
+- Added Admin → Account requests with paginated request list, requester and profile references, supplied reason, review timestamps/notes, immutable event timeline, and start-review/approve/reject actions. The UI requires a reasoned note for approval/rejection and confirms the action before invoking the protected RPC.
+- Added custom navigation SVG and responsive styling for the new Admin workspace. Approval is explicitly not deletion execution.
+- Expanded Android Help & guidance with notification/connectivity troubleshooting, duplicate-request avoidance, account-safety reminders, and practical issue-reporting guidance. The Privacy Notice now links to the public deletion-request route.
+- Added `tools/test_admin_account_deletion_portal_contract.py` to the CI source checks.
+- Branch: `agent/android-profile-security-workspace`; PR #416 only. Changes are committed on the existing branch.
+- Release boundary: external route is source-implemented but not deployed or production-verified; the new migration is not applied to production; there is still no approved data-retention schedule or actual deletion executor/completion RPC. Admin approval only records approval for a separate processing step. No Auth identity, profile, incident, message, location, or audit data is deleted.
+- Exact-head frontend type-check/build, new source contract, migration replay, browser verification, and Android debug/release/device acceptance remain to be completed. Do not merge while any required checks are pending or failing.
