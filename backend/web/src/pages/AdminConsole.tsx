@@ -23,7 +23,6 @@ import { Brand } from "@/components/Brand";
 import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";
 import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace";
-import AdminAccountDeletionRequests from "@/pages/AdminAccountDeletionRequests";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
@@ -1503,7 +1502,6 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
-          {activeSection === "account-requests" && <AdminAccountDeletionRequests />}
           {activeSection === "security" && (
             <AdminSecurityWorkspace
               profile={profile}
