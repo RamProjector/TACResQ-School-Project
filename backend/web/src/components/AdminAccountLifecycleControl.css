@@ -10,3 +10,4 @@
 .admin-lifecycle-control__actions button:disabled{opacity:.5;cursor:not-allowed;}
 .admin-lifecycle-control__actions .admin-lifecycle-control__delete{border-color:var(--admin-danger,#b42318);color:var(--admin-danger,#b42318);}
 .admin-lifecycle-control>p{margin:0;font-size:12px;line-height:1.5;}
+.admin-lifecycle-control__confirm{display:grid;gap:10px;padding-top:8px;}
