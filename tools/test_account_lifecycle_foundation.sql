@@ -1232,6 +1232,52 @@ BEGIN
 END;
 $same_valid_jwt_transition_persistence$;
 
+-- The soft-deleted subject keeps the same Auth identity, but its still-valid
+-- JWT must fail current-state checks and restrictive profile reads.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000998', false);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', '00000000-0000-4000-8000-000000000998',
+    'aal', 'aal1',
+    'role', 'authenticated'
+  )::text,
+  false
+);
+SET ROLE authenticated;
+DO $same_valid_jwt_deleted_account_denial$
+DECLARE
+  visible_profiles bigint;
+BEGIN
+  IF private.tacresq_current_account_active() IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Soft-deleted account passed the current database-state active-account check';
+  END IF;
+  SELECT count(*) INTO visible_profiles
+    FROM public.profiles
+   WHERE auth_user_id = auth.uid();
+  IF visible_profiles <> 0 THEN
+    RAISE EXCEPTION 'Restrictive profile RLS exposed a soft-deleted account to its still-valid JWT';
+  END IF;
+END;
+$same_valid_jwt_deleted_account_denial$;
+RESET ROLE;
+
+-- Restore the active Admin's WebAuthn/AAL2 test context for rollback tests.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000995', false);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', '00000000-0000-4000-8000-000000000995',
+    'session_id', '10000000-0000-4000-8000-000000000995',
+    'aal', 'aal2',
+    'amr', jsonb_build_array(
+      jsonb_build_object('method', 'totp', 'timestamp', extract(epoch FROM clock_timestamp())::bigint),
+      jsonb_build_object('method', 'mfa/webauthn', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)
+    )
+  )::text,
+  false
+);
+
 CREATE OR REPLACE FUNCTION public.test_reject_account_lifecycle_audit_insert()
 RETURNS trigger
 LANGUAGE plpgsql
