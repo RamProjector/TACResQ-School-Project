@@ -31,7 +31,18 @@ class TotpSettingsSectionTest {
     fun staleOrPendingSelectionNeverFallsBackToAnotherAuthenticator() {
         assertNull(selectedVerifiedTotpFactor(listOf(primary, pending), pending.id))
         assertNull(selectedVerifiedTotpFactor(listOf(primary, backup), "missing-factor"))
-        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, backup), null))
+        assertNull(selectedVerifiedTotpFactor(listOf(primary, backup), null))
+    }
+
+    @Test
+    fun multipleVerifiedFactorsRequireAnExplicitSelection() {
+        assertNull(selectedVerifiedTotpFactor(listOf(primary, backup), null))
+        assertEquals(backup, selectedVerifiedTotpFactor(listOf(primary, backup), backup.id))
+    }
+
+    @Test
+    fun oneVerifiedFactorCanStillBeManagedWithoutAnExtraSelectionStep() {
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary), null))
     }
 
     @Test
