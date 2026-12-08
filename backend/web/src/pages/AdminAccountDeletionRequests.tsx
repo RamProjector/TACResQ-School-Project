@@ -88,6 +88,10 @@ export default function AdminAccountDeletionRequests() {
 
   const selected = page?.requests.find((request) => request.request_id === selectedId) ?? null;
 
+  useEffect(() => {
+    setReviewNote("");
+  }, [selectedId]);
+
   async function performReview(action: AdminAccountDeletionAction) {
     if (!selected || !canReview(selected) || acting) return;
     const note = reviewNote.trim();
