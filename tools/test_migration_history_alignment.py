@@ -302,8 +302,6 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261207080000_public_incident_references.sql",
     # PR #416: terminal soft-delete account state; do not apply until explicitly approved.
     "20261208110000_account_lifecycle_soft_delete.sql",
-    # PR #416: caller-bound account-deletion request and Admin review RPCs; not deployed.
-    "20261208100000_account_deletion_request_workflow.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second
