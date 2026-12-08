@@ -164,6 +164,7 @@ fun ProfileScreen(
         if (selectedPage == "Privacy & account" && repository.supportsAccountDeletionRequests) {
             deletionStatusLoading = true
             deletionStatusLoaded = false
+            deletionRequest = null
             deletionStatusError = null
             repository.myAccountDeletionRequest().fold(
                 onSuccess = {
