@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-migration = (ROOT / "supabase/migrations/20261208110000_account_lifecycle_soft_delete.sql").read_text().lower()
+migration = (ROOT / "supabase/migrations/20261208211825_account_lifecycle_soft_delete.sql").read_text().lower()
 base_lifecycle = (ROOT / "supabase/migrations/20261125020819_account_lifecycle_foundation.sql").read_text().lower()
 webauthn = (ROOT / "supabase/migrations/20261129140000_admin_webauthn_step_up.sql").read_text().lower()
 admin_ui = (ROOT / "backend/web/src/components/AdminAccountLifecycleControl.tsx").read_text()
