@@ -48,6 +48,12 @@ export default function AccountDeletionPortal() {
   const authEventVersion = useRef(0);
 
   useEffect(() => {
+    const previousTitle = document.title;
+    document.title = "TACResQ | Account deletion request";
+    return () => { document.title = previousTitle; };
+  }, []);
+
+  useEffect(() => {
     const client = getSupabase();
     let active = true;
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
@@ -226,6 +232,7 @@ export default function AccountDeletionPortal() {
                   <p>This action requests review. It does not immediately delete your account.</p>
                   <label htmlFor="deletion-reason">Reason (optional)</label>
                   <textarea id="deletion-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="You may leave this blank." disabled={submitting} />
+                  <small className="account-deletion-field-hint">Do not include passwords, one-time codes, or emergency medical details.</small>
                   <label htmlFor="deletion-confirmation">Type DELETE to confirm</label>
                   <input id="deletion-confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck={false} maxLength={6} required disabled={submitting} />
                   <button type="submit" disabled={submitting || confirmation !== "DELETE"}>{submitting ? <><LoaderCircle className="account-deletion-spin" size={16} /> Submitting…</> : <><Trash2 size={16} /> Submit deletion request</>}</button>
@@ -243,7 +250,7 @@ export default function AccountDeletionPortal() {
 
         <footer className="account-deletion-footer">
           <p>Need help? Use the in-app Help and guidance information or contact TACRU through its verified official support channel. Do not send passwords, one-time codes, or emergency medical details in a deletion request.</p>
-          <a href="/admin/">TACResQ Admin Portal <ArrowLeft size={14} /></a>
+          <a href="/admin/">Return to portal sign-in <ArrowLeft size={14} /></a>
         </footer>
       </div>
     </main>
