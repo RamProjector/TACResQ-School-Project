@@ -1469,7 +1469,7 @@
   - **Password Recovery Request:** Provider-backed password recovery request dialog in `AuthScreen.kt` with non-enumerating feedback.
   - **App Appearance & Theme Switcher:** `ThemeMode` selector (`SYSTEM`, `LIGHT`, `DARK`) in `Theme.kt` and `AppRoot.kt` with live theme toggling.
   - **Privacy Policy Notice (RA 10173 & TACRU Standards):** In-app modal privacy notice in `AppRoot.kt` detailing controller identity, data collection scope, lawful bases, and data subject rights under RA 10173 / RA 10121.
-  - **Step-Up Security & Account Deletion:** Interactive step-up security toggle switch and Google Play compliant account deletion request dialog.
+  - **Step-Up Security & Account Deletion:** Historical prototype controls only; the local step-up toggle and requester deletion-request dialog are not current functionality. The current branch uses server-enforced MFA/WebAuthn for Admin lifecycle actions and no requester deletion request.
   - **Emergency Help & Operation Guide:** Interactive emergency help and system usage guide dialog.
 - **Actual Validation Results (100% passing):**
   - Android Gradle build: `:app:assembleDebug` and `:app:assembleRelease` passed cleanly.
@@ -4398,7 +4398,9 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Updated the Admin technical status, live correlation findings, and task log. No production migration, role change, Edge Function deployment, secret, Auth setting, session, Render configuration, or production data was changed.
 
 
-## 2026-12-08 — Connect account-deletion requests to the public portal and Admin workspace
+## SUPERSEDED / REMOVED 2026-12-08 — Previous requester-submitted account-deletion request workflow
+
+> Historical implementation record only. The portal, request queue, request RPCs, and requester submission/withdrawal flow described below were removed from the current PR branch and must not be restored. The approved current scope is Admin-controlled terminal soft deletion with all database records retained.
 
 - Added a public, authenticated request page at `/admin/?account-deletion=1`. It uses the signed-in user's own identity, shows request status/review notes, submits a typed-`DELETE` request, and permits withdrawal only while status is `requested`.
 - Added caller-scoped client RPC wrappers with runtime response validation for request submission, status lookup, and withdrawal. The public page does not call Admin RPCs or access request tables directly.
