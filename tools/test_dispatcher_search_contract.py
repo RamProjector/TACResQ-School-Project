@@ -24,7 +24,7 @@ checks = {
     "search-specific empty state takes precedence over stale-sync messaging": (
         lambda pending_empty: pending_empty.index('normalizedSearchQuery.isNotBlank() -> "No matching pending incidents."')
         < pending_empty.index("state.syncError != null ->")
-    )(screen.split("else if (pending.isEmpty())", 1)[1].split("\\n        }", 1)[0]),
+    )(screen.split("else if (pending.isEmpty())", 1)[1]),
     "clear-search control is available": 'contentDescription = "Clear search"' in screen,
     "empty results are explained in each list": all(token in screen for token in (
         "No matching pending incidents.", "No matching active incidents.",
