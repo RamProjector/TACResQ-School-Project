@@ -84,7 +84,10 @@ checks = {
     "TOTP selector rejects stale and pending selections without silently switching factors": (
         "staleOrPendingSelectionNeverFallsBackToAnotherAuthenticator" in totp_selection_test
         and "noVerifiedFactorReturnsNullEvenWhenPendingFactorExists" in totp_selection_test
-        and "selectedFactorId == null" in totp_ui
+        and "multipleVerifiedFactorsRequireAnExplicitSelection" in totp_selection_test
+        and "oneVerifiedFactorCanStillBeManagedWithoutAnExtraSelectionStep" in totp_selection_test
+        and "verified.size == 1" in totp_ui
+        and "else -> null" in totp_ui
     ),
         "logout clears local session before attempting remote revocation": logout_flow.index("val capturedToken = tokenHolder.value") < logout_flow.index("endSession()") < logout_flow.index("api.logout(capturedToken)"),
     "remote logout uses the captured token after token holder is cleared": "suspend fun logout(token: String?)" in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text() and 'auth.logout("Bearer $token")' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
