@@ -1313,6 +1313,42 @@ BEGIN
   IF visible_profiles <> 0 THEN
     RAISE EXCEPTION 'Restrictive profile RLS exposed a soft-deleted account to its still-valid JWT';
   END IF;
+  IF public.api_me() IS NOT NULL
+     OR private.tacresq_auth_profile_id() IS NOT NULL
+     OR private.tacresq_actor_role() IS NOT NULL THEN
+    RAISE EXCEPTION 'Soft-deleted account resolved an active profile, identity, or role through its still-valid JWT';
+  END IF;
+  BEGIN
+    PERFORM public.api_my_notifications(10);
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly read notification history';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_my_incident_messages(1, 10, NULL);
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly read incident chat history';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_update_my_profile('Deleted account edit must fail', NULL);
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly updated profile details';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_create_incident_v4(
+      'medical', 'Deleted account SOS must fail', 14.0, 121.0, 5.0,
+      'test location', clock_timestamp(), 'gps',
+      '00000000-0000-4000-8000-000000000997'::uuid
+    );
+    RAISE EXCEPTION 'Soft-deleted requester unexpectedly created or replayed an SOS';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  IF public.api_claim_incident(1)->>'code' IS DISTINCT FROM 'UNAUTHORIZED' THEN
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly entered the incident claim workflow';
+  END IF;
 END;
 $same_valid_jwt_deleted_account_denial$;
 RESET ROLE;
