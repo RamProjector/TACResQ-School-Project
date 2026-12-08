@@ -111,6 +111,10 @@ for required in (
     "Periodic sync active",
     "IconButton(onClick = { searchQuery = \"\" })",
     "surfaceContainerLow",
+    "INCIDENT UPDATE",
+    "ACCOUNT ALERT",
+    "HorizontalDivider(",
+    "primaryContainer",
 ):
     assert required in screen, f"Notification UI/lifecycle contract missing: {required}"
 
