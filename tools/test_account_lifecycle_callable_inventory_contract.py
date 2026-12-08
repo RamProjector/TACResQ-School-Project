@@ -53,12 +53,12 @@ assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "16 authenticated-callable private security definer helpers" in crosswalk
 assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 61 authenticated-callable public api functions: 50 definers and 11 invokers" in crosswalk
-assert "61 authenticated-callable public api functions" in crosswalk
+assert "targets 56 authenticated-callable public api functions: 45 definers and 11 invokers" in crosswalk
+assert "56 authenticated-callable public api functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_signatures) <> 50" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 61" in callable_runtime_contract
+assert "api_callable_count <> 56" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
 soft_delete_migration = (ROOT / "supabase/migrations/20261208110000_account_lifecycle_soft_delete.sql").read_text(encoding="utf-8").lower()
 for required in (
@@ -83,7 +83,7 @@ for forbidden in (
 ):
     assert forbidden not in soft_delete_migration, f"Soft-delete migration contains forbidden destructive/request behavior: {forbidden}"
 
-assert "expected 61/50/11" in callable_runtime_contract
+assert "expected 56/45/11" in callable_runtime_contract
 
 profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text(encoding="utf-8").lower()
 for required in (
@@ -99,7 +99,7 @@ for required in (
 ):
     assert required in profile_update_replay, f"Profile update replay coverage is missing: {required}"
 
-assert "so the current branch target is 61 authenticated-callable public api functions" in crosswalk
+assert "so the current branch target is 56 authenticated-callable public api functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",
