@@ -930,6 +930,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_text("This request is no longer awaiting an Admin review action.", exact=True)).to_be_visible()
     capture_admin_screen(page, "12-account-deletion-review")
     completed.append("Admin account-deletion queue loads caller requests, records start-review and reasoned approval, shows immutable event history, and clearly does not execute deletion")
+    navigation.get_by_role("button", name="Overview", exact=True).click()
+    expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
     expect(page.get_by_role("heading", name="Operational trends")).to_be_visible()
     expect(page.get_by_label("Overview reporting period")).to_be_visible()
     expect(page.get_by_role("button", name="Export incident performance report as CSV")).to_be_visible()
