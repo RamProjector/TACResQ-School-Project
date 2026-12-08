@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -110,8 +114,14 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                 trailingIcon = {
-                    TextButton(onClick = { passwordVisible = !passwordVisible }, enabled = !busy) {
-                        Text(if (passwordVisible) "Hide" else "Show")
+                    IconButton(
+                        onClick = { passwordVisible = !passwordVisible },
+                        enabled = !busy,
+                    ) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (passwordVisible) "Hide new password" else "Show new password",
+                        )
                     }
                 },
             )
@@ -127,8 +137,14 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
                 visualTransformation = if (confirmationVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 trailingIcon = {
-                    TextButton(onClick = { confirmationVisible = !confirmationVisible }, enabled = !busy) {
-                        Text(if (confirmationVisible) "Hide" else "Show")
+                    IconButton(
+                        onClick = { confirmationVisible = !confirmationVisible },
+                        enabled = !busy,
+                    ) {
+                        Icon(
+                            imageVector = if (confirmationVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (confirmationVisible) "Hide password confirmation" else "Show password confirmation",
+                        )
                     }
                 },
             )
