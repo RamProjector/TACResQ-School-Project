@@ -31,7 +31,7 @@ assert "inactive or soft-deleted accounts cannot perform protected writes" in mi
 # Do not replace the public WebAuthn wrapper with a weaker implementation.
 assert "create or replace function private.api_admin_set_account_status_webauthn_internal(" in migration
 assert "create or replace function public.api_admin_set_account_status(" not in migration
-assert "create function public.api_admin_set_account_status(" in webauthn
+assert "create or replace function public.api_admin_set_account_status(" in webauthn
 assert "private.tacresq_require_recent_admin_webauthn_step_up()" in webauthn
 assert "private.api_admin_set_account_status_webauthn_internal(" in webauthn
 
