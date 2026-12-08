@@ -342,6 +342,11 @@ BEGIN
    WHERE request_id = p_request_id
    FOR UPDATE;
 
+  IF p_action IN ('approve', 'reject') AND length(coalesce(v_note, '')) < 10 THEN
+    RAISE EXCEPTION 'A review note of at least 10 characters is required to approve or reject a request'
+      USING ERRCODE = '22023';
+  END IF;
+
   IF p_action = 'start_review' THEN
     UPDATE public.account_deletion_requests
        SET status = 'in_review', review_note = v_note
