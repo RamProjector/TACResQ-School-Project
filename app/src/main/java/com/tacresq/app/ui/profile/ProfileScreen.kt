@@ -121,6 +121,9 @@ fun ProfileScreen(
     var deletionFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
     var deletionFeedbackIsSuccess by rememberSaveable(user.id) { mutableStateOf(false) }
     var deletionRequest by remember(user.id) { mutableStateOf<AccountDeletionRequest?>(null) }
+    var deletionStatusLoading by remember(user.id) { mutableStateOf(false) }
+    var deletionStatusLoaded by remember(user.id) { mutableStateOf(false) }
+    var deletionStatusError by remember(user.id) { mutableStateOf<String?>(null) }
     var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
@@ -155,8 +158,19 @@ fun ProfileScreen(
 
     LaunchedEffect(selectedPage, user.id, repository.supportsAccountDeletionRequests) {
         if (selectedPage == "Privacy & account" && repository.supportsAccountDeletionRequests) {
-            repository.myAccountDeletionRequest().onSuccess { deletionRequest = it }
-                .onFailure { deletionFeedback = it.message ?: "Deletion request status could not be loaded." }
+            deletionStatusLoading = true
+            deletionStatusLoaded = false
+            deletionStatusError = null
+            repository.myAccountDeletionRequest().fold(
+                onSuccess = {
+                    deletionRequest = it
+                    deletionStatusLoaded = true
+                },
+                onFailure = {
+                    deletionStatusError = it.message ?: "Deletion request status could not be loaded."
+                },
+            )
+            deletionStatusLoading = false
         }
     }
 
@@ -849,6 +863,50 @@ fun ProfileScreen(
                                                     color = MaterialTheme.colorScheme.error,
                                                 )
                                             } else {
+                                                if (deletionStatusLoading) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    ) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(18.dp),
+                                                            strokeWidth = 2.dp,
+                                                        )
+                                                        Text(
+                                                            "Checking your current request…",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                }
+                                                deletionStatusError?.let { message ->
+                                                    Text(
+                                                        message,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.error,
+                                                    )
+                                                    TextButton(
+                                                        onClick = {
+                                                            scope.launch {
+                                                                deletionStatusLoading = true
+                                                                deletionStatusError = null
+                                                                repository.myAccountDeletionRequest().fold(
+                                                                    onSuccess = {
+                                                                        deletionRequest = it
+                                                                        deletionStatusLoaded = true
+                                                                    },
+                                                                    onFailure = {
+                                                                        deletionStatusError = it.message
+                                                                            ?: "Deletion request status could not be loaded."
+                                                                    },
+                                                                )
+                                                                deletionStatusLoading = false
+                                                            }
+                                                        },
+                                                        enabled = !deletionStatusLoading && !deletionBusy,
+                                                    ) { Text("Retry status check") }
+                                                }
                                                 deletionRequest?.let { request ->
                                                     Text(
                                                         "Current request: ${request.status.replace('_', ' ').replaceFirstChar { it.uppercase() }} · ${request.requestedAt}",
@@ -860,20 +918,27 @@ fun ProfileScreen(
                                                             onClick = {
                                                                 scope.launch {
                                                                     deletionBusy = true
-                                                                    repository.withdrawAccountDeletionRequest().onSuccess { withdrawn ->
-                                                                        if (withdrawn) {
-                                                                            deletionRequest = request.copy(status = "withdrawn")
-                                                                            deletionFeedback = "Your request was withdrawn."
-                                                                            deletionFeedbackIsSuccess = true
-                                                                        }
-                                                                    }.onFailure {
-                                                                        deletionFeedback = it.message ?: "The request could not be withdrawn."
-                                                                        deletionFeedbackIsSuccess = false
-                                                                    }
+                                                                    repository.withdrawAccountDeletionRequest().fold(
+                                                                        onSuccess = { withdrawn ->
+                                                                            if (withdrawn) {
+                                                                                deletionRequest = request.copy(status = "withdrawn")
+                                                                                deletionFeedback = "Your request was withdrawn."
+                                                                                deletionFeedbackIsSuccess = true
+                                                                            } else {
+                                                                                deletionFeedback = "The request is no longer available to withdraw. Refresh its status."
+                                                                                deletionFeedbackIsSuccess = false
+                                                                                deletionStatusLoaded = false
+                                                                            }
+                                                                        },
+                                                                        onFailure = {
+                                                                            deletionFeedback = it.message ?: "The request could not be withdrawn."
+                                                                            deletionFeedbackIsSuccess = false
+                                                                        },
+                                                                    )
                                                                     deletionBusy = false
                                                                 }
                                                             },
-                                                            enabled = !deletionBusy,
+                                                            enabled = !deletionBusy && !deletionStatusLoading,
                                                         ) { Text("Withdraw request") }
                                                     }
                                                 }
@@ -885,9 +950,19 @@ fun ProfileScreen(
                                                         deletionFeedbackIsSuccess = false
                                                         showAccountDeletionDialog = true
                                                     },
-                                                    enabled = deletionRequest?.status !in setOf<String?>("requested", "in_review", "approved") && !deletionBusy,
+                                                    enabled = deletionStatusLoaded &&
+                                                        deletionRequest?.status !in setOf("requested", "in_review", "approved") &&
+                                                        !deletionBusy && !deletionStatusLoading,
                                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                                ) { Text(if (deletionRequest?.status in setOf<String?>("requested", "in_review", "approved")) "Request already submitted" else "Request account deletion") }
+                                                ) {
+                                                    Text(
+                                                        when {
+                                                            !deletionStatusLoaded -> "Check request status first"
+                                                            deletionRequest?.status in setOf("requested", "in_review", "approved") -> "Request already submitted"
+                                                            else -> "Request account deletion"
+                                                        },
+                                                    )
+                                                }
                                             }
                                             deletionFeedback?.let {
                                                 Text(it, style = MaterialTheme.typography.bodySmall, color = if (deletionFeedbackIsSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
