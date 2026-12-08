@@ -1130,6 +1130,12 @@ SELECT set_config(
     WHERE auth_user_id = '00000000-0000-4000-8000-000000000993'),
   false
 );
+SELECT set_config(
+  'test.account_lifecycle_soft_delete_target_id',
+  (SELECT id::text FROM public.profiles
+    WHERE auth_user_id = '00000000-0000-4000-8000-000000000998'),
+  false
+);
 SET ROLE authenticated;
 DO $same_valid_jwt_admin_transition$
 DECLARE
@@ -1158,12 +1164,10 @@ $same_valid_jwt_admin_transition$;
 
 DO $same_valid_jwt_soft_delete_transition$
 DECLARE
-  target_id bigint;
+  target_id bigint := current_setting('test.account_lifecycle_soft_delete_target_id')::bigint;
   response jsonb;
   denied boolean := false;
 BEGIN
-  SELECT id INTO target_id FROM public.profiles
-   WHERE auth_user_id = '00000000-0000-4000-8000-000000000998';
 
   response := public.api_admin_set_account_status(
     target_id, 'active', 'deleted', 'Authenticated retained-data soft-delete test'
