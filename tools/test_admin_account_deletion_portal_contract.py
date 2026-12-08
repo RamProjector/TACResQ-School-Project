@@ -70,6 +70,8 @@ checks = {
         and "CREATE OR REPLACE FUNCTION public.api_my_account_deletion_request()\nRETURNS jsonb\nLANGUAGE plpgsql\nSTABLE" in migration
         and "private.tacresq_require_admin_mfa()" in migration
         and "length(coalesce(v_note, '')) < 10" in migration
+        and "SET status = 'in_review', review_note = v_note" not in migration
+        and "account_deletion_requests_user_recent_idx" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_request_events" in migration
         and "FROM PUBLIC, anon, service_role" in migration
