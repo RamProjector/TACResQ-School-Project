@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Activity, LoaderCircle } from "lucide-react";
 import Home from "@/pages/Home";
+import AccountDeletionPortal from "@/pages/AccountDeletionPortal";
 import { Brand } from "@/components/Brand";
 import { getSupabase, initializeSupabase } from "@/lib/supabase";
 
@@ -173,5 +174,6 @@ export default function App() {
 
   if (initializing) return <LoadingScreen />;
   if (!configured) return <ConfigurationScreen />;
+  if (new URLSearchParams(window.location.search).get("account-deletion") === "1") return <AccountDeletionPortal />;
   return <AuthGate />;
 }
