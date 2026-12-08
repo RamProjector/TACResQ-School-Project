@@ -1,15 +1,11 @@
-## 2026-12-08 — Android Profile account deletion request and guidance
+## 2026-12-08 — Replace deletion requests with retained-data soft deletion
 
-- Added a caller-authenticated account-deletion request flow to Profile → Privacy & account. Submission requires typing `DELETE`, allows an optional reason, loads request status, prevents duplicate open requests, and supports withdrawal while status is `requested`.
-- Added the Supabase migration and private RPCs. The caller identity is derived from `auth.uid()`; the request API does not accept profile IDs or Auth user IDs from the client.
-- This is a request-for-review workflow, not immediate account deletion. It preserves account and emergency-response records; no production migration or live deletion was performed.
-- Renamed Profile → Safety & help to **Safety & guidance** and expanded practical guidance for SOS submission/follow-up, location accuracy and background sharing, responder/driver conduct, account privacy, and emergency escalation.
-- No verified TACRU phone number, privacy contact, or support email is present in the repository, so the UI does not invent one.
-- Remaining gaps: approved data-retention schedule, operational processing procedure, actual deletion executor/completion workflow, production deployment and verification, and emulator/physical-device acceptance. The public requester portal and Admin review workspace are now implemented in source but are not deployed.
-- Updated the Android Profile source contract. Exact-head CI, Android debug/release builds, JVM tests, lint, Admin browser coverage, and local Supabase/PostgreSQL migration replays passed on `9586abd5ea6982096521b9fa8ba0304b5a3b41b1`. Emulator/physical-device acceptance remains outstanding.
-- Completed a schema-level account-deletion impact review in `docs/security/account-deletion-retention-and-processing-review.md`.
-- Hardened the public requester deletion portal's sign-out path: it now checks Supabase Auth's returned error, keeps the signed-in state intact when sign-out fails, disables repeat submission while the operation is in flight, and clears local account data only after successful local sign-out. Added browser-flow and source-contract coverage for successful sign-out. Confirmed that deleting an Auth identity cascades to its profile; profile deletion can be blocked by incident, assignment, device, media, and edit-history references, or cascade away incident chat, location history, notifications, FCM tokens, and SOS idempotency data. A naive Auth `deleteUser` call is therefore unsafe. The document records the exact FK hazards and owner decisions required before an executor can be implemented.
-- No production migration, Auth configuration, Edge Function, secret, Render configuration, or live data was changed.
+- Supersedes the requester-submitted account-deletion request/review workflow described in the earlier 2026-12-08 entries below. TACResQ no longer exposes a requester submission, withdrawal, approval/rejection queue, or public deletion-request portal.
+- The intended operation is a terminal soft-delete status on `profiles.account_status`. An authorized Admin performs the action through the existing account-lifecycle controls, with reason validation, typed `DELETE` confirmation, current-status compare-and-set, active-assignment protection, and the existing AAL2/TOTP plus recent WebAuthn step-up boundary.
+- The transition records `deleted_at`, `deleted_by`, and `deletion_reason`, and appends an immutable lifecycle audit event. It does not delete the Auth identity, profile, incidents, assignments, chat, location history, media, notifications, FCM/SOS records, or audit history.
+- Deleted accounts are terminal in this workflow. Existing current-account-active guards deny normal protected TACResQ reads and writes for every non-active account status. The Auth identity itself is retained; the implementation does not claim provider-level Auth deletion or immediate token revocation.
+- Removed the request migration, public request portal, Admin request queue, Android submission/status/withdrawal API, request-specific tests, and obsolete callable inventory entries. Replaced them with a forward soft-delete migration, Admin directory controls, retained-data security documentation, and source/browser contracts.
+- Migration remains repository-only. No production migration, live account status change, Auth identity deletion, production data cleanup, or deployment was performed. Exact-head CI and clean migration replay are still required before this PR can be considered validated.
 
 ---
 
@@ -4413,3 +4409,14 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Branch: `agent/android-profile-security-workspace`; PR #416 only. Changes are committed on the existing branch.
 - Release boundary: external route is source-implemented but not deployed or production-verified; the new migration is not applied to production; there is still no approved data-retention schedule or actual deletion executor/completion RPC. Admin approval only records approval for a separate processing step. No Auth identity, profile, incident, message, location, or audit data is deleted.
 - Exact-head validation completed on `9586abd5ea6982096521b9fa8ba0304b5a3b41b1`: frontend type-check/build, account-deletion and Android Profile contracts, Admin requester/reviewer browser flow, local Supabase and clean PostgreSQL migration replays, Android debug/release APK builds, JVM tests, instrumentation-test compilation, and lint all passed. QA, Security/CodeQL, Frontend Review, RPC grant contract, and read-only profile verification workflows passed. Review threads are empty. Emulator/physical-device acceptance, production migration/deployment, approved retention policy, and the actual deletion executor remain outstanding. No merge or production change was performed.
+
+
+## 2026-12-08 — PR #416 soft-delete correction and completeness pass
+
+- Branch: `agent/android-profile-security-workspace`; PR #416 remains the only workstream.
+- Implemented terminal `deleted` account status in a new migration. The implementation updates the existing private WebAuthn-protected Admin lifecycle function rather than replacing the public WebAuthn wrapper, preserving the required recent WebAuthn assertion and AAL2/TOTP checks.
+- Added Admin account directory controls for suspend/reactivate/soft-delete. Soft deletion requires an operator reason and typed `DELETE`; the target must be a non-Admin account and cannot retain active response assignments.
+- Kept all account and emergency-response data in place. The account status and immutable audit row are changed atomically. Deleted accounts remain visible in the Admin directory and cannot be reactivated through this workflow.
+- Removed the former public requester portal, Admin request queue, request RPCs, request migration, and request-specific browser/source contracts. Profile privacy guidance now explains the retained-data soft-delete behavior without offering a submission control.
+- Updated the migration history, callable inventory, Admin privilege contract, Android Profile source contract, browser flow, CI source check, security crosswalk, retention review, and UI master plan.
+- Validation still pending on the exact latest commit. Do not merge or apply the migration to hosted Supabase until all mandatory exact-head checks pass and deployment is explicitly authorized.
