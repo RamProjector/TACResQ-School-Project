@@ -849,7 +849,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_label("Audit reason").fill("Account no longer required by the organization")
     page.get_by_label("Type DELETE to confirm soft deletion").fill("DELETE")
     page.get_by_role("button", name="Mark account deleted", exact=True).click()
-    expect(page.get_by_text("Test Requester was soft-deleted. Sign-in and normal app operations are blocked; database records were retained.", exact=True)).to_be_visible(timeout=10000)
+    expect(page.get_by_text("Test Requester was soft-deleted. Normal TACResQ app access and operations are blocked; database records were retained.", exact=True)).to_be_visible(timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Deleted")).to_be_visible()
 
     # Search and role filters must be server-parameterized and clearable.
