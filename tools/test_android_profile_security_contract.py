@@ -74,6 +74,8 @@ checks = {
     "TOTP retains verified-factor and pending-factor safeguards": (
         "pendingTotpFactorToCancel" in totp
         and "selectedVerifiedTotpFactor" in totp
+        and "verified.size == 1" in totp
+        and "No authenticator is preselected when multiple are linked." in totp
         and "Keep this key private" in totp
     ),
     "multiple authenticators use an accessible single-selection control": (
