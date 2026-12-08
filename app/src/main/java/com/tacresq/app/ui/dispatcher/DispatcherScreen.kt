@@ -789,7 +789,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         items(activeIncidents, key = { "active-" + it.id }) { incident ->
             IncidentCard(incident) {
                 val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
-                val teamNames = state.units.filter { it.id in teamIds }.joinToString(", ") { it.name }
+                val teamNames = state.units.filter { it.id in teamIds.distinct() }.joinToString(", ") { it.name }
                 val remainingTeamSlots = (5 - teamIds.distinct().size).coerceAtLeast(0)
                 Text("Response team", style = MaterialTheme.typography.labelLarge)
                 Text(
@@ -860,21 +860,18 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     nextSteps.forEach { next ->
-                        val action = @Composable {
-                            Text(dispatcherProgressActionLabel(next))
-                        }
                         if (nextSteps.size == 1) {
                             Button(
                                 onClick = { vm.advanceIncident(incident, next) },
                                 enabled = !state.busy && state.assignmentDataFresh,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            ) { action() }
+                            ) { Text(dispatcherProgressActionLabel(next)) }
                         } else {
                             OutlinedButton(
                                 onClick = { vm.advanceIncident(incident, next) },
                                 enabled = !state.busy && state.assignmentDataFresh,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { action() }
+                            ) { Text(dispatcherProgressActionLabel(next)) }
                         }
                     }
                 }
