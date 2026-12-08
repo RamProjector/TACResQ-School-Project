@@ -2,7 +2,8 @@
 
 **Status:** repository review and implementation recommendation  
 **Scope:** Admin account governance; no production changes  
-**Reviewed:** 2026-11-22
+**Reviewed:** 2026-11-22  
+**Implementation update:** 2026-12-08 — terminal Admin-controlled soft deletion is now a distinct lifecycle state; it retains data and is not physical erasure.
 
 ## Finding
 
@@ -18,7 +19,7 @@ A client-side sign-out or UI-only restriction is not a security boundary. Nor sh
 
 ## Recommended policy before implementation
 
-1. **Define scope:** distinguish temporary administrative suspension from account deletion, role changes, field-unit off-duty status, and a user's own sign-out.
+1. **Define scope:** distinguish reversible suspension, terminal Admin-controlled soft deletion with retained records, physical erasure obligations, role changes, field-unit off-duty status, and a user's own sign-out. The current implementation does not expose a requester deletion-request workflow.
 2. **Protect emergency continuity:** block suspension of responders/drivers with incidents in assigned, en_route, on_scene, or transporting states until a dispatcher completes a documented reassignment or resolution. Do not auto-unassign or silently transfer incidents.
 3. **Require a reason:** require a meaningful reason, actor identity, target identity, timestamp, and explicit action (suspended/reactivated). Keep these events append-only and separate from role-change history or label the unified audit action precisely.
 4. **Enforce on the server:** centralize a suspension check and apply it consistently to every user-authenticated write/read surface that should be blocked, including RPCs, RLS policies, Edge Functions, and backend APIs. Define whether suspended users can still read limited account/support information.
