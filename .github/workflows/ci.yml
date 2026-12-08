@@ -98,6 +98,10 @@ jobs:
       - name: Check Admin HCI layout and form contracts
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_hci_layout_contract.py
+
+      - name: Check Admin account-deletion portal and review contracts
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_admin_account_deletion_portal_contract.py
       - name: Check Admin contracts — workspace alignment
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_admin_workspace_alignment_contract.py
