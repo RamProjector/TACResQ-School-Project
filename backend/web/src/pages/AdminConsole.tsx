@@ -27,6 +27,7 @@ import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
+import AdminAccountLifecycleControl from "@/components/AdminAccountLifecycleControl";
 import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
 import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
 import {
@@ -56,7 +57,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "account-requests" | "audit" | "security" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "audit" | "security" | "recovery" | "settings";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -1403,7 +1404,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   ) : filteredUsers.map((user) => (
                     <Fragment key={user.id}>
                       <tr className={expandedAccountId === user.id ? "admin-account-row--expanded" : undefined}>
-                        <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small></span></div></td>
+                        <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small><small className="admin-account__id">Access: {user.account_status === "deleted" ? "Deleted" : user.account_status === "suspended" ? "Suspended" : "Active"}</small></span></div></td>
                         <td><span className={"admin-role admin-role--" + user.role}>{displayRole(user.role)}</span></td>
                         <td className="admin-date">{formatDate(user.created_at)}</td>
                         <td>
@@ -1426,7 +1427,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                 type="button"
                                 aria-label={"Change role for " + user.name}
                                 onClick={() => openRoleChange(user)}
-                                disabled={loading || refreshing || directoryFilterPending || Boolean(directoryError)}
+                                disabled={user.account_status === "deleted" || loading || refreshing || directoryFilterPending || Boolean(directoryError)}
                               >
                                 <ArrowDownUp size={14} /> Change role
                               </button>
@@ -1445,6 +1446,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               <div><span>Profile identifier</span><strong>#{user.id}</strong></div>
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
+                              <div><span>Account access</span><strong>{user.account_status === "deleted" ? "Deleted · blocked" : user.account_status === "suspended" ? "Suspended" : "Active"}</strong></div>
+                              {user.role !== "admin" && <AdminAccountLifecycleControl profileId={user.id} accountName={user.name} status={user.account_status} onUpdated={() => refresh()} />}
                               <div className="admin-account-activity">
                                 <button
                                   className="admin-account-details"
