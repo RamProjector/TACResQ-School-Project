@@ -1175,13 +1175,13 @@ private fun ProfileDetail(label: String, value: String) {
     }
 }
 
-@Composable
 private fun formatDeletionRequestTimestamp(value: String): String =
     runCatching {
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
             .format(Date.from(Instant.parse(value)))
     }.getOrDefault(value)
 
+@Composable
 private fun PrivacySummaryRow(title: String, description: String, icon: ImageVector) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
