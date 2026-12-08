@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 import { Brand } from "@/components/Brand";
@@ -92,7 +93,7 @@ export default function AccountDeletionPortal() {
     void refresh();
   }, [refresh, session?.access_token]);
 
-  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
