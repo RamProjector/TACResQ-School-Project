@@ -145,6 +145,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                             repository.disableTotp(verified.id, code).fold(
                                 onSuccess = {
                                     code = ""
+                                    selectedVerifiedFactorId = null
                                     info = "The selected authenticator was removed."
                                     refreshFactors()
                                 },
@@ -163,6 +164,21 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                             else -> "Disable two-step verification"
                         },
                     )
+                }
+            } else if (verifiedFactors.isNotEmpty() && enrollment == null) {
+                TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                Text("The previously selected authenticator is no longer available. Choose an active authenticator again before removing it.")
+                verifiedFactors.forEachIndexed { index, factor ->
+                    val factorLabel = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
+                        ?: "Authenticator ${index + 1}"
+                    TextButton(
+                        onClick = {
+                            selectedVerifiedFactorId = factor.id
+                            code = ""
+                            error = null
+                        },
+                        enabled = !busy,
+                    ) { Text(factorLabel) }
                 }
             } else if (enrollment != null) {
                 Text("Add TACResQ to your authenticator app", style = MaterialTheme.typography.titleSmall)
@@ -339,5 +355,9 @@ internal fun selectedVerifiedTotpFactor(
     val verified = factors.filter {
         it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
     }
-    return verified.firstOrNull { it.id == selectedFactorId } ?: verified.firstOrNull()
+    return if (selectedFactorId == null) {
+        verified.firstOrNull()
+    } else {
+        verified.firstOrNull { it.id == selectedFactorId }
+    }
 }
