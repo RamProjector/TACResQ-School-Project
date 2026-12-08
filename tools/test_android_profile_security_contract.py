@@ -113,6 +113,13 @@ checks = {
         and "onRequestNotificationPermission()" in app_settings
         and "androidx.compose.material3.Switch(" not in app_settings
     ),
+    "Profile subpages use a compact navigation and privacy hierarchy": (
+        '"PROFILE", style = MaterialTheme.typography.labelMedium' not in profile
+        and 'Text(selectedPage, style = MaterialTheme.typography.titleLarge' in profile
+        and 'style = MaterialTheme.typography.titleLarge' in privacy
+        and "MaterialTheme.colorScheme.primaryContainer" not in privacy
+        and '"Your information in TACResQ"' in privacy
+    ),
     "Privacy and account supports authenticated, confirmed account-deletion requests": (
         '"Request account deletion"' in privacy
         and '"Type DELETE to confirm"' in profile
