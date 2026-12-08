@@ -1455,6 +1455,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                     entry.id === user.id ? { ...entry, account_status: nextStatus } : entry
                                   ));
                                   setDirectoryLoadedAt(new Date().toISOString());
+                                  if (accountActivityAccountId === user.id) {
+                                    void loadAccountActivity({ ...user, account_status: nextStatus });
+                                  }
                                 }}
                               />}
                               <div className="admin-account-activity">
