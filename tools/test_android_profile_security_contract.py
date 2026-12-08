@@ -109,7 +109,7 @@ checks = {
         and "TotpStatusChip(\"Disabled\"" in totp
         and "TotpStatusChip(\"Setup incomplete\"" in totp
         and "MaterialTheme.colorScheme.surfaceContainerHigh" in totp
-        and "MaterialTheme.shapes.large" in totp
+        and "MaterialTheme.shapes.medium" in totp
     ),
     "TOTP retains verified-factor and pending-factor safeguards": (
         "pendingTotpFactorToCancel" in totp
