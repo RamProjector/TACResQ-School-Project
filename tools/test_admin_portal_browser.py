@@ -156,28 +156,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         "account_status": "active",
         "created_at": "2026-10-01T00:00:00.000Z",
     }
-    deletion_requests: list[dict[str, Any]] = [{
-        "request_id": "33333333-4444-4555-8666-777777777777",
-        "profile_id": 1002,
-        "requester_name": "Test Requester",
-        "status": "requested",
-        "reason": "I no longer need the account.",
-        "requested_at": "2026-12-08T00:00:00+00:00",
-        "reviewed_at": None,
-        "reviewed_by": None,
-        "review_note": None,
-        "completed_at": None,
-        "event_history": [{
-            "action": "request_submitted",
-            "actor_profile_id": 1002,
-            "previous_status": None,
-            "new_status": "requested",
-            "note": "I no longer need the account.",
-            "created_at": "2026-12-08T00:00:00+00:00",
-        }],
-    }]
-    self_deletion_request: dict[str, Any] | None = None
-
     notification_fixtures: list[dict[str, Any]] = [
         {
             "id": 41,
@@ -200,7 +178,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     ]
 
     def handle(route: Route) -> None:
-        nonlocal device_event_history_calls, global_device_event_calls, self_deletion_request
+        nonlocal device_event_history_calls, global_device_event_calls
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -329,9 +307,9 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             if (
                 params.get("p_target_profile_id") != managed_user["id"]
                 or expected_status != managed_user["account_status"]
-                or next_status not in {"active", "suspended"}
+                or next_status not in {"active", "suspended", "deleted"}
                 or next_status == expected_status
-                or reason != expected_reason
+                or len(reason.strip()) < 10
             ):
                 fulfill_json(route, {"code": "22023", "message": "Invalid test account status change"}, status=400)
                 return
@@ -342,7 +320,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 "actor_identity": "admin@example.test",
                 "target_profile_id": managed_user["id"],
                 "target_name": managed_user["name"],
-                "action": "account_suspended" if next_status == "suspended" else "account_reactivated",
+                "action": "account_suspended" if next_status == "suspended" else "account_soft_deleted" if next_status == "deleted" else "account_reactivated",
                 "previous_status": expected_status,
                 "new_status": next_status,
                 "reason": reason,
@@ -360,103 +338,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 "events": list(reversed(managed_lifecycle_events)),
                 "total_count": len(managed_lifecycle_events),
             })
-            return
-
-        if "/rest/v1/rpc/api_admin_list_account_deletion_requests" in url:
-            params = request.post_data_json or {}
-            offset = max(0, int(params.get("p_offset") or 0))
-            limit = max(1, min(100, int(params.get("p_limit") or 25)))
-            fulfill_json(route, {
-                "requests": [dict(item) for item in deletion_requests[offset:offset + limit]],
-                "total_count": len(deletion_requests),
-            })
-            return
-
-        if "/rest/v1/rpc/api_admin_review_account_deletion_request" in url:
-            params = request.post_data_json or {}
-            request_id = params.get("p_request_id")
-            action = params.get("p_action")
-            note = str(params.get("p_note") or "").strip()
-            selected = next((item for item in deletion_requests if item["request_id"] == request_id), None)
-            if selected is None or selected["status"] not in {"requested", "in_review"}:
-                fulfill_json(route, {"code": "P0002", "message": "Request is not reviewable"}, status=400)
-                return
-            if action in {"approve", "reject"} and len(note) < 10:
-                fulfill_json(route, {"code": "22023", "message": "Review note is required"}, status=400)
-                return
-            previous_status = selected["status"]
-            if action == "start_review" and previous_status == "requested":
-                selected["status"] = "in_review"
-                event_action = "review_started"
-            elif action == "approve":
-                selected["status"] = "approved"
-                selected["reviewed_at"] = datetime.now().astimezone().isoformat()
-                selected["reviewed_by"] = 1001
-                selected["review_note"] = note
-                event_action = "request_approved"
-            elif action == "reject":
-                selected["status"] = "rejected"
-                selected["reviewed_at"] = datetime.now().astimezone().isoformat()
-                selected["reviewed_by"] = 1001
-                selected["review_note"] = note
-                event_action = "request_rejected"
-            else:
-                fulfill_json(route, {"code": "22023", "message": "Unsupported review action"}, status=400)
-                return
-            selected["event_history"].append({
-                "action": event_action,
-                "actor_profile_id": 1001,
-                "previous_status": previous_status,
-                "new_status": selected["status"],
-                "note": note or None,
-                "created_at": datetime.now().astimezone().isoformat(),
-            })
-            fulfill_json(route, {
-                "request_id": selected["request_id"],
-                "status": selected["status"],
-                "requested_at": selected["requested_at"],
-                "reviewed_at": selected["reviewed_at"],
-                "reviewed_by": selected["reviewed_by"],
-                "review_note": selected["review_note"],
-            })
-            return
-
-        if "/rest/v1/rpc/api_my_account_deletion_request" in url:
-            fulfill_json(route, dict(self_deletion_request) if self_deletion_request else None)
-            return
-
-        if "/rest/v1/rpc/api_request_account_deletion" in url:
-            params = request.post_data_json or {}
-            if params.get("p_confirmation") != "DELETE":
-                fulfill_json(route, {"code": "22023", "message": "Type DELETE to confirm"}, status=400)
-                return
-            if self_deletion_request and self_deletion_request["status"] in {"requested", "in_review", "approved"}:
-                fulfill_json(route, {
-                    "request_id": self_deletion_request["request_id"],
-                    "status": self_deletion_request["status"],
-                    "requested_at": self_deletion_request["requested_at"],
-                })
-                return
-            self_deletion_request = {
-                "request_id": "44444444-5555-4666-8777-888888888888",
-                "status": "requested",
-                "requested_at": datetime.now().astimezone().isoformat(),
-                "reviewed_at": None,
-                "review_note": None,
-                "completed_at": None,
-            }
-            fulfill_json(route, {
-                "request_id": self_deletion_request["request_id"],
-                "status": self_deletion_request["status"],
-                "requested_at": self_deletion_request["requested_at"],
-            })
-            return
-
-        if "/rest/v1/rpc/api_withdraw_account_deletion_request" in url:
-            withdrawn = bool(self_deletion_request and self_deletion_request["status"] == "requested")
-            if withdrawn and self_deletion_request:
-                self_deletion_request["status"] = "withdrawn"
-            fulfill_json(route, withdrawn)
             return
 
         if "/rest/v1/rpc/api_admin_list_auth_sessions_page" in url:
@@ -906,38 +787,12 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(notification_trigger).to_be_focused()
     navigation = page.get_by_role("navigation", name="Admin sections")
     expect(navigation).to_be_visible()
-    for label in ("Overview", "Users & roles", "Account requests", "System logs", "Security", "Settings"):
+    for label in ("Overview", "Users & roles", "System logs", "Security", "Settings"):
         expect(navigation.get_by_role("button", name=label, exact=True)).to_be_visible()
     for removed in ("Analytics & reports", "Data & continuity", "Device security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
 
-    # Account-deletion review is an Admin-only, AAL2-protected queue with an immutable event timeline.
-    navigation.get_by_role("button", name="Account requests", exact=True).click()
-    expect(page.get_by_role("heading", name="Account deletion requests")).to_be_visible()
-    expect(page.get_by_text("Approval is not deletion.", exact=False)).to_be_visible()
-    request_item = page.locator(".admin-deletion-requests__item").filter(has_text="Test Requester")
-    expect(request_item).to_be_visible()
-    request_item.click()
-    expect(page.get_by_text("Request submitted", exact=True)).to_be_visible()
-    expect(page.locator(".admin-deletion-requests__facts dd").filter(has_text="I no longer need the account.")).to_be_visible()
-    expect(page.locator("#admin-deletion-review-note")).to_be_visible()
-    page.locator("#admin-deletion-review-note").fill("Internal retention note.")
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.get_by_role("button", name="Start review", exact=True).click()
-    expect(page.locator(".admin-deletion-requests__detail").get_by_text("In review", exact=True)).to_be_visible(timeout=10000)
-    expect(page.get_by_text("Review started", exact=True)).to_be_visible()
-    expect(page.get_by_text("Internal retention note.", exact=True)).to_be_visible()
-    expect(page.get_by_text("No review note recorded", exact=True)).to_be_visible()
-    page.locator("#admin-deletion-review-note").fill("Retention review completed.")
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.get_by_role("button", name="Approve", exact=True).click()
-    expect(page.locator(".admin-deletion-requests__detail").get_by_text("Approved for processing", exact=True)).to_be_visible(timeout=10000)
-    expect(page.get_by_text("Request approved", exact=True)).to_be_visible()
-    expect(page.get_by_text("No data was deleted.", exact=False)).to_be_visible()
-    expect(page.get_by_text("This request is no longer awaiting an Admin review action.", exact=True)).to_be_visible()
-    capture_admin_screen(page, "12-account-deletion-review")
-    completed.append("Admin account-deletion queue loads caller requests, records start-review and reasoned approval, shows immutable event history, and clearly does not execute deletion")
     navigation.get_by_role("button", name="Overview", exact=True).click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
     expect(page.get_by_role("heading", name="Operational trends")).to_be_visible()
@@ -976,8 +831,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("button", name="View sessions", exact=True).click()
     expect(page.get_by_text("No sessions were returned by Supabase Auth.")).to_be_visible(timeout=10000)
     expect(page.get_by_role("button", name="Open logs for this session")).to_have_count(0)
-    expect(page.get_by_role("button", name="Suspend account for Test Requester")).to_have_count(0)
-    expect(page.get_by_role("button", name="Reactivate account for Test Requester")).to_have_count(0)
+    expect(page.get_by_text("Account access: Active", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Suspend account", exact=True)).to_be_visible()
     page.get_by_role("button", name="Change role for Test Requester").click()
     dialog = page.get_by_role("dialog", name="Change account role")
     expect(dialog).to_be_visible()
@@ -991,6 +846,11 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Test Requester's role changed from Requester to Responder. The action was recorded in the audit log.")).to_be_visible()
+    page.get_by_label("Audit reason").fill("Account no longer required by the organization")
+    page.get_by_label("Type DELETE to confirm permanent access deactivation").fill("DELETE")
+    page.get_by_role("button", name="Mark account deleted", exact=True).click()
+    expect(page.get_by_text("Test Requester was soft-deleted. Sign-in and normal app operations are blocked; database records were retained.", exact=True)).to_be_visible(timeout=10000)
+    expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Deleted")).to_be_visible()
 
     # Search and role filters must be server-parameterized and clearable.
     directory_search = page.get_by_label("Search users")
@@ -1007,7 +867,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     navigation.get_by_role("button", name="Overview", exact=True).click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
     expect(page.locator(".admin-metrics article").nth(0).locator("strong")).to_have_text("1")
-    completed.append("account directory search, role filters, clearing, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
+    completed.append("account directory search, role filters, read-only session inventory, reason-gated role changes, and audited soft deletion work with isolated Supabase fixtures")
     completed.append("Overview total account count remains global after directory search and role filters are changed")
 
     # System logs: exercise the actual search, date controls, refresh, and pagination.
@@ -1144,39 +1004,6 @@ def run_browser_tests(browser: Browser) -> list[str]:
     capture_admin_screen(page, "10-users-roles-mobile")
     completed.append("mobile Admin navigation opens, routes to Users & roles, closes, and fits a 390px viewport")
     page.close()
-
-    # The public deletion resource is available to signed-in requester accounts without the Admin shell.
-    public_page = browser.new_page(viewport={"width": 430, "height": 900})
-    mock_supabase(public_page, login="valid", role="requester", aal="aal1")
-    public_page.goto(BASE_URL + "?account-deletion=1", wait_until="domcontentloaded")
-    expect(public_page.get_by_role("heading", name="Account deletion request")).to_be_visible()
-    expect(public_page.locator(".admin-sidebar")).to_have_count(0)
-    public_page.get_by_label("Account email").fill("requester@example.test")
-    public_page.get_by_label("Password", exact=True).fill("fixture-password")
-    public_page.get_by_role("button", name="Sign in securely").click()
-    expect(public_page.get_by_text("Browser Test Account", exact=True)).to_be_visible(timeout=10000)
-    expect(public_page.get_by_role("heading", name="Request account deletion")).to_be_visible()
-    public_page.locator("#deletion-reason").fill("I no longer need this account.")
-    confirmation = public_page.locator("#deletion-confirmation")
-    confirmation.fill("delete")
-    submit_button = public_page.get_by_role("button", name="Submit deletion request")
-    expect(submit_button).to_be_disabled()
-    confirmation.fill("DELETE")
-    expect(submit_button).to_be_enabled()
-    submit_button.click()
-    expect(public_page.get_by_text("Request received", exact=True)).to_be_visible(timeout=10000)
-    expect(public_page.get_by_text("Your request was submitted. You can return to this page to check its status.", exact=True)).to_be_visible()
-    public_page.once("dialog", lambda dialog: dialog.accept())
-    public_page.get_by_role("button", name="Withdraw request", exact=True).click()
-    expect(public_page.get_by_text("Your request has been withdrawn.", exact=True)).to_be_visible(timeout=10000)
-    expect(public_page.get_by_role("heading", name="Submit another request")).to_be_visible()
-    expect(public_page.locator(".admin-sidebar")).to_have_count(0)
-    public_page.get_by_role("button", name="Sign out", exact=True).click()
-    expect(public_page.get_by_role("heading", name="Sign in to continue")).to_be_visible(timeout=10000)
-    expect(public_page.get_by_text("You have been signed out.", exact=True)).to_be_visible()
-    capture_admin_screen(public_page, "13-public-account-deletion")
-    completed.append("public account-deletion route authenticates a requester, requires exact DELETE confirmation, shows status, and supports withdrawal without Admin access")
-    public_page.close()
 
     # Login presentation remains responsive without horizontal overflow.
     for viewport, story_visible, label in [
