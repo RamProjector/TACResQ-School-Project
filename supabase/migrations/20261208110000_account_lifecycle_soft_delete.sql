@@ -254,6 +254,9 @@ BEGIN
 END;
 $function$;
 
+COMMENT ON FUNCTION public.api_admin_set_user_role(bigint, text, text) IS
+  'Admin role mutation requiring active Admin, current Auth session, AAL2/TOTP and recent WebAuthn step-up; locks the target profile and rejects terminal soft-deleted accounts before delegating to the preserved role-change implementation.';
+
 REVOKE ALL ON FUNCTION public.api_admin_set_user_role(bigint, text, text)
   FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.api_admin_set_user_role(bigint, text, text)
