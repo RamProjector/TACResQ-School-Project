@@ -645,7 +645,7 @@ fun GpsMapScreen(
     val latestDeviceFix by rememberUpdatedState(deviceFix)
     var hasAutoFramedInitialMapPoints by remember { mutableStateOf(false) }
     var hasAutoFramedIncidentPoints by remember { mutableStateOf(false) }
-    var hasAutoCenteredOnSharedUnitLocations by remember { mutableStateOf(false) }
+    var autoCenteredResponderKeys by remember { mutableStateOf(emptySet<Pair<Long, Long>>()) }
     var freshnessTick by remember { mutableStateOf(0) }
     var locationStatus by remember { mutableStateOf<String?>(null) }
     var selectedResponderKey by remember { mutableStateOf<String?>(null) }
@@ -1430,31 +1430,43 @@ fun GpsMapScreen(
         }
     }
 
-    // When a dispatcher first receives an eligible shared field-unit location,
-    // bring that location into view automatically. Do this once per map screen
-    // session so subsequent GPS updates do not fight a dispatcher who is panning
-    // or inspecting another incident. Stale-only reports are never auto-followed.
+    // Auto-frame newly shared responder identities, not every GPS coordinate update.
+    // This lets dispatchers discover a unit as soon as it starts sharing while avoiding
+    // camera jitter during routine location refreshes. Selecting an incident temporarily
+    // defers the camera change until the dispatcher returns to the map overview.
     androidx.compose.runtime.LaunchedEffect(
         mapStyleLoaded,
         validResponderLocations,
         selectedIncidentId,
     ) {
-        if (role != Role.DISPATCHER || !mapStyleLoaded ||
-            hasAutoCenteredOnSharedUnitLocations || selectedIncidentId != null
-        ) return@LaunchedEffect
-        val sharedPoints = validResponderLocations
-            .filter { it.mapFreshness(mapNow) != MapLocationFreshness.STALE }
+        if (role != Role.DISPATCHER || !mapStyleLoaded || selectedIncidentId != null) {
+            return@LaunchedEffect
+        }
+        val eligibleLocations = validResponderLocations.filter {
+            it.mapFreshness(mapNow) != MapLocationFreshness.STALE
+        }
+        val newlySharedLocations = eligibleLocations.filter { location ->
+            (location.incidentId to location.userId) !in autoCenteredResponderKeys
+        }
+        if (newlySharedLocations.isEmpty()) return@LaunchedEffect
+
+        val visibleNewPoints = newlySharedLocations
             .map { LatLng(it.latitude, it.longitude) }
             .distinctBy { it.latitude to it.longitude }
-        if (sharedPoints.isEmpty()) return@LaunchedEffect
-        hasAutoCenteredOnSharedUnitLocations = true
+        val allEligiblePoints = eligibleLocations
+            .map { LatLng(it.latitude, it.longitude) }
+            .distinctBy { it.latitude to it.longitude }
+
         mapView.post {
-            if (mapLibreMap != null && mapStyleLoaded) {
-                fitMapPoints(sharedPoints)
-                locationStatus = if (sharedPoints.size == 1) {
-                    "Map centered on the newly shared field-unit location."
+            val map = mapLibreMap
+            if (map != null && mapStyleLoaded && selectedIncidentId == null) {
+                fitMapPoints(allEligiblePoints)
+                autoCenteredResponderKeys = autoCenteredResponderKeys +
+                    newlySharedLocations.map { it.incidentId to it.userId }
+                locationStatus = if (visibleNewPoints.size == 1) {
+                    "A field unit started sharing its location. Map updated to show available units."
                 } else {
-                    "Showing ${sharedPoints.size} shared field-unit locations."
+                    "${newlySharedLocations.size} field units started sharing. Map updated to show available units."
                 }
             }
         }
