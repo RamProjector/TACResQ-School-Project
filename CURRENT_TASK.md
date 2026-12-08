@@ -5,8 +5,8 @@
 - This is a request-for-review workflow, not immediate account deletion. It preserves account and emergency-response records; no production migration or live deletion was performed.
 - Renamed Profile → Safety & help to **Safety & guidance** and expanded practical guidance for SOS submission/follow-up, location accuracy and background sharing, responder/driver conduct, account privacy, and emergency escalation.
 - No verified TACRU phone number, privacy contact, or support email is present in the repository, so the UI does not invent one.
-- Remaining gaps: Admin review/processing UI and a verified external account-deletion web resource. Full Google Play account-deletion compliance must not be claimed until the external resource and actual reviewed deletion/retention process are live.
-- Updated the Android Profile source contract. Exact-head CI, local migration replay, and emulator/physical-device acceptance are still required.
+- Remaining gaps: approved data-retention schedule, operational processing procedure, actual deletion executor/completion workflow, production deployment and verification, and emulator/physical-device acceptance. The public requester portal and Admin review workspace are now implemented in source but are not deployed.
+- Updated the Android Profile source contract. Exact-head CI, Android debug/release builds, JVM tests, lint, Admin browser coverage, and local Supabase/PostgreSQL migration replays passed on `9586abd5ea6982096521b9fa8ba0304b5a3b41b1`. Emulator/physical-device acceptance remains outstanding.
 - No production migration, Auth configuration, Edge Function, secret, Render configuration, or live data was changed.
 
 ---
@@ -4410,4 +4410,4 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Added `tools/test_admin_account_deletion_portal_contract.py` to the CI source checks.
 - Branch: `agent/android-profile-security-workspace`; PR #416 only. Changes are committed on the existing branch.
 - Release boundary: external route is source-implemented but not deployed or production-verified; the new migration is not applied to production; there is still no approved data-retention schedule or actual deletion executor/completion RPC. Admin approval only records approval for a separate processing step. No Auth identity, profile, incident, message, location, or audit data is deleted.
-- Exact-head frontend type-check/build, new source contract, migration replay, browser verification, and Android debug/release/device acceptance remain to be completed. Do not merge while any required checks are pending or failing.
+- Exact-head validation completed on `9586abd5ea6982096521b9fa8ba0304b5a3b41b1`: frontend type-check/build, account-deletion and Android Profile contracts, Admin requester/reviewer browser flow, local Supabase and clean PostgreSQL migration replays, Android debug/release APK builds, JVM tests, instrumentation-test compilation, and lint all passed. QA, Security/CodeQL, Frontend Review, RPC grant contract, and read-only profile verification workflows passed. Review threads are empty. Emulator/physical-device acceptance, production migration/deployment, approved retention policy, and the actual deletion executor remain outstanding. No merge or production change was performed.
