@@ -183,6 +183,10 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
         job.start()
     }
 
+    fun prepareAssignment() = _state.update {
+        it.copy(error = null, notice = null, assignmentCompletedIncidentId = null)
+    }
+
     fun assign(incident: Incident, userIds: List<Long>) {
         val snapshot = _state.value
         if (snapshot.busy) return
@@ -563,6 +567,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 onBack = vm::closeIncidentReview,
                 onShowLocation = onShowLocation,
                 onRespondAssign = {
+                    vm.prepareAssignment()
                     assignmentReturnToReviewId = reviewIncident.id
                     assignmentCandidate = reviewIncident
                     selectedUnitIds = emptySet()
@@ -581,8 +586,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         return
     }
 
-    // The dialog must use the latest queue snapshot, not the Incident object captured
-    // when it opened. A refresh can change assignment state while the dialog is visible.
+    // The assignment page must use the latest queue snapshot, not the Incident object captured
+    // when it opened. A refresh can change assignment state while the page is visible.
     val currentAssignmentCandidate = assignmentCandidate?.let { candidate ->
         state.incidents.firstOrNull { current ->
             current.id == candidate.id && current.status in listOf(
@@ -800,6 +805,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     Button(
                         onClick = {
                             selectedUnitIds = emptySet()
+                            vm.prepareAssignment()
                             assignmentCandidate = incident
                         },
                         enabled = !state.busy,
@@ -982,6 +988,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         OutlinedButton(
                             onClick = {
                                 selectedUnitIds = emptySet()
+                                vm.prepareAssignment()
                                 assignmentCandidate = incident
                             },
                             enabled = !state.busy && state.assignmentDataFresh,
