@@ -89,10 +89,20 @@ checks = {
         and '"Change your TACResQ sign-in password."' in security
         and '"Add or manage an authenticator app for two-step verification."' in security
     ),
-    "password form uses theme shapes and persistent inline guidance": (
-        "MaterialTheme.shapes.large" in password_ui
+    "password form uses persistent inline guidance without decorative card framing": (
+        "Card(" not in password_ui
+        and "CardDefaults" not in password_ui
+        and "Icons.Outlined.Security" not in password_ui
         and '"Use at least 8 characters."' in password_ui
         and '"Re-enter the new password to confirm."' in password_ui
+    ),
+    "password and authenticator settings use the same flat security hierarchy": (
+        "Card(" not in password_ui
+        and "Card(" not in totp
+        and "CardDefaults" not in password_ui
+        and "CardDefaults" not in totp
+        and "Authenticator verification" in totp
+        and "Change password" in password_ui
     ),
     "authenticator state and setup key use Material 3 tonal surfaces": (
         "TotpStatusChip(\"Enabled\"" in totp
