@@ -521,27 +521,10 @@ fun ProfileScreen(
                                     ) { Text("Sign out") }
                                 }
                                 "Security" -> {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            "Secure your account",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Text(
-                                            "Manage the password and authenticator used to sign in to TACResQ.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-
                                     Text(
-                                        "SIGN-IN METHODS",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.Bold,
+                                        "Sign-in methods",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                     ProfileInfoCard {
                                         SecurityCapabilityRow(
@@ -558,21 +541,9 @@ fun ProfileScreen(
                                     }
 
                                     if (repository.supportsPasswordChange) {
-                                        Text(
-                                            "PASSWORD",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontWeight = FontWeight.Bold,
-                                        )
                                         PasswordSettingsSection(repository = repository, accountId = user.id)
                                     }
                                     if (repository.supportsTotp) {
-                                        Text(
-                                            "TWO-STEP VERIFICATION",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontWeight = FontWeight.Bold,
-                                        )
                                         TotpSettingsSection(repository = repository, accountId = user.id)
                                     }
                                     if (!repository.supportsPasswordChange && !repository.supportsTotp) {
