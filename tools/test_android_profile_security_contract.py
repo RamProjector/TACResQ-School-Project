@@ -15,6 +15,8 @@ app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & acco
 privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & guidance" ->', 1)[0]
 safety = profile.split('"Safety & guidance" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
 privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
+security_overview = security.split("if (repository.supportsPasswordChange)", 1)[0]
+appearance_settings = app_settings.split("ProfileInfoCard {", 1)[1].split("ProfileInfoCard {", 1)[0]
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
@@ -24,6 +26,12 @@ checks = {
         and "SecurityCapabilityRow(" in security
         and "PasswordSettingsSection(repository = repository, accountId = user.id)" in security
         and "TotpSettingsSection(repository = repository, accountId = user.id)" in security
+    ),
+    "Security capability summary and appearance guidance avoid nested cards": (
+        "SecurityCapabilityRow(" in security_overview
+        and "ProfileInfoCard(" not in security_overview
+        and "MaterialTheme.typography.bodySmall" in appearance_settings
+        and "Surface(" not in appearance_settings
     ),
     "signed-in password changes use the current session and provider MFA assurance": (
         "val supportsPasswordChange: Boolean get() = api is TacPasswordRecoveryApi" in repository
