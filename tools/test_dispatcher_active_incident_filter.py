@@ -5,13 +5,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 
-assert """val activeIncidents = state.incidents.filter { it.status in setOf(
+assert """val activeAssignmentStatuses = setOf(
         IncidentStatus.ASSIGNED,
         IncidentStatus.EN_ROUTE,
         IncidentStatus.ON_SCENE,
         IncidentStatus.TRANSPORTING,
-    ) }""" in screen, (
-    "The active response collection must exclude pending requests and terminal incidents."
+    )
+    val activeIncidents = state.incidents.filter { it.status in activeAssignmentStatuses }""" in screen, (
+    "The shared active-response lifecycle filter must exclude pending requests and terminal incidents."
 )
 assert 'items(activeIncidents, key = { "active-" + it.id })' in screen, (
     "The Active incidents section must render the filtered active collection."
