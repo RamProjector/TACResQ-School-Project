@@ -47,7 +47,8 @@ checks = {
         'ProfileInfoCard {' not in profile.split('"Account" -> {', 1)[1].split('"Security" -> {', 1)[0]
         and 'ProfileInfoCard {' not in app_settings
         and 'HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)' in app_settings
-        and 'FilterChip(' in app_settings
+        and 'SingleChoiceSegmentedButtonRow' in app_settings
+        and 'SegmentedButton(' in app_settings
         and 'notificationsEnabled' in app_settings
     ),
     "Security capability summary and appearance guidance avoid nested cards": (
