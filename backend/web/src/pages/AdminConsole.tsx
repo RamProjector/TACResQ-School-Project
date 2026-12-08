@@ -1420,6 +1420,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                             </button>
                             {user.role === "admin" ? (
                               <span className="admin-provisioned">Operator managed</span>
+                            ) : user.account_status === "deleted" ? (
+                              <span className="admin-provisioned">Terminal account</span>
                             ) : (
                               <button
                                 className="admin-change-role"
