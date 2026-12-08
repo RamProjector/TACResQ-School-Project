@@ -589,6 +589,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         if (selectedUnitIds.size < maxTeamSelection) selectedUnitIds + unitId else selectedUnitIds
                     } else selectedUnitIds - unitId
                 },
+                onRefresh = vm::refresh,
                 onAssign = {
                     val ids = selectedUnitIds.toList()
                     assignmentCandidate = null
@@ -1069,6 +1070,7 @@ private fun DispatcherAssignmentScreen(
     assignmentDataFresh: Boolean,
     onBack: () -> Unit,
     onToggleUnit: (Long, Boolean) -> Unit,
+    onRefresh: () -> Unit,
     onAssign: () -> Unit,
 ) {
     val isPending = incident.status == IncidentStatus.PENDING
@@ -1090,7 +1092,10 @@ private fun DispatcherAssignmentScreen(
                 Text("Selected: ${selectedUnitIds.size} / $maxTeamSelection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
-        if (!assignmentDataFresh) Banner("Responder availability is not confirmed. Refresh the queue before assigning.", isError = true)
+        if (!assignmentDataFresh) {
+            Banner("Responder availability is not confirmed. Refresh before assigning.", isError = true)
+            OutlinedButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh availability") }
+        }
         SectionHeading("Available responders", "Select the people you want to dispatch", count = availableUnits.size)
         if (availableUnits.isEmpty()) {
             Text("No responders or drivers are currently available and online. Assignment is unavailable until a unit becomes available.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1590,7 +1595,7 @@ private fun IncidentReviewScreen(
             ) {
                 Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (incident.status == IncidentStatus.PENDING) "Respond and assign team" else "Manage response team")
+                Text(if (incident.status == IncidentStatus.PENDING) "Respond" else "Manage response team")
             }
             Text(
                 "Assignment is revalidated against the latest dispatch queue and unit availability before it is submitted.",
