@@ -559,10 +559,16 @@ fun SyncStatus(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = if (error != null) MaterialTheme.colorScheme.errorContainer
-        else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (error != null) MaterialTheme.colorScheme.onErrorContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = when {
+            error != null -> MaterialTheme.colorScheme.errorContainer
+            syncedTime != null -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        },
+        contentColor = when {
+            error != null -> MaterialTheme.colorScheme.onErrorContainer
+            syncedTime != null -> MaterialTheme.colorScheme.onSecondaryContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
