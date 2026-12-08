@@ -201,8 +201,8 @@ PENDING = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: source migration is committed but not applied to hosted Supabase.
     "20261207080000_public_incident_references.sql",
-    # PR #416: terminal soft-delete account state; repository-only until explicit migration approval.
-    "20261208110000_account_lifecycle_soft_delete.sql",
+    # PR #416: applied to hosted TACResQ; filename aligned to live migration ledger version.
+    "20261208211825_account_lifecycle_soft_delete.sql",
     # PR #411: applied to hosted Supabase under the live ledger version alias below.
     "20261207120000_self_service_profile_updates.sql",
     "20261207130000_admin_account_profile_investigation_events.sql",
@@ -300,8 +300,6 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: do not apply to hosted Supabase until explicitly approved.
     "20261207080000_public_incident_references.sql",
-    # PR #416: terminal soft-delete account state; do not apply until explicitly approved.
-    "20261208110000_account_lifecycle_soft_delete.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second
