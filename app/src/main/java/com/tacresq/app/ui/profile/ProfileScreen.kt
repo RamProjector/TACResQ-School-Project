@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PrivacyTip
@@ -55,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -72,7 +70,6 @@ import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
-import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
 
@@ -112,7 +109,6 @@ fun ProfileScreen(
     val wideWindow = windowSizeClass.minWidthDp >= 840 && !compactHeight
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = paneDirective)
     val scope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
     val selectedPage = navigator.currentDestination?.contentKey
 
     var showSignOutConfirmation by rememberSaveable(user.id) { mutableStateOf(false) }
@@ -883,34 +879,7 @@ private fun ProfileDetail(label: String, value: String) {
     }
 }
 
-private fun formatDeletionRequestTimestamp(value: String): String =
-    runCatching {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-            .format(Date.from(Instant.parse(value)))
-    }.getOrDefault(value)
 
-@Composable
-private fun PrivacySummaryRow(title: String, description: String, icon: ImageVector) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        androidx.compose.material3.Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(22.dp),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 @Composable
 private fun GuidanceItem(title: String, description: String) {
