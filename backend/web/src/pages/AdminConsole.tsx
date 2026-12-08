@@ -1446,7 +1446,17 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
                               <div><span>Account access</span><strong>{user.account_status === "deleted" ? "Deleted · blocked" : user.account_status === "suspended" ? "Suspended" : "Active"}</strong></div>
-                              {user.role !== "admin" && <AdminAccountLifecycleControl profileId={user.id} accountName={user.name} status={user.account_status} onUpdated={() => refresh()} />}
+                              {user.role !== "admin" && <AdminAccountLifecycleControl
+                                profileId={user.id}
+                                accountName={user.name}
+                                status={user.account_status}
+                                onUpdated={(nextStatus) => {
+                                  setUsers((current) => current.map((entry) =>
+                                    entry.id === user.id ? { ...entry, account_status: nextStatus } : entry
+                                  ));
+                                  setDirectoryLoadedAt(new Date().toISOString());
+                                }}
+                              />}
                               <div className="admin-account-activity">
                                 <button
                                   className="admin-account-details"
