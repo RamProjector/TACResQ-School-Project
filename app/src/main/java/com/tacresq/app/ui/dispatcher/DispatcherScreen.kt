@@ -622,7 +622,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         if (candidate == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick = {
+                    IconButton(enabled = !state.busy, onClick = {
                         val reviewId = assignmentReturnToReviewId
                         assignmentReturnToReviewId = null
                         assignmentCandidate = null
@@ -643,6 +643,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 selectedUnitIds = selectedUnitIds,
                 maxTeamSelection = maxTeamSelection,
                 busy = state.busy,
+                loading = state.loading,
                 assignmentDataFresh = state.assignmentDataFresh,
                 error = state.error,
                 onBack = {
@@ -1134,6 +1135,7 @@ private fun DispatcherAssignmentScreen(
     selectedUnitIds: Set<Long>,
     maxTeamSelection: Int,
     busy: Boolean,
+    loading: Boolean,
     assignmentDataFresh: Boolean,
     error: String?,
     onBack: () -> Unit,
@@ -1165,7 +1167,7 @@ private fun DispatcherAssignmentScreen(
         if (error != null) Banner(error, isError = true)
         if (!assignmentDataFresh) {
             Banner("Responder availability is not confirmed. Refresh before assigning.", isError = true)
-            OutlinedButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh availability") }
+            OutlinedButton(onClick = onRefresh, enabled = !busy && !loading, modifier = Modifier.fillMaxWidth()) { Text("Refresh availability") }
         }
         SectionHeading("Incident details", "Confirm the request before dispatching", count = null)
         Text("Type · ${incident.type.label}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -1183,7 +1185,12 @@ private fun DispatcherAssignmentScreen(
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = { if (responderQuery.isNotBlank()) IconButton(onClick = { responderQuery = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear responder search") } },
         )
-        if (availableUnits.isEmpty()) {
+        if (loading) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text("Refreshing responder availability…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (availableUnits.isEmpty()) {
             Text("No responders or drivers are currently available and online. Assignment is unavailable until a unit becomes available.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (matchingAvailableUnits.isEmpty()) {
             Text("No available responders match this search.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
