@@ -56,6 +56,26 @@ assert "vm.assign(incident, ids)" in assignment_dialog, (
     "Respond must continue through the existing repository/backend assignment path."
 )
 
+
+# Shared incident cards must render one lifecycle label and keep the status rail
+# spanning the full content height rather than a short decorative segment.
+components = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
+card_start = components.index("fun IncidentCard(")
+card_end = components.index("/** Compact, selectable row", card_start)
+incident_card = components[card_start:card_end]
+assert incident_card.count("StatusPill(") == 1, (
+    "Incident cards must show exactly one status label."
+)
+assert "height(IntrinsicSize.Min)" in incident_card and "fillMaxHeight()" in incident_card, (
+    "The status accent rail must span the complete incident card height."
+)
+assert "StatusPill(resolvedStatusLabel, incident.status)" in incident_card, (
+    "Custom card status labels must use the same lifecycle color mapping."
+)
+assert "Modifier.align(androidx.compose.ui.Alignment.Start)" in screen, (
+    "Dispatcher secondary actions must align consistently to the card content edge."
+)
+
 print("PASS: terminal incidents are excluded from the active dispatcher list and handled as closed history.")
 
 
