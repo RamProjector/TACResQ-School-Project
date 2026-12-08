@@ -368,6 +368,9 @@ jobs:
       - name: Check dispatcher multi-responder assignment
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_dispatch_team_assignment.py
+      - name: Check dispatcher assignment subpage and confirmed-save workflow
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_dispatcher_assignment_subpage.py
       - name: Check field-claim exclusivity and lifecycle safety
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_field_claim_exclusivity.py
