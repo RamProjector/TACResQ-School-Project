@@ -254,6 +254,19 @@ if "recordResponderLocation" in map_source or "createIncident(" in map_source:
     raise SystemExit("GPS map local-location contract failed: map preview must not upload location or create an incident")
 print("GPS map local-location contract OK: one-time, permission-gated, device-only preview.")
 
+gps_auto_recenter_contract = (
+    "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt",
+    "Auto-frame newly shared responder identities",
+    "autoCenteredResponderKeys = autoCenteredResponderKeys.intersect(eligibleKeys)",
+    "A field unit started sharing its location.",
+)
+gps_source = (ROOT / gps_auto_recenter_contract[0]).read_text(encoding="utf-8")
+missing = [snippet for snippet in gps_auto_recenter_contract[1:] if snippet not in gps_source]
+if missing:
+    raise SystemExit("GPS auto-recenter contract failed: missing " + ", ".join(missing))
+print("GPS auto-recenter contract OK: new and resumed field-unit sharing is framed once per fresh availability period.")
+
+
 unit_location_contract = {
     "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt": ("activeResponderLocations(): List<ResponderLocation>",),
     "app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt": ("Only dispatchers can view responder locations.", "emptyList()"),
