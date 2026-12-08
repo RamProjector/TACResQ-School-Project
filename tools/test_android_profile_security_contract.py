@@ -47,12 +47,12 @@ checks = {
         and "val supportsTotp: Boolean get() = api is TacMfaApi" in repository
     ),
     "Security overview uses Material 3 theme roles and accurate backend capability labels": (
-        "MaterialTheme.shapes.extraLarge" in security
-        and "MaterialTheme.colorScheme.secondaryContainer" in security
-        and '"Available"' in profile
-        and '"Not available"' in profile
-        and '"Password updates are supported by this backend."' in security
-        and '"Authenticator setup and management are supported by this backend."' in security
+        "MaterialTheme.typography.titleLarge" in security
+        and "MaterialTheme.colorScheme.secondaryContainer" in profile
+        and '"Supported"' in profile
+        and '"Unavailable"' in profile
+        and '"Change your TACResQ sign-in password."' in security
+        and '"Add or manage an authenticator app for two-step verification."' in security
     ),
     "password form uses theme shapes and persistent inline guidance": (
         "MaterialTheme.shapes.large" in password_ui
