@@ -17,7 +17,7 @@ assert """val activeAssignmentStatuses = setOf(
 assert 'items(activeIncidents, key = { "active-" + it.id })' in screen, (
     "The Active incidents section must render the filtered active collection."
 )
-assert "val recentClosedIncidents = state.incidents" in screen, (
+assert "val recentClosedIncidents = allClosedIncidents" in screen and "val allClosedIncidents = matchingIncidents" in screen, (
     "Resolved/cancelled incidents should be handled separately from active incidents."
 )
 assert ".filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }" in screen, (
