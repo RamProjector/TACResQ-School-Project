@@ -648,60 +648,25 @@ fun ProfileScreen(
                                     }
                                 }
                                 "Privacy & account" -> {
-                                    Text(
-                                        "A clear view of the information used during emergency response, plus the account options currently available in the app.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Surface(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.PrivacyTip,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                )
-                                                Text(
-                                                    "PRIVACY OVERVIEW",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                            }
-                                            Text(
-                                                "Your information in TACResQ",
-                                                style = MaterialTheme.typography.headlineSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                            Text(
-                                                "TACResQ handles contact details, device location fixes, emergency request notes, and incident chat to support emergency response and field coordination.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            )
-                                            Surface(
-                                                shape = MaterialTheme.shapes.medium,
-                                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ) {
-                                                Text(
-                                                    "Philippine Data Privacy Act · RA 10173",
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Medium,
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            "Your information in TACResQ",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "TACResQ handles contact details, device location fixes, emergency request notes, and incident chat to support emergency response and field coordination.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            "Philippine Data Privacy Act · RA 10173",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
