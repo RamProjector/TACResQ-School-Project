@@ -22,6 +22,14 @@ assert 'label = "GPS Map"' in source
 assert "AppDestination.CHAT -> Icons.Filled.Email" in source
 assert "NavigationDestinationItem(" in source
 assert "NavigationBarItem(" in source
+assert "private fun navigationIcon(" in source
+assert "else HomeOutlined" in source
+assert "else ListOutlined" in source
+assert "else LocationOnOutlined" in source
+assert "else EmailOutlined" in source
+assert "else PersonOutlined" in source
+assert "else WarningOutlined" in source
+assert "navigationIcon(destination, selected == destination)" in source
 assert "alwaysShowLabel = true" in source
 assert "indicatorColor = if (emphasized)" in source
 assert "mapContent()" in source.split("if (selected == AppDestination.MAP)", 1)[1].split("} else {", 1)[0]
