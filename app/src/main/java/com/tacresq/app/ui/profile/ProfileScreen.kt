@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -374,21 +375,38 @@ fun ProfileScreen(
                                                         fontWeight = FontWeight.Medium,
                                                     )
                                                 }
-                                                TextButton(
-                                                    onClick = {
-                                                        accountName = user.name
-                                                        accountEditMode = true
-                                                        accountFeedback = null
-                                                    },
-                                                    enabled = repository.supportsAccountEditing && !accountBusy,
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                ) {
-                                                    androidx.compose.material3.Icon(
-                                                        imageVector = Icons.Outlined.Edit,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                    Text("Edit", modifier = Modifier.padding(start = 6.dp))
+                                                if (windowSizeClass.minWidthDp < 600) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            accountName = user.name
+                                                            accountEditMode = true
+                                                            accountFeedback = null
+                                                        },
+                                                        enabled = repository.supportsAccountEditing && !accountBusy,
+                                                        modifier = Modifier.size(48.dp),
+                                                    ) {
+                                                        androidx.compose.material3.Icon(
+                                                            imageVector = Icons.Outlined.Edit,
+                                                            contentDescription = "Edit name",
+                                                        )
+                                                    }
+                                                } else {
+                                                    TextButton(
+                                                        onClick = {
+                                                            accountName = user.name
+                                                            accountEditMode = true
+                                                            accountFeedback = null
+                                                        },
+                                                        enabled = repository.supportsAccountEditing && !accountBusy,
+                                                        modifier = Modifier.heightIn(min = 48.dp),
+                                                    ) {
+                                                        androidx.compose.material3.Icon(
+                                                            imageVector = Icons.Outlined.Edit,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                        Text("Edit", modifier = Modifier.padding(start = 6.dp))
+                                                    }
                                                 }
                                             }
                                         }
