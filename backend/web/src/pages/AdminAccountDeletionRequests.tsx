@@ -216,7 +216,7 @@ export default function AdminAccountDeletionRequests() {
                     {selected.event_history.map((event, index) => (
                       <li key={event.action + event.created_at + index}>
                         <span className="admin-deletion-requests__history-dot" />
-                        <div><strong>{eventLabel(event.action)}</strong><small>{formatDate(event.created_at)} · {event.previous_status ? statusLabel(event.previous_status) + " → " : ""}{statusLabel(event.new_status)}</small>{event.actor_profile_id !== null && <small>Admin profile {event.actor_profile_id}</small>}{event.note && <p>{event.note}</p>}</div>
+                        <div><strong>{eventLabel(event.action)}</strong><small>{formatDate(event.created_at)} · {event.previous_status ? statusLabel(event.previous_status) + " → " : ""}{statusLabel(event.new_status)}</small>{event.actor_profile_id !== null && <small>Actor profile {event.actor_profile_id}</small>}{event.note && <p>{event.note}</p>}</div>
                       </li>
                     ))}
                   </ol>
