@@ -16,7 +16,7 @@ privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & guida
 safety = profile.split('"Safety & guidance" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
 privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
 security_overview = security.split("if (repository.supportsPasswordChange)", 1)[0]
-appearance_settings = app_settings
+appearance_settings = app_settings.split('"Notifications"', 1)[0]
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
