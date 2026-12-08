@@ -358,6 +358,23 @@ for relative_path, required_text in section_count_contract.items():
         )
 print("Dispatcher section-count contract OK: pending, active, closed, and field-unit totals are visible.")
 
+dispatcher_availability_notice_contract = (
+    "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt",
+    "if (pending.isNotEmpty() && availableUnits.isEmpty())",
+    "Banner(",
+    "No responders or drivers are currently available.",
+    "Current availability is unconfirmed; refresh before relying on it.",
+)
+dispatcher_source = (ROOT / dispatcher_availability_notice_contract[0]).read_text(encoding="utf-8")
+availability_block_start = dispatcher_source.index(dispatcher_availability_notice_contract[1])
+availability_block_end = dispatcher_source.index("\\n        }", availability_block_start)
+availability_block = dispatcher_source[availability_block_start:availability_block_end]
+missing = [snippet for snippet in dispatcher_availability_notice_contract[2:] if snippet not in availability_block]
+if missing:
+    raise SystemExit("Dispatcher availability notice contract failed: missing " + ", ".join(missing))
+print("Dispatcher availability notice contract OK: unavailable and unconfirmed unit states use an accessible tonal banner.")
+
+
 
 
 password_breach_contract = {
