@@ -46,6 +46,8 @@ assert "all existing profile and related tacresq records remain stored" in admin
 assert 'status === "deleted"' in admin_ui
 assert "cannot be reactivated here" in admin_ui.lower()
 assert "AdminAccountLifecycleControl" in admin_console
+assert 'event.event_type === "account_soft_deleted"' in admin_console
+assert "Account soft-deleted (records retained)" in admin_console
 assert 'user.account_status === "deleted"' in admin_console
 assert '"active" | "suspended" | "deleted"' in api
 assert '["active", "suspended", "deleted"]' in api
