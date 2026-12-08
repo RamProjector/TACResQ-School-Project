@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -219,6 +220,14 @@ fun ProfileScreen(
                                     scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key) }
                                 },
                                 icon = { androidx.compose.material3.Icon(page.icon, contentDescription = null) },
+                                colors = NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                ),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                             )
                         }
