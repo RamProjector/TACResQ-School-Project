@@ -71,6 +71,20 @@ checks = {
         and "selectedVerifiedTotpFactor" in totp
         and "Keep this key private" in totp
     ),
+    "multiple authenticators use an accessible single-selection control": (
+        "Modifier" in totp
+        and ".selectable(" in totp
+        and "Role.RadioButton" in totp
+        and "RadioButton(" in totp
+        and "selectedVerifiedFactorId = factor.id" in totp
+    ),
+    "password visibility uses accessible icon controls": (
+        "IconButton(" in password_ui
+        and "Icons.Outlined.Visibility" in password_ui
+        and "Icons.Outlined.VisibilityOff" in password_ui
+        and '"Show new password"' in password_ui
+        and '"Hide password confirmation"' in password_ui
+    ),
     "notification controls remain in App settings, not Profile Security": (
         '"App settings" -> {' in profile
         and "onRequestNotificationPermission()" in profile
@@ -107,6 +121,14 @@ checks = {
         and "api_my_account_deletion_request" in supabase
         and "api_withdraw_account_deletion_request" in supabase
         and "AccountDeletionRequest" in supabase
+    ),
+    "account deletion submission waits for a successful status lookup and offers retry on failure": (
+        "deletionStatusLoading" in profile
+        and "deletionStatusLoaded" in profile
+        and "deletionStatusError" in profile
+        and "enabled = deletionStatusLoaded" in profile
+        and '"Check request status first"' in profile
+        and '"Retry status check"' in profile
     ),
     "account deletion requests are private, caller-bound, reviewable, and auditable without immediate deletion": (
         "CREATE TABLE public.account_deletion_requests" in delete_migration
