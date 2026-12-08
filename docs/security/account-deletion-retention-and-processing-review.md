@@ -14,7 +14,7 @@ The transition sets `profiles.account_status = 'deleted'` and records `deleted_a
 - The existing public-table write guard also rejects writes made with a deleted account's still-valid JWT because it uses that current-database-state helper.
 - The account status is read from the database, not trusted from user-editable JWT metadata.
 - The status transition and immutable lifecycle audit insert occur in one database transaction.
-- Only an active Admin with verified TOTP/AAL2 can invoke the Admin lifecycle RPC. Admin accounts cannot be soft-deleted through this workflow, and an administrator cannot change their own status.
+- Only an active Admin with verified TOTP/AAL2 and a recent WebAuthn step-up can invoke the public Admin lifecycle RPC. Admin accounts cannot be soft-deleted through this workflow, and an administrator cannot change their own status.
 - The transition is compare-and-set against the status shown in the directory. Stale Admin views cannot overwrite a concurrent lifecycle change.
 - Active responder/driver assignments must be released or completed before suspension or soft deletion.
 - `deleted` is terminal in this workflow. The UI and RPC do not provide reactivation from that state.
