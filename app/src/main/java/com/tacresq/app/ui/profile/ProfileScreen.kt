@@ -697,55 +697,24 @@ fun ProfileScreen(
                                             Icons.Outlined.ChatBubbleOutline,
                                         )
                                     }
-                                    Surface(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                Surface(
-                                                    modifier = Modifier.size(44.dp),
-                                                    shape = MaterialTheme.shapes.large,
-                                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        androidx.compose.material3.Icon(
-                                                            Icons.Outlined.PrivacyTip,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(22.dp),
-                                                        )
-                                                    }
-                                                }
-                                                Column(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                                ) {
-                                                    Text(
-                                                        "Read the full privacy notice",
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    )
-                                                    Text(
-                                                        "Purposes, location, rights, and policy details",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                }
-                                            }
-                                            Button(
-                                                onClick = { showPrivacyPolicyDialog = true },
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text("View full privacy notice") }
-                                        }
+                                        Text(
+                                            "Full privacy notice",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "Review information purposes, location handling, privacy rights, and account-request details.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Button(
+                                            onClick = { showPrivacyPolicyDialog = true },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text("View full privacy notice") }
                                     }
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
