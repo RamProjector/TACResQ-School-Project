@@ -1057,15 +1057,16 @@ fun ProfileScreen(
                         "This in-app notice does not publish a specific retention period, a complete list of service providers, or a named privacy contact. You can also submit and track a request on TACResQ's external account-deletion webpage. A deletion request is reviewed before any account data is removed; emergency-response and audit records may be subject to retention obligations. Ask TACRU through its official support channel for the current policy and applicable procedures. Reading this notice does not submit a request.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    OutlinedButton(
+                        onClick = {
+                            uriHandler.openUri("https://tacresq-school-project.onrender.com/admin/?account-deletion=1")
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Open deletion webpage") }
                 }
             },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        uriHandler.openUri("https://tacresq-school-project.onrender.com/admin/?account-deletion=1")
-                    }) { Text("Open deletion webpage") }
-                    TextButton(onClick = { showPrivacyPolicyDialog = false }) { Text("Close") }
-                }
+                TextButton(onClick = { showPrivacyPolicyDialog = false }) { Text("Close") }
             },
         )
     }
