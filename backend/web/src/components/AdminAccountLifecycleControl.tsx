@@ -38,7 +38,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
         await onUpdated(next);
       } catch {
         setFeedback(next === "deleted"
-          ? accountName + " was soft-deleted and its records were retained, but the directory could not refresh. Refresh the directory before another action."
+          ? accountName + " was soft-deleted and its Auth identity and database records were retained, but the directory could not refresh. Refresh the directory before another action."
           : accountName + "'s access status changed, but the directory could not refresh. Refresh before another action.");
         setFeedbackError(true);
       }
