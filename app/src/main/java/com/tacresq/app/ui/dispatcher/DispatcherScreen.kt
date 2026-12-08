@@ -640,6 +640,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             DispatcherAssignmentScreen(
                 incident = candidate,
                 availableUnits = availableUnits,
+                currentTeam = candidate.assignedUserIds.ifEmpty { listOfNotNull(candidate.assignedTo) }
+                    .distinct().mapNotNull { memberId -> state.units.firstOrNull { it.id == memberId } },
                 selectedUnitIds = selectedUnitIds,
                 maxTeamSelection = maxTeamSelection,
                 busy = state.busy,
@@ -1132,6 +1134,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
 private fun DispatcherAssignmentScreen(
     incident: Incident,
     availableUnits: List<User>,
+    currentTeam: List<User>,
     selectedUnitIds: Set<Long>,
     maxTeamSelection: Int,
     busy: Boolean,
@@ -1175,6 +1178,28 @@ private fun DispatcherAssignmentScreen(
         Text("Contact · ${incident.requesterPhone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodyMedium)
         Text("Location · ${incident.locationNotes?.takeIf { it.isNotBlank() } ?: "No location notes"}", style = MaterialTheme.typography.bodyMedium)
         incident.description?.takeIf { it.isNotBlank() }?.let { Text("Report · $it", style = MaterialTheme.typography.bodyMedium) }
+        if (currentTeam.isNotEmpty()) {
+            SectionHeading("Already assigned", "Current response team", count = currentTeam.size)
+            currentTeam.forEach { member ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(member.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(member.role.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Duty status · ${member.dutyStatus?.label ?: "Not reported"}", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Connection · ${when (member.isOnline) { true -> "Online"; false -> "Offline"; null -> "Unknown" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text("Contact · ${member.phone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
         SectionHeading("Available responders", "Select the people you want to dispatch", count = availableUnits.size)
         OutlinedTextField(
             value = responderQuery,
