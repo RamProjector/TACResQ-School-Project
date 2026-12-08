@@ -4430,3 +4430,22 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Applied as live migration ledger version `20261208211825`; repository migration filename is aligned to this exact version to prevent a duplicate replay after merge.
 - Post-apply verification confirmed the lifecycle columns and constraints, WebAuthn/TOTP-protected RPC wrappers, least-privilege function grants, and all 28 existing protected-write guard triggers. Existing profile counts remain unchanged (7 active, 0 suspended, 0 deleted).
 - No account was suspended/deleted and no Auth identity or operational record was physically removed. Production security scan reported no critical issues; a pre-existing RLS-disabled private upload-reservation table remains a separate remediation item.
+
+## 2026-12-09 — Consolidate Admin Settings layout styles
+
+- Reviewed the current Settings component, AdminConsole preference lifecycle, route handling, and the existing Settings/Security source contract against the Admin IPS master plan.
+- Removed the superseded card-heavy Settings CSS block and duplicate base navigation declarations; retained the keyboard focus indicator and the required overflow behavior.
+- Kept the existing flat preference rows, compact Settings navigation, responsive horizontal navigation, and separate top-level Security route. Explicitly retained the Security workspace grid display after removing the older style block that had supplied it.
+- Expanded `tools/test_admin_settings_navigation_contract.py` to guard against the removed decorative overview, duplicate navigation styling, lost keyboard focus, broken Security grid layout, and regressions in local persistence, cross-tab synchronization, and unsaved-change protection.
+- Branch: `agent/admin-settings-css-cleanup`, based on `4bbf74890ac91371fddcbd2092af7e25c5c8f1fd`.
+- Validation: pending exact-branch CI. No live settings, authentication configuration, database, production data, or deployment changes.
+
+## 2026-12-09 — Fix final stylesheet override for Admin Settings
+
+- Deeper cascade review found `AdminPageComposition.css` is imported after `AdminConsole.css` and was overriding the compact Settings tabs with a bordered, rounded pill container. It also overrode the flat Settings action alignment and content padding.
+- Split Settings navigation rules from Data & Continuity navigation rules so the Settings page uses compact text tabs with an underline while the separate continuity navigation retains its existing pill treatment.
+- Aligned the final Settings grid and action overrides with the intended flat layout; preserved responsive overflow, touch-safe horizontal navigation, and existing Security route behavior.
+- Expanded the Settings contract to assert the effective last-loaded composition rules rather than only checking the earlier stylesheet.
+- Validation: Settings source contract and Admin frontend build were successful on the prior PR head; this follow-up needs a fresh exact-head run. Manual visual review remains not run.
+
+- Final alignment pass: restored explicit inline-flex centering for Settings navigation buttons after removing the older style block that had provided it. Added a regression assertion so the compact tabs remain vertically aligned.
