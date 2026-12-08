@@ -401,6 +401,17 @@ BEGIN
     RAISE EXCEPTION 'Soft deletion must remain behind the private AAL2/TOTP implementation and public recent-WebAuthn wrapper';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('private.tacresq_reject_suspended_account_write()')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND p.prosrc LIKE '%Inactive or soft-deleted accounts cannot perform protected writes%'
+      AND p.prosrc LIKE '%private.tacresq_current_account_active()%'
+  ) THEN
+    RAISE EXCEPTION 'The public-table write guard must reject soft-deleted callers using current database account state';
+  END IF;
+
   -- Presence heartbeat must bind to the signed Auth session and reject suspended
   -- or non-field-unit profiles. Session-end deliberately remains available to the
   -- same authenticated JWT so a suspended account can clear only its own presence row.
