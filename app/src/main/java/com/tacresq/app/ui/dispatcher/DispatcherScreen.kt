@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ChatBubbleOutline
@@ -561,6 +562,44 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     } ?: 0
     val maxTeamSelection = (5 - existingTeamCount).coerceAtLeast(0)
 
+    if (assignmentCandidate != null) {
+        val candidate = currentAssignmentCandidate
+        if (candidate == null) {
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { assignmentCandidate = null; selectedUnitIds = emptySet() }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Text("Assign responders", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                }
+                Text("This incident is no longer eligible for assignment. Refresh the dispatch queue before trying again.")
+                OutlinedButton(onClick = vm::refresh, enabled = !state.loading && !state.busy) { Text("Refresh queue") }
+            }
+        } else {
+            DispatcherAssignmentScreen(
+                incident = candidate,
+                availableUnits = availableUnits,
+                selectedUnitIds = selectedUnitIds,
+                maxTeamSelection = maxTeamSelection,
+                busy = state.busy,
+                assignmentDataFresh = state.assignmentDataFresh,
+                onBack = { if (!state.busy) { assignmentCandidate = null; selectedUnitIds = emptySet() } },
+                onToggleUnit = { unitId, checked ->
+                    selectedUnitIds = if (checked) {
+                        if (selectedUnitIds.size < maxTeamSelection) selectedUnitIds + unitId else selectedUnitIds
+                    } else selectedUnitIds - unitId
+                },
+                onAssign = {
+                    val ids = selectedUnitIds.toList()
+                    assignmentCandidate = null
+                    selectedUnitIds = emptySet()
+                    vm.assign(candidate, ids)
+                },
+            )
+        }
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -995,76 +1034,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
     }
 
-    currentAssignmentCandidate?.let { incident ->
-        AlertDialog(
-            onDismissRequest = { assignmentCandidate = null; selectedUnitIds = emptySet() },
-            title = { Text("Build response team") },
-            text = {
-                Column(
-                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        if (incident.status == IncidentStatus.PENDING)
-                            "Choose 1–5 available responders or drivers for ${incident.publicNumberLabel}. Assignments are submitted together."
-                        else
-                            "Choose up to ${maxTeamSelection} additional available responders or drivers. New members can be added only before the incident reaches the scene."
-                    )
-                    Text(
-                        "This assigns responders to the incident as one response group. It does not appoint a team leader; field leadership must follow the authorized team roster and local operating procedure.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (availableUnits.isEmpty()) {
-                        Text(
-                            "No responders available.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    availableUnits.forEach { unit ->
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(
-                                checked = unit.id in selectedUnitIds,
-                                enabled = !state.busy || unit.id in selectedUnitIds,
-                                onCheckedChange = { checked ->
-                                    selectedUnitIds = if (checked) {
-                                        if (selectedUnitIds.size < maxTeamSelection) selectedUnitIds + unit.id else selectedUnitIds
-                                    } else selectedUnitIds - unit.id
-                                },
-                            )
-                            Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
-                                Text(unit.name, fontWeight = FontWeight.SemiBold)
-                                Text("${unit.role.label} · ${unit.dutyStatus?.label ?: "Status unavailable"} · Online", style = MaterialTheme.typography.bodySmall)
-                                unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { seenAt ->
-                                    Text(
-                                        "Presence updated ${formatTime(seenAt)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Text("${selectedUnitIds.size} of ${maxTeamSelection} available slots selected", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !state.busy && state.assignmentDataFresh && selectedUnitIds.isNotEmpty() && selectedUnitIds.size <= maxTeamSelection,
-                    onClick = {
-                        val ids = selectedUnitIds.toList()
-                        assignmentCandidate = null
-                        selectedUnitIds = emptySet()
-                        vm.assign(incident, ids)
-                    },
-                ) { Text(if (state.busy) "Assigning…" else "Assign team") }
-            },
-            dismissButton = {
-                TextButton(onClick = { assignmentCandidate = null; selectedUnitIds = emptySet() }, enabled = !state.busy) { Text("Cancel") }
-            },
-        )
-    }
 
     releaseCandidate?.let { (incident, memberId) ->
         val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "this field unit"
@@ -1090,6 +1059,64 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     }
 }
 
+@Composable
+private fun DispatcherAssignmentScreen(
+    incident: Incident,
+    availableUnits: List<User>,
+    selectedUnitIds: Set<Long>,
+    maxTeamSelection: Int,
+    busy: Boolean,
+    assignmentDataFresh: Boolean,
+    onBack: () -> Unit,
+    onToggleUnit: (Long, Boolean) -> Unit,
+    onAssign: () -> Unit,
+) {
+    val isPending = incident.status == IncidentStatus.PENDING
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            IconButton(onClick = onBack, enabled = !busy) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back to dispatch queue") }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Assign responders", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(incident.publicNumberLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (isPending) "Build response team" else "Add to response team", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (isPending) "Select 1–5 available responders or drivers for this incident." else "Select up to $maxTeamSelection additional responders or drivers. Team additions are available before the incident reaches the scene.", style = MaterialTheme.typography.bodyMedium)
+                Text("Selected: ${selectedUnitIds.size} / $maxTeamSelection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (!assignmentDataFresh) Banner("Responder availability is not confirmed. Refresh the queue before assigning.", isError = true)
+        SectionHeading("Available responders", "Select the people you want to dispatch", count = availableUnits.size)
+        if (availableUnits.isEmpty()) {
+            Text("No responders or drivers are currently available and online. Assignment is unavailable until a unit becomes available.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else availableUnits.forEach { unit ->
+            val selected = unit.id in selectedUnitIds
+            Card(modifier = Modifier.fillMaxWidth().clickable(enabled = !busy && (selected || selectedUnitIds.size < maxTeamSelection)) { onToggleUnit(unit.id, !selected) }, shape = MaterialTheme.shapes.large, border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                    Checkbox(checked = selected, enabled = !busy && (selected || selectedUnitIds.size < maxTeamSelection), onCheckedChange = { onToggleUnit(unit.id, it) })
+                    Column(modifier = Modifier.weight(1f).padding(start = 8.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(unit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(unit.role.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Duty status · ${unit.dutyStatus?.label ?: "Unavailable"}", style = MaterialTheme.typography.bodySmall)
+                        Text("Connection · ${if (unit.isOnline == true) "Online" else "Offline"}", style = MaterialTheme.typography.bodySmall)
+                        Text("Contact · ${unit.phone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodySmall)
+                        Text(unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { "Last presence · ${formatTime(it)}" } ?: "Last presence · Not reported", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Text("Assignments are checked again against the latest incident and unit availability before they are saved. A response team can contain up to five members.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onAssign, enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty() && selectedUnitIds.size <= maxTeamSelection, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (busy) "Assigning…" else "Assign ${selectedUnitIds.size} ${if (selectedUnitIds.size == 1) "responder" else "responders"}")
+        }
+        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
+    }
+}
 @Composable
 private fun SummaryCard(pending: Int, active: Int, available: Int, availabilityConfirmed: Boolean) {
     Card(
