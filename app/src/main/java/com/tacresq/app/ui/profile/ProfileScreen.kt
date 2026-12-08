@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
@@ -928,6 +929,7 @@ fun ProfileScreen(
                                                                                 deletionFeedback = "The request is no longer available to withdraw. Refresh its status."
                                                                                 deletionFeedbackIsSuccess = false
                                                                                 deletionStatusLoaded = false
+                                                                                deletionStatusError = "The request status changed. Check the latest status before submitting another request."
                                                                             }
                                                                         },
                                                                         onFailure = {
