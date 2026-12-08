@@ -11,7 +11,7 @@ assert """val activeAssignmentStatuses = setOf(
         IncidentStatus.ON_SCENE,
         IncidentStatus.TRANSPORTING,
     )
-    val activeIncidents = state.incidents.filter { it.status in activeAssignmentStatuses }""" in screen, (
+    val activeIncidents = matchingIncidents.filter { it.status in activeAssignmentStatuses }""" in screen, (
     "The shared active-response lifecycle filter must exclude pending requests and terminal incidents."
 )
 assert 'items(activeIncidents, key = { "active-" + it.id })' in screen, (
@@ -46,14 +46,17 @@ assert 'if (availableUnits.isEmpty())' in pending_section and '"No responders av
     "The pending queue must show the concise no-responders fallback."
 )
 
-dialog_start = screen.index("currentAssignmentCandidate?.let")
-dialog_end = screen.index("releaseCandidate?.let", dialog_start)
-assignment_dialog = screen[dialog_start:dialog_end]
-assert "enabled = !state.busy && state.assignmentDataFresh && selectedUnitIds.isNotEmpty()" in assignment_dialog, (
+assignment_start = screen.index("private fun DispatcherAssignmentScreen(")
+assignment_end = screen.index("@Composable\\nprivate fun SummaryCard", assignment_start)
+assignment_page = screen[assignment_start:assignment_end]
+assert "enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty()" in assignment_page, (
     "Team submission must still require fresh assignment data and a non-empty selection."
 )
-assert "vm.assign(incident, ids)" in assignment_dialog, (
+assert "onAssign = { vm.assign(candidate, selectedUnitIds.toList()) }" in screen, (
     "Respond must continue through the existing repository/backend assignment path."
+)
+assert "assignmentCompletedIncidentId = updated.id" in screen, (
+    "The assignment page must wait for confirmed backend success before closing."
 )
 
 
