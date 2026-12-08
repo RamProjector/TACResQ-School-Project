@@ -88,10 +88,6 @@ export default function AdminAccountDeletionRequests() {
 
   const selected = page?.requests.find((request) => request.request_id === selectedId) ?? null;
 
-  useEffect(() => {
-    setReviewNote("");
-  }, [selectedId]);
-
   async function performReview(action: AdminAccountDeletionAction) {
     if (!selected || !canReview(selected) || acting) return;
     const note = reviewNote.trim();
@@ -185,8 +181,8 @@ export default function AdminAccountDeletionRequests() {
           <nav className="admin-deletion-requests__pagination" aria-label="Account-deletion request pages">
             <span>Page {total === 0 ? 0 : currentPage} of {pageCount}</span>
             <div>
-              <button type="button" aria-label="Previous request page" disabled={offset === 0 || loading} onClick={() => setOffset((value) => Math.max(0, value - PAGE_SIZE))}><ChevronLeft size={16} /></button>
-              <button type="button" aria-label="Next request page" disabled={offset + PAGE_SIZE >= total || loading} onClick={() => setOffset((value) => value + PAGE_SIZE)}><ChevronRight size={16} /></button>
+              <button type="button" aria-label="Previous request page" disabled={offset === 0 || loading} onClick={() => { setReviewNote(""); setSelectedId(null); setOffset((value) => Math.max(0, value - PAGE_SIZE)); }}><ChevronLeft size={16} /></button>
+              <button type="button" aria-label="Next request page" disabled={offset + PAGE_SIZE >= total || loading} onClick={() => { setReviewNote(""); setSelectedId(null); setOffset((value) => value + PAGE_SIZE); }}><ChevronRight size={16} /></button>
             </div>
           </nav>
         </div>
