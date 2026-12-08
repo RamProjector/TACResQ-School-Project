@@ -4422,3 +4422,11 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Removed the former public requester portal, Admin request queue, request RPCs, request migration, and request-specific browser/source contracts. Profile privacy guidance now explains the retained-data soft-delete behavior without offering a submission control.
 - Updated the migration history, callable inventory, Admin privilege contract, Android Profile source contract, browser flow, CI source check, security crosswalk, retention review, and UI master plan.
 - Validation still pending on the exact latest commit. Do not merge or apply the migration to hosted Supabase until all mandatory exact-head checks pass and deployment is explicitly authorized.
+
+
+## 2026-12-09 — PR #416 production migration applied
+
+- Explicitly authorized production deployment of PR #416's terminal account soft-delete migration to the TACResQ Supabase project.
+- Applied as live migration ledger version `20261208211825`; repository migration filename is aligned to this exact version to prevent a duplicate replay after merge.
+- Post-apply verification confirmed the lifecycle columns and constraints, WebAuthn/TOTP-protected RPC wrappers, least-privilege function grants, and all 28 existing protected-write guard triggers. Existing profile counts remain unchanged (7 active, 0 suspended, 0 deleted).
+- No account was suspended/deleted and no Auth identity or operational record was physically removed. Production security scan reported no critical issues; a pre-existing RLS-disabled private upload-reservation table remains a separate remediation item.
