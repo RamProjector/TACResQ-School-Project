@@ -643,7 +643,7 @@ fun NotificationsAndSafetyScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    "${state.items.size} loaded · latest 50",
+                                    "${state.items.size} loaded · 50 max per refresh",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
