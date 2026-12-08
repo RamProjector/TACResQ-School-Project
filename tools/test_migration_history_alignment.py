@@ -201,11 +201,15 @@ PENDING = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: source migration is committed but not applied to hosted Supabase.
     "20261207080000_public_incident_references.sql",
+    # PR #416: caller-bound account-deletion request and Admin review RPCs; not deployed.
+    "20261208100000_account_deletion_request_workflow.sql",
     # PR #411: applied to hosted Supabase under the live ledger version alias below.
     "20261207120000_self_service_profile_updates.sql",
     "20261207130000_admin_account_profile_investigation_events.sql",
     # Applied to hosted Supabase under the live ledger version alias below.
     "20261207150000_require_verified_phone_for_profile.sql",
+    # PR #416: account-deletion request/review workflow; not deployed to hosted Supabase.
+    "20261208100000_account_deletion_request_workflow.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
