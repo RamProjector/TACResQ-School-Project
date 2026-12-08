@@ -29,7 +29,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
     try {
       await setAdminAccountStatus(profileId, status, next, reason.trim());
       setFeedback(next === "deleted"
-        ? accountName + " was soft-deleted. Normal TACResQ app access and operations are blocked; database records were retained."
+        ? accountName + " was soft-deleted. Normal TACResQ app access and operations are blocked; the Auth identity and database records were retained."
         : next === "suspended" ? accountName + " was suspended." : accountName + " was reactivated.");
       setReason("");
       setConfirmation("");
@@ -55,7 +55,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
       <section className="admin-lifecycle-control" aria-label={"Deleted account status for " + accountName}>
         <div className="admin-lifecycle-control__status">
           <strong>Deleted · access blocked</strong>
-          <span>All existing profile and related TACResQ records remain stored. This terminal status cannot be reactivated here.</span>
+          <span>The Auth identity, profile, and related TACResQ records remain stored. This terminal status cannot be reactivated here.</span>
         </div>
         {feedback && <p role={feedbackError ? "alert" : "status"}>{feedback}</p>}
       </section>
@@ -99,7 +99,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
             <span>Type DELETE to confirm soft deletion</span>
             <input value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
               autoComplete="off" spellCheck={false} disabled={busy} />
-            <small>Only access is disabled. TACResQ data and related records are retained.</small>
+            <small>Only access is disabled. The Auth identity and all TACResQ data remain stored.</small>
           </label>
           <div className="admin-lifecycle-control__actions">
             <button type="button" className="admin-lifecycle-control__delete"
