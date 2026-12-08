@@ -21,7 +21,10 @@ checks = {
     "field-unit list is filtered without changing assignment eligibility": "val filteredUnits = state.units.filter" in screen
         and "items(filteredUnits.sortedBy" in screen
         and "val availableUnits = if (state.assignmentDataFresh)" in screen,
-    "search-specific empty state takes precedence over stale-sync messaging": screen.index("normalizedSearchQuery.isNotBlank() -> \"No matching pending incidents.\"") < screen.index("state.syncError != null ->\\n                            \"No pending incidents in the last loaded queue."),
+    "search-specific empty state takes precedence over stale-sync messaging": (
+        lambda pending_empty: pending_empty.index('normalizedSearchQuery.isNotBlank() -> "No matching pending incidents."')
+        < pending_empty.index("state.syncError != null ->")
+    )(screen.split("else if (pending.isEmpty())", 1)[1].split("\\n        }", 1)[0]),
     "clear-search control is available": 'contentDescription = "Clear search"' in screen,
     "empty results are explained in each list": all(token in screen for token in (
         "No matching pending incidents.", "No matching active incidents.",
