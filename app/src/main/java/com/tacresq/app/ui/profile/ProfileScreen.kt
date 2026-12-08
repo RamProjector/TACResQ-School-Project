@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -107,6 +108,7 @@ fun ProfileScreen(
     val wideWindow = windowSizeClass.minWidthDp >= 840 && !compactHeight
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = paneDirective)
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
     val selectedPage = navigator.currentDestination?.contentKey
 
     var showSignOutConfirmation by rememberSaveable(user.id) { mutableStateOf(false) }
@@ -1028,12 +1030,19 @@ fun ProfileScreen(
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text("Retention, service providers, and requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "This in-app notice does not publish a specific retention period, a complete list of service providers, a verified external account-deletion webpage, or a named privacy contact. A deletion request is reviewed before any account data is removed; emergency-response and audit records may be subject to retention obligations. Ask TACRU through its official support channel for the current policy and applicable procedures. Reading this notice does not submit a request.",
+                        "This in-app notice does not publish a specific retention period, a complete list of service providers, or a named privacy contact. You can also submit and track a request on TACResQ's external account-deletion webpage. A deletion request is reviewed before any account data is removed; emergency-response and audit records may be subject to retention obligations. Ask TACRU through its official support channel for the current policy and applicable procedures. Reading this notice does not submit a request.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { showPrivacyPolicyDialog = false }) { Text("Close") } },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        uriHandler.openUri("https://tacresq-school-project.onrender.com/admin/?account-deletion=1")
+                    }) { Text("Open deletion webpage") }
+                    TextButton(onClick = { showPrivacyPolicyDialog = false }) { Text("Close") }
+                }
+            },
         )
     }
     if (showAccountDeletionDialog) {
@@ -1116,17 +1125,19 @@ fun ProfileScreen(
                     Text("Using emergency requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("Open the SOS/request flow, choose the closest incident type, add only relevant details, review the location pin, then confirm. Do not submit another request just because the first screen is still loading; check Requests for its current status.", style = MaterialTheme.typography.bodySmall)
                     Text("After submitting", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Keep your phone reachable and check request updates and incident messages. If your situation changes, use the request's available update or cancellation controls and provide dispatch with the corrected details.", style = MaterialTheme.typography.bodySmall)
+                    Text("Keep your phone reachable and check Requests for status changes and Messages for dispatch instructions. If the request is still pending, refresh its status instead of submitting a duplicate. If your situation changes, use the request's available update or cancellation controls and give dispatch the corrected details.", style = MaterialTheme.typography.bodySmall)
                     Text("Location accuracy and sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Check the map marker against a nearby landmark. GPS may drift indoors, under roofs, or near tall buildings. Location sharing depends on Android permission and the active response workflow; background updates may continue during an en-route response when enabled.", style = MaterialTheme.typography.bodySmall)
+                    Text("Enable the location permission requested by TACResQ and check the map marker against a nearby landmark. GPS may drift indoors, under roofs, or near tall buildings. Move to an open area when safe. Background updates may continue during an en-route response when location sharing is enabled; this depends on Android permission and the active response workflow.", style = MaterialTheme.typography.bodySmall)
+                    Text("Notifications and connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("If updates do not arrive, check your internet connection, Android notification permission, and the app's notification settings. Open Requests or Messages to check the current server-backed state; push notifications are alerts and should not be your only source of emergency instructions.", style = MaterialTheme.typography.bodySmall)
                     Text("Responder and driver use", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Keep duty availability accurate, review assignment details before proceeding, and follow the status prompts shown by the app. Do not share another person's location or incident details outside the response team.", style = MaterialTheme.typography.bodySmall)
+                    Text("Keep duty availability accurate, review assignment details before proceeding, and follow the status prompts shown by the app. Confirm the incident location before travel. Report assignment or status mismatches through your organization's verified dispatch channel; do not share another person's location or incident details outside the response team.", style = MaterialTheme.typography.bodySmall)
+                    Text("Account safety", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Never share your password, authenticator setup key, one-time code, or recovery link. Sign out on shared devices. If you suspect someone else has access, change your password and review authenticator settings from Security. Use Privacy & account to submit or track an account-deletion request.", style = MaterialTheme.typography.bodySmall)
                     Text("Immediate danger", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("For immediate life-threatening danger, contact local emergency services directly. Do not wait solely for an app notification, GPS update, or in-app message.", style = MaterialTheme.typography.bodySmall)
-                    Text("Account and privacy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Keep your password and authenticator codes private. Use Security to update your password and manage your authenticator. Use Privacy & account to read the privacy notice and submit an account-deletion request for review.", style = MaterialTheme.typography.bodySmall)
                     Text("Getting assistance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("This app does not currently display a verified TACRU phone number, privacy contact, or support email. Use the official contact details provided by your organization. For a real emergency, contact local emergency services directly.", style = MaterialTheme.typography.bodySmall)
+                    Text("For app problems, note the screen, approximate time, and what you were doing, then report it through TACRU's verified organizational support channel. Do not include passwords, one-time codes, or unnecessary medical details. The app does not currently publish a verified TACRU phone number, privacy contact, or support email; use contact details confirmed by your organization.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { showHelpGuideDialog = false }) { Text("Got it") } },
