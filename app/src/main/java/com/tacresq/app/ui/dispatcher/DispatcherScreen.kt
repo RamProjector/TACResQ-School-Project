@@ -1250,10 +1250,28 @@ private fun IncidentReviewScreen(
         onDispose { temporaryVideoFiles.forEach { it.delete() } }
     }
 
-    // Attachments are fetched on demand from the private incident-media endpoint.
-    // This avoids eagerly downloading every photo/video (and retaining large payloads)
-    // merely because a dispatcher opened a report.
-    
+    // Photo previews are loaded sequentially so the report shows submitted evidence inline.
+    // Videos remain on-demand because they can be substantially larger than image previews.
+    LaunchedEffect(incident.id, attachments) {
+        attachments.filter { it.mediaKind == "image" }.forEach { attachment ->
+            val id = attachment.attachmentId
+            if (id in imageBytes || id in downloading) return@forEach
+            downloading = downloading + id
+            downloadErrors = downloadErrors - id
+            try {
+                onDownload(attachment.storagePath)
+                    .onSuccess { bytes -> imageBytes = imageBytes + (id to bytes) }
+                    .onFailure { failure ->
+                        downloadErrors = downloadErrors + (
+                            id to (failure.message ?: "Photo download failed. Tap to retry.")
+                        )
+                    }
+            } finally {
+                downloading = downloading - id
+            }
+        }
+    }
+
     val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
     val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
 
