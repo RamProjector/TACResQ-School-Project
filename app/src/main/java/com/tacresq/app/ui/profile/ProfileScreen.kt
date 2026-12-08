@@ -73,6 +73,9 @@ import com.tacresq.app.data.remote.AccountDeletionRequest
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.time.Instant
+import java.util.Date
 
 private data class ProfilePage(
     val key: String,
@@ -804,12 +807,41 @@ fun ProfileScreen(
                                                     ) { Text("Retry status check") }
                                                 }
                                                 deletionRequest?.let { request ->
-                                                    Text(
-                                                        "Current request: ${request.status.replace('_', ' ').replaceFirstChar { it.uppercase() }} · ${request.requestedAt}",
-                                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
+                                                    Column(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
+                                                        Text(
+                                                            "Status: ${request.status.replace('_', ' ').replaceFirstChar { it.uppercase() }}",
+                                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                        )
+                                                        Text(
+                                                            "Submitted ${formatDeletionRequestTimestamp(request.requestedAt)}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                        request.reviewedAt?.let { reviewedAt ->
+                                                            Text(
+                                                                "Reviewed ${formatDeletionRequestTimestamp(reviewedAt)}",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            )
+                                                        }
+                                                        request.reviewNote?.takeIf(String::isNotBlank)?.let { note ->
+                                                            Text(
+                                                                "Review note: $note",
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                            )
+                                                        }
+                                                        request.completedAt?.let { completedAt ->
+                                                            Text(
+                                                                "Completed ${formatDeletionRequestTimestamp(completedAt)}",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            )
+                                                        }
+                                                    }
                                                     if (request.status == "requested") {
                                                         TextButton(
                                                             onClick = {
@@ -1134,6 +1166,12 @@ private fun ProfileDetail(label: String, value: String) {
 }
 
 @Composable
+private fun formatDeletionRequestTimestamp(value: String): String =
+    runCatching {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            .format(Date.from(Instant.parse(value)))
+    }.getOrDefault(value)
+
 private fun PrivacySummaryRow(title: String, description: String, icon: ImageVector) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
