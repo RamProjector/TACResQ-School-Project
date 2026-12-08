@@ -108,6 +108,7 @@ fun ProfileScreen(
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = paneDirective)
     val scope = rememberCoroutineScope()
     val selectedPage = navigator.currentDestination?.contentKey
+    val selectedPageDetails = profilePages.firstOrNull { it.key == selectedPage }
 
     var showSignOutConfirmation by rememberSaveable(user.id) { mutableStateOf(false) }
     var showPrivacyPolicyDialog by rememberSaveable(user.id) { mutableStateOf(false) }
@@ -166,25 +167,43 @@ fun ProfileScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ) {
-                            Surface(
-                                modifier = Modifier.size(48.dp),
-                                shape = androidx.compose.foundation.shape.CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(initials, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Surface(
+                                    modifier = Modifier.size(56.dp),
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(initials, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(user.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                StatusPill(user.role.label, MaterialTheme.colorScheme.primary)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        user.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        user.email,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    StatusPill(user.role.label, MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
                         profilePages.forEach { page ->
@@ -232,7 +251,43 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
-                            Text(selectedPage, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(48.dp),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = selectedPageDetails?.icon ?: Icons.Outlined.AccountCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        selectedPage,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    selectedPageDetails?.description?.let { description ->
+                                        Text(
+                                            description,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                             when (selectedPage) {
                                 "Account" -> {
                                     Column(
