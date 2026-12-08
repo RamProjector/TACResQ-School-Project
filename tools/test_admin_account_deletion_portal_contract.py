@@ -59,6 +59,7 @@ checks = {
     "database request and review RPCs preserve caller identity and Admin AAL2 boundary": (
         "auth.uid()" in migration
         and "private.tacresq_current_account_active()" in migration
+        and "CREATE OR REPLACE FUNCTION public.api_my_account_deletion_request()\nRETURNS jsonb\nLANGUAGE plpgsql\nSTABLE" in migration
         and "private.tacresq_require_admin_mfa()" in migration
         and "length(coalesce(v_note, '')) < 10" in migration
         and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests" in migration
