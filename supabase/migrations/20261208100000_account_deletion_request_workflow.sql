@@ -169,6 +169,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.api_my_account_deletion_request()
 RETURNS jsonb
 LANGUAGE plpgsql
+STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
