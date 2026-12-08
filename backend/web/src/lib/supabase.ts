@@ -23,6 +23,33 @@ export interface AdminInvestigationEvent {
 export interface AdminInvestigationPage { contract_version: "session_trace_v1"; events: AdminInvestigationEvent[]; total_count: number; }
 export interface AdminAccountLifecycleEvent { id: number; actor_profile_id: number; actor_identity: string; target_profile_id: number; target_name: string; action: "account_suspended" | "account_reactivated"; previous_status: "active" | "suspended"; new_status: "active" | "suspended"; reason: string; created_at: string; }
 export interface AdminAccountLifecyclePage { events: AdminAccountLifecycleEvent[]; total_count: number; }
+export type AdminAccountDeletionStatus = "requested" | "in_review" | "approved" | "rejected" | "withdrawn" | "completed";
+export type AdminAccountDeletionAction = "start_review" | "approve" | "reject";
+export interface AdminAccountDeletionEvent {
+  action: "request_submitted" | "request_withdrawn" | "review_started" | "request_approved" | "request_rejected";
+  actor_profile_id: number | null;
+  previous_status: AdminAccountDeletionStatus | null;
+  new_status: AdminAccountDeletionStatus;
+  note: string | null;
+  created_at: string;
+}
+export interface AdminAccountDeletionRequest {
+  request_id: string;
+  profile_id: number | null;
+  requester_name: string;
+  status: AdminAccountDeletionStatus;
+  reason: string | null;
+  requested_at: string;
+  reviewed_at: string | null;
+  reviewed_by: number | null;
+  review_note: string | null;
+  completed_at: string | null;
+  event_history: AdminAccountDeletionEvent[];
+}
+export interface AdminAccountDeletionPage {
+  requests: AdminAccountDeletionRequest[];
+  total_count: number;
+}
 export type AdminRecoveryEvidenceType = "backup_created" | "checksum_verified" | "restore_drill_passed" | "restore_drill_failed" | "recovery_configuration_reviewed";
 export type AdminRecoveryEvidenceProvider = "supabase_database" | "supabase_storage" | "supabase_auth" | "render" | "fcm" | "other";
 export interface AdminRecoveryEvidence {
@@ -198,6 +225,8 @@ type TacruDatabase = {
       api_admin_list_audit_logs: { Args: { p_limit: number }; Returns: AdminAuditEvent[] };
       api_admin_list_audit_logs_page: { Args: { p_limit: number; p_offset: number; p_query: string; p_action: string; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null }; Returns: { events: AdminAuditEvent[]; total_count: number } };
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
+      api_admin_list_account_deletion_requests: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountDeletionPage };
+      api_admin_review_account_deletion_request: { Args: { p_request_id: string; p_action: AdminAccountDeletionAction; p_note: string | null }; Returns: Record<string, unknown> };
       api_admin_record_recovery_evidence: { Args: { p_evidence_type: AdminRecoveryEvidenceType; p_provider: AdminRecoveryEvidenceProvider; p_evidence_reference: string; p_artifact_sha256: string | null; p_observed_at: string; p_note: string }; Returns: Record<string, unknown> };
       api_admin_list_recovery_evidence: { Args: { p_limit: number; p_offset: number; p_provider: string }; Returns: AdminRecoveryEvidencePage };
       api_admin_list_incident_chat_upload_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentUploadEventsPage };
@@ -1066,6 +1095,77 @@ export async function getAdminAccountLifecycleEvents(limit = 5, offset = 0): Pro
     ids.add(event.id);
   }
   return page;
+}
+
+export async function getAdminAccountDeletionRequests(limit = 25, offset = 0): Promise<AdminAccountDeletionPage> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
+    throw new Error("Account-deletion request pagination is outside the allowed range.");
+  }
+  const { data, error } = await getSupabase().rpc("api_admin_list_account_deletion_requests", {
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Account-deletion review is unavailable until migration 20261208100000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
+  if (!data || typeof data !== "object") throw new Error("The account-deletion service returned an invalid page.");
+  const page = data as unknown as AdminAccountDeletionPage;
+  if (!Array.isArray(page.requests) || !Number.isSafeInteger(page.total_count) || page.total_count < 0
+    || page.requests.length > limit || page.total_count < offset + page.requests.length) {
+    throw new Error("The account-deletion service returned an invalid page.");
+  }
+  const statuses = new Set<AdminAccountDeletionStatus>(["requested", "in_review", "approved", "rejected", "withdrawn", "completed"]);
+  const actions = new Set<AdminAccountDeletionEvent["action"]>(["request_submitted", "request_withdrawn", "review_started", "request_approved", "request_rejected"]);
+  const ids = new Set<string>();
+  for (const request of page.requests) {
+    if (!request || typeof request.request_id !== "string" || !/^[0-9a-f-]{36}$/i.test(request.request_id)
+      || ids.has(request.request_id) || (request.profile_id !== null && (!Number.isSafeInteger(request.profile_id) || request.profile_id < 1))
+      || typeof request.requester_name !== "string" || !request.requester_name.trim()
+      || !statuses.has(request.status)
+      || (request.reason !== null && typeof request.reason !== "string")
+      || typeof request.requested_at !== "string" || !Number.isFinite(Date.parse(request.requested_at))
+      || (request.reviewed_at !== null && !Number.isFinite(Date.parse(request.reviewed_at)))
+      || (request.completed_at !== null && !Number.isFinite(Date.parse(request.completed_at)))
+      || !Array.isArray(request.event_history)) {
+      throw new Error("The account-deletion service returned an invalid request.");
+    }
+    ids.add(request.request_id);
+    let previousEventTime = Number.NEGATIVE_INFINITY;
+    for (const event of request.event_history) {
+      const eventTime = Date.parse(event.created_at);
+      if (!event || !actions.has(event.action) || !statuses.has(event.new_status)
+        || (event.previous_status !== null && !statuses.has(event.previous_status))
+        || (event.actor_profile_id !== null && (!Number.isSafeInteger(event.actor_profile_id) || event.actor_profile_id < 1))
+        || (event.note !== null && typeof event.note !== "string")
+        || !Number.isFinite(eventTime) || eventTime < previousEventTime) {
+        throw new Error("The account-deletion service returned invalid request history.");
+      }
+      previousEventTime = eventTime;
+    }
+  }
+  return page;
+}
+
+export async function reviewAdminAccountDeletionRequest(
+  requestId: string,
+  action: AdminAccountDeletionAction,
+  note: string | null,
+): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(requestId) || !["start_review", "approve", "reject"].includes(action)) {
+    throw new Error("The account-deletion review action is invalid.");
+  }
+  const normalizedNote = note?.trim() || null;
+  if (normalizedNote && normalizedNote.length > 1000) throw new Error("The review note must be 1,000 characters or fewer.");
+  const { error } = await getSupabase().rpc("api_admin_review_account_deletion_request", {
+    p_request_id: requestId,
+    p_action: action,
+    p_note: normalizedNote,
+  });
+  if (error?.code === "PGRST202") {
+    throw new Error("Account-deletion review is unavailable until migration 20261208100000 is applied and the API schema cache is refreshed.");
+  }
+  throwAdminError(error);
 }
 
 export interface AdminAuditPage { events: AdminAuditEvent[]; total_count: number; }
