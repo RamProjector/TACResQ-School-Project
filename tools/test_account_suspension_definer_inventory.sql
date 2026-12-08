@@ -501,7 +501,7 @@ BEGIN
   END IF;
 
   IF cardinality(expected_signatures) <> 50 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 50 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+    RAISE EXCEPTION 'Inventory contract must contain 45 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -517,11 +517,11 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 61
-     OR api_definer_count <> 50
+  IF api_callable_count <> 56
+     OR api_definer_count <> 45
      OR api_invoker_count <> 11 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 61/50/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 56/45/11',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
