@@ -17,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -398,6 +399,11 @@ class NotificationsViewModel(
         }
     }
 
+    /** Marks only this loaded inbox page, using the existing caller-scoped read RPC per row. */
+    fun markLoadedAsRead(notifications: List<UserNotification>) {
+        notifications.filter { it.readAt == null }.forEach(::markRead)
+    }
+
     fun dismissActionError() = _state.update { it.copy(actionError = null) }
 }
 
@@ -488,7 +494,7 @@ fun NotificationsAndSafetyScreen(
         }
     }
 
-    val unreadCount = filteredNotifications.count { it.readAt == null }
+    val unreadCount = displayedNotifications.count { it.readAt == null }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -520,6 +526,13 @@ fun NotificationsAndSafetyScreen(
                             modifier = Modifier.size(18.dp),
                         )
                     },
+                    trailingIcon = {
+                        if (searchQuery.isNotBlank()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
                 )
             }
             item {
@@ -538,60 +551,114 @@ fun NotificationsAndSafetyScreen(
                 }
             }
             item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            when {
-                                state.error != null && state.items.isEmpty() -> "Notifications unavailable"
-                                state.loading && state.items.isEmpty() -> "Loading notifications"
-                                displayedNotifications.isEmpty() -> "No notifications yet"
-                                unreadCount == 0 -> "All caught up"
-                                else -> "$unreadCount unread"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        androidx.compose.material3.FilledTonalButton(
-                            onClick = vm::refresh,
-                            enabled = !state.loading && !state.refreshing,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            if (state.refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            else {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_incident_alert),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    when {
+                                        state.error != null && state.items.isEmpty() -> "Inbox unavailable"
+                                        state.loading && state.items.isEmpty() -> "Loading inbox"
+                                        displayedNotifications.isEmpty() -> "No notifications"
+                                        unreadCount == 0 -> "All caught up"
+                                        else -> "$unreadCount unread"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.size(6.dp))
-                                Text("Refresh")
+                                Text(
+                                    "${displayedNotifications.size} loaded · latest 50",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = vm::refresh,
+                                enabled = !state.loading && !state.refreshing,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                if (state.refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                else {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_incident_alert),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.size(6.dp))
+                                    Text("Refresh")
+                                }
                             }
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val liveConnected = realtimeState == RealtimeConnectionState.CONNECTED
+                            val liveReconnecting = realtimeState == RealtimeConnectionState.CONNECTING ||
+                                realtimeState == RealtimeConnectionState.RECONNECTING
+                            val liveLabel = when {
+                                state.realtimeStartError -> "Live updates unavailable"
+                                liveConnected -> "Live updates connected"
+                                liveReconnecting -> "Live updates reconnecting"
+                                else -> "Periodic sync active"
+                            }
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = when {
+                                    state.realtimeStartError || realtimeState == RealtimeConnectionState.ERROR ->
+                                        MaterialTheme.colorScheme.errorContainer
+                                    liveConnected -> MaterialTheme.colorScheme.secondaryContainer
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                },
+                            ) {
+                                Text(
+                                    liveLabel,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = when {
+                                        state.realtimeStartError || realtimeState == RealtimeConnectionState.ERROR ->
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        liveConnected -> MaterialTheme.colorScheme.onSecondaryContainer
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (unreadCount > 0) {
+                                TextButton(
+                                    onClick = { vm.markLoadedAsRead(displayedNotifications) },
+                                    enabled = state.busyIds.isEmpty(),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                ) { Text("Mark loaded as read") }
+                            }
+                        }
+                        Text(
+                            state.lastSyncAt?.let { "Last successful sync · ${formatNotificationSyncTime(it)}" }
+                                ?: "No successful inbox sync yet",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (state.error != null && state.items.isNotEmpty()) {
+                            Text(
+                                "Showing saved inbox results. The latest refresh failed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
-                    Text(
-                        state.lastSyncAt?.let { "Last updated ${formatNotificationSyncTime(it)}" }
-                            ?: "Waiting for the first inbox sync",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        when {
-                            state.realtimeStartError -> "Live updates unavailable · inbox refresh is active"
-                            realtimeState == RealtimeConnectionState.CONNECTED -> "Live updates connected"
-                            realtimeState == RealtimeConnectionState.CONNECTING ||
-                                realtimeState == RealtimeConnectionState.RECONNECTING -> "Reconnecting · inbox refresh remains active"
-                            else -> "Live updates unavailable · inbox refresh remains active"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 
