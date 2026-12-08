@@ -689,7 +689,7 @@ fun ProfileScreen(
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                         Text(
-                                            "An authorized TACRU administrator can mark an account as deleted to block normal TACResQ app access and operations. This is a soft deletion: the profile and related emergency-response, assignment, message, and audit records remain in the database. Deleted accounts are not reactivated through the app.",
+                                            "An authorized TACRU administrator can mark an account as deleted to block normal TACResQ app access and operations. This is a soft deletion: the Auth identity, profile, and related TACResQ records remain in the database; no operational records are erased. The deleted status is terminal in the Admin lifecycle workflow.",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
