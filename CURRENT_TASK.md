@@ -1,3 +1,26 @@
+## 2026-12-08 — Replace deletion requests with retained-data soft deletion
+
+- Supersedes the requester-submitted account-deletion request/review workflow described in the earlier 2026-12-08 entries below. TACResQ no longer exposes a requester submission, withdrawal, approval/rejection queue, or public deletion-request portal.
+- The intended operation is a terminal soft-delete status on `profiles.account_status`. An authorized Admin performs the action through the existing account-lifecycle controls, with reason validation, typed `DELETE` confirmation, current-status compare-and-set, active-assignment protection, and the existing AAL2/TOTP plus recent WebAuthn step-up boundary.
+- The transition records `deleted_at`, `deleted_by`, and `deletion_reason`, and appends an immutable lifecycle audit event. It does not delete the Auth identity, profile, incidents, assignments, chat, location history, media, notifications, FCM/SOS records, or audit history.
+- Deleted accounts are terminal in this workflow. Existing current-account-active guards deny normal protected TACResQ reads and writes for every non-active account status. The Auth identity itself is retained; the implementation does not claim provider-level Auth deletion or immediate token revocation. The separate legacy Laravel Sanctum user store has no cross-provider identity mapping and is not changed by this Supabase profile transition.
+- Removed the request migration, public request portal, Admin request queue, Android submission/status/withdrawal API, request-specific tests, and obsolete callable inventory entries. Replaced them with a forward soft-delete migration, Admin directory controls, retained-data security documentation, and source/browser contracts.
+- Migration remains repository-only. No production migration, live account status change, Auth identity deletion, production data cleanup, or deployment was performed. Exact-head CI and clean migration replay are still required before this PR can be considered validated.
+
+---
+
+## 2026-12-07 — Android Profile Security Material 3 refinement
+
+- Base: latest `main`; branch: `agent/android-profile-security-workspace`; PR #416 targets `main`.
+- Refined Profile → Security with Material 3 theme shape tokens, tonal color roles, and clearer backend capability labels. “Available” means the configured backend supports the operation; it does not claim a password or authenticator is already configured.
+- Password form now uses theme shape tokens and persistent inline guidance for the eight-character minimum and confirmation field.
+- Authenticator enabled, disabled, and incomplete-setup states use distinct Material 3 tonal status chips. The temporary setup key is presented on a dedicated tonal surface.
+- Existing password session/MFA checks and TOTP enrollment, verified-factor, pending-factor cancellation, and disable safeguards remain unchanged.
+- Device-security inventory and device-management controls remain intentionally excluded. Notification settings remain under Profile → App settings.
+- The prior exact head `6af2adf404609282cadb91ba6cfb4a1cd8079a4b` passed its Android debug/release builds, JVM tests, lint, CodeQL, source contracts, local migration replay, integration, and QA checks. The Material 3 follow-up commits require a fresh CI run; emulator/physical-device acceptance remains unverified.
+- No production migration, Auth configuration, Edge Function, secret, Render configuration, or live data was changed.
+
+---
 ## 2026-12-07 — Correlate Android password sign-in with trusted Auth session
 
 - Base revision: current `main` at `b247f02172f33b5b6ee08109924f2c4c29550978`.
@@ -1446,7 +1469,7 @@
   - **Password Recovery Request:** Provider-backed password recovery request dialog in `AuthScreen.kt` with non-enumerating feedback.
   - **App Appearance & Theme Switcher:** `ThemeMode` selector (`SYSTEM`, `LIGHT`, `DARK`) in `Theme.kt` and `AppRoot.kt` with live theme toggling.
   - **Privacy Policy Notice (RA 10173 & TACRU Standards):** In-app modal privacy notice in `AppRoot.kt` detailing controller identity, data collection scope, lawful bases, and data subject rights under RA 10173 / RA 10121.
-  - **Step-Up Security & Account Deletion:** Interactive step-up security toggle switch and Google Play compliant account deletion request dialog.
+  - **Step-Up Security & Account Deletion:** Historical prototype controls only; the local step-up toggle and requester deletion-request dialog are not current functionality. The current branch uses server-enforced MFA/WebAuthn for Admin lifecycle actions and no requester deletion request.
   - **Emergency Help & Operation Guide:** Interactive emergency help and system usage guide dialog.
 - **Actual Validation Results (100% passing):**
   - Android Gradle build: `:app:assembleDebug` and `:app:assembleRelease` passed cleanly.
@@ -4373,3 +4396,37 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - The live project has only `tacresq-notify` and `tacresq-incident-chat-download` deployed. The dedicated `tacresq_device_verifier` role and private routines exist, but `rolcanlogin=false`; the verifier Edge Function is not deployed and `device_security_events` remains empty.
 - Deployment prerequisites are a controlled dedicated-role credential, `TACRESQ_DEVICE_VERIFIER_DATABASE_URL` configured for the hosted transaction pooler, `TACRESQ_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON`, and verified pooler `session_user`/TLS behavior. No secrets were read or modified.
 - Updated the Admin technical status, live correlation findings, and task log. No production migration, role change, Edge Function deployment, secret, Auth setting, session, Render configuration, or production data was changed.
+
+
+## SUPERSEDED / REMOVED 2026-12-08 — Previous requester-submitted account-deletion request workflow
+
+> Historical implementation record only. The portal, request queue, request RPCs, and requester submission/withdrawal flow described below were removed from the current PR branch and must not be restored. The approved current scope is Admin-controlled terminal soft deletion with all database records retained.
+
+- Added a public, authenticated request page at `/admin/?account-deletion=1`. It uses the signed-in user's own identity, shows request status/review notes, submits a typed-`DELETE` request, and permits withdrawal only while status is `requested`.
+- Added caller-scoped client RPC wrappers with runtime response validation for request submission, status lookup, and withdrawal. The public page does not call Admin RPCs or access request tables directly.
+- Added Admin → Account requests with paginated request list, requester and profile references, supplied reason, review timestamps/notes, immutable event timeline, and start-review/approve/reject actions. The UI requires a reasoned note for approval/rejection and confirms the action before invoking the protected RPC.
+- Added custom navigation SVG and responsive styling for the new Admin workspace. Approval is explicitly not deletion execution.
+- Expanded Android Help & guidance with notification/connectivity troubleshooting, duplicate-request avoidance, account-safety reminders, and practical issue-reporting guidance. The Privacy Notice now links to the public deletion-request route.
+- Added `tools/test_admin_account_deletion_portal_contract.py` to the CI source checks.
+- Branch: `agent/android-profile-security-workspace`; PR #416 only. Changes are committed on the existing branch.
+- Release boundary: external route is source-implemented but not deployed or production-verified; the new migration is not applied to production; there is still no approved data-retention schedule or actual deletion executor/completion RPC. Admin approval only records approval for a separate processing step. No Auth identity, profile, incident, message, location, or audit data is deleted.
+- Exact-head validation completed on `9586abd5ea6982096521b9fa8ba0304b5a3b41b1`: frontend type-check/build, account-deletion and Android Profile contracts, Admin requester/reviewer browser flow, local Supabase and clean PostgreSQL migration replays, Android debug/release APK builds, JVM tests, instrumentation-test compilation, and lint all passed. QA, Security/CodeQL, Frontend Review, RPC grant contract, and read-only profile verification workflows passed. Review threads are empty. Emulator/physical-device acceptance, production migration/deployment, approved retention policy, and the actual deletion executor remain outstanding. No merge or production change was performed.
+
+
+## 2026-12-08 — PR #416 soft-delete correction and completeness pass
+
+- Branch: `agent/android-profile-security-workspace`; PR #416 remains the only workstream.
+- Implemented terminal `deleted` account status in a new migration. The implementation updates the existing private WebAuthn-protected Admin lifecycle function rather than replacing the public WebAuthn wrapper, preserving the required recent WebAuthn assertion and AAL2/TOTP checks.
+- Added Admin account directory controls for suspend/reactivate/soft-delete. Soft deletion requires an operator reason and typed `DELETE`; the target must be a non-Admin account and cannot retain active response assignments.
+- Kept all account and emergency-response data in place. The account status and immutable audit row are changed atomically. Deleted accounts remain visible in the Admin directory and cannot be reactivated through this workflow.
+- Removed the former public requester portal, Admin request queue, request RPCs, request migration, and request-specific browser/source contracts. Profile privacy guidance now explains the retained-data soft-delete behavior without offering a submission control.
+- Updated the migration history, callable inventory, Admin privilege contract, Android Profile source contract, browser flow, CI source check, security crosswalk, retention review, and UI master plan.
+- Validation still pending on the exact latest commit. Do not merge or apply the migration to hosted Supabase until all mandatory exact-head checks pass and deployment is explicitly authorized.
+
+
+## 2026-12-09 — PR #416 production migration applied
+
+- Explicitly authorized production deployment of PR #416's terminal account soft-delete migration to the TACResQ Supabase project.
+- Applied as live migration ledger version `20261208211825`; repository migration filename is aligned to this exact version to prevent a duplicate replay after merge.
+- Post-apply verification confirmed the lifecycle columns and constraints, WebAuthn/TOTP-protected RPC wrappers, least-privilege function grants, and all 28 existing protected-write guard triggers. Existing profile counts remain unchanged (7 active, 0 suspended, 0 deleted).
+- No account was suspended/deleted and no Auth identity or operational record was physically removed. Production security scan reported no critical issues; a pre-existing RLS-disabled private upload-reservation table remains a separate remediation item.

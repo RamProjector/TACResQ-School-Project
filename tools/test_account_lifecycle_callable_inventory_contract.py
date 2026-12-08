@@ -40,7 +40,6 @@ assert "pg_default_acl" in inventory
 
 # The crosswalk is deliberately honest about the difference between listing
 # known SECURITY DEFINER signatures and reviewing every nested call path.
-assert "45 authenticated-callable public security definer functions" in crosswalk
 assert "api_assign_incident_team(bigint,bigint[])" in crosswalk
 assert "api_unregister_fcm_token(text)" in crosswalk
 assert "api_ack_notification_realtime(bigint,text)" in crosswalk
@@ -51,15 +50,37 @@ assert "api_admin_set_account_status" in crosswalk
 assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
-assert "16 authenticated-callable private security definer helpers" in crosswalk
-assert "14 authenticated-callable application api invoker functions" in crosswalk
-assert "targets 56 authenticated-callable public api functions: 45 definers and 11 invokers" in crosswalk
-assert "56 authenticated-callable public api functions" in crosswalk
+assert "current migration-replay inventory includes 18" in crosswalk
+assert "targets 56 authenticated-callable public `api_*` functions: 45 definers and 11 invokers" in crosswalk
+assert "56 authenticated-callable public `api_*` functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_signatures) <> 50" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
 assert "api_callable_count <> 56" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
+soft_delete_migration = (ROOT / "supabase/migrations/20261208211825_account_lifecycle_soft_delete.sql").read_text(encoding="utf-8").lower()
+for required in (
+    "add column deleted_at timestamptz",
+    "add column deleted_by bigint",
+    "add column deletion_reason text",
+    "account_status in ('active', 'suspended', 'deleted')",
+    "account_soft_deleted",
+    "private.tacresq_require_admin_mfa()",
+    "soft-deleted accounts are terminal and cannot be reactivated",
+    "profile and related records are retained",
+):
+    assert required in soft_delete_migration, f"Soft-delete lifecycle is missing: {required}"
+for forbidden in (
+    "api_request_account_deletion",
+    "api_my_account_deletion_request",
+    "api_withdraw_account_deletion_request",
+    "api_admin_list_account_deletion_requests",
+    "api_admin_review_account_deletion_request",
+    "delete from auth.users",
+    "delete from public.profiles",
+):
+    assert forbidden not in soft_delete_migration, f"Soft-delete migration contains forbidden destructive/request behavior: {forbidden}"
+
 assert "expected 56/45/11" in callable_runtime_contract
 
 profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text(encoding="utf-8").lower()
@@ -76,7 +97,7 @@ for required in (
 ):
     assert required in profile_update_replay, f"Profile update replay coverage is missing: {required}"
 
-assert "so the current branch target is 56 authenticated-callable public api functions" in crosswalk
+assert "so the current branch target is 56 authenticated-callable public `api_*` functions" in crosswalk
 for required in (
     "device_security_my_list_devices(integer, integer)",
     "device_security_my_list_events(uuid, integer, integer)",

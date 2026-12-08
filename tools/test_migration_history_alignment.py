@@ -124,6 +124,7 @@ EXPECTED = {
     "20261205190000_allow_incident_media_uploads_during_active_incidents.sql",
     "20261205230000_lock_down_private_media_edit_tables.sql",
     "20261206115955_dispatcher_location_receipt_freshness.sql",
+    "20261208211825_account_lifecycle_soft_delete.sql",
 }
 # EXPECTED is the repository's reviewed applied-source baseline. This is not a
 # live-ledger query and does not prove one-to-one version identity. The two
@@ -201,7 +202,7 @@ PENDING = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: source migration is committed but not applied to hosted Supabase.
     "20261207080000_public_incident_references.sql",
-    # PR #411: applied to hosted Supabase under the live ledger version alias below.
+        # PR #411: applied to hosted Supabase under the live ledger version alias below.
     "20261207120000_self_service_profile_updates.sql",
     "20261207130000_admin_account_profile_investigation_events.sql",
     # Applied to hosted Supabase under the live ledger version alias below.

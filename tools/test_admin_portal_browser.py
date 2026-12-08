@@ -156,7 +156,6 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         "account_status": "active",
         "created_at": "2026-10-01T00:00:00.000Z",
     }
-
     notification_fixtures: list[dict[str, Any]] = [
         {
             "id": 41,
@@ -192,6 +191,14 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 },
             )
             return
+        if "/auth/v1/logout" in url and request.method == "POST":
+            route.fulfill(
+                status=204,
+                headers={"Access-Control-Allow-Origin": "http://127.0.0.1:4173"},
+                body="",
+            )
+            return
+
         if "/auth/v1/token" in url and "grant_type=password" in url:
             if login == "invalid":
                 fulfill_json(route, {
@@ -300,29 +307,35 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
             if (
                 params.get("p_target_profile_id") != managed_user["id"]
                 or expected_status != managed_user["account_status"]
-                or next_status not in {"active", "suspended"}
+                or next_status not in {"active", "suspended", "deleted"}
                 or next_status == expected_status
-                or reason != expected_reason
+                or len(reason.strip()) < 10
             ):
                 fulfill_json(route, {"code": "22023", "message": "Invalid test account status change"}, status=400)
                 return
             managed_user["account_status"] = next_status
+            audit_id = len(managed_lifecycle_events) + 1
+            changed_at = datetime.now().astimezone().isoformat()
+            action = "account_suspended" if next_status == "suspended" else "account_soft_deleted" if next_status == "deleted" else "account_reactivated"
             managed_lifecycle_events.append({
-                "id": len(managed_lifecycle_events) + 1,
+                "id": audit_id,
                 "actor_profile_id": 1001,
                 "actor_identity": "admin@example.test",
                 "target_profile_id": managed_user["id"],
                 "target_name": managed_user["name"],
-                "action": "account_suspended" if next_status == "suspended" else "account_reactivated",
+                "action": action,
                 "previous_status": expected_status,
                 "new_status": next_status,
                 "reason": reason,
-                "created_at": datetime.now().astimezone().isoformat(),
+                "created_at": changed_at,
             })
             fulfill_json(route, {
                 "status": "changed",
+                "action": action,
                 "target_profile_id": managed_user["id"],
                 "account_status": next_status,
+                "audit_id": audit_id,
+                "changed_at": changed_at,
             })
             return
 
@@ -785,6 +798,9 @@ def run_browser_tests(browser: Browser) -> list[str]:
     for removed in ("Analytics & reports", "Data & continuity", "Device security"):
         expect(navigation.get_by_role("button", name=removed, exact=True)).to_have_count(0)
     expect(page.get_by_text("Dependency reachability")).to_have_count(0)
+
+    navigation.get_by_role("button", name="Overview", exact=True).click()
+    expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
     expect(page.get_by_role("heading", name="Operational trends")).to_be_visible()
     expect(page.get_by_label("Overview reporting period")).to_be_visible()
     expect(page.get_by_role("button", name="Export incident performance report as CSV")).to_be_visible()
@@ -821,8 +837,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("button", name="View sessions", exact=True).click()
     expect(page.get_by_text("No sessions were returned by Supabase Auth.")).to_be_visible(timeout=10000)
     expect(page.get_by_role("button", name="Open logs for this session")).to_have_count(0)
-    expect(page.get_by_role("button", name="Suspend account for Test Requester")).to_have_count(0)
-    expect(page.get_by_role("button", name="Reactivate account for Test Requester")).to_have_count(0)
+    expect(page.get_by_text("Account access: Active", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Suspend account", exact=True)).to_be_visible()
     page.get_by_role("button", name="Change role for Test Requester").click()
     dialog = page.get_by_role("dialog", name="Change account role")
     expect(dialog).to_be_visible()
@@ -836,6 +852,17 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Test Requester's role changed from Requester to Responder. The action was recorded in the audit log.")).to_be_visible()
+    page.get_by_role("button", name="View details for Test Requester").click()
+    page.get_by_label("Audit reason").fill("Account no longer required by the organization")
+    page.get_by_role("button", name="Mark account deleted", exact=True).click()
+    page.get_by_label("Type DELETE to confirm soft deletion").fill("DELETE")
+    page.get_by_role("button", name="Confirm soft deletion", exact=True).click()
+    expect(page.get_by_text("Test Requester was soft-deleted. Normal TACResQ app access and operations are blocked; the Auth identity and database records were retained.", exact=True)).to_be_visible(timeout=10000)
+    expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Access: Deleted", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Change role for Test Requester", exact=True)).to_have_count(0)
+    expect(page.get_by_text("Terminal account", exact=True)).to_be_visible()
+    page.get_by_role("button", name="View activity for Test Requester", exact=True).click()
+    expect(page.get_by_text("Account soft-deleted (records retained)", exact=True)).to_be_visible(timeout=10000)
 
     # Search and role filters must be server-parameterized and clearable.
     directory_search = page.get_by_label("Search users")
@@ -852,7 +879,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     navigation.get_by_role("button", name="Overview", exact=True).click()
     expect(page.get_by_role("heading", name="Overview", level=1)).to_be_visible()
     expect(page.locator(".admin-metrics article").nth(0).locator("strong")).to_have_text("1")
-    completed.append("account directory search, role filters, clearing, read-only session inventory, and reason-gated role change work with isolated Supabase fixtures")
+    completed.append("account directory search, role filters, read-only session inventory, reason-gated role changes, and audited soft deletion work with isolated Supabase fixtures")
     completed.append("Overview total account count remains global after directory search and role filters are changed")
 
     # System logs: exercise the actual search, date controls, refresh, and pagination.

@@ -19,18 +19,30 @@ class TotpSettingsSectionTest {
     }
 
     @Test
-    fun removingSelectedBackupKeepsPrimaryAuthenticatorAvailable() {
+    fun removingSelectedBackupResetsSelectionToRemainingVerifiedAuthenticator() {
         val selected = selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)
         assertEquals(backup, selected)
 
-        // The refreshed server inventory contains the untouched primary factor only.
-        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary), selected!!.id))
+        // After successful removal the UI clears the old selection before refreshing.
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary), null))
     }
 
     @Test
-    fun pendingOrUnknownSelectionFallsBackOnlyToVerifiedFactor() {
-        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, pending), pending.id))
-        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary, backup), "missing-factor"))
+    fun staleOrPendingSelectionNeverFallsBackToAnotherAuthenticator() {
+        assertNull(selectedVerifiedTotpFactor(listOf(primary, pending), pending.id))
+        assertNull(selectedVerifiedTotpFactor(listOf(primary, backup), "missing-factor"))
+        assertNull(selectedVerifiedTotpFactor(listOf(primary, backup), null))
+    }
+
+    @Test
+    fun multipleVerifiedFactorsRequireAnExplicitSelection() {
+        assertNull(selectedVerifiedTotpFactor(listOf(primary, backup), null))
+        assertEquals(backup, selectedVerifiedTotpFactor(listOf(primary, backup), backup.id))
+    }
+
+    @Test
+    fun oneVerifiedFactorCanStillBeManagedWithoutAnExtraSelectionStep() {
+        assertEquals(primary, selectedVerifiedTotpFactor(listOf(primary), null))
     }
 
     @Test

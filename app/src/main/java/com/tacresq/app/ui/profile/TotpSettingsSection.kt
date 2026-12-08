@@ -5,14 +5,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -65,18 +71,18 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
     val verified = selectedVerifiedTotpFactor(factors, selectedVerifiedFactorId)
     val pending = factors.firstOrNull { it.factorType.equals("totp", ignoreCase = true) && it.status.equals("unverified", ignoreCase = true) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Two-step verification", style = MaterialTheme.typography.titleMedium)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Authenticator verification", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             Text(
-                "Use an authenticator app to add a rotating six-digit code to your account sign-in security.",
+                "Add a second sign-in check using a rotating code.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
+        }
             if (loading) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator()
@@ -87,15 +93,49 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 Text("The app could not confirm whether two-step verification is enabled. Retry before changing this setting.")
                 TextButton(onClick = { refreshFactors() }, enabled = !busy) { Text("Retry") }
             } else if (verified != null && enrollment == null) {
-                Text("Enabled", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                 Text("A verified authenticator app is linked to this account.")
                 if (verifiedFactors.size > 1) {
-                    Text("Choose which authenticator to remove:")
+                    Text(
+                        "Authenticator to remove",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        "Select one authenticator. Only the selected factor will be removed after code verification.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     verifiedFactors.forEachIndexed { index, factor ->
                         val factorLabel = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
                             ?: "Authenticator ${index + 1}"
-                        TextButton(onClick = { selectedVerifiedFactorId = factor.id }, enabled = !busy) {
-                            Text(if (factor.id == verified.id) "Selected: $factorLabel" else factorLabel)
+                        val selected = factor.id == verified.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    enabled = !busy,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        selectedVerifiedFactorId = factor.id
+                                        code = ""
+                                        error = null
+                                        info = null
+                                    },
+                                )
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                                enabled = !busy,
+                            )
+                            Text(
+                                factorLabel,
+                                modifier = Modifier.padding(start = 8.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                         }
                     }
                 }
@@ -115,6 +155,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                             repository.disableTotp(verified.id, code).fold(
                                 onSuccess = {
                                     code = ""
+                                    selectedVerifiedFactorId = null
                                     info = "The selected authenticator was removed."
                                     refreshFactors()
                                 },
@@ -134,15 +175,65 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                         },
                     )
                 }
+            } else if (verifiedFactors.isNotEmpty() && enrollment == null) {
+                TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(
+                    if (selectedVerifiedFactorId == null) {
+                        "Choose which authenticator to manage. No authenticator is preselected when multiple are linked."
+                    } else {
+                        "The previously selected authenticator is no longer available. Choose an active authenticator again before removing it."
+                    },
+                )
+                Text(
+                    "Choose an active authenticator to manage:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                verifiedFactors.forEachIndexed { index, factor ->
+                    val factorLabel = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
+                        ?: "Authenticator ${index + 1}"
+                    val selected = factor.id == selectedVerifiedFactorId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selected,
+                                enabled = !busy,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    selectedVerifiedFactorId = factor.id
+                                    code = ""
+                                    error = null
+                                    info = null
+                                },
+                            )
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selected, onClick = null, enabled = !busy)
+                        Text(
+                            factorLabel,
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
             } else if (enrollment != null) {
                 Text("Add TACResQ to your authenticator app", style = MaterialTheme.typography.titleSmall)
                 Text("In your authenticator app, choose to add an account manually and enter this setup key:")
-                Text(
-                    enrollment!!.secret,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = FontFamily.Monospace,
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Text(
+                        enrollment!!.secret,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
                 Text(
                     "Keep this key private. It is shown only during setup. Enter the current six-digit code below to finish enabling verification.",
                     style = MaterialTheme.typography.bodySmall,
@@ -197,7 +288,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     enabled = !busy,
                 ) { Text("Cancel setup") }
             } else if (pending != null) {
-                Text("Setup incomplete", color = MaterialTheme.colorScheme.tertiary)
+                TotpStatusChip("Setup incomplete", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                 Text("A previous setup was not verified. Cancel it before starting again.")
                 TextButton(
                     onClick = {
@@ -218,7 +309,7 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                     enabled = !busy,
                 ) { Text("Cancel incomplete setup") }
             } else {
-                Text("Disabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                TotpStatusChip("Disabled", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(
                     onClick = {
                         busy = true
@@ -258,12 +349,44 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 ) { Text("Cancel incomplete setup") }
             }
 
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-        }
+            error?.let {
+                Text(
+                    it,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            info?.let {
+                Text(
+                    it,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
     }
 }
 
+
+@Composable
+private fun TotpStatusChip(
+    label: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
 
 /** Returns only the exact unverified TOTP factor eligible for explicit cancellation. */
 internal fun pendingTotpFactorToCancel(
@@ -283,5 +406,9 @@ internal fun selectedVerifiedTotpFactor(
     val verified = factors.filter {
         it.factorType.equals("totp", ignoreCase = true) && it.status.equals("verified", ignoreCase = true)
     }
-    return verified.firstOrNull { it.id == selectedFactorId } ?: verified.firstOrNull()
+    return when {
+        selectedFactorId != null -> verified.firstOrNull { it.id == selectedFactorId }
+        verified.size == 1 -> verified.single()
+        else -> null
+    }
 }

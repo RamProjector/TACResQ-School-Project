@@ -19,6 +19,26 @@ BEGIN
   IF helper_oid IS NULL THEN
     RAISE EXCEPTION 'Current-account active-state helper is missing';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.profiles'::regclass
+      AND conname = 'profiles_account_lifecycle_metadata_check'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.profiles'::regclass
+      AND conname = 'profiles_account_status_check'
+      AND pg_get_constraintdef(oid) ILIKE '%deleted%'
+  ) THEN
+    RAISE EXCEPTION 'Profile lifecycle constraints must include terminal soft-deleted status and metadata';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.account_lifecycle_audit_logs'::regclass
+      AND conname = 'account_lifecycle_audit_transition_check'
+      AND pg_get_constraintdef(oid) ILIKE '%account_soft_deleted%'
+  ) THEN
+    RAISE EXCEPTION 'Lifecycle audit must accept only the explicit soft-delete transition';
+  END IF;
 
   SELECT p.prosecdef, p.proconfig, p.prosrc, p.provolatile
     INTO helper_is_definer, helper_settings, helper_source, helper_volatility
@@ -935,13 +955,24 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-4000-8000-000000000994', 'account-lifecycle-rollback-994@example.test',
    '{"name":"Lifecycle Rollback Target","phone":"+63917000994","role":"requester"}'::jsonb),
   ('00000000-0000-4000-8000-000000000995', 'account-lifecycle-admin-995@example.test',
-   '{"name":"Lifecycle Active Admin","phone":"+63917000995","role":"requester"}'::jsonb);
+   '{"name":"Lifecycle Active Admin","phone":"+63917000995","role":"requester"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000998', 'account-lifecycle-soft-delete-998@example.test',
+   '{"name":"Lifecycle Soft Delete Target","phone":"+63917000998","role":"requester"}'::jsonb);
 UPDATE public.profiles
    SET role = 'responder', duty_status = 'available'
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000993';
 UPDATE public.profiles
    SET role = 'admin', duty_status = NULL
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000995';
+
+-- A related operational notification must survive the terminal access-state change.
+INSERT INTO public.user_notifications (
+  recipient_user_id, incident_id, event_type, title, body
+)
+SELECT id, NULL, 'incident_status_changed',
+       'Retained lifecycle fixture', 'This related record must remain stored.'
+  FROM public.profiles
+ WHERE auth_user_id = '00000000-0000-4000-8000-000000000998';
 
 INSERT INTO auth.sessions (id, user_id)
 VALUES (
@@ -1108,6 +1139,12 @@ SELECT set_config(
     WHERE auth_user_id = '00000000-0000-4000-8000-000000000993'),
   false
 );
+SELECT set_config(
+  'test.account_lifecycle_soft_delete_target_id',
+  (SELECT id::text FROM public.profiles
+    WHERE auth_user_id = '00000000-0000-4000-8000-000000000998'),
+  false
+);
 SET ROLE authenticated;
 DO $same_valid_jwt_admin_transition$
 DECLARE
@@ -1133,6 +1170,72 @@ BEGIN
   END IF;
 END;
 $same_valid_jwt_admin_transition$;
+
+DO $same_valid_jwt_soft_delete_transition$
+DECLARE
+  target_id bigint := current_setting('test.account_lifecycle_soft_delete_target_id')::bigint;
+  response jsonb;
+  denied boolean := false;
+BEGIN
+
+  response := public.api_admin_set_account_status(
+    target_id, 'active', 'deleted', 'Authenticated retained-data soft-delete test'
+  );
+  IF response->>'status' IS DISTINCT FROM 'changed'
+     OR response->>'account_status' IS DISTINCT FROM 'deleted'
+     OR response->>'action' IS DISTINCT FROM 'account_soft_deleted'
+     OR response->>'audit_id' IS NULL THEN
+    RAISE EXCEPTION 'Authenticated soft-delete RPC failed: %', response;
+  END IF;
+
+  BEGIN
+    PERFORM public.api_admin_set_account_status(
+      target_id, 'deleted', 'suspended', 'Terminal soft-delete suspension attempt'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly changed to suspended';
+  END IF;
+
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_account_status(
+      target_id, 'deleted', 'active', 'Terminal soft-delete reactivation attempt'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly reactivated';
+  END IF;
+
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_account_status(
+      target_id, 'deleted', 'suspended', 'Attempt suspension of terminal deleted account'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly moved to suspended';
+  END IF;
+
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_user_role(
+      target_id, 'responder', 'Attempt role change on terminal deleted account'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly changed through role management';
+  END IF;
+END;
+$same_valid_jwt_soft_delete_transition$;
 RESET ROLE;
 
 DO $same_valid_jwt_transition_persistence$
@@ -1150,8 +1253,121 @@ BEGIN
   IF current_status IS DISTINCT FROM 'active' OR audit_count <> 4 THEN
     RAISE EXCEPTION 'Authenticated suspend/reactivate calls did not persist exactly two additional audit events';
   END IF;
+
+  SELECT id INTO target_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000998';
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users
+     WHERE id = '00000000-0000-4000-8000-000000000998'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.profiles
+     WHERE id = target_id
+       AND account_status = 'deleted'
+       AND role = 'requester'
+       AND deleted_at IS NOT NULL
+       AND deleted_by = (
+         SELECT id FROM public.profiles
+          WHERE auth_user_id = '00000000-0000-4000-8000-000000000995'
+       )
+       AND deletion_reason = 'Authenticated retained-data soft-delete test'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.user_notifications
+     WHERE recipient_user_id = target_id
+       AND title = 'Retained lifecycle fixture'
+       AND body = 'This related record must remain stored.'
+  ) OR (
+    SELECT count(*) FROM public.account_lifecycle_audit_logs
+     WHERE target_profile_id = target_id
+       AND action = 'account_soft_deleted'
+       AND previous_status = 'active'
+       AND new_status = 'deleted'
+  ) <> 1 THEN
+    RAISE EXCEPTION 'Soft deletion must retain Auth/profile rows and persist lifecycle metadata plus one audit event';
+  END IF;
 END;
 $same_valid_jwt_transition_persistence$;
+
+-- The soft-deleted subject keeps the same Auth identity, but its still-valid
+-- JWT must fail current-state checks and restrictive profile reads.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000998', false);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', '00000000-0000-4000-8000-000000000998',
+    'aal', 'aal1',
+    'role', 'authenticated'
+  )::text,
+  false
+);
+SET ROLE authenticated;
+DO $same_valid_jwt_deleted_account_denial$
+DECLARE
+  visible_profiles bigint;
+BEGIN
+  IF private.tacresq_current_account_active() IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Soft-deleted account passed the current database-state active-account check';
+  END IF;
+  SELECT count(*) INTO visible_profiles
+    FROM public.profiles
+   WHERE auth_user_id = auth.uid();
+  IF visible_profiles <> 0 THEN
+    RAISE EXCEPTION 'Restrictive profile RLS exposed a soft-deleted account to its still-valid JWT';
+  END IF;
+  IF public.api_me() IS NOT NULL
+     OR private.tacresq_auth_profile_id() IS NOT NULL
+     OR private.tacresq_actor_role() IS NOT NULL THEN
+    RAISE EXCEPTION 'Soft-deleted account resolved an active profile, identity, or role through its still-valid JWT';
+  END IF;
+  BEGIN
+    PERFORM public.api_my_notifications(10);
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly read notification history';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_my_incident_messages(1, 10, NULL);
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly read incident chat history';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_update_my_profile('Deleted account edit must fail', NULL);
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly updated profile details';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.api_create_incident_v4(
+      'medical', 'Deleted account SOS must fail', 14.0, 121.0, 5.0,
+      'test location', clock_timestamp(), 'gps',
+      '00000000-0000-4000-8000-000000000997'::uuid
+    );
+    RAISE EXCEPTION 'Soft-deleted requester unexpectedly created or replayed an SOS';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  IF public.api_claim_incident(1)->>'code' IS DISTINCT FROM 'UNAUTHORIZED' THEN
+    RAISE EXCEPTION 'Soft-deleted account unexpectedly entered the incident claim workflow';
+  END IF;
+END;
+$same_valid_jwt_deleted_account_denial$;
+RESET ROLE;
+
+-- Restore the active Admin's WebAuthn/AAL2 test context for rollback tests.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000995', false);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', '00000000-0000-4000-8000-000000000995',
+    'session_id', '10000000-0000-4000-8000-000000000995',
+    'aal', 'aal2',
+    'amr', jsonb_build_array(
+      jsonb_build_object('method', 'totp', 'timestamp', extract(epoch FROM clock_timestamp())::bigint),
+      jsonb_build_object('method', 'mfa/webauthn', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)
+    )
+  )::text,
+  false
+);
 
 CREATE OR REPLACE FUNCTION public.test_reject_account_lifecycle_audit_insert()
 RETURNS trigger
@@ -1213,7 +1429,8 @@ DELETE FROM auth.users
    '00000000-0000-4000-8000-000000000994',
    '00000000-0000-4000-8000-000000000995',
    '00000000-0000-4000-8000-000000000996',
-   '00000000-0000-4000-8000-000000000997'
+   '00000000-0000-4000-8000-000000000997',
+   '00000000-0000-4000-8000-000000000998'
  );
 
 

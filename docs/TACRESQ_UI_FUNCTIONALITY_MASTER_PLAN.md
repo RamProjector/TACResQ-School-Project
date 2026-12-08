@@ -864,3 +864,52 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Read-only unified logs for the preceding 24 hours showed 2,081 Edge API requests, zero HTTP 5xx responses, 19 HTTP 403 `bad_jwt` responses on `/auth/v1/user`, and 8 HTTP 401 responses on notification/FCM RPC paths. Four PostgREST SQLSTATE 42501 events were permission-denied calls to authenticated-only functions; live ACL inspection confirmed authenticated EXECUTE is granted and anon EXECUTE is not, so do not broaden grants based on these unauthenticated/invalid-token outcomes. Two management-API SQL errors were separate from the PostgREST application request path.
 - This improves future session correlation but does not implement security-alert rules or notification fan-out. Role-discrepancy detection still requires an explicit eligibility policy; direct-client denied-operation coverage, trusted device-event ingestion, Auth mirror availability, security-alert persistence, and delivery monitoring remain open.
 - No production migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed.
+
+## Section 184 — Bring Android Profile Security controls into one account-protection workspace
+
+- The Android Profile → Security destination provides a compact Material 3 account-protection overview and the existing authenticator verification controls. It intentionally does not include device-security inventory, registered-device history, or device revocation.
+- TOTP controls are shown only when the configured backend supports MFA. Existing verified-factor and pending-factor safeguards remain in place.
+- Notification permission controls remain in Profile → App settings; notification switches are not duplicated in Security. No admin-only passkeys, provider-session inventory, or authentication-event feed is represented as available to mobile roles.
+- Scope limitation: Android does not yet provide an inline signed-in password-change flow or a provider-backed authentication-event timeline in Profile Security. Password recovery remains in the existing sign-in recovery flow.
+- Added `tools/test_android_profile_security_contract.py` and wired it into the Source checks CI workflow. The contract checks the Profile route, TOTP backend gating and safeguards, deliberate exclusion of device-security inventory, and notification-settings separation.
+- No production Supabase migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed. Exact-head Android debug/release builds and CI remain required before merge.
+
+## Section 185 — SUPERSEDED by Section 187: earlier Android privacy notice scope
+
+- Expand Profile → Privacy & account's notice into readable sections for information handled, response purposes, location awareness, data-subject rights, and retention/service-provider/request limitations.
+- Describe only the categories already disclosed by the app: account/contact details, GPS location fixes, emergency request notes, and incident chat. Explain their response/coordination purpose without inventing additional data categories or processing uses.
+- Remove unsupported blanket claims that all data is transmitted over encrypted channels or retained strictly for audit compliance. The in-app notice now explicitly says it does not publish a specific retention period, a complete service-provider list, or a named privacy contact.
+- Explain that lawful-basis detail and additional processing uses must be covered by TACRU's official privacy policy. Describe RA 10173 rights as subject to applicable conditions and exceptions, rather than implying every request is automatically granted.
+- Clarify that location-sharing behavior depends on the active response flow and Android permission state; direct users to TACRU's official support channel for clarification rather than implying a location-control screen exists.
+- Historical note: the earlier version stated that account deletion could not be requested in-app. Section 187 replaces that copy with an explanation of the Admin-controlled terminal soft-delete access state; no requester submission or request tracking is provided.
+- Extend the Android Profile source contract to check these notice sections and guard against reintroducing the unsupported retention/encryption claims.
+- This is a client-side disclosure and presentation update only. No backend endpoint, retention policy, privacy contact, data export, deletion workflow, database schema, migration, Auth setting, or production data was changed. TACRU must still supply and approve the authoritative privacy policy details before this notice can be treated as complete legal documentation.
+
+
+## Section 186 — SUPERSEDED by Section 187: earlier Privacy & account layout
+
+- Replace the former plain information card with a Material 3 privacy overview surface, a concise RA 10173 context label, and visually separated data-category rows for contact details, GPS location fixes, and emergency activity.
+- Historical note: the earlier layout described account deletion as unavailable. Section 187 supersedes that content with a concise Admin soft-delete explanation, including retained records and terminal status. The page still provides no requester submission, withdrawal, or tracking control.
+- Use theme-driven tonal surfaces, typography hierarchy, shape tokens, and category icons so the information is easier to scan on compact and expanded layouts.
+- Extend the Android Profile source contract to guard the privacy overview, category rows, notice action, and accurate Admin-controlled soft-delete explanation.
+- This historical presentation change was later superseded by Section 187's Admin lifecycle implementation. Do not treat this section as the current account-lifecycle behavior.
+
+
+## Section 187 — Replace account-deletion requests with terminal soft deletion
+
+- Supersede the requester-submitted deletion-request design. TACResQ does not create a requester queue, approval/rejection workflow, withdrawal action, or public deletion-request route.
+- Extend the existing Admin account-lifecycle state with a terminal `deleted` status. The Admin directory exposes status controls only for non-Admin accounts and requires an operator reason plus exact `DELETE` confirmation for soft deletion.
+- Require the existing AAL2/TOTP plus recent-WebAuthn-protected Admin lifecycle RPC, target-row lock, expected-status compare-and-set, self/Admin-target protection, active-assignment guard, and atomic immutable audit event.
+- Soft deletion changes lifecycle metadata only. It blocks normal account operations through the current-database-state active-account guards while retaining the Auth identity, profile, incidents, assignments, chat, location, media, notifications, FCM/SOS metadata, and audit history.
+- Deleted accounts are terminal in this workflow and cannot be reactivated. Suspended accounts may still be reactivated through the existing lifecycle control.
+- Profile → Privacy & account explains the Admin-controlled access-state behavior without offering a request submission button or external request link.
+- Physical Auth/profile deletion, data anonymization, retention scheduling, and legal erasure decisions remain out of scope. Do not imply that a soft-delete flag satisfies every statutory erasure obligation.
+
+## Section 188 — Validate the retained-data soft-delete boundary
+
+- Add a forward migration that extends profile lifecycle constraints and the existing Admin transition RPC without adding new public callable endpoints or direct client table grants.
+- Update the Admin account directory to show Active, Suspended, or Deleted state and provide reasoned lifecycle actions. Deleted accounts remain visible for audit/record continuity and cannot be reactivated from the UI.
+- Add source and browser contracts for terminal status, typed confirmation, reason validation, blocked account operations, retained records, and the absence of requester submission/withdrawal APIs.
+- Update the callable inventory and security crosswalk to remove obsolete request RPC signatures and retain the existing lifecycle RPC as the single Admin transition entry point.
+- Keep the migration repository-only until explicit approval. Exact-head CI, clean Supabase/PostgreSQL replay, SQL authorization checks, Android builds, and browser verification are required before merge.
+- No production migration, live account status change, Auth identity deletion, data cleanup, or deployment is performed by this PR.

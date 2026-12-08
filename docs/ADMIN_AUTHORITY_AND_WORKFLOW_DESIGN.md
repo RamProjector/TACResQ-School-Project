@@ -41,7 +41,7 @@ The first implementation scope is the Supabase identity path used by the dispatc
 - Prevent self-promotion and self-granting through profile updates. The current proposed RPC cannot promote, demote, or edit Admin accounts; first-admin provisioning and later Admin membership changes remain trusted-operator operations.
 - Define permitted transitions per role instead of accepting arbitrary role strings.
 - Deactivation/revocation must invalidate or constrain active sessions/tokens where supported.
-- Do not permit account deletion if it would erase required incident/audit history; prefer controlled deactivation.
+- Do not physically delete an account if it would erase required incident/audit history. The current Supabase workflow uses an Admin-controlled terminal soft-delete access flag, retains the profile/Auth identity and related records, and blocks normal protected operations; this is not a claim of legal erasure or Google Play compliance.
 
 ### 3. Audit trail
 - The current proposed audit table records actor profile, target profile, action, old/new role, timestamp, and required reason for successful role changes. Result/correlation IDs and denied-attempt logging remain follow-up requirements.

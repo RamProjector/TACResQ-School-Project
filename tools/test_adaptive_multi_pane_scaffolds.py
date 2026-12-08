@@ -26,7 +26,7 @@ assert "ProfilePage(\"Account\"" in profile
 assert "ProfilePage(\"Security\"" in profile
 assert "ProfilePage(\"App settings\"" in profile
 assert "ProfilePage(\"Privacy & account\"" in profile
-assert "ProfilePage(\"Safety & help\"" in profile
+assert "ProfilePage(\"Safety & guidance\"" in profile
 
 assert "rememberListDetailPaneScaffoldNavigator<Long>(" in source
 assert "NavigableListDetailPaneScaffold(" in source

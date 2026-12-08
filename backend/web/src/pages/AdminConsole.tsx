@@ -27,6 +27,7 @@ import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
 import AdminAccountSessions from "@/components/AdminAccountSessions";
+import AdminAccountLifecycleControl from "@/components/AdminAccountLifecycleControl";
 import AdminRecoveryEvidence from "@/components/AdminRecoveryEvidence";
 import AdminAttachmentInventory from "@/components/AdminAttachmentInventory";
 import {
@@ -1165,7 +1166,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <div className="admin-nav-entry" key={id}>
               {index === 0 && <div className="admin-navigation__group-label">WORKSPACE</div>}
               {index === 1 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">GOVERNANCE</div>}
-              {index === 4 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
+              {index === 2 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PRIVACY</div>}
+              {index === 5 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
               <button type="button" className={"admin-nav-item" + (activeSection === id ? " admin-nav-item--active" : "")} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={activeSection === id ? "page" : undefined} onClick={() => navigateToSection(id)}>
                 <AdminNavigationIcon name={icon} size={17} /><span>{label}</span>
               </button>
@@ -1401,7 +1403,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                   ) : filteredUsers.map((user) => (
                     <Fragment key={user.id}>
                       <tr className={expandedAccountId === user.id ? "admin-account-row--expanded" : undefined}>
-                        <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small></span></div></td>
+                        <td><div className="admin-account"><span className="admin-account__avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.email}</small><small className="admin-account__id">Profile #{user.id}</small><small className="admin-account__id">Access: {user.account_status === "deleted" ? "Deleted" : user.account_status === "suspended" ? "Suspended" : "Active"}</small></span></div></td>
                         <td><span className={"admin-role admin-role--" + user.role}>{displayRole(user.role)}</span></td>
                         <td className="admin-date">{formatDate(user.created_at)}</td>
                         <td>
@@ -1418,6 +1420,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                             </button>
                             {user.role === "admin" ? (
                               <span className="admin-provisioned">Operator managed</span>
+                            ) : user.account_status === "deleted" ? (
+                              <span className="admin-provisioned">Terminal account</span>
                             ) : (
                               <button
                                 className="admin-change-role"
@@ -1443,6 +1447,20 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                               <div><span>Profile identifier</span><strong>#{user.id}</strong></div>
                               <div><span>Account role</span><strong>{displayRole(user.role)}</strong></div>
                               <div><span>Account created</span><strong>{formatDate(user.created_at)}</strong></div>
+                              {user.role !== "admin" && <AdminAccountLifecycleControl
+                                profileId={user.id}
+                                accountName={user.name}
+                                status={user.account_status}
+                                onUpdated={(nextStatus) => {
+                                  setUsers((current) => current.map((entry) =>
+                                    entry.id === user.id ? { ...entry, account_status: nextStatus } : entry
+                                  ));
+                                  setDirectoryLoadedAt(new Date().toISOString());
+                                  if (accountActivityAccountId === user.id) {
+                                    void loadAccountActivity({ ...user, account_status: nextStatus });
+                                  }
+                                }}
+                              />}
                               <div className="admin-account-activity">
                                 <button
                                   className="admin-account-details"
@@ -1470,7 +1488,9 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                         <ul>
                                           {accountActivityEvents.map((event) => (
                                             <li key={event.event_id}>
-                                              <span>{event.summary}</span>
+                                              <span>{event.source === "account_lifecycle_audit_logs" && event.event_type === "account_soft_deleted"
+                                                ? "Account soft-deleted (records retained)"
+                                                : event.summary}</span>
                                               <small>{event.source.replaceAll("_", " ")} · {formatManilaDateTime(event.occurred_at)}</small>
                                             </li>
                                           ))}

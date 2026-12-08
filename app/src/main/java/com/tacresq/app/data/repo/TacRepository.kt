@@ -424,6 +424,24 @@ class TacRepository(
         store.clearRecoverySession()
     }
 
+    val supportsPasswordChange: Boolean get() = api is TacPasswordRecoveryApi
+
+    suspend fun updateSignedInPassword(password: String): Result<Unit> = call {
+        require(password.length >= 8) { "Use at least 8 characters for your new password." }
+        val accessToken = tokenHolder.value?.takeIf(String::isNotBlank)
+            ?: throw ApiException("Sign in again before changing your password.")
+        if (sessionState.value !is SessionState.LoggedIn) {
+            throw ApiException("Your session is no longer active. Sign in again before changing your password.")
+        }
+        val passwordApi = api as? TacPasswordRecoveryApi
+            ?: throw ApiException("Password changes are unavailable with the configured backend.")
+        val mfaApi = api as? TacMfaApi
+        if (mfaApi != null && mfaApi.requiresMfaForSession(accessToken)) {
+            throw ApiException("Your session needs authenticator verification. Sign out and sign in again before changing your password.")
+        }
+        passwordApi.updatePassword(accessToken, password)
+    }
+
     val supportsTotp: Boolean get() = api is TacMfaApi
 
     suspend fun totpFactors(): Result<List<TotpFactor>> = call {

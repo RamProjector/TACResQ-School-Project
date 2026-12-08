@@ -35,7 +35,7 @@ This register tracks visible UI findings from source review. A change is not con
 ### Profile
 - Name, email, and role were repeated in both the identity header and the account-details list. Removed the duplicate rows while retaining the optional mobile number.
 - Step-Up Security / OTP was a local-only switch with no verification backend or security effect. Removed it rather than implying that sensitive operations were protected.
-- Account deletion confirmation claimed a request was submitted, but its callback only changed a local message. Replaced the false success path with an explicit information dialog stating that in-app submission is not connected.
+- The earlier requester-side account-deletion request action was removed. Profile → Privacy & account now explains the Admin-controlled terminal soft-delete boundary; it does not submit, withdraw, or track a deletion request. The Admin lifecycle action retains the Auth identity and all related records while blocking normal protected TACResQ operations.
 - Location-sharing copy incorrectly implied sharing only occurred while the app was open. Updated it to reflect the responder screen's documented background-sharing behavior for an active en-route response with sharing enabled.
 
 ### Messages and notifications
@@ -53,7 +53,7 @@ This register tracks visible UI findings from source review. A change is not con
 
 ## Follow-up review required
 - Implement password recovery through a real Supabase Auth recovery endpoint, including redirect/deep-link handling and a confirmation/error state, before restoring an email-send action.
-- Implement a real account-deletion request workflow only after the authorized operator, request destination, identity verification, audit requirements, retention exceptions, and server-side state transition are defined. Do not restore a success state without a confirmed backend response.
+- Do not restore a requester-submitted account-deletion request workflow. The current policy is Admin-controlled terminal soft deletion with retained data; any separate Google Play or statutory erasure obligation requires a controller-approved policy and must not be inferred from the soft-delete flag.
 - Add step-up verification only when a real server-enforced challenge flow exists; a local preference is not a security control.
 - Review privacy-notice statements about controller identity, retention, lawful basis, encryption, and contact channels with the responsible organization before treating the notice as legally approved.
 - Verify Profile, chat, and notification layouts on compact phones, landscape, split-screen, and expanded windows.

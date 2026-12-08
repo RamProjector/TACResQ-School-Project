@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type TacruRole = "requester" | "responder" | "driver" | "dispatcher" | "admin";
 export type AdminManagedRole = Exclude<TacruRole, "admin">;
-export interface AdminUser { id: number; name: string; email: string; role: TacruRole; duty_status: DutyStatus | null; account_status: "active" | "suspended"; created_at: string; }
+export interface AdminUser { id: number; name: string; email: string; role: TacruRole; duty_status: DutyStatus | null; account_status: "active" | "suspended" | "deleted"; created_at: string; }
 export interface AdminAuditEvent { id: number; actor_user_id: number | null; actor_identity: string; target_user_id: number | null; action: "user_role_changed"; old_role: TacruRole; new_role: TacruRole; reason: string; created_at: string; }
 export type AdminInvestigationCategory = "all" | "administrative" | "authentication" | "operations" | "incident" | "assignment";
 export type AdminInvestigationSource = "all" | "admin_audit_logs" | "account_lifecycle_audit_logs" | "supabase_auth_audit_logs" | "incident_status_logs" | "incident_claimability_logs" | "incident_request_edit_logs" | "incident_assignment_events" | "app_action_audit_logs" | "device_security_events" | "api_operation_logs" | "fcm_delivery_attempts" | "incident_chat_upload_events";
@@ -21,7 +21,7 @@ export interface AdminInvestigationEvent {
   details: Record<string, unknown>;
 }
 export interface AdminInvestigationPage { contract_version: "session_trace_v1"; events: AdminInvestigationEvent[]; total_count: number; }
-export interface AdminAccountLifecycleEvent { id: number; actor_profile_id: number; actor_identity: string; target_profile_id: number; target_name: string; action: "account_suspended" | "account_reactivated"; previous_status: "active" | "suspended"; new_status: "active" | "suspended"; reason: string; created_at: string; }
+export interface AdminAccountLifecycleEvent { id: number; actor_profile_id: number; actor_identity: string; target_profile_id: number; target_name: string; action: "account_suspended" | "account_reactivated" | "account_soft_deleted"; previous_status: "active" | "suspended"; new_status: "active" | "suspended" | "deleted"; reason: string; created_at: string; }
 export interface AdminAccountLifecyclePage { events: AdminAccountLifecycleEvent[]; total_count: number; }
 export type AdminRecoveryEvidenceType = "backup_created" | "checksum_verified" | "restore_drill_passed" | "restore_drill_failed" | "recovery_configuration_reviewed";
 export type AdminRecoveryEvidenceProvider = "supabase_database" | "supabase_storage" | "supabase_auth" | "render" | "fcm" | "other";
@@ -194,7 +194,7 @@ type TacruDatabase = {
       api_active_responder_locations: { Args: Record<string, never>; Returns: ResponderLocation[] };
       api_admin_list_users_page: { Args: { p_limit: number; p_offset: number; p_query: string; p_role: string }; Returns: { users: AdminUser[]; total_count: number } };
       api_admin_set_user_role: { Args: { p_user_id: number; p_role: AdminManagedRole; p_reason: string }; Returns: AdminRoleChangeResult };
-      api_admin_set_account_status: { Args: { p_target_profile_id: number; p_expected_account_status: "active" | "suspended"; p_account_status: "active" | "suspended"; p_reason: string }; Returns: Record<string, unknown> };
+      api_admin_set_account_status: { Args: { p_target_profile_id: number; p_expected_account_status: "active" | "suspended"; p_account_status: "active" | "suspended" | "deleted"; p_reason: string }; Returns: Record<string, unknown> };
       api_admin_list_audit_logs: { Args: { p_limit: number }; Returns: AdminAuditEvent[] };
       api_admin_list_audit_logs_page: { Args: { p_limit: number; p_offset: number; p_query: string; p_action: string; p_from: string | null; p_to: string | null; p_actor_user_id: number | null; p_target_user_id: number | null }; Returns: { events: AdminAuditEvent[]; total_count: number } };
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
@@ -346,7 +346,7 @@ function throwAdminError(error: { code?: string; message?: string } | null) {
   if (error.code === "42501") throw new Error("Administrator access and a verified authenticator session are required.");
   if (error.code === "22023") throw new Error(error.message || "The requested administrative change is not valid.");
   if (error.code === "P0002") throw new Error("The selected account could not be found.");
-  if (error.code === "55006") throw new Error("Release or complete this account’s active incident assignments before suspending it.");
+  if (error.code === "55006") throw new Error("Release or complete this account’s active incident assignments before changing its access status.");
   if (error.code === "PGRST202") throw new Error("The audit-history database function is not installed. The database migration must be applied before this page can load.");
   if (error.code === "PGRST301" || error.code === "PGRST302") throw new Error("Your administrator session could not be verified. Sign in again and complete the authenticator check.");
   if (error.code === "57014") throw new Error("The audit query took too long. Narrow the date range or search filters and try again.");
@@ -395,7 +395,7 @@ export async function getAdminUsersPage(limit: number, offset: number, query: st
       || typeof user.email !== "string" || !user.email.trim()
       || !roles.has(user.role)
       || (user.duty_status !== null && !dutyStatuses.has(user.duty_status))
-      || !["active", "suspended"].includes(user.account_status)
+      || !["active", "suspended", "deleted"].includes(user.account_status)
       || typeof user.created_at !== "string"
       || !Number.isFinite(Date.parse(user.created_at))
     ) {
@@ -567,7 +567,7 @@ export async function setAdminUserRole(userId: number, role: AdminManagedRole, r
   }
   return result;
 }
-export async function setAdminAccountStatus(profileId: number, expectedStatus: "active" | "suspended", status: "active" | "suspended", reason: string): Promise<void> {
+export async function setAdminAccountStatus(profileId: number, expectedStatus: "active" | "suspended", status: "active" | "suspended" | "deleted", reason: string): Promise<void> {
   const { data, error } = await getSupabase().rpc("api_admin_set_account_status", {
     p_target_profile_id: profileId, p_expected_account_status: expectedStatus, p_account_status: status, p_reason: reason,
   });
@@ -1056,9 +1056,9 @@ export async function getAdminAccountLifecycleEvents(limit = 5, offset = 0): Pro
       || !Number.isSafeInteger(event.target_profile_id) || event.target_profile_id < 1
       || typeof event.actor_identity !== "string" || !event.actor_identity.trim()
       || typeof event.target_name !== "string" || !event.target_name.trim()
-      || !["account_suspended", "account_reactivated"].includes(event.action)
+      || !["account_suspended", "account_reactivated", "account_soft_deleted"].includes(event.action)
       || !["active", "suspended"].includes(event.previous_status)
-      || !["active", "suspended"].includes(event.new_status)
+      || !["active", "suspended", "deleted"].includes(event.new_status)
       || typeof event.reason !== "string" || event.reason.length < 10 || event.reason.length > 500
       || typeof event.created_at !== "string" || !Number.isFinite(Date.parse(event.created_at))) {
       throw new Error("The account lifecycle service returned an invalid event.");

@@ -174,7 +174,7 @@ assert "NavigableListDetailPaneScaffold(" in profile_screen, "Profile must rende
 assert "BackNavigationBehavior.PopUntilContentChange" in profile_screen, "Profile subpages must support system Back"
 assert "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key)" in profile_screen, "Profile navigation items must open detail destinations"
 assert "navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)" in profile_screen, "Compact Profile detail screens must return to the Profile overview"
-for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & help"):
+for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & guidance"):
     assert f'ProfilePage("{page}"' in profile_screen, f"Profile navigation missing {page} destination"
 for safety_item in ("Emergency help", "Confirm your location", "Location sharing", "Personal information"):
     assert safety_item in profile_screen, f"Profile safety guidance missing: {safety_item}"
@@ -435,12 +435,16 @@ for required in (
 ):
     assert required in app_root, f"Profile notification settings integration missing: {required}"
 for required in (
-    'androidx.compose.material3.Switch(',
     'onRequestNotificationPermission()',
     'onOpenNotificationSettings()',
     '"App settings"',
+    '"Enable notifications"',
+    '"Manage notification permission"',
 ):
     assert required in profile_screen, f"Profile notification settings entry missing: {required}"
+assert "androidx.compose.material3.Switch(" not in profile_screen, (
+    "Profile must not present Android notification permission as a persistent in-app switch."
+)
 # The inbox no longer repeats the optional-push explanation; notification settings live under Profile > App settings.
 assert "Manage Android notification settings" not in inbox_screen, "Settings shortcut must not remain in the notification inbox"
 assert "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)" in app_root, "Notification switch must refresh after returning from Android settings"
@@ -547,6 +551,8 @@ assert 'android:fillColor="#0B2035"' not in notification_icon, (
 
 profile_section = profile_screen
 assert '"App settings"' in profile_section, "Profile must group preferences under App settings"
-assert 'onCheckedChange = { enabled ->' in profile_section, "Profile notification switch must handle activation changes"
+assert '"Enable notifications"' in profile_section and '"Manage notification permission"' in profile_section, (
+    "Profile must expose explicit actions for Android notification permission state."
+)
 inbox = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
 assert "Manage Android notification settings" not in inbox, "Notification settings shortcut must not remain in the inbox"
