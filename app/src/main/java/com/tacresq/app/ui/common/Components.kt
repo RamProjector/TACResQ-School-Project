@@ -308,7 +308,7 @@ fun IncidentCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Stretch,
+            verticalAlignment = Alignment.Top,
         ) {
             Surface(
                 modifier = Modifier.width(4.dp).heightIn(min = 112.dp),
