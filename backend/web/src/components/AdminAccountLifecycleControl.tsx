@@ -51,6 +51,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
           <strong>Deleted · access blocked</strong>
           <span>The profile and related emergency, assignment, message, and audit records remain stored. This terminal status cannot be reactivated here.</span>
         </div>
+        {feedback && <p role={feedbackError ? "alert" : "status"}>{feedback}</p>}
       </section>
     );
   }
@@ -70,9 +71,9 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
           placeholder="Explain the operational reason (10–500 characters)." disabled={busy} />
         <small>{reason.trim().length}/500 · at least 10 characters</small>
       </label>
-      {nextStatus === "deleted" && (
+      {(
         <label>
-          <span>Type DELETE to confirm permanent access deactivation</span>
+          <span>Type DELETE to confirm soft deletion</span>
           <input value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
             autoComplete="off" spellCheck={false} disabled={busy} />
           <small>Only access is disabled. TACResQ data and related records are retained.</small>
