@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Regression checks: terminal incidents must never be shown as active."""
+"""Regression checks: pending, active-response, and closed queues stay disjoint."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 
-assert "val activeIncidents = state.incidents.filter { it.status.isActive }" in screen, (
-    "The active incident collection must use the shared lifecycle predicate."
+assert """val activeIncidents = state.incidents.filter { it.status in setOf(
+        IncidentStatus.ASSIGNED,
+        IncidentStatus.EN_ROUTE,
+        IncidentStatus.ON_SCENE,
+        IncidentStatus.TRANSPORTING,
+    ) }""" in screen, (
+    "The active response collection must exclude pending requests and terminal incidents."
 )
 assert 'items(activeIncidents, key = { "active-" + it.id })' in screen, (
     "The Active incidents section must render the filtered active collection."
@@ -63,7 +68,7 @@ closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty())")
 closed_end = dispatcher.index('SectionHeading(\n                "Field units"', closed_start)
 closed_history = dispatcher[closed_start:closed_end]
 assert "items(recentClosedIncidents, key = { \"closed-${it.id}\" })" in closed_history
-assert "StatusPill(incident.status)" in closed_history
+assert "IncidentCard(incident)" in closed_history and "StatusPill(incident.status)" not in closed_history, (\n    "Closed cards must show the status once, through their shared card header."\n)
 assert "View assignment history" in closed_history
 for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandidate =", "onOpenChat("):
     assert forbidden not in closed_history, (
