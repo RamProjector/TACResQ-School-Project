@@ -54,6 +54,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.KeyboardOptions
@@ -928,6 +931,7 @@ fun ProfileScreen(
                                                                             } else {
                                                                                 deletionFeedback = "The request is no longer available to withdraw. Refresh its status."
                                                                                 deletionFeedbackIsSuccess = false
+                                                                                deletionRequest = null
                                                                                 deletionStatusLoaded = false
                                                                                 deletionStatusError = "The request status changed. Check the latest status before submitting another request."
                                                                             }
@@ -967,7 +971,14 @@ fun ProfileScreen(
                                                 }
                                             }
                                             deletionFeedback?.let {
-                                                Text(it, style = MaterialTheme.typography.bodySmall, color = if (deletionFeedbackIsSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                                Text(
+                                                    it,
+                                                    modifier = Modifier.semantics {
+                                                        liveRegion = if (deletionFeedbackIsSuccess) LiveRegionMode.Polite else LiveRegionMode.Assertive
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (deletionFeedbackIsSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                                )
                                             }
                                         }
                                     }
