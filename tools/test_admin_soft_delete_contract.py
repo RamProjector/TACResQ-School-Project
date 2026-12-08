@@ -37,7 +37,8 @@ assert "private.api_admin_set_account_status_webauthn_internal(" in webauthn
 
 # The Admin UI requires an audit reason and explicit confirmation for terminal deletion.
 assert 'setadminaccountstatus(profileid, status, next, reason.trim())' in admin_ui.lower()
-assert 'confirmation === "DELETE"' in admin_ui
+assert 'confirmation !== "DELETE"' in admin_ui
+assert "Confirm soft deletion" in admin_ui
 assert 'mark account deleted' in admin_ui.lower()
 assert "database records were retained" in admin_ui.lower()
 assert 'status === "deleted"' in admin_ui
