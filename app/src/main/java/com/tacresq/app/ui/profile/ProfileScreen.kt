@@ -503,47 +503,20 @@ fun ProfileScreen(
                                     ) { Text("Sign out") }
                                 }
                                 "Security" -> {
-                                    Surface(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.extraLarge,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                Surface(
-                                                    modifier = Modifier.size(48.dp),
-                                                    shape = MaterialTheme.shapes.medium,
-                                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        androidx.compose.material3.Icon(
-                                                            Icons.Outlined.Security,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(25.dp),
-                                                        )
-                                                    }
-                                                }
-                                                Column(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                                ) {
-                                                    Text("Secure your account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                                    Text("Manage the credentials used to sign in to TACResQ.", style = MaterialTheme.typography.bodySmall)
-                                                }
-                                            }
-                                            Text(
-                                                "Keep your password private and use an authenticator code as an additional sign-in check.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                            )
-                                        }
+                                        Text(
+                                            "Secure your account",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            "Manage the password and authenticator used to sign in to TACResQ.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
 
                                     Text(
@@ -555,21 +528,13 @@ fun ProfileScreen(
                                     ProfileInfoCard {
                                         SecurityCapabilityRow(
                                             title = "Password",
-                                            description = if (repository.supportsPasswordChange) {
-                                                "Password updates are supported by this backend."
-                                            } else {
-                                                "Password updates are not supported by this backend."
-                                            },
+                                            description = "Change your TACResQ sign-in password.",
                                             available = repository.supportsPasswordChange,
                                         )
                                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                         SecurityCapabilityRow(
                                             title = "Authenticator",
-                                            description = if (repository.supportsTotp) {
-                                                "Authenticator setup and management are supported by this backend."
-                                            } else {
-                                                "Authenticator setup and management are not supported by this backend."
-                                            },
+                                            description = "Add or manage an authenticator app for two-step verification.",
                                             available = repository.supportsTotp,
                                         )
                                     }
@@ -1170,11 +1135,6 @@ private fun SecurityCapabilityRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
-            modifier = Modifier.size(10.dp),
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        ) {}
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -1183,13 +1143,13 @@ private fun SecurityCapabilityRow(
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            shape = MaterialTheme.shapes.large,
             color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             contentColor = if (available) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
             Text(
-                if (available) "Available" else "Not available",
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                if (available) "Supported" else "Unavailable",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
             )
