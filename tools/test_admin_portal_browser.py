@@ -156,6 +156,27 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
         "account_status": "active",
         "created_at": "2026-10-01T00:00:00.000Z",
     }
+    deletion_requests: list[dict[str, Any]] = [{
+        "request_id": "33333333-4444-4555-8666-777777777777",
+        "profile_id": 1002,
+        "requester_name": "Test Requester",
+        "status": "requested",
+        "reason": "I no longer need the account.",
+        "requested_at": "2026-12-08T00:00:00+00:00",
+        "reviewed_at": None,
+        "reviewed_by": None,
+        "review_note": None,
+        "completed_at": None,
+        "event_history": [{
+            "action": "request_submitted",
+            "actor_profile_id": 1002,
+            "previous_status": None,
+            "new_status": "requested",
+            "note": "I no longer need the account.",
+            "created_at": "2026-12-08T00:00:00+00:00",
+        }],
+    }]
+    self_deletion_request: dict[str, Any] | None = None
 
     notification_fixtures: list[dict[str, Any]] = [
         {
@@ -179,7 +200,7 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
     ]
 
     def handle(route: Route) -> None:
-        nonlocal device_event_history_calls, global_device_event_calls
+        nonlocal device_event_history_calls, global_device_event_calls, self_deletion_request
         request = route.request
         url = request.url
         if request.method == "OPTIONS":
@@ -331,6 +352,103 @@ def mock_supabase(page: Page, *, login: str, role: str | None = None, aal: str =
                 "events": list(reversed(managed_lifecycle_events)),
                 "total_count": len(managed_lifecycle_events),
             })
+            return
+
+        if "/rest/v1/rpc/api_admin_list_account_deletion_requests" in url:
+            params = request.post_data_json or {}
+            offset = max(0, int(params.get("p_offset") or 0))
+            limit = max(1, min(100, int(params.get("p_limit") or 25)))
+            fulfill_json(route, {
+                "requests": [dict(item) for item in deletion_requests[offset:offset + limit]],
+                "total_count": len(deletion_requests),
+            })
+            return
+
+        if "/rest/v1/rpc/api_admin_review_account_deletion_request" in url:
+            params = request.post_data_json or {}
+            request_id = params.get("p_request_id")
+            action = params.get("p_action")
+            note = str(params.get("p_note") or "").strip()
+            selected = next((item for item in deletion_requests if item["request_id"] == request_id), None)
+            if selected is None or selected["status"] not in {"requested", "in_review"}:
+                fulfill_json(route, {"code": "P0002", "message": "Request is not reviewable"}, status=400)
+                return
+            if action in {"approve", "reject"} and len(note) < 10:
+                fulfill_json(route, {"code": "22023", "message": "Review note is required"}, status=400)
+                return
+            previous_status = selected["status"]
+            if action == "start_review" and previous_status == "requested":
+                selected["status"] = "in_review"
+                event_action = "review_started"
+            elif action == "approve":
+                selected["status"] = "approved"
+                selected["reviewed_at"] = datetime.now().astimezone().isoformat()
+                selected["reviewed_by"] = 1001
+                selected["review_note"] = note
+                event_action = "request_approved"
+            elif action == "reject":
+                selected["status"] = "rejected"
+                selected["reviewed_at"] = datetime.now().astimezone().isoformat()
+                selected["reviewed_by"] = 1001
+                selected["review_note"] = note
+                event_action = "request_rejected"
+            else:
+                fulfill_json(route, {"code": "22023", "message": "Unsupported review action"}, status=400)
+                return
+            selected["event_history"].append({
+                "action": event_action,
+                "actor_profile_id": 1001,
+                "previous_status": previous_status,
+                "new_status": selected["status"],
+                "note": note or None,
+                "created_at": datetime.now().astimezone().isoformat(),
+            })
+            fulfill_json(route, {
+                "request_id": selected["request_id"],
+                "status": selected["status"],
+                "requested_at": selected["requested_at"],
+                "reviewed_at": selected["reviewed_at"],
+                "reviewed_by": selected["reviewed_by"],
+                "review_note": selected["review_note"],
+            })
+            return
+
+        if "/rest/v1/rpc/api_my_account_deletion_request" in url:
+            fulfill_json(route, dict(self_deletion_request) if self_deletion_request else None)
+            return
+
+        if "/rest/v1/rpc/api_request_account_deletion" in url:
+            params = request.post_data_json or {}
+            if params.get("p_confirmation") != "DELETE":
+                fulfill_json(route, {"code": "22023", "message": "Type DELETE to confirm"}, status=400)
+                return
+            if self_deletion_request and self_deletion_request["status"] in {"requested", "in_review", "approved"}:
+                fulfill_json(route, {
+                    "request_id": self_deletion_request["request_id"],
+                    "status": self_deletion_request["status"],
+                    "requested_at": self_deletion_request["requested_at"],
+                })
+                return
+            self_deletion_request = {
+                "request_id": "44444444-5555-4666-8777-888888888888",
+                "status": "requested",
+                "requested_at": datetime.now().astimezone().isoformat(),
+                "reviewed_at": None,
+                "review_note": None,
+                "completed_at": None,
+            }
+            fulfill_json(route, {
+                "request_id": self_deletion_request["request_id"],
+                "status": self_deletion_request["status"],
+                "requested_at": self_deletion_request["requested_at"],
+            })
+            return
+
+        if "/rest/v1/rpc/api_withdraw_account_deletion_request" in url:
+            withdrawn = bool(self_deletion_request and self_deletion_request["status"] == "requested")
+            if withdrawn and self_deletion_request:
+                self_deletion_request["status"] = "withdrawn"
+            fulfill_json(route, withdrawn)
             return
 
         if "/rest/v1/rpc/api_admin_list_auth_sessions_page" in url:
