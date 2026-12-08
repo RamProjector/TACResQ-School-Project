@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.HelpOutline
@@ -353,16 +354,43 @@ fun ProfileScreen(
                                                 ) { Text("Cancel") }
                                             }
                                         } else {
-                                            ProfileDetail("Name", user.name)
-                                            OutlinedButton(
-                                                onClick = {
-                                                    accountName = user.name
-                                                    accountEditMode = true
-                                                    accountFeedback = null
-                                                },
-                                                enabled = repository.supportsAccountEditing,
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text("Edit name") }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                ) {
+                                                    Text(
+                                                        "Name",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Text(
+                                                        user.name,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        fontWeight = FontWeight.Medium,
+                                                    )
+                                                }
+                                                TextButton(
+                                                    onClick = {
+                                                        accountName = user.name
+                                                        accountEditMode = true
+                                                        accountFeedback = null
+                                                    },
+                                                    enabled = repository.supportsAccountEditing && !accountBusy,
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        imageVector = Icons.Outlined.Edit,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                    Text("Edit", modifier = Modifier.padding(start = 6.dp))
+                                                }
+                                            }
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Text("Mobile verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
