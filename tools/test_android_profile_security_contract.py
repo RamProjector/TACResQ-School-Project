@@ -157,6 +157,9 @@ checks = {
         and "onOpenNotificationSettings()" in app_settings
         and "onRequestNotificationPermission()" in app_settings
         and "androidx.compose.material3.Switch(" not in app_settings
+        and '"Android is blocking notifications. Enable permission to receive response and account updates."' in app_settings
+        and '"Notification access is controlled by Android. TACResQ cannot override a permission denied in system settings."' not in app_settings
+        and "Surface(" not in app_settings.split('"Notifications"', 1)[1]
     ),
     "Profile destinations retain adaptive list-detail navigation and Back behavior": (
         "NavigableListDetailPaneScaffold(" in profile
