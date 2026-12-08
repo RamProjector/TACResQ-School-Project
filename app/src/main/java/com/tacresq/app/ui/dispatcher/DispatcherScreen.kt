@@ -1276,7 +1276,7 @@ private fun IncidentReviewScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            StatusPill(incident.status.label)
+            StatusPill(incident.status)
             Text(incident.type.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "Time unavailable"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
