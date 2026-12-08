@@ -195,6 +195,14 @@ checks = {
         and "api_withdraw_account_deletion_request" in supabase
         and "AccountDeletionRequest" in supabase
     ),
+    "account deletion status shows readable dates and requester-visible review details": (
+        "formatDeletionRequestTimestamp(request.requestedAt)" in profile
+        and "formatDeletionRequestTimestamp(reviewedAt)" in profile
+        and "formatDeletionRequestTimestamp(completedAt)" in profile
+        and '"Review note: $note"' in profile
+        and "DateFormat.getDateTimeInstance" in profile
+        and "request.requestedAt}" not in profile
+    ),
     "account deletion submission waits for a successful status lookup and offers retry on failure": (
         "deletionStatusLoading" in profile
         and "deletionStatusLoaded" in profile
