@@ -23,6 +23,7 @@ import { Brand } from "@/components/Brand";
 import { AdminNavigationIcon, type AdminNavigationIconName } from "@/components/AdminNavigationIcon";
 import AuditLogsPage from "@/pages/AuditLogsPage";
 import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace";
+import AdminAccountDeletionRequests from "@/pages/AdminAccountDeletionRequests";
 import AdminSettingsWorkspace from "@/pages/AdminSettingsWorkspace";
 import AdminNotificationCenter from "@/pages/AdminNotificationCenter";
 import type { AdminPageSize, AdminPreferences, AdminSettingsPage } from "@/pages/adminSettingsTypes";
@@ -56,7 +57,7 @@ type AdminConsoleProps = {
 };
 
 type RoleFilter = "all" | AdminManagedRole | "admin";
-type AdminSection = "overview" | "users" | "audit" | "security" | "recovery" | "settings";
+type AdminSection = "overview" | "users" | "account-requests" | "audit" | "security" | "recovery" | "settings";
 
 type AdminContinuityPage = "recovery" | "attachments";
 
@@ -102,6 +103,7 @@ function readAdminPreferences(): AdminPreferences {
 const adminSections: { id: AdminSection; label: string; icon: AdminNavigationIconName }[] = [
   { id: "overview", label: "Overview", icon: "overview" },
   { id: "users", label: "Users & roles", icon: "users" },
+  { id: "account-requests", label: "Account requests", icon: "account-requests" },
   { id: "audit", label: "System logs", icon: "audit" },
   { id: "security", label: "Security", icon: "security" },
   { id: "settings", label: "Settings", icon: "settings" },
@@ -119,7 +121,7 @@ function resolveAdminSection(search: string): AdminSection {
   if (route === "audit-logs") return "audit";
   // Preserve old bookmarks by moving the former Settings → Sign-in & security URL to Security.
   if (route === "settings" && params.get("adminSettings") === "security") return "security";
-  return ["overview", "users", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
+  return ["overview", "users", "account-requests", "audit", "security", "settings"].includes(route) ? route as AdminSection : "overview";
 }
 
 function displayRole(role: string) {
@@ -1165,7 +1167,8 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             <div className="admin-nav-entry" key={id}>
               {index === 0 && <div className="admin-navigation__group-label">WORKSPACE</div>}
               {index === 1 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">GOVERNANCE</div>}
-              {index === 4 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
+              {index === 2 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PRIVACY</div>}
+              {index === 5 && <div className="admin-navigation__group-label admin-navigation__group-label--spaced">PREFERENCES</div>}
               <button type="button" className={"admin-nav-item" + (activeSection === id ? " admin-nav-item--active" : "")} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={activeSection === id ? "page" : undefined} onClick={() => navigateToSection(id)}>
                 <AdminNavigationIcon name={icon} size={17} /><span>{label}</span>
               </button>
@@ -1500,6 +1503,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
           </section>
 
           {activeSection === "audit" && <AuditLogsPage profile={profile} />}
+          {activeSection === "account-requests" && <AdminAccountDeletionRequests />}
           {activeSection === "security" && (
             <AdminSecurityWorkspace
               profile={profile}
