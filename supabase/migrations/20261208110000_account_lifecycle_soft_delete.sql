@@ -177,10 +177,6 @@ BEGIN
            deleted_at = NULL, deleted_by = NULL, deletion_reason = NULL
      WHERE id = v_target.id;
   ELSIF p_account_status = 'active' THEN
-    IF v_target.account_status = 'deleted' THEN
-      RAISE EXCEPTION 'Soft-deleted accounts are terminal and cannot be reactivated'
-        USING ERRCODE = '42501';
-    END IF;
     v_action := 'account_reactivated';
     UPDATE public.profiles
        SET account_status = 'active',
