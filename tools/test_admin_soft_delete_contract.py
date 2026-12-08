@@ -68,4 +68,11 @@ assert "not private.tacresq_current_account_active()" in (
     ROOT / "supabase/migrations/20261125020825_account_lifecycle_write_guard_triggers.sql"
 ).read_text().lower()
 
+local_sanctum_guard = (ROOT / "backend/src/app/Http/Middleware/EnsureLocalAccountIsActive.php").read_text()
+local_sanctum_model = (ROOT / "backend/src/app/Models/User.php").read_text()
+retention_review = (ROOT / "docs/security/account-deletion-retention-and-processing-review.md").read_text().lower()
+assert "separate laravel sanctum identity boundary" in retention_review
+assert "not linked to supabase auth profiles" in retention_review
+assert "is_suspended" in local_sanctum_guard and "account_status" not in local_sanctum_guard
+assert "'is_suspended' => 'boolean'" in local_sanctum_model
 print("Admin soft-delete source contract OK.")
