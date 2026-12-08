@@ -547,9 +547,10 @@ fun ProfileScreen(
                                                         index = index,
                                                         count = ThemeMode.entries.size,
                                                     ),
-                                                    label = { Text(mode.label) },
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                                )
+                                                ) {
+                                                    Text(mode.label)
+                                                }
                                             }
                                         }
                                         Text(
