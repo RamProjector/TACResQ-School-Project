@@ -665,11 +665,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             item {
                 Text(
                     when {
+                        normalizedSearchQuery.isNotBlank() -> "No matching pending incidents."
                         state.syncError != null ->
                             "No pending incidents in the last loaded queue. Current status is unconfirmed; refresh before relying on this list."
                         state.loading ->
                             "Checking for pending incidents…"
-                        normalizedSearchQuery.isNotBlank() -> "No matching pending incidents."
                         else ->
                             "No pending incidents."
                     },
