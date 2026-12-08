@@ -1,4 +1,4 @@
-.admin-lifecycle-control{display:grid;gap:12px;padding-top:14px;border-top:1px solid var(--admin-border,var(--border,#d8dee8));}
+.admin-lifecycle-control{grid-column:1 / -1;display:grid;gap:12px;padding-top:14px;border-top:1px solid var(--admin-border,var(--border,#d8dee8));}
 .admin-lifecycle-control__status{display:grid;gap:4px;}
 .admin-lifecycle-control__status strong{font-size:13px;font-weight:650;}
 .admin-lifecycle-control__status span,.admin-lifecycle-control label small{font-size:12px;color:var(--admin-muted,#657184);line-height:1.5;}
