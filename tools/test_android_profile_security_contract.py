@@ -131,6 +131,8 @@ checks = {
         "deletionStatusLoading" in profile
         and "deletionStatusLoaded" in profile
         and "deletionStatusError" in profile
+        and "liveRegion = LiveRegionMode.Assertive" in profile
+        and "liveRegion = LiveRegionMode.Polite" in profile
         and "enabled = deletionStatusLoaded" in profile
         and '"Check request status first"' in profile
         and '"Retry status check"' in profile
