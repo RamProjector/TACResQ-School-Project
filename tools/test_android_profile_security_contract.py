@@ -52,7 +52,7 @@ checks = {
         and "val supportsTotp: Boolean get() = api is TacMfaApi" in repository
     ),
     "Security overview uses Material 3 theme roles and accurate backend capability labels": (
-        "MaterialTheme.typography.titleLarge" in security
+        "MaterialTheme.typography.titleMedium" in security
         and "MaterialTheme.colorScheme.secondaryContainer" in profile
         and '"Supported"' in profile
         and '"Unavailable"' in profile
