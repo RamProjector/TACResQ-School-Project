@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
 import com.tacresq.app.R
 import androidx.compose.material3.OutlinedButton
@@ -579,7 +580,7 @@ fun NotificationsAndSafetyScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    "${displayedNotifications.size} loaded · latest 50",
+                                    "${state.items.size} loaded · latest 50",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -639,7 +640,7 @@ fun NotificationsAndSafetyScreen(
                             Spacer(Modifier.weight(1f))
                             if (unreadCount > 0) {
                                 TextButton(
-                                    onClick = { vm.markLoadedAsRead(displayedNotifications) },
+                                    onClick = { vm.markLoadedAsRead(state.items) },
                                     enabled = state.busyIds.isEmpty(),
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                 ) { Text("Mark loaded as read") }
