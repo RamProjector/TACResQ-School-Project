@@ -35,6 +35,9 @@ assert "create or replace function public.api_admin_set_account_status(" not in 
 assert "create function public.api_admin_set_account_status(" in webauthn
 assert "private.tacresq_require_recent_admin_webauthn_step_up()" in webauthn
 assert "private.api_admin_set_account_status_webauthn_internal(" in webauthn
+assert "create or replace function public.api_admin_set_user_role(" in migration
+assert "soft-deleted accounts cannot be changed through role management" in migration
+assert "private.tacresq_require_recent_admin_webauthn_step_up()" in migration
 
 # The Admin UI requires an audit reason and explicit confirmation for terminal deletion.
 assert 'setadminaccountstatus(profileid, status, next, reason.trim())' in admin_ui.lower()
@@ -48,6 +51,8 @@ assert "cannot be reactivated here" in admin_ui.lower()
 assert "AdminAccountLifecycleControl" in admin_console
 assert 'event.event_type === "account_soft_deleted"' in admin_console
 assert "Account soft-deleted (records retained)" in admin_console
+assert 'user.account_status === "deleted" ? (' in admin_console
+assert "Terminal account" in admin_console
 assert 'user.account_status === "deleted"' in admin_console
 assert '"active" | "suspended" | "deleted"' in api
 assert '["active", "suspended", "deleted"]' in api
