@@ -674,7 +674,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 }
                 TextButton(
                     onClick = { vm.openIncidentReview(incident.id) },
-                    modifier = Modifier.align(Alignment.Start).heightIn(min = 44.dp),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
                 ) {
                     Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -692,13 +692,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 TextButton(
                     onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
                     enabled = !state.busy && state.assignmentDataFresh,
-                    modifier = Modifier.align(Alignment.Start).heightIn(min = 44.dp),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
                 ) {
                     Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
                 }
                 TextButton(
                     onClick = { onOpenChat(incident.id) },
-                    modifier = Modifier.align(Alignment.Start).heightIn(min = 44.dp),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
                 ) {
                     Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -859,7 +859,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         expandedHistoryIncidentId = if (showHistory) null else incident.id
                         if (!showHistory) vm.loadAssignmentHistory(incident.id)
                     },
-                    modifier = Modifier.align(Alignment.Start).heightIn(min = 44.dp),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
                 ) { Text(if (showHistory) "Hide assignment history" else "View assignment history") }
                 if (showHistory) {
                     AssignmentHistoryPanel(
@@ -893,7 +893,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                             expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
                             if (!showClosedHistory) vm.loadAssignmentHistory(incident.id)
                         },
-                        modifier = Modifier.align(Alignment.Start).heightIn(min = 44.dp),
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
                     ) { Text(if (showClosedHistory) "Hide assignment history" else "View assignment history") }
                     if (showClosedHistory) {
                         AssignmentHistoryPanel(
