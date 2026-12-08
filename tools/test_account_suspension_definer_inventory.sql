@@ -1,6 +1,6 @@
 -- Regression contract for the clean-replay account-suspension callable inventory.
--- This classifies the current public SECURITY DEFINER entry points; it does NOT
--- claim that any entry point already enforces account_status.
+-- This classifies current public SECURITY DEFINER entry points and verifies the
+-- active-account guards plus terminal soft-delete lifecycle implementation.
 DO $account_suspension_definer_inventory$
 DECLARE
   expected_signature text;
