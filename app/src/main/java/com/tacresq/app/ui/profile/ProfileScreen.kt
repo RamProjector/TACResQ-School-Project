@@ -245,13 +245,6 @@ fun ProfileScreen(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                             )
                         }
-                        if (wideWindow) {
-                            Text(
-                                "Choose a section to view its settings.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
@@ -726,20 +719,12 @@ fun ProfileScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             ) {
-                                                Surface(
-                                                    modifier = Modifier.size(44.dp),
-                                                    shape = MaterialTheme.shapes.large,
-                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        androidx.compose.material3.Icon(
-                                                            Icons.Outlined.DeleteOutline,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(22.dp),
-                                                        )
-                                                    }
-                                                }
+                                                androidx.compose.material3.Icon(
+                                                    Icons.Outlined.DeleteOutline,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(24.dp),
+                                                )
                                                 Column(
                                                     modifier = Modifier.weight(1f),
                                                     verticalArrangement = Arrangement.spacedBy(2.dp),
