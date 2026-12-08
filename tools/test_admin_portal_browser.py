@@ -846,6 +846,7 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Responder")).to_be_visible(timeout=10000)
     expect(page.get_by_text("Test Requester's role changed from Requester to Responder. The action was recorded in the audit log.")).to_be_visible()
+    page.get_by_role("button", name="View details for Test Requester").click()
     page.get_by_label("Audit reason").fill("Account no longer required by the organization")
     page.get_by_role("button", name="Mark account deleted", exact=True).click()
     page.get_by_label("Type DELETE to confirm soft deletion").fill("DELETE")
