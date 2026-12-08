@@ -1,12 +1,14 @@
 package com.tacresq.app.ui.notifications
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -815,74 +817,124 @@ private fun NotificationCard(
     val title = notification.title.orEmpty().ifBlank { "Notification" }
     val body = notification.body.orEmpty().ifBlank { "Open TACResQ to view this update." }
     val eventType = notification.eventType.orEmpty()
+    val isIncidentEvent = eventType.contains("incident", ignoreCase = true)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = if (unread) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
+            containerColor = if (unread) MaterialTheme.colorScheme.surfaceContainerLow
+            else MaterialTheme.colorScheme.surface,
         ),
         border = BorderStroke(
-            1.dp,
-            if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            if (focused) 1.5.dp else 1.dp,
+            if (focused) MaterialTheme.colorScheme.primary
+            else if (unread) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (unread) 1.dp else 0.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (unread) Surface(
-                    modifier = Modifier.size(7.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                ) {}
-                Icon(
-                    painter = painterResource(R.drawable.ic_incident_alert),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (unread || focused) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.fillMaxWidth().height(3.dp).background(
+                        if (focused) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.secondary,
+                    ),
                 )
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
-                )
-                if (unread) Text("Unread", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary)
             }
-            Text(body, style = MaterialTheme.typography.bodyMedium)
-            val incidentLabel = incidentId?.let { "${incidentNumberLabel ?: "Incident update"} · " }.orEmpty()
-            Text(
-                incidentLabel + formatNotificationTime(notification.createdAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (unread || incidentId != null || canAcknowledge) {
-                androidx.compose.foundation.layout.FlowRow(
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (incidentId != null) TextButton(
-                        onClick = { onOpenIncident(incidentId) }, enabled = !busy,
-                    ) { Text(if (eventType == "incident_message") "Conversation" else "Open incident") }
-                    if (canAcknowledge) {
-                        if (notification.acknowledgedAt == null) TextButton(onClick = onAcknowledge, enabled = !busy) {
-                            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            else Text("Acknowledge")
-                        } else Text(
-                            "Acknowledged",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                            style = MaterialTheme.typography.labelMedium,
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isIncidentEvent) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = if (isIncidentEvent) MaterialTheme.colorScheme.onSecondaryContainer
+                        else MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_incident_alert),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (isIncidentEvent) "INCIDENT UPDATE" else "ACCOUNT ALERT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
+                        )
                     }
-                    if (unread) TextButton(onClick = onMarkRead, enabled = !busy) {
-                        if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        else Text("Mark read")
+                    if (unread) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Text(
+                                "Unread",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                Text(body, style = MaterialTheme.typography.bodyMedium)
+                val incidentLabel = incidentId?.let { "${incidentNumberLabel ?: "Incident update"} · " }.orEmpty()
+                Text(
+                    incidentLabel + formatNotificationTime(notification.createdAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (unread || incidentId != null || canAcknowledge) {
+                    androidx.compose.material3.HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    )
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                    ) {
+                        if (incidentId != null) TextButton(
+                            onClick = { onOpenIncident(incidentId) },
+                            enabled = !busy,
+                        ) {
+                            Text(if (eventType == "incident_message") "Open conversation" else "Open incident")
+                        }
+                        if (canAcknowledge) {
+                            if (notification.acknowledgedAt == null) TextButton(
+                                onClick = onAcknowledge,
+                                enabled = !busy,
+                            ) {
+                                if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                else Text("Acknowledge")
+                            } else Text(
+                                "Acknowledged",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (unread) TextButton(onClick = onMarkRead, enabled = !busy) {
+                            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Mark read")
+                        }
                     }
                 }
             }
