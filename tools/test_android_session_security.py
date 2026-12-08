@@ -66,7 +66,12 @@ checks = {
         "signOutWaitsForInFlightPublicationAndClearsAfterward" in read("app/src/test/java/com/tacresq/app/data/repo/SessionPublicationGateTest.kt")
         and "stalePublicationIsRejectedAfterSignOut" in read("app/src/test/java/com/tacresq/app/data/repo/SessionPublicationGateTest.kt")
     ),
-    "backup TOTP enrollment remains visible alongside an existing verified factor": "} else if (verified != null && enrollment == null) {" in totp_ui and "} else if (enrollment != null) {" in totp_ui,
+    "backup TOTP enrollment and stale-factor recovery remain visible alongside verified factors": (
+        "} else if (verified != null && enrollment == null) {" in totp_ui
+        and "} else if (verifiedFactors.isNotEmpty() && enrollment == null) {" in totp_ui
+        and "} else if (enrollment != null) {" in totp_ui
+        and "The previously selected authenticator is no longer available." in totp_ui
+    ),
     "pending TOTP enrollment can be cancelled while a verified factor remains": (
         "if (verifiedFactors.isNotEmpty() && pending != null)" in totp_ui
         and "val factorToCancel = pendingTotpFactorToCancel(factors, pending.id)" in totp_ui
@@ -76,7 +81,11 @@ checks = {
         and 'it.status.equals("unverified", ignoreCase = true)' in totp_ui
     ),
     "TOTP factor selector preserves the chosen verified factor": "selectedBackupFactorIsReturnedWithoutChangingPrimaryFactor" in totp_selection_test and "selectedVerifiedTotpFactor(listOf(primary, backup), backup.id)" in totp_selection_test,
-    "TOTP selector never treats a pending factor as verified": "pendingOrUnknownSelectionFallsBackOnlyToVerifiedFactor" in totp_selection_test and "noVerifiedFactorReturnsNullEvenWhenPendingFactorExists" in totp_selection_test,
+    "TOTP selector rejects stale and pending selections without silently switching factors": (
+        "staleOrPendingSelectionNeverFallsBackToAnotherAuthenticator" in totp_selection_test
+        and "noVerifiedFactorReturnsNullEvenWhenPendingFactorExists" in totp_selection_test
+        and "selectedFactorId == null" in totp_ui
+    ),
         "logout clears local session before attempting remote revocation": logout_flow.index("val capturedToken = tokenHolder.value") < logout_flow.index("endSession()") < logout_flow.index("api.logout(capturedToken)"),
     "remote logout uses the captured token after token holder is cleared": "suspend fun logout(token: String?)" in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text() and 'auth.logout("Bearer $token")' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
     "Supabase logout explicitly revokes only the current device session": '@Query("scope") scope: String = "local"' in (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text(),
