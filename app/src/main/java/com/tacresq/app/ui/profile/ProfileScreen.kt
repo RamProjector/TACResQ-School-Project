@@ -1022,13 +1022,13 @@ fun ProfileScreen(
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text("Your privacy rights", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "The Philippine Data Privacy Act of 2012 (RA 10173) provides data-subject rights, which may include being informed, access, objection, and requesting erasure or blocking, subject to applicable conditions and exceptions. Contact TACRU through its official support channel to ask how to exercise a right or raise a concern.",
+                        "The Philippine Data Privacy Act of 2012 (RA 10173) provides data-subject rights, which may include being informed, access, objection, and requesting erasure or blocking, subject to applicable conditions and exceptions. You can start an account-deletion request from Privacy & account; submission starts a review and does not immediately delete your sign-in identity or emergency-response records.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text("Retention, service providers, and requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "This in-app notice does not publish a specific retention period, a complete list of service providers, or a named privacy contact. Ask TACRU through its official support channel for the current policy and applicable procedures. Do not treat this screen as confirmation that a request has been submitted.",
+                        "This in-app notice does not publish a specific retention period, a complete list of service providers, a verified external account-deletion webpage, or a named privacy contact. A deletion request is reviewed before any account data is removed; emergency-response and audit records may be subject to retention obligations. Ask TACRU through its official support channel for the current policy and applicable procedures. Reading this notice does not submit a request.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
