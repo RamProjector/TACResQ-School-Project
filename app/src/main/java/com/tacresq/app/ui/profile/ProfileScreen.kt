@@ -114,7 +114,7 @@ fun ProfileScreen(
     var showAccountDeletionDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var deletionConfirmation by rememberSaveable(user.id) { mutableStateOf("") }
-    var deletionReason by rememberSaveable(user.id) { mutableStateOf("") }
+    var deletionReason by remember(user.id) { mutableStateOf("") }
     var deletionBusy by remember(user.id) { mutableStateOf(false) }
     var deletionFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
     var deletionFeedbackIsSuccess by rememberSaveable(user.id) { mutableStateOf(false) }
