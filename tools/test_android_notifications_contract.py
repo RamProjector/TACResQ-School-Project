@@ -174,7 +174,7 @@ assert "NavigableListDetailPaneScaffold(" in profile_screen, "Profile must rende
 assert "BackNavigationBehavior.PopUntilContentChange" in profile_screen, "Profile subpages must support system Back"
 assert "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key)" in profile_screen, "Profile navigation items must open detail destinations"
 assert "navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)" in profile_screen, "Compact Profile detail screens must return to the Profile overview"
-for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & help"):
+for page in ("Account", "Security", "App settings", "Privacy & account", "Safety & guidance"):
     assert f'ProfilePage("{page}"' in profile_screen, f"Profile navigation missing {page} destination"
 for safety_item in ("Emergency help", "Confirm your location", "Location sharing", "Personal information"):
     assert safety_item in profile_screen, f"Profile safety guidance missing: {safety_item}"
