@@ -438,7 +438,12 @@ fun ProfileScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         ) { Text("Refresh phone status") }
                                         phoneFeedback?.let {
-                                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                it,
+                                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Text("Sign-in email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -501,7 +506,12 @@ fun ProfileScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         ) { Text("Refresh after email verification") }
                                         accountFeedback?.let {
-                                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                it,
+                                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                         ProfileDetail("Role", user.role.label)
                                     }
