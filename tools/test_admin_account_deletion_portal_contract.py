@@ -46,6 +46,14 @@ checks = {
         and '"/auth/v1/logout"' in browser_test
         and '"You have been signed out."' in browser_test
     ),
+    "public portal discards stale profile and request loads after an auth-session change": (
+        "const profileRequestVersion = useRef(0)" in portal
+        and "profileRequestVersion.current += 1" in portal
+        and "const authVersion = authEventVersion.current" in portal
+        and "authVersion !== authEventVersion.current || requestVersion !== profileRequestVersion.current" in portal
+        and "if (!nextSession)" in portal
+        and "setLoading(false)" in portal
+    ),
     "Admin workspace is reachable through a dedicated section and displays request history": (
         "account-requests" in console
         and "Account requests" in console
