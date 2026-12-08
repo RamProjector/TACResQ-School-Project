@@ -277,7 +277,10 @@ fun ProfileScreen(
                             Text(selectedPage, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                             when (selectedPage) {
                                 "Account" -> {
-                                    ProfileInfoCard {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
                                         Text("Personal details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         if (!repository.supportsAccountEditing) {
                                             Text(
@@ -554,7 +557,10 @@ fun ProfileScreen(
                                     }
                                 }
                                 "App settings" -> {
-                                    ProfileInfoCard {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
                                         Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         Text(
                                             "Choose how TACResQ looks on this device.",
@@ -584,7 +590,11 @@ fun ProfileScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    ProfileInfoCard {
+                                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
