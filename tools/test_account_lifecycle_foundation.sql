@@ -19,6 +19,26 @@ BEGIN
   IF helper_oid IS NULL THEN
     RAISE EXCEPTION 'Current-account active-state helper is missing';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.profiles'::regclass
+      AND conname = 'profiles_account_lifecycle_metadata_check'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.profiles'::regclass
+      AND conname = 'profiles_account_status_check'
+      AND pg_get_constraintdef(oid) ILIKE '%deleted%'
+  ) THEN
+    RAISE EXCEPTION 'Profile lifecycle constraints must include terminal soft-deleted status and metadata';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.account_lifecycle_audit_logs'::regclass
+      AND conname = 'account_lifecycle_audit_transition_check'
+      AND pg_get_constraintdef(oid) ILIKE '%account_soft_deleted%'
+  ) THEN
+    RAISE EXCEPTION 'Lifecycle audit must accept only the explicit soft-delete transition';
+  END IF;
 
   SELECT p.prosecdef, p.proconfig, p.prosrc, p.provolatile
     INTO helper_is_definer, helper_settings, helper_source, helper_volatility
@@ -935,7 +955,9 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-4000-8000-000000000994', 'account-lifecycle-rollback-994@example.test',
    '{"name":"Lifecycle Rollback Target","phone":"+63917000994","role":"requester"}'::jsonb),
   ('00000000-0000-4000-8000-000000000995', 'account-lifecycle-admin-995@example.test',
-   '{"name":"Lifecycle Active Admin","phone":"+63917000995","role":"requester"}'::jsonb);
+   '{"name":"Lifecycle Active Admin","phone":"+63917000995","role":"requester"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000998', 'account-lifecycle-soft-delete-998@example.test',
+   '{"name":"Lifecycle Soft Delete Target","phone":"+63917000998","role":"requester"}'::jsonb);
 UPDATE public.profiles
    SET role = 'responder', duty_status = 'available'
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000993';
@@ -1133,6 +1155,38 @@ BEGIN
   END IF;
 END;
 $same_valid_jwt_admin_transition$;
+
+DO $same_valid_jwt_soft_delete_transition$
+DECLARE
+  target_id bigint;
+  response jsonb;
+  denied boolean := false;
+BEGIN
+  SELECT id INTO target_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000998';
+
+  response := public.api_admin_set_account_status(
+    target_id, 'active', 'deleted', 'Authenticated retained-data soft-delete test'
+  );
+  IF response->>'status' IS DISTINCT FROM 'changed'
+     OR response->>'account_status' IS DISTINCT FROM 'deleted'
+     OR response->>'action' IS DISTINCT FROM 'account_soft_deleted'
+     OR response->>'audit_id' IS NULL THEN
+    RAISE EXCEPTION 'Authenticated soft-delete RPC failed: %', response;
+  END IF;
+
+  BEGIN
+    PERFORM public.api_admin_set_account_status(
+      target_id, 'deleted', 'active', 'Terminal soft-delete reactivation attempt'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly reactivated';
+  END IF;
+END;
+$same_valid_jwt_soft_delete_transition$;
 RESET ROLE;
 
 DO $same_valid_jwt_transition_persistence$
@@ -1149,6 +1203,31 @@ BEGIN
     FROM public.account_lifecycle_audit_logs WHERE target_profile_id = target_id;
   IF current_status IS DISTINCT FROM 'active' OR audit_count <> 4 THEN
     RAISE EXCEPTION 'Authenticated suspend/reactivate calls did not persist exactly two additional audit events';
+  END IF;
+
+  SELECT id INTO target_id FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000998';
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users
+     WHERE id = '00000000-0000-4000-8000-000000000998'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.profiles
+     WHERE id = target_id
+       AND account_status = 'deleted'
+       AND deleted_at IS NOT NULL
+       AND deleted_by = (
+         SELECT id FROM public.profiles
+          WHERE auth_user_id = '00000000-0000-4000-8000-000000000995'
+       )
+       AND deletion_reason = 'Authenticated retained-data soft-delete test'
+  ) OR (
+    SELECT count(*) FROM public.account_lifecycle_audit_logs
+     WHERE target_profile_id = target_id
+       AND action = 'account_soft_deleted'
+       AND previous_status = 'active'
+       AND new_status = 'deleted'
+  ) <> 1 THEN
+    RAISE EXCEPTION 'Soft deletion must retain Auth/profile rows and persist lifecycle metadata plus one audit event';
   END IF;
 END;
 $same_valid_jwt_transition_persistence$;
@@ -1213,7 +1292,8 @@ DELETE FROM auth.users
    '00000000-0000-4000-8000-000000000994',
    '00000000-0000-4000-8000-000000000995',
    '00000000-0000-4000-8000-000000000996',
-   '00000000-0000-4000-8000-000000000997'
+   '00000000-0000-4000-8000-000000000997',
+   '00000000-0000-4000-8000-000000000998'
  );
 
 
