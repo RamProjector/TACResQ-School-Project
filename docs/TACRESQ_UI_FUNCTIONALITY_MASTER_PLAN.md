@@ -895,22 +895,21 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - This is a presentation-only change. It does not add data collection, a privacy request endpoint, account deletion, retention controls, or backend behavior. Device/emulator acceptance and exact-head CI remain required.
 
 
-## Section 187 — Add an authenticated account-deletion request and clearer guidance
+## Section 187 — Replace account-deletion requests with terminal soft deletion
 
-- Replace the informational-only account-deletion dialog with a caller-authenticated request flow. The user must type `DELETE` and may provide an optional reason; the app loads the user's latest request, prevents duplicate open requests, and permits withdrawal while the request remains in `requested`.
-- Add `account_deletion_requests` and append-only `account_deletion_request_events` with private table boundaries. Caller-bound Supabase RPCs submit, read, and withdraw requests; AAL2-protected Admin RPCs provide bounded queue reads and compare-and-set review/approve/reject transitions. Every RPC derives identity from `auth.uid()` and never accepts a client-supplied actor/profile ID.
-- A submitted request is a review request, not an immediate deletion. The account and emergency-response records remain intact until an authorized review determines what can lawfully be removed and what must be retained. No production migration was applied and no live account was deleted.
-- Rename Profile → Safety & help to **Safety & guidance**. Expand the operation guide with requester submission and follow-up, location accuracy/background sharing, responder/driver conduct, account protection, notification troubleshooting, and emergency escalation reminders.
-- The app does not invent TACRU contact details: it explicitly states that a verified phone number, privacy contact, or support email is not currently published in-app.
-- At the initial implementation point, the Admin-facing request workspace and public request resource were not connected. Section 188 records their follow-up implementation and the remaining processing boundary.
+- Supersede the requester-submitted deletion-request design. TACResQ does not create a requester queue, approval/rejection workflow, withdrawal action, or public deletion-request route.
+- Extend the existing Admin account-lifecycle state with a terminal `deleted` status. The Admin directory exposes status controls only for non-Admin accounts and requires an operator reason plus exact `DELETE` confirmation for soft deletion.
+- Require the existing AAL2/TOTP-protected Admin lifecycle RPC, target-row lock, expected-status compare-and-set, self/Admin-target protection, active-assignment guard, and atomic immutable audit event.
+- Soft deletion changes lifecycle metadata only. It blocks normal account operations through the current-database-state active-account guards while retaining the Auth identity, profile, incidents, assignments, chat, location, media, notifications, FCM/SOS metadata, and audit history.
+- Deleted accounts are terminal in this workflow and cannot be reactivated. Suspended accounts may still be reactivated through the existing lifecycle control.
+- Profile → Privacy & account explains the Admin-controlled access-state behavior without offering a request submission button or external request link.
+- Physical Auth/profile deletion, data anonymization, retention scheduling, and legal erasure decisions remain out of scope. Do not imply that a soft-delete flag satisfies every statutory erasure obligation.
 
-## Section 188 — Connect public account-deletion requests to Admin review
+## Section 188 — Validate the retained-data soft-delete boundary
 
-- Add the public authenticated request route at `/admin/?account-deletion=1`. It initializes the normal runtime Supabase configuration, allows a user to sign in with the account being acted on, shows that caller's latest request, submits a `DELETE`-confirmed request, displays review notes/status, and permits withdrawal only while the request remains `requested`.
-- Keep the public portal on caller-bound RPCs only. It does not read the private request tables, accept caller-supplied profile/Auth IDs, expose the Admin queue, or perform privileged review actions.
-- Add the Admin → Account requests workspace with bounded pagination, requester details, supplied reason, review timestamps, current status, immutable event history, review-note capture, and explicit start-review/approve/reject actions. Approval/rejection require a review note of at least ten characters in the UI and a confirmation prompt; the database remains the authority for role, AAL2, and compare-and-set state enforcement.
-- Add dedicated custom SVG navigation artwork and responsive workspace styling. The interface explicitly distinguishes request approval from deletion execution; no action in this workspace deletes Auth identities, profiles, incidents, messages, location evidence, or audit records.
-- Link the Android privacy notice to the external request route. Expand Help & guidance with practical notification/connection troubleshooting and safer instructions for describing an app issue without disclosing passwords, one-time codes, or unnecessary medical details.
-- Add `tools/test_admin_account_deletion_portal_contract.py` to CI. The test covers the public-route boundary, caller-only RPC use, Admin review actions/history, AAL2 and immutable-event migration guards, and the Android external link/help guidance.
-- Release boundary remains: the external route and migration have not been deployed or production-verified; no authoritative retention schedule or privacy contact has been supplied; and approval does not execute deletion. A documented, approved processing procedure must decide which account data can be removed, what must be retained, and how completion is recorded. Do not claim full Google Play deletion compliance until the external resource is deployed and verified and the actual deletion process is operational.
-- No production migration, live account deletion, Auth configuration, secret, Render setting, or deployment was changed. Exact-head frontend build, source contracts, local migration replay, and browser/device acceptance are required before merge.
+- Add a forward migration that extends profile lifecycle constraints and the existing Admin transition RPC without adding new public callable endpoints or direct client table grants.
+- Update the Admin account directory to show Active, Suspended, or Deleted state and provide reasoned lifecycle actions. Deleted accounts remain visible for audit/record continuity and cannot be reactivated from the UI.
+- Add source and browser contracts for terminal status, typed confirmation, reason validation, blocked account operations, retained records, and the absence of requester submission/withdrawal APIs.
+- Update the callable inventory and security crosswalk to remove obsolete request RPC signatures and retain the existing lifecycle RPC as the single Admin transition entry point.
+- Keep the migration repository-only until explicit approval. Exact-head CI, clean Supabase/PostgreSQL replay, SQL authorization checks, Android builds, and browser verification are required before merge.
+- No production migration, live account status change, Auth identity deletion, data cleanup, or deployment is performed by this PR.
