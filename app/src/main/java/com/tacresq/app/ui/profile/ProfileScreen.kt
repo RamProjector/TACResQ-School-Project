@@ -611,8 +611,8 @@ fun ProfileScreen(
                                             }
                                             Surface(
                                                 shape = MaterialTheme.shapes.large,
-                                                color = if (notificationsEnabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                                contentColor = if (notificationsEnabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = if (notificationsEnabled) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = if (notificationsEnabled) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                             ) {
                                                 Text(
                                                     if (notificationsEnabled) "Allowed" else "Blocked",
