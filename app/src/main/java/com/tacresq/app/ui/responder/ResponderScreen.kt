@@ -553,8 +553,8 @@ fun ResponderScreen(
     ) {
         item {
             ScreenHeader(
-                title = "Current call",
-                subtitle = "Review assignments and manage optional location sharing. Dispatch maintains incident progress.",
+                title = "Field response",
+                subtitle = "Review your assignments, claim dispatch-approved incidents, and manage optional location sharing.",
                 onOpenNotifications = onOpenNotifications,
             )
         }
@@ -989,7 +989,7 @@ fun ResponderScreen(
         }
 
         if (history.isNotEmpty()) {
-            item { SectionHeading("Completed", count = history.size) }
+            item { SectionHeading("Incident history", "Resolved and cancelled assignments", count = history.size) }
             items(history, key = { it.id }) { incident ->
                 IncidentCard(incident)
             }
