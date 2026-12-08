@@ -133,6 +133,12 @@ BEGIN
   IF v_target.account_status IS DISTINCT FROM p_expected_account_status THEN
     RAISE EXCEPTION 'Account status changed since it was reviewed; refresh before retrying' USING ERRCODE = '40001';
   END IF;
+  -- Deleted is terminal regardless of the requested next state. Without this
+  -- guard a caller could move deleted -> suspended and then suspended -> active.
+  IF v_target.account_status = 'deleted' AND p_account_status <> 'deleted' THEN
+    RAISE EXCEPTION 'Soft-deleted accounts are terminal and cannot be reactivated or changed'
+      USING ERRCODE = '42501';
+  END IF;
 
   -- Do not disable or soft-delete a field unit that still owns active response work.
   IF p_account_status IN ('suspended', 'deleted') AND (
