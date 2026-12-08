@@ -299,21 +299,24 @@ BEGIN
     RAISE EXCEPTION 'Account-deletion submission must be caller-bound, active-account-only, explicitly confirmed, and event-audited';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc AS p
-    WHERE p.oid IN (
-      to_regprocedure('public.api_my_account_deletion_request()'),
-      to_regprocedure('public.api_withdraw_account_deletion_request()')
-    )
-      AND (
-        NOT p.prosecdef
-        OR p.provolatile <> 'v'
-        OR NOT (coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog'])
-        OR p.prosrc NOT LIKE '%auth.uid()%'
-        OR p.prosrc NOT LIKE '%auth_user_id = v_auth_user_id%'
-      )
+    WHERE p.oid = to_regprocedure('public.api_my_account_deletion_request()')
+      AND p.prosecdef
+      AND p.provolatile = 's'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%auth.uid()%'
+      AND p.prosrc LIKE '%auth_user_id = v_auth_user_id%'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc AS p
+    WHERE p.oid = to_regprocedure('public.api_withdraw_account_deletion_request()')
+      AND p.prosecdef
+      AND p.provolatile = 'v'
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+      AND p.prosrc LIKE '%auth.uid()%'
+      AND p.prosrc LIKE '%auth_user_id = v_auth_user_id%'
   ) THEN
-    RAISE EXCEPTION 'Account-deletion status and withdrawal must remain caller-scoped and search-path pinned';
+    RAISE EXCEPTION 'Account-deletion status must be stable and caller-scoped; withdrawal must remain volatile, caller-scoped, and search-path pinned';
   END IF;
 
   IF EXISTS (
