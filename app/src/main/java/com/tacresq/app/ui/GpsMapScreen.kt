@@ -1445,6 +1445,11 @@ fun GpsMapScreen(
         val eligibleLocations = validResponderLocations.filter {
             it.mapFreshness(mapNow) != MapLocationFreshness.STALE
         }
+        val eligibleKeys = eligibleLocations.map { it.incidentId to it.userId }.toSet()
+        // Forget identities after their last report becomes stale or disappears. If the
+        // same unit later resumes sharing for this incident, that is a new availability
+        // event and should be brought back into the dispatcher's map view.
+        autoCenteredResponderKeys = autoCenteredResponderKeys.intersect(eligibleKeys)
         val newlySharedLocations = eligibleLocations.filter { location ->
             (location.incidentId to location.userId) !in autoCenteredResponderKeys
         }
