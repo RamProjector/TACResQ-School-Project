@@ -8,7 +8,7 @@ type Props = {
   profileId: number;
   accountName: string;
   status: AccountStatus;
-  onUpdated: () => void | Promise<void>;
+  onUpdated: (status: AccountStatus) => void | Promise<void>;
 };
 
 export default function AdminAccountLifecycleControl({ profileId, accountName, status, onUpdated }: Props) {
@@ -35,7 +35,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
       setConfirmation("");
       setDeleteConfirmationOpen(false);
       try {
-        await onUpdated();
+        await onUpdated(next);
       } catch {
         setFeedback(next === "deleted"
           ? accountName + " was soft-deleted and its records were retained, but the directory could not refresh. Refresh the directory before another action."
