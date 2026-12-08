@@ -874,25 +874,25 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Added `tools/test_android_profile_security_contract.py` and wired it into the Source checks CI workflow. The contract checks the Profile route, TOTP backend gating and safeguards, deliberate exclusion of device-security inventory, and notification-settings separation.
 - No production Supabase migration, Auth setting, Edge Function, secret, Render configuration, or live data was changed. Exact-head Android debug/release builds and CI remain required before merge.
 
-## Section 185 — Make the Android privacy notice transparent about verified scope
+## Section 185 — SUPERSEDED by Section 187: earlier Android privacy notice scope
 
 - Expand Profile → Privacy & account's notice into readable sections for information handled, response purposes, location awareness, data-subject rights, and retention/service-provider/request limitations.
 - Describe only the categories already disclosed by the app: account/contact details, GPS location fixes, emergency request notes, and incident chat. Explain their response/coordination purpose without inventing additional data categories or processing uses.
 - Remove unsupported blanket claims that all data is transmitted over encrypted channels or retained strictly for audit compliance. The in-app notice now explicitly says it does not publish a specific retention period, a complete service-provider list, or a named privacy contact.
 - Explain that lawful-basis detail and additional processing uses must be covered by TACRU's official privacy policy. Describe RA 10173 rights as subject to applicable conditions and exceptions, rather than implying every request is automatically granted.
 - Clarify that location-sharing behavior depends on the active response flow and Android permission state; direct users to TACRU's official support channel for clarification rather than implying a location-control screen exists.
-- Preserve the honest limitation that account deletion cannot be requested in-app and that the informational dialog does not submit a request.
+- Historical note: the earlier version stated that account deletion could not be requested in-app. Section 187 replaces that copy with an explanation of the Admin-controlled terminal soft-delete access state; no requester submission or request tracking is provided.
 - Extend the Android Profile source contract to check these notice sections and guard against reintroducing the unsupported retention/encryption claims.
 - This is a client-side disclosure and presentation update only. No backend endpoint, retention policy, privacy contact, data export, deletion workflow, database schema, migration, Auth setting, or production data was changed. TACRU must still supply and approve the authoritative privacy policy details before this notice can be treated as complete legal documentation.
 
 
-## Section 186 — Redesign Android Privacy & account as a clear privacy workspace
+## Section 186 — SUPERSEDED by Section 187: earlier Privacy & account layout
 
 - Replace the former plain information card with a Material 3 privacy overview surface, a concise RA 10173 context label, and visually separated data-category rows for contact details, GPS location fixes, and emergency activity.
-- Give the full privacy notice a dedicated primary action and keep account deletion in a separate neutral, clearly unavailable section. The deletion section does not imply that an in-app request can be submitted or tracked.
+- Historical note: the earlier layout described account deletion as unavailable. Section 187 supersedes that content with a concise Admin soft-delete explanation, including retained records and terminal status. The page still provides no requester submission, withdrawal, or tracking control.
 - Use theme-driven tonal surfaces, typography hierarchy, shape tokens, and category icons so the information is easier to scan on compact and expanded layouts.
-- Extend the Android Profile source contract to guard the privacy hero, category icons, notice action, and explicit account-deletion limitation.
-- This is a presentation-only change. It does not add data collection, a privacy request endpoint, account deletion, retention controls, or backend behavior. Device/emulator acceptance and exact-head CI remain required.
+- Extend the Android Profile source contract to guard the privacy overview, category rows, notice action, and accurate Admin-controlled soft-delete explanation.
+- This historical presentation change was later superseded by Section 187's Admin lifecycle implementation. Do not treat this section as the current account-lifecycle behavior.
 
 
 ## Section 187 — Replace account-deletion requests with terminal soft deletion
