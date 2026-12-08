@@ -577,9 +577,15 @@ export async function setAdminAccountStatus(profileId: number, expectedStatus: "
     throw new Error("The account status change for profile #" + profileId + " could not be confirmed. Refresh the directory and lifecycle history before retrying.");
   }
   const result = data as Record<string, unknown> | null;
-  if (!result || !["changed", "unchanged"].includes(String(result.status))
-    || result.target_profile_id !== profileId || result.account_status !== status) {
-    throw new Error("The account status change for profile #" + profileId + " returned an invalid confirmation. Refresh the directory and lifecycle history before retrying.");
+  const expectedAction = status === "deleted"
+    ? "account_soft_deleted"
+    : status === "suspended" ? "account_suspended" : "account_reactivated";
+  const auditTimestamp = typeof result?.changed_at === "string" ? Date.parse(result.changed_at) : Number.NaN;
+  if (!result || result.status !== "changed"
+    || result.target_profile_id !== profileId || result.account_status !== status
+    || result.action !== expectedAction || result.audit_id == null
+    || !Number.isFinite(auditTimestamp)) {
+    throw new Error("The account status change for profile #" + profileId + " returned an invalid or incomplete lifecycle/audit confirmation. Refresh the directory and lifecycle history before retrying.");
   }
 }
 export async function getAdminAnalyticsSummary(from: string, to: string): Promise<AdminAnalyticsSummary> {
