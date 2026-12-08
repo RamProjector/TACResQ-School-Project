@@ -50,6 +50,19 @@ export interface AdminAccountDeletionPage {
   requests: AdminAccountDeletionRequest[];
   total_count: number;
 }
+export interface AccountDeletionSelfRequest {
+  request_id: string;
+  status: AdminAccountDeletionStatus;
+  requested_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+  completed_at: string | null;
+}
+export interface AccountDeletionSubmission {
+  request_id: string;
+  status: AdminAccountDeletionStatus;
+  requested_at: string;
+}
 export type AdminRecoveryEvidenceType = "backup_created" | "checksum_verified" | "restore_drill_passed" | "restore_drill_failed" | "recovery_configuration_reviewed";
 export type AdminRecoveryEvidenceProvider = "supabase_database" | "supabase_storage" | "supabase_auth" | "render" | "fcm" | "other";
 export interface AdminRecoveryEvidence {
@@ -227,6 +240,9 @@ type TacruDatabase = {
       api_admin_list_account_lifecycle_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountLifecyclePage };
       api_admin_list_account_deletion_requests: { Args: { p_limit: number; p_offset: number }; Returns: AdminAccountDeletionPage };
       api_admin_review_account_deletion_request: { Args: { p_request_id: string; p_action: AdminAccountDeletionAction; p_note: string | null }; Returns: Record<string, unknown> };
+      api_request_account_deletion: { Args: { p_confirmation: string; p_reason: string | null }; Returns: AccountDeletionSubmission };
+      api_my_account_deletion_request: { Args: Record<string, never>; Returns: AccountDeletionSelfRequest | null };
+      api_withdraw_account_deletion_request: { Args: Record<string, never>; Returns: boolean };
       api_admin_record_recovery_evidence: { Args: { p_evidence_type: AdminRecoveryEvidenceType; p_provider: AdminRecoveryEvidenceProvider; p_evidence_reference: string; p_artifact_sha256: string | null; p_observed_at: string; p_note: string }; Returns: Record<string, unknown> };
       api_admin_list_recovery_evidence: { Args: { p_limit: number; p_offset: number; p_provider: string }; Returns: AdminRecoveryEvidencePage };
       api_admin_list_incident_chat_upload_events: { Args: { p_limit: number; p_offset: number }; Returns: AdminAttachmentUploadEventsPage };
@@ -1095,6 +1111,54 @@ export async function getAdminAccountLifecycleEvents(limit = 5, offset = 0): Pro
     ids.add(event.id);
   }
   return page;
+}
+
+function isAccountDeletionStatus(value: unknown): value is AdminAccountDeletionStatus {
+  return typeof value === "string" && ["requested", "in_review", "approved", "rejected", "withdrawn", "completed"].includes(value);
+}
+
+export async function getMyAccountDeletionRequest(): Promise<AccountDeletionSelfRequest | null> {
+  const { data, error } = await getSupabase().rpc("api_my_account_deletion_request", {}, { get: true });
+  if (error?.code === "PGRST202") throw new Error("Account-deletion status is unavailable until the reviewed account-deletion migration is applied.");
+  throwAdminError(error);
+  if (data === null) return null;
+  if (!data || typeof data !== "object") throw new Error("The account-deletion status service returned an invalid response.");
+  const request = data as unknown as AccountDeletionSelfRequest;
+  if (typeof request.request_id !== "string" || !/^[0-9a-f-]{36}$/i.test(request.request_id)
+    || !isAccountDeletionStatus(request.status)
+    || typeof request.requested_at !== "string" || !Number.isFinite(Date.parse(request.requested_at))
+    || (request.reviewed_at !== null && !Number.isFinite(Date.parse(request.reviewed_at)))
+    || (request.completed_at !== null && !Number.isFinite(Date.parse(request.completed_at)))
+    || (request.review_note !== null && typeof request.review_note !== "string")) {
+    throw new Error("The account-deletion status service returned an invalid request.");
+  }
+  return request;
+}
+
+export async function submitMyAccountDeletionRequest(reason: string | null): Promise<AccountDeletionSubmission> {
+  const normalizedReason = reason?.trim().slice(0, 500) || null;
+  const { data, error } = await getSupabase().rpc("api_request_account_deletion", {
+    p_confirmation: "DELETE",
+    p_reason: normalizedReason,
+  });
+  if (error?.code === "PGRST202") throw new Error("Account-deletion requests are unavailable until the reviewed account-deletion migration is applied.");
+  throwAdminError(error);
+  if (!data || typeof data !== "object") throw new Error("The account-deletion service returned an invalid submission.");
+  const result = data as unknown as AccountDeletionSubmission;
+  if (typeof result.request_id !== "string" || !/^[0-9a-f-]{36}$/i.test(result.request_id)
+    || !isAccountDeletionStatus(result.status)
+    || typeof result.requested_at !== "string" || !Number.isFinite(Date.parse(result.requested_at))) {
+    throw new Error("The account-deletion service returned an invalid submission.");
+  }
+  return result;
+}
+
+export async function withdrawMyAccountDeletionRequest(): Promise<boolean> {
+  const { data, error } = await getSupabase().rpc("api_withdraw_account_deletion_request");
+  if (error?.code === "PGRST202") throw new Error("Account-deletion withdrawal is unavailable until the reviewed account-deletion migration is applied.");
+  throwAdminError(error);
+  if (typeof data !== "boolean") throw new Error("The account-deletion service returned an invalid withdrawal response.");
+  return data;
 }
 
 export async function getAdminAccountDeletionRequests(limit = 25, offset = 0): Promise<AdminAccountDeletionPage> {
