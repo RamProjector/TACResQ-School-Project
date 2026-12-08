@@ -485,6 +485,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 onRetry = vm::retryIncidentReviewMedia,
                 onBack = vm::closeIncidentReview,
                 onShowLocation = onShowLocation,
+                onRespondAssign = {
+                    assignmentCandidate = reviewIncident
+                    selectedUnitIds = emptySet()
+                    vm.closeIncidentReview()
+                },
             )
         } else {
             Column(
@@ -1230,6 +1235,7 @@ private fun IncidentReviewScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onShowLocation: (Long) -> Unit,
+    onRespondAssign: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1244,49 +1250,10 @@ private fun IncidentReviewScreen(
         onDispose { temporaryVideoFiles.forEach { it.delete() } }
     }
 
-    // Load every attachment when the review opens. Keep downloads sequential to
-    // avoid allocating several large image/video payloads at the same time.
-    LaunchedEffect(incident.id, attachments) {
-        attachments.forEach { attachment ->
-            val id = attachment.attachmentId
-            val alreadyLoaded = if (attachment.mediaKind == "image") {
-                id in imageBytes
-            } else {
-                id in videoPaths
-            }
-            if (alreadyLoaded || id in downloading) return@forEach
-
-            downloading = downloading + id
-            downloadErrors = downloadErrors - id
-            try {
-                onDownload(attachment.storagePath)
-                    .onSuccess { bytes ->
-                        if (attachment.mediaKind == "image") {
-                            imageBytes = imageBytes + (id to bytes)
-                        } else {
-                            val file = withContext(Dispatchers.IO) {
-                                val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                File.createTempFile(
-                                    "tacresq-$id-",
-                                    ".$extension",
-                                    context.cacheDir,
-                                ).apply { writeBytes(bytes) }
-                            }
-                            temporaryVideoFiles += file
-                            videoPaths = videoPaths + (id to file.absolutePath)
-                        }
-                    }
-                    .onFailure { failure ->
-                        downloadErrors = downloadErrors + (
-                            id to (failure.message ?: "Attachment download failed. Tap to retry.")
-                        )
-                    }
-            } finally {
-                downloading = downloading - id
-            }
-        }
-    }
-
+    // Attachments are fetched on demand from the private incident-media endpoint.
+    // This avoids eagerly downloading every photo/video (and retaining large payloads)
+    // merely because a dispatcher opened a report.
+    
     val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
     val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
 
@@ -1303,11 +1270,41 @@ private fun IncidentReviewScreen(
             TextButton(onClick = onBack) { Text("Back to queue") }
             Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
+        Text("INCIDENT REVIEW", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         Text(incident.publicNumberLabel, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("${incident.type.label} · ${incident.status.label}", style = MaterialTheme.typography.titleMedium)
-        Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "time unavailable"}", style = MaterialTheme.typography.bodySmall)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            StatusPill(incident.status.label)
+            Text(incident.type.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "Time unavailable"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionHeading("Requester")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(incident.requesterName?.takeIf { it.isNotBlank() } ?: "Requester name unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(incident.requesterPhone?.takeIf { it.isNotBlank() } ?: "Phone number unavailable", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         SectionHeading("Emergency report")
-        Text(incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Text(
+                incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.",
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         SectionHeading("Location")
         Text(
             incident.locationNotes?.takeIf { it.isNotBlank() }
@@ -1461,6 +1458,22 @@ private fun IncidentReviewScreen(
                 }
             }
         }
+        if (incident.status in setOf(IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE)) {
+            Button(
+                onClick = onRespondAssign,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) {
+                Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (incident.status == IncidentStatus.PENDING) "Respond and assign team" else "Manage response team")
+            }
+            Text(
+                "Assignment is revalidated against the latest dispatch queue and unit availability before it is submitted.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
     }
 
     selectedAttachmentIndex?.let { selectedIndex ->
