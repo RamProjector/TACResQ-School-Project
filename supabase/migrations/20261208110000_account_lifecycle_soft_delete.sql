@@ -220,6 +220,45 @@ COMMENT ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text
   'Admin account lifecycle transition requiring active Admin, AAL2/TOTP, and recent WebAuthn step-up. Delegates to a private compare-and-set implementation supporting suspension, reactivation, and terminal soft deletion with retained data and atomic audit.';
 
 
+-- A terminal soft-deleted profile cannot be repurposed through the separate
+-- Admin role-change action. Keep the same WebAuthn/AAL2 guard and lifecycle
+-- advisory lock before checking the target's current state under row lock.
+CREATE OR REPLACE FUNCTION public.api_admin_set_user_role(
+  p_user_id bigint,
+  p_role text,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_target_status text;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('tacresq-admin-account-lifecycle'));
+  PERFORM private.tacresq_require_recent_admin_webauthn_step_up();
+
+  SELECT p.account_status
+    INTO v_target_status
+    FROM public.profiles AS p
+   WHERE p.id = p_user_id
+   FOR UPDATE;
+
+  IF v_target_status = 'deleted' THEN
+    RAISE EXCEPTION 'Soft-deleted accounts cannot be changed through role management'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN public.api_admin_set_user_role_internal(p_user_id, p_role, p_reason);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.api_admin_set_user_role(bigint, text, text)
+  FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.api_admin_set_user_role(bigint, text, text)
+  TO authenticated;
+
 -- Keep the existing non-active write guard's behavior, but make its denial
 -- message accurate for both suspended and terminal soft-deleted accounts.
 CREATE OR REPLACE FUNCTION private.tacresq_reject_suspended_account_write()
