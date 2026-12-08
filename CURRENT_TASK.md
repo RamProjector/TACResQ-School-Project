@@ -7,6 +7,7 @@
 - No verified TACRU phone number, privacy contact, or support email is present in the repository, so the UI does not invent one.
 - Remaining gaps: approved data-retention schedule, operational processing procedure, actual deletion executor/completion workflow, production deployment and verification, and emulator/physical-device acceptance. The public requester portal and Admin review workspace are now implemented in source but are not deployed.
 - Updated the Android Profile source contract. Exact-head CI, Android debug/release builds, JVM tests, lint, Admin browser coverage, and local Supabase/PostgreSQL migration replays passed on `9586abd5ea6982096521b9fa8ba0304b5a3b41b1`. Emulator/physical-device acceptance remains outstanding.
+- Completed a schema-level account-deletion impact review in `docs/security/account-deletion-retention-and-processing-review.md`. Confirmed that deleting an Auth identity cascades to its profile; profile deletion can be blocked by incident, assignment, device, media, and edit-history references, or cascade away incident chat, location history, notifications, FCM tokens, and SOS idempotency data. A naive Auth `deleteUser` call is therefore unsafe. The document records the exact FK hazards and owner decisions required before an executor can be implemented.
 - No production migration, Auth configuration, Edge Function, secret, Render configuration, or live data was changed.
 
 ---
