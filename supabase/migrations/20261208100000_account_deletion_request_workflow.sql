@@ -431,9 +431,9 @@ COMMENT ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text,
   'Admin AAL2-only compare-and-set review action for account-deletion requests. Approval does not itself delete Auth identities or emergency records.';
 
 REVOKE ALL ON FUNCTION public.api_admin_list_account_deletion_requests(integer, integer)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text, text)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.api_admin_list_account_deletion_requests(integer, integer)
   TO authenticated;
 GRANT EXECUTE ON FUNCTION public.api_admin_review_account_deletion_request(uuid, text, text)
