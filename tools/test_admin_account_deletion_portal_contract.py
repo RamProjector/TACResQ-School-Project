@@ -37,6 +37,15 @@ checks = {
         and "isAccountDeletionStatus" in api
         and "withdrawMyAccountDeletionRequest" in api
     ),
+    "public portal sign-out handles Auth errors and clears local account state only on success": (
+        "const { error: signOutError } = await getSupabase().auth.signOut({ scope: \"local\" })" in portal
+        and "if (signOutError) throw signOutError" in portal
+        and "setSession(null)" in portal
+        and "Sign-out could not be completed" in portal
+        and 'disabled={submitting}' in portal
+        and '"/auth/v1/logout"' in browser_test
+        and '"You have been signed out."' in browser_test
+    ),
     "Admin workspace is reachable through a dedicated section and displays request history": (
         "account-requests" in console
         and "Account requests" in console
