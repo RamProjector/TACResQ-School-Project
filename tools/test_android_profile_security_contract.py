@@ -150,6 +150,9 @@ checks = {
         and '"Follows your Android display theme."' in app_settings
         and '"Keeps the app in light appearance."' in app_settings
         and '"Keeps the app in dark appearance."' in app_settings
+        and "SingleChoiceSegmentedButtonRow" in app_settings
+        and "SegmentedButtonDefaults.itemShape" in app_settings
+        and "FilterChip(" not in app_settings
         and '"Allowed"' in app_settings
         and '"Blocked"' in app_settings
         and '"Manage notification permission"' in app_settings
