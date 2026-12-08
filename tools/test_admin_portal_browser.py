@@ -853,6 +853,8 @@ def run_browser_tests(browser: Browser) -> list[str]:
     page.get_by_role("button", name="Confirm soft deletion", exact=True).click()
     expect(page.get_by_text("Test Requester was soft-deleted. Normal TACResQ app access and operations are blocked; database records were retained.", exact=True)).to_be_visible(timeout=10000)
     expect(page.get_by_role("row").filter(has_text="Test Requester").get_by_text("Access: Deleted", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Change role for Test Requester", exact=True)).to_have_count(0)
+    expect(page.get_by_text("Terminal account", exact=True)).to_be_visible()
     page.get_by_role("button", name="View activity for Test Requester", exact=True).click()
     expect(page.get_by_text("Account soft-deleted (records retained)", exact=True)).to_be_visible(timeout=10000)
 
