@@ -1,7 +1,6 @@
 export type AdminNavigationIconName =
   | "overview"
   | "users"
-  | "account-requests"
   | "audit"
   | "security"
   | "settings";
@@ -42,13 +41,6 @@ export function AdminNavigationIcon({ name, size = 18 }: AdminNavigationIconProp
           <circle cx="9" cy="8" r="3.1" />
           <path d="M3.5 20v-1.2a5.5 5.5 0 0 1 11 0V20" />
           <path d="M16 5.2a3.1 3.1 0 0 1 0 5.9M17.1 14.2a4.7 4.7 0 0 1 3.4 4.5V20" />
-        </>
-      )}
-      {name === "account-requests" && (
-        <>
-          <circle cx="9" cy="8" r="3" />
-          <path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20" />
-          <path d="M17 8h4M19 6v4M16.5 15.5l4 4M20.5 15.5l-4 4" />
         </>
       )}
       {name === "audit" && (
