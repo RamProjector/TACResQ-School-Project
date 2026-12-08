@@ -207,7 +207,7 @@ class SupabaseTacApi private constructor(
         reason: String?,
     ): AccountDeletionRequest {
         require(confirmation == "DELETE") { "Type DELETE to confirm the request." }
-        val normalizedReason = reason?.trim()?.take(500)?.ifBlank { null }
+        val normalizedReason = reason?.trim()?.take(500)?.takeIf(String::isNotBlank)
         return rpc.requestAccountDeletion(AccountDeletionRequestRpc(confirmation, normalizedReason))
     }
 
