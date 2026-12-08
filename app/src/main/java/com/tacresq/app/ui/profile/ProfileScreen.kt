@@ -851,6 +851,7 @@ fun ProfileScreen(
                                                         )
                                                         Text(
                                                             "Checking your current request…",
+                                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         )
@@ -859,6 +860,7 @@ fun ProfileScreen(
                                                 deletionStatusError?.let { message ->
                                                     Text(
                                                         message,
+                                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.error,
                                                     )
@@ -886,6 +888,7 @@ fun ProfileScreen(
                                                 deletionRequest?.let { request ->
                                                     Text(
                                                         "Current request: ${request.status.replace('_', ' ').replaceFirstChar { it.uppercase() }} · ${request.requestedAt}",
+                                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
