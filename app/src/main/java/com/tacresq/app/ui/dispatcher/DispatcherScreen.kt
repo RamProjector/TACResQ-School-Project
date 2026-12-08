@@ -118,6 +118,7 @@ data class DispatcherUiState(
     val assignmentHistory: List<AssignmentHistoryEvent> = emptyList(),
     val assignmentHistoryLoading: Boolean = false,
     val assignmentHistoryError: String? = null,
+    val assignmentCompletedIncidentId: Long? = null,
     val reviewIncidentId: Long? = null,
     val reviewMedia: List<IncidentMediaAttachment> = emptyList(),
     val reviewMediaLoading: Boolean = false,
@@ -184,14 +185,26 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
 
     fun assign(incident: Incident, userIds: List<Long>) {
         val snapshot = _state.value
-        if (snapshot.busy || !snapshot.assignmentDataFresh ||
-            userIds.isEmpty() || userIds.size > 5 || userIds.distinct().size != userIds.size
-        ) return
+        if (snapshot.busy) return
+        if (!snapshot.assignmentDataFresh) {
+            _state.update { it.copy(error = "Responder availability is stale. Refresh the queue before assigning.") }
+            refresh()
+            return
+        }
+        if (userIds.isEmpty() || userIds.size > 5 || userIds.distinct().size != userIds.size) {
+            _state.update { it.copy(error = "Select between one and five different available responders.") }
+            return
+        }
         val currentIncident = snapshot.incidents.firstOrNull { current ->
             current.id == incident.id && current.status in listOf(
                 IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE,
             )
-        } ?: return
+        }
+        if (currentIncident == null) {
+            _state.update { it.copy(error = "This incident is no longer eligible for assignment. Refresh the dispatch queue.") }
+            refresh()
+            return
+        }
         val activeAssignmentStatuses = setOf(
             IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE,
             IncidentStatus.ON_SCENE, IncidentStatus.TRANSPORTING,
@@ -214,9 +227,25 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
         }
         if (userIds.any { it !in currentlyAvailableIds } ||
             userIds.size > (5 - existingTeamCount).coerceAtLeast(0)
-        ) return
+        ) {
+            _state.update {
+                it.copy(
+                    error = "One or more selected responders are no longer available, or the team is full. Availability is being refreshed.",
+                    assignmentDataFresh = false,
+                )
+            }
+            refresh()
+            return
+        }
         // Claim synchronously so two rapid taps cannot start duplicate assignment calls.
-        _state.update { it.copy(busy = true, error = null, notice = null) }
+        _state.update {
+            it.copy(
+                busy = true,
+                error = null,
+                notice = null,
+                assignmentCompletedIncidentId = null,
+            )
+        }
         viewModelScope.launch {
             val result = repositoryCallOrFailure { repo.assignIncident(currentIncident.id, userIds) }
             result.onSuccess { updated ->
@@ -225,6 +254,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                     state.copy(
                         busy = false,
                         notice = "Incident #${updated.id} assigned to ${names.ifBlank { "the selected response team" }}.",
+                        assignmentCompletedIncidentId = updated.id,
                         incidents = state.incidents.map { if (it.id == updated.id) updated else it },
                     )
                 }
@@ -237,6 +267,7 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
                         assignmentDataFresh = false,
                     )
                 }
+                refresh()
             }
         }
     }
@@ -437,6 +468,13 @@ internal fun matchesDispatcherUnitSearch(unit: User, query: String): Boolean {
         .any { it.contains(normalized, ignoreCase = true) }
 }
 
+internal fun matchesAssignmentResponderSearch(unit: User, query: String): Boolean {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return true
+    return listOfNotNull(unit.name, unit.role.label, unit.phone)
+        .any { it.contains(normalized, ignoreCase = true) }
+}
+
 internal fun dispatcherProgressActionLabel(next: IncidentStatus): String = when (next) {
     IncidentStatus.EN_ROUTE -> "Mark team deployed"
     IncidentStatus.ON_SCENE -> "Mark team on scene"
@@ -552,6 +590,16 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             )
         }
     }
+    LaunchedEffect(state.assignmentCompletedIncidentId, assignmentCandidate?.id) {
+        val completedId = state.assignmentCompletedIncidentId
+        if (completedId != null && completedId == assignmentCandidate?.id) {
+            val reviewId = assignmentReturnToReviewId
+            assignmentCandidate = null
+            assignmentReturnToReviewId = null
+            selectedUnitIds = emptySet()
+            if (reviewId != null) vm.openIncidentReview(reviewId)
+        }
+    }
     LaunchedEffect(state.assignmentDataFresh, availableUnits) {
         if (state.assignmentDataFresh) {
             val currentlyAvailableIds = availableUnits.map { it.id }.toSet()
@@ -591,6 +639,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 maxTeamSelection = maxTeamSelection,
                 busy = state.busy,
                 assignmentDataFresh = state.assignmentDataFresh,
+                error = state.error,
                 onBack = {
                     if (!state.busy) {
                         val reviewId = assignmentReturnToReviewId
@@ -605,14 +654,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                         if (selectedUnitIds.size < maxTeamSelection) selectedUnitIds + unitId else selectedUnitIds
                     } else selectedUnitIds - unitId
                 },
-                onRefresh = vm::refresh,
-                onAssign = {
-                    val ids = selectedUnitIds.toList()
-                    assignmentCandidate = null
-                    assignmentReturnToReviewId = null
-                    selectedUnitIds = emptySet()
-                    vm.assign(candidate, ids)
-                },
+                onRefresh = { vm.dismissMessages(); vm.refresh() },
+                onAssign = { vm.assign(candidate, selectedUnitIds.toList()) },
             )
         }
         return
@@ -1085,12 +1128,15 @@ private fun DispatcherAssignmentScreen(
     maxTeamSelection: Int,
     busy: Boolean,
     assignmentDataFresh: Boolean,
+    error: String?,
     onBack: () -> Unit,
     onToggleUnit: (Long, Boolean) -> Unit,
     onRefresh: () -> Unit,
     onAssign: () -> Unit,
 ) {
     val isPending = incident.status == IncidentStatus.PENDING
+    var responderQuery by remember(incident.id) { mutableStateOf("") }
+    val matchingAvailableUnits = availableUnits.filter { matchesAssignmentResponderSearch(it, responderQuery) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1109,14 +1155,32 @@ private fun DispatcherAssignmentScreen(
                 Text("Selected: ${selectedUnitIds.size} / $maxTeamSelection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
+        if (error != null) Banner(error, isError = true)
         if (!assignmentDataFresh) {
             Banner("Responder availability is not confirmed. Refresh before assigning.", isError = true)
             OutlinedButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh availability") }
         }
+        SectionHeading("Incident details", "Confirm the request before dispatching", count = null)
+        Text("Type · ${incident.type.label}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Text("Requester · ${incident.requesterName?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodyMedium)
+        Text("Contact · ${incident.requesterPhone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodyMedium)
+        Text("Location · ${incident.locationNotes?.takeIf { it.isNotBlank() } ?: "No location notes"}", style = MaterialTheme.typography.bodyMedium)
+        incident.description?.takeIf { it.isNotBlank() }?.let { Text("Report · $it", style = MaterialTheme.typography.bodyMedium) }
         SectionHeading("Available responders", "Select the people you want to dispatch", count = availableUnits.size)
+        OutlinedTextField(
+            value = responderQuery,
+            onValueChange = { responderQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Search available responders") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = { if (responderQuery.isNotBlank()) IconButton(onClick = { responderQuery = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear responder search") } },
+        )
         if (availableUnits.isEmpty()) {
             Text("No responders or drivers are currently available and online. Assignment is unavailable until a unit becomes available.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else availableUnits.forEach { unit ->
+        } else if (matchingAvailableUnits.isEmpty()) {
+            Text("No available responders match this search.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else matchingAvailableUnits.forEach { unit ->
             val selected = unit.id in selectedUnitIds
             Card(modifier = Modifier.fillMaxWidth().clickable(enabled = !busy && (selected || selectedUnitIds.size < maxTeamSelection)) { onToggleUnit(unit.id, !selected) }, shape = MaterialTheme.shapes.large, border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
@@ -1125,7 +1189,7 @@ private fun DispatcherAssignmentScreen(
                         Text(unit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(unit.role.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Duty status · ${unit.dutyStatus?.label ?: "Unavailable"}", style = MaterialTheme.typography.bodySmall)
-                        Text("Connection · ${if (unit.isOnline == true) "Online" else "Offline"}", style = MaterialTheme.typography.bodySmall)
+                        Text("Connection · Online", style = MaterialTheme.typography.bodySmall)
                         Text("Contact · ${unit.phone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodySmall)
                         Text(unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { "Last presence · ${formatTime(it)}" } ?: "Last presence · Not reported", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1134,7 +1198,7 @@ private fun DispatcherAssignmentScreen(
         }
         Text("Assignments are checked again against the latest incident and unit availability before they are saved. A response team can contain up to five members.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = onAssign, enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty() && selectedUnitIds.size <= maxTeamSelection, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (busy) "Assigning…" else "Assign ${selectedUnitIds.size} ${if (selectedUnitIds.size == 1) "responder" else "responders"}")
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (busy) "Saving assignment…" else "Assign ${selectedUnitIds.size} ${if (selectedUnitIds.size == 1) "responder" else "responders"}")
         }
         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
     }
