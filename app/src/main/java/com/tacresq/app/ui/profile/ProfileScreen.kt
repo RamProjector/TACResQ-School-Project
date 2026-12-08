@@ -229,7 +229,6 @@ fun ProfileScreen(
                                 }
                             }
                         }
-                        Text("PROFILE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                         profilePages.forEach { page ->
                             NavigationDrawerItem(
                                 label = {
@@ -282,7 +281,7 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
-                            Text(selectedPage, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                            Text(selectedPage, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                             when (selectedPage) {
                                 "Account" -> {
                                     ProfileInfoCard {
