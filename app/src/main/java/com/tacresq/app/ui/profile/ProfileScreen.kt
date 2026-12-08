@@ -864,7 +864,7 @@ fun ProfileScreen(
                                                         fontWeight = FontWeight.SemiBold,
                                                     )
                                                     Text(
-                                                        "Submitted for administrator review",
+                                                        "Review required before deletion",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
