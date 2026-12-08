@@ -225,7 +225,7 @@ export default function AdminAccountDeletionRequests() {
 
               {canReview(selected) ? (
                 <div className="admin-deletion-requests__actions">
-                  <label htmlFor="admin-deletion-review-note">Review note <span>Required to approve or reject</span></label>
+                  <label htmlFor="admin-deletion-review-note">Review note <span>Decision notes are visible to the requester</span></label>
                   <textarea id="admin-deletion-review-note" rows={3} maxLength={1000} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Record the reason for the decision and any required follow-up." />
                   <div className="admin-deletion-requests__action-buttons">
                     {selected.status === "requested" && <button type="button" className="button-secondary" disabled={Boolean(acting)} onClick={() => void performReview("start_review")}>{acting === "start_review" ? <LoaderCircle className="admin-spin" size={15} /> : <Clock3 size={15} />} Start review</button>}
