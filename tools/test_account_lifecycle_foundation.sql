@@ -965,6 +965,15 @@ UPDATE public.profiles
    SET role = 'admin', duty_status = NULL
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000995';
 
+-- A related operational notification must survive the terminal access-state change.
+INSERT INTO public.user_notifications (
+  recipient_user_id, incident_id, event_type, title, body
+)
+SELECT id, NULL, 'incident_status_changed',
+       'Retained lifecycle fixture', 'This related record must remain stored.'
+  FROM public.profiles
+ WHERE auth_user_id = '00000000-0000-4000-8000-000000000998';
+
 INSERT INTO auth.sessions (id, user_id)
 VALUES (
   '10000000-0000-4000-8000-000000000995',
@@ -1224,6 +1233,11 @@ BEGIN
           WHERE auth_user_id = '00000000-0000-4000-8000-000000000995'
        )
        AND deletion_reason = 'Authenticated retained-data soft-delete test'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.user_notifications
+     WHERE recipient_user_id = target_id
+       AND title = 'Retained lifecycle fixture'
+       AND body = 'This related record must remain stored.'
   ) OR (
     SELECT count(*) FROM public.account_lifecycle_audit_logs
      WHERE target_profile_id = target_id
