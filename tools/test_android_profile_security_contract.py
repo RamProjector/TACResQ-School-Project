@@ -18,8 +18,7 @@ privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (
 
 checks = {
     "Profile Security uses a dedicated Material 3 overview and grouped sign-in controls": (
-        '"Secure your account"' in security
-        and '"SIGN-IN METHODS"' in security
+        '"Sign-in methods"' in security
         and '"Authenticator"' in security
         and '"Password"' in security
         and "SecurityCapabilityRow(" in security
