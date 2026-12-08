@@ -293,52 +293,68 @@ fun IncidentCard(
     statusLabel: String? = null,
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
+    val accent = incident.status.pillColor()
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        ),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Stretch,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                modifier = Modifier.width(4.dp).heightIn(min = 112.dp),
+                color = accent,
+                content = {},
+            )
+            Column(
+                modifier = Modifier.weight(1f).padding(top = 15.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        incident.type.label,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    if (statusLabel == null) StatusPill(incident.status)
+                    else StatusPill(statusLabel, incident.status)
+                }
                 Text(
-                    incident.type.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    incident.publicNumberLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (statusLabel == null) StatusPill(incident.status)
-                else StatusPill(statusLabel, incident.status)
+                val time = formatTime(incident.createdAt)
+                if (time.isNotEmpty()) {
+                    Text(
+                        "Submitted $time",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let { note ->
+                    Text(note, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(
+                    incidentLocationText(incident),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                )
+                actions()
             }
-            Text(
-                incident.publicNumberLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val time = formatTime(incident.createdAt)
-            if (time.isNotEmpty()) {
-                Text("Submitted $time", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            // Emergency descriptions may contain critical context. Keep the full text
-            // available in the incident card instead of silently truncating it.
-            incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let { note ->
-                Text(note, style = MaterialTheme.typography.bodyMedium)
-            }
-            // Landmark/access details are operational information, not decorative
-            // metadata. Keep the complete note visible instead of silently truncating it.
-            Text(
-                incidentLocationText(incident),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
-            )
-            actions()
         }
     }
 }
