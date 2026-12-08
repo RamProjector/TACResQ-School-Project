@@ -607,32 +607,28 @@ fun ProfileScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Text("Notifications", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    "Emergency and account updates",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            Surface(
-                                                shape = MaterialTheme.shapes.large,
-                                                color = if (notificationsEnabled) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                                contentColor = if (notificationsEnabled) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            ) {
-                                                Text(
-                                                    if (notificationsEnabled) "Allowed" else "Blocked",
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                )
-                                            }
+                                            Text(
+                                                "Notifications",
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            Text(
+                                                if (notificationsEnabled) "Allowed" else "Blocked",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (notificationsEnabled) {
+                                                    MaterialTheme.colorScheme.tertiary
+                                                } else {
+                                                    MaterialTheme.colorScheme.error
+                                                },
+                                            )
                                         }
                                         Text(
                                             if (notificationsEnabled) {
-                                                "TACResQ can show notifications on this device. You can review or change the permission in Android settings."
+                                                "Notifications are allowed on this device."
                                             } else {
-                                                "Notifications are currently unavailable. Allow them to receive response and account updates."
+                                                "Android is blocking notifications. Enable permission to receive response and account updates."
                                             },
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -645,11 +641,6 @@ fun ProfileScreen(
                                         ) {
                                             Text(if (notificationsEnabled) "Manage notification permission" else "Enable notifications")
                                         }
-                                        Text(
-                                            "Notification access is controlled by Android. TACResQ cannot override a permission denied in system settings.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
                                     }
                                 }
                                 "Privacy & account" -> {
