@@ -572,6 +572,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             SectionHeading(
                 "Pending incidents",
                 if (state.assignmentDataFresh) "Oldest requests first" else "Last loaded queue · unconfirmed",
+                count = pending.size,
             )
         }
         if (pending.isNotEmpty() && availableUnits.isEmpty()) {
@@ -710,6 +711,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 } else {
                     "Last loaded queue · unconfirmed"
                 },
+                count = activeIncidents.size,
             )
         }
         if (!state.loading && activeIncidents.isEmpty()) {
@@ -852,7 +854,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
 
         if (recentClosedIncidents.isNotEmpty()) {
             item {
-                SectionHeading("Closed incidents", "Latest 5 by request date · resolved or cancelled · read-only history")
+                SectionHeading(
+                    "Closed incidents",
+                    "Latest 5 by request date · resolved or cancelled · read-only history",
+                    count = recentClosedIncidents.size,
+                )
             }
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
@@ -889,6 +895,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             SectionHeading(
                 "Field units",
                 if (state.assignmentDataFresh) "Current availability" else "Last loaded availability · unconfirmed",
+                count = state.units.size,
             )
         }
         if (state.loading && state.units.isEmpty()) {
