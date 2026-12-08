@@ -1270,7 +1270,6 @@ private fun IncidentReviewScreen(
             TextButton(onClick = onBack) { Text("Back to queue") }
             Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        Text("INCIDENT REVIEW", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         Text(incident.publicNumberLabel, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1315,6 +1314,12 @@ private fun IncidentReviewScreen(
             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
         if (coordinatesValid) {
             Text("Coordinates: ${incident.latitude}, ${incident.longitude}", style = MaterialTheme.typography.bodySmall)
+            incident.accuracyM?.takeIf { it.isFinite() && it >= 0f }?.let { accuracy ->
+                Text("Reported accuracy: ±${accuracy.toInt()} m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            incident.locationRecordedAt?.takeIf { it.isNotBlank() }?.let { recordedAt ->
+                Text("Location recorded: ${recordedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             OutlinedButton(onClick = { onShowLocation(incident.id) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Show on GPS map")
             }
