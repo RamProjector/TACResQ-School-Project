@@ -103,6 +103,14 @@ for required in (
     "Loading notifications",
     "$unreadCount unread",
     "Try again",
+    "fun markLoadedAsRead(notifications: List<UserNotification>)",
+    "vm.markLoadedAsRead(state.items)",
+    "Mark loaded as read",
+    "Last successful sync",
+    "Live updates reconnecting",
+    "Periodic sync active",
+    "IconButton(onClick = { searchQuery = \"\" })",
+    "surfaceContainerLow",
 ):
     assert required in screen, f"Notification UI/lifecycle contract missing: {required}"
 
