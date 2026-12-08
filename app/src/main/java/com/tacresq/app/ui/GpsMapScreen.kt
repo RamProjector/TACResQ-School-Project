@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ExpandLess
@@ -532,7 +533,7 @@ private fun GpsMapActionControls(
             shape = RoundedCornerShape(18.dp),
         ) {
             androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
+                imageVector = androidx.compose.material.icons.Icons.Default.Map,
                 contentDescription = null,
                 modifier = Modifier.size(23.dp),
             )
