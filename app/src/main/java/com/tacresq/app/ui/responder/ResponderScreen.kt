@@ -97,6 +97,18 @@ import kotlinx.coroutines.isActive
 import java.util.Locale
 import java.io.File
 
+internal fun shouldShowResponderClaimableEmptyState(
+    dutyStatus: DutyStatus,
+    loading: Boolean,
+    claimableError: String?,
+    claimableCount: Int,
+    activeCount: Int,
+): Boolean = dutyStatus == DutyStatus.AVAILABLE &&
+    !loading &&
+    claimableError == null &&
+    claimableCount == 0 &&
+    activeCount == 0
+
 data class ResponderUiState(
     val incidents: List<Incident> = emptyList(),
     val claimableIncidents: List<Incident> = emptyList(),
@@ -615,7 +627,7 @@ fun ResponderScreen(
         }
 
         if (state.dutyStatus == DutyStatus.AVAILABLE && state.claimableIncidents.isNotEmpty()) {
-            item { SectionHeading("Available for field claiming", "Open incidents ready for assignment") }
+            item { SectionHeading("Available for field claiming", "Open incidents ready for assignment", count = state.claimableIncidents.size) }
             items(state.claimableIncidents, key = { "claim_${it.id}" }) { incident ->
                 IncidentCard(incident) {
                     val assignedCount = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct().size
@@ -647,25 +659,66 @@ fun ResponderScreen(
 
         // A failed sync is already explained by SyncStatus and the disabled DutyCard.
         // Do not render a second "Assignments unavailable" card for the same failure.
-        if (active.isEmpty() && (state.loading || (state.syncError == null && state.dutyStatus == DutyStatus.AVAILABLE))) {
+        if (active.isEmpty() && state.loading) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (state.loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Checking assignments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Verifying your current response status.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                if (state.loading) "Checking assignments" else "No active assignments",
-                                style = MaterialTheme.typography.titleSmall,
+                    }
+                }
+            }
+        }
+
+        if (shouldShowResponderClaimableEmptyState(
+                dutyStatus = state.dutyStatus,
+                loading = state.loading || state.refreshing,
+                claimableError = state.claimableError,
+                claimableCount = state.claimableIncidents.size,
+                activeCount = active.size,
+            )
+        ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Icon(
+                                Icons.Filled.AssignmentTurnedIn,
+                                contentDescription = null,
+                                modifier = Modifier.padding(10.dp).size(22.dp),
                             )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("No incidents available", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (state.loading) "Please wait." else "You're available for new calls.",
-                                style = MaterialTheme.typography.bodySmall,
+                                "You're available for field assignments. New incidents will appear here when dispatch makes them claimable.",
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -679,6 +732,7 @@ fun ResponderScreen(
                 SectionHeading(
                     "Your active responses",
                     "Your assigned incidents and optional location sharing",
+                    count = active.size,
                 )
             }
             if (active.any { it.statusFor(user.id) == IncidentStatus.EN_ROUTE }) {
@@ -935,7 +989,7 @@ fun ResponderScreen(
         }
 
         if (history.isNotEmpty()) {
-            item { SectionHeading("Completed") }
+            item { SectionHeading("Completed", count = history.size) }
             items(history, key = { it.id }) { incident ->
                 IncidentCard(incident)
             }
