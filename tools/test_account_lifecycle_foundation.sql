@@ -1190,6 +1190,18 @@ BEGIN
 
   BEGIN
     PERFORM public.api_admin_set_account_status(
+      target_id, 'deleted', 'suspended', 'Terminal soft-delete suspension attempt'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly changed to suspended';
+  END IF;
+
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_account_status(
       target_id, 'deleted', 'active', 'Terminal soft-delete reactivation attempt'
     );
   EXCEPTION WHEN insufficient_privilege THEN
