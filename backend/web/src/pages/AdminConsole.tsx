@@ -1426,7 +1426,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
                                 type="button"
                                 aria-label={"Change role for " + user.name}
                                 onClick={() => openRoleChange(user)}
-                                disabled={user.account_status === "deleted" || loading || refreshing || directoryFilterPending || Boolean(directoryError)}
+                                disabled={loading || refreshing || directoryFilterPending || Boolean(directoryError)}
                               >
                                 <ArrowDownUp size={14} /> Change role
                               </button>
