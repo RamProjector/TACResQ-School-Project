@@ -70,6 +70,11 @@ checks = {
         and 'password = ""' in password_ui
         and "rememberSaveable" not in password_ui
     ),
+    "account and phone verification feedback is announced to accessibility services": (
+        profile.count("modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }") >= 5
+        and "phoneFeedback?.let" in profile
+        and "accountFeedback?.let" in profile
+    ),
     "password and authenticator feedback is announced to accessibility services": (
         "LiveRegionMode.Polite" in password_ui
         and "LiveRegionMode.Assertive" in totp
