@@ -190,7 +190,8 @@ checks = {
     "Privacy and account explains Admin-controlled soft deletion without requester submission": (
         '"Account access"' in privacy
         and 'An authorized TACRU administrator can mark an account as deleted' in privacy
-        and 'profile and related emergency-response, assignment, message, and audit records remain in the database' in privacy
+        and 'Auth identity, profile, and related TACResQ records remain in the database' in privacy
+        and 'terminal in the Admin lifecycle workflow' in privacy
         and 'Request account deletion' not in profile
         and 'Submit request' not in profile
         and 'Withdraw request' not in profile
@@ -208,7 +209,7 @@ checks = {
         and "account_status IN ('active', 'suspended', 'deleted')" in soft_delete_migration
         and "account_soft_deleted" in soft_delete_migration
         and "private.tacresq_require_admin_mfa()" in soft_delete_migration
-        and "private.tacresq_current_account_active()" not in soft_delete_migration
+        and "not private.tacresq_current_account_active()" in soft_delete_migration
         and "DELETE FROM auth.users" not in soft_delete_migration
         and "DELETE FROM public.profiles" not in soft_delete_migration
         and "Soft-deleted accounts are terminal and cannot be reactivated" in soft_delete_migration
