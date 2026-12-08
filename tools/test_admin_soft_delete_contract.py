@@ -26,6 +26,7 @@ assert "delete from auth.users" not in migration
 assert "delete from public.profiles" not in migration
 assert "delete from public.incidents" not in migration
 assert "profile and related records are retained" in migration
+assert "inactive or soft-deleted accounts cannot perform protected writes" in migration
 
 # Do not replace the public WebAuthn wrapper with a weaker implementation.
 assert "create or replace function private.api_admin_set_account_status_webauthn_internal(" in migration
