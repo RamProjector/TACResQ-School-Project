@@ -442,7 +442,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         .sortedWith(compareBy<Incident> { incident ->
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
         }.thenBy { it.id })
-    val activeIncidents = state.incidents.filter { it.status.isActive }
+    val activeIncidents = state.incidents.filter { it.status in activeAssignmentStatuses }
     val recentClosedIncidents = state.incidents
         .filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }
         .sortedByDescending { incident ->
@@ -875,18 +875,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
                 val showClosedHistory = expandedHistoryIncidentId == incident.id
                 IncidentCard(incident) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            incident.createdAt?.let(::formatTime) ?: "Submission time unavailable",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        StatusPill(incident.status)
-                    }
+                    Text(
+                        incident.createdAt?.let { "Submitted " + formatTime(it) } ?: "Submission time unavailable",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     TextButton(
                         onClick = {
                             expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
