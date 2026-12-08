@@ -17,7 +17,8 @@ assert "add column deleted_by bigint" in migration
 assert "add column deletion_reason text" in migration
 assert "account_status in ('active', 'suspended', 'deleted')" in migration
 assert "account_soft_deleted" in migration
-assert "soft-deleted accounts are terminal and cannot be reactivated" in migration
+assert "soft-deleted accounts are terminal and cannot be reactivated or changed" in migration
+assert "v_target.account_status = 'deleted' and p_account_status <> 'deleted'" in migration
 assert "p_expected_account_status not in ('active', 'suspended', 'deleted')" in migration
 assert "private.tacresq_require_admin_mfa()" in migration
 assert "for update" in migration
