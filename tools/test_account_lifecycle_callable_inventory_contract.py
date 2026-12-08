@@ -60,26 +60,28 @@ assert "cardinality(expected_signatures) <> 55" in callable_runtime_contract
 assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
 assert "api_callable_count <> 61" in callable_runtime_contract
 assert "api_invoker_count <> 11" in callable_runtime_contract
-deletion_request_migration = (ROOT / "supabase/migrations/20261208100000_account_deletion_request_workflow.sql").read_text(encoding="utf-8").lower()
+soft_delete_migration = (ROOT / "supabase/migrations/20261208110000_account_lifecycle_soft_delete.sql").read_text(encoding="utf-8").lower()
 for required in (
-    "create table public.account_deletion_requests",
-    "create table public.account_deletion_request_events",
-    "public.api_request_account_deletion(text, text)",
-    "public.api_my_account_deletion_request()",
-    "public.api_withdraw_account_deletion_request()",
-    "public.api_admin_list_account_deletion_requests",
-    "public.api_admin_review_account_deletion_request",
+    "add column deleted_at timestamptz",
+    "add column deleted_by bigint",
+    "add column deletion_reason text",
+    "account_status in ('active', 'suspended', 'deleted')",
+    "account_soft_deleted",
     "private.tacresq_require_admin_mfa()",
+    "soft-deleted accounts are terminal and cannot be reactivated",
+    "profile and related records are retained",
 ):
-    assert required in deletion_request_migration, f"Account-deletion workflow is missing: {required}"
-for signature in (
-    "public.api_request_account_deletion(text,text)",
-    "public.api_my_account_deletion_request()",
-    "public.api_withdraw_account_deletion_request()",
-    "public.api_admin_list_account_deletion_requests(integer,integer)",
-    "public.api_admin_review_account_deletion_request(uuid,text,text)",
+    assert required in soft_delete_migration, f"Soft-delete lifecycle is missing: {required}"
+for forbidden in (
+    "api_request_account_deletion",
+    "api_my_account_deletion_request",
+    "api_withdraw_account_deletion_request",
+    "api_admin_list_account_deletion_requests",
+    "api_admin_review_account_deletion_request",
+    "delete from auth.users",
+    "delete from public.profiles",
 ):
-    assert signature in callable_runtime_contract, f"Account-deletion callable is not inventoried: {signature}"
+    assert forbidden not in soft_delete_migration, f"Soft-delete migration contains forbidden destructive/request behavior: {forbidden}"
 
 assert "expected 61/50/11" in callable_runtime_contract
 
