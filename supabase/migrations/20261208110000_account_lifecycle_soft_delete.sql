@@ -44,7 +44,7 @@ COMMENT ON COLUMN public.profiles.account_status IS
 COMMENT ON COLUMN public.profiles.deleted_at IS
   'Server timestamp when the account was soft-deleted. This is an access-state marker, not a physical data deletion.';
 COMMENT ON COLUMN public.profiles.deleted_by IS
-  'Profile ID of the AAL2 administrator who soft-deleted the account.';
+  'Profile ID of the active Admin who passed AAL2/TOTP and recent WebAuthn step-up before soft-deleting the account.';
 COMMENT ON COLUMN public.profiles.deletion_reason IS
   'Required operator reason retained with the account lifecycle audit trail.';
 
