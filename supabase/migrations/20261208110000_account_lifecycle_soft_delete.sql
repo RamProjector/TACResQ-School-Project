@@ -68,7 +68,7 @@ ALTER TABLE public.account_lifecycle_audit_logs
 COMMENT ON TABLE public.account_lifecycle_audit_logs IS
   'Append-only, server-authored history of account suspension, reactivation, and terminal soft deletion. Soft deletion retains all application records.';
 
-CREATE OR REPLACE FUNCTION public.api_admin_set_account_status(
+CREATE OR REPLACE FUNCTION private.api_admin_set_account_status_webauthn_internal(
   p_target_profile_id bigint,
   p_expected_account_status text,
   p_account_status text,
@@ -208,11 +208,15 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION private.api_admin_set_account_status_webauthn_internal(bigint, text, text, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+-- Keep the public WebAuthn wrapper created by 20261129140000_admin_webauthn_step_up.sql.
+-- It continues to require a recent WebAuthn assertion before calling this private implementation.
 REVOKE ALL ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text)
-  FROM PUBLIC, anon, authenticated;
+  FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text)
   TO authenticated;
 COMMENT ON FUNCTION public.api_admin_set_account_status(bigint, text, text, text) IS
-  'AAL2-only Admin account lifecycle transition. Soft deletion is terminal, denies normal account operations through existing active-account guards, preserves all profile and related data, and commits immutable audit history atomically.';
+  'Admin account lifecycle transition requiring active Admin, AAL2/TOTP, and recent WebAuthn step-up. Delegates to a private compare-and-set implementation supporting suspension, reactivation, and terminal soft deletion with retained data and atomic audit.';
 
 COMMIT;
