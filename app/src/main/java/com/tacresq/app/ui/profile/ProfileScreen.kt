@@ -919,12 +919,23 @@ fun ProfileScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Location awareness", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                             GuidanceItem("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
-                                            GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
+                                            GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Sharing depends on the active response flow and Android permission state.")
+                                        }
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Notifications and connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Check the live app state", "If an alert does not arrive, check your connection and Android notification permission, then open Requests or Messages to confirm the latest server-backed status.")
+                                        }
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Responder and driver use", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Verify assignment details", "Keep duty availability accurate, confirm the incident location, and follow the assignment and status prompts shown by TACResQ.")
                                         }
                                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Protect personal information", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                             GuidanceItem("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
+                                            GuidanceItem("Account safety", "Never share your password, authenticator setup key, or one-time code. Sign out on shared devices.")
                                             OutlinedButton(
                                                 onClick = { showHelpGuideDialog = true },
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
