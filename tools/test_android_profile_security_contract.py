@@ -27,6 +27,14 @@ checks = {
         and "PasswordSettingsSection(repository = repository, accountId = user.id)" in security
         and "TotpSettingsSection(repository = repository, accountId = user.id)" in security
     ),
+    "Safety and guidance sections use a flat reading hierarchy": (
+        '"Safety & guidance" -> {' in profile
+        and 'ProfileInfoCard {' not in profile.split('"Safety & guidance" -> {', 1)[1].split('\n                            }', 1)[0]
+        and 'Text("Emergency response"' in profile
+        and 'Text("Location awareness"' in profile
+        and 'Text("Protect personal information"' in profile
+        and 'Text("Open emergency operation guide")' in profile
+    ),
     "Security capability summary and appearance guidance avoid nested cards": (
         "SecurityCapabilityRow(" in security_overview
         and "ProfileInfoCard(" not in security_overview
