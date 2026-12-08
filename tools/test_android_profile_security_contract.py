@@ -151,6 +151,12 @@ checks = {
         and "DELETE FROM auth.users" not in delete_migration
         and "DELETE FROM public.profiles" not in delete_migration
     ),
+    "privacy notice external action remains full-width and usable on compact dialogs": (
+        '"Open deletion webpage"' in privacy_notice
+        and "OutlinedButton(" in privacy_notice
+        and "modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)" in privacy_notice
+        and "uriHandler.openUri(" in privacy_notice
+    ),
     "privacy notice explains data purposes, location, rights, and gaps without unsupported retention or encryption claims": (
         '"Information TACResQ handles"' in privacy_notice
         and '"Why this information is used"' in privacy_notice
