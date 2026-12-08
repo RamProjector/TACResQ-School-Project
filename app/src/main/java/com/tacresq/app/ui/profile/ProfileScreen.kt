@@ -654,7 +654,7 @@ fun ProfileScreen(
                                     )
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.extraLarge,
+                                        shape = MaterialTheme.shapes.large,
                                         color = MaterialTheme.colorScheme.primaryContainer,
                                     ) {
                                         Column(
@@ -734,7 +734,7 @@ fun ProfileScreen(
                                     }
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.extraLarge,
+                                        shape = MaterialTheme.shapes.large,
                                         color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     ) {
@@ -784,7 +784,7 @@ fun ProfileScreen(
                                     }
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.extraLarge,
+                                        shape = MaterialTheme.shapes.large,
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     ) {
