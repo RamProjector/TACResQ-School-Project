@@ -8,13 +8,14 @@ repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.
 totp = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/TotpSettingsSection.kt").read_text()
 password_ui = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/PasswordSettingsSection.kt").read_text()
 supabase = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
-delete_migration = (ROOT / "supabase/migrations/20261208100000_account_deletion_request_workflow.sql").read_text()
+soft_delete_migration = (ROOT / "supabase/migrations/20261208110000_account_lifecycle_soft_delete.sql").read_text()
+admin_lifecycle_ui = (ROOT / "backend/web/src/components/AdminAccountLifecycleControl.tsx").read_text()
 
 security = profile.split('"Security" -> {', 1)[1].split('"App settings" ->', 1)[0]
 app_settings = profile.split('"App settings" -> {', 1)[1].split('"Privacy & account" ->', 1)[0]
 privacy = profile.split('"Privacy & account" -> {', 1)[1].split('"Safety & guidance" ->', 1)[0]
 safety = profile.split('"Safety & guidance" -> {', 1)[1].split("if (showPrivacyPolicyDialog)", 1)[0]
-privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showAccountDeletionDialog)", 1)[0]
+privacy_notice = profile.split("if (showPrivacyPolicyDialog)", 1)[1].split("if (showHelpGuideDialog)", 1)[0]
 security_overview = security.split("if (repository.supportsPasswordChange)", 1)[0]
 appearance_settings = app_settings.split('"Notifications"', 1)[0]
 
@@ -187,72 +188,52 @@ checks = {
         and "Surface(" not in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun GuidanceItem", 1)[0]
         and "androidx.compose.material3.Icon(" in profile.split("private fun PrivacySummaryRow", 1)[1].split("private fun GuidanceItem", 1)[0]
     ),
-    "Privacy and account supports authenticated, confirmed account-deletion requests": (
-        '"Request account deletion"' in privacy
-        and '"Type DELETE to confirm"' in profile
-        and '"Submit request"' in profile
-        and '"Withdraw request"' in profile
-        and 'Your account stays active while the request is reviewed; approval does not immediately delete it.' in profile
-        and "supportsAccountDeletionRequests" in repository
-        and "requestAccountDeletion" in repository
-        and "myAccountDeletionRequest" in repository
-        and "withdrawAccountDeletionRequest" in repository
-        and "TacAccountDeletionApi" in supabase
-        and "api_request_account_deletion" in supabase
-        and "api_my_account_deletion_request" in supabase
-        and "api_withdraw_account_deletion_request" in supabase
-        and "AccountDeletionRequest" in supabase
+    "Privacy and account explains Admin-controlled soft deletion without requester submission": (
+        '"Account access"' in privacy
+        and 'An authorized TACRU administrator can mark an account as deleted' in privacy
+        and 'profile and related emergency-response, assignment, message, and audit records remain in the database' in privacy
+        and 'Request account deletion' not in profile
+        and 'Submit request' not in profile
+        and 'Withdraw request' not in profile
+        and 'AccountDeletionRequest' not in profile
+        and 'supportsAccountDeletionRequests' not in repository
+        and 'TacAccountDeletionApi' not in supabase
+        and 'api_request_account_deletion' not in supabase
+        and 'api_my_account_deletion_request' not in supabase
+        and 'api_withdraw_account_deletion_request' not in supabase
     ),
-    "account deletion status shows readable dates and requester-visible review details": (
-        "formatDeletionRequestTimestamp(request.requestedAt)" in profile
-        and "formatDeletionRequestTimestamp(reviewedAt)" in profile
-        and "formatDeletionRequestTimestamp(completedAt)" in profile
-        and '"Review note: $note"' in profile
-        and "DateFormat.getDateTimeInstance" in profile
-        and "request.requestedAt}" not in profile
+    "soft deletion is terminal, access-blocking, audited, and retains database records": (
+        "ADD COLUMN deleted_at timestamptz" in soft_delete_migration
+        and "ADD COLUMN deleted_by bigint" in soft_delete_migration
+        and "ADD COLUMN deletion_reason text" in soft_delete_migration
+        and "account_status IN ('active', 'suspended', 'deleted')" in soft_delete_migration
+        and "account_soft_deleted" in soft_delete_migration
+        and "private.tacresq_require_admin_mfa()" in soft_delete_migration
+        and "private.tacresq_current_account_active()" not in soft_delete_migration
+        and "DELETE FROM auth.users" not in soft_delete_migration
+        and "DELETE FROM public.profiles" not in soft_delete_migration
+        and "Soft-deleted accounts are terminal and cannot be reactivated" in soft_delete_migration
+        and "profile and related records are retained" in soft_delete_migration
+        and 'setAdminAccountStatus(profileId, status, next, reason.trim())' in admin_lifecycle_ui
+        and 'confirmation === "DELETE"' in admin_lifecycle_ui
+        and "database records were retained" in admin_lifecycle_ui
     ),
-    "account deletion submission waits for a successful status lookup and offers retry on failure": (
-        "deletionStatusLoading" in profile
-        and "deletionStatusLoaded" in profile
-        and "deletionStatusError" in profile
-        and "liveRegion = LiveRegionMode.Assertive" in profile
-        and "liveRegion = LiveRegionMode.Polite" in profile
-        and "enabled = deletionStatusLoaded" in profile
-        and '"Check request status first"' in profile
-        and '"Retry status check"' in profile
-    ),
-    "account deletion requests are private, caller-bound, reviewable, and auditable without immediate deletion": (
-        "CREATE TABLE public.account_deletion_requests" in delete_migration
-        and "CREATE TABLE public.account_deletion_request_events" in delete_migration
-        and "ENABLE ROW LEVEL SECURITY" in delete_migration
-        and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_requests" in delete_migration
-        and "REVOKE ALL PRIVILEGES ON TABLE public.account_deletion_request_events" in delete_migration
-        and "auth.uid()" in delete_migration
-        and "p_confirmation IS DISTINCT FROM 'DELETE'" in delete_migration
-        and "private.tacresq_current_account_active()" in delete_migration
-        and "api_admin_list_account_deletion_requests" in delete_migration
-        and "api_admin_review_account_deletion_request" in delete_migration
-        and "private.tacresq_require_admin_mfa()" in delete_migration
-        and "tacresq_account_deletion_request_events_immutable" in delete_migration
-        and "DELETE FROM auth.users" not in delete_migration
-        and "DELETE FROM public.profiles" not in delete_migration
-    ),
-    "privacy notice external action remains full-width and usable on compact dialogs": (
-        '"Open deletion webpage"' in privacy_notice
-        and "OutlinedButton(" in privacy_notice
-        and "modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)" in privacy_notice
-        and "uriHandler.openUri(" in privacy_notice
+    "privacy notice contains no public deletion-request route or submission control": (
+        "account-deletion=1" not in profile
+        and "Open deletion webpage" not in profile
+        and "submit and track a request" not in privacy_notice
+        and "Retention and account status" in privacy_notice
+        and "Soft deletion disables account access without physically deleting" in privacy_notice
     ),
     "privacy notice explains data purposes, location, rights, and gaps without unsupported retention or encryption claims": (
         '"Information TACResQ handles"' in privacy_notice
         and '"Why this information is used"' in privacy_notice
         and '"Location awareness"' in privacy_notice
         and '"Your privacy rights"' in privacy_notice
-        and '"Retention, service providers, and requests"' in privacy_notice
+        and '"Retention and account status"' in privacy_notice
         and '"This in-app notice does not publish a specific retention period' in privacy_notice
         and 'The applicable lawful basis and any additional uses must be explained' in privacy_notice
-        and 'Reading this notice does not submit a request.' in privacy_notice
-        and 'A deletion request is reviewed before any account data is removed' in privacy_notice
+        and 'Soft deletion disables account access without physically deleting' in privacy_notice
         and '"Data is transmitted over encrypted channels"' not in privacy_notice
         and '"retained strictly for official emergency response logs and audit compliance."' not in privacy_notice
     ),
