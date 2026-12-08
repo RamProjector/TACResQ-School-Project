@@ -26,8 +26,6 @@ DECLARE
   authenticated_functions text[] := ARRAY[
     'public.api_admin_analytics_summary(timestamptz,timestamptz)',
     'public.api_admin_list_account_lifecycle_events(integer,integer)',
-    'public.api_admin_list_account_deletion_requests(integer,integer)',
-    'public.api_admin_review_account_deletion_request(uuid,text,text)',
     'public.api_admin_list_audit_logs(integer)',
     'public.api_admin_list_audit_logs_page(integer,integer,text,text,timestamptz,timestamptz,bigint,bigint)',
     'public.api_admin_list_investigation_events(integer,integer,text,text,text,timestamptz,timestamptz,bigint,bigint,bigint)',
