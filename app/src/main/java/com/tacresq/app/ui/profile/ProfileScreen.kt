@@ -285,7 +285,7 @@ fun ProfileScreen(
                                 ) {
                                     Text(
                                         selectedPage,
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     selectedPageDetails?.description?.let { description ->
@@ -604,24 +604,38 @@ fun ProfileScreen(
                                         )
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             ThemeMode.entries.forEach { mode ->
-                                                Row(
+                                                val selected = themeMode == mode
+                                                Surface(
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                                         .selectable(
-                                                            selected = themeMode == mode,
+                                                            selected = selected,
                                                             role = Role.RadioButton,
                                                             onClick = { onThemeModeChanged(mode) },
                                                         ),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                    shape = MaterialTheme.shapes.large,
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    },
+                                                    contentColor = if (selected) {
+                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
                                                 ) {
-                                                    androidx.compose.material3.RadioButton(
-                                                        selected = themeMode == mode,
-                                                        onClick = null,
-                                                    )
-                                                    Text(mode.label, style = MaterialTheme.typography.labelMedium)
+                                                    Box(
+                                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            mode.label,
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
