@@ -1082,7 +1082,7 @@ fun ProfileScreen(
                     onClick = {
                         scope.launch {
                             deletionBusy = true
-                            repository.requestAccountDeletion(deletionReason.ifBlank { null }).fold(
+                            repository.requestAccountDeletion(deletionReason.takeIf(String::isNotBlank)).fold(
                                 onSuccess = {
                                     deletionRequest = it
                                     deletionFeedback = "Your account-deletion request was submitted for review."
