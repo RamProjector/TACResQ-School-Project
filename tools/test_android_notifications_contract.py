@@ -115,6 +115,10 @@ for required in (
     "ACCOUNT ALERT",
     "HorizontalDivider(",
     "primaryContainer",
+    "No notifications yet",
+    "No matching notifications",
+    "Clear search and filters",
+    "Avoids flooding the API with up to 50 parallel writes.",
 ):
     assert required in screen, f"Notification UI/lifecycle contract missing: {required}"
 
