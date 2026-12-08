@@ -1198,6 +1198,18 @@ BEGIN
   IF NOT denied THEN
     RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly reactivated';
   END IF;
+
+  denied := false;
+  BEGIN
+    PERFORM public.api_admin_set_user_role(
+      target_id, 'responder', 'Attempt role change on terminal deleted account'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Terminal soft-deleted account was unexpectedly changed through role management';
+  END IF;
 END;
 $same_valid_jwt_soft_delete_transition$;
 RESET ROLE;
@@ -1227,6 +1239,7 @@ BEGIN
     SELECT 1 FROM public.profiles
      WHERE id = target_id
        AND account_status = 'deleted'
+       AND role = 'requester'
        AND deleted_at IS NOT NULL
        AND deleted_by = (
          SELECT id FROM public.profiles
