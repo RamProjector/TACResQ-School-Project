@@ -12,7 +12,8 @@ COMPOSITION = (ROOT / "backend/web/src/pages/AdminPageComposition.css").read_tex
 
 assert '{ id: "settings", label: "Settings", icon: "settings" }' in CONSOLE
 assert '{ id: "security", label: "Security", icon: "security" }' in CONSOLE
-assert '["overview", "users", "audit", "security", "settings"]' in CONSOLE
+assert '{ id: "account-requests", label: "Account requests", icon: "account-requests" }' in CONSOLE
+assert '["overview", "users", "account-requests", "audit", "security", "settings"]' in CONSOLE
 assert 'label: "Analytics & reports"' not in CONSOLE
 assert 'label: "Device security"' not in CONSOLE
 assert "AdminDeviceSecurity" not in CONSOLE and "AdminDeviceSecurity" not in SECURITY
