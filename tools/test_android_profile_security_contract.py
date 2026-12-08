@@ -132,7 +132,8 @@ checks = {
         and '"Retention, service providers, and requests"' in privacy_notice
         and '"This in-app notice does not publish a specific retention period' in privacy_notice
         and '"The applicable lawful basis and any additional uses must be explained' in privacy_notice
-        and '"Do not treat this screen as confirmation that a request has been submitted."' in privacy_notice
+        and '"Reading this notice does not submit a request."' in privacy_notice
+        and '"A deletion request is reviewed before any account data is removed"' in privacy_notice
         and '"Data is transmitted over encrypted channels"' not in privacy_notice
         and '"retained strictly for official emergency response logs and audit compliance."' not in privacy_notice
     ),
