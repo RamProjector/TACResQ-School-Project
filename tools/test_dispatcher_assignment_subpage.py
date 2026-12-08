@@ -27,6 +27,22 @@ checks = {
     "assignment still calls the existing view-model repository workflow": "vm.assign(candidate, ids)" in screen,
     "stale availability can be refreshed from the assignment page": '"Refresh availability"' in assignment and "onRefresh = vm::refresh" in screen,
 }
+checks.update({
+    "assignment remains open while the save is in progress": "onAssign = { vm.assign(candidate, selectedUnitIds.toList()) }" in screen
+        and "assignmentCompletedIncidentId = updated.id" in screen,
+    "assignment page only closes after confirmed success": "LaunchedEffect(state.assignmentCompletedIncidentId, assignmentCandidate?.id)" in screen
+        and "completedId == assignmentCandidate?.id" in screen,
+    "validation failures are surfaced instead of silently ignored": "One or more selected responders are no longer available" in screen
+        and "error = state.error" in screen and "if (error != null) Banner(error, isError = true)" in assignment,
+    "new assignment attempts clear stale completion state": "fun prepareAssignment()" in screen
+        and screen.count("vm.prepareAssignment()") >= 3,
+    "responder roster can be searched by name role and phone": "matchesAssignmentResponderSearch(it, responderQuery)" in assignment
+        and 'label = { Text("Search available responders") }' in assignment,
+    "incident details are visible before dispatch": all(token in assignment for token in (
+        'SectionHeading("Incident details"', "incident.type.label", "incident.requesterName",
+        "incident.requesterPhone", "incident.locationNotes",
+    )),
+})
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
     print(f"{'PASS' if passed else 'FAIL'} {name}")
