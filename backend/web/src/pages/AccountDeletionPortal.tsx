@@ -159,9 +159,22 @@ export default function AccountDeletionPortal() {
   }
 
   async function signOut() {
-    await getSupabase().auth.signOut({ scope: "local" });
-    setProfile(null);
-    setRequest(null);
+    if (submitting) return;
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { error: signOutError } = await getSupabase().auth.signOut({ scope: "local" });
+      if (signOutError) throw signOutError;
+      setSession(null);
+      setProfile(null);
+      setRequest(null);
+      setNotice("You have been signed out.");
+    } catch {
+      setError("Sign-out could not be completed. Your current session may still be active; try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (authLoading) {
@@ -172,7 +185,7 @@ export default function AccountDeletionPortal() {
     <main className="account-deletion-page">
       <header className="account-deletion-header">
         <Brand />
-        {session && <button type="button" className="account-deletion-signout" onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>}
+        {session && <button type="button" className="account-deletion-signout" onClick={() => void signOut()} disabled={submitting}><LogOut size={15} /> {submitting ? "Please wait…" : "Sign out"}</button>}
       </header>
       <div className="account-deletion-content">
         <p className="account-deletion-eyebrow">TACRESQ · PRIVACY</p>
