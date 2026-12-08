@@ -1,11 +1,9 @@
 package com.tacresq.app.ui.profile
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,8 +68,6 @@ import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.StatusPill
 import com.tacresq.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.util.Date
 
 private data class ProfilePage(
     val key: String,
