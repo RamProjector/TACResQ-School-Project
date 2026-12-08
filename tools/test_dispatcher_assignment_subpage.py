@@ -46,6 +46,12 @@ checks.update({
     )),
     "availability refresh shows progress instead of a false empty-roster message": "loading = state.loading" in screen
         and "if (loading)" in assignment and "Refreshing responder availability" in assignment,
+    "current response-team members are shown before adding units": "currentTeam: List<User>" in assignment
+        and 'SectionHeading("Already assigned"' in assignment and "member.phone" in assignment,
+    "five-member cap includes members already assigned to pending incidents": "val existingTeamCount = currentIncident.assignedUserIds" in screen
+        and "val existingTeamCount = currentAssignmentCandidate?.let" in screen
+        and "candidate.status == IncidentStatus.PENDING) 0" not in screen,
+
 
 })
 failed = [name for name, passed in checks.items() if not passed]
