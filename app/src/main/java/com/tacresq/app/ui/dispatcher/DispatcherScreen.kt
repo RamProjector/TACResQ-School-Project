@@ -442,7 +442,12 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         .sortedWith(compareBy<Incident> { incident ->
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
         }.thenBy { it.id })
-    val activeIncidents = state.incidents.filter { it.status in activeAssignmentStatuses }
+    val activeIncidents = state.incidents.filter { it.status in setOf(
+        IncidentStatus.ASSIGNED,
+        IncidentStatus.EN_ROUTE,
+        IncidentStatus.ON_SCENE,
+        IncidentStatus.TRANSPORTING,
+    ) }
     val recentClosedIncidents = state.incidents
         .filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }
         .sortedByDescending { incident ->
