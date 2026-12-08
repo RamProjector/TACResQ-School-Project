@@ -296,6 +296,33 @@ for relative_path, required_text in sync_contract.items():
         raise SystemExit(f"Sync health contract failed for {relative_path}: missing " + ", ".join(missing))
 print("Incident sync-health contract OK: requester, responder, and dispatcher status is observable.")
 
+incident_card_contract = {
+    "app/src/main/java/com/tacresq/app/ui/common/Components.kt": (
+        "fun IncidentCard(",
+        "incident.publicNumberLabel",
+        "StatusPill(resolvedStatusLabel, incident.status)",
+        "Icons.Outlined.Schedule",
+        "Icons.Outlined.Place",
+        "MaterialTheme.colorScheme.surfaceContainerLow",
+        "MaterialTheme.colorScheme.outlineVariant",
+    ),
+}
+for relative_path, required_text in incident_card_contract.items():
+    source = (ROOT / relative_path).read_text(encoding="utf-8")
+    start = source.index("fun IncidentCard(")
+    end = source.index("/** Compact, selectable row", start)
+    card_source = source[start:end]
+    missing = [snippet for snippet in required_text if snippet not in card_source]
+    if missing:
+        raise SystemExit(
+            f"Material 3 incident-card contract failed for {relative_path}: missing "
+            + ", ".join(missing)
+        )
+    if card_source.count("StatusPill(") != 1:
+        raise SystemExit("Material 3 incident-card contract failed: each incident card must expose exactly one primary status pill.")
+print("Material 3 incident-card contract OK: one status pill, clear incident identity, timestamp/location metadata, and tonal surface.")
+
+
 password_breach_contract = {
     "app/src/main/java/com/tacresq/app/security/PasswordBreachChecker.kt": (
         "https://api.pwnedpasswords.com/range/",
