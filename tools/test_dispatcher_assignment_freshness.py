@@ -20,10 +20,10 @@ checks = {
     "failed claimability mutation invalidates assignment freshness": 'assignmentDataFresh = false' in screen.split("fun setIncidentClaimable", 1)[1].split("fun openIncidentReview", 1)[0],
     "queue exposes an assignment-paused warning": "Assignment actions are paused until incident and field-unit data refresh successfully." in screen,
     "new response-team selection is disabled when data is stale": "enabled = !state.busy && state.assignmentDataFresh" in screen,
-    "submit button requires fresh data": "enabled = !state.busy && state.assignmentDataFresh && selectedUnitIds.isNotEmpty()" in screen,
-    "open dialog re-resolves incident from the latest queue snapshot": "state.incidents.firstOrNull { current ->" in screen and "current.id == candidate.id && current.status in listOf(" in screen,
+    "assignment subpage submit button requires fresh data": "enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty()" in screen.split("private fun DispatcherAssignmentScreen(", 1)[1],
+    "assignment subpage re-resolves incident from the latest queue snapshot": "state.incidents.firstOrNull { current ->" in screen and "current.id == candidate.id && current.status in listOf(" in screen,
     "selected units are reconciled against freshly available units": "selectedUnitIds = selectedUnitIds.intersect(currentlyAvailableIds)" in screen,
-    "dialog closes logically when incident is no longer assignable": "current.status in listOf(" in screen and "IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE," in screen,
+    "assignment page becomes ineligible when incident is no longer assignable": "current.status in listOf(" in screen and "IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE," in screen,
 }
 for label, passed in checks.items():
     assert passed, f"Dispatcher freshness safety regression: {label}"
