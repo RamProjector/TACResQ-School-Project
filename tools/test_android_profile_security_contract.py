@@ -47,8 +47,9 @@ checks = {
         'ProfileInfoCard {' not in profile.split('"Account" -> {', 1)[1].split('"Security" -> {', 1)[0]
         and 'ProfileInfoCard {' not in app_settings
         and 'HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)' in app_settings
-        and 'SingleChoiceSegmentedButtonRow' in app_settings
-        and 'SegmentedButton(' in app_settings
+        and '.selectable(' in app_settings
+        and "Role.RadioButton" in app_settings
+        and "RadioButton(" in app_settings
         and 'notificationsEnabled' in app_settings
     ),
     "Security capability summary and appearance guidance avoid nested cards": (
@@ -151,8 +152,9 @@ checks = {
         and '"Follows your Android display theme."' in app_settings
         and '"Keeps the app in light appearance."' in app_settings
         and '"Keeps the app in dark appearance."' in app_settings
-        and "SingleChoiceSegmentedButtonRow" in app_settings
-        and "SegmentedButtonDefaults.itemShape" in app_settings
+        and ".selectable(" in app_settings
+        and "Role.RadioButton" in app_settings
+        and "RadioButton(" in app_settings
         and "FilterChip(" not in app_settings
         and '"Allowed"' in app_settings
         and '"Blocked"' in app_settings
