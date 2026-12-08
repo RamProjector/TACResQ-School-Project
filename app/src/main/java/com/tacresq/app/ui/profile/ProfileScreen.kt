@@ -873,7 +873,7 @@ fun ProfileScreen(
                                                 }
                                             }
                                             Text(
-                                                "Submitting a request starts an administrator review; it does not immediately erase your sign-in identity or emergency-response records. Records may need to be retained for response accountability or legal obligations.",
+                                                "Your account stays active while the request is reviewed; approval does not immediately delete it. Sign-in identity and emergency-response records are not immediately erased, and some records may need to be retained for response accountability or legal obligations.",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
