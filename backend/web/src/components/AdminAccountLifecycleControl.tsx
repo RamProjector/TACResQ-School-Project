@@ -82,7 +82,7 @@ export default function AdminAccountLifecycleControl({ profileId, accountName, s
         <button type="button" onClick={() => void apply(nextStatus)} disabled={!canSubmit}>
           {busy ? "Saving…" : nextStatus === "suspended" ? "Suspend account" : nextStatus === "active" ? "Reactivate account" : "Mark account deleted"}
         </button>
-        {status === "active" && (
+        {(status === "active" || status === "suspended") && (
           <button type="button" className="admin-lifecycle-control__delete"
             onClick={() => void apply("deleted")} disabled={!canSubmit || confirmation !== "DELETE"}>
             Mark account deleted
