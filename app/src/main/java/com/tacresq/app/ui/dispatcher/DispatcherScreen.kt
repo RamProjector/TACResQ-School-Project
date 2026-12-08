@@ -189,10 +189,11 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
 
     fun assign(incident: Incident, userIds: List<Long>) {
         val snapshot = _state.value
-        if (snapshot.busy) return
-        if (!snapshot.assignmentDataFresh) {
-            _state.update { it.copy(error = "Responder availability is stale. Refresh the queue before assigning.") }
-            refresh()
+        if (snapshot.busy || !snapshot.assignmentDataFresh) {
+            if (!snapshot.busy) {
+                _state.update { it.copy(error = "Responder availability is stale. Refresh the queue before assigning.") }
+                refresh()
+            }
             return
         }
         if (userIds.isEmpty() || userIds.size > 5 || userIds.distinct().size != userIds.size) {
@@ -1237,9 +1238,10 @@ private fun DispatcherAssignmentScreen(
                 }
             }
         }
+        Text("This assigns responders to the incident as one response group. It does not appoint a team leader; field leadership must follow the authorized team roster and local operating procedure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Assignments are checked again against the latest incident and unit availability before they are saved. A response team can contain up to five members.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = onAssign, enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty() && selectedUnitIds.size <= maxTeamSelection, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (busy) "Saving assignment…" else "Assign ${selectedUnitIds.size} ${if (selectedUnitIds.size == 1) "responder" else "responders"}")
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (busy) "Saving assignment…" else "Assign team · ${selectedUnitIds.size} ${if (selectedUnitIds.size == 1) "responder" else "responders"}")
         }
         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
     }
