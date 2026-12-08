@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Security
@@ -16,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -120,12 +123,46 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
                 TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                 Text("A verified authenticator app is linked to this account.")
                 if (verifiedFactors.size > 1) {
-                    Text("Choose which authenticator to remove:")
+                    Text(
+                        "Authenticator to remove",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        "Select one authenticator. Only the selected factor will be removed after code verification.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     verifiedFactors.forEachIndexed { index, factor ->
                         val factorLabel = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
                             ?: "Authenticator ${index + 1}"
-                        TextButton(onClick = { selectedVerifiedFactorId = factor.id }, enabled = !busy) {
-                            Text(if (factor.id == verified.id) "Selected: $factorLabel" else factorLabel)
+                        val selected = factor.id == verified.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    enabled = !busy,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        selectedVerifiedFactorId = factor.id
+                                        code = ""
+                                        error = null
+                                        info = null
+                                    },
+                                )
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                                enabled = !busy,
+                            )
+                            Text(
+                                factorLabel,
+                                modifier = Modifier.padding(start = 8.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                         }
                     }
                 }
@@ -168,17 +205,39 @@ internal fun TotpSettingsSection(repository: TacRepository, accountId: Long) {
             } else if (verifiedFactors.isNotEmpty() && enrollment == null) {
                 TotpStatusChip("Enabled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                 Text("The previously selected authenticator is no longer available. Choose an active authenticator again before removing it.")
+                Text(
+                    "Choose an active authenticator to manage:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 verifiedFactors.forEachIndexed { index, factor ->
                     val factorLabel = factor.friendlyName?.trim()?.takeIf(String::isNotEmpty)
                         ?: "Authenticator ${index + 1}"
-                    TextButton(
-                        onClick = {
-                            selectedVerifiedFactorId = factor.id
-                            code = ""
-                            error = null
-                        },
-                        enabled = !busy,
-                    ) { Text(factorLabel) }
+                    val selected = factor.id == selectedVerifiedFactorId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selected,
+                                enabled = !busy,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    selectedVerifiedFactorId = factor.id
+                                    code = ""
+                                    error = null
+                                    info = null
+                                },
+                            )
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selected, onClick = null, enabled = !busy)
+                        Text(
+                            factorLabel,
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             } else if (enrollment != null) {
                 Text("Add TACResQ to your authenticator app", style = MaterialTheme.typography.titleSmall)
