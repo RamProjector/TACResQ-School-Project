@@ -485,7 +485,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         .let { if (normalizedSearchQuery.isBlank()) it.take(5) else it }
     val recentClosedIncidents = allClosedIncidents
     val filteredUnits = state.units.filter { matchesDispatcherUnitSearch(it, normalizedSearchQuery) }
-    val active = activeIncidents.size
     val activelyAssignedUnitIds = state.incidents
         .filter { incident ->
             incident.status in activeAssignmentStatuses ||
