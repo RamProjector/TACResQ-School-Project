@@ -577,14 +577,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
         if (pending.isNotEmpty() && availableUnits.isEmpty()) {
             item {
-                Text(
-                    if (state.assignmentDataFresh) {
+                Banner(
+                    text = if (state.assignmentDataFresh) {
                         "No responders or drivers are currently available. Team assignment and field claiming must wait until a unit goes on duty."
                     } else {
                         "No units were marked available in the last loaded snapshot. Current availability is unconfirmed; refresh before relying on it."
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    isError = false,
                 )
             }
         }
