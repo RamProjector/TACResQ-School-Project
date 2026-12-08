@@ -536,16 +536,19 @@ fun ProfileScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Row(
+                                        androidx.compose.material3.SingleChoiceSegmentedButtonRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            ThemeMode.entries.forEach { mode ->
-                                                androidx.compose.material3.FilterChip(
+                                            ThemeMode.entries.forEachIndexed { index, mode ->
+                                                androidx.compose.material3.SegmentedButton(
                                                     selected = themeMode == mode,
                                                     onClick = { onThemeModeChanged(mode) },
+                                                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
+                                                        index = index,
+                                                        count = ThemeMode.entries.size,
+                                                    ),
                                                     label = { Text(mode.label) },
-                                                    modifier = Modifier.weight(1f),
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                                 )
                                             }
                                         }
