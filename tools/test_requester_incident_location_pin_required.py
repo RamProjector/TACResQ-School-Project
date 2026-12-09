@@ -40,6 +40,10 @@ checks = {
             "new.accuracy_m > 100000",
         )
     ),
+    "the database trigger rejects stale and far-future capture timestamps": (
+        "new.location_recorded_at > clock_timestamp() + interval '5 minutes'" in SQL
+        and "new.location_recorded_at < clock_timestamp() - interval '15 minutes'" in SQL
+    ),
     "historical pinless rows remain editable when location metadata is unchanged": (
         "old.latitude is not null or old.longitude is not null" in SQL
         and "location_metadata_changed boolean := tg_op = 'insert'" in SQL
@@ -52,6 +56,12 @@ checks = {
         "p_location_recorded_at is null" in FUNCTION
         and FUNCTION.index("p_location_recorded_at is null") < FUNCTION.index("insert into public.incident_submission_keys")
     ),
+    "the RPC rejects stale and far-future capture timestamps before reserving an idempotency key": all(
+        marker in FUNCTION for marker in (
+            "p_location_recorded_at > clock_timestamp() + interval '5 minutes'",
+            "p_location_recorded_at < clock_timestamp() - interval '15 minutes'",
+        )
+    ) and FUNCTION.index("p_location_recorded_at < clock_timestamp() - interval '15 minutes'") < FUNCTION.index("insert into public.incident_submission_keys"),
     "the RPC rejects manual pins with claimed GPS accuracy before reserving a key": (
         "p_location_source = 'manual' and p_accuracy_m is not null" in FUNCTION
         and FUNCTION.index("p_location_source = 'manual' and p_accuracy_m is not null") < FUNCTION.index("insert into public.incident_submission_keys")
