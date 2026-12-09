@@ -40,7 +40,7 @@ for surface, source in (("dispatcher", dispatcher), ("requester", requester)):
         missing.append(f"{surface} video preview must use native playback controls")
 if "setOnErrorListener" not in requester:
     missing.append("requester video preview reports playback failures")
-if "IncidentReviewScreen(" not in responder or "attachments = state.evidenceAttachments" not in responder or "onDownload = vm::downloadIncidentMedia" not in responder:
+if "IncidentReviewScreen(" not in responder or "attachments = if (isClaimable) emptyList()" not in responder or "onDownload = vm::downloadIncidentMedia" not in responder:
     missing.append("responders open the shared role-scoped review page with their private incident evidence")
 if "loadIncidentEvidence(incident.id)" not in responder or "downloadIncidentMedia(path: String)" not in responder:
     missing.append("responder review loads evidence through the existing role-scoped repository path")

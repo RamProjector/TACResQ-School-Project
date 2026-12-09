@@ -41,7 +41,7 @@ assert "assignmentCandidate = incident" not in pending_section and 'Text("Respon
 )
 
 assignment_start = screen.index("private fun DispatcherAssignmentScreen(")
-assignment_end = screen.index("@Composable\\nprivate fun SummaryCard", assignment_start)
+assignment_end = screen.index("private fun SummaryCard", assignment_start)
 assignment_page = screen[assignment_start:assignment_end]
 assert "enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty()" in assignment_page, (
     "Team submission must still require fresh assignment data and a non-empty selection."

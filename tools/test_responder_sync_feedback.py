@@ -13,7 +13,7 @@ assert "state.syncError == null && state.dutyStatus == DutyStatus.AVAILABLE" in 
 assert 'Text("Assignments unavailable")' not in empty_state
 assert 'Text("Refresh before assuming there are no active calls.")' not in empty_state
 
-sharing = source.split("private fun ResponderLocationSharingSection(", 1)[1].split("@Composable\\nprivate fun ResponderRequestDetails", 1)[0]
+sharing = source.split("private fun ResponderLocationSharingSection(", 1)[1].split("private fun ResponderRequestDetails(", 1)[0]
 for required in (
     "val trackingMessage = state.trackingError.takeIf { sharing }",
     "trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid",
