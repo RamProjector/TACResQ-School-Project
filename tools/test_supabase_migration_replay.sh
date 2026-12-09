@@ -630,7 +630,8 @@ BEGIN
   -- Restore a valid pin so later requester update/cancellation tests retain
   -- the normal post-migration fixture state.
   UPDATE public.incidents
-     SET latitude = 11.244,
+     SET description = 'Automated SOS audit regression',
+         latitude = 11.244,
          longitude = 125.003,
          accuracy_m = NULL,
          location_recorded_at = clock_timestamp(),
