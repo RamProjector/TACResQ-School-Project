@@ -167,10 +167,12 @@ def point_in_boundary(lon: float, lat: float, boundary: dict) -> tuple[bool, flo
 
 
 def normalize_ref(value: str | None) -> str | None:
-    digits = re.sub(r"\D", "", str(value or ""))
-    if not digits:
+    raw = str(value or "").strip()
+    # Barangay refs are numeric PSGC-style identifiers. Do not silently turn
+    # alphanumeric or overlong OSM refs into a different, apparently valid code.
+    if not raw or not raw.isdigit() or len(raw) > 10:
         return None
-    return digits.zfill(10) if len(digits) <= 10 else None
+    return raw.zfill(10)
 
 
 def assign_features(
