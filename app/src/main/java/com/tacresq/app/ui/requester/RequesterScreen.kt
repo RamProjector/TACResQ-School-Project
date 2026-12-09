@@ -3656,10 +3656,6 @@ private fun ManualLocationPickerDialog(
         MapView(context).apply {
             contentDescription = "Emergency location picker. Move the map beneath the fixed center pin to select the incident location."
             onCreate(null)
-            setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true
-                false
-            }
         }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -3737,6 +3733,14 @@ private fun ManualLocationPickerDialog(
                     map.cameraPosition.target?.let { target ->
                         if (target.latitude.isFinite() && target.longitude.isFinite()) {
                             centerCoordinates.value = target.latitude to target.longitude
+                            // A pinch-zoom or other touch is not proof that the user
+                            // moved the incident pin away from the city fallback.
+                            if (startsAtTaclobanDefault &&
+                                (abs(target.latitude - initialLatitude) >= 0.0001 ||
+                                    abs(target.longitude - initialLongitude) >= 0.0001)
+                            ) {
+                                userAdjustedMap = true
+                            }
                         }
                     }
                 }
