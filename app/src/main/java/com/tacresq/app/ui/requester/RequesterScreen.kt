@@ -3838,6 +3838,10 @@ private fun ManualLocationPickerDialog(
 
                 androidx.compose.material3.FilledTonalIconButton(
                     onClick = {
+                        // Returning to the city fallback must require a new deliberate
+                        // pan; otherwise a prior drag could authorize Tacloban's default
+                        // center as the incident location.
+                        if (startsAtTaclobanDefault) userAdjustedMap = false
                         mapLibreMap?.animateCamera(
                             CameraUpdateFactory.newLatLngZoom(
                                 LatLng(initialLatitude, initialLongitude),
