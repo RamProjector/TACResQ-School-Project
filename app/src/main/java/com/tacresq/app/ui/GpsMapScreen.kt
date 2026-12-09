@@ -2357,11 +2357,16 @@ fun GpsMapScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        androidx.compose.material3.TextButton(
+                        androidx.compose.material3.IconButton(
                             onClick = handleMapBack,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = "Return to previous screen"
+                            },
                         ) {
-                            Text("Back")
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                            )
                         }
                         Column(
                             modifier = Modifier.weight(1f),
@@ -2430,14 +2435,21 @@ fun GpsMapScreen(
                             )
                         }
                         if (selectedIncident != null || selectedLandmark != null) {
-                            androidx.compose.material3.TextButton(
+                            androidx.compose.material3.IconButton(
                                 onClick = {
                                     selectedIncidentId = null
                                     selectedLandmark = null
                                     locationStatus = null
                                 },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Clear") }
+                                modifier = Modifier.size(48.dp).semantics {
+                                    contentDescription = "Clear selected map location"
+                                },
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                                    contentDescription = null,
+                                )
+                            }
                         }
                     }
 
@@ -2667,10 +2679,17 @@ fun GpsMapScreen(
                                     Text("Load more locations ($remaining remaining)")
                                 }
                             }
-                            androidx.compose.material3.TextButton(
+                            androidx.compose.material3.IconButton(
                                 onClick = { selectedMarkerChoices = emptyList(); clusterPageCursors = emptyList(); clusterChoiceTotalCount = 0L; locationStatus = null },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Dismiss location choices") }
+                                modifier = Modifier.size(48.dp).semantics {
+                                    contentDescription = "Dismiss location choices"
+                                },
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                                    contentDescription = null,
+                                )
+                            }
                         }
                     }
 
