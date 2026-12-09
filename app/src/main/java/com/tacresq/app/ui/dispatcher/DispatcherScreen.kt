@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
@@ -84,7 +85,6 @@ import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.IncidentMediaAttachment
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.Banner
-import com.tacresq.app.ui.common.IncidentCard
 import com.tacresq.app.ui.common.IncidentOverviewItem
 import com.tacresq.app.ui.common.formatTime
 import com.tacresq.app.ui.common.PollWhileStarted
@@ -557,7 +557,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 it.id !in activelyAssignedUnitIds
         }
     } else emptyList()
-    val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
     val reviewIncident = state.reviewIncidentId?.let { id -> state.incidents.firstOrNull { it.id == id } }
     if (state.reviewIncidentId != null) {
         // Hardware Back and Android's edge-swipe Back dismiss the review just like its visible Back action.
@@ -725,7 +724,42 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         return
     }
 
+    val queueListState = rememberLazyListState()
+    val pendingEmptyBanner = pending.isNotEmpty() && availableUnits.isEmpty()
+    val showPendingLoading = state.loading && state.incidents.isEmpty()
+    val showPendingEmpty = !showPendingLoading && pending.isEmpty()
+    val showActiveEmpty = !state.loading && activeIncidents.isEmpty()
+    val showClosedSection = recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank()
+    val showUnitEmpty = state.units.isEmpty()
+    val showUnitSearchEmpty = filteredUnits.isEmpty() && normalizedSearchQuery.isNotBlank()
+
+    LaunchedEffect(
+        focusedIncidentId, pending, activeIncidents, recentClosedIncidents,
+        state.notice, state.error, state.loading, state.incidents.size,
+        showPendingEmpty, showActiveEmpty, showClosedSection, showUnitEmpty,
+        showUnitSearchEmpty, pendingEmptyBanner,
+    ) {
+        val targetIndex = dispatcherQueueItemIndex(
+            focusedIncidentId = focusedIncidentId,
+            pending = pending,
+            active = activeIncidents,
+            closed = recentClosedIncidents,
+            noticeVisible = state.notice != null,
+            errorVisible = state.error != null,
+            pendingEmptyBanner = pendingEmptyBanner,
+            pendingLoading = showPendingLoading,
+            pendingEmpty = showPendingEmpty,
+            activeEmpty = showActiveEmpty,
+            closedSection = showClosedSection,
+            closedEmpty = showClosedSection && recentClosedIncidents.isEmpty(),
+            unitEmpty = showUnitEmpty,
+            unitSearchEmpty = showUnitSearchEmpty,
+        )
+        if (targetIndex != null) queueListState.animateScrollToItem(targetIndex)
+    }
+
     LazyColumn(
+        state = queueListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -736,23 +770,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 subtitle = "Oldest requests first.",
                 onOpenNotifications = onOpenNotifications,
             )
-        }
-        if (focusedIncidentId != null) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Opened from alert", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    when {
-                        focusedIncident != null -> IncidentCard(focusedIncident) {
-                            TextButton(onClick = { onOpenChat(focusedIncident.id) }) { Text("Open conversation") }
-                        }
-                        state.loading -> Text("Loading the incident from the current dispatch queue…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> Text(
-                            "This incident is not in the current authorized dispatch queue. Refresh before acting on an older alert.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
         }
         item {
             SyncStatus(
@@ -851,7 +868,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(pending, key = { "pending-" + it.id }) { incident ->
-            IncidentOverviewItem(incident, supportingText = waitingAgeLabel(incident.createdAt, queueClock), onClick = { vm.openIncidentReview(incident.id) })
+            IncidentOverviewItem(incident, supportingText = waitingAgeLabel(incident.createdAt, queueClock), selected = focusedIncidentId == incident.id, onClick = { vm.openIncidentReview(incident.id) })
         }
 
         item {
@@ -880,7 +897,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         }
         items(activeIncidents, key = { "active-" + it.id }) { incident ->
             val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
-            IncidentOverviewItem(incident, supportingText = if (teamIds.isEmpty()) "No response team assigned" else "Response team assigned", onClick = { vm.openIncidentReview(incident.id) })
+            IncidentOverviewItem(incident, supportingText = if (teamIds.isEmpty()) "No response team assigned" else "Response team assigned", selected = focusedIncidentId == incident.id, onClick = { vm.openIncidentReview(incident.id) })
         }
 
         if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank()) {
@@ -897,7 +914,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 }
             }
             items(recentClosedIncidents, key = { it.id }) { incident ->
-                IncidentOverviewItem(incident, supportingText = "Read-only incident history", onClick = { vm.openIncidentReview(incident.id) })
+                IncidentOverviewItem(incident, supportingText = "Read-only incident history", selected = focusedIncidentId == incident.id, onClick = { vm.openIncidentReview(incident.id) })
             }
         }
 
@@ -957,6 +974,52 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
 }
 
 @Composable
+private fun dispatcherQueueItemIndex(
+    focusedIncidentId: Long?,
+    pending: List<Incident>,
+    active: List<Incident>,
+    closed: List<Incident>,
+    noticeVisible: Boolean,
+    errorVisible: Boolean,
+    pendingEmptyBanner: Boolean,
+    pendingLoading: Boolean,
+    pendingEmpty: Boolean,
+    activeEmpty: Boolean,
+    closedSection: Boolean,
+    closedEmpty: Boolean,
+    unitEmpty: Boolean,
+    unitSearchEmpty: Boolean,
+): Int? {
+    val targetId = focusedIncidentId ?: return null
+    var index = 3 // Header, sync status, and summary.
+    if (noticeVisible) index++
+    if (errorVisible) index++
+    index++ // Search.
+    index++ // Pending heading.
+    if (pendingEmptyBanner) index++
+    if (pendingLoading || pendingEmpty) index++
+    pending.indexOfFirst { it.id == targetId }.takeIf { it >= 0 }?.let { return index + it }
+    index += pending.size
+
+    index++ // Active heading.
+    if (activeEmpty) index++
+    active.indexOfFirst { it.id == targetId }.takeIf { it >= 0 }?.let { return index + it }
+    index += active.size
+
+    if (closedSection) {
+        index++ // Closed heading.
+        if (closedEmpty) index++
+        closed.indexOfFirst { it.id == targetId }.takeIf { it >= 0 }?.let { return index + it }
+        index += closed.size
+    }
+
+    // Field-unit section follows the incident queues. A notification target that
+    // is not in a visible incident collection must not scroll to an unrelated row.
+    if (unitEmpty) index++
+    if (unitSearchEmpty) index++
+    return null
+}
+
 private fun DispatcherAssignmentScreen(
     incident: Incident,
     availableUnits: List<User>,
