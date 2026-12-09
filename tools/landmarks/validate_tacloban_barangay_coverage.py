@@ -19,7 +19,7 @@ def normalize_code(value: str | None) -> str | None:
     raw = str(value or "").strip()
     # PSGC identifiers are numeric. Reject malformed values instead of
     # stripping letters/punctuation and accidentally matching another code.
-    if not raw or not raw.isdigit() or len(raw) > 10:
+    if not raw or not raw.isascii() or not raw.isdigit() or len(raw) > 10:
         return None
     return raw.zfill(10)
 
