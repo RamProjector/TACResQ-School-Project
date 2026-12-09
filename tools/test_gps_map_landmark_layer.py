@@ -20,6 +20,11 @@ required_map_contract = (
     'PropertyFactory.textField(Expression.get("name"))',
     "setMinZoom(12.0f)",
     "setMinZoom(14.5f)",
+    "GpsMapLandmarkSelection(",
+    "map.queryRenderedFeatures(hitArea, LANDMARK_POINT_LAYER_ID)",
+    "selectedLandmark?.let { landmark ->",
+    "Orientation aid only.",
+    "facility availability is not verified.",
     "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap",
 )
 missing = [item for item in required_map_contract if item not in map_source]
