@@ -2213,8 +2213,8 @@ fun RequesterScreen(
                     }
                 }
             }
-        } else if (state.hasCurrentIncidentStatus && !showRequestForm && !state.pendingSosAvailable &&
-            !state.pendingSosCheckInProgress && state.pendingSosCheckError == null
+        } else if (!showRequestForm && !state.pendingSosAvailable &&
+            state.pendingSosCheckError == null
         ) item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2836,38 +2836,13 @@ fun RequesterScreen(
             }
         }
 
-        if (state.loading || historyIncidents.isNotEmpty()) {
+        if (!showRequestForm && (state.loading || historyIncidents.isNotEmpty())) {
             item {
                 SectionHeading(if (activeIncidents.size > 1) "Other requests" else "Request history")
             }
         }
-        if (state.loading && state.incidents.isEmpty()) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Loading your requests", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Checking the latest status from the service.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        } else if (
-            state.incidents.isEmpty() &&
-            state.hasCurrentIncidentStatus &&
-            !state.isShowingCachedIncidentStatuses
+        if (!showRequestForm && state.incidents.isEmpty() &&
+            state.hasCurrentIncidentStatus && !state.isShowingCachedIncidentStatuses
         ) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2885,11 +2860,13 @@ fun RequesterScreen(
                 }
             }
         }
-        items(historyIncidents, key = { it.id }) { incident ->
-            RequesterHistoryCard(
-                incident = incident,
-                localSequence = requesterSequenceNumber(incident.id, state.incidents),
-            )
+        if (!showRequestForm) {
+            items(historyIncidents, key = { it.id }) { incident ->
+                RequesterHistoryCard(
+                    incident = incident,
+                    localSequence = requesterSequenceNumber(incident.id, state.incidents),
+                )
+            }
         }
     }
 
