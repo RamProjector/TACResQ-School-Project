@@ -1801,6 +1801,19 @@ fun RequesterScreen(
         state.hasCurrentIncidentStatus,
         state.refreshInProgress,
     )
+    var activeEditNowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeIncident?.id, activeIncident?.requesterLastEditedAt) {
+        while (activeIncident != null && activeIncident.requesterEditCount > 0) {
+            activeEditNowMillis = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val activeEditLastAtMillis = activeIncident?.requesterLastEditedAt?.let {
+        runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+    }
+    val activeEditCooldownSeconds = if (
+        (activeIncident?.requesterEditCount ?: 0) <= 0 || activeEditLastAtMillis == null
+    ) 0L else (((activeEditLastAtMillis + 60_000L - activeEditNowMillis).coerceAtLeast(0L) + 999L) / 1000L)
     val historyIncidents = requesterHistoryIncidents(state.incidents, activeIncident?.id)
     LaunchedEffect(requestedEditIncidentId, state.incidents, requesterActionsEnabled) {
         val requestedId = requestedEditIncidentId ?: return@LaunchedEffect
