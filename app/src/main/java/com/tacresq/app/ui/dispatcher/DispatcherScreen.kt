@@ -1422,7 +1422,6 @@ private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
 
 
 @Composable
-@Composable
 private fun ReviewSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
