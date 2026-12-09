@@ -94,11 +94,15 @@ for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandid
         f"Closed incident history must remain read-only; found active action: {forbidden}"
     )
 
-focus_start = dispatcher.index('if (focusedIncidentId != null)')
-focus_end = dispatcher.index("item {\n            SyncStatus(", focus_start)
-focused_target = dispatcher[focus_start:focus_end]
-assert "focusedIncident != null -> IncidentCard(focusedIncident)" in focused_target
-assert "state.loading ->" in focused_target and "not in the current authorized dispatch queue" in focused_target
+assert '"Opened from alert"' not in dispatcher, (
+    "Notification focus must not insert a duplicate incident card above the queues."
+)
+assert "rememberLazyListState()" in dispatcher
+assert "queueListState.animateScrollToItem(targetIndex)" in dispatcher
+assert "private fun dispatcherQueueItemIndex(" in dispatcher
+assert dispatcher.count("selected = focusedIncidentId == incident.id") == 3, (
+    "A notification target must highlight its existing row in pending, active, or closed history."
+)
 assert "vm.refresh(); openIncident(incidentId)" in root
 
 route_start = api.index("Route::get('/incidents',")
@@ -116,4 +120,7 @@ overview_end = components.index("/** Compact, selectable row", overview_start)
 overview = components[overview_start:overview_end]
 assert "Icons.Outlined.MedicalServices" in overview and "Icons.Outlined.LocalFireDepartment" in overview
 assert "Text(location" in overview and "supportingText" in overview
+
+assert "selected: Boolean = false" in overview
+assert "if (selected) MaterialTheme.colorScheme.secondaryContainer" in overview
 
