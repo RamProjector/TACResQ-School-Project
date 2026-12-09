@@ -1465,6 +1465,14 @@ fun IncidentReviewScreen(
         }
     }
 
+    fun retryVideoStream(attachment: IncidentMediaAttachment) {
+        val id = attachment.attachmentId
+        videoStreamUrls = videoStreamUrls - id
+        videoPlaybackErrors = videoPlaybackErrors - id
+        videoStreamErrors = videoStreamErrors - id
+        requestVideoStream(attachment)
+    }
+
     fun downloadAttachment(attachment: IncidentMediaAttachment) {
         val id = attachment.attachmentId
         if (id in downloading) return
@@ -1741,7 +1749,7 @@ fun IncidentReviewScreen(
                                     }
                                     videoStreamErrors[attachment.attachmentId]?.let {
                                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                        TextButton(onClick = { requestVideoStream(attachment) }) {
+                                        TextButton(onClick = { retryVideoStream(attachment) }) {
                                             Text("Retry stream")
                                         }
                                     }
@@ -1873,6 +1881,9 @@ fun IncidentReviewScreen(
                                 }
                                 videoPlaybackErrors[selectedAttachment.attachmentId]?.let {
                                     Text(it, color = Color.White)
+                                    TextButton(onClick = { retryVideoStream(selectedAttachment) }) {
+                                        Text("Retry stream", color = Color.White)
+                                    }
                                 }
                             }
                         }
