@@ -170,7 +170,7 @@ def normalize_ref(value: str | None) -> str | None:
     raw = str(value or "").strip()
     # Barangay refs are numeric PSGC-style identifiers. Do not silently turn
     # alphanumeric or overlong OSM refs into a different, apparently valid code.
-    if not raw or not raw.isdigit() or len(raw) > 10:
+    if not raw or not raw.isascii() or not raw.isdigit() or len(raw) > 10:
         return None
     return raw.zfill(10)
 
