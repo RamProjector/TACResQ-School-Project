@@ -282,7 +282,11 @@ print("Dispatcher unit-location contract OK: role-gated fetch, fake backend neve
 
 sync_contract = {
     "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt": (
-        "SyncStatus(state.lastSyncedAtEpochMs, state.syncError)",
+        "lastSyncedAtEpochMs = state.lastSyncedAtEpochMs",
+        "error = null",
+        'actionLabel = "Retry"',
+        "actionEnabled = !state.refreshInProgress",
+        "onAction = vm::refresh",
         "lastSyncedAtEpochMs = System.currentTimeMillis()",
         'syncError = "Showing last-confirmed statuses only. Reconnect and refresh before taking action."',
         "syncError = \"Couldn't refresh current incident status. Reconnect and refresh before taking action.\"",
