@@ -167,6 +167,46 @@ private const val RESPONDER_STALE_POINT_LAYER_ID = "tacresq-responder-stale-poin
 private const val RESPONDER_COUNT_LAYER_ID = "tacresq-responder-cluster-count"
 private const val STALE_RESPONDER_CLUSTER_LAYER_ID = "tacresq-stale-responder-clusters"
 private const val STALE_RESPONDER_COUNT_LAYER_ID = "tacresq-stale-responder-cluster-count"
+private const val LANDMARK_SOURCE_ID = "tacresq-landmark-guidance-source"
+private const val LANDMARK_POINT_LAYER_ID = "tacresq-landmark-guidance-points"
+private const val LANDMARK_LABEL_LAYER_ID = "tacresq-landmark-guidance-labels"
+private const val LANDMARK_ASSET_NAME = "tacloban_landmarks.geojson"
+
+private fun Context.readTaclobanLandmarkFeatures(): FeatureCollection {
+    val json = assets.open(LANDMARK_ASSET_NAME).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    return FeatureCollection.fromJson(json)
+}
+
+private fun Style.installGpsMapLandmarkLayers(context: Context): Int {
+    val features = runCatching { context.readTaclobanLandmarkFeatures() }
+        .getOrElse { FeatureCollection.fromFeatures(emptyArray<Feature>()) }
+    addSource(GeoJsonSource(LANDMARK_SOURCE_ID, features))
+    addLayer(CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID).apply {
+        setProperties(
+            PropertyFactory.circleColor(Color.rgb(0, 105, 92)),
+            PropertyFactory.circleRadius(4.25f),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+            PropertyFactory.circleStrokeWidth(1.25f),
+            PropertyFactory.circleOpacity(0.9f),
+        )
+        setMinZoom(12.0f)
+    })
+    addLayer(SymbolLayer(LANDMARK_LABEL_LAYER_ID, LANDMARK_SOURCE_ID).apply {
+        setProperties(
+            PropertyFactory.textField(Expression.get("name")),
+            PropertyFactory.textSize(11f),
+            PropertyFactory.textColor(Color.rgb(24, 54, 56)),
+            PropertyFactory.textHaloColor(Color.WHITE),
+            PropertyFactory.textHaloWidth(1.4f),
+            PropertyFactory.textAllowOverlap(false),
+            PropertyFactory.textIgnorePlacement(false),
+            PropertyFactory.textOffset(arrayOf(0f, 0.85f)),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+        )
+        setMinZoom(14.5f)
+    })
+    return features.features()?.size ?: 0
+}
 
 private data class GpsMapClusterPageCursor(
     val source: GeoJsonSource,
@@ -1046,6 +1086,7 @@ fun GpsMapScreen(
     var mapStyleRequestGeneration by remember(context, role) { mutableStateOf(0L) }
     var mapStyleLoaded by remember(context, role) { mutableStateOf(false) }
     var mapDataLoaded by remember(context, role) { mutableStateOf(false) }
+    var landmarkFeatureCount by remember(context, role) { mutableStateOf(0) }
     var mapLoadError by remember(context, role) { mutableStateOf(false) }
     var savedCameraLatitude by rememberSaveable { mutableStateOf<Double?>(null) }
     var savedCameraLongitude by rememberSaveable { mutableStateOf<Double?>(null) }
@@ -1236,6 +1277,7 @@ fun GpsMapScreen(
                 if (disposed) return@setStyle
                 map.getStyle { style ->
                     if (disposed || mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle
+                    landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)
                     val sources = style.installGpsMapClusterLayers(context)
                     incidentClusterSource = sources.incidents
                     responderClusterSource = sources.responders
@@ -1497,6 +1539,7 @@ fun GpsMapScreen(
             if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@setStyle
             map.getStyle { style ->
                 if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle
+                landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)
                 val sources = style.installGpsMapClusterLayers(context)
                 incidentClusterSource = sources.incidents
                 responderClusterSource = sources.responders
@@ -2304,6 +2347,15 @@ fun GpsMapScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (landmarkFeatureCount > 0) {
+                                Text(
+                                    "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         androidx.compose.material3.IconButton(
                             onClick = {
