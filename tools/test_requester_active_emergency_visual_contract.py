@@ -50,21 +50,25 @@ assert "Modifier.heightIn(min = 48.dp)" in location_card
 review_start = screen.index('                        else -> {', request_form_start)
 review_end = screen.index("// Show one primary operation message.", review_start)
 review_step = screen[review_start:review_end]
-assert 'Text("Review before sending"' in review_step
-assert '"EMERGENCY DETAILS"' in review_step
+assert 'Text("Review your SOS"' in review_step
+assert '"EMERGENCY"' in review_step
+assert "shape = MaterialTheme.shapes.large" in review_step
+assert "cardElevation(defaultElevation = 0.dp)" in review_step
 assert '"INCIDENT LOCATION"' in review_step
 assert '"LANDMARK / ACCESS NOTE"' in review_step
-assert '"EVIDENCE (OPTIONAL)"' in review_step
+assert '"EVIDENCE"' in review_step
 assert "selectedMediaUris.forEach { uri ->" in review_step
 assert "color = MaterialTheme.colorScheme.surfaceContainerLow" in review_step
 assert "modifier = Modifier.heightIn(min = 48.dp)" in review_step
 assert 'Text("Send SOS", fontWeight = FontWeight.Bold)' in review_step
 assert "modifier = Modifier.fillMaxWidth().height(56.dp)" in review_step
-assert 'Text("Back to location")' in review_step
+assert 'Text("Edit location")' in review_step
+assert 'contentDescription = "Remove ${uri.lastPathSegment ?: "selected evidence"}"' in review_step
+assert "Icons.Filled.Cancel" in review_step
 assert "Modifier.weight(1f).height(52.dp)" not in review_step
 assert "surfaceContainerLow" in review_step
 assert "outlineVariant" in review_step
-assert 'Text("This one-time pin is sent; ongoing tracking is not."' in review_step
+assert '"Only this one-time pin is sent. Ongoing tracking is not."' in review_step
 assert "maxLines = 2" in card
 assert "ButtonDefaults.buttonColors(" in card
 assert "containerColor = MaterialTheme.colorScheme.primary" in card
