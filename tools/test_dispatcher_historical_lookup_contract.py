@@ -32,7 +32,7 @@ assert "callRpc(string $accessToken, string $function, array $arguments)" in BRI
 assert "Authorization' => 'Bearer '.$accessToken" in BRIDGE
 
 assert "focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }" in DISPATCHER
-assert "This incident is not in the current authorized dispatch queue." in DISPATCHER
+assert "Incident is no longer in the loaded queue." in DISPATCHER
 assert "Route::get('/incidents'" in LARAVEL
 assert "'max:100'" in LARAVEL
 assert "Route::get('/incidents/{id}'" not in LARAVEL
