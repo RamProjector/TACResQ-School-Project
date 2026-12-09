@@ -2325,6 +2325,7 @@ fun GpsMapScreen(
                 selectedResponderKey = null
                 selectedMarkerChoices = emptyList()
                 clusterPageCursors = emptyList()
+                clusterChoiceTotalCount = 0L
                 routeSelectionGeneration += 1
                 locationStatus = "Map reference selected. Use it for orientation; facility availability is not verified."
                 scope.launch { mapSheetState.bottomSheetState.expand() }
