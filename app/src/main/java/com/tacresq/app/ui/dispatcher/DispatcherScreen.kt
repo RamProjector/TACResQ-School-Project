@@ -544,10 +544,13 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
         }
         .let { if (normalizedSearchQuery.isBlank()) it.take(5) else it }
+    val focusedClosedIncident = focusedIncident?.takeIf {
+        it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED
+    }
     val recentClosedIncidents = allClosedIncidents.let { recent ->
-        if (focusedIncident?.status in setOf(IncidentStatus.RESOLVED, IncidentStatus.CANCELLED) &&
-            recent.none { it.id == focusedIncident.id }
-        ) recent + focusedIncident else recent
+        if (focusedClosedIncident != null && recent.none { it.id == focusedClosedIncident.id }) {
+            recent + focusedClosedIncident
+        } else recent
     }
     val filteredUnits = state.units.filter { matchesDispatcherUnitSearch(it, normalizedSearchQuery) }
     val activelyAssignedUnitIds = state.incidents
