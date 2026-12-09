@@ -20,6 +20,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -1010,6 +1012,16 @@ private fun NotificationCard(
                             onClick = { onOpenIncident(incidentId) },
                             enabled = !busy,
                         ) {
+                            Icon(
+                                imageVector = if (eventType == "incident_message") {
+                                    Icons.Filled.ChatBubbleOutline
+                                } else {
+                                    Icons.Filled.LocationOn
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                             Text(if (eventType == "incident_message") "Open conversation" else "Open incident")
                         }
                         if (canAcknowledge) {
