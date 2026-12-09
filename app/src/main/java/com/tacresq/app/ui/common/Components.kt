@@ -771,7 +771,9 @@ internal fun hasValidIncidentLocationPin(incident: Incident): Boolean {
         ?.takeIf { it.isNotBlank() }
         ?.let { runCatching { java.time.Instant.parse(it) }.isSuccess } == true
     val sourceMetadataValid = when (incident.locationSource) {
-        "gps" -> incident.accuracyM?.let { it.isFinite() && it in 0f..100000f } == true
+        // GPS providers may omit accuracy; when present, it must be finite and bounded.
+        "gps" -> incident.accuracyM == null ||
+            incident.accuracyM.let { it.isFinite() && it in 0f..100000f }
         "manual" -> incident.accuracyM == null
         else -> false
     }
