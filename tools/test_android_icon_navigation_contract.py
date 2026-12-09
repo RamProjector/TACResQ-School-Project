@@ -49,6 +49,12 @@ assert "Icons.Filled.ChatBubbleOutline" in notification_navigation
 assert "Icons.Filled.LocationOn" in notification_navigation
 assert 'Text(if (eventType == "incident_message") "Open conversation" else "Open incident")' in notification_navigation
 
+# The inbox exposes one refresh operation; the error card points users to it
+# instead of duplicating the same action with a second retry button.
+assert notifications.count("onClick = vm::refresh") == 1
+assert "Icons.Filled.Refresh" in notifications
+assert 'Text("Try again")' not in notifications
+
 # Dispatcher assignment navigation keeps its label and adds a back vector.
 assignment_footer = dispatcher.split("Text(\"Assignments are checked again", 1)[1].split("@Composable", 1)[0]
 assert "Icon(Icons.Filled.ArrowBack, contentDescription = null" in assignment_footer
