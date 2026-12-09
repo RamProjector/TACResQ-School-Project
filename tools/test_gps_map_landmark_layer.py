@@ -84,4 +84,9 @@ if security_asset_step < 0 or security_build_step < 0 or security_asset_step > s
 if 'feature.get("properties", {}).get("map_role") != "gps_map_reference"' not in security_workflow:
     raise SystemExit("Android CodeQL must validate the generated GPS map asset.")
 
+if workflow.count("--attempts 3") < 1:
+    raise SystemExit("Android CI must retry transient Overpass service failures.")
+if "--attempts 3" not in security_workflow:
+    raise SystemExit("Android CodeQL must retry transient Overpass service failures.")
+
 print("GPS map landmark guidance contract passed.")
