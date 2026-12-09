@@ -2385,7 +2385,7 @@ fun GpsMapScreen(
                             )
                             if ((landmarkFeatureCount ?: 0) > 0) {
                                 Text(
-                                    "$landmarkFeatureCount map references · © OpenStreetMap · ODbL 1.0",
+                                    "$landmarkFeatureCount map references · © OpenStreetMap contributors · ODbL 1.0",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
