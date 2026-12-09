@@ -183,6 +183,22 @@ assert 'listOf("All", "Unread", "Incidents", "Account")' in screen, "notificatio
 assert 'Last successful sync · ${formatNotificationSyncTime(it)}' in screen, "notification inbox must expose last successful sync time"
 assert "Showing the last successfully loaded notifications" in screen, "refresh failures must preserve and identify stale inbox data"
 assert "BorderStroke(" in screen and "CardDefaults.cardElevation" in screen, "notification cards must have a clear card hierarchy"
+presentation = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationPresentation.kt")
+assert "notificationPresentation(notification)" in screen, "inbox cards must render concise event-focused presentation copy"
+for required in (
+    '"incident_request_created"',
+    '"incident_cancelled"',
+    '"incident_assigned"',
+    '"incident_status_changed"',
+    '"incident_request_updated"',
+    '"incident_message"',
+    '"A new emergency request was submitted."',
+    '"The requester cancelled this emergency request."',
+):
+    assert required in presentation, f"Concise notification presentation mapping missing: {required}"
+assert "formatNotificationTime(notification.createdAt)" in screen, "notification cards must retain the event timestamp"
+assert "incidentNumberLabel" not in screen, "incident identifiers belong on the incident detail page, not inbox cards"
+assert '"Acknowledged"' not in screen, "acknowledged state must not duplicate the primary notification action"
 profile_screen = read("app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt")
 assert "ProfileScreen(" in root and "ProfileScreen(" in profile_screen, "Profile destination must use its dedicated screen"
 assert "profileSubpage" not in root, "legacy in-page Profile content switching must be removed"
@@ -490,7 +506,8 @@ publisher = read("app/src/main/java/com/tacresq/app/notifications/NotificationAl
 assert "val emergency = PushNotificationChannels.isEmergencyEvent(eventType, role)" in publisher
 assert "PushNotificationChannels.isNewRequestForDispatcher(eventType, role)" in publisher
 assert '"New emergency request"' in publisher
-assert '"A new emergency request is waiting in the dispatch queue.' in publisher
+assert '"A new emergency request was submitted."' in publisher
+assert '"A new emergency request is waiting in the dispatch queue.' not in publisher
 assert "setVisibility(NotificationCompat.VISIBILITY_PRIVATE)" in publisher, "Incident-specific notification text must stay private on the lock screen."
 assert ".setPublicVersion(" in publisher, "Lock-screen rendering must use a sanitized public notification."
 assert '"TACResQ emergency alert"' in publisher
