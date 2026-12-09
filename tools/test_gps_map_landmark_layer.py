@@ -1,0 +1,49 @@
+"""Guard the GPS map's OSM landmark guidance layer and deterministic APK packaging."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+map_source = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text()
+workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+builder = (ROOT / "tools/landmarks/build_tacloban_landmarks.py").read_text()
+
+required_map_contract = (
+    'private const val LANDMARK_SOURCE_ID = "tacresq-landmark-guidance-source"',
+    'private const val LANDMARK_POINT_LAYER_ID = "tacresq-landmark-guidance-points"',
+    'private const val LANDMARK_LABEL_LAYER_ID = "tacresq-landmark-guidance-labels"',
+    'private const val LANDMARK_ASSET_NAME = "tacloban_landmarks.geojson"',
+    "context.assets.open(LANDMARK_ASSET_NAME)",
+    "FeatureCollection.fromJson(json)",
+    "Style.installGpsMapLandmarkLayers(context)",
+    "CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID)",
+    "SymbolLayer(LANDMARK_LABEL_LAYER_ID, LANDMARK_SOURCE_ID)",
+    'PropertyFactory.textField(Expression.get("name"))',
+    "setMinZoom(12.0f)",
+    "setMinZoom(14.5f)",
+    "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap",
+)
+missing = [item for item in required_map_contract if item not in map_source]
+if missing:
+    raise SystemExit("GPS map landmark layer contract missing: " + ", ".join(missing))
+
+if map_source.count("landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)") != 2:
+    raise SystemExit("Landmark guidance must be reinstalled on initial style load and map retry.")
+
+if '"map_role": "gps_map_reference"' not in builder:
+    raise SystemExit("OSM extractor must explicitly mark records as GPS map references.")
+if "not math.isfinite(lat)" not in builder or "not math.isfinite(lon)" not in builder:
+    raise SystemExit("OSM extractor must reject non-finite coordinates.")
+
+generation_step = workflow.find("Generate Tacloban OSM GPS-map guidance asset")
+build_step = workflow.find("Build demo-mode debug APK")
+if generation_step < 0 or build_step < 0 or generation_step > build_step:
+    raise SystemExit("The OSM guidance asset must be generated before Android APK builds.")
+for item in (
+    "tools/landmarks/build_tacloban_landmarks.py",
+    "app/src/main/assets/tacloban_landmarks.geojson",
+    'feature.get("properties", {}).get("map_role") != "gps_map_reference"',
+):
+    if item not in workflow:
+        raise SystemExit("Android build does not package and validate the GPS guidance asset: " + item)
+
+print("GPS map landmark guidance contract passed.")
