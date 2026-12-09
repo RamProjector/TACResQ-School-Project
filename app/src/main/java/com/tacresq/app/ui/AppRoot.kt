@@ -1039,6 +1039,7 @@ private fun IncidentHistoryAdaptiveScaffold(
                                 else -> "$activeCount active · $completedCount completed"
                             },
                             count = sortedIncidents.size,
+                            countLabel = if (role == Role.REQUESTER) "request" else "incident",
                         )
                     }
                     if (role == Role.REQUESTER) {
@@ -1364,6 +1365,7 @@ private fun AdaptivePaneHeader(
     title: String,
     supportingText: String,
     count: Int? = null,
+    countLabel: String = "incident",
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
@@ -1384,7 +1386,7 @@ private fun AdaptivePaneHeader(
                     shape = MaterialTheme.shapes.extraLarge,
                 ) {
                     Text(
-                        "$count ${if (count == 1) "incident" else "incidents"}",
+                        "$count ${if (count == 1) countLabel else "${countLabel}s"}",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
@@ -1396,6 +1398,7 @@ private fun AdaptivePaneHeader(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             supportingText,
