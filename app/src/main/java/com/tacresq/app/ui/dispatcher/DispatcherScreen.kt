@@ -1474,12 +1474,9 @@ fun IncidentReviewScreen(
     }
 
     fun closeAttachmentViewer() {
-        selectedAttachmentIndex?.let { attachments.getOrNull(it) }
-            ?.takeIf { it.mediaKind == "video" }
-            ?.let { attachment ->
-                videoStreamUrls = videoStreamUrls - attachment.attachmentId
-                videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
-            }
+        videoStreamUrls = emptyMap()
+        videoStreamErrors = emptyMap()
+        videoPlaybackErrors = emptyMap()
         selectedAttachmentIndex = null
     }
 
