@@ -3,6 +3,7 @@ package com.tacresq.app.data.remote
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
+import com.tacresq.app.data.model.IncidentType
 import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.ResponderLocation
 import com.tacresq.app.data.model.ResponderAssignmentStatus
