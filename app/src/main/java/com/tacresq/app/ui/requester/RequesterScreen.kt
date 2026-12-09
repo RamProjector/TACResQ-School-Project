@@ -1260,14 +1260,19 @@ class RequesterViewModel(
         locationSource: String,
         confirmReview: Boolean,
     ) {
-        if (_state.value.sending) return
-        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
-            val message = if (_state.value.refreshInProgress) {
-                "Wait for the current incident status check to finish before editing this request."
-            } else {
-                "Reconnect and refresh incident status before editing this request."
+        val current = _state.value
+        if (current.sending) return
+        val latest = current.incidents.firstOrNull { it.id == incident.id }
+        if (!canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress) ||
+            latest?.status != IncidentStatus.PENDING
+        ) {
+            val message = when {
+                current.refreshInProgress -> "Wait for the current incident status check to finish before editing this request."
+                !current.hasCurrentIncidentStatus -> "Reconnect and refresh incident status before editing this request."
+                else -> "This request is no longer confirmed as pending. Refresh its status before editing."
             }
             _state.update { it.copy(error = message) }
+            if (!current.refreshInProgress) refresh()
             return
         }
         _state.update { it.copy(sending = true, error = null, notice = null) }
@@ -1302,14 +1307,19 @@ class RequesterViewModel(
     }
 
     fun cancelPendingIncident(id: Long) {
-        if (_state.value.sending) return
-        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
-            val message = if (_state.value.refreshInProgress) {
-                "Wait for the current incident status check to finish before cancelling this request."
-            } else {
-                "Reconnect and refresh incident status before cancelling this request."
+        val current = _state.value
+        if (current.sending) return
+        val latest = current.incidents.firstOrNull { it.id == id }
+        if (!canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress) ||
+            latest?.status != IncidentStatus.PENDING
+        ) {
+            val message = when {
+                current.refreshInProgress -> "Wait for the current incident status check to finish before cancelling this request."
+                !current.hasCurrentIncidentStatus -> "Reconnect and refresh incident status before cancelling this request."
+                else -> "This request is no longer confirmed as pending. Refresh its status before cancelling."
             }
             _state.update { it.copy(error = message) }
+            if (!current.refreshInProgress) refresh()
             return
         }
         _state.update { it.copy(sending = true, error = null, notice = null) }
@@ -2996,6 +3006,7 @@ fun RequesterScreen(
                         value = editDescription,
                         onValueChange = { if (it.length <= 2000) editDescription = it },
                         label = { Text("What is happening?") },
+                        supportingText = { Text("${editDescription.length}/2000") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         maxLines = 4,
@@ -3004,6 +3015,7 @@ fun RequesterScreen(
                         value = editLocationNotes,
                         onValueChange = { if (it.length <= 500) editLocationNotes = it },
                         label = { Text("Location landmark or access note") },
+                        supportingText = { Text("${editLocationNotes.length}/500") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 1,
                         maxLines = 3,
@@ -3317,11 +3329,15 @@ fun RequesterScreen(
                 Text("This will cancel the request only if dispatch has not assigned a unit. If a unit has already been assigned, the server will reject cancellation so you can contact dispatch instead.")
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val id = incidentToCancel
-                    incidentToCancel = null
-                    if (id != null) vm.cancelPendingIncident(id)
-                }) { Text("Confirm cancellation") }
+                TextButton(
+                    enabled = requesterActionsEnabled && !state.sending &&
+                        incidentToCancel?.let { id -> state.incidents.any { it.id == id && it.status == IncidentStatus.PENDING } } == true,
+                    onClick = {
+                        val id = incidentToCancel
+                        incidentToCancel = null
+                        if (id != null) vm.cancelPendingIncident(id)
+                    },
+                ) { Text("Confirm cancellation") }
             },
             dismissButton = {
                 TextButton(onClick = { incidentToCancel = null }) { Text("Keep request") }
