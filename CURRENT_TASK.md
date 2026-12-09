@@ -4452,4 +4452,4 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 
 - Screenshot review of the latest Admin browser capture found the page-level Settings glyph remained; removed only that decorative heading glyph while retaining the shared sidebar navigation icon.
 
-- CI also exposed a baseline test-script NameError in `test_responder_assigned_request_details_contract.py` (`dispatcher` was referenced although the dispatcher screen source is loaded as `review`); corrected the test variable without changing responder/dispatcher runtime behavior.
+- CI exposed a baseline test-script NameError in `test_responder_assigned_request_details_contract.py` (`dispatcher` was referenced although the dispatcher screen source is loaded as `review`); corrected the test variable without changing responder/dispatcher runtime behavior.

@@ -1220,7 +1220,7 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
         </header>
 
         <div className="admin-workspace">
-          <div className="admin-heading">
+          <div className={"admin-heading" + (activeSection === "settings" ? " admin-heading--settings" : "")}>
             <div className="admin-heading__identity">
               <span className="admin-heading__icon"><AdminNavigationIcon name={activeSectionIcon} size={22} /></span>
               <div>
