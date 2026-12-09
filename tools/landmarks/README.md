@@ -33,9 +33,14 @@ returned the successful response.
 
 ## Requester location-reference behavior
 
-A landmark is only a human-readable reference to help dispatch recognize the
-incident site. It is not a coordinate, geofence, address validation result, or
-proof that a facility is operating. The requester must submit one valid
+The extracted landmarks are a GPS-map guidance layer: named points of interest
+that help requesters, dispatchers, responders, and drivers recognize nearby
+places and orient themselves around an incident. They are not a replacement for
+the incident's own GPS/manual pin, a geofence, an address validation result, or
+proof that a facility is operating. A map reference can be useful for
+orientation even when its operational status has not been independently
+verified. Each feature is explicitly tagged with
+`map_role=gps_map_reference`; its category supports map symbols and filtering. The requester must submit one valid
 location pin: either a fresh one-time device GPS fix or a manually selected
 map pin. Continuous tracking is not started by sharing that one-time fix. The
 Android form and versioned Supabase create RPC both enforce the coordinate
@@ -49,12 +54,14 @@ typing a landmark must never satisfy the required location-pin check or allow
 an SOS with missing coordinates. No multiple-landmark requirement or
 three-selection workflow is introduced by this dataset work.
 
-## Candidate categories and safeguards
+## Map-reference categories and safeguards
 
-The query includes health services, police/fire and emergency-response
-facilities, schools, government/community facilities, public transport,
-places of worship, markets, parks, cultural landmarks, bridge features, and
-emergency shelter candidates. Public transport platforms are classified as
+The query includes useful orientation references such as health services,
+police/fire and emergency-response locations, schools, government/community
+places, public transport stops and terminals, places of worship, markets,
+parks, cultural landmarks, bridges, and shelter-tagged places. These are
+categorized for map display and legend/filter use; a category describes the
+OSM-mapped place, not its current availability or official emergency role. Public transport platforms are classified as
 stops, not terminals. A road segment carrying a `bridge=yes` tag is not
 automatically treated as a named bridge; bridge features require a bridge
 object, a bridge-specific name, or a name that identifies the structure.
@@ -231,8 +238,11 @@ landmark database without explicit license compatibility clearance.
 
 ## Safety and data quality
 
-- Every feature starts with `verification_status=unverified`.
-- Every feature starts with `operational_status=unknown`.
+- Every feature is a `map_role=gps_map_reference` orientation point.
+- Every feature starts with `verification_status=unverified` and
+  `operational_status=unknown`; these fields prevent the map layer from
+  overstating facility status, but they do not make a point unusable for
+  orientation.
 - Shelter candidates start with `official_designation_status=unknown`.
 - Missing names or usable point coordinates are excluded and counted.
 - The query's city area filter is the initial geographic filter. Validate the
