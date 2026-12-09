@@ -63,7 +63,7 @@ checks = {
         and "requesterActionsEnabled = canUseCurrentRequesterActions" in SCREEN
         and "enabled = requesterActionsEnabled" in SCREEN
         and "enabled = !state.sending && requesterActionsEnabled" in SCREEN
-        and "Refreshing request status…" in SCREEN
+        and "Refreshing current status." in SCREEN
     ),
     "saved SOS recovery remains separate and uses the original idempotency key": (
         "repo.retryPendingIncident()" in SCREEN
