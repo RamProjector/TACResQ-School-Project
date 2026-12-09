@@ -19,8 +19,11 @@ assert "activeIncident.status.requesterDescription" in card
 assert "activeIncidentHasValidPin" in card
 assert '"Location pin recorded"' in card
 assert '"Location pin needs review"' in card
-assert "activeIncident.latitude?.let { it.isFinite() && it in -90.0..90.0 }" in card
-assert "activeIncident.longitude?.let { it.isFinite() && it in -180.0..180.0 }" in card
+assert "hasValidIncidentLocationPin(activeIncident)" in card
+assert "fun hasValidIncidentLocationPin(incident: Incident): Boolean" in components
+assert "java.time.Instant.parse(it)" in components
+assert '"gps" -> incident.accuracyM?.let { it.isFinite() && it in 0f..100000f } == true' in components
+assert '"manual" -> incident.accuracyM == null' in components
 assert '"LANDMARK / ACCESS NOTE"' in card
 assert "activeIncident.locationNotes?.trim()?.takeIf { it.isNotEmpty() }" in card
 
