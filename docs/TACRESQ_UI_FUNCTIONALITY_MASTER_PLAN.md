@@ -913,3 +913,14 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Update the callable inventory and security crosswalk to remove obsolete request RPC signatures and retain the existing lifecycle RPC as the single Admin transition entry point.
 - Keep the migration repository-only until explicit approval. Exact-head CI, clean Supabase/PostgreSQL replay, SQL authorization checks, Android builds, and browser verification are required before merge.
 - No production migration, live account status change, Auth identity deletion, data cleanup, or deployment is performed by this PR.
+
+
+## Section 189 — Reconcile the IDS/IPS design against current main without regressing newer work
+
+- Preserve the standalone IDS/IPS normalized audit and alert pipeline proposal at `docs/security/ids-ips-normalized-event-and-alert-pipeline-design.md` as a design-only reference. It specifies the seven required audit fields, trusted success/denial writer boundaries, role-cardinality mismatch, correlation requirements, alert/in-app notification flow, and FCM scheduler gates.
+- Keep this proposal separate from implementation. Do not add migrations, event writers, alert rules, notification fan-out, Auth settings, secrets, extensions, schedules, or production configuration until the documented policy and approval gates are satisfied.
+- Reconcile documentation against the current main branch rather than merging older snapshots of `CURRENT_TASK.md`, the Admin technical status, or the master plan. The current main branch contains later account-lifecycle and requester changes; stale branch copies must not replace them.
+- Keep the Admin IPS skill linked to this design and to the current master-plan section range so future backend-security work uses the same constraints.
+- The original design branch was 5 commits ahead and 479 commits behind main. Rebase its intended documentation content onto the current main tip, preserving the design document while excluding stale full-file replacements.
+- No Android/web runtime source, migration, production database, Auth setting, Render configuration, FCM scheduler, secret, or live record is changed by this synchronization-only commit.
+- Acceptance: the branch must be based directly on current main; the final diff must contain only the design document and its focused documentation cross-references; existing current-main implementation and tests remain unchanged; exact-head CI must be rerun before merge.
