@@ -323,7 +323,7 @@ incident_card_contract = {
 for relative_path, required_text in incident_card_contract.items():
     source = (ROOT / relative_path).read_text(encoding="utf-8")
     start = source.index("fun IncidentCard(")
-    end = source.index("/** Compact, selectable row", start)
+    end = source.index("/** Compact incident overview", start)
     card_source = source[start:end]
     missing = [snippet for snippet in required_text if snippet not in card_source]
     if missing:

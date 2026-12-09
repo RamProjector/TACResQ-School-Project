@@ -429,7 +429,6 @@ fun IncidentCard(
 }
 
 
-/** Compact, selectable row used in adaptive incident-history collections. */
 /** Compact incident overview. Full report details and role-specific actions live on its review page. */
 @Composable
 fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onClick: () -> Unit) {
@@ -476,6 +475,8 @@ fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onC
 }
 
 
+
+/** Compact, selectable row used in adaptive incident-history collections. */
 @Composable
 fun IncidentHistoryListItem(
     incident: Incident,
