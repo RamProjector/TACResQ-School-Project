@@ -88,7 +88,7 @@ required = {
     ),
     "Fake API accepted retries preserve live RPC text normalization": (
         requester_create_tests,
-        "acceptedRetryTreatsTrimmedAndBlankTextLikeTheLiveRpc",
+        "acceptedRetryTreatsTrimmedAndBlankTextLikeLiveRpc",
         "acceptedRetryTreatsWhitespaceOnlyOptionalTextAsNull",
     ),
     "Requester Requests screen search, filters, selection, map and action guards": (
