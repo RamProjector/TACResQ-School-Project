@@ -118,7 +118,7 @@ checks = {
             '"Request no longer available"',
             '"This request is no longer present in your latest request list.',
             '"Refresh requests"',
-            '"Back to requests"',
+            '"Return to requests"',
             'navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)',
             '"Incident not in the current list"',
             '"Refresh list"',
