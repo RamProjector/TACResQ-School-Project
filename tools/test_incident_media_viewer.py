@@ -41,6 +41,8 @@ if "mediaApi.createSignedIncidentMediaUrl(path)" not in repository:
     missing.append("repository exposes signed video URL creation")
 if "Retry stream" not in dispatcher or "onRelease = { it.stopPlayback() }" not in dispatcher:
     missing.append("video playback supports stream retry and releases the native player")
+if "onDismissRequest = { closeAttachmentViewer() }" not in dispatcher or "videoStreamUrls = videoStreamUrls - attachment.attachmentId" not in dispatcher:
+    missing.append("closing the viewer releases its short-lived signed playback URL from UI state")
 if "ZoomableIncidentImage(" not in dispatcher:
     missing.append("dispatcher incident review uses shared zoomable image")
 if "onSwipePrevious =" not in dispatcher or "onSwipeNext =" not in dispatcher:
