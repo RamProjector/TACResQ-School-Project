@@ -7,7 +7,7 @@ assert "import androidx.compose.ui.semantics.heading" in source
 for title, typography in (
     ("Emergency type (required)", "titleMedium"),
     ("Confirm your location", "titleMedium"),
-    ("Review before sending", "titleLarge"),
+    ("Review your SOS", "headlineSmall"),
 ):
     expected = f'Text("{title}", style = MaterialTheme.typography.{typography}, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics {{ heading() }})'
     assert expected in source, f"Missing accessible heading semantics for: {title}"
