@@ -1,5 +1,7 @@
 package com.tacresq.app.ui.requester
 
+import androidx.activity.compose.BackHandler
+
 import android.content.ContentResolver
 import android.net.Uri
 import okhttp3.MediaType
@@ -1631,6 +1633,30 @@ fun RequesterScreen(
     var showRequestForm by rememberSaveable { mutableStateOf(false) }
     var restoredDraftApplied by rememberSaveable { mutableStateOf(false) }
     var requestStep by rememberSaveable { mutableStateOf(1) }
+    BackHandler(
+        enabled = showRequestForm &&
+            !showDiscardConfirmation &&
+            !showPendingSosDiscardConfirmation &&
+            !showEvidenceSourceDialog &&
+            !showManualPinPicker &&
+            !showEditMapPicker &&
+            incidentToEdit == null &&
+            previewingEditMedia == null,
+    ) {
+        if (!state.sending) {
+            if (requestStep > 1) {
+                requestStep -= 1
+            } else {
+                val hasDraft = selectedType != null ||
+                    description.isNotBlank() ||
+                    locationNotes.isNotBlank() ||
+                    state.locationFix != null ||
+                    selectedMediaUriStrings.isNotEmpty()
+                if (hasDraft) showDiscardConfirmation = true
+                else showRequestForm = false
+            }
+        }
+    }
     val freshFix = state.locationFix?.takeIf(vm::isFresh)
     val activeIncidents = if (!state.hasCurrentIncidentStatus) emptyList()
         else state.incidents.filter { it.status.isActive }

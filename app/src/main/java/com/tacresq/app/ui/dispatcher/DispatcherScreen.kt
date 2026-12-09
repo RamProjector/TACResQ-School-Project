@@ -675,18 +675,24 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     } ?: 0
     val maxTeamSelection = (5 - existingTeamCount).coerceAtLeast(0)
 
+    val closeAssignment: () -> Unit = {
+        if (!state.busy) {
+            val reviewId = assignmentReturnToReviewId
+            assignmentReturnToReviewId = null
+            assignmentCandidate = null
+            selectedUnitIds = emptySet()
+            if (reviewId != null) vm.openIncidentReview(reviewId)
+        }
+    }
     if (assignmentCandidate != null) {
+        // Assignment is a child activity of incident review; system Back must
+        // restore that review just like the visible Back action.
+        BackHandler(enabled = !state.busy) { closeAssignment() }
         val candidate = currentAssignmentCandidate
         if (candidate == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(enabled = !state.busy, onClick = {
-                        val reviewId = assignmentReturnToReviewId
-                        assignmentReturnToReviewId = null
-                        assignmentCandidate = null
-                        selectedUnitIds = emptySet()
-                        if (reviewId != null) vm.openIncidentReview(reviewId)
-                    }) {
+                    IconButton(enabled = !state.busy, onClick = closeAssignment) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
                     }
                     Text("Assign responders", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -706,15 +712,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 loading = state.loading,
                 assignmentDataFresh = state.assignmentDataFresh,
                 error = state.error,
-                onBack = {
-                    if (!state.busy) {
-                        val reviewId = assignmentReturnToReviewId
-                        assignmentReturnToReviewId = null
-                        assignmentCandidate = null
-                        selectedUnitIds = emptySet()
-                        if (reviewId != null) vm.openIncidentReview(reviewId)
-                    }
-                },
+                onBack = closeAssignment,
                 onToggleUnit = { unitId, checked ->
                     selectedUnitIds = if (checked) {
                         if (selectedUnitIds.size < maxTeamSelection) selectedUnitIds + unitId else selectedUnitIds
