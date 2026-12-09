@@ -12,7 +12,7 @@ required_map_contract = (
     'private const val LANDMARK_POINT_LAYER_ID = "tacresq-landmark-guidance-points"',
     'private const val LANDMARK_LABEL_LAYER_ID = "tacresq-landmark-guidance-labels"',
     'private const val LANDMARK_ASSET_NAME = "tacloban_landmarks.geojson"',
-    "context.assets.open(LANDMARK_ASSET_NAME)",
+    "assets.open(LANDMARK_ASSET_NAME)",
     "FeatureCollection.fromJson(json)",
     "installGpsMapLandmarkLayers(context)",
     "CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID)",
