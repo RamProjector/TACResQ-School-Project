@@ -2029,15 +2029,15 @@ fun RequesterScreen(
         if (activeIncident != null) item {
             Card(
                 modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -2048,7 +2048,7 @@ fun RequesterScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                "Active emergency",
+                                "Active request",
                                 modifier = Modifier.semantics { heading() },
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
@@ -2064,16 +2064,119 @@ fun RequesterScreen(
                             activeIncident.status,
                         )
                     }
-                    Text(
-                        requesterRequestLabel(activeIncident.id, state.incidents),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val activeRequestSequence = requesterSequenceNumber(activeIncident.id, state.incidents)
+                    if (activeRequestSequence > 0) {
+                        Text(
+                            "Your request #$activeRequestSequence",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            requesterRequestLabel(activeIncident.id, state.incidents),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        val submitted = formatTime(activeIncident.createdAt)
+                        if (submitted.isNotBlank()) {
+                            Text(
+                                "Submitted $submitted",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    val activeIncidentHasValidPin =
+                        activeIncident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                            activeIncident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
+                    Row(
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = if (activeIncidentHasValidPin) {
+                                "Emergency location pin recorded"
+                            } else {
+                                "Emergency location pin needs review"
+                            }
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            contentDescription = null,
+                            tint = if (activeIncidentHasValidPin) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            if (activeIncidentHasValidPin) "Location pin recorded"
+                            else "Location pin needs review",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (activeIncidentHasValidPin) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    activeIncident.locationNotes?.trim()?.takeIf { it.isNotEmpty() }?.let { accessNote ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "LANDMARK / ACCESS NOTE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                accessNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     Text(
                         activeIncident.status.requesterDescription,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (activeIncident.status == IncidentStatus.PENDING && activeIncident.requesterEditCount > 0) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                            shape = MaterialTheme.shapes.small,
+                            color = if (activeEditCooldownSeconds > 0) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    if (activeEditCooldownSeconds > 0) "Next edit available" else "Editing available",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    if (activeEditCooldownSeconds > 0)
+                                        "%02d:%02d".format(Locale.US, activeEditCooldownSeconds / 60, activeEditCooldownSeconds % 60)
+                                    else "Now",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
                     if (activeIncidents.size > 1) {
                         Text(
                             "Multiple active requests found. Contact dispatch before sending another SOS.",
@@ -2092,7 +2195,7 @@ fun RequesterScreen(
                     ) {
                         Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open incident messages")
+                        Text("Messages")
                     }
                     if (activeIncident.status == com.tacresq.app.data.model.IncidentStatus.PENDING) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2107,7 +2210,6 @@ fun RequesterScreen(
                                     editAccuracyM = activeIncident.accuracyM
                                     editLocationRecordedAt = activeIncident.locationRecordedAt
                                     editLocationSource = activeIncident.locationSource ?: if (activeIncident.latitude == null) "none" else "gps"
-                                    confirmingEdit = false
                                 },
                                 enabled = !state.sending && requesterActionsEnabled,
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
@@ -2142,64 +2244,25 @@ fun RequesterScreen(
         ) item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(15.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(13.dp),
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = CircleShape,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.LocationOn,
-                                contentDescription = null,
-                                modifier = Modifier.padding(13.dp).size(25.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "REQUEST ASSISTANCE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    letterSpacing = 1.2.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
-                            )
-                            Text(
-                                "Need emergency help?",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.inverseOnSurface,
-                            )
-                        }
-                    }
+                    Text("Request emergency help", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Share what happened and where. Device location is optional.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.82f),
+                        "A fresh GPS or map pin is required before sending.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
                         onClick = { showRequestForm = true },
                         enabled = !state.sending && !state.loading && requesterActionsEnabled,
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
                     ) {
                         if (state.loading || state.refreshInProgress) {
                             CircularProgressIndicator(
@@ -2209,9 +2272,7 @@ fun RequesterScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Checking requests…")
                         } else {
-                            Icon(Icons.Filled.AddAlert, contentDescription = null, modifier = Modifier.size(19.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Request emergency help", fontWeight = FontWeight.Bold)
+                            Text("Start request", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -2332,8 +2393,60 @@ fun RequesterScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                        "Step $requestStep of 3 · " + when (requestStep) {
+                        Row(
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = "Emergency request progress, step $requestStep of 3"
+                            progressBarRangeInfo = ProgressBarRangeInfo(
+                                current = requestStep.toFloat(),
+                                range = 1f..3f,
+                                steps = 2,
+                            )
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf("Details", "Location", "Review").forEachIndexed { stepIndex, stepLabel ->
+                            val stepNumber = stepIndex + 1
+                            val isCurrent = stepNumber == requestStep
+                            val isComplete = stepNumber < requestStep
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(30.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = when {
+                                        isCurrent -> MaterialTheme.colorScheme.primary
+                                        isComplete -> MaterialTheme.colorScheme.secondaryContainer
+                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    contentColor = when {
+                                        isCurrent -> MaterialTheme.colorScheme.onPrimary
+                                        isComplete -> MaterialTheme.colorScheme.onSecondaryContainer
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            if (isComplete) "✓" else stepNumber.toString(),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    stepLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    when (requestStep) {
                             1 -> "Details"
                             2 -> "Location"
                             else -> "Review"
@@ -2456,7 +2569,7 @@ fun RequesterScreen(
                         2 -> {
                             Text("Confirm your location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                             Text(
-                                "Your location is not tracked continuously. Share a one-time device location pin, choose a map pin, or continue without a device location.",
+                                "Your location is not tracked continuously. Share a one-time device location pin or choose the incident location on the map. A location pin is required to send.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -2472,6 +2585,15 @@ fun RequesterScreen(
                                     onPermissionResult = { granted -> if (granted) requestLocationAfterPermission() else vm.onLocationDenied() },
                                     onError = { vm.onLocationButtonError() })
                             }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                                Text("OR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                             OutlinedButton(
                                 onClick = { showManualPinPicker = true },
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -2483,8 +2605,14 @@ fun RequesterScreen(
                             }
                             when {
                                 freshFix != null -> LocationFixCard(freshFix, onClear = vm::clearLocationFix)
-                                state.locationFix != null -> LocationNoticeCard("Location pin expired", "This pin will not be sent. Capture a fresh device location or choose a map pin again before reviewing.")
-                                !state.capturingLocation -> LocationNoticeCard("No device location pin", "Capture a fresh device location or choose a point on the map. A landmark note is optional.")
+                                state.locationFix != null -> LocationNoticeCard(
+                                    "Location pin expired",
+                                    locationRequirementError ?: "This pin will not be sent. Capture a fresh device location or choose a map pin again before continuing.",
+                                )
+                                !state.capturingLocation -> LocationNoticeCard(
+                                    "No location pin selected",
+                                    locationRequirementError ?: "Capture a one-time device location or choose the incident location on the map. Landmark details are optional and cannot replace the pin.",
+                                )
                             }
                             state.locationError?.let { Banner(it, isError = true, onDismiss = vm::dismissMessages) }
                             OutlinedTextField(
@@ -2492,16 +2620,14 @@ fun RequesterScreen(
                                 onValueChange = {
                                     if (it.length <= 500) {
                                         locationNotes = it
-                                        if (freshFix != null) locationRequirementError = null
                                     }
                                 },
                                 label = { Text("Landmark or access detail (optional)") },
-                                isError = freshFix == null && locationRequirementError != null,
                                 supportingText = {
-                                    when {
-                                        freshFix != null -> Text("Optional: add a building, entrance, floor, or nearby landmark.")
-                                        locationRequirementError != null -> Text(locationRequirementError!!)
-                                        else -> Text("Required: capture a fresh GPS location or choose a point on the map. Landmark notes are optional.")
+                                    if (freshFix != null) {
+                                        Text("Optional: add a building, entrance, floor, or nearby landmark.")
+                                    } else {
+                                        Text("Optional reference only; it cannot replace the required location pin.")
                                     }
                                 },
                                 minLines = 2,
@@ -2528,20 +2654,52 @@ fun RequesterScreen(
                             }
                         }
                         else -> {
-                            Text("Review before sending", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                            Text("Emergency type: ${selectedType?.label ?: "Not selected"}", fontWeight = FontWeight.SemiBold)
-                            description.trim().takeIf { it.isNotEmpty() }?.let { Text("Details: $it") }
-                            if (freshFix != null) LocationFixCard(freshFix, onClear = { vm.clearLocationFix(); requestStep = 2 })
-                            if (freshFix != null) Text("This one-time pin is sent; ongoing tracking is not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else LocationNoticeCard("Location pin required", "Go back and capture a fresh device location or choose a point on the map. A landmark note cannot replace coordinates.")
-                            if (freshFix == null) {
-                                TextButton(
-                                    onClick = { requestStep = 2 },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Add location pin") }
+                            Text("Review before sending", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                            Text(
+                                "Check the incident details and one-time location pin before sending your SOS.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("EMERGENCY DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                    Text(selectedType?.label ?: "Emergency type not selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    description.trim().takeIf { it.isNotEmpty() }?.let { details ->
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Text("ADDITIONAL DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                        Text(details, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
                             }
-                            locationNotes.trim().takeIf { it.isNotEmpty() }?.let { Text("Landmark/access detail: $it") }
-                            Text("Optional evidence · up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).")
+                            Text("INCIDENT LOCATION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            if (freshFix != null) LocationFixCard(freshFix, onClear = { vm.clearLocationFix(); requestStep = 2 })
+                            else LocationNoticeCard("Location pin required", "Go back and capture a one-time device location or choose the incident location on the map. A landmark note is not a substitute for coordinates.")
+                            if (freshFix != null) Text("This one-time pin is sent; ongoing tracking is not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            locationNotes.trim().takeIf { it.isNotEmpty() }?.let { accessNote ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("LANDMARK / ACCESS NOTE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                        Text(accessNote, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("EVIDENCE (OPTIONAL)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             OutlinedButton(
                                 onClick = { showEvidenceSourceDialog = true },
                                 enabled = !state.sending && !preparingMedia,
@@ -2552,32 +2710,45 @@ fun RequesterScreen(
                                 Text("Add evidence (${selectedMediaUris.size}/5)")
                             }
                             selectedMediaUris.forEach { uri ->
-                                Row(
+                                Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
-                                    val selectedMime = context.contentResolver.getType(uri).orEmpty()
-                                    RequesterMediaThumbnail(uri)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(uri.lastPathSegment ?: "Selected attachment", style = MaterialTheme.typography.bodySmall)
-                                        Text(
-                                            selectedMime.ifBlank { "File type unavailable" },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        val selectedMime = context.contentResolver.getType(uri).orEmpty()
+                                        RequesterMediaThumbnail(uri)
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                uri.lastPathSegment ?: "Selected attachment",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                selectedMime.ifBlank { "File type unavailable" },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                val uriString = uri.toString()
+                                                capturedEvidencePaths[uriString]?.let { path ->
+                                                    runCatching { File(path).delete() }
+                                                }
+                                                capturedEvidencePaths = capturedEvidencePaths - uriString
+                                                selectedMediaUriStrings = selectedMediaUriStrings - uriString
+                                            },
+                                            enabled = !state.sending && !preparingMedia,
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                        ) { Text("Remove") }
                                     }
-                                    TextButton(
-                                        onClick = {
-                                            val uriString = uri.toString()
-                                            capturedEvidencePaths[uriString]?.let { path ->
-                                                runCatching { File(path).delete() }
-                                            }
-                                            capturedEvidencePaths = capturedEvidencePaths - uriString
-                                            selectedMediaUriStrings = selectedMediaUriStrings - uriString
-                                        },
-                                        enabled = !state.sending && !preparingMedia,
-                                    ) { Text("Remove") }
                                 }
                             }
                             mediaSelectionError?.let {
@@ -2590,9 +2761,7 @@ fun RequesterScreen(
                                 }
                             }
                             Text("Only send if help is needed now.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { requestStep = 2 }, enabled = !state.sending, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
-                                Button(
+                            Button(
                                     onClick = {
                                         val type = selectedType ?: return@Button
                                         scope.launch {
@@ -2665,12 +2834,17 @@ fun RequesterScreen(
                                         !state.sending && !preparingMedia && !state.capturingLocation &&
                                         !state.pendingSosCheckInProgress && state.pendingSosCheckError == null,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                                    shape = MaterialTheme.shapes.large,
                                 ) {
                                     if (state.sending) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                     else Text("Send SOS", fontWeight = FontWeight.Bold)
                                 }
-                            }
+                            TextButton(
+                                onClick = { requestStep = 2 },
+                                enabled = !state.sending,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { Text("Back to location") }
                         }
                     }
                 }
@@ -3354,39 +3528,63 @@ private fun LocationFixCard(fix: GeoFix, onClear: () -> Unit) {
     val accuracy = fix.accuracyM?.let { "±${ceil(it.toDouble()).toInt()} m" } ?: "not reported"
     val captured = runCatching { formatTime(Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString()) }
         .getOrDefault("just now")
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (fix.manuallySelected) "Map pin selected" else "One-time device location ready",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                if (fix.manuallySelected) "Coordinates chosen by you on the map · selected $captured"
-                else "Reported accuracy: $accuracy · captured $captured",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (!fix.manuallySelected) Text(
-                if (fix.hasPrecisePermission) "Precise location access was granted for this action."
-                else "Approximate location access is active; the pin may be broad.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!fix.manuallySelected && (fix.accuracyM == null || fix.accuracyM > 100f)) {
-                Text(
-                    "This fix is broad or has no reported accuracy. Add a landmark, or remove the location pin if you can't confirm it identifies you.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+    Surface(
+        modifier = Modifier.fillMaxWidth().semantics {
+            contentDescription = if (fix.manuallySelected) {
+                "Manual incident location pin selected"
+            } else {
+                "One-time device location pin ready"
             }
-            TextButton(onClick = onClear) { Text("Remove location pin") }
+        },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                Icons.Filled.LocationOn,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (fix.manuallySelected) "Map pin selected" else "One-time device location ready",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (fix.manuallySelected) "Coordinates chosen by you on the map · selected $captured"
+                    else "Reported accuracy: $accuracy · captured $captured",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (!fix.manuallySelected) Text(
+                    if (fix.hasPrecisePermission) "Precise location access was granted for this action."
+                    else "Approximate location access is active; the pin may be broad.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                if (!fix.manuallySelected && (fix.accuracyM == null || fix.accuracyM > 100f)) {
+                    Text(
+                        "This fix is broad or has no reported accuracy. If it does not identify the incident location, choose a map pin instead.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                TextButton(
+                    onClick = onClear,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                ) { Text("Remove location pin") }
+            }
         }
     }
 }
-
 @Composable
 private fun LocationNoticeCard(title: String, text: String) {
     Card(
