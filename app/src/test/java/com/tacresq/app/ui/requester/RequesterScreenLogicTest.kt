@@ -10,6 +10,29 @@ import org.junit.Test
 
 class RequesterScreenLogicTest {
     @Test
+    fun activeRequesterRequestIsNotDuplicatedInHomeHistory() {
+        val incidents = listOf(
+            incident(id = 10L, createdAt = "2026-12-01T00:00:00Z"),
+            incident(id = 11L, createdAt = "2026-12-02T00:00:00Z"),
+            incident(id = 12L, createdAt = "2026-12-03T00:00:00Z"),
+        )
+        assertEquals(listOf(10L, 11L), requesterHistoryIncidents(incidents, 12L).map { it.id })
+    }
+
+    @Test
+    fun requesterSequenceIsStableChronologicalAndSeparateFromPublicReference() {
+        val incidents = listOf(
+            incident(id = 12L, createdAt = "2026-12-03T00:00:00Z"),
+            incident(id = 10L, createdAt = "2026-12-01T00:00:00Z"),
+            incident(id = 11L, createdAt = "2026-12-02T00:00:00Z"),
+        )
+        assertEquals(1, requesterSequenceNumber(10L, incidents))
+        assertEquals(2, requesterSequenceNumber(11L, incidents))
+        assertEquals(3, requesterSequenceNumber(12L, incidents))
+        assertEquals(0, requesterSequenceNumber(99L, incidents))
+    }
+
+    @Test
     fun landmarkNoteNeverSatisfiesRequiredIncidentLocationPin() {
         assertEquals(
             "Capture a fresh device location or choose the incident location on the map. A landmark or access note is optional and cannot replace the location pin.",

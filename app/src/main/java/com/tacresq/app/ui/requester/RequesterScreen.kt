@@ -304,6 +304,19 @@ internal fun canConfirmRequesterMapLocation(
 ): Boolean = mapStyleLoaded && mapDataLoaded && !mapLoadError &&
     (!startsAtTaclobanDefault || userAdjustedMap)
 
+/** Stable requester-local ordinal; the public TRQ reference remains a separate identifier. */
+internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int {
+    val chronological = incidents.sortedWith(compareBy<Incident> { it.createdAt.orEmpty() }.thenBy { it.id })
+    val index = chronological.indexOfFirst { it.id == incidentId }
+    return if (index < 0) 0 else index + 1
+}
+
+/** The primary active request has its own home card; keep it out of history. */
+internal fun requesterHistoryIncidents(
+    incidents: List<Incident>,
+    primaryActiveIncidentId: Long?,
+): List<Incident> = incidents.filter { it.id != primaryActiveIncidentId }
+
 internal fun requesterEditResponseMatches(
     updated: Incident,
     type: IncidentType,
@@ -331,6 +344,102 @@ internal fun canUseCurrentRequesterActions(
     hasCurrentIncidentStatus: Boolean,
     refreshInProgress: Boolean,
 ): Boolean = hasCurrentIncidentStatus && !refreshInProgress
+
+@Composable
+private fun RequesterHistoryCard(
+    incident: Incident,
+    localSequence: Int,
+) {
+    var expanded by rememberSaveable(incident.id) { mutableStateOf(false) }
+    val description = incident.description?.trim().orEmpty()
+    val locationNotes = incident.locationNotes?.trim().orEmpty()
+    val hasDetails = description.isNotEmpty() || locationNotes.isNotEmpty() ||
+        incident.latitude != null || incident.longitude != null
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    incident.type.label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                StatusPill(incident.status.requesterLabel, incident.status)
+            }
+            Text(
+                if (localSequence > 0) "Your request #$localSequence" else "Your request",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    incident.publicNumberLabel,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val submitted = formatTime(incident.createdAt)
+                if (submitted.isNotBlank()) {
+                    Text(
+                        submitted,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (hasDetails) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.align(Alignment.Start),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                ) {
+                    Text(if (expanded) "Hide details" else "View details")
+                }
+            }
+            if (expanded) {
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (description.isNotEmpty()) {
+                    Text("Emergency details", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    Text(description, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (locationNotes.isNotEmpty()) {
+                    Text("Landmark / access", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    Text(locationNotes, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (incident.latitude != null && incident.longitude != null) {
+                    Text("Location pin recorded", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text("No location pin on record", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
 
 class RequesterViewModel(
     private val repo: TacRepository,
@@ -1238,6 +1347,8 @@ fun RequesterScreen(
     onLogout: () -> Unit,
     onOpenChat: (Long) -> Unit,
     onOpenNotifications: () -> Unit = {},
+    requestedEditIncidentId: Long? = null,
+    onRequesterEditOpened: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1678,6 +1789,27 @@ fun RequesterScreen(
         state.hasCurrentIncidentStatus,
         state.refreshInProgress,
     )
+    val historyIncidents = requesterHistoryIncidents(state.incidents, activeIncident?.id)
+    LaunchedEffect(requestedEditIncidentId, state.incidents, requesterActionsEnabled) {
+        val requestedId = requestedEditIncidentId ?: return@LaunchedEffect
+        if (!requesterActionsEnabled) return@LaunchedEffect
+        val editing = state.incidents.firstOrNull { it.id == requestedId }
+        if (editing == null || editing.status != IncidentStatus.PENDING) {
+            onRequesterEditOpened()
+            return@LaunchedEffect
+        }
+        incidentToEdit = editing
+        editType = editing.type
+        editDescription = editing.description.orEmpty()
+        editLocationNotes = editing.locationNotes.orEmpty()
+        editLatitude = editing.latitude
+        editLongitude = editing.longitude
+        editAccuracyM = editing.accuracyM
+        editLocationRecordedAt = editing.locationRecordedAt
+        editLocationSource = editing.locationSource ?: if (editing.latitude == null) "none" else "gps"
+        vm.loadIncidentMediaForEdit(editing.id)
+        onRequesterEditOpened()
+    }
     LaunchedEffect(state.draftRestoreComplete, state.restoredDraft) {
         val draft = state.restoredDraft ?: return@LaunchedEffect
         if (restoredDraftApplied) return@LaunchedEffect
@@ -2631,14 +2763,11 @@ fun RequesterScreen(
                 }
             }
         }
-        items(state.incidents, key = { it.id }) { incident ->
-            IncidentCard(incident, statusLabel = incident.status.requesterLabel) {
-                Text(
-                    requesterHistoryLabel(incident.id, state.incidents),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        items(historyIncidents, key = { it.id }) { incident ->
+            RequesterHistoryCard(
+                incident = incident,
+                localSequence = requesterSequenceNumber(incident.id, state.incidents),
+            )
         }
     }
 
