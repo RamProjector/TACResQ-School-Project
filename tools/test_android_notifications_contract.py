@@ -100,7 +100,7 @@ for required in (
     "Open conversation",
     "Notifications unavailable",
     "All caught up",
-    "Loading notifications",
+    "Loading your notifications…",
     "$unreadCount unread",
     "Try again",
     "fun markLoadedAsRead(notifications: List<UserNotification>)",
