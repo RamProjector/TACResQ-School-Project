@@ -33,17 +33,11 @@ active_section = screen[active_start:active_end]
 pending_start = screen.index('items(pending, key = { "pending-" + it.id })')
 pending_end = screen.index('SectionHeading(\n                "Active incidents"', pending_start)
 pending_section = screen[pending_start:pending_end]
-assert 'assignmentCandidate = incident' in pending_section, (
-    "Every pending incident must retain the direct dispatcher response-team assignment action."
+assert "IncidentOverviewItem(" in pending_section and "vm.openIncidentReview(incident.id)" in pending_section, (
+    "Pending incidents must open their full review page before dispatch actions are offered."
 )
-assert 'Text("Respond")' in pending_section and "enabled = !state.busy" in pending_section, (
-    "Respond must remain visible and usable when the UI is idle; backend eligibility remains authoritative."
-)
-assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
-    "Do not hide or disable Respond based on stale client-side availability; let the protected assignment RPC decide."
-)
-assert 'if (availableUnits.isEmpty())' in pending_section and '"No responders available."' in pending_section, (
-    "The pending queue must show the concise no-responders fallback."
+assert "assignmentCandidate = incident" not in pending_section and 'Text("Respond")' not in pending_section, (
+    "The compact pending row must not expose assignment actions directly."
 )
 
 assignment_start = screen.index("private fun DispatcherAssignmentScreen(")
@@ -92,10 +86,8 @@ closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty())")
 closed_end = dispatcher.index('SectionHeading(\n                "Field units"', closed_start)
 closed_history = dispatcher[closed_start:closed_end]
 assert "items(recentClosedIncidents, key = { \"closed-${it.id}\" })" in closed_history
-assert "IncidentCard(incident)" in closed_history and "StatusPill(incident.status)" not in closed_history, (
-    "Closed cards must show the status once, through their shared card header."
-)
-assert "View assignment history" in closed_history
+assert "IncidentOverviewItem(" in closed_history, "Closed history must use the same compact review-first row."
+assert "View assignment history" not in closed_history
 for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandidate =", "onOpenChat("):
     assert forbidden not in closed_history, (
         f"Closed incident history must remain read-only; found active action: {forbidden}"

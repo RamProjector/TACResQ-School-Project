@@ -2,6 +2,7 @@ package com.tacresq.app.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -417,6 +418,46 @@ fun IncidentCard(
                     )
                 }
                 actions()
+            }
+        }
+    }
+}
+
+
+/** Compact incident overview. Full report details and role-specific actions live on its review page. */
+@Composable
+fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onClick: () -> Unit) {
+    val (symbol, symbolDescription) = when (incident.type) {
+        com.tacresq.app.data.model.IncidentType.MEDICAL -> "🚑" to "Medical"
+        com.tacresq.app.data.model.IncidentType.FIRE -> "🔥" to "Fire"
+        com.tacresq.app.data.model.IncidentType.VEHICULAR -> "🚗" to "Vehicle accident"
+        com.tacresq.app.data.model.IncidentType.DISASTER -> "🌊" to "Flood or disaster"
+        com.tacresq.app.data.model.IncidentType.OTHER -> "!" to "Other incident"
+    }
+    val location = incident.locationNotes?.trim()?.takeIf { it.isNotEmpty() } ?: "Location details in report"
+    Card(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp)
+            .clickable(onClick = onClick, role = Role.Button)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$symbolDescription incident, " + incident.publicNumberLabel + ", " + incident.status.label + ". Open incident review."
+            },
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Surface(Modifier.size(42.dp), shape = MaterialTheme.shapes.medium, color = incident.status.pillContainerColor(), contentColor = incident.status.pillColor()) {
+                Box(contentAlignment = Alignment.Center) { Text(symbol, style = MaterialTheme.typography.titleMedium) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(incident.type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(incident.publicNumberLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(supportingText?.takeIf { it.isNotBlank() } ?: location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                StatusPill(incident.status)
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
