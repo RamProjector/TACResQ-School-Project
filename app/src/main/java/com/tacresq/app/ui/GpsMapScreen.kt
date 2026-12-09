@@ -3009,7 +3009,7 @@ fun GpsMapScreen(
                         modifier = Modifier
                             .align(Alignment.End)
                             .heightIn(min = 48.dp)
-                            .clickable(onClickLabel = "Open map data attribution and licensing details") {
+                            .clickable(onClickLabel = "Open OpenFreeMap map data and attribution details") {
                                 runCatching {
                                     context.startActivity(
                                         Intent(
