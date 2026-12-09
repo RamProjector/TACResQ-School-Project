@@ -523,10 +523,17 @@ class FakeTacApi(
                 throw httpError(422, "Incident location source must be gps or manual.")
             }
             val locationRecordedAt = body.locationRecordedAt
-            if (locationRecordedAt.isNullOrBlank() ||
-                runCatching { Instant.parse(locationRecordedAt) }.isFailure
-            ) {
+            val parsedLocationRecordedAt = locationRecordedAt
+                ?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            if (parsedLocationRecordedAt == null) {
                 throw httpError(422, "A valid location timestamp is required with coordinates.")
+            }
+            val now = Instant.now()
+            if (parsedLocationRecordedAt.isAfter(now.plusSeconds(300))) {
+                throw httpError(422, "Location timestamp is in the future.")
+            }
+            if (parsedLocationRecordedAt.isBefore(now.minusSeconds(900))) {
+                throw httpError(422, "Location timestamp is too old; capture or select the location again.")
             }
             if (body.locationSource == "manual" && body.accuracyM != null) {
                 throw httpError(422, "A manually selected pin cannot claim GPS accuracy.")
