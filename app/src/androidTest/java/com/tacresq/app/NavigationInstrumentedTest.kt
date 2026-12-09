@@ -86,6 +86,41 @@ class NavigationInstrumentedTest {
     }
 
     @Test
+    fun reviewStateSurvivesMapAndTopLevelDestinationChanges() {
+        composeRule.setContent {
+            var selected by remember { mutableStateOf(AppDestination.PRIMARY) }
+            MaterialTheme {
+                RoleShell(
+                    role = Role.DISPATCHER,
+                    selected = selected,
+                    onDestinationSelected = { selected = it },
+                    content = {
+                        var reviewId by rememberSaveable { mutableStateOf(731L) }
+                        Column {
+                            Text("Review incident #$reviewId")
+                            Button(onClick = { selected = AppDestination.MAP }) {
+                                Text("Show location")
+                            }
+                            Button(onClick = { reviewId = 999L }) {
+                                Text("Change review")
+                            }
+                        }
+                    },
+                    mapContent = {
+                        ColumnForMapBack(onBack = { selected = AppDestination.PRIMARY })
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Review incident #731").assertIsDisplayed()
+        composeRule.onNodeWithText("Show location").performClick()
+        composeRule.onNodeWithText("GPS Map destination content").assertIsDisplayed()
+        composeRule.onNodeWithText("Back to app").performClick()
+        composeRule.onNodeWithText("Review incident #731").assertIsDisplayed()
+    }
+
+    @Test
     fun requesterNavigationDestinationsMeetMinimumTouchTargetSize() {
         composeRule.setContent {
             MaterialTheme {
