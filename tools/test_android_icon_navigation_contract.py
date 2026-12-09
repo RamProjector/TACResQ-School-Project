@@ -6,6 +6,8 @@ profile = (ROOT / "app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt
 requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text(encoding="utf-8")
 map_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
 devices = (ROOT / "app/src/main/java/com/tacresq/app/ui/MyDevicesPanel.kt").read_text(encoding="utf-8")
+notifications = (ROOT / "app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt").read_text(encoding="utf-8")
+dispatcher = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text(encoding="utf-8")
 
 # Profile destination cards use a real vector icon instead of a text glyph,
 # while retaining a spoken destination description for screen readers.
@@ -31,6 +33,26 @@ assert 'Icons.Default.Refresh' in devices
 # icons rather than text-only navigation links.
 assert 'contentDescription = "Back to Profile"' in profile
 assert 'contentDescription = "Back to incident list"' in app_root
+
+# Incident map actions retain clear labels and add matching vector cues.
+map_focus = map_screen.split("private fun IncidentMapFocusButton(", 1)[1].split("@Composable", 1)[0]
+map_navigation = map_screen.split("private fun IncidentMapNavigateButton(", 1)[1].split("@Composable", 1)[0]
+assert "Icons.Filled.LocationOn" in map_focus
+assert 'Text("Show on map")' in map_focus
+assert "Icons.Filled.Map" in map_navigation
+assert 'Text(if (needsConfirmation) "Review location" else "Open Google Maps")' in map_navigation
+
+# Notification destinations distinguish conversation and incident navigation
+# visually while preserving the full action labels.
+notification_navigation = notifications.split("if (incidentId != null) TextButton(", 1)[1].split("if (canAcknowledge)", 1)[0]
+assert "Icons.Filled.ChatBubbleOutline" in notification_navigation
+assert "Icons.Filled.LocationOn" in notification_navigation
+assert 'Text(if (eventType == "incident_message") "Open conversation" else "Open incident")' in notification_navigation
+
+# Dispatcher assignment navigation keeps its label and adds a back vector.
+assignment_footer = dispatcher.split("Text(\"Assignments are checked again", 1)[1].split("@Composable", 1)[0]
+assert "Icon(Icons.Filled.ArrowBack, contentDescription = null" in assignment_footer
+assert 'Text("Back")' in assignment_footer
 
 # SOS review keeps clear text labels for safety-critical actions, but uses a
 # semantic remove icon for each selected evidence attachment.
