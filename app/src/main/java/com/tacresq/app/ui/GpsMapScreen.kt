@@ -2448,6 +2448,15 @@ fun GpsMapScreen(
                         }
                     }
 
+                    if (sheetExpanded && (landmarkFeatureCount ?: 0) > 0 && selectedLandmark == null) {
+                        Text(
+                            "Zoom in to reveal named place references.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                        )
+                    }
+
                     selectedLandmark?.let { landmark ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
