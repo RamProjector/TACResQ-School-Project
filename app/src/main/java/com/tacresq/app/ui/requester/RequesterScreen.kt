@@ -2982,6 +2982,9 @@ fun RequesterScreen(
 
     if (incidentToEdit != null && !confirmingEdit) {
         val editing = incidentToEdit!!
+        val editingStillPending = state.incidents.any {
+            it.id == editing.id && it.status == IncidentStatus.PENDING
+        }
         AlertDialog(
             onDismissRequest = { if (!state.sending && !state.editMediaBusy) { incidentToEdit = null; confirmingEdit = false } },
             title = { Text("Edit " + requesterRequestLabel(editing.id, state.incidents)) },
@@ -3057,11 +3060,13 @@ fun RequesterScreen(
                                 )
                             }
                             TextButton(
-                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading,
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 onClick = { previewingEditMedia = attachment },
                             ) { Text("Preview") }
                             TextButton(
-                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading,
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 onClick = {
                                     editMediaSelectionError = null
                                     editReplacementAttachmentId = attachment.attachmentId
@@ -3069,7 +3074,8 @@ fun RequesterScreen(
                                 },
                             ) { Text("Replace") }
                             TextButton(
-                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading,
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 onClick = { vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId) },
                             ) { Text("Remove") }
                         }
@@ -3079,9 +3085,9 @@ fun RequesterScreen(
                             editReplacementAttachmentId = null
                             showEditEvidenceSourceDialog = true
                         },
-                        enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading &&
                             state.editMediaAttachments.size < 5,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Add photos or videos (${state.editMediaAttachments.size}/5)") }
                     state.editMediaError?.let {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3096,9 +3102,9 @@ fun RequesterScreen(
                     editMediaSelectionError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (!requesterActionsEnabled) {
+                    if (!requesterActionsEnabled || !editingStillPending) {
                         Text(
-                            "Attachment changes are paused until the latest request status is confirmed.",
+                            "Attachment changes are paused until the latest request status is confirmed and this request remains pending.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -3118,7 +3124,8 @@ fun RequesterScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !state.sending && !state.editMediaBusy && !state.editMediaLoading &&
+                    enabled = requesterActionsEnabled && editingStillPending &&
+                        !state.sending && !state.editMediaBusy && !state.editMediaLoading &&
                         (editCooldownSeconds == 0L || urgentLocationCorrection),
                     onClick = {
                         if (editing.requesterEditCount == 0) {
