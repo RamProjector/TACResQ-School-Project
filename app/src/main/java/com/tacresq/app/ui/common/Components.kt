@@ -29,6 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.CarCrash
@@ -678,6 +681,8 @@ fun IncidentHistoryDetail(
                     enabled = editEnabled,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                     Text("Edit pending request")
                 }
                 if (!editEnabled) {
@@ -692,6 +697,8 @@ fun IncidentHistoryDetail(
                 onClick = onOpenConversation,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
+                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                 Text("Open conversation")
             }
             if (onCancelRequest != null) {
@@ -700,6 +707,8 @@ fun IncidentHistoryDetail(
                     enabled = cancelEnabled,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
+                    Icon(Icons.Outlined.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                     Text("Cancel pending request")
                 }
                 if (!cancelEnabled) {
@@ -754,6 +763,8 @@ fun IncidentHistoryDetail(
                     HistoryDetailField("EMERGENCY DETAILS", it)
                 }
                 TextButton(onClick = onOpenConversation) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                     Text("Open conversation")
                 }
             }
