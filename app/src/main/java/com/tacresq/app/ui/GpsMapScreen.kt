@@ -1117,9 +1117,9 @@ fun GpsMapScreen(
         MapLibre.getInstance(context)
         MapView(context).apply {
             contentDescription = if (role == Role.DISPATCHER) {
-                "Interactive emergency response map. Select an incident pin to open its details. Drag the bottom sheet to review incident locations and responder freshness."
+                "Interactive emergency response map. Select an incident pin or a named landmark reference to inspect it. Drag the bottom sheet to review incident locations and responder freshness."
             } else {
-                "Interactive emergency response map. Select an incident pin to open its details. Drag the bottom sheet to review active incident locations."
+                "Interactive emergency response map. Select an incident pin or a named landmark reference to inspect it. Drag the bottom sheet to review active incident locations."
             }
             onCreate(null)
         }
