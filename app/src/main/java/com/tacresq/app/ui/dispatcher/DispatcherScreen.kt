@@ -1411,6 +1411,25 @@ private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
 
 
 @Composable
+@Composable
+private fun ReviewSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
+}
+
 fun IncidentReviewScreen(
     incident: Incident,
     units: List<User>,
@@ -1593,11 +1612,7 @@ fun IncidentReviewScreen(
                 Text("Submitted ${incident.createdAt?.let(::formatTime) ?: "Time unavailable"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        SectionHeading("Requester")
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
+        ReviewSectionCard(title = "Requester") {
             Text(
                 incident.requesterName?.takeIf { it.isNotBlank() } ?: "Requester name unavailable",
                 style = MaterialTheme.typography.titleMedium,
@@ -1609,19 +1624,19 @@ fun IncidentReviewScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        SectionHeading("Emergency report")
-        Text(
-            incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.",
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        SectionHeading("Location")
-        Text(
-            incident.locationNotes?.takeIf { it.isNotBlank() }
-                ?: "No landmark or access detail was provided.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        ReviewSectionCard(title = "Emergency report") {
+            Text(
+                incident.description?.takeIf { it.isNotBlank() } ?: "No additional emergency description was provided.",
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        ReviewSectionCard(title = "Location") {
+            Text(
+                incident.locationNotes?.takeIf { it.isNotBlank() }
+                    ?: "No landmark or access detail was provided.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
         if (coordinatesValid) {
@@ -1658,6 +1673,7 @@ fun IncidentReviewScreen(
         } else {
             Text("No valid incident coordinates are available.", color = MaterialTheme.colorScheme.error)
         }
+        }
         if (incident.requesterEditCount > 0) {
             Text(
                 "Requester updated this report " + incident.requesterEditCount + " time" + (if (incident.requesterEditCount == 1) "" else "s") +
@@ -1666,15 +1682,16 @@ fun IncidentReviewScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SectionHeading("Response team")
-        Text(
-            teamSummary ?: when {
-                teamNames.isNotEmpty() -> teamNames.joinToString(", ")
-                teamIds.isNotEmpty() -> "Assigned field-unit details are unavailable."
-                else -> "No response team assigned."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        ReviewSectionCard(title = "Response team") {
+            Text(
+                teamSummary ?: when {
+                    teamNames.isNotEmpty() -> teamNames.joinToString(", ")
+                    teamIds.isNotEmpty() -> "Assigned field-unit details are unavailable."
+                    else -> "No response team assigned."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         val photoCount = attachments.count { it.mediaKind == "image" }
         val videoCount = attachments.count { it.mediaKind == "video" }
         SectionHeading("Evidence · ${attachments.size}")
