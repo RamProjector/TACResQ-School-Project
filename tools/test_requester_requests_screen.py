@@ -298,7 +298,7 @@ checks = {
     ),
     "request edit retains an explicit review before writing": all(
         token in REQUESTER for token in (
-            'Text("Review changes")',
+            'else "Review changes")',
             'confirmingEdit = true',
             'if (confirmingEdit && incidentToEdit != null)',
             'Text("Review your correction")',
