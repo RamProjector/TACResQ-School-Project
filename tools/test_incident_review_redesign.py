@@ -15,6 +15,12 @@ checks = {
         "contentDescription = \"Previous attachment\"",
         "contentDescription = \"Next attachment\"",
     )),
+    "evidence actions pair clear labels with vector icons": all(token in review for token in (
+        "Icons.Filled.PlayArrow", "Icons.Filled.Download", "Icons.Filled.Photo",
+        '"Stream video"', '"Download for offline"', '"Load photo"',
+    )),
+    "evidence heading does not duplicate the attachment count": 'SectionHeading("Evidence")' in review
+        and 'SectionHeading("Evidence · ${attachments.size}")' not in review,
     "incident identity and status remain prominent": all(token in review for token in (
         "incident.publicNumberLabel", "StatusPill(incident.status)", "incident.type.label",
     )),
