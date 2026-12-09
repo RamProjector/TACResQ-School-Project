@@ -1435,6 +1435,7 @@ fun GpsMapScreen(
     }
 
     fun focusIncidentOnMap(incident: Incident) {
+        selectedLandmark = null
         selectedResponderKey = null
         routeSelectionGeneration += 1
         selectedIncidentId = incident.id
@@ -2137,6 +2138,7 @@ fun GpsMapScreen(
                 totalCount: Long? = null,
             ) {
                 val unique = choices.distinctBy { "${it.type}:${it.incidentId}:${it.userId}" }
+                selectedLandmark = null
                 if (unique.isEmpty()) {
                     locationStatus = "These clustered locations have changed. Refresh the map and try again."
                     return
@@ -2198,6 +2200,7 @@ fun GpsMapScreen(
                 GpsMapClusterPageCursor(source, feature, incidents, nextOffset = 50L, totalCount = total)
             }
             if (clusterHits.size > 1) {
+                selectedLandmark = null
                 val choices = try {
                     clusterHits.flatMap { (source, feature, incidents) -> clusterTargets(source, feature, incidents) }
                 } catch (_: RuntimeException) { emptyList() }
@@ -2208,6 +2211,7 @@ fun GpsMapScreen(
                 return@OnMapClickListener true
             }
             if (clusterHits.size == 1) {
+                selectedLandmark = null
                 val (source, feature, incidents) = clusterHits.first()
                 try {
                     val expansionZoom = source.getClusterExpansionZoom(feature)
