@@ -764,7 +764,6 @@ private fun HistoryDetailField(label: String, value: String) {
     }
 }
 
-@Composable
 internal fun hasValidIncidentLocationPin(incident: Incident): Boolean {
     val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
         incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
@@ -779,6 +778,7 @@ internal fun hasValidIncidentLocationPin(incident: Incident): Boolean {
     return coordinatesValid && timestampValid && sourceMetadataValid
 }
 
+@Composable
 private fun RequesterLocationDetails(incident: Incident) {
     val hasValidCoordinates = incident.latitude?.isFinite() == true &&
         incident.longitude?.isFinite() == true &&
