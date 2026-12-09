@@ -593,7 +593,7 @@ private fun GpsMapActionControls(
                         contentDescription = "Getting your location"
                         liveRegion = LiveRegionMode.Polite
                     },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = MaterialTheme.shapes.large,
                 ) {
                     androidx.compose.material3.CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
@@ -2385,7 +2385,7 @@ fun GpsMapScreen(
                             )
                             if ((landmarkFeatureCount ?: 0) > 0) {
                                 Text(
-                                    "$landmarkFeatureCount map references · © OpenStreetMap contributors · ODbL 1.0",
+                                    "$landmarkFeatureCount named place references",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -2632,7 +2632,7 @@ fun GpsMapScreen(
                                             role = androidx.compose.ui.semantics.Role.Button,
                                             onClickLabel = "Open ${choice.title}",
                                         ) { selectMarkerTarget(choice) },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.secondaryContainer.copy(
                                         alpha = if (index == 0) 0.82f else 0.48f,
                                     ),
@@ -2964,7 +2964,7 @@ fun GpsMapScreen(
                                                 }
                                             }
                                         },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     color = if (isSelectedResponder) {
                                         MaterialTheme.colorScheme.secondaryContainer
                                     } else {
@@ -3005,11 +3005,11 @@ fun GpsMapScreen(
                     }
 
                     Text(
-                        text = "© OpenMapTiles · © OpenStreetMap contributors",
+                        text = "Map tiles © OpenMapTiles · © OpenStreetMap contributors · GPS map references © OpenStreetMap contributors (ODbL 1.0)",
                         modifier = Modifier
                             .align(Alignment.End)
                             .heightIn(min = 48.dp)
-                            .clickable(onClickLabel = "Open OpenFreeMap map data and attribution details") {
+                            .clickable(onClickLabel = "Open map data attribution and licensing details") {
                                 runCatching {
                                     context.startActivity(
                                         Intent(
@@ -3073,7 +3073,7 @@ fun GpsMapScreen(
                         // Keep the title's contrast backing content-sized. A weighted,
                         // full-row surface reads like a search field even though it is not one.
                         modifier = Modifier.widthIn(max = 180.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) {
