@@ -244,12 +244,17 @@ checks = {
             "onRequesterEditOpened()",
         )
     ),
-    "queued status refresh keeps actions disabled until the follow-up completes": (
-        REQUESTER.count("refreshInProgress = refreshRequested,") == 4
+    "queued status refresh coalesces follow-up reads and pauses requester mutations": (
+        "if (refreshJob?.isActive == true)" in REQUESTER
+        and "refreshRequested = true" in REQUESTER
         and "if (refreshRequested)" in REQUESTER
-        and "requesterActionsEnabled &&\n                        incidentToEdit?.let { editing -> state.incidents.any { it.id == editing.id && it.status == IncidentStatus.PENDING } } == true &&\n                        (editCooldownSeconds == 0L || urgentLocationCorrection)" in REQUESTER
-        and "vmState.refreshInProgress ->" in APP_ROOT
-        and "Editing and cancellation stay paused until the latest status is confirmed." in APP_ROOT
+        and "refreshRequested = false" in REQUESTER
+        and "it.copy(refreshInProgress = true)" in REQUESTER
+        and "requesterActionsEnabled = canUseCurrentRequesterActions" in REQUESTER
+        and "enabled = requesterActionsEnabled && editingStillPending" in REQUESTER
+        and "enabled = requesterActionsEnabled && !state.sending" in REQUESTER
+        and "requesterActionsEnabled = vmState.hasCurrentIncidentStatus &&" in APP_ROOT
+        and "!vmState.refreshInProgress && !vmState.isShowingCachedIncidentStatuses" in APP_ROOT
     ),
     "request detail edit and cancellation remain disabled while status is unconfirmed or no longer pending": all(
         token in APP_ROOT for token in (
