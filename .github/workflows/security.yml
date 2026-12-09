@@ -47,6 +47,29 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0"
 
+      - name: Generate Tacloban GPS-map guidance asset for Android extraction
+        run: |
+          python3 tools/landmarks/build_tacloban_landmarks.py \
+            --timeout 180 \
+            --attempts 1 \
+            --output-dir "$RUNNER_TEMP/tacresq-landmarks"
+          mkdir -p app/src/main/assets
+          cp "$RUNNER_TEMP/tacresq-landmarks/tacloban_landmarks.geojson" \
+            app/src/main/assets/tacloban_landmarks.geojson
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          asset = Path("app/src/main/assets/tacloban_landmarks.geojson")
+          data = json.loads(asset.read_text())
+          features = data.get("features", [])
+          if not features or any(
+              feature.get("properties", {}).get("map_role") != "gps_map_reference"
+              for feature in features
+          ):
+              raise SystemExit("CodeQL Android extraction requires a valid GPS-map reference asset.")
+          PY
+
       - name: Initialize CodeQL for Android
         uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
         with:
