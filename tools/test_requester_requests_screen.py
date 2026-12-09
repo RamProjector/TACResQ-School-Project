@@ -106,7 +106,8 @@ checks = {
             '"Location pin needs verification"',
             'hasValidIncidentLocationPin(incident)',
             'java.time.Instant.parse(it)',
-            'incident.accuracyM?.let { it.isFinite() && it in 0f..100000f }',
+            '"gps" -> incident.accuracyM == null ||',
+            'incident.accuracyM.let { it.isFinite() && it in 0f..100000f }',
             'incidentLocationText(incident)',
             '"EMERGENCY DETAILS"',
             'FilledTonalButton(',
@@ -167,6 +168,18 @@ checks = {
             'incident.locationNotes',
             'incident.latitude?.let { it in -90.0..90.0 } == true',
             'incident.longitude?.let { it in -180.0..180.0 } == true',
+        )
+    ),
+    "GPS accuracy may be absent but malformed reported accuracy is rejected": all(
+        token in COMMON for token in (
+            '"gps" -> incident.accuracyM == null ||',
+            'incident.accuracyM.let { it.isFinite() && it in 0f..100000f }',
+        )
+    ),
+    "requester history does not offer map navigation without valid coordinates or duplicate access notes": all(
+        token in COMMON for token in (
+            "onOpenMap != null && incidentHasValidCoordinates",
+            "it.isNotEmpty() && hasValidCoordinates",
         )
     ),
     "requester list previews emergency details without replacing the full detail view": all(
