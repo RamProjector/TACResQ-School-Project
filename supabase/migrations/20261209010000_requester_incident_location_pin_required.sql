@@ -138,7 +138,7 @@ begin
     raise exception 'Only requesters can submit incidents' using errcode = '42501';
   end if;
   if p_client_request_id is null then
-    raise exception 'A request identifier is required' using errcode = '22023';
+    raise exception 'A request identifier is required' using errcode = 'PT422';
   end if;
 
   current_payload := jsonb_build_object(
@@ -164,7 +164,7 @@ begin
 
   if saved_key_found then
     if saved_payload is distinct from current_payload then
-      raise exception 'This request identifier is already tied to a different SOS. Start a new request.' using errcode = '22023';
+      raise exception 'This request identifier is already tied to a different SOS. Start a new request.' using errcode = 'PT409';
     end if;
     if saved_response is not null then
       return saved_response;
@@ -173,35 +173,35 @@ begin
 
   if p_latitude is null or p_longitude is null then
     raise exception 'A device location or manually selected map pin is required; landmark notes cannot replace coordinates'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   if not (p_latitude between -90 and 90)
      or not (p_longitude between -180 and 180) then
     raise exception 'Incident location coordinates are outside valid latitude/longitude ranges'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   if p_location_source is null
      or p_location_source not in ('gps', 'manual') then
     raise exception 'Incident location source must be gps or manual'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   if p_location_recorded_at is null then
     raise exception 'A location timestamp is required with coordinates'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   -- Match requester-edit freshness limits while allowing accepted idempotent
   -- retries to replay above without revalidating their original capture time.
   if p_location_recorded_at > clock_timestamp() + interval '5 minutes' then
     raise exception 'Location timestamp is in the future'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   if p_location_recorded_at < clock_timestamp() - interval '15 minutes' then
     raise exception 'Location timestamp is too old; select or capture the location again'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   if p_location_source = 'manual' and p_accuracy_m is not null then
     raise exception 'A manually selected pin cannot claim GPS accuracy'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
   if p_accuracy_m is not null
      and (
@@ -210,7 +210,7 @@ begin
        or p_accuracy_m::text in ('NaN', 'Infinity', '-Infinity')
      ) then
     raise exception 'Location accuracy must be finite and between 0 and 100000 metres'
-      using errcode = '22023';
+      using errcode = 'PT422';
   end if;
 
   -- Invalid new requests are rejected before claiming a durable request key.
@@ -232,16 +232,24 @@ begin
    for update;
 
   if saved_payload is distinct from current_payload then
-    raise exception 'This request identifier is already tied to a different SOS. Start a new request.' using errcode = '22023';
+    raise exception 'This request identifier is already tied to a different SOS. Start a new request.' using errcode = 'PT422';
   end if;
   if saved_response is not null then
     return saved_response;
   end if;
 
-  saved_response := public.api_create_incident_v3(
-    p_type, p_description, p_latitude, p_longitude, p_accuracy_m,
-    p_location_notes, p_location_recorded_at, p_location_source
-  );
+  -- PostgREST maps PT422 to HTTP 422 so the Android client can safely
+  -- distinguish a definitive validation rejection from an ambiguous 400.
+  -- Preserve the original SQLSTATE/message internally, but expose a typed 422.
+  begin
+    saved_response := public.api_create_incident_v3(
+      p_type, p_description, p_latitude, p_longitude, p_accuracy_m,
+      p_location_notes, p_location_recorded_at, p_location_source
+    );
+  exception
+    when sqlstate '22023' then
+      raise exception '%', sqlerrm using errcode = 'PT422';
+  end;
 
   update public.incident_submission_keys
      set response_payload = saved_response
