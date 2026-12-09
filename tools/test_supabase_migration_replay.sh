@@ -2021,12 +2021,13 @@ SQL
 
 concurrent_dir="$(mktemp -d)"
 worker_pids=()
+concurrent_location_timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cleanup_concurrent_dir() { rm -rf "$concurrent_dir"; }
 trap cleanup_concurrent_dir EXIT
 
 for worker in $(seq 1 8); do
   (
-    psql -X -qAt -v ON_ERROR_STOP=1 >"$concurrent_dir/response-${worker}.json" <<'SQL'
+    psql -X -qAt -v ON_ERROR_STOP=1 -v location_timestamp="$concurrent_location_timestamp" >"$concurrent_dir/response-${worker}.json" <<'SQL'
 BEGIN;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000140', true);
 SELECT public.api_create_incident_v4(
@@ -2036,7 +2037,7 @@ SELECT public.api_create_incident_v4(
   125.003,
   NULL,
   'Synthetic concurrent CI location',
-  '2026-10-30T12:00:00Z'::timestamptz,
+  :'location_timestamp'::timestamptz,
   'manual',
   '00000000-0000-4000-8000-000000000140'::uuid
 )::text;
@@ -2118,7 +2119,7 @@ BEGIN
       125.003,
       NULL,
       'Synthetic concurrent CI location',
-      '2026-10-30T12:00:00Z'::timestamptz,
+      clock_timestamp(),
       'manual',
       '00000000-0000-4000-8000-000000000140'::uuid
     );
@@ -2150,6 +2151,7 @@ SQL
 # Failure-atomicity regression: force the underlying incident insert to fail
 # after the idempotency key has been reserved. The failed RPC must roll back
 # that reservation so the same request ID can be retried successfully.
+atomicity_location_timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES (
@@ -2176,7 +2178,7 @@ BEFORE INSERT ON public.incidents
 FOR EACH ROW EXECUTE FUNCTION public.tacresq_test_fail_sos_insert();
 SQL
 
-psql -v ON_ERROR_STOP=1 <<'SQL'
+psql -v ON_ERROR_STOP=1 -v location_timestamp="$atomicity_location_timestamp" <<'SQL'
 DO $sos_atomicity_failure$
 DECLARE
   requester_profile_id bigint;
@@ -2189,7 +2191,7 @@ BEGIN
   BEGIN
     PERFORM public.api_create_incident_v4(
       'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-      'Synthetic CI failure location', '2026-10-30T12:00:00Z'::timestamptz,
+      'Synthetic CI failure location', :'location_timestamp'::timestamptz,
       'manual', '00000000-0000-4000-8000-000000000141'::uuid
     );
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
@@ -2229,7 +2231,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000141', true);
   SELECT public.api_create_incident_v4(
     'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-    'Synthetic CI failure location', '2026-10-30T12:00:00Z'::timestamptz,
+    'Synthetic CI failure location', :'location_timestamp'::timestamptz,
     'manual', '00000000-0000-4000-8000-000000000141'::uuid
   ) INTO response;
 
