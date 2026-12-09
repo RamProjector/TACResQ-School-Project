@@ -22,6 +22,16 @@ checks = {
 
     "request key is persisted across process restarts": "pending_incident_envelope_v1" in STORE and "getOrCreatePendingIncident(" in STORE and "ownerUserId: Long" in STORE,
     "key is cleared only when it matches the completed request": "clearPendingIncidentRequestId(requestId: String, ownerUserId: Long)" in STORE and "saved?.requestId == requestId" in STORE,
+    "new SOS requests reject missing pins before persisting an idempotency envelope": (
+        "if (fix == null)" in REPO
+        and REPO.index("if (fix == null)") < REPO.index("getOrCreatePendingIncident(fingerprint, payloadJson, ownerUserId)")
+    ),
+    "saved SOS retries bypass the new-request pin guard and replay the original payload": (
+        "suspend fun retryPendingIncident()" in REPO
+        and "getPendingIncidentSubmission(ownerUserId)" in REPO
+        and "Gson().fromJson(pending.payloadJson, CreateIncidentRequest::class.java)" in REPO
+        and REPO.index("suspend fun retryPendingIncident()") > REPO.index("suspend fun createIncident(")
+    ),
     "repository fingerprints the full request and reuses persisted key": "getOrCreatePendingIncident(fingerprint, payloadJson, ownerUserId)" in REPO and "pending.payloadJson" in REPO and "clientRequestId = pending.requestId" in REPO,
     "pending payload is restored rather than rebuilt from a fresh GPS fix": "gson().fromjson(pending.payloadjson, createincidentrequest::class.java)" in REPO.lower(),
     "different submission cannot overwrite an ambiguous pending SOS": "PendingIncidentConflictException" in STORE and "saved.fingerprint != fingerprint" in STORE,

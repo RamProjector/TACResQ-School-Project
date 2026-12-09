@@ -973,6 +973,11 @@ class TacRepository(
         fix: GeoFix?,
         locationNotes: String?,
     ): Result<Incident> {
+        if (fix == null) {
+            return Result.failure(
+                ApiException("Capture a fresh device location or choose the incident location on the map. A landmark or access note is optional and cannot replace the location pin."),
+            )
+        }
         val normalizedDescription = description?.trim()?.ifBlank { null }
         val normalizedNotes = locationNotes?.trim()?.take(500)?.ifBlank { null }
         val capturedAt = fix?.let { Instant.ofEpochMilli(it.capturedAtEpochMillis).toString() }
