@@ -1519,6 +1519,14 @@ fun IncidentReviewScreen(
         }
     }
 
+    val selectedAttachment = selectedAttachmentIndex?.let { attachments.getOrNull(it) }
+    LaunchedEffect(selectedAttachment?.attachmentId) {
+        val selected = selectedAttachment ?: return@LaunchedEffect
+        if (selected.mediaKind == "video" && selected.attachmentId !in videoStreamUrls && selected.attachmentId !in videoPaths) {
+            requestVideoStream(selected)
+        }
+    }
+
     val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
     val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
 
