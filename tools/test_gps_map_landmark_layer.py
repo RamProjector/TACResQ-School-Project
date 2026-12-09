@@ -19,7 +19,7 @@ required_map_contract = (
     "CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID)",
     "SymbolLayer(LANDMARK_LABEL_LAYER_ID, LANDMARK_SOURCE_ID)",
     'PropertyFactory.textField(Expression.get("name"))',
-    "setMinZoom(12.0f)",
+    "setMinZoom(13.5f)",
     "setMinZoom(14.5f)",
     "GpsMapLandmarkSelection(",
     "map.queryRenderedFeatures(hitArea, LANDMARK_POINT_LAYER_ID)",
