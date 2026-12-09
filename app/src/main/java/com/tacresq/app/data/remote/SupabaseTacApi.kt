@@ -41,6 +41,7 @@ class SupabaseTacApi private constructor(
     private val rpc: SupabaseRpcWire,
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
+    private val supabaseBaseUrl: String,
 ) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
@@ -837,6 +838,29 @@ class SupabaseTacApi private constructor(
         )
     }
 
+    override suspend fun createSignedIncidentMediaUrl(path: String): String {
+        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\\\.(mp4|webm)$"))) {
+            "Incident video path is invalid."
+        }
+        // Storage signs the object only after applying the caller's authenticated
+        // Storage SELECT policy. The private bucket is never made public.
+        val signedPath = storage.createSignedUrl(
+            "incident-request-media",
+            path,
+            CreateSignedIncidentMediaUrlRequest(expiresIn = 3_600),
+        ).signedUrl.trim()
+        if (signedPath.isBlank()) throw IOException("Incident video playback URL was empty.")
+        if (signedPath.startsWith("https://")) return signedPath
+        if (signedPath.startsWith("http://") && supabaseBaseUrl.startsWith("http://")) return signedPath
+        val storagePath = when {
+            signedPath.startsWith("/storage/v1/") -> signedPath
+            signedPath.startsWith("/object/") -> "/storage/v1" + signedPath
+            signedPath.startsWith("storage/v1/") -> "/" + signedPath
+            else -> "/storage/v1/" + signedPath.removePrefix("/")
+        }
+        return supabaseBaseUrl.trimEnd('/') + storagePath
+    }
+
     override suspend fun downloadIncidentMedia(path: String): ByteArray {
         require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(jpg|png|webp|mp4|webm)$"))) {
             "Incident media path is invalid."
@@ -988,6 +1012,7 @@ class SupabaseTacApi private constructor(
                 retrofit.create(SupabaseRpcWire::class.java),
                 storageRetrofit.create(SupabaseStorageWire::class.java),
                 bridgeRpc,
+                baseUrl,
             )
         }
     }
@@ -1316,6 +1341,13 @@ private interface SupabaseStorageWire {
         @Body body: RequestBody,
     ): ResponseBody
 
+    @POST("storage/v1/object/sign/{bucket}/{path}")
+    suspend fun createSignedUrl(
+        @Path("bucket") bucket: String,
+        @Path(value = "path", encoded = true) path: String,
+        @Body body: CreateSignedIncidentMediaUrlRequest,
+    ): CreateSignedIncidentMediaUrlResponse
+
     @GET("storage/v1/object/{bucket}/{path}")
     @Streaming
     suspend fun download(
@@ -1350,6 +1382,12 @@ private data class FinalizeIncidentMediaUploadRpc(
     @SerializedName("p_reservation_id") val reservationId: String,
 )
 private data class DownloadIncidentChatAttachmentRequest(val path: String)
+private data class CreateSignedIncidentMediaUrlRequest(
+    @SerializedName("expiresIn") val expiresIn: Int,
+)
+private data class CreateSignedIncidentMediaUrlResponse(
+    @SerializedName("signedURL") val signedUrl: String,
+)
 private data class SupabaseSession(
     @SerializedName("access_token") val accessToken: String?,
     @SerializedName("expires_in") val expiresInSeconds: Long?,
