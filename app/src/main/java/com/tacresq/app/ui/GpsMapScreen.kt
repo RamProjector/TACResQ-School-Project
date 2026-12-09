@@ -3226,6 +3226,12 @@ private fun IncidentMapFocusButton(
         },
         contentPadding = padding,
     ) {
+        androidx.compose.material3.Icon(
+            imageVector = androidx.compose.material.icons.Icons.Filled.LocationOn,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
         Text("Show on map")
     }
 }
@@ -3248,6 +3254,12 @@ private fun IncidentMapNavigateButton(
         },
         contentPadding = padding,
     ) {
+        androidx.compose.material3.Icon(
+            imageVector = androidx.compose.material.icons.Icons.Filled.Map,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
         Text(if (needsConfirmation) "Review location" else "Open Google Maps")
     }
 }
