@@ -9,8 +9,23 @@ plugins {
 apply(plugin = "com.android.application")
 
 val useSupabaseInDebug = providers.gradleProperty("useSupabase").orNull == "true"
+val allowCleartextForLocalSupabase =
+    providers.gradleProperty("allowCleartextSupabase").orNull == "true"
+val supabaseUrl = providers.gradleProperty("supabaseUrl").orNull?.trim()?.takeIf(String::isNotEmpty)
+    ?: providers.environmentVariable("SUPABASE_URL").orNull?.trim()?.takeIf(String::isNotEmpty)
+    ?: "https://kttguamhznoflzagfutr.supabase.co"
+val supabasePublishableKey =
+    providers.gradleProperty("supabasePublishableKey").orNull?.trim()?.takeIf(String::isNotEmpty)
+        ?: providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY").orNull?.trim()?.takeIf(String::isNotEmpty)
+        ?: "sb_publishable_1-_oEKiNRWO0tvEOr5Gr3g_USY07s2g"
+fun buildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" 
+if (allowCleartextForLocalSupabase && !useSupabaseInDebug) {
+    error("Cleartext traffic is permitted only for an explicitly configured Supabase debug build.")
+}
 val firebaseDebugConfig = file("src/debug/google-services.json")
 val firebaseReleaseConfig = file("src/release/google-services.json")
+val landmarkMapAsset = file("src/main/assets/tacloban_landmarks.geojson")
 
 // Demo debug builds remain Firebase-free. Supabase QA debug and production release
 // use the same private Firebase project, with package-specific clients in each source set.
@@ -32,6 +47,10 @@ tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {
 // Supabase QA and production builds must never silently omit Firebase initialization.
 tasks.matching { it.name == "preDebugBuild" }.configureEach {
     doFirst {
+        check(landmarkMapAsset.isFile && landmarkMapAsset.length() > 0L) {
+            "Android builds require app/src/main/assets/tacloban_landmarks.geojson. " +
+                "Generate it with tools/landmarks/build_tacloban_landmarks.py before building."
+        }
         if (useSupabaseInDebug) {
             check(firebaseDebugConfig.isFile) {
                 "Supabase debug requires app/src/debug/google-services.json. " +
@@ -42,6 +61,9 @@ tasks.matching { it.name == "preDebugBuild" }.configureEach {
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst {
+        check(landmarkMapAsset.isFile && landmarkMapAsset.length() > 0L) {
+            "Production release requires the generated Tacloban GPS map landmark asset."
+        }
         check(firebaseReleaseConfig.isFile) {
             "Production release requires app/src/release/google-services.json. " +
                 "Provide FIREBASE_ANDROID_CONFIG_BASE64 through the protected build environment."
@@ -71,6 +93,8 @@ extensions.configure<ApplicationExtension>("android") {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SUPABASE_URL", buildConfigString(supabaseUrl))
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", buildConfigString(supabasePublishableKey))
     }
 
     buildFeatures {
@@ -107,6 +131,7 @@ extensions.configure<ApplicationExtension>("android") {
             applicationIdSuffix = if (useSupabaseInDebug) ".supabase" else ".demo"
             manifestPlaceholders["authRedirectScheme"] =
                 if (useSupabaseInDebug) "tacresq" else "tacresq-demo"
+            manifestPlaceholders["allowCleartextForLocalSupabase"] = allowCleartextForLocalSupabase.toString()
             buildConfigField("boolean", "USE_FAKE_API", (!useSupabaseInDebug).toString())
             buildConfigField("boolean", "FIREBASE_REQUIRED", useSupabaseInDebug.toString())
             buildConfigField("boolean", "USE_RENDER_BRIDGE", useRenderBridgeInDebug.toString())
@@ -114,6 +139,7 @@ extensions.configure<ApplicationExtension>("android") {
         }
         release {
             manifestPlaceholders["authRedirectScheme"] = "tacresq"
+            manifestPlaceholders["allowCleartextForLocalSupabase"] = "false"
             buildConfigField("boolean", "USE_FAKE_API", "false")
             buildConfigField("boolean", "FIREBASE_REQUIRED", "true")
             // Keep production on the existing direct-Supabase route until canary QA is signed off.

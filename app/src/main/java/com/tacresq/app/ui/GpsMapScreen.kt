@@ -167,6 +167,46 @@ private const val RESPONDER_STALE_POINT_LAYER_ID = "tacresq-responder-stale-poin
 private const val RESPONDER_COUNT_LAYER_ID = "tacresq-responder-cluster-count"
 private const val STALE_RESPONDER_CLUSTER_LAYER_ID = "tacresq-stale-responder-clusters"
 private const val STALE_RESPONDER_COUNT_LAYER_ID = "tacresq-stale-responder-cluster-count"
+private const val LANDMARK_SOURCE_ID = "tacresq-landmark-guidance-source"
+private const val LANDMARK_POINT_LAYER_ID = "tacresq-landmark-guidance-points"
+private const val LANDMARK_LABEL_LAYER_ID = "tacresq-landmark-guidance-labels"
+private const val LANDMARK_ASSET_NAME = "tacloban_landmarks.geojson"
+
+private fun Context.readTaclobanLandmarkFeatures(): FeatureCollection {
+    val json = assets.open(LANDMARK_ASSET_NAME).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    return FeatureCollection.fromJson(json)
+}
+
+private fun Style.installGpsMapLandmarkLayers(context: Context): Int? {
+    val features = runCatching { context.readTaclobanLandmarkFeatures() }.getOrNull()
+        ?: return null
+    addSource(GeoJsonSource(LANDMARK_SOURCE_ID, features))
+    addLayer(CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID).apply {
+        setProperties(
+            PropertyFactory.circleColor(Color.rgb(0, 105, 92)),
+            PropertyFactory.circleRadius(4.25f),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+            PropertyFactory.circleStrokeWidth(1.25f),
+            PropertyFactory.circleOpacity(0.9f),
+        )
+        setMinZoom(13.5f)
+    })
+    addLayer(SymbolLayer(LANDMARK_LABEL_LAYER_ID, LANDMARK_SOURCE_ID).apply {
+        setProperties(
+            PropertyFactory.textField(Expression.get("name")),
+            PropertyFactory.textSize(11f),
+            PropertyFactory.textColor(Color.rgb(24, 54, 56)),
+            PropertyFactory.textHaloColor(Color.WHITE),
+            PropertyFactory.textHaloWidth(1.4f),
+            PropertyFactory.textAllowOverlap(false),
+            PropertyFactory.textIgnorePlacement(false),
+            PropertyFactory.textOffset(arrayOf(0f, 0.85f)),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+        )
+        setMinZoom(14.5f)
+    })
+    return features.features()?.size ?: 0
+}
 
 private data class GpsMapClusterPageCursor(
     val source: GeoJsonSource,
@@ -353,6 +393,12 @@ private data class GpsMapMarkerRenderSignature(
     val snippet: String,
 )
 
+private data class GpsMapLandmarkSelection(
+    val name: String,
+    val category: String,
+    val sourceId: String?,
+)
+
 private data class GpsMapMarkerTarget(
     val type: GpsMapMarkerType,
     val position: LatLng,
@@ -472,6 +518,30 @@ private fun Incident.locationAgeStatus(now: Instant = Instant.now()): Pair<Strin
 }
 
 @Composable
+private fun GpsMapIconActionButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    contentDescription: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(52.dp).semantics {
+            this.contentDescription = contentDescription
+        },
+        shape = MaterialTheme.shapes.large,
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(23.dp),
+        )
+    }
+}
+
+@Composable
 private fun GpsMapActionControls(
     modifier: Modifier = Modifier,
     hasIncidents: Boolean,
@@ -493,51 +563,27 @@ private fun GpsMapActionControls(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (hasIncidents) {
-            androidx.compose.material3.FilledTonalIconButton(
+            GpsMapIconActionButton(
                 onClick = onShowIncidents,
                 enabled = enabled,
-                modifier = Modifier.size(52.dp).semantics {
-                    contentDescription = "Center map on active incidents"
-                },
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                )
-            }
-        }
-        if (showFieldUnits && hasActiveUnits) {
-            androidx.compose.material3.FilledTonalIconButton(
-                onClick = onShowActiveUnits,
-                enabled = enabled,
-                modifier = Modifier.size(52.dp).semantics {
-                    contentDescription = "Center map on responder field units"
-                },
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.Groups,
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                )
-            }
-        }
-        androidx.compose.material3.FilledTonalIconButton(
-            onClick = onShowAll,
-            enabled = enabled,
-            modifier = Modifier.size(52.dp).semantics {
-                contentDescription = "Fit all visible map locations"
-            },
-            shape = RoundedCornerShape(18.dp),
-        ) {
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Map,
-                contentDescription = null,
-                modifier = Modifier.size(23.dp),
+                contentDescription = "Center map on active incidents",
+                icon = androidx.compose.material.icons.Icons.Default.LocationOn,
             )
         }
+        if (showFieldUnits && hasActiveUnits) {
+            GpsMapIconActionButton(
+                onClick = onShowActiveUnits,
+                enabled = enabled,
+                contentDescription = "Center map on responder field units",
+                icon = androidx.compose.material.icons.Icons.Default.Groups,
+            )
+        }
+        GpsMapIconActionButton(
+            onClick = onShowAll,
+            enabled = enabled,
+            contentDescription = "Fit all visible map locations",
+            icon = androidx.compose.material.icons.Icons.Default.Map,
+        )
         when {
             isLocationRequestInProgress -> {
                 androidx.compose.material3.FilledTonalIconButton(
@@ -547,7 +593,7 @@ private fun GpsMapActionControls(
                         contentDescription = "Getting your location"
                         liveRegion = LiveRegionMode.Polite
                     },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = MaterialTheme.shapes.large,
                 ) {
                     androidx.compose.material3.CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
@@ -569,20 +615,12 @@ private fun GpsMapActionControls(
                 )
             }
             else -> {
-                androidx.compose.material3.FilledTonalIconButton(
+                GpsMapIconActionButton(
                     onClick = onLocate,
                     enabled = enabled,
-                    modifier = Modifier.size(52.dp).semantics {
-                        contentDescription = "Locate me or refresh my current location"
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                        contentDescription = null,
-                        modifier = Modifier.size(23.dp),
-                    )
-                }
+                    contentDescription = "Locate me or refresh my current location",
+                    icon = androidx.compose.material.icons.Icons.Default.MyLocation,
+                )
             }
         }
     }
@@ -616,6 +654,7 @@ fun GpsMapScreen(
     // Increment on every selection transition so A → B → A cannot revive A's old route.
     var routeSelectionGeneration by remember { mutableStateOf(0) }
     var selectedIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedLandmark by remember { mutableStateOf<GpsMapLandmarkSelection?>(null) }
     // Keep the external focus request pending until both the incident and map style exist.
     var pendingInitialFocusId by remember { mutableStateOf<Long?>(null) }
     var appliedInitialSelectionId by remember { mutableStateOf<Long?>(null) }
@@ -628,6 +667,7 @@ fun GpsMapScreen(
         val requestedId = initialSelectedIncidentId
         if (requestedId != null && requestedId != appliedInitialSelectionId) {
             routeSelectionGeneration += 1
+            selectedLandmark = null
             selectedIncidentId = requestedId
             pendingInitialFocusId = requestedId
             appliedInitialSelectionId = requestedId
@@ -909,6 +949,7 @@ fun GpsMapScreen(
     }
 
     fun selectMarkerTarget(target: GpsMapMarkerTarget) {
+        selectedLandmark = null
         selectedMarkerChoices = emptyList()
         clusterPageCursors = emptyList()
         clusterChoiceTotalCount = 0L
@@ -1046,6 +1087,7 @@ fun GpsMapScreen(
     var mapStyleRequestGeneration by remember(context, role) { mutableStateOf(0L) }
     var mapStyleLoaded by remember(context, role) { mutableStateOf(false) }
     var mapDataLoaded by remember(context, role) { mutableStateOf(false) }
+    var landmarkFeatureCount by remember(context, role) { mutableStateOf<Int?>(null) }
     var mapLoadError by remember(context, role) { mutableStateOf(false) }
     var savedCameraLatitude by rememberSaveable { mutableStateOf<Double?>(null) }
     var savedCameraLongitude by rememberSaveable { mutableStateOf<Double?>(null) }
@@ -1067,9 +1109,9 @@ fun GpsMapScreen(
         MapLibre.getInstance(context)
         MapView(context).apply {
             contentDescription = if (role == Role.DISPATCHER) {
-                "Interactive emergency response map. Select an incident pin to open its details. Drag the bottom sheet to review incident locations and responder freshness."
+                "Interactive emergency response map. Select an incident pin or a named landmark reference to inspect it. Drag the bottom sheet to review incident locations and responder freshness."
             } else {
-                "Interactive emergency response map. Select an incident pin to open its details. Drag the bottom sheet to review active incident locations."
+                "Interactive emergency response map. Select an incident pin or a named landmark reference to inspect it. Drag the bottom sheet to review active incident locations."
             }
             onCreate(null)
         }
@@ -1236,6 +1278,7 @@ fun GpsMapScreen(
                 if (disposed) return@setStyle
                 map.getStyle { style ->
                     if (disposed || mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle
+                    landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)
                     val sources = style.installGpsMapClusterLayers(context)
                     incidentClusterSource = sources.incidents
                     responderClusterSource = sources.responders
@@ -1384,6 +1427,7 @@ fun GpsMapScreen(
     }
 
     fun focusIncidentOnMap(incident: Incident) {
+        selectedLandmark = null
         selectedResponderKey = null
         routeSelectionGeneration += 1
         selectedIncidentId = incident.id
@@ -1488,6 +1532,7 @@ fun GpsMapScreen(
         mapLoadError = false
         mapDataLoaded = false
         mapStyleLoaded = false
+        landmarkFeatureCount = null
         locationStatus = "Retrying map data…"
         incidentClusterSource = null
         responderClusterSource = null
@@ -1497,6 +1542,7 @@ fun GpsMapScreen(
             if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@setStyle
             map.getStyle { style ->
                 if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle
+                landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)
                 val sources = style.installGpsMapClusterLayers(context)
                 incidentClusterSource = sources.incidents
                 responderClusterSource = sources.responders
@@ -2085,6 +2131,7 @@ fun GpsMapScreen(
                 totalCount: Long? = null,
             ) {
                 val unique = choices.distinctBy { "${it.type}:${it.incidentId}:${it.userId}" }
+                selectedLandmark = null
                 if (unique.isEmpty()) {
                     locationStatus = "These clustered locations have changed. Refresh the map and try again."
                     return
@@ -2146,6 +2193,7 @@ fun GpsMapScreen(
                 GpsMapClusterPageCursor(source, feature, incidents, nextOffset = 50L, totalCount = total)
             }
             if (clusterHits.size > 1) {
+                selectedLandmark = null
                 val choices = try {
                     clusterHits.flatMap { (source, feature, incidents) -> clusterTargets(source, feature, incidents) }
                 } catch (_: RuntimeException) { emptyList() }
@@ -2156,6 +2204,7 @@ fun GpsMapScreen(
                 return@OnMapClickListener true
             }
             if (clusterHits.size == 1) {
+                selectedLandmark = null
                 val (source, feature, incidents) = clusterHits.first()
                 try {
                     val expansionZoom = source.getClusterExpansionZoom(feature)
@@ -2234,6 +2283,7 @@ fun GpsMapScreen(
                 }
             if (nearbyTargets.isNotEmpty()) {
                 if (nearbyTargets.size > 1) {
+                    selectedLandmark = null
                     clusterPageCursors = emptyList()
                     clusterChoiceTotalCount = nearbyTargets.size.toLong()
                     selectedMarkerChoices = nearbyTargets
@@ -2243,6 +2293,35 @@ fun GpsMapScreen(
                     locationStatus = "Multiple incident and field-unit locations are close together. Choose the correct one."
                     scope.launch { mapSheetState.bottomSheetState.expand() }
                 } else latestSelectMarkerTarget(nearbyTargets.first())
+                return@OnMapClickListener true
+            }
+            val landmark = map.queryRenderedFeatures(hitArea, LANDMARK_POINT_LAYER_ID)
+                .minByOrNull { feature ->
+                    val point = feature.geometry() as? Point
+                    val coordinates = point?.coordinates()
+                    if (coordinates == null || coordinates.size < 2) {
+                        Double.POSITIVE_INFINITY
+                    } else {
+                        val screen = map.projection.toScreenLocation(LatLng(coordinates[1], coordinates[0]))
+                        hypot((screen.x - pixel.x).toDouble(), (screen.y - pixel.y).toDouble())
+                    }
+                }
+            val landmarkName = landmark?.getStringProperty("name")?.trim()?.takeIf(String::isNotEmpty)
+            if (landmark != null && landmarkName != null) {
+                selectedLandmark = GpsMapLandmarkSelection(
+                    name = landmarkName,
+                    category = landmark.getStringProperty("category")?.replace('_', ' ')?.replaceFirstChar { it.uppercase() }
+                        ?: "Map reference",
+                    sourceId = landmark.getStringProperty("source_id"),
+                )
+                selectedIncidentId = null
+                selectedResponderKey = null
+                selectedMarkerChoices = emptyList()
+                clusterPageCursors = emptyList()
+                clusterChoiceTotalCount = 0L
+                routeSelectionGeneration += 1
+                locationStatus = "Map reference selected. Use it for orientation; facility availability is not verified."
+                scope.launch { mapSheetState.bottomSheetState.expand() }
                 return@OnMapClickListener true
             }
             false
@@ -2304,6 +2383,23 @@ fun GpsMapScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if ((landmarkFeatureCount ?: 0) > 0) {
+                                Text(
+                                    "$landmarkFeatureCount named place references",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else if (landmarkFeatureCount == null && mapStyleLoaded) {
+                                Text(
+                                    "Landmark guidance unavailable · incident map remains usable",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         androidx.compose.material3.IconButton(
                             onClick = {
@@ -2332,11 +2428,119 @@ fun GpsMapScreen(
                                 contentDescription = null,
                             )
                         }
-                        if (selectedIncident != null) {
+                        if (selectedIncident != null || selectedLandmark != null) {
                             androidx.compose.material3.TextButton(
-                                onClick = { selectedIncidentId = null },
+                                onClick = {
+                                    selectedIncidentId = null
+                                    selectedLandmark = null
+                                    locationStatus = null
+                                },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Clear") }
+                        }
+                    }
+
+                    if (sheetExpanded && (landmarkFeatureCount ?: 0) > 0 && selectedLandmark == null) {
+                        Text(
+                            "Zoom in to reveal named place references.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                        )
+                    }
+
+                    selectedLandmark?.let { landmark ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            "PLACE REFERENCE",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            landmark.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            landmark.category,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.Default.Map,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        "Orientation aid only. This does not confirm that the place is open, operational, or an officially designated emergency facility.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                landmark.sourceId?.let { sourceId ->
+                                    androidx.compose.material3.HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            "OpenStreetMap reference",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            sourceId,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -2349,7 +2553,7 @@ fun GpsMapScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (validIncidentPoints.isNotEmpty()) {
-                                androidx.compose.material3.FilledTonalIconButton(
+                                GpsMapIconActionButton(
                                     onClick = {
                                         scope.launch {
                                             mapSheetState.bottomSheetState.partialExpand()
@@ -2357,20 +2561,12 @@ fun GpsMapScreen(
                                         }
                                     },
                                     enabled = mapStyleLoaded,
-                                    modifier = Modifier.size(52.dp).semantics {
-                                        contentDescription = "Center map on active incidents"
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                }
+                                    contentDescription = "Center map on active incidents",
+                                    icon = androidx.compose.material.icons.Icons.Default.LocationOn,
+                                )
                             }
                             if (role == Role.DISPATCHER && validResponderLocations.isNotEmpty()) {
-                                androidx.compose.material3.FilledTonalIconButton(
+                                GpsMapIconActionButton(
                                     onClick = {
                                         scope.launch {
                                             mapSheetState.bottomSheetState.partialExpand()
@@ -2378,19 +2574,11 @@ fun GpsMapScreen(
                                         }
                                     },
                                     enabled = mapStyleLoaded,
-                                    modifier = Modifier.size(52.dp).semantics {
-                                        contentDescription = "Center map on responder field units"
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.Groups,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                }
+                                    contentDescription = "Center map on responder field units",
+                                    icon = androidx.compose.material.icons.Icons.Default.Groups,
+                                )
                             }
-                            androidx.compose.material3.FilledTonalIconButton(
+                            GpsMapIconActionButton(
                                 onClick = {
                                     scope.launch {
                                         mapSheetState.bottomSheetState.partialExpand()
@@ -2402,17 +2590,9 @@ fun GpsMapScreen(
                                         (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
                                         deviceFix != null
                                     ),
-                                modifier = Modifier.size(52.dp).semantics {
-                                    contentDescription = "Fit all visible map locations"
-                                },
-                                shape = RoundedCornerShape(18.dp),
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(23.dp),
-                                )
-                            }
+                                contentDescription = "Fit all visible map locations",
+                                icon = androidx.compose.material.icons.Icons.Default.MyLocation,
+                            )
                         }
                     }
 
@@ -2452,7 +2632,7 @@ fun GpsMapScreen(
                                             role = androidx.compose.ui.semantics.Role.Button,
                                             onClickLabel = "Open ${choice.title}",
                                         ) { selectMarkerTarget(choice) },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.secondaryContainer.copy(
                                         alpha = if (index == 0) 0.82f else 0.48f,
                                     ),
@@ -2784,7 +2964,7 @@ fun GpsMapScreen(
                                                 }
                                             }
                                         },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     color = if (isSelectedResponder) {
                                         MaterialTheme.colorScheme.secondaryContainer
                                     } else {
@@ -2825,7 +3005,7 @@ fun GpsMapScreen(
                     }
 
                     Text(
-                        text = "© OpenMapTiles · © OpenStreetMap contributors",
+                        text = "Map tiles © OpenMapTiles · © OpenStreetMap contributors · GPS map references © OpenStreetMap contributors (ODbL 1.0)",
                         modifier = Modifier
                             .align(Alignment.End)
                             .heightIn(min = 48.dp)
@@ -2893,7 +3073,7 @@ fun GpsMapScreen(
                         // Keep the title's contrast backing content-sized. A weighted,
                         // full-row surface reads like a search field even though it is not one.
                         modifier = Modifier.widthIn(max = 180.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) {

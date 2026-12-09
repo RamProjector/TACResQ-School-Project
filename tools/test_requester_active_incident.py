@@ -24,10 +24,16 @@ checks = {
     "dispatcher owns incident status transitions and legacy responder RPC is retired": "only dispatchers can advance incident progress" in DISPATCHER_FIX and "actor_role = 'dispatcher'" in DISPATCHER_FIX and "revoke all on function public.api_update_my_assignment_status" in DISPATCHER_FIX,
     "cancellation RPC is not executable by anonymous users": "revoke all on function public.api_cancel_my_incident(bigint) from public, anon" in MIGRATION and "grant execute on function public.api_cancel_my_incident(bigint) to authenticated" in MIGRATION,
     "Home hides the form until the emergency request action is pressed": "showrequestform && activeincident == null" in SCREEN.lower() and 'text("request emergency help' in SCREEN.lower(),
-    "Home presents the active request instead of a second submission form": '"active emergency"' in SCREEN.lower() and 'if (activeincident != null)' in SCREEN.lower(),
-    "requester history uses stable account-local ordinal plus a distinct public reference": "internal fun requestersequencenumber" in SCREEN.lower() and 'your request #$sequence · reference #$reference' in SCREEN.lower() and "requesterhistorylabel(incident.id, state.incidents)" in SCREEN.lower(),
+    "Home presents the active request instead of a second submission form": '"active request"' in SCREEN.lower() and 'if (activeincident != null)' in SCREEN.lower(),
+    "requester history excludes the primary active request and uses a stable local sequence": (
+        "internal fun requestersequencenumber" in SCREEN.lower()
+        and "internal fun requesterhistoryincidents" in SCREEN.lower()
+        and "requesterhistorycard(" in SCREEN.lower()
+        and "items(historyIncidents, key = { it.id })" in SCREEN
+        and "localSequence = requesterSequenceNumber(incident.id, state.incidents)" in SCREEN
+    ),
     "requester edit responses use a coordinate tolerance without weakening other reviewed-field checks": "requestereditresponsematches(" in SCREEN.lower() and "coordinateMatches(updated.latitude, latitude)" in SCREEN and "updated.locationSource == locationSource" in SCREEN,
-    "backend incident ID remains the LazyColumn operation key": "items(state.incidents, key = { it.id })" in SCREEN,
+    "backend incident ID remains the LazyColumn operation key": "items(historyIncidents, key = { it.id })" in SCREEN,
     "requester UI offers cancellation confirmation": 'text("cancel emergency request?"' in SCREEN.lower() and 'text("confirm cancellation")' in SCREEN.lower(),
     "repository exposes cancellation through the API": "suspend fun cancelMyIncident(id: Long): Result<Incident>" in REPO and "api.cancelMyIncident(id)" in REPO,
     "Supabase client calls the cancellation RPC": "api_cancel_my_incident" in API and "CancelIncidentRpc(id)" in API,

@@ -403,6 +403,10 @@ jobs:
       - name: Check requester location edit validation
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_location_edit_validation.py
+      - name: Requester Requests history and detail actions
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_requester_requests_screen.py
+
       - name: Requester edit and cancellation workflow contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_edit_workflow.py
@@ -442,6 +446,10 @@ jobs:
       - name: Check manual SOS pin provenance and requester UI
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_manual_location_source.py
+      - name: Check requester incident location RPC and database trigger contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_requester_incident_location_pin_required.py
+
       - name: Check Supabase migration history alignment
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_migration_history_alignment.py
@@ -507,6 +515,10 @@ jobs:
       - name: Check GPS map empty-state messaging
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_empty_state.py
+
+      - name: Check OSM landmark guidance layer contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_gps_map_landmark_layer.py
 
       - name: Check GPS cluster location counts
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
@@ -848,6 +860,29 @@ jobs:
       - name: Verify patched Android build-tool dependencies
         if: hashFiles('gradlew') != ''
         run: ./gradlew --no-daemon verifyBuildToolDependencySecurity
+
+      - name: Generate Tacloban OSM GPS-map guidance asset
+        if: hashFiles('gradlew') != ''
+        run: |
+          python3 tools/landmarks/build_tacloban_landmarks.py \
+            --timeout 180 \
+            --attempts 3 \
+            --output-dir "$RUNNER_TEMP/tacresq-landmarks"
+          mkdir -p app/src/main/assets
+          cp "$RUNNER_TEMP/tacresq-landmarks/tacloban_landmarks.geojson" \
+            app/src/main/assets/tacloban_landmarks.geojson
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("app/src/main/assets/tacloban_landmarks.geojson").read_text())
+          features = data.get("features", [])
+          if not features:
+              raise SystemExit("The GPS map guidance dataset is empty.")
+          if any(feature.get("properties", {}).get("map_role") != "gps_map_reference" for feature in features):
+              raise SystemExit("Every bundled landmark must be tagged as a GPS map reference.")
+          print(f"Prepared {len(features)} named OSM GPS map references.")
+          PY
 
       - name: Build demo-mode debug APK
         if: hashFiles('gradlew') != ''
@@ -1231,12 +1266,21 @@ jobs:
           if [ -f supabase/config.jsonc ] && [ ! -f supabase/config.toml ]; then
             supabase config convert --to toml --reason ci-or-deploy
           fi
-          # The default Supabase DB port (54322) can already be occupied on
-          # hosted runners. Use a dedicated loopback port for this disposable
-          # stack; status -o env will propagate it to the verifier probe.
+          # The default Supabase DB port and other fixed ports can already be
+          # occupied on hosted runners. Select an available high port for this
+          # disposable stack; status -o env propagates it to the verifier probe.
           python3 - <<'PY'
           from pathlib import Path
           import re
+          import socket
+
+          # Select a currently free host port instead of assuming a fixed
+          # runner port is available. The socket is released before Supabase
+          # starts; the short race window is preferable to deterministic
+          # collisions with unrelated hosted-runner services.
+          with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+              listener.bind(("0.0.0.0", 0))
+              database_port = listener.getsockname()[1]
 
           config = Path("supabase/config.toml")
           if not config.is_file():
@@ -1252,7 +1296,7 @@ jobs:
               if in_db_section and line.lstrip().startswith("["):
                   in_db_section = False
               if in_db_section and re.match(r"^\s*port\s*=", line):
-                  lines[index] = "port = 55432"
+                  lines[index] = f"port = {database_port}"
                   replacements += 1
           if replacements != 1:
               raise SystemExit("Expected exactly one db.port setting in generated config")

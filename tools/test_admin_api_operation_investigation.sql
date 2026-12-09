@@ -156,10 +156,11 @@ BEGIN
   PERFORM set_config('request.headers', '{"traceparent":"00-cccccccccccccccccccccccccccccccc-dddddddddddddddd-01"}', true);
 
   INSERT INTO public.incidents (
-    requester_id, type, description, latitude, longitude, status
+    requester_id, type, description, latitude, longitude, accuracy_m,
+    location_recorded_at, location_source, status
   ) VALUES (
     v_requester_profile_id, 'medical', 'Disposable session-correlation fixture',
-    10.0, 10.0, 'pending'
+    10.0, 10.0, NULL, now(), 'manual', 'pending'
   ) RETURNING id INTO v_incident_id;
 
   INSERT INTO public.incident_request_edit_logs (

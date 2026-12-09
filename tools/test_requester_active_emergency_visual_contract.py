@@ -16,23 +16,88 @@ assert "StatusPill(" in card
 assert "activeIncident.status.requesterLabel" in card
 assert "activeIncident.status," in card
 assert "activeIncident.status.requesterDescription" in card
+assert "activeIncidentHasValidPin" in card
+assert '"Location pin recorded"' in card
+assert '"Location pin needs review"' in card
+assert "hasValidIncidentLocationPin(activeIncident)" in card
+assert "fun hasValidIncidentLocationPin(incident: Incident): Boolean" in components
+assert "java.time.Instant.parse(it)" in components
+assert '"gps" -> incident.accuracyM == null ||' in components
+assert "incident.accuracyM.let { it.isFinite() && it in 0f..100000f }" in components
+assert '"manual" -> incident.accuracyM == null' in components
+assert '"LANDMARK / ACCESS NOTE"' in card
+assert "activeIncident.locationNotes?.trim()?.takeIf { it.isNotEmpty() }" in card
+
+request_form_start = screen.index('Text("Emergency request"')
+location_step_start = screen.index('                        2 -> {', request_form_start)
+location_step_end = screen.index('                        else -> {', location_step_start)
+location_step = screen[location_step_start:location_step_end]
+assert "enabled = !state.capturingLocation && requesterActionsEnabled" in location_step
+assert "requesterLocationRequirementError(hasFreshPin)" in location_step
+assert "requesterLocationRequirementError(hasFreshPin)" in location_step
+assert 'Text("OR", style = MaterialTheme.typography.labelSmall' in location_step
+assert "HorizontalDivider(modifier = Modifier.weight(1f)" in location_step
+
+location_card_start = screen.index("private fun LocationFixCard(")
+location_card_end = screen.index(chr(10) + "@Composable", location_card_start)
+location_card = screen[location_card_start:location_card_end]
+assert "Surface(" in location_card
+assert "contentColor = MaterialTheme.colorScheme.onPrimaryContainer" in location_card
+assert "Icons.Filled.LocationOn" in location_card
+assert 'Text("Remove location pin")' in location_card
+assert "Modifier.heightIn(min = 48.dp)" in location_card
+
+review_start = screen.index('                        else -> {', request_form_start)
+review_end = screen.index("// Show one primary operation message.", review_start)
+review_step = screen[review_start:review_end]
+assert 'Text("Review before sending"' in review_step
+assert '"EMERGENCY DETAILS"' in review_step
+assert '"INCIDENT LOCATION"' in review_step
+assert '"LANDMARK / ACCESS NOTE"' in review_step
+assert '"EVIDENCE (OPTIONAL)"' in review_step
+assert "selectedMediaUris.forEach { uri ->" in review_step
+assert "color = MaterialTheme.colorScheme.surfaceContainerLow" in review_step
+assert "modifier = Modifier.heightIn(min = 48.dp)" in review_step
+assert 'Text("Send SOS", fontWeight = FontWeight.Bold)' in review_step
+assert "modifier = Modifier.fillMaxWidth().height(56.dp)" in review_step
+assert 'Text("Back to location")' in review_step
+assert "Modifier.weight(1f).height(52.dp)" not in review_step
+assert "surfaceContainerLow" in review_step
+assert "outlineVariant" in review_step
+assert 'Text("This one-time pin is sent; ongoing tracking is not."' in review_step
+assert "maxLines = 2" in card
 assert "ButtonDefaults.buttonColors(" in card
 assert "containerColor = MaterialTheme.colorScheme.primary" in card
 assert "contentColor = MaterialTheme.colorScheme.onPrimary" in card
-assert "BorderStroke(1.dp, MaterialTheme.colorScheme.primary)" in card
+assert "BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)" in card
 assert "BorderStroke(1.dp, MaterialTheme.colorScheme.error)" in card
 assert "contentColor = MaterialTheme.colorScheme.primary" in card
 assert "contentColor = MaterialTheme.colorScheme.error" in card
 assert card.count("heightIn(min = 52.dp)") == 3
-assert "defaultElevation = 2.dp" in card
+assert "defaultElevation = 0.dp" in card
 assert "Current incident status unavailable" in screen
 assert "state.hasCurrentIncidentStatus && !showRequestForm" in screen
-assert "REQUEST ASSISTANCE" in screen
-assert "MaterialTheme.colorScheme.inverseSurface" in screen
-assert "MaterialTheme.colorScheme.inverseOnSurface" in screen
+assert "REQUEST ASSISTANCE" not in screen
+assert "MaterialTheme.colorScheme.inverseSurface" not in screen
+assert "MaterialTheme.colorScheme.inverseOnSurface" not in screen
 hero_start = screen.index("if (activeIncident != null) item {")
 routine_status_start = screen.index("if (state.syncError != null)", hero_start)
 assert hero_start < routine_status_start, "Routine sync feedback must not push the primary emergency action down the screen."
+
+history_start = screen.index("@Composable" + chr(10) + "private fun RequesterHistoryCard(")
+history_end = screen.index(chr(10) + "class RequesterViewModel(", history_start)
+history_card = screen[history_start:history_end]
+assert "RequesterHistoryCard(" in screen
+assert "localSequence = requesterSequenceNumber(incident.id, state.incidents)" in screen
+assert '"Your request #$localSequence"' in history_card
+assert "incident.publicNumberLabel" in history_card
+assert "StatusPill(incident.status.requesterLabel, incident.status)" in history_card
+assert "rememberSaveable(incident.id)" in history_card
+assert 'Text(if (expanded) "Hide details" else "View details")' in history_card
+assert "Text(description, style = MaterialTheme.typography.bodyMedium)" in history_card
+assert "Text(locationNotes, style = MaterialTheme.typography.bodyMedium)" in history_card
+assert "Location pin recorded" in history_card and "No location pin on record" in history_card
+assert "IncidentCard(incident, statusLabel = incident.status.requesterLabel)" not in screen
 
 status_start = components.index("private fun IncidentStatus.statusPalette(isDark: Boolean)")
 status_end = components.index("\n@Composable", status_start)
@@ -72,16 +137,29 @@ for scheme_name in ("TacruLightColors", "TacruDarkColors"):
     palette = scheme_colors(scheme_name)
     for foreground, background in (
         ("onPrimary", "primary"),
+        ("onPrimaryContainer", "primaryContainer"),
         ("onSecondaryContainer", "secondaryContainer"),
         ("onTertiaryContainer", "tertiaryContainer"),
     ):
         assert contrast(palette[foreground], palette[background]) >= 4.5, (
             f"{scheme_name}: {foreground} on {background} fails 4.5:1"
         )
-    assert contrast(palette["primary"], palette["surface"]) >= 3.0, (
-        f"{scheme_name}: active-card outline fails 3:1 non-text contrast"
-    )
     assert contrast(palette["error"], palette["surface"]) >= 4.5, (
         f"{scheme_name}: destructive Cancel text fails 4.5:1"
     )
+    assert contrast(palette["error"], palette["primaryContainer"]) >= 4.5, (
+        f"{scheme_name}: location accuracy warning fails 4.5:1 on the location surface"
+    )
+request_form_start = screen.index('Text("Emergency request"')
+request_form_end = screen.index("// Show one primary operation message.", request_form_start)
+request_form = screen[request_form_start:request_form_end]
+assert 'listOf("Details", "Location", "Review").forEachIndexed' in request_form
+assert 'contentDescription = "Emergency request progress, step $requestStep of 3"' in request_form
+assert "progressBarRangeInfo = ProgressBarRangeInfo(" in request_form
+assert "isCurrent -> MaterialTheme.colorScheme.primary" in request_form
+assert "isComplete -> MaterialTheme.colorScheme.secondaryContainer" in request_form
+assert 'if (isComplete) "✓" else stepNumber.toString()' in request_form
+assert 'stepLabel' in request_form
+assert 'Text("Step $requestStep of 3' not in request_form, "The new labeled stepper should replace the old unlabeled progress strip."
+
 print("PASS: active emergency uses clear semantic status colors and visibly enabled actions.")

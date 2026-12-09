@@ -3,6 +3,7 @@ package com.tacresq.app.data.remote
 import com.tacresq.app.data.model.DutyStatus
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
+import com.tacresq.app.data.model.IncidentType
 import com.tacresq.app.data.model.Role
 import com.tacresq.app.data.model.ResponderLocation
 import com.tacresq.app.data.model.ResponderAssignmentStatus
@@ -49,6 +50,11 @@ class FakeTacApi(
     )
     private val tokens = mutableMapOf<String, Long>()
     private val incidents = mutableListOf<Incident>()
+    private data class StoredIncidentSubmission(
+        val payload: CreateIncidentRequest,
+        val incident: Incident,
+    )
+    private val incidentSubmissions = mutableMapOf<Pair<Long, String>, StoredIncidentSubmission>()
     private val requesterOf = mutableMapOf<Long, Long>()
     private data class StoredNotification(val recipientId: Long, val value: UserNotification)
     private data class StoredMessage(val incidentId: Long, val senderId: Long, val clientMessageId: String, val value: IncidentMessage)
@@ -479,23 +485,86 @@ class FakeTacApi(
 
     override suspend fun createIncident(body: CreateIncidentRequest): Incident {
         delay(600)
+        var shouldDispatch = false
         val created = synchronized(lock) {
             val me = current()
             if (me.role != Role.REQUESTER) {
                 throw httpError(403, "Only requesters can send emergency requests.")
             }
-            incidents.firstOrNull { requesterOf[it.id] == me.id && it.status.isActive }?.let { active ->
+
+            val requestId = runCatching { UUID.fromString(body.clientRequestId).toString() }
+                .getOrElse { throw httpError(422, "A valid request identifier is required.") }
+            val normalizedPayload = body.copy(
+                clientRequestId = requestId,
+                description = body.description?.trim()?.ifBlank { null },
+                locationNotes = body.locationNotes?.trim()?.ifBlank { null },
+            )
+            val submissionKey = me.id to requestId
+
+            // Match the live RPC: an accepted retry returns its original incident
+            // before validating new-request rules, while changed payloads are rejected.
+            incidentSubmissions[submissionKey]?.let { saved ->
+                if (saved.payload != normalizedPayload) {
+                    throw httpError(409, "This request identifier is already tied to a different SOS.")
+                }
+                return@synchronized saved.incident
+            }
+
+            val latitude = body.latitude
+                ?: throw httpError(422, "A device location or manually selected map pin is required.")
+            val longitude = body.longitude
+                ?: throw httpError(422, "A device location or manually selected map pin is required.")
+            if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+                !longitude.isFinite() || longitude !in -180.0..180.0
+            ) {
+                throw httpError(422, "Incident location coordinates are outside valid latitude/longitude ranges.")
+            }
+            if (body.locationSource !in setOf("gps", "manual")) {
+                throw httpError(422, "Incident location source must be gps or manual.")
+            }
+            val locationRecordedAt = body.locationRecordedAt
+            val parsedLocationRecordedAt = locationRecordedAt
+                ?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            if (parsedLocationRecordedAt == null) {
+                throw httpError(422, "A valid location timestamp is required with coordinates.")
+            }
+            val now = Instant.now()
+            if (parsedLocationRecordedAt.isAfter(now.plusSeconds(300))) {
+                throw httpError(422, "Location timestamp is in the future.")
+            }
+            if (parsedLocationRecordedAt.isBefore(now.minusSeconds(900))) {
+                throw httpError(422, "Location timestamp is too old; capture or select the location again.")
+            }
+            if (body.locationSource == "manual" && body.accuracyM != null) {
+                throw httpError(422, "A manually selected pin cannot claim GPS accuracy.")
+            }
+            if (body.accuracyM != null &&
+                (!body.accuracyM.isFinite() || body.accuracyM < 0f || body.accuracyM > 100_000f)
+            ) {
+                throw httpError(422, "Location accuracy must be between 0 and 100000 metres.")
+            }
+            if ((body.description?.length ?: 0) > 2_000) {
+                throw httpError(422, "Incident details exceed 2000 characters.")
+            }
+            if ((body.locationNotes?.length ?: 0) > 500) {
+                throw httpError(422, "Location notes exceed 500 characters.")
+            }
+            if (body.type == IncidentType.OTHER && normalizedPayload.description.isNullOrBlank()) {
+                throw httpError(422, "An emergency description is required for the Other type.")
+            }
+
+            incidents.firstOrNull { requesterOf[it.id] == me.id && it.status.isActive }?.let {
                 throw httpError(422, "You already have an active request. Cancel it while pending or contact dispatch if a unit is responding.")
             }
             val incident = Incident(
                 id = nextIncidentId++,
                 incidentReference = newIncidentReference(),
                 type = body.type,
-                description = body.description,
-                latitude = body.latitude,
-                longitude = body.longitude,
+                description = normalizedPayload.description,
+                latitude = latitude,
+                longitude = longitude,
                 accuracyM = body.accuracyM,
-                locationNotes = body.locationNotes,
+                locationNotes = normalizedPayload.locationNotes,
                 locationRecordedAt = body.locationRecordedAt,
                 locationSource = body.locationSource,
                 status = IncidentStatus.PENDING,
@@ -506,10 +575,14 @@ class FakeTacApi(
             )
             incidents += incident
             requesterOf[incident.id] = me.id
+            incidentSubmissions[submissionKey] = StoredIncidentSubmission(normalizedPayload, incident)
             emitNewRequestNotifications(incident.id)
+            shouldDispatch = true
             incident
         }
-        dispatchLater(5_000)
+        // Replaying an accepted SOS returns its original response; it must not
+        // enqueue another simulated dispatch cycle or affect a later request.
+        if (shouldDispatch && created.status == IncidentStatus.PENDING) dispatchLater(5_000)
         return created
     }
 

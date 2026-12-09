@@ -11,7 +11,7 @@ assert 'notice = baseStatus + uploadSummary,' in source
 assert 'message?.startsWith("SOS request was accepted") == true' in source
 
 start = source.index("// Show one primary operation message.")
-end = source.index('item { SectionHeading("My requests") }', start)
+end = source.index("if (state.loading || historyIncidents.isNotEmpty())", start)
 feedback = source[start:end]
 assert "val feedbackError = state.error" in feedback
 assert "if (feedbackError != null)" in feedback

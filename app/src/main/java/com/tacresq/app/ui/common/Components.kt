@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -77,17 +78,20 @@ fun ScreenHeader(title: String, subtitle: String = "", onOpenNotifications: (() 
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (title.isBlank()) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).semantics { heading() },
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
+            if (title.isNotBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
             if (onOpenNotifications != null) {
                 IconButton(onClick = onOpenNotifications) {
                     Icon(
@@ -483,6 +487,7 @@ fun IncidentHistoryListItem(
     incident: Incident,
     selected: Boolean,
     onClick: () -> Unit,
+    requesterSequence: Int? = null,
 ) {
     val statusColor = incident.status.pillColor()
     Card(
@@ -524,6 +529,14 @@ fun IncidentHistoryListItem(
                     )
                     StatusPill(incident.status)
                 }
+                requesterSequence?.takeIf { it > 0 }?.let { sequence ->
+                    Text(
+                        "Your request #$sequence",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 Text(
                     incident.publicNumberLabel,
                     style = MaterialTheme.typography.labelSmall,
@@ -536,6 +549,17 @@ fun IncidentHistoryListItem(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (requesterSequence != null) {
+                    incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
+                        Text(
+                            description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Text(
                     incidentLocationText(incident),
@@ -554,23 +578,39 @@ fun IncidentHistoryListItem(
 fun IncidentHistoryDetail(
     incident: Incident,
     onOpenConversation: () -> Unit,
+    requesterSequence: Int? = null,
+    onCancelRequest: (() -> Unit)? = null,
+    cancelEnabled: Boolean = false,
+    onEditRequest: (() -> Unit)? = null,
+    editEnabled: Boolean = false,
+    statusWarning: String? = null,
+    onRefreshStatus: (() -> Unit)? = null,
+    onOpenMap: (() -> Unit)? = null,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
+    if (requesterSequence != null) {
+        val incidentHasValidCoordinates =
+            incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         incident.type.label,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Your request #$requesterSequence",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         incident.publicNumberLabel,
@@ -580,24 +620,135 @@ fun IncidentHistoryDetail(
                 }
                 StatusPill(incident.status.label, incident.status)
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = incident.status.pillContainerColor(),
-                contentColor = incident.status.pillColor(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("CURRENT STATUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text(incident.status.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (statusWarning != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "STATUS NOT CONFIRMED",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(statusWarning, style = MaterialTheme.typography.bodySmall)
+                        if (onRefreshStatus != null) {
+                            androidx.compose.material3.TextButton(
+                                onClick = onRefreshStatus,
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text("Refresh status")
+                            }
+                        }
+                    }
                 }
             }
-            HistoryDetailField("REPORTED", formatTime(incident.createdAt).ifBlank { "Time unavailable" })
-            HistoryDetailField("LOCATION", incidentLocationText(incident))
+            HistoryDetailField(
+                "SUBMITTED",
+                formatTime(incident.createdAt).ifBlank { "Time unavailable" },
+            )
+            RequesterLocationDetails(incident)
             incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let {
                 HistoryDetailField("EMERGENCY DETAILS", it)
             }
-            TextButton(onClick = onOpenConversation) {
+            if (onOpenMap != null && incidentHasValidCoordinates) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onOpenMap,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text("View location on map")
+                }
+            }
+            if (onEditRequest != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onEditRequest,
+                    enabled = editEnabled,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text("Edit pending request")
+                }
+                if (!editEnabled) {
+                    Text(
+                        "Refresh the live request status before editing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onOpenConversation,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
                 Text("Open conversation")
+            }
+            if (onCancelRequest != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onCancelRequest,
+                    enabled = cancelEnabled,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text("Cancel pending request")
+                }
+                if (!cancelEnabled) {
+                    Text(
+                        "Refresh the live request status before making changes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            incident.type.label,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            incident.publicNumberLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusPill(incident.status.label, incident.status)
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = incident.status.pillContainerColor(),
+                    contentColor = incident.status.pillColor(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("CURRENT STATUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(incident.status.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                HistoryDetailField("REPORTED", formatTime(incident.createdAt).ifBlank { "Time unavailable" })
+                HistoryDetailField("LOCATION", incidentLocationText(incident))
+                incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    HistoryDetailField("EMERGENCY DETAILS", it)
+                }
+                TextButton(onClick = onOpenConversation) {
+                    Text("Open conversation")
+                }
             }
         }
     }
@@ -613,6 +764,104 @@ private fun HistoryDetailField(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+internal fun hasValidIncidentLocationPin(incident: Incident): Boolean {
+    val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+        incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
+    val timestampValid = incident.locationRecordedAt
+        ?.takeIf { it.isNotBlank() }
+        ?.let { runCatching { java.time.Instant.parse(it) }.isSuccess } == true
+    val sourceMetadataValid = when (incident.locationSource) {
+        // GPS providers may omit accuracy; when present, it must be finite and bounded.
+        "gps" -> incident.accuracyM == null ||
+            incident.accuracyM.let { it.isFinite() && it in 0f..100000f }
+        "manual" -> incident.accuracyM == null
+        else -> false
+    }
+    return coordinatesValid && timestampValid && sourceMetadataValid
+}
+
+@Composable
+private fun RequesterLocationDetails(incident: Incident) {
+    val hasValidCoordinates = incident.latitude?.isFinite() == true &&
+        incident.longitude?.isFinite() == true &&
+        incident.latitude?.let { it in -90.0..90.0 } == true &&
+        incident.longitude?.let { it in -180.0..180.0 } == true
+    val hasValidPin = hasValidIncidentLocationPin(incident)
+    val locationTitle = when {
+        !hasValidCoordinates && (incident.latitude != null || incident.longitude != null) ->
+            "Location pin needs verification"
+        !hasValidCoordinates && (incident.locationSource == null || incident.locationSource == "none") ->
+            "No location pin"
+        !hasValidCoordinates -> "Location unavailable"
+        !hasValidPin -> "Location pin needs verification"
+        incident.locationSource == "gps" -> "Device GPS location"
+        incident.locationSource == "manual" -> "Map pin selected"
+        else -> "Location source unverified"
+    }
+    val locationContext = when {
+        !hasValidCoordinates -> incidentLocationText(incident)
+        incident.locationSource == "gps" -> buildList {
+            add(
+                incident.accuracyM
+                    ?.takeIf { it.isFinite() && it in 0f..100000f }
+                    ?.let { "Reported accuracy ±${ceil(it.toDouble()).toInt()} m" }
+                    ?: "GPS accuracy not provided",
+            )
+            add(
+                incident.locationRecordedAt
+                    ?.takeIf { runCatching { java.time.Instant.parse(it) }.isSuccess }
+                    ?.let(::formatTime)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { "Captured $it" }
+                    ?: "Capture time unavailable",
+            )
+        }.joinToString(" · ")
+        incident.locationSource == "manual" -> "Selected manually on the map"
+        else -> "The location source has not been verified"
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Text(
+                "LOCATION",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                locationTitle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (hasValidCoordinates) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.error,
+            )
+            Text(
+                locationContext,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            incident.locationNotes?.trim()?.takeIf { it.isNotEmpty() && hasValidCoordinates }?.let { notes ->
+                androidx.compose.material3.HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                Text(
+                    "LANDMARK / ACCESS NOTES",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(notes, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
@@ -644,12 +893,15 @@ internal fun incidentLocationText(incident: Incident): String {
     }
     val accuracy = if (incident.locationSource == "gps") {
         incident.accuracyM
-            ?.takeIf { it.isFinite() && it >= 0f }
+            ?.takeIf { it.isFinite() && it in 0f..100000f }
             ?.let { " · ±" + ceil(it.toDouble()).toInt() + " m" }
             ?: " · accuracy unknown"
     } else ""
     val captured = if (incident.locationSource == "gps") {
-        incident.locationRecordedAt?.let { formatTime(it) }?.takeIf { it.isNotBlank() }
+        incident.locationRecordedAt
+            ?.takeIf { runCatching { java.time.Instant.parse(it) }.isSuccess }
+            ?.let { formatTime(it) }
+            ?.takeIf { it.isNotBlank() }
             ?.let { " · $it" } ?: " · time unverified"
     } else ""
     return "$source$accuracy$captured$note"

@@ -282,7 +282,11 @@ print("Dispatcher unit-location contract OK: role-gated fetch, fake backend neve
 
 sync_contract = {
     "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt": (
-        "SyncStatus(state.lastSyncedAtEpochMs, state.syncError)",
+        "lastSyncedAtEpochMs = state.lastSyncedAtEpochMs",
+        "error = null",
+        'actionLabel = "Retry"',
+        "actionEnabled = !state.refreshInProgress",
+        "onAction = vm::refresh",
         "lastSyncedAtEpochMs = System.currentTimeMillis()",
         'syncError = "Showing last-confirmed statuses only. Reconnect and refresh before taking action."',
         "syncError = \"Couldn't refresh current incident status. Reconnect and refresh before taking action.\"",
@@ -430,6 +434,20 @@ for relative_path, required_text in navigation_contract.items():
             + ", ".join(missing)
         )
 print("Navigation contract OK: five destinations remain, GPS Map stays central, and dispatcher Profile label matches its content.")
+
+requester_feedback_contract = (
+    "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt",
+    "error = null",
+    'actionLabel = "Retry"',
+    "LaunchedEffect(state.syncError)",
+    "Toast.makeText(context, message, Toast.LENGTH_LONG).show()",
+)
+requester_feedback_source = (ROOT / requester_feedback_contract[0]).read_text(encoding="utf-8")
+missing = [snippet for snippet in requester_feedback_contract[1:] if snippet not in requester_feedback_source]
+if missing:
+    raise SystemExit("Requester feedback hierarchy contract failed: missing " + ", ".join(missing))
+print("Requester feedback contract OK: sync retry is explicit and transient errors use a one-shot toast.")
+
 
 if (ROOT / "gradlew").is_file():
     required_build_files = (

@@ -45,13 +45,17 @@ checks = {
     "fallback uses a separate, read-only status list": (
         "cachedIncidentStatuses = cached.first" in SCREEN
         and "incidents = emptyList()" in SCREEN
-        and "These may have changed. Creating, editing, cancelling, and opening incident messages require a live refresh." in SCREEN
+        and 'Text("Last-confirmed request statuses"' in SCREEN
+        and "StatusPill(cached.status.requesterLabel, cached.status)" in SCREEN
     ),
     "create, edit, and cancel reject cache-only status": (
         SCREEN.count("canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)") >= 2
         and "canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress)" in SCREEN
+        and "latest?.status != IncidentStatus.PENDING" in SCREEN
         and "showRequestForm && activeIncident == null && requesterActionsEnabled" in SCREEN
-        and "Current incident status unavailable" in SCREEN
+        and "SyncStatus(" in SCREEN
+        and 'actionLabel = "Retry"' in SCREEN
+        and "Toast.makeText(context, message, Toast.LENGTH_LONG).show()" in SCREEN
     ),
     "refresh-in-progress blocks status-dependent actions in UI and ViewModel": (
         "val refreshInProgress: Boolean = false" in SCREEN
@@ -60,11 +64,10 @@ checks = {
         and "requesterActionsEnabled = canUseCurrentRequesterActions" in SCREEN
         and "enabled = requesterActionsEnabled" in SCREEN
         and "enabled = !state.sending && requesterActionsEnabled" in SCREEN
-        and "Incident actions and saved-SOS recovery are paused until this check finishes." in SCREEN
+        and "Refreshing current status." in SCREEN
     ),
     "saved SOS recovery remains separate and uses the original idempotency key": (
-        "A saved-SOS recovery, if present below, uses its original idempotency key." in SCREEN
-        and "repo.retryPendingIncident()" in SCREEN
+        "repo.retryPendingIncident()" in SCREEN
         and "repo.discardPendingIncident()" in SCREEN
         and "current.pendingSosCanBeDiscarded" in SCREEN
         and "current.sending || current.refreshInProgress" in retry_method

@@ -41,7 +41,9 @@ assert 'coordinateMatches(updated.latitude, latitude)' in SCREEN
 assert '<= 0.000001' in SCREEN
 assert 'internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String' in SCREEN
 assert 'incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"' in SCREEN
-assert 'requesterHistoryLabel(incident.id, state.incidents)' in SCREEN
+assert 'requesterHistoryIncidents(state.incidents, activeIncident?.id)' in SCREEN
+assert 'RequesterHistoryCard(' in SCREEN
+assert 'localSequence = requesterSequenceNumber(incident.id, state.incidents)' in SCREEN
 assert 'MapLoadStatusOverlay(isLoading = !mapDataLoaded && !mapLoadError)' in SCREEN
 assert 'rest/v1/rpc/api_cancel_my_incident' in API
 assert 'cancelmyincident' in API.lower()
@@ -68,3 +70,31 @@ assert 'contact dispatch if a unit may be responding' in SCREEN
 assert 'contact dispatch for urgent corrections' in SQL
 
 print("PASS: requester edits are ownership-checked, pending-only, assignment-membership-aware, cooldown-enforced, reviewed, and audited.")
+
+# Requester history actions use a one-shot edit request routed through the current
+# activity stack; the selected incident is rechecked against fresh live status.
+APP_ROOT = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
+COMPONENTS = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
+for required in (
+    "requestedEditIncidentId: Long? = null",
+    "LaunchedEffect(requestedEditIncidentId, state.incidents, requesterActionsEnabled)",
+    "incidentToEdit = editing",
+    "vm.loadIncidentMediaForEdit(editing.id)",
+    "onRequesterEditOpened()",
+    "requesterHistoryIncidents(state.incidents, activeIncident?.id)",
+    "items(historyIncidents, key = { it.id })",
+    "RequesterHistoryCard(",
+):
+    assert required in SCREEN, f"Requester history/edit navigation contract missing: {required}"
+for required in (
+    "val openRequesterEdit: (Long) -> Unit",
+    "navigate(ActivityRoute(AppDestination.PRIMARY))",
+    "openRequesterEdit, requestedEditIncidentId, clearRequesterEdit",
+    "onCancelRequesterRequest = vm::cancelPendingIncident",
+    "onEditRequesterRequest = openRequesterEdit",
+    "onOpenMapIncident = openMapIncident",
+    "onIncidentSelectionConsumed()",
+):
+    assert required in APP_ROOT, f"Requester edit navigation must preserve the current route stack: {required}"
+for required in ("Edit pending request", "Cancel pending request", "RequesterLocationDetails(incident)"):
+    assert required in COMPONENTS, f"Requester history detail action missing: {required}"

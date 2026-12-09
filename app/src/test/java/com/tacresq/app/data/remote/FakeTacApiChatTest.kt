@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
+import java.time.Instant
 import java.util.UUID
 
 class FakeTacApiChatTest {
@@ -26,6 +27,7 @@ class FakeTacApiChatTest {
                 latitude = 11.247,
                 longitude = 125.006,
                 accuracyM = 8f,
+                locationRecordedAt = Instant.now().toString(),
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
@@ -78,6 +80,7 @@ class FakeTacApiChatTest {
                 latitude = 11.247,
                 longitude = 125.006,
                 accuracyM = 8f,
+                locationRecordedAt = Instant.now().toString(),
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
@@ -112,6 +115,7 @@ class FakeTacApiChatTest {
                 latitude = 11.247,
                 longitude = 125.006,
                 accuracyM = 8f,
+                locationRecordedAt = Instant.now().toString(),
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )

@@ -7,14 +7,14 @@ SOURCE = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_te
 BUILD = (ROOT / "app/build.gradle.kts").read_text()
 
 assert 'OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"' in SOURCE
-assert 'text = "© OpenMapTiles · © OpenStreetMap contributors"' in SOURCE
+assert 'text = "Map tiles © OpenMapTiles · © OpenStreetMap contributors · GPS map references © OpenStreetMap contributors (ODbL 1.0)"' in SOURCE
 assert 'https://openfreemap.org/' in SOURCE
 assert 'org.maplibre.gl:android-sdk-opengl:13.7.1' in BUILD
 assert "org.osmdroid:" not in BUILD
 # The bottom sheet is one persistent content surface in both collapsed and expanded
 # states, so a single attribution link in its shared content is the correct contract.
-attribution = SOURCE.index('text = "© OpenMapTiles · © OpenStreetMap contributors"')
-assert SOURCE.count('text = "© OpenMapTiles · © OpenStreetMap contributors"') == 1
+attribution = SOURCE.index('text = "Map tiles © OpenMapTiles · © OpenStreetMap contributors · GPS map references © OpenStreetMap contributors (ODbL 1.0)"')
+assert SOURCE.count('text = "Map tiles © OpenMapTiles · © OpenStreetMap contributors · GPS map references © OpenStreetMap contributors (ODbL 1.0)"') == 1
 sheet_content = SOURCE.index("sheetContent = {")
 assert sheet_content < attribution < SOURCE.index(") {", attribution)
 assert '.heightIn(min = 48.dp)' in SOURCE[attribution - 100:attribution + 500], 'attribution link must retain a 48dp touch target'

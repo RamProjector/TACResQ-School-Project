@@ -207,6 +207,8 @@ PENDING = {
     "20261207130000_admin_account_profile_investigation_events.sql",
     # Applied to hosted Supabase under the live ledger version alias below.
     "20261207150000_require_verified_phone_for_profile.sql",
+    # PR #417: requester pin requirement; repository-only until reviewed and approved for deployment.
+    "20261209010000_requester_incident_location_pin_required.sql",
 }
 # These source files use local timestamps that differ from their live-ledger
 # versions. This reviewed alias map records identity, not byte-identical SQL.
@@ -299,6 +301,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261205210000_requester_pending_incident_media_edits.sql",
     # Public incident references: do not apply to hosted Supabase until explicitly approved.
     "20261207080000_public_incident_references.sql",
+    # PR #417: requester pin invariant; repository-only until review and deployment approval.
+    "20261209010000_requester_incident_location_pin_required.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second

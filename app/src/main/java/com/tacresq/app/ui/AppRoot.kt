@@ -12,6 +12,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +60,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -417,10 +426,10 @@ fun AppRoot(
                         Role.REQUESTER -> {
                             val vm: RequesterViewModel = viewModel(key = "requester-${user.id}", factory = factory)
                             val vmState by vm.state.collectAsStateWithLifecycle()
-                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, _, consumeIncidentSelection ->
+                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection, openRequesterEdit, requestedEditIncidentId, clearRequesterEdit ->
                                 if (selectedChatIncidentId != null && destination == AppDestination.CHAT) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
-                                } else if (destination == AppDestination.PRIMARY) RequesterScreen(vm, user, logout, onOpenChat = openChat, onOpenNotifications = openNotifications)
+                                } else if (destination == AppDestination.PRIMARY) RequesterScreen(vm, user, logout, onOpenChat = openChat, onOpenNotifications = openNotifications, requestedEditIncidentId = requestedEditIncidentId, onRequesterEditOpened = clearRequesterEdit)
                                 else RoleSectionScreen(
                                     destination, user, logout, vmState.incidents,
                                     notificationsVm = notificationsVm,
@@ -442,6 +451,12 @@ fun AppRoot(
                                             "Current request history could not be confirmed. Reconnect and refresh before relying on an empty list."
                                         else -> null
                                     },
+                                    requesterActionsEnabled = vmState.hasCurrentIncidentStatus &&
+                                        !vmState.refreshInProgress && !vmState.isShowingCachedIncidentStatuses,
+                                    requesterSending = vmState.sending,
+                                    onCancelRequesterRequest = vm::cancelPendingIncident,
+                                    onEditRequesterRequest = openRequesterEdit,
+                                    onOpenMapIncident = openMapIncident,
                                 )
                             }
                         }
@@ -453,7 +468,7 @@ fun AppRoot(
                                 vm.stopTracking("Location sharing stopped because you signed out.")
                                 logout()
                             }
-                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection ->
+                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection, _, _, _ ->
                                 if (selectedChatIncidentId != null) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); responderLogout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) ResponderScreen(
@@ -480,6 +495,7 @@ fun AppRoot(
                                     historyStatusMessage = if (vmState.syncError != null)
                                         "The latest response history could not be confirmed. This list may be out of date; refresh before relying on it."
                                     else null,
+                                    onOpenMapIncident = openMapIncident,
                                 )
                             }
                         }
@@ -497,7 +513,7 @@ fun AppRoot(
                                 onMapRefresh = vm::refresh,
                                 notificationTap = notificationTap,
                                 onNotificationTapConsumed = consumePushNotificationTap,
-                            ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection ->
+                            ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection, _, _, _ ->
                                 if (selectedChatIncidentId != null) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) {
@@ -518,6 +534,7 @@ fun AppRoot(
                                     historyStatusMessage = if (vmState.syncError != null)
                                         "The latest dispatch history could not be confirmed. This list may be out of date; refresh before relying on it."
                                     else null,
+                                    onOpenMapIncident = openMapIncident,
                                 )
                             }
                         }
@@ -541,7 +558,7 @@ private fun RoleApp(
     onMapRefresh: () -> Unit = {},
     notificationTap: PushNotificationTap? = null,
     onNotificationTapConsumed: () -> Unit = {},
-    contentFor: @Composable (AppDestination, (Long) -> Unit, Long?, (Long) -> Unit, Long?, () -> Unit, () -> Unit, (Long) -> Unit, () -> Unit) -> Unit,
+    contentFor: @Composable (AppDestination, (Long) -> Unit, Long?, (Long) -> Unit, Long?, () -> Unit, () -> Unit, (Long) -> Unit, () -> Unit, (Long) -> Unit, Long?, () -> Unit) -> Unit,
 ) {
     if (role == Role.ADMIN) return
     // Every destination transition is recorded as a route snapshot. Child screens
@@ -559,6 +576,12 @@ private fun RoleApp(
     val navigate: (ActivityRoute) -> Unit = { route ->
         routeStack = ActivityNavigationEngine.push(routeStack, route)
     }
+    var requestedEditIncidentId by rememberSaveable(role, user.id) { mutableStateOf<Long?>(null) }
+    val openRequesterEdit: (Long) -> Unit = { incidentId ->
+        requestedEditIncidentId = incidentId
+        navigate(ActivityRoute(AppDestination.PRIMARY))
+    }
+    val clearRequesterEdit: () -> Unit = { requestedEditIncidentId = null }
     val selectTab: (AppDestination) -> Unit = { target ->
         if (target == AppDestination.MAP) {
             navigate(ActivityRoute(AppDestination.MAP))
@@ -608,7 +631,7 @@ private fun RoleApp(
         selected = destination,
         contentStateKey = "${user.id}-${destination.name}-${selectedChatIncidentId ?: 0L}",
         onDestinationSelected = selectTab,
-        content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection) },
+        content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection, openRequesterEdit, requestedEditIncidentId, clearRequesterEdit) },
         mapContent = {
             GpsMapScreen(
                 role = role,
@@ -646,6 +669,11 @@ internal fun RoleSectionScreen(
     onRequestNotificationPermission: () -> Unit = {},
     historyLoading: Boolean = false,
     historyStatusMessage: String? = null,
+    requesterActionsEnabled: Boolean = false,
+    requesterSending: Boolean = false,
+    onCancelRequesterRequest: (Long) -> Unit = {},
+    onEditRequesterRequest: (Long) -> Unit = {},
+    onOpenMapIncident: (Long) -> Unit = {},
 ) {
     if (user.role == Role.ADMIN) return
     val context = LocalContext.current
@@ -689,7 +717,7 @@ internal fun RoleSectionScreen(
             modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeader(title = title, subtitle = "", onOpenNotifications = onOpenNotifications)
+            ScreenHeader(title = "", subtitle = "", onOpenNotifications = onOpenNotifications)
             IncidentHistoryAdaptiveScaffold(
                 modifier = Modifier.weight(1f),
                 incidents = incidents,
@@ -702,6 +730,11 @@ internal fun RoleSectionScreen(
                 onIncidentSelectionConsumed = onIncidentSelectionConsumed,
                 historyLoading = historyLoading,
                 historyStatusMessage = historyStatusMessage,
+                requesterActionsEnabled = requesterActionsEnabled,
+                requesterSending = requesterSending,
+                onCancelRequesterRequest = onCancelRequesterRequest,
+                onEditRequesterRequest = onEditRequesterRequest,
+                onOpenMapIncident = onOpenMapIncident,
             )
         }
         return
@@ -912,6 +945,11 @@ private fun IncidentHistoryAdaptiveScaffold(
     onIncidentSelectionConsumed: () -> Unit = {},
     historyLoading: Boolean = false,
     historyStatusMessage: String? = null,
+    requesterActionsEnabled: Boolean = false,
+    requesterSending: Boolean = false,
+    onCancelRequesterRequest: (Long) -> Unit = {},
+    onEditRequesterRequest: (Long) -> Unit = {},
+    onOpenMapIncident: (Long) -> Unit = {},
 ) {
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val windowSizeClass = adaptiveInfo.windowSizeClass
@@ -937,16 +975,42 @@ private fun IncidentHistoryAdaptiveScaffold(
     }
     val verticalGutter = if (compactHeight) 8.dp else 12.dp
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val detailId = navigator.currentDestination?.contentKey
     val detailIncident = detailId?.let { id -> incidents.firstOrNull { it.id == id } }
-    val sortedIncidents = remember(incidents) { incidents.sortedByDescending { it.createdAt.orEmpty() } }
+    var cancelTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val sortedIncidents = remember(incidents) {
+        incidents.sortedWith(
+            compareByDescending<Incident> { it.createdAt.orEmpty() }
+                .thenByDescending { it.id },
+        )
+    }
+    var historyQuery by rememberSaveable(role) { mutableStateOf("") }
+    var historyFilter by rememberSaveable(role) { mutableStateOf("all") }
+    val filteredIncidents = remember(sortedIncidents, historyQuery, historyFilter) {
+        val query = historyQuery.trim().lowercase()
+        sortedIncidents.filter { incident ->
+            val matchesStatus = when (historyFilter) {
+                "active" -> incident.status.isActive
+                "completed" -> !incident.status.isActive
+                else -> true
+            }
+            val searchable = listOf(
+                incident.type.label,
+                incident.publicNumberLabel,
+                incident.incidentReference.orEmpty(),
+                incident.description.orEmpty(),
+                incident.locationNotes.orEmpty(),
+                com.tacresq.app.ui.common.incidentLocationText(incident),
+            ).joinToString(" ").lowercase()
+            matchesStatus && (query.isBlank() || searchable.contains(query))
+        }
+    }
 
     LaunchedEffect(selectedIncidentId) {
         val incidentId = selectedIncidentId ?: return@LaunchedEffect
         navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, incidentId)
-        // Treat the incoming ID as a one-shot deep-link. The detail navigator owns
-        // the selected page from here, so returning to the list cannot reopen it
-        // after a later map round-trip or process recreation.
         onIncidentSelectionConsumed()
     }
 
@@ -969,7 +1033,7 @@ private fun IncidentHistoryAdaptiveScaffold(
                 ) {
                     item {
                         AdaptivePaneHeader(
-                            eyebrow = "INCIDENT HISTORY",
+                                        eyebrow = if (role == Role.REQUESTER) "REQUEST HISTORY" else "INCIDENT HISTORY",
                             title = if (role == Role.REQUESTER) "Your requests" else "Your responses",
                             supportingText = when {
                                 historyStatusMessage != null -> "Last loaded snapshot · current status unconfirmed"
@@ -977,7 +1041,61 @@ private fun IncidentHistoryAdaptiveScaffold(
                                 else -> "$activeCount active · $completedCount completed"
                             },
                             count = sortedIncidents.size,
+                            countLabel = if (role == Role.REQUESTER) "request" else "incident",
                         )
+                    }
+                    if (role == Role.REQUESTER) {
+                        item {
+                            OutlinedTextField(
+                                value = historyQuery,
+                                onValueChange = { historyQuery = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Search requests") },
+                                placeholder = { Text("Type, reference, or location") },
+                                textStyle = MaterialTheme.typography.bodyMedium,
+                                trailingIcon = {
+                                    if (historyQuery.isNotBlank()) {
+                                        androidx.compose.material3.IconButton(
+                                            onClick = { historyQuery = "" },
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            androidx.compose.material3.Icon(
+                                                imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                                                contentDescription = "Clear request search",
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(
+                                    "all" to "All (${sortedIncidents.size})",
+                                    "active" to "Active ($activeCount)",
+                                    "completed" to "Completed ($completedCount)",
+                                ).forEach { (value, label) ->
+                                    FilterChip(
+                                        selected = historyFilter == value,
+                                        onClick = { historyFilter = value },
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
+                        }
+                        if (historyQuery.isNotBlank() || historyFilter != "all") {
+                            item {
+                                Text(
+                                    "Showing ${filteredIncidents.size} of ${sortedIncidents.size} requests",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                     if (historyStatusMessage != null) {
                         item {
@@ -1009,12 +1127,35 @@ private fun IncidentHistoryAdaptiveScaffold(
                                     "Assignments and completed responses will appear here when they are returned by dispatch.",
                             )
                         }
+                    } else if (filteredIncidents.isEmpty()) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                EmptySectionCard(
+                                    "No matching requests",
+                                    "No requests match the current search and status filter.",
+                                )
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = {
+                                        historyQuery = ""
+                                        historyFilter = "all"
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text("Clear search and filters")
+                                }
+                            }
+                        }
                     } else {
-                        items(sortedIncidents, key = { it.id }) { incident ->
+                        items(filteredIncidents, key = { it.id }) { incident ->
                             com.tacresq.app.ui.common.IncidentHistoryListItem(
                                 incident = incident,
                                 selected = detailId == incident.id,
+                                requesterSequence = if (role == Role.REQUESTER) {
+                                    com.tacresq.app.ui.requester.requesterSequenceNumber(incident.id, incidents)
+                                } else null,
                                 onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
                                     scope.launch {
                                         navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, incident.id)
                                     }
@@ -1040,15 +1181,6 @@ private fun IncidentHistoryAdaptiveScaffold(
                         .padding(horizontal = horizontalGutter, vertical = verticalGutter),
                     verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 12.dp),
                 ) {
-                    if (historyStatusMessage != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EmptySectionCard("Status may be out of date", historyStatusMessage)
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = onRefresh,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { Text("Refresh history") }
-                        }
-                    }
                     if (!expandedWindow) {
                         TextButton(
                             onClick = {
@@ -1066,23 +1198,113 @@ private fun IncidentHistoryAdaptiveScaffold(
                             "Choose an incident from the list to review its current status and details.",
                         )
                         detailIncident != null -> {
+                            if (
+                                role == Role.REQUESTER &&
+                                filteredIncidents.none { it.id == detailIncident.id } &&
+                                (historyQuery.isNotBlank() || historyFilter != "all")
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            "Hidden by current filters",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "This request is still selected, but it does not match the current search or status filter.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        androidx.compose.material3.TextButton(
+                                            onClick = {
+                                                historyQuery = ""
+                                                historyFilter = "all"
+                                            },
+                                            contentPadding = PaddingValues(0.dp),
+                                        ) {
+                                            Text("Show request in list")
+                                        }
+                                    }
+                                }
+                            }
                             AdaptivePaneHeader(
-                                eyebrow = "SELECTED INCIDENT",
-                                title = detailIncident.publicNumberLabel,
-                                supportingText = "Review the latest incident information and available actions",
+                                                eyebrow = if (role == Role.REQUESTER) "YOUR REQUEST" else "SELECTED INCIDENT",
+                                title = if (role == Role.REQUESTER) "Request details" else detailIncident.publicNumberLabel,
+                                supportingText = if (role == Role.REQUESTER)
+                                    "Review the latest status, location, and emergency details"
+                                else
+                                    "Review the latest incident information and available actions",
                             )
                             com.tacresq.app.ui.common.IncidentHistoryDetail(
                                 incident = detailIncident,
                                 onOpenConversation = { onOpenChat(detailIncident.id) },
+                                requesterSequence = if (role == Role.REQUESTER) {
+                                    com.tacresq.app.ui.requester.requesterSequenceNumber(detailIncident.id, incidents)
+                                } else null,
+                                onEditRequest = if (
+                                    role == Role.REQUESTER &&
+                                    detailIncident.status == com.tacresq.app.data.model.IncidentStatus.PENDING
+                                ) {
+                                    { onEditRequesterRequest(detailIncident.id) }
+                                } else null,
+                                editEnabled = requesterActionsEnabled && !requesterSending,
+                                statusWarning = historyStatusMessage,
+                                onRefreshStatus = onRefresh,
+                                onOpenMap = if (
+                                    role == Role.REQUESTER &&
+                                    detailIncident.latitude?.isFinite() == true &&
+                                    detailIncident.longitude?.isFinite() == true &&
+                                    detailIncident.latitude?.let { it in -90.0..90.0 } == true &&
+                                    detailIncident.longitude?.let { it in -180.0..180.0 } == true
+                                ) {
+                                    { onOpenMapIncident(detailIncident.id) }
+                                } else null,
+                                onCancelRequest = if (
+                                    role == Role.REQUESTER &&
+                                    detailIncident.status == com.tacresq.app.data.model.IncidentStatus.PENDING
+                                ) {
+                                    { cancelTargetId = detailIncident.id }
+                                } else null,
+                                cancelEnabled = requesterActionsEnabled && !requesterSending,
                             )
                         }
                         else -> {
-                            EmptySectionCard(
-                                "Incident not in the current list",
-                                "Refresh your role-scoped list before acting on this alert. If the incident still does not appear, it may no longer be available to this account.",
-                            )
-                            androidx.compose.material3.OutlinedButton(onClick = onRefresh) {
-                                Text("Refresh list")
+                            if (role == Role.REQUESTER) {
+                                EmptySectionCard(
+                                    "Request no longer available",
+                                    "This request is no longer present in your latest request list. Refresh to check whether its status changed or return to your requests.",
+                                )
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = onRefresh,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text("Refresh requests")
+                                }
+                                androidx.compose.material3.TextButton(
+                                    onClick = {
+                                        scope.launch {
+                                            navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text("Back to requests")
+                                }
+                            } else {
+                                EmptySectionCard(
+                                    "Incident not in the current list",
+                                    "Refresh your role-scoped list before acting on this alert. If the incident still does not appear, it may no longer be available to this account.",
+                                )
+                                androidx.compose.material3.OutlinedButton(onClick = onRefresh) {
+                                    Text("Refresh list")
+                                }
                             }
                         }
                     }
@@ -1091,6 +1313,52 @@ private fun IncidentHistoryAdaptiveScaffold(
             }
         },
     )
+    val cancelTarget = cancelTargetId?.let { id -> incidents.firstOrNull { it.id == id } }
+    if (cancelTarget != null) {
+        AlertDialog(
+            onDismissRequest = { if (!requesterSending) cancelTargetId = null },
+            title = { Text("Cancel this request?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "You can cancel only while the request is still pending and before dispatch assignment. " +
+                            "TACResQ will recheck the request status when you confirm.",
+                    )
+                    if (cancelTarget.status != com.tacresq.app.data.model.IncidentStatus.PENDING) {
+                        Text(
+                            "This request is no longer pending. Cancellation is unavailable.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else if (!requesterActionsEnabled) {
+                        Text(
+                            "Confirmation is paused until the latest live request status is confirmed.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onCancelRequesterRequest(cancelTarget.id)
+                        cancelTargetId = null
+                    },
+                    enabled = requesterActionsEnabled && !requesterSending &&
+                        cancelTarget.status == com.tacresq.app.data.model.IncidentStatus.PENDING,
+                ) {
+                    Text(if (requesterSending) "Cancelling…" else "Cancel request")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { cancelTargetId = null },
+                    enabled = !requesterSending,
+                ) { Text("Keep request") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1099,6 +1367,7 @@ private fun AdaptivePaneHeader(
     title: String,
     supportingText: String,
     count: Int? = null,
+    countLabel: String = "incident",
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
@@ -1119,7 +1388,7 @@ private fun AdaptivePaneHeader(
                     shape = MaterialTheme.shapes.extraLarge,
                 ) {
                     Text(
-                        "$count ${if (count == 1) "incident" else "incidents"}",
+                        "$count ${if (count == 1) countLabel else "${countLabel}s"}",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
@@ -1131,6 +1400,7 @@ private fun AdaptivePaneHeader(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             supportingText,

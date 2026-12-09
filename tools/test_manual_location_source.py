@@ -41,7 +41,8 @@ checks = {
             "val longitude = target?.longitude ?: centerCoordinates.value.second",
             "if (latitude.isFinite() && longitude.isFinite()",
             "onConfirm(latitude, longitude)",
-            "enabled = mapStyleLoaded && !mapLoadError",
+            "enabled = canConfirmRequesterMapLocation(",
+            "mapDataLoaded = mapDataLoaded",
         )
     ) and all(
         text in requester for text in (
@@ -59,19 +60,22 @@ checks = {
             "Map data",
             "REQUESTER_MAP_STYLE_URL",
             "modifier = Modifier.fillMaxSize()",
-            "enabled = mapStyleLoaded && !mapLoadError",
+            "enabled = canConfirmRequesterMapLocation(",
+            "mapDataLoaded = mapDataLoaded",
         )
     ) and "height(320.dp)" not in requester and "controller.zoomIn()" not in requester and "controller.zoomOut()" not in requester,
-    "fallback map center is clearly identified when device location is unavailable": all(
+    "fallback map center is clearly identified and requires camera movement when device location is unavailable": all(
         text in requester for text in (
             "startsAtTaclobanDefault = initial == null",
             "startsAtTaclobanDefault: Boolean",
             "Starts at Tacloban, not your device location. Move the map to the emergency site.",
             "Move the map before confirming.",
-            "setOnTouchListener { _, event ->",
-            "if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true",
-            "enabled = mapStyleLoaded && !mapLoadError",
-            "Move the map before confirming.",
+            "addOnCameraIdleListener",
+            "abs(target.latitude - initialLatitude) >= 0.0001",
+            "abs(target.longitude - initialLongitude) >= 0.0001",
+        "if (startsAtTaclobanDefault) userAdjustedMap = false",
+            "enabled = canConfirmRequesterMapLocation(",
+            "mapDataLoaded = mapDataLoaded",
         )
     ),
     "manual map pin is explicitly represented instead of mislabelled as GPS": all(
@@ -88,6 +92,26 @@ checks = {
             "mapView.onDestroy()", "addOnDidFailLoadingMapListener", "mapLoadError",
         )
     ),
+    "fallback confirmation requires actual camera-center movement, not any touch or pinch": (
+        "abs(target.latitude - initialLatitude) >= 0.0001" in requester
+        and "abs(target.longitude - initialLongitude) >= 0.0001" in requester
+        and "if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true" not in requester
+    ),
+    "returning to Tacloban's default center revokes prior manual movement confirmation": (
+        "if (startsAtTaclobanDefault) userAdjustedMap = false" in requester
+        and "Return to starting location" in requester
+    ),
+    "manual picker ignores asynchronous MapLibre callbacks after disposal and removes listeners": all(
+        text in requester for text in (
+            "var disposed = false",
+            "if (disposed) return@getMapAsync",
+            "if (disposed || mapLibreMap !== map) return@setStyle",
+            "if (!disposed) {",
+            "removeOnDidFailLoadingMapListener(failLoadingListener)",
+            "removeOnDidFinishLoadingMapListener(finishLoadingListener)",
+            "removeOnCameraIdleListener(listener)",
+        )
+    ),
     "full-screen requester location picker exposes a named accessibility pane": (
         'paneTitle = "Choose emergency location"' in requester
     ),
@@ -97,7 +121,7 @@ checks = {
             "centerCoordinates.value = target.latitude to target.longitude",
             '"Selected location: %.5f, %.5f"',
             "Map pin only; it does not report device-location accuracy. Confirm the center pin marks the emergency site.",
-            "Map data is unavailable. Cancel and share a landmark instead.",
+            "Map data is unavailable. Close the map and retry device location, or try the map again later. A landmark note cannot replace coordinates.",
         )
     ),
     "incident creation carries source through the Supabase RPC": all(
@@ -156,7 +180,7 @@ checks = {
         text in requester for text in (
             "The selected location pin is older than two minutes",
             "The location pin expired while you were reviewing.",
-            'LocationNoticeCard("Location pin expired"',
+            'LocationNoticeCard(\n                                    "Location pin expired"',
             "choose the map pin again",
         )
     ),

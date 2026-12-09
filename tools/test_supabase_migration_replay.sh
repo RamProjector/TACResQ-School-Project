@@ -337,11 +337,19 @@ VALUES (
   '{"name":"SOS Regression","phone":"+63917000001","role":"requester"}'::jsonb
 );
 
-DO $$
+DO $requester_create_location_rpc_test$
 DECLARE
   requester_profile_id bigint;
   created_incident_id bigint;
   status_log_count integer;
+  result jsonb;
+  legacy_response jsonb := jsonb_build_object('id', -1, 'status', 'pending', 'legacy_replay', true);
+  missing_pin_request_id uuid := '00000000-0000-4000-8000-000000000201';
+  legacy_retry_request_id uuid := '00000000-0000-4000-8000-000000000202';
+  valid_request_id uuid := '00000000-0000-4000-8000-000000000203';
+  stale_request_id uuid := '00000000-0000-4000-8000-000000000204';
+  future_request_id uuid := '00000000-0000-4000-8000-000000000205';
+  rejected boolean;
 BEGIN
   SELECT id INTO requester_profile_id
     FROM public.profiles
@@ -351,14 +359,102 @@ BEGIN
     RAISE EXCEPTION 'Signup trigger did not create the regression requester profile';
   END IF;
 
-  INSERT INTO public.incidents (
-    requester_id, type, description, latitude, longitude,
-    location_notes, location_recorded_at, location_source
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000123', true);
+
+  -- A landmark note alone must not create a new SOS or claim its idempotency key.
+  BEGIN
+    result := public.api_create_incident_v4(
+      'medical', 'Landmark-only request must fail',
+      NULL, NULL, NULL, 'Beside the public market entrance',
+      NULL, 'none', missing_pin_request_id
+    );
+    RAISE EXCEPTION 'Expected requester SOS without coordinates to be rejected';
+  EXCEPTION WHEN SQLSTATE 'PT422' THEN
+    NULL;
+  END;
+  IF EXISTS (
+    SELECT 1 FROM public.incident_submission_keys
+     WHERE requester_id = requester_profile_id
+       AND client_request_id = missing_pin_request_id
+  ) THEN
+    RAISE EXCEPTION 'A rejected landmark-only SOS must not claim an idempotency key';
+  END IF;
+
+  -- New requests must not accept stale or implausibly future capture times.
+  rejected := false;
+  BEGIN
+    result := public.api_create_incident_v4(
+      'medical', 'Stale pin must fail',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() - interval '16 minutes', 'manual', stale_request_id
+    );
+    RAISE EXCEPTION 'Expected stale requester location timestamp to be rejected';
+  EXCEPTION WHEN SQLSTATE 'PT422' THEN
+    rejected := true;
+  END;
+  IF NOT rejected OR EXISTS (
+    SELECT 1 FROM public.incident_submission_keys
+     WHERE requester_id = requester_profile_id
+       AND client_request_id = stale_request_id
+  ) THEN
+    RAISE EXCEPTION 'Stale requester location must fail before claiming an idempotency key';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    result := public.api_create_incident_v4(
+      'medical', 'Future pin must fail',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() + interval '6 minutes', 'manual', future_request_id
+    );
+    RAISE EXCEPTION 'Expected future requester location timestamp to be rejected';
+  EXCEPTION WHEN SQLSTATE 'PT422' THEN
+    rejected := true;
+  END;
+  IF NOT rejected OR EXISTS (
+    SELECT 1 FROM public.incident_submission_keys
+     WHERE requester_id = requester_profile_id
+       AND client_request_id = future_request_id
+  ) THEN
+    RAISE EXCEPTION 'Future requester location must fail before claiming an idempotency key';
+  END IF;
+
+  -- Previously accepted requests from older app versions remain replayable.
+  -- This synthetic saved response models a response lost by an older client.
+  INSERT INTO public.incident_submission_keys(
+    requester_id, client_request_id, request_payload, response_payload
   ) VALUES (
-    requester_profile_id, 'medical', 'Automated SOS audit regression',
-    11.244, 125.003, 'Synthetic CI location', now(), 'manual'
-  )
-  RETURNING id INTO created_incident_id;
+    requester_profile_id,
+    legacy_retry_request_id,
+    jsonb_build_object(
+      'type', 'medical',
+      'description', 'Legacy accepted landmark-only SOS',
+      'latitude', NULL::double precision,
+      'longitude', NULL::double precision,
+      'accuracy_m', NULL::real,
+      'location_notes', 'Beside the public market entrance',
+      'location_recorded_at', NULL::timestamptz,
+      'location_source', 'none'
+    ),
+    legacy_response
+  );
+
+  result := public.api_create_incident_v4(
+    'medical', 'Legacy accepted landmark-only SOS',
+    NULL, NULL, NULL, 'Beside the public market entrance',
+    NULL, 'none', legacy_retry_request_id
+  );
+  IF result IS DISTINCT FROM legacy_response THEN
+    RAISE EXCEPTION 'An already accepted legacy SOS retry must return its saved response';
+  END IF;
+
+  -- A valid manual map pin still creates the incident and its initial status log.
+  result := public.api_create_incident_v4(
+    'medical', 'Automated SOS audit regression',
+    11.244, 125.003, NULL, 'Synthetic CI location',
+    clock_timestamp(), 'manual', valid_request_id
+  );
+  created_incident_id := (result->>'id')::bigint;
 
   SELECT count(*) INTO status_log_count
     FROM public.incident_status_logs
@@ -366,18 +462,266 @@ BEGIN
      AND status = 'pending'
      AND changed_by = requester_profile_id;
 
-  IF status_log_count <> 1 THEN
+  IF created_incident_id IS NULL OR status_log_count <> 1 THEN
     RAISE EXCEPTION 'Expected exactly one initial status log for incident %, found %',
       created_incident_id, status_log_count;
   END IF;
 END;
-$$;
+$requester_create_location_rpc_test$;
 
--- Location fallback must remain enforced when a requester edits an existing incident.
+-- The create RPC is callable by authenticated requesters only. In particular,
+-- do not inherit the broad service_role function defaults used by this replay
+-- harness, and keep the SECURITY DEFINER search path pinned.
+DO $requester_create_rpc_grant_contract$
+DECLARE
+  rpc_function oid := to_regprocedure(
+    'public.api_create_incident_v4(text,text,double precision,double precision,real,text,timestamp with time zone,text,uuid)'
+  );
+  rpc_is_definer boolean;
+  rpc_settings text[];
+BEGIN
+  IF rpc_function IS NULL THEN
+    RAISE EXCEPTION 'Requester create RPC api_create_incident_v4 is missing';
+  END IF;
+  IF NOT has_function_privilege('authenticated', rpc_function, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated clients must be able to execute the requester create RPC';
+  END IF;
+  IF has_function_privilege('anon', rpc_function, 'EXECUTE')
+     OR has_function_privilege('service_role', rpc_function, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Requester create RPC must not be executable by anon or service_role';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_proc AS function_row
+      CROSS JOIN LATERAL pg_catalog.aclexplode(
+        coalesce(
+          function_row.proacl,
+          pg_catalog.acldefault('f', function_row.proowner)
+        )
+      ) AS privilege_row
+     WHERE function_row.oid = rpc_function
+       AND privilege_row.grantee = 0
+       AND privilege_row.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'PUBLIC must not retain EXECUTE on the requester create RPC';
+  END IF;
+
+  SELECT prosecdef, proconfig
+    INTO rpc_is_definer, rpc_settings
+    FROM pg_catalog.pg_proc
+   WHERE oid = rpc_function;
+  IF rpc_is_definer IS DISTINCT FROM true
+     OR NOT (coalesce(rpc_settings, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']) THEN
+    RAISE EXCEPTION 'Requester create RPC must remain SECURITY DEFINER with search_path pinned to pg_catalog';
+  END IF;
+END;
+$requester_create_rpc_grant_contract$;
+
+-- Trusted/direct table writes must satisfy the same location metadata contract as the RPC.
+DO $incident_location_metadata_trigger_test$
+DECLARE
+  requester_profile_id bigint;
+  rejected boolean;
+BEGIN
+  SELECT id INTO requester_profile_id
+    FROM public.profiles
+   WHERE auth_user_id = '00000000-0000-4000-8000-000000000123';
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Pinless direct-write test',
+      NULL, NULL, NULL, 'Beside the public market', NULL, 'none'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject new pinless incidents even when a landmark is supplied';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Invalid source direct-write test',
+      11.244, 125.003, NULL, NULL, clock_timestamp(), 'none'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject coordinates with source none';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Missing timestamp direct-write test',
+      11.244, 125.003, NULL, NULL, NULL, 'gps'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject coordinates without a capture timestamp';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Manual accuracy direct-write test',
+      11.244, 125.003, 12, NULL, clock_timestamp(), 'manual'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject GPS accuracy on a manual pin';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Accuracy range direct-write test',
+      11.244, 125.003, 100001, NULL, clock_timestamp(), 'gps'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject accuracy above 100000 metres';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Stale timestamp direct-write test',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() - interval '16 minutes', 'gps'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject stale incident location timestamps';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Future timestamp direct-write test',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() + interval '6 minutes', 'gps'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject future incident location timestamps';
+  END IF;
+END;
+$incident_location_metadata_trigger_test$;
+
+-- Rows created before the mandatory-pin migration may remain pinless and
+-- editable. Simulate one historical row without leaving the trigger disabled.
+DO $historical_pinless_incident_edit_test$
+DECLARE
+  incident_id bigint;
+  rejected boolean := false;
+BEGIN
+  SELECT id INTO incident_id
+    FROM public.incidents
+   WHERE description = 'Automated SOS audit regression'
+   ORDER BY id DESC
+   LIMIT 1;
+  IF incident_id IS NULL THEN
+    RAISE EXCEPTION 'Expected the requester fixture incident for historical-row testing';
+  END IF;
+
+  EXECUTE 'ALTER TABLE public.incidents DISABLE TRIGGER incidents_require_location_before_write';
+  BEGIN
+    UPDATE public.incidents
+       SET latitude = NULL,
+           longitude = NULL,
+           accuracy_m = NULL,
+           location_recorded_at = NULL,
+           location_source = 'none'
+     WHERE id = incident_id;
+  EXCEPTION WHEN OTHERS THEN
+    EXECUTE 'ALTER TABLE public.incidents ENABLE TRIGGER incidents_require_location_before_write';
+    RAISE;
+  END;
+  EXECUTE 'ALTER TABLE public.incidents ENABLE TRIGGER incidents_require_location_before_write';
+
+  -- Ordinary description/access-note edits must not force historical rows
+  -- to acquire fabricated coordinates.
+  UPDATE public.incidents
+     SET description = 'Historical pinless incident remains editable',
+         location_notes = 'Near the old municipal entrance'
+   WHERE id = incident_id;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.incidents
+     WHERE id = incident_id
+       AND latitude IS NULL
+       AND longitude IS NULL
+       AND description = 'Historical pinless incident remains editable'
+       AND location_notes = 'Near the old municipal entrance'
+  ) THEN
+    RAISE EXCEPTION 'Historical pinless incident should remain editable without fabricated coordinates';
+  END IF;
+
+  BEGIN
+    UPDATE public.incidents
+       SET location_source = 'gps'
+     WHERE id = incident_id;
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Historical pinless incident must not accept location metadata without coordinates';
+  END IF;
+
+  -- Restore a valid pin so later requester update/cancellation tests retain
+  -- the normal post-migration fixture state.
+  UPDATE public.incidents
+     SET description = 'Automated SOS audit regression',
+         latitude = 11.244,
+         longitude = 125.003,
+         accuracy_m = NULL,
+         location_recorded_at = clock_timestamp(),
+         location_source = 'manual'
+   WHERE id = incident_id;
+END;
+$historical_pinless_incident_edit_test$;
+
+-- A valid coordinate pin is mandatory and cannot be replaced by notes.
 DO $incident_location_update_test$
 DECLARE
   requester_profile_id bigint;
   incident_id bigint;
+  error_message text;
 BEGIN
   SELECT id INTO requester_profile_id
     FROM public.profiles
@@ -394,35 +738,37 @@ BEGIN
     RAISE EXCEPTION 'Expected the existing requester fixture incident';
   END IF;
 
-  -- Convert the fixture to a valid landmark-only location before testing
-  -- attempts to remove its final usable location detail.
-  UPDATE public.incidents
-     SET latitude = NULL,
-         longitude = NULL,
-         accuracy_m = NULL,
-         location_recorded_at = NULL,
-         location_notes = 'Beside the public market entrance',
-         location_source = 'none'
-   WHERE id = incident_id;
-
+  -- Removing both coordinates must be rejected even if a landmark note is
+  -- supplied. The existing valid pin remains unchanged after the failed edit.
   BEGIN
     UPDATE public.incidents
-       SET location_notes = NULL
+       SET latitude = NULL,
+           longitude = NULL,
+           accuracy_m = NULL,
+           location_recorded_at = NULL,
+           location_notes = 'Beside the public market entrance',
+           location_source = 'none'
      WHERE id = incident_id;
-    RAISE EXCEPTION 'Expected an incident update without pin or landmark to be rejected';
-  EXCEPTION WHEN SQLSTATE '22023' THEN
-    NULL;
+    RAISE EXCEPTION 'Expected an incident update that removes its pin to be rejected';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+    IF error_message <> 'An existing incident location pin cannot be removed' THEN
+      RAISE;
+    END IF;
   END;
 
+  -- A one-sided coordinate update must also be rejected.
   BEGIN
     UPDATE public.incidents
-       SET longitude = 125.003
+       SET longitude = NULL
      WHERE id = incident_id;
     RAISE EXCEPTION 'Expected a partial coordinate update to be rejected';
   EXCEPTION WHEN SQLSTATE '22023' THEN
     NULL;
   END;
 
+  -- Landmark/access notes may be edited while the required coordinate pin
+  -- remains intact.
   UPDATE public.incidents
      SET location_notes = 'Beside the verified public market entrance'
    WHERE id = incident_id;
@@ -1675,12 +2021,13 @@ SQL
 
 concurrent_dir="$(mktemp -d)"
 worker_pids=()
+concurrent_location_timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cleanup_concurrent_dir() { rm -rf "$concurrent_dir"; }
 trap cleanup_concurrent_dir EXIT
 
 for worker in $(seq 1 8); do
   (
-    psql -X -qAt -v ON_ERROR_STOP=1 >"$concurrent_dir/response-${worker}.json" <<'SQL'
+    psql -X -qAt -v ON_ERROR_STOP=1 -v location_timestamp="$concurrent_location_timestamp" >"$concurrent_dir/response-${worker}.json" <<'SQL'
 BEGIN;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000140', true);
 SELECT public.api_create_incident_v4(
@@ -1690,7 +2037,7 @@ SELECT public.api_create_incident_v4(
   125.003,
   NULL,
   'Synthetic concurrent CI location',
-  '2026-10-30T12:00:00Z'::timestamptz,
+  :'location_timestamp'::timestamptz,
   'manual',
   '00000000-0000-4000-8000-000000000140'::uuid
 )::text;
@@ -1772,11 +2119,11 @@ BEGIN
       125.003,
       NULL,
       'Synthetic concurrent CI location',
-      '2026-10-30T12:00:00Z'::timestamptz,
+      clock_timestamp(),
       'manual',
       '00000000-0000-4000-8000-000000000140'::uuid
     );
-  EXCEPTION WHEN SQLSTATE '22023' THEN
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN
     rejected := true;
   END;
   IF NOT rejected THEN
@@ -1831,6 +2178,7 @@ FOR EACH ROW EXECUTE FUNCTION public.tacresq_test_fail_sos_insert();
 SQL
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
+SELECT set_config('tacresq.test_location_timestamp', clock_timestamp()::text, false);
 DO $sos_atomicity_failure$
 DECLARE
   requester_profile_id bigint;
@@ -1843,7 +2191,7 @@ BEGIN
   BEGIN
     PERFORM public.api_create_incident_v4(
       'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-      'Synthetic CI failure location', '2026-10-30T12:00:00Z'::timestamptz,
+      'Synthetic CI failure location', current_setting('tacresq.test_location_timestamp')::timestamptz,
       'manual', '00000000-0000-4000-8000-000000000141'::uuid
     );
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
@@ -1883,7 +2231,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000141', true);
   SELECT public.api_create_incident_v4(
     'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-    'Synthetic CI failure location', '2026-10-30T12:00:00Z'::timestamptz,
+    'Synthetic CI failure location', current_setting('tacresq.test_location_timestamp')::timestamptz,
     'manual', '00000000-0000-4000-8000-000000000141'::uuid
   ) INTO response;
 
@@ -2332,24 +2680,25 @@ DECLARE
   );
   bound_trigger_count integer;
   enabled_trigger_count integer;
+  canonical_trigger_count integer;
 BEGIN
   IF trigger_function IS NULL THEN
     RAISE EXCEPTION 'Required incident location trigger function is missing';
   END IF;
 
   SELECT count(*),
-         count(*) FILTER (WHERE trigger_row.tgenabled = 'O')
-    INTO bound_trigger_count, enabled_trigger_count
+         count(*) FILTER (WHERE trigger_row.tgenabled = 'O'),
+         count(*) FILTER (WHERE trigger_row.tgname = 'incidents_require_location_before_write')
+    INTO bound_trigger_count, enabled_trigger_count, canonical_trigger_count
     FROM pg_catalog.pg_trigger AS trigger_row
    WHERE NOT trigger_row.tgisinternal
      AND trigger_row.tgfoid = trigger_function
-     AND trigger_row.tgrelid = 'public.incidents'::regclass
-     AND trigger_row.tgname = 'incidents_require_location_before_write';
+     AND trigger_row.tgrelid = 'public.incidents'::regclass;
 
-  IF bound_trigger_count <> 1 OR enabled_trigger_count <> 1 THEN
+  IF bound_trigger_count <> 1 OR enabled_trigger_count <> 1 OR canonical_trigger_count <> 1 THEN
     RAISE EXCEPTION
-      'Expected exactly one enabled incidents_require_location_before_write binding on public.incidents; found % binding(s), % enabled',
-      bound_trigger_count, enabled_trigger_count;
+      'Expected exactly one enabled incidents_require_location_before_write binding on public.incidents; found % total, % enabled, % canonical',
+      bound_trigger_count, enabled_trigger_count, canonical_trigger_count;
   END IF;
 
   IF EXISTS (

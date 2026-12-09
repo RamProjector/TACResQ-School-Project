@@ -18,6 +18,11 @@ def read(path: str) -> str:
 android_auth = read("app/src/androidTest/java/com/tacresq/app/AuthScreenInstrumentedTest.kt")
 android_navigation = read("app/src/androidTest/java/com/tacresq/app/NavigationInstrumentedTest.kt")
 claim_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiClaimIncidentTest.kt")
+requester_create_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiCreateIncidentTest.kt")
+requester_logic_tests = read("app/src/test/java/com/tacresq/app/ui/requester/RequesterScreenLogicTest.kt")
+requester_location_contract = read("tools/test_requester_incident_location_pin_required.py")
+requester_requests_screen = read("tools/test_requester_requests_screen.py")
+fake_api = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 chat_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiChatTest.kt")
 notification_tests = read("app/src/test/java/com/tacresq/app/ui/notifications/NotificationsViewModelTest.kt")
 push_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiNotificationTest.kt")
@@ -44,6 +49,63 @@ required = {
         android_navigation,
         "responderDriverAndDispatcherNavigationJourneysRemainRoleScoped",
         "requesterMessagesWithAnActiveRequestDoesNotCrashAndOpensConversation",
+    ),
+    "Requester SOS location-pin requirement and landmark-only rejection": (
+        android_auth,
+        "demoRequesterCannotSubmitSosUsingLandmarkNoteWithoutLocationPin",
+    ),
+    "Demo dispatch is scheduled only for a newly accepted SOS, not an idempotent replay": (
+        fake_api,
+        "var shouldDispatch = false",
+        "shouldDispatch = true",
+        "if (shouldDispatch && created.status == IncidentStatus.PENDING) dispatchLater(5_000)",
+    ),
+    "Requester create request validation, one-time location pin, and idempotent retry": (
+        requester_create_tests,
+        "acceptsManualMapPinAndPersistsTheCompleteRequest",
+        "rejectsPinlessAndInvalidNewRequestsBeforeCreatingAnIncident",
+        "rejectedAttemptDoesNotConsumeRequestIdAndCorrectedRetryCanSucceed",
+        "acceptedRequestRetryReturnsOriginalIncidentAndRejectsChangedPayload",
+        "requesterCannotCreateASecondActiveRequest",
+    ),
+    "Supabase requester location RPC and installed database trigger are contract-tested": (
+        requester_location_contract,
+        "create trigger incidents_require_location_before_write",
+        "new.location_source not in ('gps', 'manual')",
+        "new.location_recorded_at is null",
+        "p_latitude is null or p_longitude is null",
+        "saved_response is not null",
+        "to authenticated",
+    ),
+    "Manual map pins cannot be confirmed before map data is rendered": (
+        requester_logic_tests,
+        "mapPinCannotBeConfirmedUntilMapDataIsRenderedAndFallbackWasMoved",
+    ),
+    "Requester location pin requires coherent coordinates, provenance, timestamp and accuracy": (
+        requester_logic_tests,
+        "gpsPinRequiresValidCoordinatesTimestampAndAllowsMissingAccuracy",
+        "manualPinRequiresTimestampAndMustNotClaimGpsAccuracy",
+    ),
+    "Requester home keeps the active request separate from request history": (
+        requester_logic_tests,
+        "activeRequesterRequestIsNotDuplicatedInHomeHistory",
+        "requesterHistoryIncidents",
+    ),
+    "Fake API accepted retries preserve live RPC text normalization": (
+        requester_create_tests,
+        "acceptedRetryTreatsTrimmedAndBlankTextLikeTheLiveRpc",
+        "acceptedRetryTreatsWhitespaceOnlyOptionalTextAsNull",
+    ),
+    "Requester Requests screen search, filters, selection, map and action guards": (
+        requester_requests_screen,
+        "Search requests",
+        "No matching requests",
+        "onIncidentSelectionConsumed",
+        "onEditRequesterRequest",
+        "onCancelRequesterRequest",
+        "onOpenMapIncident",
+        "RequesterLocationDetails(incident)",
+        "statusWarning = historyStatusMessage",
     ),
     "Responder/driver claim authorization and rejection": (
         claim_tests,
@@ -105,6 +167,8 @@ for suite in database_suites:
     assert f"-f {suite}" in replay, f"PostgreSQL replay does not execute {suite}"
 
 assert "python3 tools/test_app_flow_coverage.py" in ci
+assert "python3 tools/test_requester_incident_location_pin_required.py" in ci
+assert "python3 tools/test_requester_requests_screen.py" in ci
 assert "python3 tools/test_admin_investigation_events_contract.py" in ci
 assert "bash tools/test_supabase_migration_replay.sh" in ci
 assert "testDebugUnitTest" in ci

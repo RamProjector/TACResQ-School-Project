@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.widget.Toast
 import okhttp3.MediaType
 import okhttp3.RequestBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,7 +19,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.provider.Settings
 import android.os.SystemClock
-import android.view.MotionEvent
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +57,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
@@ -97,6 +98,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,6 +118,7 @@ import com.tacresq.app.data.local.SessionStore
 import com.tacresq.app.data.model.CachedRequesterIncidentStatus
 import com.tacresq.app.data.model.GeoFix
 import com.tacresq.app.data.model.Incident
+import com.tacresq.app.data.model.IncidentStatus
 import com.tacresq.app.data.model.IncidentType
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.repo.ApiException
@@ -126,6 +129,7 @@ import com.tacresq.app.location.LocationProvider
 import com.tacresq.app.location.LocationSettingsCheck
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.IncidentCard
+import com.tacresq.app.ui.common.hasValidIncidentLocationPin
 import com.tacresq.app.ui.common.MapLoadStatusOverlay
 import com.tacresq.app.ui.common.PollWhileStarted
 import com.tacresq.app.ui.common.repositoryCallOrFailure
@@ -274,13 +278,6 @@ data class RequesterUiState(
 internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String =
     incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"
 
-/** Stable requester-local ordinal; the public TRQ reference remains a separate identifier. */
-internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int {
-    val chronological = incidents.sortedWith(compareBy<Incident> { it.createdAt.orEmpty() }.thenBy { it.id })
-    val index = chronological.indexOfFirst { it.id == incidentId }
-    return if (index < 0) 0 else index + 1
-}
-
 internal fun requesterHistoryLabel(incidentId: Long, incidents: List<Incident>): String {
     val incident = incidents.firstOrNull { it.id == incidentId } ?: return requesterRequestLabel(incidentId, incidents)
     val sequence = requesterSequenceNumber(incidentId, incidents)
@@ -291,6 +288,31 @@ internal fun requesterHistoryLabel(incidentId: Long, incidents: List<Incident>):
         requesterRequestLabel(incidentId, incidents)
     }
 }
+
+internal fun requesterLocationRequirementError(hasFreshPin: Boolean): String? =
+    if (hasFreshPin) null else "Capture a fresh device location or choose the incident location on the map. A landmark or access note is optional and cannot replace the location pin."
+
+internal fun canConfirmRequesterMapLocation(
+    mapStyleLoaded: Boolean,
+    mapDataLoaded: Boolean,
+    mapLoadError: Boolean,
+    startsAtTaclobanDefault: Boolean,
+    userAdjustedMap: Boolean,
+): Boolean = mapStyleLoaded && mapDataLoaded && !mapLoadError &&
+    (!startsAtTaclobanDefault || userAdjustedMap)
+
+/** Stable requester-local ordinal; the public TRQ reference remains a separate identifier. */
+internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int {
+    val chronological = incidents.sortedWith(compareBy<Incident> { it.createdAt.orEmpty() }.thenBy { it.id })
+    val index = chronological.indexOfFirst { it.id == incidentId }
+    return if (index < 0) 0 else index + 1
+}
+
+/** The primary active request has its own home card; keep it out of history. */
+internal fun requesterHistoryIncidents(
+    incidents: List<Incident>,
+    primaryActiveIncidentId: Long?,
+): List<Incident> = incidents.filter { it.id != primaryActiveIncidentId }
 
 internal fun requesterEditResponseMatches(
     updated: Incident,
@@ -319,6 +341,102 @@ internal fun canUseCurrentRequesterActions(
     hasCurrentIncidentStatus: Boolean,
     refreshInProgress: Boolean,
 ): Boolean = hasCurrentIncidentStatus && !refreshInProgress
+
+@Composable
+private fun RequesterHistoryCard(
+    incident: Incident,
+    localSequence: Int,
+) {
+    var expanded by rememberSaveable(incident.id) { mutableStateOf(false) }
+    val description = incident.description?.trim().orEmpty()
+    val locationNotes = incident.locationNotes?.trim().orEmpty()
+    val hasDetails = description.isNotEmpty() || locationNotes.isNotEmpty() ||
+        incident.latitude != null || incident.longitude != null
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    incident.type.label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                StatusPill(incident.status.requesterLabel, incident.status)
+            }
+            Text(
+                if (localSequence > 0) "Your request #$localSequence" else "Your request",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    incident.publicNumberLabel,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val submitted = formatTime(incident.createdAt)
+                if (submitted.isNotBlank()) {
+                    Text(
+                        submitted,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (hasDetails) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.align(Alignment.Start),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                ) {
+                    Text(if (expanded) "Hide details" else "View details")
+                }
+            }
+            if (expanded) {
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (description.isNotEmpty()) {
+                    Text("Emergency details", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    Text(description, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (locationNotes.isNotEmpty()) {
+                    Text("Landmark / access", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    Text(locationNotes, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (incident.latitude != null && incident.longitude != null) {
+                    Text("Location pin recorded", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text("No location pin on record", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
 
 class RequesterViewModel(
     private val repo: TacRepository,
@@ -664,30 +782,30 @@ class RequesterViewModel(
                     )
                 }
                 LocationCaptureResult.PermissionDenied -> showLocationError(
-                    "Location wasn't shared. You can try the location button again or send the SOS without a device location pin."
+                    "Location wasn't shared. Retry the location button or choose the incident location on the map. A pin is required to send an SOS."
                 )
                 LocationCaptureResult.ServicesDisabled -> showLocationError(
-                    "Device Location is turned off. Turn it on and retry, or send the SOS without a device location pin."
+                    "Device Location is turned off. Turn it on and retry, or choose the incident location on the map. A pin is required to send an SOS."
                 )
                 LocationCaptureResult.TimedOut -> showLocationError(
-                    "A fresh device location wasn't available within 15 seconds. Move near a window and retry, or send without a pin."
+                    "A fresh device location wasn't available within 15 seconds. Move near a window and retry, or choose the incident location on the map."
                 )
                 LocationCaptureResult.InvalidFix -> showLocationError(
-                    "The location provider returned an invalid or stale fix. No pin was attached; retry or send without a device location."
+                    "The location provider returned an invalid or stale fix. No pin was attached; retry or choose the incident location on the map."
                 )
                 LocationCaptureResult.Unavailable -> showLocationError(
-                    "Current location is temporarily unavailable. Retry, add a landmark, or send without a device location pin."
+                    "Current location is temporarily unavailable. Retry or choose the incident location on the map. A landmark note cannot replace the pin."
                 )
             }
         }
     }
 
     fun onLocationDenied() = showLocationError(
-        "Location permission wasn't granted. No device location was read. You can still send an SOS without a pin."
+        "Location permission wasn't granted. No device location was read. Grant permission and retry, or choose the incident location on the map."
     )
 
     fun onLocationButtonError() = showLocationError(
-        "The secure location prompt couldn't start. Retry the location button or send without a device location."
+        "The secure location prompt couldn't start. Retry the location button or choose the incident location on the map."
     )
 
     fun setManualLocation(latitude: Double, longitude: Double) {
@@ -722,7 +840,7 @@ class RequesterViewModel(
             _state.update {
                 it.copy(
                     locationFix = null,
-                    locationError = "The selected location pin is older than two minutes and will not be sent. Capture a fresh device location, choose the map pin again, or review without a pin.",
+                    locationError = "The selected location pin is older than two minutes and will not be sent. Capture a fresh device location or choose the map pin again before reviewing.",
                 )
             }
         }
@@ -775,15 +893,16 @@ class RequesterViewModel(
             _state.update {
                 it.copy(
                     locationFix = null,
-                    locationError = "The location pin expired while you were reviewing. No request was sent; capture a fresh device location, choose the map pin again, or review again without a pin.",
+                    locationError = "The location pin expired while you were reviewing. No request was sent; capture a fresh device location or choose the map pin again.",
                 )
             }
             return
         }
         val fix = current.locationFix
-        if (fix == null && locationNotes.isBlank()) {
+        if (fix == null) {
             _state.update {
-                it.copy(error = "Add a location pin or a landmark/access detail before sending. Dispatch needs a usable location to coordinate help.")
+                it.copy(error = requesterLocationRequirementError(hasFreshPin = false)
+                    ?: "A fresh incident location pin is required before sending.")
             }
             return
         }
@@ -805,7 +924,7 @@ class RequesterViewModel(
                             !locationConfirmed -> "SOS request was accepted by the server, but its location response could not be verified."
                             fix?.manuallySelected == true -> "SOS sent. Dispatch confirmed the map pin you selected."
                             fix != null -> "SOS sent. Dispatch confirmed the one-time device location pin you submitted."
-                            else -> "SOS sent without a device location pin. Dispatch received your request; any landmark note is included."
+                            else -> "SOS sent. Dispatch confirmed the one-time device location pin you submitted."
                         }
                         val failed = mutableListOf<PendingRequesterMedia>()
                         val queueSaved = attachments.isEmpty() || repo.persistPendingRequesterMedia(
@@ -1141,14 +1260,19 @@ class RequesterViewModel(
         locationSource: String,
         confirmReview: Boolean,
     ) {
-        if (_state.value.sending) return
-        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
-            val message = if (_state.value.refreshInProgress) {
-                "Wait for the current incident status check to finish before editing this request."
-            } else {
-                "Reconnect and refresh incident status before editing this request."
+        val current = _state.value
+        if (current.sending) return
+        val latest = current.incidents.firstOrNull { it.id == incident.id }
+        if (!canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress) ||
+            latest?.status != IncidentStatus.PENDING
+        ) {
+            val message = when {
+                current.refreshInProgress -> "Wait for the current incident status check to finish before editing this request."
+                !current.hasCurrentIncidentStatus -> "Reconnect and refresh incident status before editing this request."
+                else -> "This request is no longer confirmed as pending. Refresh its status before editing."
             }
             _state.update { it.copy(error = message) }
+            if (!current.refreshInProgress) refresh()
             return
         }
         _state.update { it.copy(sending = true, error = null, notice = null) }
@@ -1183,14 +1307,19 @@ class RequesterViewModel(
     }
 
     fun cancelPendingIncident(id: Long) {
-        if (_state.value.sending) return
-        if (!canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)) {
-            val message = if (_state.value.refreshInProgress) {
-                "Wait for the current incident status check to finish before cancelling this request."
-            } else {
-                "Reconnect and refresh incident status before cancelling this request."
+        val current = _state.value
+        if (current.sending) return
+        val latest = current.incidents.firstOrNull { it.id == id }
+        if (!canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress) ||
+            latest?.status != IncidentStatus.PENDING
+        ) {
+            val message = when {
+                current.refreshInProgress -> "Wait for the current incident status check to finish before cancelling this request."
+                !current.hasCurrentIncidentStatus -> "Reconnect and refresh incident status before cancelling this request."
+                else -> "This request is no longer confirmed as pending. Refresh its status before cancelling."
             }
             _state.update { it.copy(error = message) }
+            if (!current.refreshInProgress) refresh()
             return
         }
         _state.update { it.copy(sending = true, error = null, notice = null) }
@@ -1225,6 +1354,8 @@ fun RequesterScreen(
     onLogout: () -> Unit,
     onOpenChat: (Long) -> Unit,
     onOpenNotifications: () -> Unit = {},
+    requestedEditIncidentId: Long? = null,
+    onRequesterEditOpened: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1247,6 +1378,11 @@ fun RequesterScreen(
         vm.restoreRequesterDraft()
     }
     val context = LocalContext.current
+    LaunchedEffect(state.syncError) {
+        state.syncError?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var capturedEvidencePaths by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
@@ -1665,6 +1801,40 @@ fun RequesterScreen(
         state.hasCurrentIncidentStatus,
         state.refreshInProgress,
     )
+    var activeEditNowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeIncident?.id, activeIncident?.requesterLastEditedAt) {
+        while (activeIncident != null && activeIncident.requesterEditCount > 0) {
+            activeEditNowMillis = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val activeEditLastAtMillis = activeIncident?.requesterLastEditedAt?.let {
+        runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+    }
+    val activeEditCooldownSeconds = if (
+        (activeIncident?.requesterEditCount ?: 0) <= 0 || activeEditLastAtMillis == null
+    ) 0L else (((activeEditLastAtMillis + 60_000L - activeEditNowMillis).coerceAtLeast(0L) + 999L) / 1000L)
+    val historyIncidents = requesterHistoryIncidents(state.incidents, activeIncident?.id)
+    LaunchedEffect(requestedEditIncidentId, state.incidents, requesterActionsEnabled) {
+        val requestedId = requestedEditIncidentId ?: return@LaunchedEffect
+        if (!requesterActionsEnabled) return@LaunchedEffect
+        val editing = state.incidents.firstOrNull { it.id == requestedId }
+        if (editing == null || editing.status != IncidentStatus.PENDING) {
+            onRequesterEditOpened()
+            return@LaunchedEffect
+        }
+        incidentToEdit = editing
+        editType = editing.type
+        editDescription = editing.description.orEmpty()
+        editLocationNotes = editing.locationNotes.orEmpty()
+        editLatitude = editing.latitude
+        editLongitude = editing.longitude
+        editAccuracyM = editing.accuracyM
+        editLocationRecordedAt = editing.locationRecordedAt
+        editLocationSource = editing.locationSource ?: if (editing.latitude == null) "none" else "gps"
+        vm.loadIncidentMediaForEdit(editing.id)
+        onRequesterEditOpened()
+    }
     LaunchedEffect(state.draftRestoreComplete, state.restoredDraft) {
         val draft = state.restoredDraft ?: return@LaunchedEffect
         if (restoredDraftApplied) return@LaunchedEffect
@@ -1890,15 +2060,15 @@ fun RequesterScreen(
         if (activeIncident != null) item {
             Card(
                 modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1909,7 +2079,7 @@ fun RequesterScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                "Active emergency",
+                                "Active request",
                                 modifier = Modifier.semantics { heading() },
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
@@ -1925,16 +2095,117 @@ fun RequesterScreen(
                             activeIncident.status,
                         )
                     }
-                    Text(
-                        requesterRequestLabel(activeIncident.id, state.incidents),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val activeRequestSequence = requesterSequenceNumber(activeIncident.id, state.incidents)
+                    if (activeRequestSequence > 0) {
+                        Text(
+                            "Your request #$activeRequestSequence",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            requesterRequestLabel(activeIncident.id, state.incidents),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        val submitted = formatTime(activeIncident.createdAt)
+                        if (submitted.isNotBlank()) {
+                            Text(
+                                "Submitted $submitted",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    val activeIncidentHasValidPin = hasValidIncidentLocationPin(activeIncident)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = if (activeIncidentHasValidPin) {
+                                "Emergency location pin recorded"
+                            } else {
+                                "Emergency location pin needs review"
+                            }
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            contentDescription = null,
+                            tint = if (activeIncidentHasValidPin) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            if (activeIncidentHasValidPin) "Location pin recorded"
+                            else "Location pin needs review",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (activeIncidentHasValidPin) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    activeIncident.locationNotes?.trim()?.takeIf { it.isNotEmpty() }?.let { accessNote ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "LANDMARK / ACCESS NOTE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                accessNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     Text(
                         activeIncident.status.requesterDescription,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (activeIncident.status == IncidentStatus.PENDING && activeIncident.requesterEditCount > 0) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                            shape = MaterialTheme.shapes.small,
+                            color = if (activeEditCooldownSeconds > 0) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    if (activeEditCooldownSeconds > 0) "Next edit available" else "Editing available",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    if (activeEditCooldownSeconds > 0)
+                                        "%02d:%02d".format(Locale.US, activeEditCooldownSeconds / 60, activeEditCooldownSeconds % 60)
+                                    else "Now",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
                     if (activeIncidents.size > 1) {
                         Text(
                             "Multiple active requests found. Contact dispatch before sending another SOS.",
@@ -1953,7 +2224,7 @@ fun RequesterScreen(
                     ) {
                         Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open incident messages")
+                        Text("Messages")
                     }
                     if (activeIncident.status == com.tacresq.app.data.model.IncidentStatus.PENDING) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1968,7 +2239,6 @@ fun RequesterScreen(
                                     editAccuracyM = activeIncident.accuracyM
                                     editLocationRecordedAt = activeIncident.locationRecordedAt
                                     editLocationSource = activeIncident.locationSource ?: if (activeIncident.latitude == null) "none" else "gps"
-                                    confirmingEdit = false
                                 },
                                 enabled = !state.sending && requesterActionsEnabled,
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
@@ -2003,64 +2273,25 @@ fun RequesterScreen(
         ) item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(15.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(13.dp),
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = CircleShape,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.LocationOn,
-                                contentDescription = null,
-                                modifier = Modifier.padding(13.dp).size(25.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "REQUEST ASSISTANCE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    letterSpacing = 1.2.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
-                            )
-                            Text(
-                                "Need emergency help?",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.inverseOnSurface,
-                            )
-                        }
-                    }
+                    Text("Request emergency help", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Share what happened and where. Device location is optional.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.82f),
+                        "A fresh GPS or map pin is required before sending.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
                         onClick = { showRequestForm = true },
                         enabled = !state.sending && !state.loading && requesterActionsEnabled,
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
                     ) {
                         if (state.loading || state.refreshInProgress) {
                             CircularProgressIndicator(
@@ -2070,9 +2301,7 @@ fun RequesterScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Checking requests…")
                         } else {
-                            Icon(Icons.Filled.AddAlert, contentDescription = null, modifier = Modifier.size(19.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Request emergency help", fontWeight = FontWeight.Bold)
+                            Text("Start request", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -2080,7 +2309,15 @@ fun RequesterScreen(
         }
 
         if (state.syncError != null) {
-            item { SyncStatus(state.lastSyncedAtEpochMs, state.syncError) }
+            item {
+                SyncStatus(
+                    lastSyncedAtEpochMs = state.lastSyncedAtEpochMs,
+                    error = null,
+                    actionLabel = "Retry",
+                    actionEnabled = !state.refreshInProgress,
+                    onAction = vm::refresh,
+                )
+            }
         }
 
         if (state.isShowingCachedIncidentStatuses) item {
@@ -2193,8 +2430,61 @@ fun RequesterScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                        "Step $requestStep of 3 · " + when (requestStep) {
+                        Row(
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = "Emergency request progress, step $requestStep of 3"
+                            progressBarRangeInfo = ProgressBarRangeInfo(
+                                current = requestStep.toFloat(),
+                                range = 1f..3f,
+                                steps = 2,
+                            )
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf("Details", "Location", "Review").forEachIndexed { stepIndex, stepLabel ->
+                            val stepNumber = stepIndex + 1
+                            val isCurrent = stepNumber == requestStep
+                            val isComplete = stepNumber < requestStep
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(30.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = when {
+                                        isCurrent -> MaterialTheme.colorScheme.primary
+                                        isComplete -> MaterialTheme.colorScheme.secondaryContainer
+                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    contentColor = when {
+                                        isCurrent -> MaterialTheme.colorScheme.onPrimary
+                                        isComplete -> MaterialTheme.colorScheme.onSecondaryContainer
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            if (isComplete) "✓" else stepNumber.toString(),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    stepLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        when (requestStep) {
                             1 -> "Details"
                             2 -> "Location"
                             else -> "Review"
@@ -2202,25 +2492,6 @@ fun RequesterScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().semantics {
-                            progressBarRangeInfo = ProgressBarRangeInfo(
-                                current = requestStep.toFloat(),
-                                range = 1f..3f,
-                                steps = 2,
-                            )
-                        },
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        repeat(3) { stepIndex ->
-                            Surface(
-                                modifier = Modifier.weight(1f).height(4.dp),
-                                shape = RoundedCornerShape(50),
-                                color = if (stepIndex < requestStep) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                            ) {}
-                        }
-                    }
                     when (requestStep) {
                         1 -> {
                             Text("Emergency type (required)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
@@ -2317,7 +2588,7 @@ fun RequesterScreen(
                         2 -> {
                             Text("Confirm your location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                             Text(
-                                "Your location is not tracked continuously. Share a one-time device location pin, choose a map pin, or continue without a device location.",
+                                "Your location is not tracked continuously. Share a one-time device location pin or choose the incident location on the map. A location pin is required to send.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -2333,6 +2604,15 @@ fun RequesterScreen(
                                     onPermissionResult = { granted -> if (granted) requestLocationAfterPermission() else vm.onLocationDenied() },
                                     onError = { vm.onLocationButtonError() })
                             }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                                Text("OR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                             OutlinedButton(
                                 onClick = { showManualPinPicker = true },
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -2344,8 +2624,14 @@ fun RequesterScreen(
                             }
                             when {
                                 freshFix != null -> LocationFixCard(freshFix, onClear = vm::clearLocationFix)
-                                state.locationFix != null -> LocationNoticeCard("Location pin expired", "This pin will not be sent. Capture a fresh device location, choose a map pin again, or continue without a pin.")
-                                !state.capturingLocation -> LocationNoticeCard("No device location pin", "Add a landmark or continue without a device location.")
+                                state.locationFix != null -> LocationNoticeCard(
+                                    "Location pin expired",
+                                    locationRequirementError ?: "This pin will not be sent. Capture a fresh device location or choose a map pin again before continuing.",
+                                )
+                                !state.capturingLocation -> LocationNoticeCard(
+                                    "No location pin selected",
+                                    locationRequirementError ?: "Capture a one-time device location or choose the incident location on the map. Landmark details are optional and cannot replace the pin.",
+                                )
                             }
                             state.locationError?.let { Banner(it, isError = true, onDismiss = vm::dismissMessages) }
                             OutlinedTextField(
@@ -2353,16 +2639,14 @@ fun RequesterScreen(
                                 onValueChange = {
                                     if (it.length <= 500) {
                                         locationNotes = it
-                                        if (it.isNotBlank()) locationRequirementError = null
                                     }
                                 },
-                                label = { Text(if (freshFix == null) "Landmark or access detail (required without a pin)" else "Landmark or access detail (optional)") },
-                                isError = freshFix == null && locationRequirementError != null,
+                                label = { Text("Landmark or access detail (optional)") },
                                 supportingText = {
-                                    when {
-                                        freshFix != null -> Text("Optional: add a building, entrance, floor, or nearby landmark.")
-                                        locationRequirementError != null -> Text(locationRequirementError!!)
-                                        else -> Text("Required when no device or map pin is attached. Add a place dispatch can locate.")
+                                    if (freshFix != null) {
+                                        Text("Optional: add a building, entrance, floor, or nearby landmark.")
+                                    } else {
+                                        Text("Optional reference only; it cannot replace the required location pin.")
                                     }
                                 },
                                 minLines = 2,
@@ -2374,28 +2658,67 @@ fun RequesterScreen(
                                 Button(
                                     onClick = {
                                         val hasFreshPin = state.locationFix?.let(vm::isFresh) == true
-                                        if (!hasFreshPin && locationNotes.isBlank()) {
-                                            locationRequirementError = "Add a location pin or a landmark/access detail before continuing."
+                                        val requirementError = requesterLocationRequirementError(hasFreshPin)
+                                        if (requirementError != null) {
+                                            locationRequirementError = requirementError
                                         } else {
                                             locationRequirementError = null
                                             vm.expireStaleLocation()
                                             requestStep = 3
                                         }
                                     },
-                                    enabled = !state.capturingLocation,
+                                    enabled = !state.capturingLocation && requesterActionsEnabled,
                                     modifier = Modifier.weight(1f).height(52.dp),
                                 ) { Text("Review", maxLines = 1, softWrap = false) }
                             }
                         }
                         else -> {
-                            Text("Review before sending", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                            Text("Emergency type: ${selectedType?.label ?: "Not selected"}", fontWeight = FontWeight.SemiBold)
-                            description.trim().takeIf { it.isNotEmpty() }?.let { Text("Details: $it") }
+                            Text("Review before sending", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                            Text(
+                                "Check the incident details and one-time location pin before sending your SOS.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("EMERGENCY DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                    Text(selectedType?.label ?: "Emergency type not selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    description.trim().takeIf { it.isNotEmpty() }?.let { details ->
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Text("ADDITIONAL DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                        Text(details, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                            Text("INCIDENT LOCATION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                             if (freshFix != null) LocationFixCard(freshFix, onClear = { vm.clearLocationFix(); requestStep = 2 })
+                            else LocationNoticeCard("Location pin required", "Go back and capture a one-time device location or choose the incident location on the map. A landmark note is not a substitute for coordinates.")
                             if (freshFix != null) Text("This one-time pin is sent; ongoing tracking is not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else LocationNoticeCard("Sending without a device location pin", "Dispatch may need to call you to confirm the exact location.")
-                            locationNotes.trim().takeIf { it.isNotEmpty() }?.let { Text("Landmark/access detail: $it") }
-                            Text("Optional evidence · up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).")
+                            locationNotes.trim().takeIf { it.isNotEmpty() }?.let { accessNote ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("LANDMARK / ACCESS NOTE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                        Text(accessNote, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("EVIDENCE (OPTIONAL)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             OutlinedButton(
                                 onClick = { showEvidenceSourceDialog = true },
                                 enabled = !state.sending && !preparingMedia,
@@ -2406,32 +2729,45 @@ fun RequesterScreen(
                                 Text("Add evidence (${selectedMediaUris.size}/5)")
                             }
                             selectedMediaUris.forEach { uri ->
-                                Row(
+                                Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
-                                    val selectedMime = context.contentResolver.getType(uri).orEmpty()
-                                    RequesterMediaThumbnail(uri)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(uri.lastPathSegment ?: "Selected attachment", style = MaterialTheme.typography.bodySmall)
-                                        Text(
-                                            selectedMime.ifBlank { "File type unavailable" },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        val selectedMime = context.contentResolver.getType(uri).orEmpty()
+                                        RequesterMediaThumbnail(uri)
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                uri.lastPathSegment ?: "Selected attachment",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                selectedMime.ifBlank { "File type unavailable" },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                val uriString = uri.toString()
+                                                capturedEvidencePaths[uriString]?.let { path ->
+                                                    runCatching { File(path).delete() }
+                                                }
+                                                capturedEvidencePaths = capturedEvidencePaths - uriString
+                                                selectedMediaUriStrings = selectedMediaUriStrings - uriString
+                                            },
+                                            enabled = !state.sending && !preparingMedia,
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                        ) { Text("Remove") }
                                     }
-                                    TextButton(
-                                        onClick = {
-                                            val uriString = uri.toString()
-                                            capturedEvidencePaths[uriString]?.let { path ->
-                                                runCatching { File(path).delete() }
-                                            }
-                                            capturedEvidencePaths = capturedEvidencePaths - uriString
-                                            selectedMediaUriStrings = selectedMediaUriStrings - uriString
-                                        },
-                                        enabled = !state.sending && !preparingMedia,
-                                    ) { Text("Remove") }
                                 }
                             }
                             mediaSelectionError?.let {
@@ -2444,9 +2780,7 @@ fun RequesterScreen(
                                 }
                             }
                             Text("Only send if help is needed now.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { requestStep = 2 }, enabled = !state.sending, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
-                                Button(
+                            Button(
                                     onClick = {
                                         val type = selectedType ?: return@Button
                                         scope.launch {
@@ -2515,16 +2849,21 @@ fun RequesterScreen(
                                             }
                                         }
                                     },
-                                    enabled = selectedType != null && requesterActionsEnabled &&
+                                    enabled = selectedType != null && freshFix != null && requesterActionsEnabled &&
                                         !state.sending && !preparingMedia && !state.capturingLocation &&
                                         !state.pendingSosCheckInProgress && state.pendingSosCheckError == null,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                                    shape = MaterialTheme.shapes.large,
                                 ) {
                                     if (state.sending) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                     else Text("Send SOS", fontWeight = FontWeight.Bold)
                                 }
-                            }
+                            TextButton(
+                                onClick = { requestStep = 2 },
+                                enabled = !state.sending,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { Text("Back to location") }
                         }
                     }
                 }
@@ -2564,8 +2903,10 @@ fun RequesterScreen(
             }
         }
 
-        if (state.loading || (state.hasCurrentIncidentStatus && !state.isShowingCachedIncidentStatuses)) {
-            item { SectionHeading("My requests") }
+        if (state.loading || historyIncidents.isNotEmpty()) {
+            item {
+                SectionHeading(if (activeIncidents.size > 1) "Other requests" else "Request history")
+            }
         }
         if (state.loading && state.incidents.isEmpty()) {
             item {
@@ -2611,14 +2952,11 @@ fun RequesterScreen(
                 }
             }
         }
-        items(state.incidents, key = { it.id }) { incident ->
-            IncidentCard(incident, statusLabel = incident.status.requesterLabel) {
-                Text(
-                    requesterHistoryLabel(incident.id, state.incidents),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        items(historyIncidents, key = { it.id }) { incident ->
+            RequesterHistoryCard(
+                incident = incident,
+                localSequence = requesterSequenceNumber(incident.id, state.incidents),
+            )
         }
     }
 
@@ -2638,6 +2976,9 @@ fun RequesterScreen(
 
     if (incidentToEdit != null && !confirmingEdit) {
         val editing = incidentToEdit!!
+        val editingStillPending = state.incidents.any {
+            it.id == editing.id && it.status == IncidentStatus.PENDING
+        }
         AlertDialog(
             onDismissRequest = { if (!state.sending && !state.editMediaBusy) { incidentToEdit = null; confirmingEdit = false } },
             title = { Text("Edit " + requesterRequestLabel(editing.id, state.incidents)) },
@@ -2662,6 +3003,7 @@ fun RequesterScreen(
                         value = editDescription,
                         onValueChange = { if (it.length <= 2000) editDescription = it },
                         label = { Text("What is happening?") },
+                        supportingText = { Text("${editDescription.length}/2000") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         maxLines = 4,
@@ -2670,6 +3012,7 @@ fun RequesterScreen(
                         value = editLocationNotes,
                         onValueChange = { if (it.length <= 500) editLocationNotes = it },
                         label = { Text("Location landmark or access note") },
+                        supportingText = { Text("${editLocationNotes.length}/500") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 1,
                         maxLines = 3,
@@ -2711,11 +3054,13 @@ fun RequesterScreen(
                                 )
                             }
                             TextButton(
-                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading,
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 onClick = { previewingEditMedia = attachment },
                             ) { Text("Preview") }
                             TextButton(
-                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading,
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 onClick = {
                                     editMediaSelectionError = null
                                     editReplacementAttachmentId = attachment.attachmentId
@@ -2723,7 +3068,8 @@ fun RequesterScreen(
                                 },
                             ) { Text("Replace") }
                             TextButton(
-                                enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading,
+                                enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading,
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 onClick = { vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId) },
                             ) { Text("Remove") }
                         }
@@ -2733,9 +3079,9 @@ fun RequesterScreen(
                             editReplacementAttachmentId = null
                             showEditEvidenceSourceDialog = true
                         },
-                        enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading &&
+                        enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading &&
                             state.editMediaAttachments.size < 5,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Add photos or videos (${state.editMediaAttachments.size}/5)") }
                     state.editMediaError?.let {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2750,9 +3096,9 @@ fun RequesterScreen(
                     editMediaSelectionError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (!requesterActionsEnabled) {
+                    if (!requesterActionsEnabled || !editingStillPending) {
                         Text(
-                            "Attachment changes are paused until the latest request status is confirmed.",
+                            "Attachment changes are paused until the latest request status is confirmed and this request remains pending.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -2772,7 +3118,8 @@ fun RequesterScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !state.sending && !state.editMediaBusy && !state.editMediaLoading &&
+                    enabled = requesterActionsEnabled && editingStillPending &&
+                        !state.sending && !state.editMediaBusy && !state.editMediaLoading &&
                         (editCooldownSeconds == 0L || urgentLocationCorrection),
                     onClick = {
                         if (editing.requesterEditCount == 0) {
@@ -2983,11 +3330,15 @@ fun RequesterScreen(
                 Text("This will cancel the request only if dispatch has not assigned a unit. If a unit has already been assigned, the server will reject cancellation so you can contact dispatch instead.")
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val id = incidentToCancel
-                    incidentToCancel = null
-                    if (id != null) vm.cancelPendingIncident(id)
-                }) { Text("Confirm cancellation") }
+                TextButton(
+                    enabled = requesterActionsEnabled && !state.sending &&
+                        incidentToCancel?.let { id -> state.incidents.any { it.id == id && it.status == IncidentStatus.PENDING } } == true,
+                    onClick = {
+                        val id = incidentToCancel
+                        incidentToCancel = null
+                        if (id != null) vm.cancelPendingIncident(id)
+                    },
+                ) { Text("Confirm cancellation") }
             },
             dismissButton = {
                 TextButton(onClick = { incidentToCancel = null }) { Text("Keep request") }
@@ -3211,39 +3562,63 @@ private fun LocationFixCard(fix: GeoFix, onClear: () -> Unit) {
     val accuracy = fix.accuracyM?.let { "±${ceil(it.toDouble()).toInt()} m" } ?: "not reported"
     val captured = runCatching { formatTime(Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString()) }
         .getOrDefault("just now")
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (fix.manuallySelected) "Map pin selected" else "One-time device location ready",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                if (fix.manuallySelected) "Coordinates chosen by you on the map · selected $captured"
-                else "Reported accuracy: $accuracy · captured $captured",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (!fix.manuallySelected) Text(
-                if (fix.hasPrecisePermission) "Precise location access was granted for this action."
-                else "Approximate location access is active; the pin may be broad.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!fix.manuallySelected && (fix.accuracyM == null || fix.accuracyM > 100f)) {
-                Text(
-                    "This fix is broad or has no reported accuracy. Add a landmark, or remove the location pin if you can't confirm it identifies you.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+    Surface(
+        modifier = Modifier.fillMaxWidth().semantics {
+            contentDescription = if (fix.manuallySelected) {
+                "Manual incident location pin selected"
+            } else {
+                "One-time device location pin ready"
             }
-            TextButton(onClick = onClear) { Text("Remove location pin") }
+        },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                Icons.Filled.LocationOn,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (fix.manuallySelected) "Map pin selected" else "One-time device location ready",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (fix.manuallySelected) "Coordinates chosen by you on the map · selected $captured"
+                    else "Reported accuracy: $accuracy · captured $captured",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (!fix.manuallySelected) Text(
+                    if (fix.hasPrecisePermission) "Precise location access was granted for this action."
+                    else "Approximate location access is active; the pin may be broad.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                if (!fix.manuallySelected && (fix.accuracyM == null || fix.accuracyM > 100f)) {
+                    Text(
+                        "This fix is broad or has no reported accuracy. If it does not identify the incident location, choose a map pin instead.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                TextButton(
+                    onClick = onClear,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                ) { Text("Remove location pin") }
+            }
         }
     }
 }
-
 @Composable
 private fun LocationNoticeCard(title: String, text: String) {
     Card(
@@ -3280,48 +3655,16 @@ private fun ManualLocationPickerDialog(
         MapView(context).apply {
             contentDescription = "Emergency location picker. Move the map beneath the fixed center pin to select the incident location."
             onCreate(null)
-            setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true
-                false
-            }
-        }
-    }
-    androidx.compose.runtime.DisposableEffect(mapView) {
-        mapView.addOnDidFailLoadingMapListener {
-            mapDataLoaded = false
-            mapLoadError = true
-        }
-        mapView.addOnDidFinishLoadingMapListener {
-            mapDataLoaded = true
-            mapLoadError = false
-        }
-        mapView.getMapAsync { map ->
-            mapLibreMap = map
-            map.addOnCameraIdleListener {
-                map.cameraPosition.target?.let { target ->
-                    centerCoordinates.value = target.latitude to target.longitude
-                }
-            }
-            map.setStyle(REQUESTER_MAP_STYLE_URL) {
-                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(LatLng(initialLatitude, initialLongitude))
-                    .zoom(16.5)
-                    .build()
-                mapStyleLoaded = true
-            }
-        }
-        onDispose {
-            mapView.onDestroy()
-            mapLibreMap = null
-            mapStyleLoaded = false
-            mapDataLoaded = false
         }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(mapView, lifecycleOwner) {
+        var disposed = false
         var mapIsStarted = false
         var mapIsResumed = false
-        val observer = LifecycleEventObserver { _, event ->
+        var cameraIdleListener: MapLibreMap.OnCameraIdleListener? = null
+        val lifecycle = lifecycleOwner.lifecycle
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> {
                     if (!mapIsStarted) {
@@ -3358,24 +3701,83 @@ private fun ManualLocationPickerDialog(
                 else -> Unit
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        lifecycle.addObserver(lifecycleObserver)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !mapIsStarted) {
             mapView.onStart()
             mapIsStarted = true
         }
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !mapIsResumed) {
             mapView.onResume()
             mapIsResumed = true
         }
+        val failLoadingListener = MapView.OnDidFailLoadingMapListener {
+            if (!disposed) {
+                mapDataLoaded = false
+                mapLoadError = true
+            }
+        }
+        val finishLoadingListener = MapView.OnDidFinishLoadingMapListener {
+            if (!disposed) {
+                mapDataLoaded = true
+                mapLoadError = false
+            }
+        }
+        mapView.addOnDidFailLoadingMapListener(failLoadingListener)
+        mapView.addOnDidFinishLoadingMapListener(finishLoadingListener)
+        mapView.getMapAsync { map ->
+            if (disposed) return@getMapAsync
+            mapLibreMap = map
+            val cameraListener = MapLibreMap.OnCameraIdleListener {
+                if (!disposed) {
+                    map.cameraPosition.target?.let { target ->
+                        if (target.latitude.isFinite() && target.longitude.isFinite()) {
+                            centerCoordinates.value = target.latitude to target.longitude
+                            // A pinch-zoom or other touch is not proof that the user
+                            // moved the incident pin away from the city fallback.
+                            if (startsAtTaclobanDefault &&
+                                (abs(target.latitude - initialLatitude) >= 0.0001 ||
+                                    abs(target.longitude - initialLongitude) >= 0.0001)
+                            ) {
+                                userAdjustedMap = true
+                            }
+                        }
+                    }
+                }
+            }
+            cameraIdleListener = cameraListener
+            map.addOnCameraIdleListener(cameraListener)
+            map.setStyle(REQUESTER_MAP_STYLE_URL) {
+                if (disposed || mapLibreMap !== map) return@setStyle
+                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(LatLng(initialLatitude, initialLongitude))
+                    .zoom(16.5)
+                    .build()
+                // Style initialization restores the starting camera, so it must
+                // also clear any pre-style gesture from the fallback-pin guard.
+                if (startsAtTaclobanDefault) userAdjustedMap = false
+                mapStyleLoaded = true
+            }
+        }
         onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+            disposed = true
+            mapView.removeOnDidFailLoadingMapListener(failLoadingListener)
+            mapView.removeOnDidFinishLoadingMapListener(finishLoadingListener)
+            lifecycle.removeObserver(lifecycleObserver)
+            cameraIdleListener?.let { listener ->
+                mapLibreMap?.removeOnCameraIdleListener(listener)
+            }
+            cameraIdleListener = null
             if (mapIsResumed) mapView.onPause()
             if (mapIsStarted) mapView.onStop()
+            mapView.onDestroy()
+            mapLibreMap = null
+            mapStyleLoaded = false
+            mapDataLoaded = false
         }
     }
 
-    // LifeLink-inspired: the map is the screen, with compact floating controls and a
-    // persistent bottom confirmation surface instead of a small AlertDialog preview.
+    // Keep the map as the primary surface, with compact floating controls and a
+    // persistent bottom confirmation area instead of a small AlertDialog preview.
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -3442,6 +3844,10 @@ private fun ManualLocationPickerDialog(
 
                 androidx.compose.material3.FilledTonalIconButton(
                     onClick = {
+                        // Returning to the city fallback must require a new deliberate
+                        // pan; otherwise a prior drag could authorize Tacloban's default
+                        // center as the incident location.
+                        if (startsAtTaclobanDefault) userAdjustedMap = false
                         mapLibreMap?.animateCamera(
                             CameraUpdateFactory.newLatLngZoom(
                                 LatLng(initialLatitude, initialLongitude),
@@ -3481,7 +3887,7 @@ private fun ManualLocationPickerDialog(
                         )
                         Text(
                             when {
-                                mapLoadError -> "Map data is unavailable. Cancel and share a landmark instead."
+                                mapLoadError -> "Map data is unavailable. Close the map and retry device location, or try the map again later. A landmark note cannot replace coordinates."
                                 !mapStyleLoaded -> "Loading map data…"
                                 startsAtTaclobanDefault && !userAdjustedMap -> "Move the map before confirming."
                                 else -> "Map pin only; it does not report device-location accuracy. Confirm the center pin marks the emergency site."
@@ -3499,8 +3905,13 @@ private fun ManualLocationPickerDialog(
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             ) { Text("Cancel") }
                             Button(
-                                enabled = mapStyleLoaded && !mapLoadError &&
-                                    (!startsAtTaclobanDefault || userAdjustedMap),
+                                enabled = canConfirmRequesterMapLocation(
+                                    mapStyleLoaded = mapStyleLoaded,
+                                    mapDataLoaded = mapDataLoaded,
+                                    mapLoadError = mapLoadError,
+                                    startsAtTaclobanDefault = startsAtTaclobanDefault,
+                                    userAdjustedMap = userAdjustedMap,
+                                ),
                                 onClick = {
                                     // Read the live camera target at confirmation time; the
                                     // idle listener only drives the displayed coordinate label.
