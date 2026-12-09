@@ -3,12 +3,44 @@ package com.tacresq.app.ui.requester
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
 import com.tacresq.app.data.model.IncidentType
+import com.tacresq.app.ui.common.hasValidIncidentLocationPin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RequesterScreenLogicTest {
+    @Test
+    fun gpsPinRequiresValidCoordinatesTimestampAndAccuracyMetadata() {
+        val valid = incident(20L, "2026-12-09T00:00:00Z").copy(
+            latitude = 11.2445,
+            longitude = 125.0032,
+            accuracyM = 18f,
+            locationRecordedAt = "2026-12-09T00:00:00Z",
+            locationSource = "gps",
+        )
+        assertTrue(hasValidIncidentLocationPin(valid))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(locationRecordedAt = null)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = null)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = Float.NaN)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(latitude = 91.0)))
+    }
+
+    @Test
+    fun manualPinRequiresTimestampAndMustNotClaimGpsAccuracy() {
+        val valid = incident(21L, "2026-12-09T00:00:00Z").copy(
+            latitude = 11.2445,
+            longitude = 125.0032,
+            accuracyM = null,
+            locationRecordedAt = "2026-12-09T00:00:00Z",
+            locationSource = "manual",
+        )
+        assertTrue(hasValidIncidentLocationPin(valid))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(locationRecordedAt = null)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = 10f)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(locationSource = "none")))
+    }
+
     @Test
     fun activeRequesterRequestIsNotDuplicatedInHomeHistory() {
         val incidents = listOf(
