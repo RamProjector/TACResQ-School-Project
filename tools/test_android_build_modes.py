@@ -51,10 +51,15 @@ checks = {
         and 'android:scheme="${authRedirectScheme}"' in (ROOT / "app/src/main/AndroidManifest.xml").read_text(),
     "Supabase debug and release retain the configured callback scheme":
         'manifestPlaceholders["authRedirectScheme"] = "tacresq"' in gradle,
-    "CI builds demo debug APK":
-        "Build demo-mode debug APK" in workflow and "./gradlew --build-cache assembleDebug" in workflow,
-    "CI separately builds Supabase debug APK":
-        "Build Supabase-mode debug APK" in workflow and "./gradlew --build-cache assembleDebug -PuseSupabase=true" in workflow,
+    "CI builds demo debug APK and runs all debug verification tasks in one Gradle invocation":
+        "Build demo APK and run debug verification tasks" in workflow
+        and "./gradlew --build-cache assembleDebug testDebugUnitTest assembleDebugAndroidTest lintDebug" in workflow,
+    "CI separately builds and verifies the Supabase debug APK":
+        "Build and verify Supabase-mode debug APK" in workflow
+        and "./gradlew --build-cache assembleDebug verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true" in workflow,
+    "CI verifies production Firebase resources before building the release APK":
+        "Verify production Firebase resources and build release APK" in workflow
+        and "./gradlew --build-cache verifyReleaseFirebaseConfiguration assembleRelease" in workflow,
     "manual APK workflows install the compileSdk 37.2 platform only when missing":
         all('platforms;android-37.2' in source and 'Install missing Android SDK components' in source for source in (real_backend_workflow, test_apk_workflow)),
     "manual APK workflows generate the required GPS map asset and preserve incremental build outputs":
