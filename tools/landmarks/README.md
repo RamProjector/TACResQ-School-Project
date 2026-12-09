@@ -242,6 +242,18 @@ landmark layer is empty. A release build must therefore include a successfully
 generated dataset. The on-map attribution identifies OpenStreetMap contributors
 and the ODbL 1.0 license.
 
+GPS map acceptance checks:
+
+- At city scale (zoom 12+), the reference layer shows small points distinct
+  from incident and responder pins; names appear only when zoomed in (14.5+).
+- Tapping a visible reference opens its name, category, and OSM element ID in
+  the map sheet, with an explicit orientation-only / unverified-availability
+  disclosure.
+- Incident and responder targets take priority when their touch areas overlap
+  a landmark, so guidance points cannot intercept emergency map actions.
+- A missing or unreadable asset reports that landmark guidance is unavailable
+  while leaving incident and responder map layers usable.
+
 ## Outputs
 
 - `generated/tacloban_landmarks.geojson`: point features suitable for map display.
