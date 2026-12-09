@@ -41,4 +41,6 @@ assert "destinationBeforeMap = destination" in app_root
 assert "destination = destinationBeforeMap" in app_root
 assert "onClick = onBack" in map_screen
 assert "BackHandler" in map_screen
+assert "BackHandler(enabled = true) { selectedReviewIncidentId = null }" in responder
+assert "BackHandler(enabled = true) { vm.closeIncidentReview() }" in dispatcher
 print("PASS: responder incident review, role-specific actions, and review-to-map return state are contract-checked.")

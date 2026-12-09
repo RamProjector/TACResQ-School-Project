@@ -1,5 +1,7 @@
 package com.tacresq.app.ui.responder
 
+import androidx.activity.compose.BackHandler
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -550,6 +552,8 @@ fun ResponderScreen(
     var selectedReviewIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedReviewIncident = selectedReviewIncidentId?.let { id -> state.incidents.firstOrNull { it.id == id } ?: state.claimableIncidents.firstOrNull { it.id == id } }
     if (selectedReviewIncident != null) {
+        // Hardware Back and Android's edge-swipe Back dismiss the review just like its visible Back action.
+        BackHandler(enabled = true) { selectedReviewIncidentId = null }
         val incident = selectedReviewIncident
         val assignedIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
         val isClaimable = state.claimableIncidents.any { it.id == incident.id }

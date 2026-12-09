@@ -4449,3 +4449,5 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Validation: Settings source contract and Admin frontend build were successful on the prior PR head; this follow-up needs a fresh exact-head run. Manual visual review remains not run.
 
 - Final alignment pass: restored explicit inline-flex centering for Settings navigation buttons after removing the older style block that had provided it. Added a regression assertion so the compact tabs remain vertically aligned.
+
+- Screenshot review of the latest Admin browser capture found the page-level Settings glyph remained; removed only that decorative heading glyph while retaining the shared sidebar navigation icon.

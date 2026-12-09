@@ -22,6 +22,8 @@ assert 'if (route === "settings" && params.get("adminSettings") === "security") 
 assert '"security"' not in TYPES
 assert 'settingsPage === "security"' not in WORKSPACE
 
+assert 'activeSection === "settings" ? " admin-heading--settings" : ""' in CONSOLE
+assert '.admin-workspace > .admin-heading.admin-heading--settings .admin-heading__icon { display:none; }' in COMPOSITION
 assert 'import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace"' in CONSOLE
 assert '<AdminSecurityWorkspace' in CONSOLE
 for component in ("AdminTotpSettings", "AdminPasswordSettings", "AdminSecurityStatus", "AdminPasskeys"):

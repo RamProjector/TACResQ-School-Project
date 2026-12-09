@@ -981,3 +981,5 @@
 .admin-workspace .admin-activity-log *{ scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
 
+/* Settings keeps the page title but removes its duplicate decorative heading glyph. */
+.admin-workspace > .admin-heading.admin-heading--settings .admin-heading__icon { display:none; }
