@@ -71,4 +71,12 @@ if landmark_state_index < 0 or initial_selection_effect_index < 0 or landmark_st
 if "Icons.Default.Info" in map_source:
     raise SystemExit("GPS map landmark details must use an icon available in the configured icon set.")
 
+security_workflow = (ROOT / ".github/workflows/security.yml").read_text()
+security_asset_step = security_workflow.find("Generate Tacloban GPS-map guidance asset for Android extraction")
+security_build_step = security_workflow.find("Build Android source for CodeQL")
+if security_asset_step < 0 or security_build_step < 0 or security_asset_step > security_build_step:
+    raise SystemExit("Android CodeQL must generate its required GPS map asset before Gradle extraction.")
+if 'feature.get("properties", {}).get("map_role") != "gps_map_reference"' not in security_workflow:
+    raise SystemExit("Android CodeQL must validate the generated GPS map asset.")
+
 print("GPS map landmark guidance contract passed.")
