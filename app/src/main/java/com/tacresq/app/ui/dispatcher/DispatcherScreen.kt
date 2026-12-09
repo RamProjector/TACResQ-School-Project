@@ -2,6 +2,7 @@ package com.tacresq.app.ui.dispatcher
 
 import androidx.activity.compose.BackHandler
 
+import android.net.Uri
 import android.widget.VideoView
 import android.widget.MediaController
 import androidx.compose.foundation.Image
@@ -585,6 +586,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 loading = state.reviewMediaLoading,
                 error = state.reviewMediaError,
                 onDownload = vm::downloadIncidentMedia,
+                onStreamVideo = vm::streamIncidentMedia,
                 onRetry = vm::retryIncidentReviewMedia,
                 onBack = vm::closeIncidentReview,
                 onShowLocation = onShowLocation,
@@ -1415,6 +1417,7 @@ fun IncidentReviewScreen(
     loading: Boolean,
     error: String?,
     onDownload: suspend (String) -> Result<ByteArray>,
+    onStreamVideo: suspend (String) -> Result<String>,
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onShowLocation: (Long) -> Unit,
@@ -1427,6 +1430,9 @@ fun IncidentReviewScreen(
     val scope = rememberCoroutineScope()
     var imageBytes by remember(incident.id) { mutableStateOf<Map<String, ByteArray>>(emptyMap()) }
     var videoPaths by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var videoStreamUrls by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var streamingVideoIds by remember(incident.id) { mutableStateOf<Set<String>>(emptySet()) }
+    var videoStreamErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloadErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloading by remember(incident.id) { mutableStateOf<Set<String>>(emptySet()) }
     var videoPlaybackErrors by remember(incident.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -1434,6 +1440,61 @@ fun IncidentReviewScreen(
     val temporaryVideoFiles = remember(incident.id) { mutableListOf<File>() }
     DisposableEffect(incident.id) {
         onDispose { temporaryVideoFiles.forEach { it.delete() } }
+    }
+
+    fun requestVideoStream(attachment: IncidentMediaAttachment) {
+        val id = attachment.attachmentId
+        if (id in videoStreamUrls || id in streamingVideoIds) {
+            selectedAttachmentIndex = attachments.indexOfFirst { it.attachmentId == id }.takeIf { it >= 0 }
+            return
+        }
+        streamingVideoIds = streamingVideoIds + id
+        videoStreamErrors = videoStreamErrors - id
+        scope.launch {
+            onStreamVideo(attachment.storagePath)
+                .onSuccess { url ->
+                    videoStreamUrls = videoStreamUrls + (id to url)
+                    selectedAttachmentIndex = attachments.indexOfFirst { it.attachmentId == id }.takeIf { it >= 0 }
+                }
+                .onFailure { failure ->
+                    videoStreamErrors = videoStreamErrors + (
+                        id to (failure.message ?: "Video stream could not be started. Retry playback.")
+                    )
+                }
+            streamingVideoIds = streamingVideoIds - id
+        }
+    }
+
+    fun downloadAttachment(attachment: IncidentMediaAttachment) {
+        val id = attachment.attachmentId
+        if (id in downloading) return
+        downloading = downloading + id
+        downloadErrors = downloadErrors - id
+        scope.launch {
+            try {
+                onDownload(attachment.storagePath)
+                    .onSuccess { bytes ->
+                        if (attachment.mediaKind == "image") {
+                            imageBytes = imageBytes + (id to bytes)
+                        } else {
+                            val file = withContext(Dispatchers.IO) {
+                                val extension = attachment.storagePath.substringAfterLast('.', "mp4")
+                                File.createTempFile("tacresq-$id-", ".$extension", context.cacheDir)
+                                    .apply { writeBytes(bytes) }
+                            }
+                            temporaryVideoFiles += file
+                            videoPaths = videoPaths + (id to file.absolutePath)
+                        }
+                    }
+                    .onFailure { failure ->
+                        downloadErrors = downloadErrors + (
+                            id to (failure.message ?: "Attachment download failed. Tap to retry.")
+                        )
+                    }
+            } finally {
+                downloading = downloading - id
+            }
+        }
     }
 
     // Photo previews are loaded sequentially so the report shows submitted evidence inline.
@@ -1636,62 +1697,58 @@ fun IncidentReviewScreen(
                                     }
                                 }
                             }
-                            videoPath != null && attachment.mediaKind == "video" -> {
-                                OutlinedButton(
-                                    onClick = { selectedAttachmentIndex = attachments.indexOf(attachment) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Play video full screen") }
-                                videoPlaybackErrors[attachment.attachmentId]?.let { playbackError ->
-                                    Text(playbackError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(
+                            attachment.mediaKind == "video" -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(
+                                        enabled = attachment.attachmentId !in streamingVideoIds,
                                         onClick = {
-                                            videoPaths[attachment.attachmentId]?.let { File(it).delete() }
-                                            videoPaths = videoPaths - attachment.attachmentId
-                                            videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
+                                            if (videoStreamUrls[attachment.attachmentId] != null ||
+                                                videoPaths[attachment.attachmentId] != null
+                                            ) {
+                                                selectedAttachmentIndex = attachments.indexOf(attachment)
+                                            } else {
+                                                requestVideoStream(attachment)
+                                            }
                                         },
-                                    ) { Text("Reload video") }
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            when {
+                                                attachment.attachmentId in streamingVideoIds -> "Preparing video stream…"
+                                                videoStreamUrls[attachment.attachmentId] != null -> "Play streamed video"
+                                                videoPaths[attachment.attachmentId] != null -> "Play downloaded video"
+                                                else -> "Stream video"
+                                            },
+                                        )
+                                    }
+                                    TextButton(
+                                        enabled = attachment.attachmentId !in downloading,
+                                        onClick = { downloadAttachment(attachment) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            if (attachment.attachmentId in downloading) "Downloading…"
+                                            else "Download for offline",
+                                        )
+                                    }
+                                    videoStreamErrors[attachment.attachmentId]?.let {
+                                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        TextButton(onClick = { requestVideoStream(attachment) }) {
+                                            Text("Retry stream")
+                                        }
+                                    }
+                                    videoPlaybackErrors[attachment.attachmentId]?.let {
+                                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                             else -> {
                                 OutlinedButton(
                                     enabled = attachment.attachmentId !in downloading,
-                                    onClick = {
-                                        downloading = downloading + attachment.attachmentId
-                                        downloadErrors = downloadErrors - attachment.attachmentId
-                                        scope.launch {
-                                            onDownload(attachment.storagePath)
-                                                .onSuccess { bytes ->
-                                                    if (attachment.mediaKind == "image") {
-                                                        imageBytes = imageBytes + (attachment.attachmentId to bytes)
-                                                    } else {
-                                                        val file = withContext(Dispatchers.IO) {
-                                                            val extension = attachment.storagePath.substringAfterLast('.', "mp4")
-                                                            File.createTempFile(
-                                                                "tacresq-${attachment.attachmentId}-",
-                                                                ".$extension",
-                                                                context.cacheDir,
-                                                            ).apply { writeBytes(bytes) }
-                                                        }
-                                                        temporaryVideoFiles += file
-                                                        videoPaths = videoPaths + (attachment.attachmentId to file.absolutePath)
-                                                    }
-                                                }
-                                                .onFailure { failure ->
-                                                    downloadErrors = downloadErrors + (
-                                                        attachment.attachmentId to (failure.message ?: "Attachment download failed. Tap to retry.")
-                                                    )
-                                                }
-                                            downloading = downloading - attachment.attachmentId
-                                        }
-                                    },
+                                    onClick = { downloadAttachment(attachment) },
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(
-                                        when {
-                                            attachment.attachmentId in downloading -> "Loading…"
-                                            attachment.mediaKind == "video" -> "Load and play video"
-                                            else -> "Load photo"
-                                        },
-                                    )
+                                    Text(if (attachment.attachmentId in downloading) "Loading…" else "Load photo")
                                 }
                             }
                         }
@@ -1761,8 +1818,9 @@ fun IncidentReviewScreen(
                                 }
                             }
                             "video" -> {
-                                val path = videoPaths[selectedAttachment.attachmentId]
-                                if (path != null) {
+                                val streamUrl = videoStreamUrls[selectedAttachment.attachmentId]
+                                val downloadedPath = videoPaths[selectedAttachment.attachmentId]
+                                if (streamUrl != null || downloadedPath != null) {
                                     key(selectedAttachment.attachmentId) {
                                         AndroidView(
                                             factory = { viewContext ->
@@ -1770,21 +1828,40 @@ fun IncidentReviewScreen(
                                                     val controls = MediaController(viewContext)
                                                     controls.setAnchorView(this)
                                                     setMediaController(controls)
-                                                    setVideoPath(path)
+                                                    if (streamUrl != null) setVideoURI(Uri.parse(streamUrl))
+                                                    else setVideoPath(downloadedPath!!)
                                                     setOnPreparedListener { player -> player.start() }
                                                     setOnErrorListener { _, _, _ ->
                                                         videoPlaybackErrors = videoPlaybackErrors + (
-                                                            selectedAttachment.attachmentId to "This video format could not be played on this device."
+                                                            selectedAttachment.attachmentId to "This video could not be streamed. Check the connection and retry."
                                                         )
                                                         true
                                                     }
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth().weight(1f),
+                                            onRelease = { it.stopPlayback() },
                                         )
                                     }
+                                } else if (selectedAttachment.attachmentId in streamingVideoIds) {
+                                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                        CircularProgressIndicator(color = Color.White)
+                                        Text("Preparing secure video stream…", color = Color.White, modifier = Modifier.padding(top = 64.dp))
+                                    }
                                 } else {
-                                    Text("Video is not available yet.", color = Color.White)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                        verticalArrangement = Arrangement.Center,
+                                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            videoStreamErrors[selectedAttachment.attachmentId] ?: "Video stream is not available.",
+                                            color = Color.White,
+                                        )
+                                        TextButton(onClick = { requestVideoStream(selectedAttachment) }) {
+                                            Text("Retry stream", color = Color.White)
+                                        }
+                                    }
                                 }
                                 videoPlaybackErrors[selectedAttachment.attachmentId]?.let {
                                     Text(it, color = Color.White)
