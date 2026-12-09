@@ -81,6 +81,11 @@ required = {
         requester_logic_tests,
         "mapPinCannotBeConfirmedUntilMapDataIsRenderedAndFallbackWasMoved",
     ),
+    "Requester location pin requires coherent coordinates, provenance, timestamp and accuracy": (
+        requester_logic_tests,
+        "gpsPinRequiresValidCoordinatesTimestampAndAccuracyMetadata",
+        "manualPinRequiresTimestampAndMustNotClaimGpsAccuracy",
+    ),
     "Requester home keeps the active request separate from request history": (
         requester_logic_tests,
         "activeRequesterRequestIsNotDuplicatedInHomeHistory",
