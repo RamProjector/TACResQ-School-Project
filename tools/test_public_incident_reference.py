@@ -38,7 +38,7 @@ assert "Incident #${unit.incidentId}" not in MAP
 assert "incident ${location.incidentId}" not in MAP
 assert "incident #$incidentId" not in MAP
 assert "incidentNumberLabel" in CHAT and "Incident #$incidentId" not in CHAT
-assert 'incidentNumberLabel: String?' in NOTIFICATIONS and 'publicNumberLabel' in NOTIFICATIONS
+assert "publicNumberLabel" in NOTIFICATIONS, "Notification search may use public references without displaying identifiers on inbox cards."
 assert 'Request #$it' not in NOTIFICATIONS
 assert "incidentId?.toString()?.contains(query)" not in NOTIFICATIONS
 for source in (COMPONENTS, REQUESTER, DISPATCHER, RESPONDER, MAP, CHAT, NOTIFICATIONS):
