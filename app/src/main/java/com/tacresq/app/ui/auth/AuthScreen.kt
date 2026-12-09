@@ -1049,12 +1049,15 @@ fun AuthScreen(
                     singleLine = true,
                     isError = state.emailError != null,
                     supportingText = { state.emailError?.let { Text(it) } },
-                    modifier = Modifier.fillMaxWidth().semantics {
-                        contentType = if (registering) {
-                            ContentType.NewUsername + ContentType.EmailAddress
-                        } else {
-                            ContentType.Username + ContentType.EmailAddress
+                    // Android's autofill overlay paints the entire focused field on
+                    // some devices. Keep autofill for account creation, but omit login
+                    // autofill semantics so the credential fields retain the app styling.
+                    modifier = if (registering) {
+                        Modifier.fillMaxWidth().semantics {
+                            contentType = ContentType.NewUsername + ContentType.EmailAddress
                         }
+                    } else {
+                        Modifier.fillMaxWidth()
                     },
                 )
                 OutlinedTextField(
@@ -1076,8 +1079,12 @@ fun AuthScreen(
                             Text(if (passwordVisible) "Hide" else "Show")
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().semantics {
-                        contentType = if (registering) ContentType.NewPassword else ContentType.Password
+                    modifier = if (registering) {
+                        Modifier.fillMaxWidth().semantics {
+                            contentType = ContentType.NewPassword
+                        }
+                    } else {
+                        Modifier.fillMaxWidth()
                     },
                 )
 
