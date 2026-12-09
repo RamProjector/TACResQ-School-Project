@@ -805,9 +805,6 @@ fun NotificationsAndSafetyScreen(
                         )
                         NotificationCard(
                             notification = notification,
-                            incidentNumberLabel = notification.incidentId?.let { id ->
-                                incidents.firstOrNull { it.id == id }?.publicNumberLabel
-                            },
                             focused = notification.id == state.focusedNotificationId,
                             busy = notification.id in state.busyIds,
                             canAcknowledge = isEmergencyAlertForRole(notification, user.role),
@@ -834,9 +831,6 @@ fun NotificationsAndSafetyScreen(
                         items(groupItems, key = { it.id }) { notification ->
                             NotificationCard(
                                 notification = notification,
-                                incidentNumberLabel = notification.incidentId?.let { id ->
-                                    incidents.firstOrNull { it.id == id }?.publicNumberLabel
-                                },
                                 focused = false,
                                 busy = notification.id in state.busyIds,
                                 canAcknowledge = isEmergencyAlertForRole(notification, user.role),
@@ -917,7 +911,6 @@ private fun isEmergencyAlertForRole(notification: UserNotification, role: Role):
 @Composable
 private fun NotificationCard(
     notification: UserNotification,
-    incidentNumberLabel: String? = null,
     focused: Boolean,
     busy: Boolean,
     canAcknowledge: Boolean,
@@ -983,19 +976,12 @@ private fun NotificationCard(
                             )
                         }
                     }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
                         )
-                        incidentNumberLabel?.takeIf { it.isNotBlank() }?.let { publicReference ->
-                            Text(
-                                publicReference,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                     if (unread) {
                         Surface(
