@@ -196,7 +196,7 @@ checks = {
     ) and "String.format(Locale.US, \"%.5f, %.5f\", latitude, longitude)" not in incident_card,
     "incident landmark and access notes remain fully readable on the shared review page": (
         'incident.locationNotes?.takeIf { it.isNotBlank() }' in dispatcher
-        and "maxLines" not in dispatcher.split('SectionHeading("Location")', 1)[1].split('val coordinatesValid', 1)[0]
+        and "maxLines" not in dispatcher.split('ReviewSectionCard(title = "Location")', 1)[1].split('val coordinatesValid', 1)[0]
         and "TextOverflow.Ellipsis" not in dispatcher.split('SectionHeading("Location")', 1)[1].split('val coordinatesValid', 1)[0]
     ),
     "field units are not described as live before a location is confirmed": all(
