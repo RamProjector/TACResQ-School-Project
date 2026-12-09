@@ -18,8 +18,8 @@ checks = {
         and "vm.openIncidentReview(reviewId)" in screen,
     "available roster is sourced from the fresh availability-filtered list": "availableUnits: List<User>" in assignment
         and "val availableUnits = if (state.assignmentDataFresh)" in screen,
-    "responder role and duty status are visible": "unit.role.label" in assignment and "unit.dutyStatus?.label" in assignment,
-    "responder connection and last presence are visible": "Connection · Online" in assignment and "unit.lastSeenAt" in assignment
+    "responder role and duty status are visible": "member.role.label" in assignment and "member.dutyStatus?.label" in assignment,
+    "responder connection and last presence are visible": "when (member.isOnline)" in assignment and "unit.lastSeenAt" in assignment
         and "it.isOnline == true" in screen,
     "responder contact number is visible when provided": "unit.phone" in assignment and "Not provided" in assignment,
     "team selection remains bounded by available slots": "selectedUnitIds.size < maxTeamSelection" in assignment
