@@ -116,6 +116,7 @@ import com.tacresq.app.data.local.SessionStore
 import com.tacresq.app.data.model.CachedRequesterIncidentStatus
 import com.tacresq.app.data.model.GeoFix
 import com.tacresq.app.data.model.Incident
+import com.tacresq.app.data.model.IncidentStatus
 import com.tacresq.app.data.model.IncidentType
 import com.tacresq.app.data.model.User
 import com.tacresq.app.data.repo.ApiException
@@ -273,13 +274,6 @@ data class RequesterUiState(
 
 internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String =
     incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"
-
-/** Stable requester-local ordinal; the public TRQ reference remains a separate identifier. */
-internal fun requesterSequenceNumber(incidentId: Long, incidents: List<Incident>): Int {
-    val chronological = incidents.sortedWith(compareBy<Incident> { it.createdAt.orEmpty() }.thenBy { it.id })
-    val index = chronological.indexOfFirst { it.id == incidentId }
-    return if (index < 0) 0 else index + 1
-}
 
 internal fun requesterHistoryLabel(incidentId: Long, incidents: List<Incident>): String {
     val incident = incidents.firstOrNull { it.id == incidentId } ?: return requesterRequestLabel(incidentId, incidents)
