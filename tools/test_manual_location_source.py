@@ -197,7 +197,7 @@ checks = {
     "incident landmark and access notes remain fully readable on the shared review page": (
         'incident.locationNotes?.takeIf { it.isNotBlank() }' in dispatcher
         and "maxLines" not in dispatcher.split('ReviewSectionCard(title = "Location")', 1)[1].split('val coordinatesValid', 1)[0]
-        and "TextOverflow.Ellipsis" not in dispatcher.split('SectionHeading("Location")', 1)[1].split('val coordinatesValid', 1)[0]
+        and "TextOverflow.Ellipsis" not in dispatcher.split('ReviewSectionCard(title = "Location")', 1)[1].split('val coordinatesValid', 1)[0]
     ),
     "field units are not described as live before a location is confirmed": all(
         text in responder for text in (
