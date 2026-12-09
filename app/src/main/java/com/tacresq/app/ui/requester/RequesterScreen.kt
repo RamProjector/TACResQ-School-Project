@@ -2357,8 +2357,6 @@ fun RequesterScreen(
             }
         }
 
-        }
-
         if (state.syncError != null) {
             item {
                 SyncStatus(
@@ -2432,7 +2430,7 @@ fun RequesterScreen(
                         },
                         enabled = !state.sending,
                     ) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back to Home")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Home")
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Create emergency request", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -2943,7 +2941,7 @@ fun RequesterScreen(
                                 enabled = !state.sending,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) {
-                                Icon(Icons.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Edit location")
                             }
