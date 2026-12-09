@@ -31,7 +31,7 @@ jobs:
       - name: Install Playwright and Chromium
         run: |
           python -m pip install --upgrade pip playwright pillow
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
       - name: Capture all activated screen and state flows
         run: python3 tools/capture_wireframe_screenshots.py --output artifacts/screenshots
       - name: Upload screenshot gallery
