@@ -22,6 +22,8 @@ import java.io.File
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -1456,11 +1458,20 @@ fun IncidentReviewScreen(
     val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
     val teamNames = teamIds.mapNotNull { id -> units.firstOrNull { it.id == id }?.name }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val contentWidth = 840.dp
+        val horizontalPadding = if (maxWidth > contentWidth + 32.dp) {
+            (maxWidth - contentWidth) / 2
+        } else {
+            16.dp
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPadding, vertical = 16.dp)
+                .widthIn(max = contentWidth)
+                .align(androidx.compose.ui.Alignment.TopCenter),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -1686,7 +1697,7 @@ fun IncidentReviewScreen(
             Text("Assignment is revalidated against the latest dispatch queue and unit availability before it is submitted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         additionalActions()
-
+        }
     }
 
     selectedAttachmentIndex?.let { selectedIndex ->
