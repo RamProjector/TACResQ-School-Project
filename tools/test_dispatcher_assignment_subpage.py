@@ -37,7 +37,8 @@ checks.update({
     "validation failures are surfaced instead of silently ignored": "One or more selected responders are no longer available" in screen
         and "error = state.error" in screen and "if (error != null) Banner(error, isError = true)" in assignment,
     "new assignment attempts clear stale completion state": "fun prepareAssignment()" in screen
-        and screen.count("vm.prepareAssignment()") >= 3,
+        and screen.count("vm.prepareAssignment()") >= 1
+        and "assignmentCompletedIncidentId = null" in screen,
     "responder roster can be searched by name role and phone": "matchesAssignmentResponderSearch(it, responderQuery)" in assignment
         and 'label = { Text("Search available responders") }' in assignment,
     "incident details are visible before dispatch": all(token in assignment for token in (

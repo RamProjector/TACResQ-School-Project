@@ -24,7 +24,7 @@ for required in (
     "(location.incidentId to location.userId) !in autoCenteredResponderKeys",
     "fitMapPoints(allEligiblePoints)",
     "autoCenteredResponderKeys = autoCenteredResponderKeys +",
-    "Selecting an incident temporarily defers the camera change",
+    "if (role != Role.DISPATCHER || !mapStyleLoaded || selectedIncidentId != null)",
     ".align(Alignment.BottomEnd)",
     ".navigationBarsPadding()",
     "map.uiSettings.setCompassEnabled(true)",

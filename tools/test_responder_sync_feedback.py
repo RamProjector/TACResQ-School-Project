@@ -9,24 +9,29 @@ assert 'state.syncError != null -> "Could not verify assignments. Refresh before
 start = source.index("// A failed sync is already explained by SyncStatus")
 end = source.index("items(active, key = { it.id })", start)
 empty_state = source[start:end]
-assert "state.syncError == null && state.dutyStatus == DutyStatus.AVAILABLE" in empty_state
-# Ignore explanatory comments; assert that the duplicate failure UI is absent.
+assert "shouldShowResponderClaimableEmptyState(" in empty_state
+empty_state_gate = source.split("internal fun shouldShowResponderClaimableEmptyState(", 1)[1].split("data class ResponderUiState", 1)[0]
+for required in ("dutyStatus == DutyStatus.AVAILABLE", "!loading", "claimableError == null", "claimableCount == 0", "activeCount == 0"):
+    assert required in empty_state_gate, f"Claimable empty state must be guarded by {required}."
 assert 'Text("Assignments unavailable")' not in empty_state
 assert 'Text("Refresh before assuming there are no active calls.")' not in empty_state
 
-assert '"Location sharing",' in source
-assert "val trackingMessage = state.trackingError.takeIf { sharing }" in source
-assert "trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid" in source
-assert "trackingMessage != null && !state.trackingStarting -> \"Needs attention\"" in source
-assert 'deliveryDelayed -> "Location delayed"' in source
-assert 'deliveryTimestampInvalid -> "Check device time"' in source
-assert "deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING" in source
-assert 'sharing -> "Updating"' in source
-assert 'else -> "Off"' in source
-assert "GPS sharing reports your location; it does not confirm arrival" in source
-assert '"Last confirmed send $time' in source
-assert "over 60 seconds" in source
+sharing = source.split("private fun ResponderLocationSharingSection(", 1)[1].split("private fun ResponderRequestDetails(", 1)[0]
+for required in (
+    "val trackingMessage = state.trackingError.takeIf { sharing }",
+    "trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid",
+    'trackingMessage != null && !state.trackingStarting -> "Needs attention"',
+    'deliveryDelayed -> "Location delayed"',
+    'deliveryTimestampInvalid -> "Check device time"',
+    "ResponderLocationDeliveryFreshness.WAITING",
+    'sharing -> "Updating"',
+    'else -> "Off"',
+    "GPS sharing reports your location; it does not confirm arrival",
+    '"Last confirmed send " + time',
+    "over 60 seconds",
+    'Text("Stop location sharing")',
+    "Location sharing becomes available after dispatch records the team as en route.",
+):
+    assert required in sharing, f"Location-sharing feedback missing: {required}"
 assert "delay(15_000L)" in source
-assert 'Text("Stop location sharing")' in source
-
 print("Responder sync feedback hierarchy contract passed.")

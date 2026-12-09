@@ -13,6 +13,7 @@ api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
 fake_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt").read_text()
 migration = (ROOT / "supabase/migrations/20261021155540_manual_incident_location_source.sql").read_text()
 responder = (ROOT / "app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen.kt").read_text()
+dispatcher = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 incident_card = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
 laravel_routes = (ROOT / "backend/src/routes/api.php").read_text()
 laravel_model = (ROOT / "backend/src/app/Models/Incident.php").read_text()
@@ -169,10 +170,10 @@ checks = {
             '"No location pin$note"', 'val note = incident.locationNotes?.trim()',
         )
     ) and "String.format(Locale.US, \"%.5f, %.5f\", latitude, longitude)" not in incident_card,
-    "incident landmark and access notes are never silently line-clamped": (
-        "Text(\n                incidentLocationText(incident)," in incident_card
-        and "maxLines" not in incident_card.split("incidentLocationText(incident)", 1)[1].split("\n            )", 1)[0]
-        and "TextOverflow.Ellipsis" not in incident_card.split("incidentLocationText(incident)", 1)[1].split("\n            )", 1)[0]
+    "incident landmark and access notes remain fully readable on the shared review page": (
+        'incident.locationNotes?.takeIf { it.isNotBlank() }' in dispatcher
+        and "maxLines" not in dispatcher.split('SectionHeading("Location")', 1)[1].split('val coordinatesValid', 1)[0]
+        and "TextOverflow.Ellipsis" not in dispatcher.split('SectionHeading("Location")', 1)[1].split('val coordinatesValid', 1)[0]
     ),
     "field units are not described as live before a location is confirmed": all(
         text in responder for text in (
@@ -184,11 +185,12 @@ checks = {
         )
     ) and "Approximate location updates are reaching the server for this en-route response." in responder,
     "responder route preview is available for valid incident pins and location sharing remains explicit and stoppable": (
-        'Text("Open in-app route preview")' in responder
+        'Text("Show on GPS map")' in dispatcher
+        and "onShowLocation = onOpenMap" in responder
         and "Resume location sharing" in responder
         and "Stop location sharing" in responder
         and "val sharing = state.trackingIncidentId == incident.id" in responder
-        and "Route previews send your approximate current location and the incident's location to the configured routing service." in responder
+        and "GPS sharing reports your location; it does not confirm arrival" in responder
     ),
     "SOS submission lock is set before launching asynchronous work": (
         "Claim the submission synchronously before launching the coroutine." in requester

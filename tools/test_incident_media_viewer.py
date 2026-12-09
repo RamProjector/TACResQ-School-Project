@@ -40,26 +40,18 @@ for surface, source in (("dispatcher", dispatcher), ("requester", requester)):
         missing.append(f"{surface} video preview must use native playback controls")
 if "setOnErrorListener" not in requester:
     missing.append("requester video preview reports playback failures")
-if "View request evidence" not in responder or "loadIncidentEvidence(incident.id)" not in responder:
-    missing.append("assigned responders can load request evidence from their incident card")
-if "downloadIncidentMedia(attachment.storagePath)" not in responder:
-    missing.append("responder evidence is downloaded from the private request-media bucket")
-if "ZoomableIncidentImage(" not in responder or "decodeIncidentMediaBitmap(bytes)" not in responder:
-    missing.append("responder photos use the bounded shared image decoder and zoomable viewer")
-if "setMediaController(controls)" not in responder or "setOnPreparedListener" not in responder or "setOnErrorListener" not in responder:
-    missing.append("responder video evidence uses native playback controls and reports playback failures")
-if "var previewDownloadJob by remember { mutableStateOf<Job?>(null) }" not in responder:
-    missing.append("responder evidence preview tracks its cancellable download job")
-if "previewDownloadJob?.cancel()" not in responder or "fun dismissEvidencePreview()" not in responder:
-    missing.append("closing or replacing a responder preview cancels its in-flight download")
-if "DisposableEffect(Unit)" not in responder or "onDispose { previewDownloadJob?.cancel() }" not in responder:
-    missing.append("leaving the responder screen cancels outstanding evidence downloads")
-if "preparedVideoFile?.delete()" not in responder or "preparedVideoFile = file" not in responder:
-    missing.append("partial responder video files are removed when preparation fails or is cancelled")
-if "if (!isActive) return@launch" not in responder:
-    missing.append("cancelled responder previews cannot publish stale media into a closed viewer")
-if "if (!isActive || previewingEvidence != attachment) return@launch" not in responder:
-    missing.append("superseded responder downloads cannot overwrite a newer preview")
+if "IncidentReviewScreen(" not in responder or "attachments = if (isClaimable) emptyList()" not in responder or "onDownload = vm::downloadIncidentMedia" not in responder:
+    missing.append("responders open the shared role-scoped review page with their private incident evidence")
+if "loadIncidentEvidence(incident.id)" not in responder or "downloadIncidentMedia(path: String)" not in responder:
+    missing.append("responder review loads evidence through the existing role-scoped repository path")
+if "ZoomableIncidentImage(" not in dispatcher or "decodeIncidentMediaBitmap(it)" not in dispatcher:
+    missing.append("the shared responder review uses the bounded photo decoder and zoomable viewer")
+if "AndroidView(" not in dispatcher or "setMediaController(controls)" not in dispatcher or "setOnPreparedListener" not in dispatcher:
+    missing.append("the shared responder review uses native video playback controls")
+if "onRetry = { vm.loadIncidentEvidence(incident.id) }" not in responder or "error = if (isClaimable) null" not in responder:
+    missing.append("assigned responder review retains an explicit evidence retry and claimable items avoid unauthorized media reads")
+if "Evidence attachments become available after the incident is assigned to you." not in responder:
+    missing.append("claimable incident review explains the assignment-only media boundary")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
 print("PASS: incident media viewer contract.")

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -128,33 +129,32 @@ internal fun PasswordSettingsSection(repository: TacRepository, accountId: Long)
                     color = if (succeeded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            feedback = null
-                            repository.updateSignedInPassword(password).fold(
-                                onSuccess = {
-                                    password = ""
-                                    confirmation = ""
-                                    passwordVisible = false
-                                    confirmationVisible = false
-                                    succeeded = true
-                                    feedback = "Password updated successfully."
-                                },
-                                onFailure = { failure ->
-                                    succeeded = false
-                                    feedback = failure.message ?: "Password could not be updated. Try again."
-                                },
-                            )
-                            busy = false
-                        }
-                    },
-                    enabled = canSubmit,
-                ) {
-                    Text(if (busy) "Updating…" else "Update password")
-                }
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        feedback = null
+                        repository.updateSignedInPassword(password).fold(
+                            onSuccess = {
+                                password = ""
+                                confirmation = ""
+                                passwordVisible = false
+                                confirmationVisible = false
+                                succeeded = true
+                                feedback = "Password updated successfully."
+                            },
+                            onFailure = { failure ->
+                                succeeded = false
+                                feedback = failure.message ?: "Password could not be updated. Try again."
+                            },
+                        )
+                        busy = false
+                    }
+                },
+                enabled = canSubmit,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(if (busy) "Updating…" else "Update password")
             }
     }
 }

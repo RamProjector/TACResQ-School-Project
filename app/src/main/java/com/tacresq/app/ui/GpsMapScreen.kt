@@ -2275,6 +2275,12 @@ fun GpsMapScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        androidx.compose.material3.TextButton(
+                            onClick = onBack,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Back")
+                        }
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp),

@@ -20,12 +20,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Home as HomeOutlined
-import androidx.compose.material.icons.automirrored.outlined.List as ListOutlined
-import androidx.compose.material.icons.outlined.LocationOn as LocationOnOutlined
-import androidx.compose.material.icons.outlined.Email as EmailOutlined
-import androidx.compose.material.icons.outlined.Person as PersonOutlined
-import androidx.compose.material.icons.outlined.Warning as WarningOutlined
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
@@ -75,6 +70,9 @@ fun RoleShell(
     mapContent: @Composable () -> Unit,
 ) {
     if (role == Role.ADMIN) return
+    // The map temporarily replaces the role content. Keep its saveable UI state
+    // so returning from a location preview restores the exact incident review.
+    val saveableStateHolder = rememberSaveableStateHolder()
     // The map remains a dedicated, full-window destination on every form factor.
     // Other destinations switch to a rail only when the window has enough width
     // and height; short landscape and split-screen windows keep the bottom bar.
@@ -86,6 +84,7 @@ fun RoleShell(
             mapContent()
         }
     } else {
+        saveableStateHolder.SaveableStateProvider("role-content-${role.name}") {
         // Keep Scaffold in both modes so system-bar insets and content padding
         // remain consistent when the window crosses the rail breakpoint.
         Scaffold(
@@ -144,6 +143,7 @@ fun RoleShell(
                 }
             }
         }
+        }
     }
 }
 
@@ -166,12 +166,12 @@ private fun navigationIcon(
     destination: AppDestination,
     selected: Boolean,
 ): androidx.compose.ui.graphics.vector.ImageVector = when (destination) {
-    AppDestination.PRIMARY -> if (selected) Icons.Filled.Home else HomeOutlined
-    AppDestination.SECONDARY -> if (selected) Icons.AutoMirrored.Filled.List else ListOutlined
-    AppDestination.MAP -> if (selected) Icons.Filled.LocationOn else LocationOnOutlined
-    AppDestination.CHAT -> if (selected) Icons.Filled.Email else EmailOutlined
-    AppDestination.ALERTS -> if (selected) Icons.Filled.Warning else WarningOutlined
-    AppDestination.PROFILE -> if (selected) Icons.Filled.Person else PersonOutlined
+    AppDestination.PRIMARY -> Icons.Filled.Home
+    AppDestination.SECONDARY -> Icons.AutoMirrored.Filled.List
+    AppDestination.MAP -> Icons.Filled.LocationOn
+    AppDestination.CHAT -> Icons.Filled.Email
+    AppDestination.ALERTS -> Icons.Filled.Warning
+    AppDestination.PROFILE -> Icons.Filled.Person
 }
 
 @Composable

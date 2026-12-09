@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.HelpOutline
@@ -28,6 +29,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -108,13 +111,17 @@ fun ProfileScreen(
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = paneDirective)
     val scope = rememberCoroutineScope()
     val selectedPage = navigator.currentDestination?.contentKey
+    val selectedPageDetails = profilePages.firstOrNull { it.key == selectedPage }
 
     var showSignOutConfirmation by rememberSaveable(user.id) { mutableStateOf(false) }
     var showPrivacyPolicyDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var showHelpGuideDialog by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
+    var phoneEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
+    var emailEditMode by rememberSaveable(user.id) { mutableStateOf(false) }
     var accountName by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var accountPhone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
+    var phoneEditOriginal by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
     var accountEmail by rememberSaveable(user.id) { mutableStateOf(user.email) }
     var accountBusy by remember(user.id) { mutableStateOf(false) }
     var accountFeedback by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
@@ -129,6 +136,7 @@ fun ProfileScreen(
                 verifiedPhone = state.phone.takeIf { !state.phoneConfirmedAt.isNullOrBlank() }
                 pendingPhone = state.pendingPhone
                 accountPhone = state.pendingPhone ?: state.phone ?: user.phone.orEmpty()
+                phoneEditOriginal = accountPhone
             }.onFailure {
                 phoneFeedback = it.message ?: "Phone verification status could not be loaded."
             }
@@ -166,25 +174,43 @@ fun ProfileScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ) {
-                            Surface(
-                                modifier = Modifier.size(48.dp),
-                                shape = androidx.compose.foundation.shape.CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(initials, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Surface(
+                                    modifier = Modifier.size(56.dp),
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(initials, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(user.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                StatusPill(user.role.label, MaterialTheme.colorScheme.primary)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        user.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        user.email,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    StatusPill(user.role.label, MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
                         profilePages.forEach { page ->
@@ -200,6 +226,14 @@ fun ProfileScreen(
                                     scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, page.key) }
                                 },
                                 icon = { androidx.compose.material3.Icon(page.icon, contentDescription = null) },
+                                colors = NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                ),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                             )
                         }
@@ -232,7 +266,43 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
-                            Text(selectedPage, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(48.dp),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = selectedPageDetails?.icon ?: Icons.Outlined.AccountCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        selectedPage,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    selectedPageDetails?.description?.let { description ->
+                                        Text(
+                                            description,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                             when (selectedPage) {
                                 "Account" -> {
                                     Column(
@@ -289,16 +359,60 @@ fun ProfileScreen(
                                                 ) { Text("Cancel") }
                                             }
                                         } else {
-                                            ProfileDetail("Name", user.name)
-                                            OutlinedButton(
-                                                onClick = {
-                                                    accountName = user.name
-                                                    accountEditMode = true
-                                                    accountFeedback = null
-                                                },
-                                                enabled = repository.supportsAccountEditing,
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text("Edit name") }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                ) {
+                                                    Text(
+                                                        "Name",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Text(
+                                                        user.name,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        fontWeight = FontWeight.Medium,
+                                                    )
+                                                }
+                                                if (windowSizeClass.minWidthDp < 600) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            accountName = user.name
+                                                            accountEditMode = true
+                                                            accountFeedback = null
+                                                        },
+                                                        enabled = repository.supportsAccountEditing && !accountBusy,
+                                                        modifier = Modifier.size(48.dp),
+                                                    ) {
+                                                        androidx.compose.material3.Icon(
+                                                            imageVector = Icons.Outlined.Edit,
+                                                            contentDescription = "Edit name",
+                                                        )
+                                                    }
+                                                } else {
+                                                    TextButton(
+                                                        onClick = {
+                                                            accountName = user.name
+                                                            accountEditMode = true
+                                                            accountFeedback = null
+                                                        },
+                                                        enabled = repository.supportsAccountEditing && !accountBusy,
+                                                        modifier = Modifier.heightIn(min = 48.dp),
+                                                    ) {
+                                                        androidx.compose.material3.Icon(
+                                                            imageVector = Icons.Outlined.Edit,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                        Text("Edit", modifier = Modifier.padding(start = 6.dp))
+                                                    }
+                                                }
+                                            }
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Text("Mobile verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -326,6 +440,8 @@ fun ProfileScreen(
                                                             verifiedPhone = state.phone
                                                             pendingPhone = state.pendingPhone
                                                             accountPhone = state.phone.orEmpty()
+                                                            phoneEditOriginal = accountPhone
+                                                            phoneEditMode = false
                                                             phoneOtpCode = ""
                                                             phoneFeedback = "Mobile number verified and saved to your account."
                                                         }.onFailure {
@@ -352,7 +468,7 @@ fun ProfileScreen(
                                                 enabled = !accountBusy,
                                                 modifier = Modifier.fillMaxWidth(),
                                             ) { Text("Resend SMS code") }
-                                        } else {
+                                        } else if (phoneEditMode) {
                                             OutlinedTextField(
                                                 value = accountPhone,
                                                 onValueChange = { accountPhone = it.filter { character -> character.isDigit() || character in "+ ()-." }.take(20) },
@@ -370,6 +486,7 @@ fun ProfileScreen(
                                                         accountBusy = true
                                                         repository.requestAccountPhoneChange(normalizedPhone.orEmpty()).onSuccess { requested ->
                                                             pendingPhone = requested ?: normalizedPhone
+                                                            phoneEditMode = false
                                                             phoneOtpCode = ""
                                                             phoneFeedback = "SMS verification code requested. Check your messages."
                                                         }.onFailure {
@@ -382,6 +499,37 @@ fun ProfileScreen(
                                                     normalizedPhone != null && normalizedPhone != verifiedPhone,
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                             ) { Text(if (accountBusy) "Sending…" else "Send SMS verification code") }
+
+                                            TextButton(
+                                                onClick = {
+                                                    accountPhone = phoneEditOriginal
+                                                    phoneEditMode = false
+                                                    phoneFeedback = null
+                                                },
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text("Cancel") }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text("Mobile number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(accountPhone.ifBlank { "Not added" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                                }
+                                                ProfileEditAction(
+                                                    compact = windowSizeClass.minWidthDp < 600,
+                                                    label = "Edit mobile",
+                                                    enabled = repository.supportsAccountEditing && !accountBusy,
+                                                    onClick = {
+                                                        phoneEditOriginal = accountPhone
+                                                        phoneEditMode = true
+                                                        phoneFeedback = null
+                                                    },
+                                                )
+                                            }
                                         }
                                         TextButton(
                                             onClick = {
@@ -391,6 +539,7 @@ fun ProfileScreen(
                                                         verifiedPhone = state.phone.takeIf { !state.phoneConfirmedAt.isNullOrBlank() }
                                                         pendingPhone = state.pendingPhone
                                                         accountPhone = state.pendingPhone ?: state.phone ?: user.phone.orEmpty()
+                phoneEditOriginal = accountPhone
                                                         phoneFeedback = "Phone verification status refreshed."
                                                     }.onFailure {
                                                         phoneFeedback = it.message ?: "Phone verification status could not be refreshed."
@@ -411,7 +560,7 @@ fun ProfileScreen(
                                         }
                                         androidx.compose.material3.HorizontalDivider()
                                         Text("Sign-in email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        ProfileDetail("Current email", user.email)
+                                        if (emailEditMode) {
                                         OutlinedTextField(
                                             value = accountEmail,
                                             onValueChange = { accountEmail = it.trimStart() },
@@ -430,6 +579,7 @@ fun ProfileScreen(
                                                     val result = repository.requestAccountEmailChange(accountEmail.trim())
                                                     result.onSuccess { returnedPendingEmail ->
                                                         pendingEmail = returnedPendingEmail ?: accountEmail.trim()
+                                                        emailEditMode = false
                                                         accountFeedback = "Email change requested. Follow the confirmation instructions in the email(s) sent by Supabase. Your current address remains active until the change is confirmed."
                                                     }.onFailure {
                                                         accountFeedback = it.message ?: "Email change could not be requested."
@@ -440,6 +590,37 @@ fun ProfileScreen(
                                             enabled = repository.supportsAccountEditing && !accountBusy && emailError == null,
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         ) { Text("Request email change") }
+                                            TextButton(
+                                                onClick = {
+                                                    accountEmail = user.email
+                                                    emailEditMode = false
+                                                    accountFeedback = null
+                                                },
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text("Cancel") }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text("Current email", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(user.email, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                                }
+                                                ProfileEditAction(
+                                                    compact = windowSizeClass.minWidthDp < 600,
+                                                    label = "Edit email",
+                                                    enabled = repository.supportsAccountEditing && !accountBusy && pendingEmail == null,
+                                                    onClick = {
+                                                        accountEmail = user.email
+                                                        emailEditMode = true
+                                                        accountFeedback = null
+                                                    },
+                                                )
+                                            }
+                                        }
                                         pendingEmail?.let {
                                             Text("Awaiting confirmation for $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                                         }
@@ -540,24 +721,38 @@ fun ProfileScreen(
                                         )
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             ThemeMode.entries.forEach { mode ->
-                                                Row(
+                                                val selected = themeMode == mode
+                                                Surface(
                                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                                         .selectable(
-                                                            selected = themeMode == mode,
+                                                            selected = selected,
                                                             role = Role.RadioButton,
                                                             onClick = { onThemeModeChanged(mode) },
                                                         ),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                    shape = MaterialTheme.shapes.large,
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    },
+                                                    contentColor = if (selected) {
+                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
                                                 ) {
-                                                    androidx.compose.material3.RadioButton(
-                                                        selected = themeMode == mode,
-                                                        onClick = null,
-                                                    )
-                                                    Text(mode.label, style = MaterialTheme.typography.labelMedium)
+                                                    Box(
+                                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            mode.label,
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -728,12 +923,23 @@ fun ProfileScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Location awareness", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                             GuidanceItem("Confirm your location", "Check the map pin against a landmark. GPS can drift indoors or near tall buildings.")
-                                            GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Stop sharing when it is no longer needed.")
+                                            GuidanceItem("Location sharing", "When an en-route response has location sharing enabled, approximate location may continue to be sent while TACResQ is in the background. Sharing depends on the active response flow and Android permission state.")
+                                        }
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Notifications and connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Check the live app state", "If an alert does not arrive, check your connection and Android notification permission, then open Requests or Messages to confirm the latest server-backed status.")
+                                        }
+                                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Responder and driver use", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            GuidanceItem("Verify assignment details", "Keep duty availability accurate, confirm the incident location, and follow the assignment and status prompts shown by TACResQ.")
                                         }
                                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Protect personal information", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                             GuidanceItem("Personal information", "Share only details needed for the response. Keep medical and contact details private.")
+                                            GuidanceItem("Account safety", "Never share your password, authenticator setup key, or one-time code. Sign out on shared devices.")
                                             OutlinedButton(
                                                 onClick = { showHelpGuideDialog = true },
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -842,6 +1048,40 @@ fun ProfileScreen(
             },
             dismissButton = { TextButton(onClick = { showSignOutConfirmation = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun ProfileEditAction(
+    compact: Boolean,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    if (compact) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.size(48.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = label,
+            )
+        }
+    } else {
+        TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text("Edit", modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }
 

@@ -19,16 +19,15 @@ assert source.count("NavigationItem(destinations[") == 4
 assert "GpsMapNavigationItem(selected, onDestinationSelected)" in source
 assert "emphasized = true" in source.split("private fun RowScope.GpsMapNavigationItem", 1)[1].split("@Composable", 1)[0]
 assert 'label = "GPS Map"' in source
-assert "AppDestination.CHAT -> if (selected) Icons.Filled.Email else EmailOutlined" in source
+assert "AppDestination.PRIMARY -> Icons.Filled.Home" in source
+assert "AppDestination.SECONDARY -> Icons.AutoMirrored.Filled.List" in source
+assert "AppDestination.MAP -> Icons.Filled.LocationOn" in source
+assert "AppDestination.CHAT -> Icons.Filled.Email" in source
+assert "AppDestination.ALERTS -> Icons.Filled.Warning" in source
+assert "AppDestination.PROFILE -> Icons.Filled.Person" in source
 assert "NavigationDestinationItem(" in source
 assert "NavigationBarItem(" in source
 assert "private fun navigationIcon(" in source
-assert "else HomeOutlined" in source
-assert "else ListOutlined" in source
-assert "else LocationOnOutlined" in source
-assert "else EmailOutlined" in source
-assert "else PersonOutlined" in source
-assert "else WarningOutlined" in source
 assert "navigationIcon(destination, selected == destination)" in source
 assert "alwaysShowLabel = true" in source
 assert "indicatorColor = if (emphasized)" in source

@@ -41,7 +41,7 @@ assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
 assert 'Saved on this device' in WORKSPACE
 assert 'from "lucide-react"' in WORKSPACE and "RotateCcw" in WORKSPACE and "Save" in WORKSPACE
-assert '.admin-workspace .admin-settings-grid,' in COMPOSITION
+assert '.admin-workspace .admin-settings-grid {' in COMPOSITION
 assert '.admin-workspace .admin-settings-card,' in COMPOSITION
 assert '.admin-workspace .admin-settings-nav__item--active' in COMPOSITION
 settings_nav_rule = COMPOSITION.split(".admin-workspace .admin-settings-nav {", 1)[1].split("}", 1)[0]

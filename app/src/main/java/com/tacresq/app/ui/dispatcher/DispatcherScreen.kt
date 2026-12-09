@@ -21,6 +21,7 @@ import java.io.File
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -82,6 +83,7 @@ import com.tacresq.app.data.remote.IncidentMediaAttachment
 import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.IncidentCard
+import com.tacresq.app.ui.common.IncidentOverviewItem
 import com.tacresq.app.ui.common.formatTime
 import com.tacresq.app.ui.common.PollWhileStarted
 import com.tacresq.app.ui.common.repositoryCallOrFailure
@@ -574,6 +576,58 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     selectedUnitIds = emptySet()
                     vm.closeIncidentReview()
                 },
+                additionalActions = {
+                    when {
+                        reviewIncident.status == IncidentStatus.PENDING -> {
+                            TextButton(onClick = { vm.setIncidentClaimable(reviewIncident.id, !reviewIncident.isClaimable) }, enabled = !state.busy && state.assignmentDataFresh, modifier = Modifier.heightIn(min = 44.dp)) {
+                                Text(if (reviewIncident.isClaimable) "Disable field claiming" else "Allow field claiming")
+                            }
+                            TextButton(onClick = { onOpenChat(reviewIncident.id) }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open conversation")
+                            }
+                        }
+                        reviewIncident.status in activeAssignmentStatuses -> {
+                            val uniqueTeamIds = reviewIncident.assignedUserIds.ifEmpty { listOfNotNull(reviewIncident.assignedTo) }.distinct()
+                            SectionHeading("Update dispatch progress")
+                            val nextSteps = reviewIncident.status.nextSteps()
+                            nextSteps.forEach { next ->
+                                if (nextSteps.size == 1) {
+                                    Button(onClick = { vm.advanceIncident(reviewIncident, next) }, enabled = !state.busy && state.assignmentDataFresh, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(dispatcherProgressActionLabel(next)) }
+                                } else {
+                                    OutlinedButton(onClick = { vm.advanceIncident(reviewIncident, next) }, enabled = !state.busy && state.assignmentDataFresh, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dispatcherProgressActionLabel(next)) }
+                                }
+                            }
+                            if (uniqueTeamIds.size > 1 && reviewIncident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE)) {
+                                uniqueTeamIds.forEach { memberId ->
+                                    val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(memberName, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { releaseCandidate = reviewIncident to memberId }, enabled = !state.busy && state.assignmentDataFresh) { Text("Release") }
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { onOpenChat(reviewIncident.id) }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open conversation")
+                            }
+                            val showHistory = expandedHistoryIncidentId == reviewIncident.id
+                            TextButton(onClick = { expandedHistoryIncidentId = if (showHistory) null else reviewIncident.id; if (!showHistory) vm.loadAssignmentHistory(reviewIncident.id) }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                Text(if (showHistory) "Hide assignment history" else "View assignment history")
+                            }
+                            if (showHistory) AssignmentHistoryPanel(incidentId = reviewIncident.id, historyIncidentId = state.assignmentHistoryIncidentId, history = state.assignmentHistory, loading = state.assignmentHistoryLoading, error = state.assignmentHistoryError, units = state.units, currentUserId = user.id, onRetry = { vm.loadAssignmentHistory(reviewIncident.id) })
+                        }
+                        else -> {
+                            val showHistory = expandedHistoryIncidentId == reviewIncident.id
+                            TextButton(onClick = { expandedHistoryIncidentId = if (showHistory) null else reviewIncident.id; if (!showHistory) vm.loadAssignmentHistory(reviewIncident.id) }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                Text(if (showHistory) "Hide assignment history" else "View assignment history")
+                            }
+                            if (showHistory) AssignmentHistoryPanel(incidentId = reviewIncident.id, historyIncidentId = state.assignmentHistoryIncidentId, history = state.assignmentHistory, loading = state.assignmentHistoryLoading, error = state.assignmentHistoryError, units = state.units, currentUserId = user.id, onRetry = { vm.loadAssignmentHistory(reviewIncident.id) })
+                        }
+                    }
+                },
             )
         } else {
             Column(
@@ -795,80 +849,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(pending, key = { "pending-" + it.id }) { incident ->
-            IncidentCard(incident) {
-                Text(
-                    waitingAgeLabel(incident.createdAt, queueClock),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = {
-                            selectedUnitIds = emptySet()
-                            vm.prepareAssignment()
-                            assignmentCandidate = incident
-                        },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Respond")
-                    }
-                    OutlinedButton(
-                        onClick = { onShowLocation(incident.id) },
-                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Show location")
-                    }
-                }
-                if (availableUnits.isEmpty()) {
-                    Text(
-                        "No responders available.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(
-                    onClick = { vm.openIncidentReview(incident.id) },
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
-                ) {
-                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Review incident and attachments")
-                }
-                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
-                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
-                ) {
-                    Text(
-                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(
-                    onClick = { vm.setIncidentClaimable(incident.id, !incident.isClaimable) },
-                    enabled = !state.busy && state.assignmentDataFresh,
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
-                ) {
-                    Text(if (incident.isClaimable) "Disable field claiming" else "Allow field claiming")
-                }
-                TextButton(
-                    onClick = { onOpenChat(incident.id) },
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
-                ) {
-                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open conversation")
-                }
-            }
+            IncidentOverviewItem(incident, supportingText = waitingAgeLabel(incident.createdAt, queueClock), onClick = { vm.openIncidentReview(incident.id) })
         }
 
         item {
@@ -896,139 +877,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             }
         }
         items(activeIncidents, key = { "active-" + it.id }) { incident ->
-            IncidentCard(incident) {
-                val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
-                val teamNames = state.units.filter { it.id in teamIds.distinct() }.joinToString(", ") { it.name }
-                val remainingTeamSlots = (5 - teamIds.distinct().size).coerceAtLeast(0)
-                Text("Response team", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    if (teamIds.isEmpty()) "No response team assigned"
-                    else "${teamIds.distinct().size} assigned · ${teamNames.ifBlank { "Member details unavailable" }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (incident.status in listOf(IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE) && teamIds.distinct().size > 1) {
-                    teamIds.distinct().forEach { memberId ->
-                        val memberName = state.units.firstOrNull { it.id == memberId }?.name ?: "Field unit #$memberId"
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(memberName, style = MaterialTheme.typography.bodySmall)
-                            TextButton(
-                                onClick = { releaseCandidate = incident to memberId },
-                                enabled = !state.busy && state.assignmentDataFresh,
-                            ) { Text("Release") }
-                        }
-                    }
-                }
-                Text(
-                    "Incident actions",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { vm.openIncidentReview(incident.id) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Review")
-                    }
-                    OutlinedButton(
-                        onClick = { onShowLocation(incident.id) },
-                        enabled = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                            incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_location_pin_simple), contentDescription = null,
-                            modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Location")
-                    }
-                }
-                if (incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } != true ||
-                    incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } != true
-                ) {
-                    Text(
-                        "Incident location is unavailable or invalid. No default or dispatcher location will be used.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val nextSteps = incident.status.nextSteps()
-                if (nextSteps.isNotEmpty()) {
-                    Text(
-                        "Update dispatch progress",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    nextSteps.forEach { next ->
-                        if (nextSteps.size == 1) {
-                            Button(
-                                onClick = { vm.advanceIncident(incident, next) },
-                                enabled = !state.busy && state.assignmentDataFresh,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            ) { Text(dispatcherProgressActionLabel(next)) }
-                        } else {
-                            OutlinedButton(
-                                onClick = { vm.advanceIncident(incident, next) },
-                                enabled = !state.busy && state.assignmentDataFresh,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { Text(dispatcherProgressActionLabel(next)) }
-                        }
-                    }
-                }
-                if (incident.status == IncidentStatus.ASSIGNED || incident.status == IncidentStatus.EN_ROUTE) {
-                    if (remainingTeamSlots == 0) {
-                        Text("Response team is full (5 units).")
-                    } else if (availableUnits.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = {
-                                selectedUnitIds = emptySet()
-                                vm.prepareAssignment()
-                                assignmentCandidate = incident
-                            },
-                            enabled = !state.busy && state.assignmentDataFresh,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add responders")
-                        }
-                    }
-                }
-                TextButton(onClick = { onOpenChat(incident.id) }) {
-                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open conversation")
-                }
-                val showHistory = expandedHistoryIncidentId == incident.id
-                TextButton(
-                    onClick = {
-                        expandedHistoryIncidentId = if (showHistory) null else incident.id
-                        if (!showHistory) vm.loadAssignmentHistory(incident.id)
-                    },
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
-                ) { Text(if (showHistory) "Hide assignment history" else "View assignment history") }
-                if (showHistory) {
-                    AssignmentHistoryPanel(
-                        incidentId = incident.id,
-                        historyIncidentId = state.assignmentHistoryIncidentId,
-                        history = state.assignmentHistory,
-                        loading = state.assignmentHistoryLoading,
-                        error = state.assignmentHistoryError,
-                        units = state.units,
-                        currentUserId = user.id,
-                        onRetry = { vm.loadAssignmentHistory(incident.id) },
-                    )
-                }
-            }
+            val teamIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }
+            IncidentOverviewItem(incident, supportingText = if (teamIds.isEmpty()) "No response team assigned" else "Response team assigned", onClick = { vm.openIncidentReview(incident.id) })
         }
 
         if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank()) {
@@ -1044,34 +894,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                     Text("No matching closed incidents.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            items(recentClosedIncidents, key = { "closed-${it.id}" }) { incident ->
-                val showClosedHistory = expandedHistoryIncidentId == incident.id
-                IncidentCard(incident) {
-                    Text(
-                        incident.createdAt?.let { "Submitted " + formatTime(it) } ?: "Submission time unavailable",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    TextButton(
-                        onClick = {
-                            expandedHistoryIncidentId = if (showClosedHistory) null else incident.id
-                            if (!showClosedHistory) vm.loadAssignmentHistory(incident.id)
-                        },
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.Start).heightIn(min = 44.dp),
-                    ) { Text(if (showClosedHistory) "Hide assignment history" else "View assignment history") }
-                    if (showClosedHistory) {
-                        AssignmentHistoryPanel(
-                            incidentId = incident.id,
-                            historyIncidentId = state.assignmentHistoryIncidentId,
-                            history = state.assignmentHistory,
-                            loading = state.assignmentHistoryLoading,
-                            error = state.assignmentHistoryError,
-                            units = state.units,
-                            currentUserId = user.id,
-                            onRetry = { vm.loadAssignmentHistory(incident.id) },
-                        )
-                    }
-                }
+            items(recentClosedIncidents, key = { it.id }) { incident ->
+                IncidentOverviewItem(incident, supportingText = "Read-only incident history", onClick = { vm.openIncidentReview(incident.id) })
             }
         }
 
@@ -1456,7 +1280,7 @@ private fun waitingAgeLabel(createdAt: String?, now: Instant): String {
 
 
 @Composable
-private fun IncidentReviewScreen(
+fun IncidentReviewScreen(
     incident: Incident,
     units: List<User>,
     attachments: List<IncidentMediaAttachment>,
@@ -1466,7 +1290,10 @@ private fun IncidentReviewScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onShowLocation: (Long) -> Unit,
-    onRespondAssign: () -> Unit,
+    onRespondAssign: (() -> Unit)?,
+    additionalActions: @Composable ColumnScope.() -> Unit = {},
+    teamSummary: String? = null,
+    backLabel: String = "Back to queue",
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1516,7 +1343,7 @@ private fun IncidentReviewScreen(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(onClick = onBack) { Text("Back to queue") }
+            TextButton(onClick = onBack) { Text(backLabel) }
             Text("Incident review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         Text(incident.publicNumberLabel, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1569,15 +1396,32 @@ private fun IncidentReviewScreen(
             incident.locationRecordedAt?.takeIf { it.isNotBlank() }?.let { recordedAt ->
                 Text("Location recorded: ${recordedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            incident.locationSource?.takeIf { it.isNotBlank() }?.let { source ->
+                val sourceLabel = when (source.lowercase()) {
+                    "gps" -> "GPS location"
+                    "manual" -> "Manually selected map pin"
+                    "none" -> "No location source recorded"
+                    else -> "Location source: $source"
+                }
+                Text(sourceLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             OutlinedButton(onClick = { onShowLocation(incident.id) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Show on GPS map")
             }
         } else {
             Text("No valid incident coordinates are available.", color = MaterialTheme.colorScheme.error)
         }
+        if (incident.requesterEditCount > 0) {
+            Text(
+                "Requester updated this report " + incident.requesterEditCount + " time" + (if (incident.requesterEditCount == 1) "" else "s") +
+                    (incident.requesterLastEditedAt?.takeIf { it.isNotBlank() }?.let { " · last updated $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         SectionHeading("Response team")
         Text(
-            when {
+            teamSummary ?: when {
                 teamNames.isNotEmpty() -> teamNames.joinToString(", ")
                 teamIds.isNotEmpty() -> "Assigned field-unit details are unavailable."
                 else -> "No response team assigned."
@@ -1712,21 +1556,15 @@ private fun IncidentReviewScreen(
                 }
             }
         }
-        if (incident.status in setOf(IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE)) {
-            Button(
-                onClick = onRespondAssign,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) {
+        if (onRespondAssign != null && incident.status in setOf(IncidentStatus.PENDING, IncidentStatus.ASSIGNED, IncidentStatus.EN_ROUTE)) {
+            Button(onClick = onRespondAssign, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(if (incident.status == IncidentStatus.PENDING) "Respond" else "Manage response team")
             }
-            Text(
-                "Assignment is revalidated against the latest dispatch queue and unit availability before it is submitted.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("Assignment is revalidated against the latest dispatch queue and unit availability before it is submitted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        additionalActions()
 
     }
 

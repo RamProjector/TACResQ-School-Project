@@ -23,31 +23,25 @@ assert "val recentClosedIncidents = allClosedIncidents" in screen and "val allCl
 assert ".filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }" in screen, (
     "The closed-history collection must explicitly contain only terminal statuses."
 )
-assert "val active = activeIncidents.size" in screen, (
+assert "count = activeIncidents.size" in screen, (
     "The overview active count must derive from the same active collection as the list."
 )
 
 active_start = screen.index('SectionHeading(\n                "Active incidents"')
-active_end = screen.index('if (recentClosedIncidents.isNotEmpty())', active_start)
+active_end = screen.index('if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank())', active_start)
 active_section = screen[active_start:active_end]
 pending_start = screen.index('items(pending, key = { "pending-" + it.id })')
 pending_end = screen.index('SectionHeading(\n                "Active incidents"', pending_start)
 pending_section = screen[pending_start:pending_end]
-assert 'assignmentCandidate = incident' in pending_section, (
-    "Every pending incident must retain the direct dispatcher response-team assignment action."
+assert "IncidentOverviewItem(" in pending_section and "vm.openIncidentReview(incident.id)" in pending_section, (
+    "Pending incidents must open their full review page before dispatch actions are offered."
 )
-assert 'Text("Respond")' in pending_section and "enabled = !state.busy" in pending_section, (
-    "Respond must remain visible and usable when the UI is idle; backend eligibility remains authoritative."
-)
-assert "state.assignmentDataFresh && availableUnits.isNotEmpty()" not in pending_section, (
-    "Do not hide or disable Respond based on stale client-side availability; let the protected assignment RPC decide."
-)
-assert 'if (availableUnits.isEmpty())' in pending_section and '"No responders available."' in pending_section, (
-    "The pending queue must show the concise no-responders fallback."
+assert "assignmentCandidate = incident" not in pending_section and 'Text("Respond")' not in pending_section, (
+    "The compact pending row must not expose assignment actions directly."
 )
 
 assignment_start = screen.index("private fun DispatcherAssignmentScreen(")
-assignment_end = screen.index("@Composable\\nprivate fun SummaryCard", assignment_start)
+assignment_end = screen.index("private fun SummaryCard", assignment_start)
 assignment_page = screen[assignment_start:assignment_end]
 assert "enabled = !busy && assignmentDataFresh && selectedUnitIds.isNotEmpty()" in assignment_page, (
     "Team submission must still require fresh assignment data and a non-empty selection."
@@ -64,7 +58,7 @@ assert "assignmentCompletedIncidentId = updated.id" in screen, (
 # spanning the full content height rather than a short decorative segment.
 components = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
 card_start = components.index("fun IncidentCard(")
-card_end = components.index("/** Compact, selectable row", card_start)
+card_end = components.index("/** Compact incident overview", card_start)
 incident_card = components[card_start:card_end]
 assert incident_card.count("StatusPill(") == 1, (
     "Incident cards must show exactly one status label."
@@ -75,9 +69,10 @@ assert "height(IntrinsicSize.Min)" in incident_card and "fillMaxHeight()" in inc
 assert "StatusPill(resolvedStatusLabel, incident.status)" in incident_card, (
     "Custom card status labels must use the same lifecycle color mapping."
 )
-assert "Modifier.align(androidx.compose.ui.Alignment.Start)" in screen, (
-    "Dispatcher secondary actions must align consistently to the card content edge."
+assert "additionalActions()" in screen and "SectionHeading(\"Update dispatch progress\")" in screen, (
+    "Dispatcher response actions must remain on the full review page after the compact list refactor."
 )
+assert 'Text(if (incident.status == IncidentStatus.PENDING) "Respond" else "Manage response team")' in screen
 
 print("PASS: terminal incidents are excluded from the active dispatcher list and handled as closed history.")
 
@@ -88,14 +83,12 @@ dispatcher = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/Dispatcher
 root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
 api = (ROOT / "backend/src/routes/api.php").read_text()
 
-closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty())")
+closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank())")
 closed_end = dispatcher.index('SectionHeading(\n                "Field units"', closed_start)
 closed_history = dispatcher[closed_start:closed_end]
-assert "items(recentClosedIncidents, key = { \"closed-${it.id}\" })" in closed_history
-assert "IncidentCard(incident)" in closed_history and "StatusPill(incident.status)" not in closed_history, (
-    "Closed cards must show the status once, through their shared card header."
-)
-assert "View assignment history" in closed_history
+assert "items(recentClosedIncidents" in closed_history
+assert "IncidentOverviewItem(" in closed_history, "Closed history must use the same compact review-first row."
+assert "View assignment history" not in closed_history
 for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandidate =", "onOpenChat("):
     assert forbidden not in closed_history, (
         f"Closed incident history must remain read-only; found active action: {forbidden}"
@@ -117,3 +110,10 @@ assert "whereIn('status'" not in dispatcher_route and "where('status'" not in di
 assert "Latest 5 by request date" in dispatcher
 
 print("PASS: dispatcher notification targets, closed history, and read-only terminal state are contract-checked.")
+
+overview_start = components.index("fun IncidentOverviewItem(")
+overview_end = components.index("/** Compact, selectable row", overview_start)
+overview = components[overview_start:overview_end]
+assert "Icons.Outlined.MedicalServices" in overview and "Icons.Outlined.LocalFireDepartment" in overview
+assert "Text(location" in overview and "supportingText" in overview
+

@@ -2,6 +2,7 @@ package com.tacresq.app.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.CarCrash
+import androidx.compose.material.icons.outlined.Flood
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
@@ -421,6 +428,54 @@ fun IncidentCard(
         }
     }
 }
+
+
+/** Compact incident overview. Full report details and role-specific actions live on its review page. */
+@Composable
+fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onClick: () -> Unit) {
+    val (typeIcon, typeLabel) = when (incident.type) {
+        com.tacresq.app.data.model.IncidentType.MEDICAL -> Icons.Outlined.MedicalServices to "Medical"
+        com.tacresq.app.data.model.IncidentType.FIRE -> Icons.Outlined.LocalFireDepartment to "Fire"
+        com.tacresq.app.data.model.IncidentType.VEHICULAR -> Icons.Outlined.CarCrash to "Vehicle accident"
+        com.tacresq.app.data.model.IncidentType.DISASTER -> Icons.Outlined.Flood to "Flood or disaster"
+        com.tacresq.app.data.model.IncidentType.OTHER -> Icons.Outlined.Warning to "Other incident"
+    }
+    val location = incident.locationNotes?.trim()?.takeIf { it.isNotEmpty() } ?: "Location details in report"
+    Card(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp)
+            .clickable(onClick = onClick, role = Role.Button)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$typeLabel incident, " + incident.publicNumberLabel + ", " + incident.status.label + ". Open incident review."
+            },
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Surface(Modifier.size(42.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                Box(contentAlignment = Alignment.Center) { Icon(typeIcon, contentDescription = null, modifier = Modifier.size(22.dp)) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(incident.type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(incident.publicNumberLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    supportingText?.takeIf { it.isNotBlank() }?.let { meta ->
+                        Text("·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                }
+                Text(location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                StatusPill(incident.status)
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+
 
 /** Compact, selectable row used in adaptive incident-history collections. */
 @Composable

@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,7 +74,8 @@ import com.tacresq.app.data.repo.TacRepository
 import com.tacresq.app.location.LocationProvider
 import com.tacresq.app.location.ResponderLocationTrackingController
 import com.tacresq.app.ui.common.Banner
-import com.tacresq.app.ui.common.IncidentCard
+import com.tacresq.app.ui.common.IncidentOverviewItem
+import com.tacresq.app.ui.dispatcher.IncidentReviewScreen
 import com.tacresq.app.ui.common.PollWhileStarted
 import com.tacresq.app.ui.common.repositoryCallOrFailure
 import com.tacresq.app.ui.common.ScreenHeader
@@ -545,7 +547,51 @@ fun ResponderScreen(
 
     val active = state.incidents.filter { it.status.isActive }
     val history = state.incidents.filterNot { it.status.isActive }
-
+    var selectedReviewIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selectedReviewIncident = selectedReviewIncidentId?.let { id -> state.incidents.firstOrNull { it.id == id } ?: state.claimableIncidents.firstOrNull { it.id == id } }
+    if (selectedReviewIncident != null) {
+        val incident = selectedReviewIncident
+        val assignedIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
+        val isClaimable = state.claimableIncidents.any { it.id == incident.id }
+        LaunchedEffect(incident.id, isClaimable) {
+            if (!isClaimable && state.evidenceIncidentId != incident.id) vm.loadIncidentEvidence(incident.id)
+        }
+        val teamSummary = when {
+            isClaimable -> assignedIds.size.toString() + "/5 units assigned · Dispatch-approved for field claiming"
+            user.id in assignedIds -> "You are assigned · " + assignedIds.size + " unit" + (if (assignedIds.size == 1) "" else "s") + " on this response"
+            assignedIds.isNotEmpty() -> assignedIds.size.toString() + " field units assigned"
+            else -> "No response team assigned"
+        }
+        IncidentReviewScreen(
+            incident = incident,
+            units = listOf(user),
+            attachments = if (isClaimable) emptyList() else state.evidenceAttachments.takeIf { state.evidenceIncidentId == incident.id }.orEmpty(),
+            loading = !isClaimable && (state.evidenceIncidentId != incident.id || state.evidenceLoading),
+            error = if (isClaimable) null else state.evidenceError.takeIf { state.evidenceIncidentId == incident.id },
+            onDownload = vm::downloadIncidentMedia,
+            onRetry = { vm.loadIncidentEvidence(incident.id) },
+            onBack = { selectedReviewIncidentId = null },
+            onShowLocation = onOpenMap,
+            onRespondAssign = null,
+            teamSummary = teamSummary,
+            backLabel = "Back to field response",
+            additionalActions = {
+                when {
+                    isClaimable -> {
+                        Text("Dispatch has made this incident available for field claiming. Review the report and location before accepting it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Evidence attachments become available after the incident is assigned to you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick = { vm.claimIncident(incident.id) }, enabled = !state.busy && !state.refreshing && state.claimableError == null && state.dutyStatus == DutyStatus.AVAILABLE, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                            Icon(Icons.Filled.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Claim incident")
+                        }
+                    }
+                    incident.status.isActive && state.incidents.any { it.id == incident.id } -> ResponderLocationSharingSection(incident, user, state, trackingNowEpochMillis, onResume = { beginOrResumeWithPermission(incident) }, onStop = { vm.stopTracking("Location sharing stopped by you.") })
+                    else -> Unit
+                }
+            },
+        )
+    } else {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -628,32 +674,8 @@ fun ResponderScreen(
 
         if (state.dutyStatus == DutyStatus.AVAILABLE && state.claimableIncidents.isNotEmpty()) {
             item { SectionHeading("Available for field claiming", "Open incidents ready for assignment", count = state.claimableIncidents.size) }
-            items(state.claimableIncidents, key = { "claim_${it.id}" }) { incident ->
-                IncidentCard(incident) {
-                    val assignedCount = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct().size
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "This incident was made available for field units by dispatch.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatusPill("$assignedCount/5 assigned", MaterialTheme.colorScheme.primary)
-                    }
-                    Button(
-                        onClick = { vm.claimIncident(incident.id) },
-                        enabled = !state.busy && !state.refreshing && state.claimableError == null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Claim ${incident.publicNumberLabel}")
-                    }
-                }
+            items(state.claimableIncidents, key = { it.id }) { incident ->
+                IncidentOverviewItem(incident, supportingText = "Available for field claiming", onClick = { selectedReviewIncidentId = incident.id })
             }
         }
 
@@ -763,240 +785,17 @@ fun ResponderScreen(
         }
 
         items(active, key = { it.id }) { incident ->
-            var requestDetailsExpanded by remember(incident.id) { mutableStateOf(false) }
-            IncidentCard(incident) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Team progress", style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val ownStatus = incident.statusFor(user.id)
-                    StatusPill(ownStatus.label, ownStatus)
-                }
-                OutlinedButton(
-                    onClick = { requestDetailsExpanded = !requestDetailsExpanded },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (requestDetailsExpanded) "Hide request details" else "View request details")
-                }
-                if (requestDetailsExpanded) {
-                    ResponderRequestDetails(incident)
-                }
-                OutlinedButton(
-                    onClick = {
-                        if (expandedEvidenceIncidentId == incident.id) {
-                            expandedEvidenceIncidentId = null
-                        } else {
-                            expandedEvidenceIncidentId = incident.id
-                            vm.loadIncidentEvidence(incident.id)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (expandedEvidenceIncidentId == incident.id) "Hide request evidence" else "View request evidence")
-                }
-                if (expandedEvidenceIncidentId == incident.id) {
-                    when {
-                        state.evidenceIncidentId != incident.id || state.evidenceLoading -> {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Text("Loading request evidence…", modifier = Modifier.padding(start = 8.dp))
-                            }
-                        }
-                        state.evidenceError != null -> {
-                            Text(state.evidenceError.orEmpty(), color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { vm.loadIncidentEvidence(incident.id) }) { Text("Retry") }
-                        }
-                        state.evidenceAttachments.isEmpty() -> {
-                            Text("No photos or videos are attached to this request.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        else -> {
-                            state.evidenceAttachments.forEach { attachment ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(if (attachment.mediaKind == "image") "Photo evidence" else "Video evidence",
-                                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                        Text(
-                                            (attachment.sizeBytes / 1024).toString() + " KiB · " + attachment.mimeType,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    TextButton(onClick = { openEvidence(attachment) }) { Text("Open") }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                val latitude = incident.latitude
-                val longitude = incident.longitude
-                if (
-                    latitude != null && longitude != null &&
-                    latitude.isFinite() && longitude.isFinite() &&
-                    latitude in -90.0..90.0 && longitude in -180.0..180.0
-                ) {
-                    OutlinedButton(
-                        onClick = { onOpenMap(incident.id) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) {
-                        Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Open in-app route preview")
-                    }
-                } else {
-                    Text(
-                        "No valid map pin. Use the landmark and confirm the destination with dispatch.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-
-                val ownStatus = incident.statusFor(user.id)
-                if (ownStatus == IncidentStatus.ASSIGNED || ownStatus == IncidentStatus.EN_ROUTE) {
-                    val sharing = state.trackingIncidentId == incident.id
-                    val trackingMessage = state.trackingError.takeIf { sharing }
-                    val deliveryFreshness = responderLocationDeliveryFreshness(
-                        state.lastLocationSentAt,
-                        trackingNowEpochMillis,
-                    )
-                    val deliveryDelayed = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.DELAYED
-                    val deliveryTimestampInvalid = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP
-                    val trackingNeedsAttention = sharing && !state.trackingStarting &&
-                        (trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid)
-                    val trackingStatusLabel = when {
-                        trackingMessage != null && !state.trackingStarting -> "Needs attention"
-                        deliveryDelayed -> "Location delayed"
-                        deliveryTimestampInvalid -> "Check device time"
-                        sharing && (state.trackingStarting || deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING) -> "Starting"
-                        sharing -> "Updating"
-                        else -> "Off"
-                    }
-                    val trackingTint = when {
-                        trackingNeedsAttention -> MaterialTheme.colorScheme.error
-                        sharing -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                trackingNeedsAttention -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
-                                sharing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                                else -> MaterialTheme.colorScheme.outlineVariant
-                            },
-                        ),
-                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = when {
-                                trackingNeedsAttention -> MaterialTheme.colorScheme.errorContainer
-                                sharing -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        ),
-                        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    "Location sharing",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                StatusPill(trackingStatusLabel, trackingTint)
-                            }
-                            val lastLocationSentAt = state.lastLocationSentAt
-                            Text(
-                                when {
-                                    !sharing -> "Location sharing is off."
-                                    lastLocationSentAt == null && trackingMessage != null ->
-                                        "Waiting for the first confirmed location update."
-                                    lastLocationSentAt == null ->
-                                        "Waiting for location…"
-                                    deliveryDelayed ->
-                                        "No confirmed location update for over 60 seconds. Dispatch may be seeing an outdated position; check connectivity and location access."
-                                    deliveryTimestampInvalid ->
-                                        "The last location-send time is invalid. Verify the device clock and confirm your position with dispatch."
-                                    trackingMessage != null ->
-                                        trackingMessage
-                                    else ->
-                                        "Approximate location updates are reaching the server for this en-route response."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            if (sharing && lastLocationSentAt != null && !deliveryTimestampInvalid) {
-                                val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
-                                    .format(java.util.Date(lastLocationSentAt))
-                                val ageSeconds = ((trackingNowEpochMillis - lastLocationSentAt) / 1_000L).coerceAtLeast(0L)
-                                val ageLabel = when {
-                                    ageSeconds < 60L -> "${ageSeconds}s ago"
-                                    ageSeconds < 3_600L -> "${ageSeconds / 60L}m ago"
-                                    else -> "${ageSeconds / 3_600L}h ago"
-                                }
-                                Text(
-                                    "Last confirmed send $time · $ageLabel${state.lastLocationAccuracyM?.let { " · reported accuracy ±${it.toInt()} m" } ?: " · accuracy unavailable"}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (deliveryDelayed || deliveryTimestampInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            trackingMessage?.let {
-                                Text(it, color = if (trackingNeedsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (sharing) {
-                                OutlinedButton(onClick = { vm.stopTracking("Location sharing stopped by you.") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                    Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Stop location sharing")
-                                }
-                            } else if (ownStatus == IncidentStatus.EN_ROUTE) {
-                                Button(onClick = { beginOrResumeWithPermission(incident) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Resume location sharing")
-                                }
-                            } else {
-                                Text(
-                                    "Location sharing becomes available after dispatch records the team as en route.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            IncidentOverviewItem(incident, supportingText = "Your response · " + incident.statusFor(user.id).label, onClick = { selectedReviewIncidentId = incident.id })
         }
 
         if (history.isNotEmpty()) {
             item { SectionHeading("Incident history", "Resolved and cancelled assignments", count = history.size) }
             items(history, key = { it.id }) { incident ->
-                IncidentCard(incident)
+                IncidentOverviewItem(incident, supportingText = "Read-only response history", onClick = { selectedReviewIncidentId = incident.id })
             }
         }
     }
-
-
+    }
 
     DisposableEffect(previewEvidenceVideoPath) {
         val path = previewEvidenceVideoPath
@@ -1067,6 +866,108 @@ fun ResponderScreen(
 
 }
 
+
+
+
+@Composable
+private fun ResponderLocationSharingSection(
+    incident: Incident,
+    user: User,
+    state: ResponderUiState,
+    nowEpochMillis: Long,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val ownStatus = incident.statusFor(user.id)
+    if (ownStatus != IncidentStatus.ASSIGNED && ownStatus != IncidentStatus.EN_ROUTE) return
+    val sharing = state.trackingIncidentId == incident.id
+    val trackingMessage = state.trackingError.takeIf { sharing }
+    val deliveryFreshness = responderLocationDeliveryFreshness(state.lastLocationSentAt, nowEpochMillis)
+    val deliveryDelayed = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.DELAYED
+    val deliveryTimestampInvalid = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP
+    val trackingNeedsAttention = sharing && !state.trackingStarting &&
+        (trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid)
+    val trackingStatusLabel = when {
+        trackingMessage != null && !state.trackingStarting -> "Needs attention"
+        deliveryDelayed -> "Location delayed"
+        deliveryTimestampInvalid -> "Check device time"
+        sharing && (state.trackingStarting || deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING) -> "Starting"
+        sharing -> "Updating"
+        else -> "Off"
+    }
+    val trackingTint = when {
+        trackingNeedsAttention -> MaterialTheme.colorScheme.error
+        sharing -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, when {
+            trackingNeedsAttention -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+            sharing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            else -> MaterialTheme.colorScheme.outlineVariant
+        }),
+        colors = CardDefaults.cardColors(containerColor = when {
+            trackingNeedsAttention -> MaterialTheme.colorScheme.errorContainer
+            sharing -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        }),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Location sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                StatusPill(trackingStatusLabel, trackingTint)
+            }
+            Text("GPS sharing reports your location; it does not confirm arrival or change incident status.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val lastLocationSentAt = state.lastLocationSentAt
+            Text(
+                when {
+                    !sharing -> "Location sharing is off."
+                    lastLocationSentAt == null && trackingMessage != null -> "Waiting for the first confirmed location update."
+                    lastLocationSentAt == null -> "Waiting for location…"
+                    deliveryDelayed -> "No confirmed location update for over 60 seconds. Dispatch may be seeing an outdated position; check connectivity and location access."
+                    deliveryTimestampInvalid -> "The last location-send time is invalid. Verify the device clock and confirm your position with dispatch."
+                    trackingMessage != null -> trackingMessage
+                    else -> "Approximate location updates are reaching the server for this en-route response."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (sharing && lastLocationSentAt != null && !deliveryTimestampInvalid) {
+                val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(lastLocationSentAt))
+                val ageSeconds = ((nowEpochMillis - lastLocationSentAt) / 1_000L).coerceAtLeast(0L)
+                val ageLabel = when {
+                    ageSeconds < 60L -> ageSeconds.toString() + "s ago"
+                    ageSeconds < 3_600L -> (ageSeconds / 60L).toString() + "m ago"
+                    else -> (ageSeconds / 3_600L).toString() + "h ago"
+                }
+                Text(
+                    "Last confirmed send " + time + " · " + ageLabel +
+                        (state.lastLocationAccuracyM?.let { " · reported accuracy ±" + it.toInt() + " m" } ?: " · accuracy unavailable"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (deliveryDelayed || deliveryTimestampInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            trackingMessage?.let { Text(it, color = if (trackingNeedsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            if (sharing) {
+                OutlinedButton(onClick = onStop, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Stop location sharing")
+                }
+            } else if (ownStatus == IncidentStatus.EN_ROUTE) {
+                Button(onClick = onResume, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Resume location sharing")
+                }
+            } else {
+                Text("Location sharing becomes available after dispatch records the team as en route.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
 
 @Composable
 private fun ResponderRequestDetails(incident: Incident) {
