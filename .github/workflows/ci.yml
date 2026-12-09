@@ -516,6 +516,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_empty_state.py
 
+      - name: Check OSM landmark guidance layer contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_gps_map_landmark_layer.py
+
       - name: Check GPS cluster location counts
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_cluster_count_contract.py
@@ -856,6 +860,29 @@ jobs:
       - name: Verify patched Android build-tool dependencies
         if: hashFiles('gradlew') != ''
         run: ./gradlew --no-daemon verifyBuildToolDependencySecurity
+
+      - name: Generate Tacloban OSM GPS-map guidance asset
+        if: hashFiles('gradlew') != ''
+        run: |
+          python3 tools/landmarks/build_tacloban_landmarks.py \
+            --timeout 180 \
+            --attempts 1 \
+            --output-dir "$RUNNER_TEMP/tacresq-landmarks"
+          mkdir -p app/src/main/assets
+          cp "$RUNNER_TEMP/tacresq-landmarks/tacloban_landmarks.geojson" \
+            app/src/main/assets/tacloban_landmarks.geojson
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("app/src/main/assets/tacloban_landmarks.geojson").read_text())
+          features = data.get("features", [])
+          if not features:
+              raise SystemExit("The GPS map guidance dataset is empty.")
+          if any(feature.get("properties", {}).get("map_role") != "gps_map_reference" for feature in features):
+              raise SystemExit("Every bundled landmark must be tagged as a GPS map reference.")
+          print(f"Prepared {len(features)} named OSM GPS map references.")
+          PY
 
       - name: Build demo-mode debug APK
         if: hashFiles('gradlew') != ''
