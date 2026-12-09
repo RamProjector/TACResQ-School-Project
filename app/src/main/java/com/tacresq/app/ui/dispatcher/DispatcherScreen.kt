@@ -64,7 +64,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Photo
 import com.tacresq.app.R
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -1814,7 +1814,7 @@ fun IncidentReviewScreen(
                                     onClick = { downloadAttachment(attachment) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Filled.Photo, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(if (attachment.attachmentId in downloading) "Loading…" else "Load photo")
                                 }
