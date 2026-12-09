@@ -189,7 +189,7 @@ private fun Style.installGpsMapLandmarkLayers(context: Context): Int? {
             PropertyFactory.circleStrokeWidth(1.25f),
             PropertyFactory.circleOpacity(0.9f),
         )
-        setMinZoom(12.0f)
+        setMinZoom(13.5f)
     })
     addLayer(SymbolLayer(LANDMARK_LABEL_LAYER_ID, LANDMARK_SOURCE_ID).apply {
         setProperties(
