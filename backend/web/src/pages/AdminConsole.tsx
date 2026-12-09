@@ -1336,12 +1336,12 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
               <div><p className="admin-eyebrow">ADMIN WORKSPACES</p><h2 id="admin-overview-shortcuts-title">Quick access</h2></div>
             </div>
             <div className="admin-overview-shortcuts__grid">
-              <button type="button" onClick={() => navigateToSection("users")} aria-label="Open Users & roles: review profiles, roles, and account access">
+              <button type="button" onClick={() => navigateToSection("users")}>
                 <AdminNavigationIcon name="users" size={20} />
                 <span><strong>Manage accounts</strong><small>Review profiles, roles, and account access</small></span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => navigateToSection("audit")} aria-label="Open System logs: search recorded activity and events">
+              <button type="button" onClick={() => navigateToSection("audit")}>
                 <AdminNavigationIcon name="audit" size={20} />
                 <span><strong>Investigate system logs</strong><small>Search recorded activity and events</small></span>
                 <ArrowRight size={16} aria-hidden="true" />
