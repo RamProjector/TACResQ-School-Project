@@ -171,7 +171,7 @@ class FakeTacApiCreateIncidentTest {
         longitude = 125.0030,
         accuracyM = 12f,
         locationNotes = "Near the public market",
-        locationRecordedAt = Instant.now().toString()
+        locationRecordedAt = Instant.now().toString(),
         locationSource = "gps",
         clientRequestId = UUID.randomUUID().toString(),
     )
