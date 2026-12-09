@@ -345,7 +345,7 @@ section_count_contract = {
         'count = pending.size',
         'count = activeIncidents.size',
         'count = recentClosedIncidents.size',
-        'count = state.units.size',
+        'count = filteredUnits.size',
     ),
 }
 for relative_path, required_text in section_count_contract.items():

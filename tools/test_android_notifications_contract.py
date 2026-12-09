@@ -97,7 +97,7 @@ for required in (
     "Earlier",
     "Mark read",
     "Open incident",
-    "Conversation",
+    "Open conversation",
     "Notifications unavailable",
     "All caught up",
     "Loading notifications",
