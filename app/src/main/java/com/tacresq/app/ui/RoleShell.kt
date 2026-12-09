@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
@@ -69,6 +70,9 @@ fun RoleShell(
     mapContent: @Composable () -> Unit,
 ) {
     if (role == Role.ADMIN) return
+    // The map temporarily replaces the role content. Keep its saveable UI state
+    // so returning from a location preview restores the exact incident review.
+    val saveableStateHolder = rememberSaveableStateHolder()
     // The map remains a dedicated, full-window destination on every form factor.
     // Other destinations switch to a rail only when the window has enough width
     // and height; short landscape and split-screen windows keep the bottom bar.
@@ -80,6 +84,7 @@ fun RoleShell(
             mapContent()
         }
     } else {
+        saveableStateHolder.SaveableStateProvider("role-content-${role.name}") {
         // Keep Scaffold in both modes so system-bar insets and content padding
         // remain consistent when the window crosses the rail breakpoint.
         Scaffold(
@@ -137,6 +142,7 @@ fun RoleShell(
                     }
                 }
             }
+        }
         }
     }
 }

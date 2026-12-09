@@ -568,7 +568,7 @@ private fun RoleApp(
     }
     val openMapIncident: (Long) -> Unit = { incidentId ->
         selectedIncidentId = incidentId
-        destinationBeforeMap = AppDestination.PRIMARY
+        destinationBeforeMap = destination
         destination = AppDestination.MAP
     }
     RoleShell(
