@@ -662,6 +662,7 @@ fun GpsMapScreen(
     // Increment on every selection transition so A → B → A cannot revive A's old route.
     var routeSelectionGeneration by remember { mutableStateOf(0) }
     var selectedIncidentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedLandmark by remember { mutableStateOf<GpsMapLandmarkSelection?>(null) }
     // Keep the external focus request pending until both the incident and map style exist.
     var pendingInitialFocusId by remember { mutableStateOf<Long?>(null) }
     var appliedInitialSelectionId by remember { mutableStateOf<Long?>(null) }
@@ -698,7 +699,6 @@ fun GpsMapScreen(
     var freshnessTick by remember { mutableStateOf(0) }
     var locationStatus by remember { mutableStateOf<String?>(null) }
     var selectedResponderKey by remember { mutableStateOf<String?>(null) }
-    var selectedLandmark by remember { mutableStateOf<GpsMapLandmarkSelection?>(null) }
     var selectedMarkerChoices by remember { mutableStateOf<List<GpsMapMarkerTarget>>(emptyList()) }
     var clusterPageCursors by remember { mutableStateOf<List<GpsMapClusterPageCursor>>(emptyList()) }
     var clusterChoiceTotalCount by remember { mutableStateOf(0L) }
@@ -2511,7 +2511,7 @@ fun GpsMapScreen(
                                     verticalAlignment = Alignment.Top,
                                 ) {
                                     androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.Info,
+                                        imageVector = androidx.compose.material.icons.Icons.Default.Map,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
