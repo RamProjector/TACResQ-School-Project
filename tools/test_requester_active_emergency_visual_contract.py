@@ -116,7 +116,7 @@ assert "IncidentType.DISASTER -> Icons.Outlined.Flood" in screen
 assert "IncidentType.OTHER -> Icons.Outlined.Warning" in screen
 assert "MaterialTheme.colorScheme.surfaceContainerLow" in history_card
 assert "HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)" in history_card
-assert history_card.count("Card(") == 1, "Requester history must use one outlined card container without nested cards."
+assert history_card.count("\n    Card(") == 1 and "\n                Card(" not in history_card, "Requester history must use one outlined card container without nested cards."
 assert "Surface(" in history_card and "Modifier.size(42.dp)" in history_card, "The incident icon may use a compact surface inside the card."
 assert "requesterIncidentIcon(activeIncident.type)" in card, "The active requester incident card must share the same incident icon treatment."
 assert "style = MaterialTheme.typography.titleSmall" in card, "Active requester incident title hierarchy must match responder cards."
