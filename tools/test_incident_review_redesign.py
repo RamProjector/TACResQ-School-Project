@@ -10,6 +10,11 @@ review = screen.split("fun IncidentReviewScreen(", 1)[1]
 checks = {
     "review uses an accessible icon back control": 'IconButton(onClick = onBack)' in review
         and "contentDescription = backLabel" in review,
+    "full-screen evidence viewer uses accessible vector controls": all(token in review for token in (
+        "contentDescription = \"Close attachment viewer\"",
+        "contentDescription = \"Previous attachment\"",
+        "contentDescription = \"Next attachment\"",
+    )),
     "incident identity and status remain prominent": all(token in review for token in (
         "incident.publicNumberLabel", "StatusPill(incident.status)", "incident.type.label",
     )),
