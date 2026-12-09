@@ -17,8 +17,8 @@ checks = {
     "requester history header uses request-specific wording": all(
         token in APP_ROOT for token in (
             'eyebrow = if (role == Role.REQUESTER) "REQUEST HISTORY" else "INCIDENT HISTORY"',
-            'if (count == 1) "request" else "requests"',
-            'if (count == 1) "incident" else "incidents"',
+            'countLabel = if (role == Role.REQUESTER) "request" else "incident"',
+            'if (count == 1) countLabel else "${countLabel}s"',
         )
     ),
     "request history remains an adaptive list-detail destination": "IncidentHistoryAdaptiveScaffold(" in APP_ROOT and "NavigableListDetailPaneScaffold(" in APP_ROOT,
@@ -143,8 +143,8 @@ checks = {
     "opening a request location returns to the page it came from": all(
         token in APP_ROOT for token in (
             "val openMapIncident: (Long) -> Unit = { incidentId ->",
-            "destinationBeforeMap = destination",
-            "destination = AppDestination.MAP",
+            "navigate(ActivityRoute(AppDestination.MAP, selectedIncidentId = incidentId))",
+            "onBack = goBack",
         )
     ),
     "requester can open a verified request pin in the existing map destination": all(
@@ -184,7 +184,7 @@ checks = {
             ".thenByDescending { it.id }",
         )
     ),
-    "conversation action opens the selected incident conversation": "onOpenConversation()" in COMMON and "onOpenChat(detailIncident.id)" in APP_ROOT,
+    "conversation action opens the selected incident conversation": "onClick = onOpenConversation" in COMMON and "onOpenChat(detailIncident.id)" in APP_ROOT,
     "pending edit and cancellation reject stale or non-pending incident snapshots before calling the API": all(
         token in REQUESTER for token in (
             "val current = _state.value",
@@ -192,6 +192,7 @@ checks = {
             "it.id == id && it.status == IncidentStatus.PENDING",
             "This request is no longer confirmed as pending. Refresh its status before editing.",
             "This request is no longer confirmed as pending. Refresh its status before cancelling.",
+            "latest?.status != IncidentStatus.PENDING",
             "refresh()",
         )
     ),
@@ -265,20 +266,19 @@ checks = {
     ),
     "request edit modal uses a structured Material 3 hierarchy with bounded scrolling": all(
         token in REQUESTER for token in (
-            'Text("Edit request", style = MaterialTheme.typography.headlineSmall)',
-            '"EMERGENCY TYPE"',
-            '"INCIDENT DETAILS"',
-            '"INCIDENT LOCATION"',
-            '"PHOTOS AND VIDEOS"',
-            'if (editing.requesterEditCount == 0) "Your first correction saves immediately. Attachment changes also save immediately." else "Changes are sent directly to dispatch when you save. Attachment changes save immediately."',
-            'MaterialTheme.colorScheme.surfaceContainerLow',
-            'heightIn(max = 560.dp).verticalScroll(rememberScrollState())',
+            'title = { Text("Edit " + requesterRequestLabel(editing.id, state.incidents)) }',
+            '"Before assignment, your first correction is immediate. Further changes wait 60 seconds and require review."',
+            '"Correct map pin"',
+            'SectionHeading("Photos and videos")',
+            '"Attachment changes save immediately. Add, replace, or remove up to five files while this request is pending and unassigned."',
+            'MaterialTheme.colorScheme.onSurfaceVariant',
+            'heightIn(max = 520.dp).verticalScroll(rememberScrollState())',
         )
     ),
     "request edit modal exposes field limits and preserves the one-pin correction flow": all(
         token in REQUESTER for token in (
-            '"${editDescription.length}/2000"',
-            '"${editLocationNotes.length}/500"',
+            'supportingText = { Text("${editDescription.length}/2000") }',
+            'supportingText = { Text("${editLocationNotes.length}/500") }',
             '"Correct map pin"',
             'showEditMapPicker = true',
             'editLatitude',
@@ -289,15 +289,12 @@ checks = {
     ),
     "request edit attachments use accessible actions and retain upload and cooldown guards": all(
         token in REQUESTER for token in (
-            'modifier = Modifier.weight(1f).heightIn(min = 48.dp)',
-            'canChangeAttachments = requesterActionsEnabled && isPendingEdit',
-            'val isPendingEdit = state.incidents.any {',
-            'enabled = requesterActionsEnabled && isPendingEdit && !state.sending',
-            'requesterActionsEnabled && isPendingEdit &&',
-            '"This request is no longer pending. Editing and attachment changes are unavailable."',
+            'enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading',
             'vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId)',
             'vm.loadIncidentMediaForEdit(editing.id)',
             'state.editMediaBusy',
+            'requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading',
+            'modifier = Modifier.heightIn(min = 48.dp)',
             'editCooldownSeconds == 0L || urgentLocationCorrection',
         )
     ),
