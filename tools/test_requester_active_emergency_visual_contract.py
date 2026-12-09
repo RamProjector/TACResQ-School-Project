@@ -97,6 +97,15 @@ assert 'Text(if (expanded) "Hide details" else "View details")' in history_card
 assert "Text(description, style = MaterialTheme.typography.bodyMedium)" in history_card
 assert "Text(locationNotes, style = MaterialTheme.typography.bodyMedium)" in history_card
 assert "Location pin recorded" in history_card and "No location pin on record" in history_card
+assert "Card(" in history_card and "BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))" in history_card
+assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in history_card
+assert "Modifier.size(42.dp)" in history_card and "secondaryContainer" in history_card
+assert "Icons.Filled.AddAlert" in history_card
+assert "MaterialTheme.colorScheme.surfaceContainerLow" in history_card
+assert "HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)" in history_card
+assert "Surface(" not in history_card, "Requester history must use the responder-style outlined card container."
+assert "Icons.Filled.AddAlert" in card, "The active requester incident card must share the same incident icon treatment."
+assert "style = MaterialTheme.typography.titleSmall" in card, "Active requester incident title hierarchy must match responder cards."
 assert "IncidentCard(incident, statusLabel = incident.status.requesterLabel)" not in screen
 
 status_start = components.index("private fun IncidentStatus.statusPalette(isDark: Boolean)")
