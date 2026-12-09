@@ -4453,3 +4453,12 @@ The account timeline also exposes a manual Refresh action while expanded. The in
 - Screenshot review of the latest Admin browser capture found the page-level Settings glyph remained; removed only that decorative heading glyph while retaining the shared sidebar navigation icon.
 
 - CI exposed a baseline test-script NameError in `test_responder_assigned_request_details_contract.py` (`dispatcher` was referenced although the dispatcher screen source is loaded as `review`); corrected the test variable without changing responder/dispatcher runtime behavior.
+
+
+## 2026-12-09 — Rebase IDS/IPS design documentation onto current main without stale-file rollback
+
+- Reconciled the design branch against current main `6291dd6a062107f9fa0800575256d2d24f542cf5`; the old branch was 5 commits ahead and 479 behind.
+- Preserved the 200-line IDS/IPS design proposal as a standalone design-only document. Updated the Admin IPS skill to link to it and to the current master-plan section range; added Section 189 to record the synchronization boundary and acceptance criteria.
+- Excluded stale branch copies of `CURRENT_TASK.md`, the master plan, and Admin technical status from wholesale replacement. Existing current-main Android, web, migration, and security implementation files are unchanged.
+- No production migration, database write, Auth configuration, Render configuration, FCM scheduler, secret, or deployment was performed.
+- Validation status: documentation diff is scoped; exact-head CI is pending after branch update. Do not merge until all required checks pass and the PR diff is reviewed.
