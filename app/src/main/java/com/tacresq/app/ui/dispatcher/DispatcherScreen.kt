@@ -1180,7 +1180,6 @@ private fun DispatcherAssignmentScreen(
         }
         Text("This assigns responders to the incident as one response group. It does not appoint a team leader; field leadership must follow the authorized team roster and local operating procedure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Assignments are checked again against the latest incident and unit availability before they are saved. A response team can contain up to five members.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Assignments are checked again against the latest incident and unit availability before they are saved. A response team can contain up to five members.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
             Row(
