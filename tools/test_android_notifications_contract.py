@@ -280,8 +280,9 @@ for path in (
 dispatcher = read("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt")
 for required in (
     "focusedIncidentId: Long? = null",
-    "Opened from alert",
-    "current authorized dispatch queue",
+    "focusedIncidentId: Long? = null",
+    "queueListState.animateScrollToItem(targetIndex)",
+    "selected = focusedIncidentId == incident.id",
 ):
     assert required in dispatcher, f"Dispatcher alert target handling missing: {required}"
 
