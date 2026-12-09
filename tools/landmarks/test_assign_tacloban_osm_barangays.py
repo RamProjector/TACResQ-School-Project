@@ -5,6 +5,7 @@ from assign_tacloban_osm_barangays import (
     build_boundary,
     point_in_boundary,
     stitch_rings,
+    normalize_ref,
 )
 
 
@@ -42,6 +43,12 @@ def point_feature(feature_id, lon, lat):
 
 
 class OSMBarangayAssignmentTests(unittest.TestCase):
+    def test_malformed_refs_are_not_silently_coerced(self):
+        self.assertIsNone(normalize_ref("0831600129A"))
+        self.assertIsNone(normalize_ref("08316-00129"))
+        self.assertIsNone(normalize_ref("08316001291"))
+        self.assertEqual(normalize_ref("831600129"), "0831600129")
+
     def test_stitches_reversed_outer_segments_into_a_closed_ring(self):
         members = [
             way_member(1, "outer", [(0, 0), (1, 0), (1, 1)]),
