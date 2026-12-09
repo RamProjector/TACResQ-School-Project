@@ -51,7 +51,8 @@ private fun compactNotificationBody(raw: String): String {
         .replace(Regex("(?i)\\s*review the updated queue[^.]*\\.?"), "")
         .trim()
     if (cleaned.isBlank()) return "Open TACResQ to view this update."
-    val firstSentence = cleaned.substringBefore(Regex("(?<=[.!?])\\s+")).trim()
+    val sentenceBoundary = Regex("(?<=[.!?])\\s+").find(cleaned)?.range?.first
+    val firstSentence = (sentenceBoundary?.let(cleaned::substring) ?: cleaned).trim()
     val concise = firstSentence.ifBlank { cleaned }
     return if (concise.length <= 140) concise else concise.take(137).trimEnd() + "…"
 }
