@@ -765,17 +765,33 @@ private fun HistoryDetailField(label: String, value: String) {
 }
 
 @Composable
+internal fun hasValidIncidentLocationPin(incident: Incident): Boolean {
+    val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+        incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
+    val timestampValid = incident.locationRecordedAt
+        ?.takeIf { it.isNotBlank() }
+        ?.let { runCatching { java.time.Instant.parse(it) }.isSuccess } == true
+    val sourceMetadataValid = when (incident.locationSource) {
+        "gps" -> incident.accuracyM?.let { it.isFinite() && it in 0f..100000f } == true
+        "manual" -> incident.accuracyM == null
+        else -> false
+    }
+    return coordinatesValid && timestampValid && sourceMetadataValid
+}
+
 private fun RequesterLocationDetails(incident: Incident) {
     val hasValidCoordinates = incident.latitude?.isFinite() == true &&
         incident.longitude?.isFinite() == true &&
         incident.latitude?.let { it in -90.0..90.0 } == true &&
         incident.longitude?.let { it in -180.0..180.0 } == true
+    val hasValidPin = hasValidIncidentLocationPin(incident)
     val locationTitle = when {
         !hasValidCoordinates && (incident.latitude != null || incident.longitude != null) ->
             "Location pin needs verification"
         !hasValidCoordinates && (incident.locationSource == null || incident.locationSource == "none") ->
             "No location pin"
         !hasValidCoordinates -> "Location unavailable"
+        !hasValidPin -> "Location pin needs verification"
         incident.locationSource == "gps" -> "Device GPS location"
         incident.locationSource == "manual" -> "Map pin selected"
         else -> "Location source unverified"

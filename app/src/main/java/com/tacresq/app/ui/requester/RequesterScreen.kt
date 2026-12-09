@@ -129,6 +129,7 @@ import com.tacresq.app.location.LocationProvider
 import com.tacresq.app.location.LocationSettingsCheck
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.IncidentCard
+import com.tacresq.app.ui.common.hasValidIncidentLocationPin
 import com.tacresq.app.ui.common.MapLoadStatusOverlay
 import com.tacresq.app.ui.common.PollWhileStarted
 import com.tacresq.app.ui.common.repositoryCallOrFailure
@@ -2103,9 +2104,7 @@ fun RequesterScreen(
                             )
                         }
                     }
-                    val activeIncidentHasValidPin =
-                        activeIncident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
-                            activeIncident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
+                    val activeIncidentHasValidPin = hasValidIncidentLocationPin(activeIncident)
                     Row(
                         modifier = Modifier.fillMaxWidth().semantics {
                             contentDescription = if (activeIncidentHasValidPin) {
