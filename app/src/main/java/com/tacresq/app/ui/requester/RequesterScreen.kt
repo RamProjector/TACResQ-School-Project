@@ -3662,42 +3662,14 @@ private fun ManualLocationPickerDialog(
             }
         }
     }
-    androidx.compose.runtime.DisposableEffect(mapView) {
-        mapView.addOnDidFailLoadingMapListener {
-            mapDataLoaded = false
-            mapLoadError = true
-        }
-        mapView.addOnDidFinishLoadingMapListener {
-            mapDataLoaded = true
-            mapLoadError = false
-        }
-        mapView.getMapAsync { map ->
-            mapLibreMap = map
-            map.addOnCameraIdleListener {
-                map.cameraPosition.target?.let { target ->
-                    centerCoordinates.value = target.latitude to target.longitude
-                }
-            }
-            map.setStyle(REQUESTER_MAP_STYLE_URL) {
-                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(LatLng(initialLatitude, initialLongitude))
-                    .zoom(16.5)
-                    .build()
-                mapStyleLoaded = true
-            }
-        }
-        onDispose {
-            mapView.onDestroy()
-            mapLibreMap = null
-            mapStyleLoaded = false
-            mapDataLoaded = false
-        }
-    }
     val lifecycleOwner = LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(mapView, lifecycleOwner) {
+        var disposed = false
         var mapIsStarted = false
         var mapIsResumed = false
-        val observer = LifecycleEventObserver { _, event ->
+        var cameraIdleListener: MapLibreMap.OnCameraIdleListener? = null
+        val lifecycle = lifecycleOwner.lifecycle
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> {
                     if (!mapIsStarted) {
@@ -3734,19 +3706,67 @@ private fun ManualLocationPickerDialog(
                 else -> Unit
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        lifecycle.addObserver(lifecycleObserver)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !mapIsStarted) {
             mapView.onStart()
             mapIsStarted = true
         }
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !mapIsResumed) {
             mapView.onResume()
             mapIsResumed = true
         }
+        val failLoadingListener = MapView.OnDidFailLoadingMapListener {
+            if (!disposed) {
+                mapDataLoaded = false
+                mapLoadError = true
+            }
+        }
+        val finishLoadingListener = MapView.OnDidFinishLoadingMapListener {
+            if (!disposed) {
+                mapDataLoaded = true
+                mapLoadError = false
+            }
+        }
+        mapView.addOnDidFailLoadingMapListener(failLoadingListener)
+        mapView.addOnDidFinishLoadingMapListener(finishLoadingListener)
+        mapView.getMapAsync { map ->
+            if (disposed) return@getMapAsync
+            mapLibreMap = map
+            val cameraListener = MapLibreMap.OnCameraIdleListener {
+                if (!disposed) {
+                    map.cameraPosition.target?.let { target ->
+                        if (target.latitude.isFinite() && target.longitude.isFinite()) {
+                            centerCoordinates.value = target.latitude to target.longitude
+                        }
+                    }
+                }
+            }
+            cameraIdleListener = cameraListener
+            map.addOnCameraIdleListener(cameraListener)
+            map.setStyle(REQUESTER_MAP_STYLE_URL) {
+                if (disposed || mapLibreMap !== map) return@setStyle
+                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(LatLng(initialLatitude, initialLongitude))
+                    .zoom(16.5)
+                    .build()
+                mapStyleLoaded = true
+            }
+        }
         onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+            disposed = true
+            mapView.removeOnDidFailLoadingMapListener(failLoadingListener)
+            mapView.removeOnDidFinishLoadingMapListener(finishLoadingListener)
+            lifecycle.removeObserver(lifecycleObserver)
+            cameraIdleListener?.let { listener ->
+                mapLibreMap?.removeOnCameraIdleListener(listener)
+            }
+            cameraIdleListener = null
             if (mapIsResumed) mapView.onPause()
             if (mapIsStarted) mapView.onStop()
+            mapView.onDestroy()
+            mapLibreMap = null
+            mapStyleLoaded = false
+            mapDataLoaded = false
         }
     }
 
