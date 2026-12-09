@@ -2834,6 +2834,12 @@ fun GpsMapScreen(
                                         onClick = ::openAppLocationSettings,
                                         modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
                                     ) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = androidx.compose.material.icons.Icons.Filled.Settings,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                                         Text("Open settings")
                                     }
                                 }
