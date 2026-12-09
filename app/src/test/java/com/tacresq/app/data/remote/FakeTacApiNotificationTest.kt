@@ -26,6 +26,7 @@ class FakeTacApiNotificationTest {
                 latitude = 11.244,
                 longitude = 125.003,
                 accuracyM = 8f,
+                locationRecordedAt = "2026-11-15T10:00:00Z",
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
@@ -46,6 +47,7 @@ class FakeTacApiNotificationTest {
                 latitude = 11.245,
                 longitude = 125.004,
                 accuracyM = 9f,
+                locationRecordedAt = "2026-11-15T10:05:00Z",
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
