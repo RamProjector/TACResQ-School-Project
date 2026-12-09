@@ -130,7 +130,6 @@ export default function AdminNotificationCenter({
           ) : error ? (
             <div className="admin-notification-state admin-notification-state--error" role="alert">
               <span>{error}</span>
-              <button type="button" onClick={onRefresh}>Try again</button>
             </div>
           ) : visibleNotifications.length === 0 ? (
             <div className="admin-notification-state" role="status">{filter === "unread" ? "No unread notifications." : "No notifications recorded."}</div>

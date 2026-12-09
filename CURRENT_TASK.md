@@ -1,3 +1,15 @@
+## 2026-12-10 — Admin SVG navigation clarity and duplicate action cleanup
+
+- Base: `main` at `7352fd42120112c4789e66fecede66a8bea84e13`; branch: `agent/admin-svg-action-clarity`.
+- Reused the custom Admin SVG icon family for the Overview quick-access links to Users & roles and System logs. Replaced the decorative Unicode arrow with the existing Lucide `ArrowRight` utility icon; visible text remains the accessible action name and explanatory context.
+- Removed the duplicate “Try again” control from the Admin notification error state. The persistent notification panel header already exposes the same refresh action; the single refresh control remains available during error state. Notification data, refresh callback, error announcement, and loading state are unchanged.
+- Added `tools/test_admin_svg_action_clarity_contract.py` to guard custom SVG use, directional icon use, and single notification refresh affordance.
+- Scope is Admin IPS website only. No route, role, authorization, RPC, database, notification mutation, or production configuration changes.
+- Automated validation: not run locally through this GitHub-only session. PR checks are required before considering the change validated. Browser visual QA and live Admin behavior are not verified.
+- Next action: inspect exact-head PR CI and fix any failures before merge.
+
+---
+
 ## 2026-12-08 — Replace deletion requests with retained-data soft deletion
 
 - Supersedes the requester-submitted account-deletion request/review workflow described in the earlier 2026-12-08 entries below. TACResQ no longer exposes a requester submission, withdrawal, approval/rejection queue, or public deletion-request portal.

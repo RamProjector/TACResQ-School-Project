@@ -6,6 +6,7 @@ import {
   HardDrive,
   Images,
   ArrowDownUp,
+  ArrowRight,
   ArrowUp,
   PanelLeftClose,
   PanelLeftOpen,
@@ -1336,14 +1337,14 @@ export default function AdminConsole({ profile, onSignOut }: AdminConsoleProps) 
             </div>
             <div className="admin-overview-shortcuts__grid">
               <button type="button" onClick={() => navigateToSection("users")}>
-                <Users size={19} aria-hidden="true" />
+                <AdminNavigationIcon name="users" size={20} />
                 <span><strong>Manage accounts</strong><small>Review profiles, roles, and account access</small></span>
-                <span aria-hidden="true">→</span>
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
               <button type="button" onClick={() => navigateToSection("audit")}>
-                <Search size={19} aria-hidden="true" />
+                <AdminNavigationIcon name="audit" size={20} />
                 <span><strong>Investigate system logs</strong><small>Search recorded activity and events</small></span>
-                <span aria-hidden="true">→</span>
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
           </section>
