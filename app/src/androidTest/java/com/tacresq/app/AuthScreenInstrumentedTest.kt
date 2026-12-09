@@ -175,4 +175,33 @@ class AuthScreenInstrumentedTest {
         composeRule.onNodeWithText("Request #", substring = true).assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Request emergency help", substring = true).fetchSemanticsNodes().isEmpty())
     }
+
+    @Test
+    fun demoRequesterCannotSubmitSosUsingLandmarkNoteWithoutLocationPin() {
+        signInAsDemoRequester()
+
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Request emergency help", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Request emergency help", substring = true).performClick()
+        composeRule.onNodeWithText("Medical").performClick()
+        composeRule.onNodeWithText("Continue").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Confirm your location").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Landmark or access detail (optional)").performTextInput("Near Tacloban City Hall")
+        composeRule.onNodeWithText("Review").performScrollTo().performClick()
+        composeRule.onNodeWithText(
+            "Capture a fresh device location or choose the incident location on the map. A landmark or access note is optional and cannot replace the location pin."
+        ).assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Review before sending").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Send SOS").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Back").performClick()
+        composeRule.onNodeWithText("Emergency type (required)").assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onNodeWithText("Discard this request draft?").assertIsDisplayed()
+        composeRule.onNodeWithText("Discard draft").performClick()
+    }
+
 }

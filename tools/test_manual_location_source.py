@@ -41,7 +41,8 @@ checks = {
             "val longitude = target?.longitude ?: centerCoordinates.value.second",
             "if (latitude.isFinite() && longitude.isFinite()",
             "onConfirm(latitude, longitude)",
-            "enabled = mapStyleLoaded && !mapLoadError",
+            "enabled = canConfirmRequesterMapLocation(",
+            "mapDataLoaded = mapDataLoaded",
         )
     ) and all(
         text in requester for text in (
@@ -59,7 +60,8 @@ checks = {
             "Map data",
             "REQUESTER_MAP_STYLE_URL",
             "modifier = Modifier.fillMaxSize()",
-            "enabled = mapStyleLoaded && !mapLoadError",
+            "enabled = canConfirmRequesterMapLocation(",
+            "mapDataLoaded = mapDataLoaded",
         )
     ) and "height(320.dp)" not in requester and "controller.zoomIn()" not in requester and "controller.zoomOut()" not in requester,
     "fallback map center is clearly identified when device location is unavailable": all(
@@ -70,7 +72,8 @@ checks = {
             "Move the map before confirming.",
             "setOnTouchListener { _, event ->",
             "if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true",
-            "enabled = mapStyleLoaded && !mapLoadError",
+            "enabled = canConfirmRequesterMapLocation(",
+            "mapDataLoaded = mapDataLoaded",
             "Move the map before confirming.",
         )
     ),
@@ -97,7 +100,7 @@ checks = {
             "centerCoordinates.value = target.latitude to target.longitude",
             '"Selected location: %.5f, %.5f"',
             "Map pin only; it does not report device-location accuracy. Confirm the center pin marks the emergency site.",
-            "Map data is unavailable. Cancel and share a landmark instead.",
+            "Map data is unavailable. Close the map and retry device location, or try the map again later. A landmark note cannot replace coordinates.",
         )
     ),
     "incident creation carries source through the Supabase RPC": all(

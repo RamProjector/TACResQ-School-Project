@@ -442,6 +442,10 @@ jobs:
       - name: Check manual SOS pin provenance and requester UI
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_manual_location_source.py
+      - name: Check requester incident location RPC and database trigger contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_requester_incident_location_pin_required.py
+
       - name: Check Supabase migration history alignment
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_migration_history_alignment.py

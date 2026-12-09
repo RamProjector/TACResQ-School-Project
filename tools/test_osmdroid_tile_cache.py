@@ -53,10 +53,12 @@ assert "MapLibre.getInstance(context)" in requester
 assert "map.setStyle(REQUESTER_MAP_STYLE_URL)" in requester
 assert "map.addOnCameraIdleListener" in requester
 assert "centerCoordinates.value = target.latitude to target.longitude" in requester
-assert "enabled = mapStyleLoaded && !mapLoadError" in requester
+assert "enabled = canConfirmRequesterMapLocation(" in requester
+assert "mapDataLoaded = mapDataLoaded" in requester
+assert "mapStyleLoaded && mapDataLoaded && !mapLoadError" in requester
 assert "onConfirm(latitude, longitude)" in requester
 assert "val target = mapLibreMap?.cameraPosition?.target" in requester
 assert "Map data © OpenMapTiles · © OpenStreetMap contributors" in requester
-assert "Map data is unavailable. Cancel and share a landmark instead." in requester
+assert "Map data is unavailable. Close the map and retry device location, or try the map again later. A landmark note cannot replace coordinates." in requester
 
 print("MapLibre/OpenFreeMap provider, lifecycle, pin, requester-picker, and fallback contract passed.")

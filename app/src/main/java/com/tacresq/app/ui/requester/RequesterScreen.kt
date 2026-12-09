@@ -2396,7 +2396,7 @@ fun RequesterScreen(
                                             requestStep = 3
                                         }
                                     },
-                                    enabled = !state.capturingLocation && freshFix != null && requesterActionsEnabled,
+                                    enabled = !state.capturingLocation && requesterActionsEnabled,
                                     modifier = Modifier.weight(1f).height(52.dp),
                                 ) { Text("Review", maxLines = 1, softWrap = false) }
                             }
@@ -3501,7 +3501,7 @@ private fun ManualLocationPickerDialog(
                         )
                         Text(
                             when {
-                                mapLoadError -> "Map data is unavailable. Cancel and share a landmark instead."
+                                mapLoadError -> "Map data is unavailable. Close the map and retry device location, or try the map again later. A landmark note cannot replace coordinates."
                                 !mapStyleLoaded -> "Loading map data…"
                                 startsAtTaclobanDefault && !userAdjustedMap -> "Move the map before confirming."
                                 else -> "Map pin only; it does not report device-location accuracy. Confirm the center pin marks the emergency site."
