@@ -21,7 +21,11 @@ checks = {
             'if (count == 1) countLabel else "${countLabel}s"',
         )
     ),
-    "request history remains an adaptive list-detail destination": "IncidentHistoryAdaptiveScaffold(" in APP_ROOT and "NavigableListDetailPaneScaffold(" in APP_ROOT,
+    "request history remains an adaptive list-detail destination": (
+        "IncidentHistoryAdaptiveScaffold(" in APP_ROOT
+        and "NavigableListDetailPaneScaffold(" in APP_ROOT
+        and "onIncidentSelectionConsumed" in APP_ROOT
+    ),
     "requesters can search by type, reference, description, and location": all(
         token in APP_ROOT for token in (
             'label = { Text("Search requests") }',
