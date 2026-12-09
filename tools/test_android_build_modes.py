@@ -10,6 +10,8 @@ config = (ROOT / "app/src/main/java/com/tacresq/app/AppConfig.kt").read_text()
 manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 debug_manifest = (ROOT / "app/src/debug/AndroidManifest.xml").read_text()
 workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+real_backend_workflow = (ROOT / ".github/workflows/build-real-backend-apk.yml").read_text()
+test_apk_workflow = (ROOT / ".github/workflows/build-test-apk.yml").read_text()
 readme = (ROOT / "README.md").read_text()
 app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
 requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text()
@@ -53,6 +55,17 @@ checks = {
         "Build demo-mode debug APK" in workflow and "./gradlew --build-cache assembleDebug" in workflow,
     "CI separately builds Supabase debug APK":
         "Build Supabase-mode debug APK" in workflow and "./gradlew --build-cache assembleDebug -PuseSupabase=true" in workflow,
+    "manual APK workflows install the compileSdk 37.2 platform only when missing":
+        all('platforms;android-37.2' in source and 'Install missing Android SDK components' in source for source in (real_backend_workflow, test_apk_workflow)),
+    "manual APK workflows generate the required GPS map asset and preserve incremental build outputs":
+        all('build_tacloban_landmarks.py' in source and 'tacloban_landmarks.geojson' in source and 'clean assembleDebug' not in source for source in (real_backend_workflow, test_apk_workflow)),
+    "real-backend manual APK validates and cleans protected Firebase configuration":
+        'secrets.FIREBASE_ANDROID_CONFIG_BASE64' in real_backend_workflow
+        and 'com.tacresq.app.supabase' in real_backend_workflow
+        and 'Remove temporary Firebase Android configuration' in real_backend_workflow,
+    "manual demo APK remains separate from live Supabase":
+        './gradlew --build-cache assembleDebug' in test_apk_workflow
+        and 'FakeTacApi' in test_apk_workflow,
     "CI publishes distinct artifact names":
         "tacresq-demo-debug.apk" in workflow and "tacresq-supabase-debug.apk" in workflow,
     "release artifact remains clearly labeled":
