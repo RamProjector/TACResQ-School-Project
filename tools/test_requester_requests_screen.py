@@ -192,8 +192,8 @@ checks = {
     "pending edit and cancellation reject stale or non-pending incident snapshots before calling the API": all(
         token in REQUESTER for token in (
             "val current = _state.value",
-            "it.id == incident.id && it.status == IncidentStatus.PENDING",
-            "it.id == id && it.status == IncidentStatus.PENDING",
+            "val latest = current.incidents.firstOrNull { it.id == incident.id }",
+            "val latest = current.incidents.firstOrNull { it.id == id }",
             "This request is no longer confirmed as pending. Refresh its status before editing.",
             "This request is no longer confirmed as pending. Refresh its status before cancelling.",
             "latest?.status != IncidentStatus.PENDING",
