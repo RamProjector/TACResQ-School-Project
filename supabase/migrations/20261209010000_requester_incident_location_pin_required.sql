@@ -232,7 +232,7 @@ begin
    for update;
 
   if saved_payload is distinct from current_payload then
-    raise exception 'This request identifier is already tied to a different SOS. Start a new request.' using errcode = 'PT422';
+    raise exception 'This request identifier is already tied to a different SOS. Start a new request.' using errcode = 'PT409';
   end if;
   if saved_response is not null then
     return saved_response;
