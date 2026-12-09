@@ -1,7 +1,7 @@
-# Tacloban landmark dataset
+# Tacloban GPS map references
 
-This directory contains reproducible extraction tooling for a Tacloban City
-landmark candidate dataset. The extractor queries OpenStreetMap through the
+This directory contains reproducible extraction tooling for named Tacloban
+points of interest used as GPS-map guidance references. The extractor queries OpenStreetMap through the
 Overpass API, retains OSM element IDs and original tags, and writes GeoJSON,
 the raw source response, a manifest, and a possible-name-duplicates review file.
 
