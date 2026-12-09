@@ -3750,8 +3750,8 @@ private fun ManualLocationPickerDialog(
         }
     }
 
-    // LifeLink-inspired: the map is the screen, with compact floating controls and a
-    // persistent bottom confirmation surface instead of a small AlertDialog preview.
+    // Keep the map as the primary surface, with compact floating controls and a
+    // persistent bottom confirmation area instead of a small AlertDialog preview.
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
