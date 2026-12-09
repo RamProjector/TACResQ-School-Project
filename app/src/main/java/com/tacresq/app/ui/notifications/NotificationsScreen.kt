@@ -916,8 +916,9 @@ private fun NotificationCard(
     val incidentId = notification.incidentId
     // Gson may provide null for a missing JSON string even when the Kotlin model
     // declares it non-null. Normalize at the UI boundary before calling Compose.
-    val title = notification.title.orEmpty().ifBlank { "Notification" }
-    val body = notification.body.orEmpty().ifBlank { "Open TACResQ to view this update." }
+    val presentation = notificationPresentation(notification)
+    val title = presentation.title
+    val body = presentation.body
     val eventType = notification.eventType.orEmpty()
     val isIncidentEvent = eventType.contains("incident", ignoreCase = true)
     Card(
@@ -998,9 +999,8 @@ private fun NotificationCard(
                     }
                 }
                 Text(body, style = MaterialTheme.typography.bodyMedium)
-                val incidentLabel = incidentId?.let { "${incidentNumberLabel ?: "Incident update"} · " }.orEmpty()
                 Text(
-                    incidentLabel + formatNotificationTime(notification.createdAt),
+                    formatNotificationTime(notification.createdAt),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1026,12 +1026,7 @@ private fun NotificationCard(
                             ) {
                                 if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                 else Text("Acknowledge")
-                            } else Text(
-                                "Acknowledged",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            }
                         }
                         if (unread) TextButton(onClick = onMarkRead, enabled = !busy) {
                             if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
