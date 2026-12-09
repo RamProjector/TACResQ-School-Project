@@ -1540,6 +1540,7 @@ fun GpsMapScreen(
         mapLoadError = false
         mapDataLoaded = false
         mapStyleLoaded = false
+        landmarkFeatureCount = null
         locationStatus = "Retrying map data…"
         incidentClusterSource = null
         responderClusterSource = null
