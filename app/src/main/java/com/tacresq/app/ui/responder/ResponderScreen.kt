@@ -724,7 +724,7 @@ fun ResponderScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
@@ -914,7 +914,7 @@ private fun ResponderLocationSharingSection(
         border = BorderStroke(1.dp, when {
             trackingNeedsAttention -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
             sharing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            else -> MaterialTheme.colorScheme.outlineVariant
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
         }),
         colors = CardDefaults.cardColors(containerColor = when {
             trackingNeedsAttention -> MaterialTheme.colorScheme.errorContainer
