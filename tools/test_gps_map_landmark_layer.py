@@ -28,7 +28,7 @@ required_map_contract = (
     "Zoom in to reveal named place references.",
     "Orientation aid only.",
     "facility availability is not verified.",
-    "$landmarkFeatureCount map references · © OpenStreetMap contributors · ODbL 1.0",
+    "$landmarkFeatureCount named place references",
     "Landmark guidance unavailable · incident map remains usable",
     "getOrNull()",
 
@@ -70,6 +70,15 @@ if landmark_state_index < 0 or initial_selection_effect_index < 0 or landmark_st
     raise SystemExit("Landmark selection state must be declared before effects that clear it.")
 if map_source.count("GpsMapIconActionButton(") < 8:
     raise SystemExit("GPS map floating and sheet actions must use the shared icon-button treatment.")
+if "shape = MaterialTheme.shapes.medium" not in map_source:
+    raise SystemExit("GPS map choice rows and title backing must use shared Material 3 medium shapes.")
+if "RoundedCornerShape(12.dp)" in map_source:
+    raise SystemExit("GPS map choice rows must not hardcode card corner radii.")
+if "GPS map references © OpenStreetMap contributors (ODbL 1.0)" not in map_source:
+    raise SystemExit("GPS map footer must retain ODbL attribution for the bundled reference layer.")
+if "$landmarkFeatureCount map references · © OpenStreetMap contributors · ODbL 1.0" in map_source:
+    raise SystemExit("GPS map attribution must not compete with the collapsed sheet heading.")
+
 if "shape = MaterialTheme.shapes.large" not in map_source:
     raise SystemExit("GPS map action buttons must use the shared Material 3 shape token.")
 
