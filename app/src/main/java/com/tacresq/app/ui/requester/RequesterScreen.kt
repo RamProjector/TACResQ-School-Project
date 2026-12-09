@@ -1984,6 +1984,66 @@ fun RequesterScreen(
                     onOpenNotifications = onOpenNotifications,
                 )
             }
+        }
+
+        if (state.syncError != null) {
+            item {
+                SyncStatus(
+                    lastSyncedAtEpochMs = state.lastSyncedAtEpochMs,
+                    error = state.syncError,
+                    actionLabel = "Retry",
+                    actionEnabled = !state.refreshInProgress,
+                    onAction = vm::refresh,
+                )
+            }
+        }
+
+        if (state.isShowingCachedIncidentStatuses && state.cachedIncidentStatuses.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Last-confirmed request statuses", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Read-only snapshots from your last successful sync. Refresh before editing, cancelling, or creating a request.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(state.cachedIncidentStatuses, key = { it.incidentId }) { cached ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    border = tacResQCardStroke(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(cached.type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Last confirmed · read only", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        StatusPill(cached.status.requesterLabel, cached.status)
+                    }
+                }
+            }
+        }
+
+        if (state.pendingSosCheckInProgress) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Checking saved SOS status", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
 
         state.pendingSosCheckError?.let { message ->
             item {
@@ -2289,7 +2349,8 @@ fun RequesterScreen(
                     )
                     Button(
                         onClick = { showRequestForm = true },
-                        enabled = !state.sending && !state.loading && requesterActionsEnabled,
+                        enabled = !state.sending && !state.loading && requesterActionsEnabled &&
+                            !state.pendingSosCheckInProgress && state.pendingSosCheckError == null,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) {
