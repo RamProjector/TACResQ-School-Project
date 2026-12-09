@@ -576,6 +576,7 @@ fun ResponderScreen(
             loading = !isClaimable && (state.evidenceIncidentId != incident.id || state.evidenceLoading),
             error = if (isClaimable) null else state.evidenceError.takeIf { state.evidenceIncidentId == incident.id },
             onDownload = vm::downloadIncidentMedia,
+            onStreamVideo = vm::streamIncidentMedia,
             onRetry = { vm.loadIncidentEvidence(incident.id) },
             onBack = { selectedReviewIncidentId = null },
             onShowLocation = onOpenMap,
