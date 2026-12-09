@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.horizontalScroll
@@ -38,6 +40,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.material3.Card
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
@@ -1193,14 +1197,14 @@ private fun IncidentHistoryAdaptiveScaffold(
                     verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 12.dp),
                 ) {
                     if (!expandedWindow) {
-                        TextButton(
+                        IconButton(
                             onClick = {
                                 scope.launch {
                                     navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)
                                 }
                             },
                         ) {
-                            Text("Back to incident list")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to incident list")
                         }
                     }
                     when {
