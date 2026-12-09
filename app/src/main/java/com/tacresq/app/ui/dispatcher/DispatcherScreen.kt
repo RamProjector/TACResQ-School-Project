@@ -518,6 +518,9 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
             queueClock = Instant.now()
         }
     }
+    LaunchedEffect(focusedIncidentId) {
+        if (focusedIncidentId != null) dispatcherSearchQuery = ""
+    }
 
     // Oldest known submissions stay at the top. Missing/invalid timestamps are surfaced
     // first with an explicit warning rather than silently treating them as recent.
@@ -534,13 +537,18 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
         IncidentStatus.TRANSPORTING,
     )
     val activeIncidents = matchingIncidents.filter { it.status in activeAssignmentStatuses }
+    val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
     val allClosedIncidents = matchingIncidents
         .filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }
         .sortedByDescending { incident ->
             incident.createdAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } ?: Instant.MIN
         }
         .let { if (normalizedSearchQuery.isBlank()) it.take(5) else it }
-    val recentClosedIncidents = allClosedIncidents
+    val recentClosedIncidents = allClosedIncidents.let { recent ->
+        if (focusedIncident?.status in setOf(IncidentStatus.RESOLVED, IncidentStatus.CANCELLED) &&
+            recent.none { it.id == focusedIncident.id }
+        ) recent + focusedIncident else recent
+    }
     val filteredUnits = state.units.filter { matchesDispatcherUnitSearch(it, normalizedSearchQuery) }
     val activelyAssignedUnitIds = state.incidents
         .filter { incident ->
