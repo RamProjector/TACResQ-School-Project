@@ -801,7 +801,7 @@ private fun RequesterLocationDetails(incident: Incident) {
         incident.locationSource == "gps" -> buildList {
             add(
                 incident.accuracyM
-                    ?.takeIf { it.isFinite() && it >= 0f }
+                    ?.takeIf { it.isFinite() && it in 0f..100000f }
                     ?.let { "Reported accuracy ±${ceil(it.toDouble()).toInt()} m" }
                     ?: "GPS accuracy not provided",
             )
