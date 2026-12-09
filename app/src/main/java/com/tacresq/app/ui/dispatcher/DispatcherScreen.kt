@@ -1,5 +1,7 @@
 package com.tacresq.app.ui.dispatcher
 
+import androidx.activity.compose.BackHandler
+
 import android.widget.VideoView
 import android.widget.MediaController
 import androidx.compose.foundation.Image
@@ -558,6 +560,8 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     val focusedIncident = focusedIncidentId?.let { targetId -> state.incidents.firstOrNull { it.id == targetId } }
     val reviewIncident = state.reviewIncidentId?.let { id -> state.incidents.firstOrNull { it.id == id } }
     if (state.reviewIncidentId != null) {
+        // Hardware Back and Android's edge-swipe Back dismiss the review just like its visible Back action.
+        BackHandler(enabled = true) { vm.closeIncidentReview() }
         if (reviewIncident != null) {
             IncidentReviewScreen(
                 incident = reviewIncident,
