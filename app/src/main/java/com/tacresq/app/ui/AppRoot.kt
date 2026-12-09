@@ -417,7 +417,7 @@ fun AppRoot(
                         Role.REQUESTER -> {
                             val vm: RequesterViewModel = viewModel(key = "requester-${user.id}", factory = factory)
                             val vmState by vm.state.collectAsStateWithLifecycle()
-                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, _ ->
+                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, logout, routingProvider = container.routingProvider, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, _, consumeIncidentSelection ->
                                 if (selectedChatIncidentId != null && destination == AppDestination.CHAT) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) RequesterScreen(vm, user, logout, onOpenChat = openChat, onOpenNotifications = openNotifications)
@@ -453,7 +453,7 @@ fun AppRoot(
                                 vm.stopTracking("Location sharing stopped because you signed out.")
                                 logout()
                             }
-                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident ->
+                            RoleApp(user.role, vmState.incidents, user, container.locationProvider, responderLogout, routingProvider = container.routingProvider, trackingController = container.responderLocationTracking, notificationTap = notificationTap, onNotificationTapConsumed = consumePushNotificationTap) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection ->
                                 if (selectedChatIncidentId != null) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); responderLogout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) ResponderScreen(
@@ -470,6 +470,7 @@ fun AppRoot(
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
+                                    onIncidentSelectionConsumed = consumeIncidentSelection,
                                     onRefreshIncidents = vm::refresh,
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
@@ -507,6 +508,7 @@ fun AppRoot(
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
+                                    onIncidentSelectionConsumed = consumeIncidentSelection,
                                     onRefreshIncidents = vm::refresh,
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
