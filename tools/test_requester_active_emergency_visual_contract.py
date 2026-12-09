@@ -150,7 +150,7 @@ for scheme_name in ("TacruLightColors", "TacruDarkColors"):
         f"{scheme_name}: location accuracy warning fails 4.5:1 on the location surface"
     )
 request_form_start = screen.index('Text("Emergency request"')
-request_form_end = screen.index('if (state.syncError != null)', request_form_start)
+request_form_end = screen.index("// Show one primary operation message.", request_form_start)
 request_form = screen[request_form_start:request_form_end]
 assert 'listOf("Details", "Location", "Review").forEachIndexed' in request_form
 assert 'contentDescription = "Emergency request progress, step $requestStep of 3"' in request_form
