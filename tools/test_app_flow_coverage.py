@@ -21,6 +21,7 @@ claim_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiClai
 requester_create_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiCreateIncidentTest.kt")
 requester_logic_tests = read("app/src/test/java/com/tacresq/app/ui/requester/RequesterScreenLogicTest.kt")
 requester_location_contract = read("tools/test_requester_incident_location_pin_required.py")
+requester_requests_screen = read("tools/test_requester_requests_screen.py")
 fake_api = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 chat_tests = read("app/src/test/java/com/tacresq/app/data/remote/FakeTacApiChatTest.kt")
 notification_tests = read("app/src/test/java/com/tacresq/app/ui/notifications/NotificationsViewModelTest.kt")
@@ -79,6 +80,27 @@ required = {
     "Manual map pins cannot be confirmed before map data is rendered": (
         requester_logic_tests,
         "mapPinCannotBeConfirmedUntilMapDataIsRenderedAndFallbackWasMoved",
+    ),
+    "Requester home keeps the active request separate from request history": (
+        requester_logic_tests,
+        "activeRequesterRequestIsNotDuplicatedInHomeHistory",
+        "requesterHistoryIncidents",
+    ),
+    "Fake API accepted retries preserve live RPC text normalization": (
+        requester_create_tests,
+        "acceptedRetryTreatsTrimmedAndBlankTextLikeTheLiveRpc",
+        "acceptedRetryTreatsWhitespaceOnlyOptionalTextAsNull",
+    ),
+    "Requester Requests screen search, filters, selection, map and action guards": (
+        requester_requests_screen,
+        "Search requests",
+        "No matching requests",
+        "onIncidentSelectionConsumed()",
+        "onEditRequesterRequest",
+        "onCancelRequesterRequest",
+        "onOpenMapIncident",
+        "RequesterLocationDetails(incident)",
+        "statusWarning = historyStatusMessage",
     ),
     "Responder/driver claim authorization and rejection": (
         claim_tests,
@@ -141,6 +163,7 @@ for suite in database_suites:
 
 assert "python3 tools/test_app_flow_coverage.py" in ci
 assert "python3 tools/test_requester_incident_location_pin_required.py" in ci
+assert "python3 tools/test_requester_requests_screen.py" in ci
 assert "python3 tools/test_admin_investigation_events_contract.py" in ci
 assert "bash tools/test_supabase_migration_replay.sh" in ci
 assert "testDebugUnitTest" in ci

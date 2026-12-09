@@ -403,6 +403,10 @@ jobs:
       - name: Check requester location edit validation
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_location_edit_validation.py
+      - name: Requester Requests history and detail actions
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_requester_requests_screen.py
+
       - name: Requester edit and cancellation workflow contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_requester_edit_workflow.py
