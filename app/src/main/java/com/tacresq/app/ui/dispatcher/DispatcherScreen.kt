@@ -61,6 +61,10 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Image
 import com.tacresq.app.R
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -1695,7 +1699,7 @@ fun IncidentReviewScreen(
         }
         val photoCount = attachments.count { it.mediaKind == "image" }
         val videoCount = attachments.count { it.mediaKind == "video" }
-        SectionHeading("Evidence · ${attachments.size}")
+        SectionHeading("Evidence")
         if (!loading && error == null && attachments.isNotEmpty()) {
             Text(
                 "$photoCount photos · $videoCount videos submitted",
@@ -1770,6 +1774,8 @@ fun IncidentReviewScreen(
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
                                             when {
                                                 attachment.attachmentId in streamingVideoIds -> "Preparing video stream…"
@@ -1784,6 +1790,8 @@ fun IncidentReviewScreen(
                                         onClick = { downloadAttachment(attachment) },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
+                                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
                                             if (attachment.attachmentId in downloading) "Downloading…"
                                             else "Download for offline",
@@ -1806,6 +1814,8 @@ fun IncidentReviewScreen(
                                     onClick = { downloadAttachment(attachment) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
+                                    Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(if (attachment.attachmentId in downloading) "Loading…" else "Load photo")
                                 }
                             }
