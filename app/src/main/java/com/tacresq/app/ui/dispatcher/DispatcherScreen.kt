@@ -1050,12 +1050,26 @@ private fun DispatcherAssignmentScreen(
                 Text(incident.publicNumberLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (isPending && !hasCurrentTeam) "Build response team" else "Add to response team", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (isPending && !hasCurrentTeam) "Select 1–5 available responders or drivers for this incident." else "Select up to $maxTeamSelection additional responders or drivers. Team additions are available before the incident reaches the scene.", style = MaterialTheme.typography.bodyMedium)
-                Text("Selected: ${selectedUnitIds.size} / $maxTeamSelection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                if (isPending && !hasCurrentTeam) "Build response team" else "Add to response team",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (isPending && !hasCurrentTeam) "Select 1–5 available responders or drivers."
+                else "Select up to $maxTeamSelection additional responders or drivers.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "Selected ${selectedUnitIds.size} of $maxTeamSelection",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
         if (error != null) Banner(error, isError = true)
         if (!assignmentDataFresh) {
@@ -1070,23 +1084,36 @@ private fun DispatcherAssignmentScreen(
         incident.description?.takeIf { it.isNotBlank() }?.let { Text("Report · $it", style = MaterialTheme.typography.bodyMedium) }
         if (currentTeam.isNotEmpty()) {
             SectionHeading("Already assigned", "Current response team", count = currentTeam.size)
-            currentTeam.forEach { member ->
-                Card(
+            currentTeam.forEachIndexed { index, member ->
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(member.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(member.role.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Duty status · ${member.dutyStatus?.label ?: "Not reported"}", style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(member.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${member.role.label} · ${member.dutyStatus?.label ?: "Duty status unknown"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
-                            "Connection · ${when (member.isOnline) { true -> "Online"; false -> "Offline"; null -> "Unknown" }}",
-                            style = MaterialTheme.typography.bodySmall,
+                            when (member.isOnline) { true -> "Online"; false -> "Offline"; null -> "Unknown" },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (member.isOnline == true) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text("Contact · ${member.phone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodySmall)
                     }
+                    member.phone?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (index < currentTeam.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -1117,12 +1144,21 @@ private fun DispatcherAssignmentScreen(
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
                     Checkbox(checked = selected, enabled = !busy && (selected || selectedUnitIds.size < maxTeamSelection), onCheckedChange = { onToggleUnit(unit.id, it) })
                     Column(modifier = Modifier.weight(1f).padding(start = 8.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(unit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(unit.role.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Duty status · ${unit.dutyStatus?.label ?: "Unavailable"}", style = MaterialTheme.typography.bodySmall)
-                        Text("Connection · Online", style = MaterialTheme.typography.bodySmall)
-                        Text("Contact · ${unit.phone?.takeIf { it.isNotBlank() } ?: "Not provided"}", style = MaterialTheme.typography.bodySmall)
-                        Text(unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let { "Last presence · ${formatTime(it)}" } ?: "Last presence · Not reported", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(unit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text(unit.role.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            StatusPill("Available", MaterialTheme.colorScheme.secondary)
+                            StatusPill("Online", MaterialTheme.colorScheme.primary)
+                        }
+                        unit.phone?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        unit.lastSeenAt?.takeIf { it.isNotBlank() }?.let {
+                            Text("Seen ${formatTime(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
