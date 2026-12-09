@@ -1184,34 +1184,24 @@ private fun DispatcherAssignmentScreen(
 }
 @Composable
 private fun SummaryCard(pending: Int, active: Int, available: Int, availabilityConfirmed: Boolean) {
-    Card(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Dispatch overview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                DispatchMetric(pending, "Pending")
-                DispatchMetric(active, "Active")
-                DispatchMetric(available, if (availabilityConfirmed) "Ready units" else "Ready*")
-            }
-            if (!availabilityConfirmed) {
-                Text(
-                    "* Last loaded count; current availability is unconfirmed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
+            DispatchMetric(pending, "Pending")
+            DispatchMetric(active, "Active")
+            DispatchMetric(available, if (availabilityConfirmed) "Ready units" else "Ready*")
+        }
+        if (!availabilityConfirmed) {
+            Text(
+                "* Last loaded count; current availability is unconfirmed.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
