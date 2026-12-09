@@ -47,6 +47,7 @@ class OSMBarangayAssignmentTests(unittest.TestCase):
         self.assertIsNone(normalize_ref("0831600129A"))
         self.assertIsNone(normalize_ref("08316-00129"))
         self.assertIsNone(normalize_ref("08316001291"))
+        self.assertIsNone(normalize_ref("٠٨٣١٦٠٠١٢٩"))
         self.assertEqual(normalize_ref("831600129"), "0831600129")
 
     def test_stitches_reversed_outer_segments_into_a_closed_ring(self):
