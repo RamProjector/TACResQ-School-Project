@@ -847,11 +847,16 @@ class SupabaseTacApi private constructor(
         val signedPath = storage.createSignedUrl(
             "incident-request-media",
             path,
-            CreateSignedIncidentMediaUrlRequest(expiresIn = 3_600),
+            CreateSignedIncidentMediaUrlRequest(expiresIn = 900),
         ).signedUrl.trim()
         if (signedPath.isBlank()) throw IOException("Incident video playback URL was empty.")
-        if (signedPath.startsWith("https://")) return signedPath
-        if (signedPath.startsWith("http://") && supabaseBaseUrl.startsWith("http://")) return signedPath
+        if (signedPath.startsWith("https://") || signedPath.startsWith("http://")) {
+            val expectedBase = supabaseBaseUrl.trimEnd('/') + "/"
+            if (!signedPath.startsWith(expectedBase)) {
+                throw IOException("Incident video playback URL did not match the configured Storage host.")
+            }
+            return signedPath
+        }
         val storagePath = when {
             signedPath.startsWith("/storage/v1/") -> signedPath
             signedPath.startsWith("/object/") -> "/storage/v1" + signedPath
