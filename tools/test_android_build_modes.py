@@ -50,9 +50,9 @@ checks = {
     "Supabase debug and release retain the configured callback scheme":
         'manifestPlaceholders["authRedirectScheme"] = "tacresq"' in gradle,
     "CI builds demo debug APK":
-        "Build demo-mode debug APK" in workflow and "./gradlew --no-daemon assembleDebug" in workflow,
+        "Build demo-mode debug APK" in workflow and "./gradlew --build-cache assembleDebug" in workflow,
     "CI separately builds Supabase debug APK":
-        "Build Supabase-mode debug APK" in workflow and "./gradlew --no-daemon assembleDebug -PuseSupabase=true" in workflow,
+        "Build Supabase-mode debug APK" in workflow and "./gradlew --build-cache assembleDebug -PuseSupabase=true" in workflow,
     "CI publishes distinct artifact names":
         "tacresq-demo-debug.apk" in workflow and "tacresq-supabase-debug.apk" in workflow,
     "release artifact remains clearly labeled":
