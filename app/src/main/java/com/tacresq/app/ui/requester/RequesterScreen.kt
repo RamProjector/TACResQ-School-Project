@@ -1935,69 +1935,14 @@ fun RequesterScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            ScreenHeader(
-                title = "Home",
-                subtitle = "Request help and track your current response.",
-                onOpenNotifications = onOpenNotifications,
-            )
-        }
-
-        if (state.refreshInProgress) item {
-            Card(
-                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text(
-                        if (state.hasCurrentIncidentStatus) {
-                            "Refreshing current status. Incident actions and saved-SOS recovery are paused until this check finishes."
-                        } else {
-                            "Checking current incident status before enabling request actions or saved-SOS recovery."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+        if (!showRequestForm) {
+            item {
+                ScreenHeader(
+                    title = "Home",
+                    subtitle = "Request help and track your current response.",
+                    onOpenNotifications = onOpenNotifications,
+                )
             }
-        }
-
-        if (!state.hasCurrentIncidentStatus && !state.isShowingCachedIncidentStatuses && !state.loading) item {
-            Card(
-                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Current incident status unavailable", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Reconnect and refresh before creating, changing, or opening incident messages. No current server status could be confirmed.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-
-        if (state.pendingSosCheckInProgress) item {
-            Card(
-                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Checking saved SOS status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Verifying whether an earlier request still needs confirmation before another SOS can be sent.", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
 
         state.pendingSosCheckError?.let { message ->
             item {
@@ -2308,48 +2253,6 @@ fun RequesterScreen(
             }
         }
 
-        if (state.syncError != null) {
-            item {
-                SyncStatus(
-                    lastSyncedAtEpochMs = state.lastSyncedAtEpochMs,
-                    error = null,
-                    actionLabel = "Retry",
-                    actionEnabled = !state.refreshInProgress,
-                    onAction = vm::refresh,
-                )
-            }
-        }
-
-        if (state.isShowingCachedIncidentStatuses) item {
-            Card(
-                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Last-confirmed request statuses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "These may have changed. Creating, editing, cancelling, and opening incident messages require a live refresh. A saved-SOS recovery, if present below, uses its original idempotency key.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (state.cachedIncidentStatuses.isEmpty()) {
-                        Text("No requests were recorded at the last successful sync.", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        state.cachedIncidentStatuses.forEach { cached ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Saved request", style = MaterialTheme.typography.labelMedium)
-                                    Text(cached.type.label, style = MaterialTheme.typography.bodySmall)
-                                }
-                                StatusPill(cached.status.requesterLabel, cached.status)
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         if (showRequestForm && (!requesterActionsEnabled || activeIncident != null || state.pendingSosAvailable)) item {
@@ -2378,6 +2281,34 @@ fun RequesterScreen(
                         onClick = { showDiscardConfirmation = true },
                         modifier = Modifier.align(Alignment.End),
                     ) { Text("Discard draft") }
+                }
+            }
+        }
+
+        if (showRequestForm) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    androidx.compose.material3.IconButton(
+                        onClick = {
+                            if (!state.sending) {
+                                val hasDraft = selectedType != null || description.isNotBlank() ||
+                                    locationNotes.isNotBlank() || state.locationFix != null ||
+                                    selectedMediaUriStrings.isNotEmpty()
+                                if (hasDraft) showDiscardConfirmation = true else showRequestForm = false
+                            }
+                        },
+                        enabled = !state.sending,
+                    ) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back to Home")
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Create emergency request", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Complete the details and confirm your location.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -2870,6 +2801,7 @@ fun RequesterScreen(
             }
         }
 
+        if (!showRequestForm) {
         // Show one primary operation message. A safety-critical error takes precedence
         // over a success notice when the server accepted an SOS but its location is unverified.
         val feedbackError = state.error
@@ -2881,6 +2813,7 @@ fun RequesterScreen(
             }
         }
 
+        }
         if (state.failedMediaUploads.isNotEmpty() && state.mediaUploadIncidentId != null) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
