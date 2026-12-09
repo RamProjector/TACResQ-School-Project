@@ -984,7 +984,6 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     }
 }
 
-@Composable
 private fun dispatcherQueueItemIndex(
     focusedIncidentId: Long?,
     pending: List<Incident>,
@@ -1031,6 +1030,7 @@ private fun dispatcherQueueItemIndex(
     return null
 }
 
+@Composable
 private fun DispatcherAssignmentScreen(
     incident: Incident,
     availableUnits: List<User>,
