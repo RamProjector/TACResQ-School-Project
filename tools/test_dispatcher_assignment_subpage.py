@@ -34,7 +34,7 @@ checks.update({
         and "assignmentCompletedIncidentId = updated.id" in screen,
     "assignment action stays anchored while the responder list scrolls": "Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())" in assignment
         and "Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp)" in assignment
-        and 'Text(if (busy) "Saving…" else "Assign · ${selectedUnitIds.size}")' in assignment,
+        and 'Text(if (busy) "Saving…" else "Assign team · ${selectedUnitIds.size}")' in assignment,
     "assignment page only closes after confirmed success": "LaunchedEffect(state.assignmentCompletedIncidentId, assignmentCandidate?.id)" in screen
         and "completedId == assignmentCandidate?.id" in screen,
     "validation failures are surfaced instead of silently ignored": "One or more selected responders are no longer available" in screen
