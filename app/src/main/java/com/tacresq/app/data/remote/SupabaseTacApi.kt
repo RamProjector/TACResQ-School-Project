@@ -839,7 +839,7 @@ class SupabaseTacApi private constructor(
     }
 
     override suspend fun createSignedIncidentMediaUrl(path: String): String {
-        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\\\.(mp4|webm)$"))) {
+        require(path.matches(Regex("^[1-9][0-9]*/[1-9][0-9]*/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.(mp4|webm)$"))) {
             "Incident video path is invalid."
         }
         // Storage signs the object only after applying the caller's authenticated
