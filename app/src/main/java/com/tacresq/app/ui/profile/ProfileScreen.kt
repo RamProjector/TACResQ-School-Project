@@ -950,7 +950,15 @@ fun ProfileScreen(
                                             OutlinedButton(
                                                 onClick = { showHelpGuideDialog = true },
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text("Open emergency operation guide") }
+                                            ) {
+                                                androidx.compose.material3.Icon(
+                                                    imageVector = Icons.Outlined.HelpOutline,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                                Text("Open emergency operation guide")
+                                            }
                                         }
                                     }
                                 }
