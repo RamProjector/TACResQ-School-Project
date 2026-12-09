@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.CircularProgressIndicator
@@ -658,7 +659,7 @@ fun NotificationsAndSafetyScreen(
                                 if (state.refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                 else {
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_incident_alert),
+                                        imageVector = Icons.Filled.Refresh,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -751,7 +752,11 @@ fun NotificationsAndSafetyScreen(
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Notifications unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Button(onClick = vm::refresh, enabled = !state.refreshing) { Text("Try again") }
+                                Text(
+                                    "Use Refresh above to try again.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
