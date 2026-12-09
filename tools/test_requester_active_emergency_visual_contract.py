@@ -8,7 +8,7 @@ screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen
 components = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
 
 start = screen.index('if (activeIncident != null) item {')
-end = screen.index('} else if (state.hasCurrentIncidentStatus && !showRequestForm && !state.pendingSosAvailable &&', start)
+end = screen.index('} else if (!showRequestForm && !state.pendingSosAvailable &&', start)
 card = screen[start:end]
 
 assert "surfaceContainerLow" in card
@@ -61,7 +61,7 @@ assert "selectedMediaUris.forEach { uri ->" in review_step
 assert "colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)" in review_step
 assert "border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))" in review_step
 assert "containerColor = MaterialTheme.colorScheme.surfaceContainerLow" in review_step
-assert "modifier = Modifier.heightIn(min = 48.dp)" in review_step
+assert "modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)" in review_step
 assert 'Text("Send SOS", fontWeight = FontWeight.Bold)' in review_step
 assert "modifier = Modifier.fillMaxWidth().height(56.dp)" in review_step
 assert 'Text("Edit location")' in review_step
@@ -75,14 +75,16 @@ assert "maxLines = 2" in card
 assert "ButtonDefaults.buttonColors(" in card
 assert "containerColor = MaterialTheme.colorScheme.primary" in card
 assert "contentColor = MaterialTheme.colorScheme.onPrimary" in card
-assert "BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)" in card
+assert "tacResQCardStroke()" in card
 assert "BorderStroke(1.dp, MaterialTheme.colorScheme.error)" in card
 assert "contentColor = MaterialTheme.colorScheme.primary" in card
 assert "contentColor = MaterialTheme.colorScheme.error" in card
 assert card.count("heightIn(min = 52.dp)") == 3
 assert "defaultElevation = 0.dp" in card
-assert "Current incident status unavailable" in screen
-assert "state.hasCurrentIncidentStatus && !showRequestForm" in screen
+assert "Couldn't refresh current incident status. Reconnect and refresh before taking action." in screen
+assert "SyncStatus(" in screen
+assert "!showRequestForm && state.incidents.isEmpty() &&" in screen
+assert "state.hasCurrentIncidentStatus && !state.isShowingCachedIncidentStatuses" in screen
 assert "REQUEST ASSISTANCE" not in screen
 assert "MaterialTheme.colorScheme.inverseSurface" not in screen
 assert "MaterialTheme.colorScheme.inverseOnSurface" not in screen
@@ -114,7 +116,8 @@ assert "IncidentType.DISASTER -> Icons.Outlined.Flood" in screen
 assert "IncidentType.OTHER -> Icons.Outlined.Warning" in screen
 assert "MaterialTheme.colorScheme.surfaceContainerLow" in history_card
 assert "HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)" in history_card
-assert "Surface(" not in history_card, "Requester history must use the responder-style outlined card container."
+assert history_card.count("Card(") == 1, "Requester history must use one outlined card container without nested cards."
+assert "Surface(" in history_card and "Modifier.size(42.dp)" in history_card, "The incident icon may use a compact surface inside the card."
 assert "requesterIncidentIcon(activeIncident.type)" in card, "The active requester incident card must share the same incident icon treatment."
 assert "style = MaterialTheme.typography.titleSmall" in card, "Active requester incident title hierarchy must match responder cards."
 assert "IncidentCard(incident, statusLabel = incident.status.requesterLabel)" not in screen
