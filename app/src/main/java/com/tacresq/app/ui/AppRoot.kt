@@ -1302,7 +1302,7 @@ private fun IncidentHistoryAdaptiveScaffold(
                                 ) {
                                     Text("Refresh requests")
                                 }
-                                androidx.compose.material3.TextButton(
+                                androidx.compose.material3.OutlinedButton(
                                     onClick = {
                                         scope.launch {
                                             navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)
@@ -1310,7 +1310,9 @@ private fun IncidentHistoryAdaptiveScaffold(
                                     },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 ) {
-                                    Text("Back to requests")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                    Text("Return to requests")
                                 }
                             } else {
                                 EmptySectionCard(
