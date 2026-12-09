@@ -267,6 +267,7 @@ checks = {
     "request edit modal uses a structured Material 3 hierarchy with bounded scrolling": all(
         token in REQUESTER for token in (
             'title = { Text("Edit " + requesterRequestLabel(editing.id, state.incidents)) }',
+            'val editingStillPending = state.incidents.any {',
             '"Before assignment, your first correction is immediate. Further changes wait 60 seconds and require review."',
             '"Correct map pin"',
             'SectionHeading("Photos and videos")',
@@ -289,11 +290,11 @@ checks = {
     ),
     "request edit attachments use accessible actions and retain upload and cooldown guards": all(
         token in REQUESTER for token in (
-            'enabled = requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading',
+            'enabled = requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading',
             'vm.removeIncidentMediaForEdit(editing.id, attachment.attachmentId)',
             'vm.loadIncidentMediaForEdit(editing.id)',
             'state.editMediaBusy',
-            'requesterActionsEnabled && !state.editMediaBusy && !state.editMediaLoading',
+            'requesterActionsEnabled && editingStillPending && !state.editMediaBusy && !state.editMediaLoading',
             'modifier = Modifier.heightIn(min = 48.dp)',
             'editCooldownSeconds == 0L || urgentLocationCorrection',
         )
