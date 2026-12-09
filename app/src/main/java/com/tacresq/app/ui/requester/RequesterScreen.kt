@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.widget.Toast
 import okhttp3.MediaType
 import okhttp3.RequestBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -1366,6 +1367,11 @@ fun RequesterScreen(
         vm.restoreRequesterDraft()
     }
     val context = LocalContext.current
+    LaunchedEffect(state.syncError) {
+        state.syncError?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
     val scope = rememberCoroutineScope()
     var selectedMediaUriStrings by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var capturedEvidencePaths by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
