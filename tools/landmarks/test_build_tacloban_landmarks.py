@@ -41,6 +41,8 @@ class LandmarkNormalizationTests(unittest.TestCase):
             {"type": "node", "id": 21, "lat": 11, "lon": 181, "tags": {"name": "Bad longitude"}},
             {"type": "node", "id": 22, "lat": float("nan"), "lon": 125, "tags": {"name": "NaN point"}},
             {"type": "node", "id": 23, "lat": 11, "lon": float("inf"), "tags": {"name": "Infinite point"}},
+            {"type": "node", "id": 25, "lat": True, "lon": 125, "tags": {"name": "Boolean latitude"}},
+            {"type": "node", "id": 26, "lat": 11, "lon": False, "tags": {"name": "Boolean longitude"}},
         )
         for element in invalid_elements:
             with self.subTest(element=element):
