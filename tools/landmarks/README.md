@@ -216,6 +216,32 @@ The OCHA/NAMRIA CC BY 3.0 IGO polygon source is kept separate from the OSM
 ODbL candidate database. Do not join those geometries into a published OSM
 landmark database without explicit license compatibility clearance.
 
+## Android GPS map integration
+
+The Android GPS map renders the extracted OSM points as a separate guidance
+layer, visually distinct from incident and responder markers. The map uses
+small teal reference points at city scale and reveals their names at closer
+zoom levels so the full city dataset does not overwhelm the map. These points
+are orientation aids only; they do not replace incident coordinates, responder
+tracking, routing, or official facility-status checks.
+
+The Android CI build regenerates the GeoJSON from Overpass before packaging
+the demo, Supabase QA, and release APKs. For a local Android build, generate
+the same asset first:
+
+```bash
+python3 tools/landmarks/build_tacloban_landmarks.py \
+  --output-dir app/build/generated/tacresq-landmarks
+mkdir -p app/src/main/assets
+cp app/build/generated/tacresq-landmarks/tacloban_landmarks.geojson \
+  app/src/main/assets/tacloban_landmarks.geojson
+```
+
+If the asset is absent or cannot be parsed, the map remains usable but the
+landmark layer is empty. A release build must therefore include a successfully
+generated dataset. The on-map attribution identifies OpenStreetMap contributors
+and the ODbL 1.0 license.
+
 ## Outputs
 
 - `generated/tacloban_landmarks.geojson`: point features suitable for map display.
