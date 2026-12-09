@@ -3752,6 +3752,9 @@ private fun ManualLocationPickerDialog(
                     .target(LatLng(initialLatitude, initialLongitude))
                     .zoom(16.5)
                     .build()
+                // Style initialization restores the starting camera, so it must
+                // also clear any pre-style gesture from the fallback-pin guard.
+                if (startsAtTaclobanDefault) userAdjustedMap = false
                 mapStyleLoaded = true
             }
         }
