@@ -103,6 +103,12 @@ assert "private fun dispatcherQueueItemIndex(" in dispatcher
 assert dispatcher.count("selected = focusedIncidentId == incident.id") == 3, (
     "A notification target must highlight its existing row in pending, active, or closed history."
 )
+assert "LaunchedEffect(focusedIncidentId)" in dispatcher, (
+    "Notification focus must clear a prior queue search so the target remains visible."
+)
+assert "recent + focusedClosedIncident" in dispatcher, (
+    "An older closed notification target must be included even when it is outside the latest-five preview."
+)
 assert "vm.refresh(); openIncident(incidentId)" in root
 
 route_start = api.index("Route::get('/incidents',")
