@@ -91,6 +91,10 @@ checks = {
             "mapView.onDestroy()", "addOnDidFailLoadingMapListener", "mapLoadError",
         )
     ),
+    "returning to Tacloban's default center revokes prior manual movement confirmation": (
+        "if (startsAtTaclobanDefault) userAdjustedMap = false" in requester
+        and "Return to starting location" in requester
+    ),
     "manual picker ignores asynchronous MapLibre callbacks after disposal and removes listeners": all(
         text in requester for text in (
             "var disposed = false",
