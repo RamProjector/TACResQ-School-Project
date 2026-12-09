@@ -22,6 +22,7 @@ required_map_contract = (
     "setMinZoom(13.5f)",
     "setMinZoom(14.5f)",
     "GpsMapLandmarkSelection(",
+    "named landmark reference to inspect it",
     "map.queryRenderedFeatures(hitArea, LANDMARK_POINT_LAYER_ID)",
     "selectedLandmark?.let { landmark ->",
     "Orientation aid only.",
