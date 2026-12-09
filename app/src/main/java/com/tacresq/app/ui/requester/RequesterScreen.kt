@@ -2726,11 +2726,12 @@ fun RequesterScreen(
                                 Text("Add evidence (${selectedMediaUris.size}/5)")
                             }
                             selectedMediaUris.forEach { uri ->
-                                Surface(
+                                Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    shape = MaterialTheme.shapes.large,
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(10.dp),
