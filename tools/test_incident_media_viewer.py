@@ -35,7 +35,7 @@ if '"Stream video"' not in dispatcher or '"Download for offline"' not in dispatc
     missing.append("streaming is the primary video action and downloading remains an explicit offline fallback")
 if "createSignedIncidentMediaUrl" not in api or '@POST("storage/v1/object/sign/{bucket}/{path}")' not in api:
     missing.append("video playback uses Supabase private Storage signed URLs")
-if "CreateSignedIncidentMediaUrlRequest(expiresIn = 3_600)" not in api:
+if "CreateSignedIncidentMediaUrlRequest(expiresIn = 900)" not in api:
     missing.append("video stream URLs are short-lived")
 if "mediaApi.createSignedIncidentMediaUrl(path)" not in repository:
     missing.append("repository exposes signed video URL creation")
