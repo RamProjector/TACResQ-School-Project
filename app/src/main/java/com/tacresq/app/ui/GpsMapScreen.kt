@@ -2349,7 +2349,7 @@ fun GpsMapScreen(
                             )
                             if (landmarkFeatureCount > 0) {
                                 Text(
-                                    "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap",
+                                    "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap contributors · ODbL 1.0",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
