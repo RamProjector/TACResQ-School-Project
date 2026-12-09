@@ -541,46 +541,67 @@ private fun RoleApp(
     contentFor: @Composable (AppDestination, (Long) -> Unit, Long?, (Long) -> Unit, Long?, () -> Unit, () -> Unit, (Long) -> Unit) -> Unit,
 ) {
     if (role == Role.ADMIN) return
-    var destination by rememberSaveable(role, user.id) { mutableStateOf(AppDestination.PRIMARY) }
-    var destinationBeforeMap by rememberSaveable(role, user.id) { mutableStateOf(AppDestination.PRIMARY) }
-    var selectedIncidentId by rememberSaveable(role, user.id) { mutableStateOf<Long?>(null) }
-    var selectedChatIncidentId by rememberSaveable(role, user.id) { mutableStateOf<Long?>(null) }
+    // Every destination transition is recorded as a route snapshot. Child screens
+    // retain their own focused item while the shell owns cross-screen Back behavior.
+    var routeStack by rememberSaveable(role, user.id) {
+        mutableStateOf(listOf(ActivityNavigationEngine.encode(ActivityRoute(AppDestination.PRIMARY))))
+    }
+    val currentRoute = remember(routeStack) {
+        ActivityNavigationEngine.decode(routeStack.lastOrNull())
+            ?: ActivityRoute(AppDestination.PRIMARY)
+    }
+    val destination = currentRoute.destination
+    val selectedIncidentId = currentRoute.selectedIncidentId
+    val selectedChatIncidentId = currentRoute.selectedChatIncidentId
+    val navigate: (ActivityRoute) -> Unit = { route ->
+        routeStack = ActivityNavigationEngine.push(routeStack, route)
+    }
+    val selectTab: (AppDestination) -> Unit = { target ->
+        if (target == AppDestination.MAP) {
+            navigate(ActivityRoute(AppDestination.MAP))
+        } else {
+            routeStack = ActivityNavigationEngine.selectTopLevel(target)
+        }
+    }
+    val goBack: () -> Unit = {
+        ActivityNavigationEngine.back(routeStack)?.let { routeStack = it }
+    }
+    BackHandler(enabled = ActivityNavigationEngine.canGoBack(routeStack)) {
+        goBack()
+    }
     val openIncident: (Long) -> Unit = { incidentId ->
-        selectedIncidentId = incidentId
-        destination = if (role == Role.DISPATCHER) AppDestination.PRIMARY else AppDestination.SECONDARY
+        navigate(
+            ActivityRoute(
+                destination = if (role == Role.DISPATCHER) AppDestination.PRIMARY else AppDestination.SECONDARY,
+                selectedIncidentId = incidentId,
+            ),
+        )
     }
     val openChat: (Long) -> Unit = { incidentId ->
-        selectedChatIncidentId = incidentId
-        destination = AppDestination.CHAT
+        navigate(ActivityRoute(AppDestination.CHAT, selectedChatIncidentId = incidentId))
     }
-    val closeChat: () -> Unit = { selectedChatIncidentId = null }
+    val closeChat: () -> Unit = {
+        if (currentRoute.destination == AppDestination.CHAT) goBack()
+    }
     val openNotifications: () -> Unit = {
-        // Leave the chat route before showing Alerts; contentFor prioritizes an open chat.
-        selectedChatIncidentId = null
-        destination = AppDestination.ALERTS
+        navigate(ActivityRoute(AppDestination.ALERTS))
     }
     LaunchedEffect(notificationTap) {
         if (notificationTap != null) {
-            // Push payloads only open the caller-scoped inbox; incident access is checked by protected RPCs.
+            // Push payloads only open the caller-scoped inbox; protected RPCs still
+            // enforce incident visibility after the user opens an item.
             openNotifications()
             onNotificationTapConsumed()
         }
     }
     val openMapIncident: (Long) -> Unit = { incidentId ->
-        selectedIncidentId = incidentId
-        destinationBeforeMap = destination
-        destination = AppDestination.MAP
+        navigate(ActivityRoute(AppDestination.MAP, selectedIncidentId = incidentId))
     }
     RoleShell(
         role = role,
         selected = destination,
-        onDestinationSelected = {
-            if (it == AppDestination.MAP && destination != AppDestination.MAP) {
-                destinationBeforeMap = destination
-            }
-            if (it != AppDestination.MAP) selectedIncidentId = null
-            destination = it
-        },
+        contentStateKey = "${destination.name}-${selectedIncidentId ?: 0L}-${selectedChatIncidentId ?: 0L}",
+        onDestinationSelected = selectTab,
         content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident) },
         mapContent = {
             GpsMapScreen(
@@ -593,12 +614,7 @@ private fun RoleApp(
                 initialSelectedIncidentId = selectedIncidentId,
                 responderLocations = responderLocations,
                 onRefreshResponderLocations = onMapRefresh,
-                onBack = {
-                    // Clear the one-shot incident target so reopening the same queue item
-                    // produces a fresh focus request instead of being suppressed as a duplicate.
-                    selectedIncidentId = null
-                    destination = destinationBeforeMap
-                },
+                onBack = goBack,
             )
         },
     )

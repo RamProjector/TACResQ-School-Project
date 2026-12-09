@@ -65,6 +65,7 @@ internal fun shouldUseNavigationRail(minWidthDp: Int, minHeightDp: Int): Boolean
 fun RoleShell(
     role: Role,
     selected: AppDestination,
+    contentStateKey: String = selected.name,
     onDestinationSelected: (AppDestination) -> Unit,
     content: @Composable () -> Unit,
     mapContent: @Composable () -> Unit,
@@ -84,7 +85,7 @@ fun RoleShell(
             mapContent()
         }
     } else {
-        saveableStateHolder.SaveableStateProvider("role-content-${role.name}") {
+        saveableStateHolder.SaveableStateProvider("role-content-${role.name}-${contentStateKey}") {
         // Keep Scaffold in both modes so system-bar insets and content padding
         // remain consistent when the window crosses the rail breakpoint.
         Scaffold(
