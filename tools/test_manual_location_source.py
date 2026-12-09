@@ -64,17 +64,17 @@ checks = {
             "mapDataLoaded = mapDataLoaded",
         )
     ) and "height(320.dp)" not in requester and "controller.zoomIn()" not in requester and "controller.zoomOut()" not in requester,
-    "fallback map center is clearly identified when device location is unavailable": all(
+    "fallback map center is clearly identified and requires camera movement when device location is unavailable": all(
         text in requester for text in (
             "startsAtTaclobanDefault = initial == null",
             "startsAtTaclobanDefault: Boolean",
             "Starts at Tacloban, not your device location. Move the map to the emergency site.",
             "Move the map before confirming.",
-            "setOnTouchListener { _, event ->",
-            "if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true",
+            "addOnCameraIdleListener",
+            "abs(target.latitude - initialLatitude) >= 0.0001",
+            "abs(target.longitude - initialLongitude) >= 0.0001",
             "enabled = canConfirmRequesterMapLocation(",
             "mapDataLoaded = mapDataLoaded",
-            "Move the map before confirming.",
         )
     ),
     "manual map pin is explicitly represented instead of mislabelled as GPS": all(
