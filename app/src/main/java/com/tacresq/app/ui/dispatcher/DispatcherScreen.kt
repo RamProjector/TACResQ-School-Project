@@ -1214,6 +1214,8 @@ private fun DispatcherAssignmentScreen(
                     Text(if (busy) "Saving…" else "Assign team · ${selectedUnitIds.size}")
                 }
                 OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.heightIn(min = 54.dp)) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Back")
                 }
             }
