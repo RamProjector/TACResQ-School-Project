@@ -97,6 +97,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -2280,7 +2281,15 @@ fun RequesterScreen(
         }
 
         if (state.syncError != null) {
-            item { SyncStatus(state.lastSyncedAtEpochMs, state.syncError) }
+            item {
+                SyncStatus(
+                    lastSyncedAtEpochMs = state.lastSyncedAtEpochMs,
+                    error = null,
+                    actionLabel = "Retry",
+                    actionEnabled = !state.refreshInProgress,
+                    onAction = vm::refresh,
+                )
+            }
         }
 
         if (state.isShowingCachedIncidentStatuses) item {
@@ -2884,8 +2893,10 @@ fun RequesterScreen(
             }
         }
 
-        if (state.loading || (state.hasCurrentIncidentStatus && !state.isShowingCachedIncidentStatuses)) {
-            item { SectionHeading("My requests") }
+        if (state.loading || historyIncidents.isNotEmpty()) {
+            item {
+                SectionHeading(if (activeIncidents.size > 1) "Other requests" else "Request history")
+            }
         }
         if (state.loading && state.incidents.isEmpty()) {
             item {
