@@ -28,11 +28,16 @@ assert "defaultElevation = 2.dp" in card
 assert "Current incident status unavailable" in screen
 assert "state.hasCurrentIncidentStatus && !showRequestForm" in screen
 assert "REQUEST ASSISTANCE" in screen
-assert "MaterialTheme.colorScheme.inverseSurface" in screen
-assert "MaterialTheme.colorScheme.inverseOnSurface" in screen
-hero_start = screen.index("if (activeIncident != null) item {")
+hero_start = screen.index("} else if (state.hasCurrentIncidentStatus && !showRequestForm &&")
 routine_status_start = screen.index("if (state.syncError != null)", hero_start)
-assert hero_start < routine_status_start, "Routine sync feedback must not push the primary emergency action down the screen."
+hero_card = screen[hero_start:routine_status_start]
+assert "containerColor = MaterialTheme.colorScheme.surfaceContainerLow" in hero_card
+assert "contentColor = MaterialTheme.colorScheme.onSurface" in hero_card
+assert "MaterialTheme.colorScheme.onSurfaceVariant" in hero_card
+assert "MaterialTheme.colorScheme.inverseSurface" not in hero_card
+assert "MaterialTheme.colorScheme.inverseOnSurface" not in hero_card
+active_card_start = screen.index("if (activeIncident != null) item {")
+assert active_card_start < routine_status_start, "Routine sync feedback must not push the primary emergency action down the screen."
 
 status_start = components.index("private fun IncidentStatus.statusPalette(isDark: Boolean)")
 status_end = components.index("\n@Composable", status_start)
