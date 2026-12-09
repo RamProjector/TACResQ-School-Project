@@ -1473,6 +1473,16 @@ fun IncidentReviewScreen(
         requestVideoStream(attachment)
     }
 
+    fun closeAttachmentViewer() {
+        selectedAttachmentIndex?.let { attachments.getOrNull(it) }
+            ?.takeIf { it.mediaKind == "video" }
+            ?.let { attachment ->
+                videoStreamUrls = videoStreamUrls - attachment.attachmentId
+                videoPlaybackErrors = videoPlaybackErrors - attachment.attachmentId
+            }
+        selectedAttachmentIndex = null
+    }
+
     fun downloadAttachment(attachment: IncidentMediaAttachment) {
         val id = attachment.attachmentId
         if (id in downloading) return
@@ -1791,7 +1801,7 @@ fun IncidentReviewScreen(
         val selectedAttachment = attachments.getOrNull(selectedIndex)
         if (selectedAttachment != null) {
             Dialog(
-                onDismissRequest = { selectedAttachmentIndex = null },
+                onDismissRequest = { closeAttachmentViewer() },
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Surface(
@@ -1813,7 +1823,7 @@ fun IncidentReviewScreen(
                                 color = Color.White,
                                 style = MaterialTheme.typography.titleMedium,
                             )
-                            TextButton(onClick = { selectedAttachmentIndex = null }) {
+                            TextButton(onClick = { closeAttachmentViewer() }) {
                                 Text("Close", color = Color.White)
                             }
                         }
