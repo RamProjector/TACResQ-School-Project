@@ -662,7 +662,11 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Incident is no longer in the loaded queue.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = vm::closeIncidentReview) { Text("Back to queue") }
+                OutlinedButton(onClick = vm::closeIncidentReview) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Return to dispatch queue")
+                }
             }
         }
         return
