@@ -24,7 +24,7 @@ checks = {
     "dispatcher owns incident status transitions and legacy responder RPC is retired": "only dispatchers can advance incident progress" in DISPATCHER_FIX and "actor_role = 'dispatcher'" in DISPATCHER_FIX and "revoke all on function public.api_update_my_assignment_status" in DISPATCHER_FIX,
     "cancellation RPC is not executable by anonymous users": "revoke all on function public.api_cancel_my_incident(bigint) from public, anon" in MIGRATION and "grant execute on function public.api_cancel_my_incident(bigint) to authenticated" in MIGRATION,
     "Home hides the form until the emergency request action is pressed": "showrequestform && activeincident == null" in SCREEN.lower() and 'text("request emergency help' in SCREEN.lower(),
-    "Home presents the active request instead of a second submission form": '"active emergency"' in SCREEN.lower() and 'if (activeincident != null)' in SCREEN.lower(),
+    "Home presents the active request instead of a second submission form": '"active request"' in SCREEN.lower() and 'if (activeincident != null)' in SCREEN.lower(),
     "requester history excludes the primary active request and uses a stable local sequence": (
         "internal fun requestersequencenumber" in SCREEN.lower()
         and "internal fun requesterhistoryincidents" in SCREEN.lower()
