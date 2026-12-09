@@ -52,7 +52,7 @@ private fun compactNotificationBody(raw: String): String {
         .trim()
     if (cleaned.isBlank()) return "Open TACResQ to view this update."
     val sentenceBoundary = Regex("(?<=[.!?])\\s+").find(cleaned)?.range?.first
-    val firstSentence = (sentenceBoundary?.let(cleaned::substring) ?: cleaned).trim()
+    val firstSentence = (sentenceBoundary?.let { cleaned.substring(0, it) } ?: cleaned).trim()
     val concise = firstSentence.ifBlank { cleaned }
     return if (concise.length <= 140) concise else concise.take(137).trimEnd() + "…"
 }
