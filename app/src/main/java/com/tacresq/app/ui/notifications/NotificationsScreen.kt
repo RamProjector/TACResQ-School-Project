@@ -801,9 +801,6 @@ fun NotificationsAndSafetyScreen(
                             focused = notification.id == state.focusedNotificationId,
                             busy = notification.id in state.busyIds,
                             canAcknowledge = isEmergencyAlertForRole(notification, user.role),
-                            incidentNumberLabel = notification.incidentId?.let { id ->
-                                incidents.firstOrNull { it.id == id }?.publicNumberLabel
-                            },
                             onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                             onMarkRead = { vm.markRead(notification) },
                             onOpenIncident = { incidentId ->
@@ -830,9 +827,6 @@ fun NotificationsAndSafetyScreen(
                                 focused = false,
                                 busy = notification.id in state.busyIds,
                                 canAcknowledge = isEmergencyAlertForRole(notification, user.role),
-                                incidentNumberLabel = notification.incidentId?.let { id ->
-                                    incidents.firstOrNull { it.id == id }?.publicNumberLabel
-                                },
                                 onAcknowledge = { vm.acknowledgeEmergencyAlert(notification) },
                                 onMarkRead = { vm.markRead(notification) },
                                 onOpenIncident = { incidentId ->
@@ -907,7 +901,6 @@ private fun NotificationCard(
     focused: Boolean,
     busy: Boolean,
     canAcknowledge: Boolean,
-    incidentNumberLabel: String?,
     onAcknowledge: () -> Unit,
     onMarkRead: () -> Unit,
     onOpenIncident: (Long) -> Unit,
