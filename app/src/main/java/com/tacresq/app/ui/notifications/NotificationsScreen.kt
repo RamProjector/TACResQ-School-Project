@@ -963,13 +963,7 @@ private fun NotificationCard(
                             )
                         }
                     }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            if (isIncidentEvent) "INCIDENT UPDATE" else "ACCOUNT ALERT",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             title,
                             style = MaterialTheme.typography.titleSmall,
