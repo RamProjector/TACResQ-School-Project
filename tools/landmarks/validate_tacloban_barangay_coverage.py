@@ -16,10 +16,12 @@ from pathlib import Path
 
 
 def normalize_code(value: str | None) -> str | None:
-    digits = re.sub(r"\D", "", str(value or ""))
-    if not digits:
+    raw = str(value or "").strip()
+    # PSGC identifiers are numeric. Reject malformed values instead of
+    # stripping letters/punctuation and accidentally matching another code.
+    if not raw or not raw.isdigit() or len(raw) > 10:
         return None
-    return digits.zfill(10) if len(digits) <= 10 else digits
+    return raw.zfill(10)
 
 
 def normalize_name(value: str | None) -> str:
