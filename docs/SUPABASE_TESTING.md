@@ -12,11 +12,24 @@ The GitHub Actions artifact named `tacresq-android-apks` contains:
 
 The demo and Supabase debug APKs use different Android application IDs (`com.tacresq.app.demo` and `com.tacresq.app.supabase`). They can be installed side-by-side. Build the demo with `./gradlew --no-daemon assembleDebug` and the Supabase-backed version with `./gradlew --no-daemon assembleDebug -PuseSupabase=true`.
 
-For a local real-backend debug build:
+For a local real-backend debug build, first start the local Supabase project from the repository root:
 
 ```bash
-./gradlew --no-daemon assembleDebug -PuseSupabase=true
+supabase start
+supabase status -o env
 ```
+
+Use the local API URL and local anon/publishable key from the status output. The Android emulator reaches the host machine through `10.0.2.2`, not `127.0.0.1`. Build the local QA APK with:
+
+```bash
+SUPABASE_URL=http://10.0.2.2:54321 SUPABASE_PUBLISHABLE_KEY="LOCAL_ANON_KEY_FROM_SUPABASE_STATUS" ./gradlew --no-daemon assembleDebug -PuseSupabase=true -PallowCleartextSupabase=true
+```
+
+For a physical Android device on the same trusted LAN, replace `10.0.2.2` with the development computer's LAN IP address and allow inbound TCP port 54321 through the local firewall. Do not expose the local Supabase ports to the public internet. Cleartext HTTP is enabled only in this explicitly opted-in Supabase debug build; the release manifest always disables it.
+
+The Supabase QA build requires a Firebase Android client registered as `com.tacresq.app.supabase` and its `google-services.json` at `app/src/debug/google-services.json`. This file is intentionally not committed or packaged. The default demo APK remains Firebase-free and uses the in-memory fake API.
+
+To use a hosted development/staging Supabase project, use its HTTPS URL and publishable key instead; omit `-PallowCleartextSupabase=true`. Never use a service-role/secret key in an Android build.
 
 ## 2. Provision test identities
 

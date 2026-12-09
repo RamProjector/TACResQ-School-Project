@@ -6,14 +6,40 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 gradle = (ROOT / "app/build.gradle.kts").read_text()
+config = (ROOT / "app/src/main/java/com/tacresq/app/AppConfig.kt").read_text()
+manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
+debug_manifest = (ROOT / "app/src/debug/AndroidManifest.xml").read_text()
 workflow = (ROOT / ".github/workflows/ci.yml").read_text()
 readme = (ROOT / "README.md").read_text()
+app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
+requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text()
 qa_guide = ROOT / "docs/SUPABASE_TESTING.md"
 
 checks = {
     "debug demo mode is the default unless Supabase is requested":
         'providers.gradleProperty("useSupabase").orNull == "true"' in gradle
         and 'buildConfigField("boolean", "USE_FAKE_API", (!useSupabaseInDebug).toString())' in gradle,
+    "Supabase URL and publishable key are configurable without editing source": 
+        'providers.gradleProperty("supabaseUrl")' in gradle
+        and 'providers.gradleProperty("supabasePublishableKey")' in gradle
+        and 'BuildConfig.SUPABASE_URL' in config
+        and 'BuildConfig.SUPABASE_PUBLISHABLE_KEY' in config,
+    "local HTTP is opt-in only for Supabase debug builds": 
+        'providers.gradleProperty("allowCleartextSupabase")' in gradle
+        and 'if (allowCleartextForLocalSupabase && !useSupabaseInDebug)' in gradle
+        and 'android:usesCleartextTraffic="${allowCleartextForLocalSupabase}"' in manifest
+        and 'manifestPlaceholders["allowCleartextForLocalSupabase"] = "false"' in gradle
+        and 'usesCleartextTraffic="true"' not in debug_manifest,
+    "adaptive history scopes focus and keyboard handling and chooses role-aware headers": 
+        'val focusManager = LocalFocusManager.current' in app_root
+        and 'val keyboardController = LocalSoftwareKeyboardController.current' in app_root
+        and 'eyebrow = if (role == Role.REQUESTER) "REQUEST HISTORY" else "INCIDENT HISTORY"' in app_root
+        and 'title = if (role == Role.REQUESTER) "Your requests" else "Your responses"' in app_root
+        and 'onIncidentSelectionConsumed()' in app_root,
+    "requester location-pin details retain their card and accessibility label": 
+        'import androidx.compose.ui.semantics.contentDescription' in requester
+        and 'private fun LocationFixCard' in requester
+        and 'contentDescription = if (activeIncidentHasValidPin)' in requester,
     "release always disables the fake backend":
         'buildConfigField("boolean", "USE_FAKE_API", "false")' in gradle,
     "demo and Supabase debug APKs can be installed side by side":
