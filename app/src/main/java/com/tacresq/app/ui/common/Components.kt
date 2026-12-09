@@ -451,11 +451,11 @@ fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onC
             .semantics(mergeDescendants = true) {
                 contentDescription = "$typeLabel incident, " + incident.publicNumberLabel + ", " + incident.status.label + ". Open incident review."
             },
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(
             if (selected) 1.5.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -499,11 +499,11 @@ fun IncidentHistoryListItem(
     val statusColor = incident.status.pillColor()
     Card(
         modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp).selectable(selected = selected, role = Role.Button, onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant,
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
