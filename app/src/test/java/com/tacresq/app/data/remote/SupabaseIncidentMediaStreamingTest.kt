@@ -52,7 +52,7 @@ class SupabaseIncidentMediaStreamingTest {
         assertEquals("Bearer incident-media-session-token", request.getHeader("Authorization"))
         assertNotNull(request.getHeader("apikey"))
         assertEquals(
-            3_600,
+            900,
             JsonParser.parseString(request.body.readUtf8()).asJsonObject.get("expiresIn").asInt,
         )
         assertFalse(url.contains("incident-request-media/$path?download="))
