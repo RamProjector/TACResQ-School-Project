@@ -91,6 +91,17 @@ checks = {
             "mapView.onDestroy()", "addOnDidFailLoadingMapListener", "mapLoadError",
         )
     ),
+    "manual picker ignores asynchronous MapLibre callbacks after disposal and removes listeners": all(
+        text in requester for text in (
+            "var disposed = false",
+            "if (disposed) return@getMapAsync",
+            "if (disposed || mapLibreMap !== map) return@setStyle",
+            "if (!disposed) {",
+            "removeOnDidFailLoadingMapListener(failLoadingListener)",
+            "removeOnDidFinishLoadingMapListener(finishLoadingListener)",
+            "removeOnCameraIdleListener(listener)",
+        )
+    ),
     "full-screen requester location picker exposes a named accessibility pane": (
         'paneTitle = "Choose emergency location"' in requester
     ),
