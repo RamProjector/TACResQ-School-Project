@@ -10,11 +10,15 @@ map_branch = shell.split("if (selected == AppDestination.MAP)", 1)[1].split("} e
 assert "mapContent()" in map_branch
 assert "TacruBottomNavigation(" not in map_branch
 assert "Scaffold(" in shell and "TacruBottomNavigation(" in shell
-assert "BackHandler {" in map_screen
+assert "BackHandler(onBack = handleMapBack)" in map_screen
 assert "mapSheetState.bottomSheetState.partialExpand()" in map_screen
 assert "else {\n            onBack()" in map_screen
+map_back_handler = map_screen.split("val handleMapBack", 1)[1].split("val latestDeviceFix", 1)[0]
+assert "mapSheetState.bottomSheetState.currentValue == SheetValue.Expanded" in map_back_handler
+assert "mapSheetState.bottomSheetState.partialExpand()" in map_back_handler
+assert "BackHandler(onBack = handleMapBack)" in map_back_handler
 assert "contentDescription = \"Back from GPS map\"" in map_screen
-assert "onClick = onBack" in map_screen
+assert "onClick = handleMapBack" in map_screen
 assert 'if (role == Role.REQUESTER) "Map" else "GPS Map"' in map_screen
 assert "modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),\n                            maxLines = 1,\n                            softWrap = false,\n                            overflow = TextOverflow.Ellipsis," in map_screen
 assert ".statusBarsPadding()" in map_screen and ".navigationBarsPadding()" in map_screen

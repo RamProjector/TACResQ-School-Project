@@ -36,10 +36,16 @@ assert '@GET("incidents/mine")' in api
 assert "Requester: their own requests. Responder/driver: incidents assigned to them." in api
 assert "allIncidents()" not in responder
 assert "rememberSaveableStateHolder()" in role_shell
-assert 'saveableStateHolder.SaveableStateProvider("role-content-${role.name}")' in role_shell
-assert "destinationBeforeMap = destination" in app_root
-assert "destination = destinationBeforeMap" in app_root
-assert "onClick = onBack" in map_screen
+assert 'saveableStateHolder.SaveableStateProvider("role-content-${role.name}-${contentStateKey}")' in role_shell
+assert "var routeStack by rememberSaveable(role, user.id)" in app_root
+assert "ActivityNavigationEngine.push(routeStack, route)" in app_root
+assert "ActivityNavigationEngine.selectTopLevel(target)" in app_root
+assert "ActivityRoute(AppDestination.MAP, selectedIncidentId = incidentId)" in app_root
+assert "onBack = goBack" in app_root
+assert "contentStateKey =" in app_root
+assert "BackHandler(onBack = handleMapBack)" in map_screen
+assert "onClick = handleMapBack" in map_screen
+assert "BackHandler(enabled = !state.busy) { closeAssignment() }" in review
 assert "BackHandler" in map_screen
 assert "BackHandler(enabled = true) { selectedReviewIncidentId = null }" in responder
 assert "BackHandler(enabled = true) { vm.closeIncidentReview() }" in review
