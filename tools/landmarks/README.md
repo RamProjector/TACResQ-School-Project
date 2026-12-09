@@ -60,8 +60,10 @@ The query includes useful orientation references such as health services,
 police/fire and emergency-response locations, schools, government/community
 places, public transport stops and terminals, places of worship, markets,
 parks, cultural landmarks, bridges, and shelter-tagged places. These are
-categorized for map display and legend/filter use; a category describes the
-OSM-mapped place, not its current availability or official emergency role. Public transport platforms are classified as
+categorized in the source data and shown on the selected-reference detail
+sheet. The current map uses one uniform guidance-point style and does not expose
+a category legend or filter; a category describes the OSM-mapped place, not its
+current availability or official emergency role. Public transport platforms are classified as
 stops, not terminals. A road segment carrying a `bridge=yes` tag is not
 automatically treated as a named bridge; bridge features require a bridge
 object, a bridge-specific name, or a name that identifies the structure.
