@@ -48,8 +48,10 @@ if "ZoomableIncidentImage(" not in dispatcher or "decodeIncidentMediaBitmap(it)"
     missing.append("the shared responder review uses the bounded photo decoder and zoomable viewer")
 if "AndroidView(" not in dispatcher or "setMediaController(controls)" not in dispatcher or "setOnPreparedListener" not in dispatcher:
     missing.append("the shared responder review uses native video playback controls")
-if "onRetry = { vm.loadIncidentEvidence(incident.id) }" not in responder or "error = state.evidenceError" not in responder:
-    missing.append("responder review retains an explicit evidence retry and error state")
+if "onRetry = { vm.loadIncidentEvidence(incident.id) }" not in responder or "error = if (isClaimable) null" not in responder:
+    missing.append("assigned responder review retains an explicit evidence retry and claimable items avoid unauthorized media reads")
+if "Evidence attachments become available after the incident is assigned to you." not in responder:
+    missing.append("claimable incident review explains the assignment-only media boundary")
 if missing:
     raise SystemExit("Incident media viewer contract failed: " + ", ".join(missing))
 print("PASS: incident media viewer contract.")

@@ -378,9 +378,9 @@ class ResponderViewModel(
 
     fun loadIncidentEvidence(incidentId: Long) {
         if (incidentId <= 0) return
-        if (_state.value.incidents.none { it.id == incidentId } && _state.value.claimableIncidents.none { it.id == incidentId }) {
+        if (_state.value.incidents.none { it.id == incidentId }) {
             _state.update { it.copy(evidenceIncidentId = incidentId, evidenceLoading = false,
-                evidenceAttachments = emptyList(), evidenceError = "This request is no longer in your role-scoped incident list. Refresh before opening its evidence.") }
+                evidenceAttachments = emptyList(), evidenceError = "This request is no longer in your assigned incident list. Refresh before opening its evidence.") }
             return
         }
         if (_state.value.evidenceIncidentId == incidentId && _state.value.evidenceLoading) return
@@ -553,6 +553,9 @@ fun ResponderScreen(
         val incident = selectedReviewIncident
         val assignedIds = incident.assignedUserIds.ifEmpty { listOfNotNull(incident.assignedTo) }.distinct()
         val isClaimable = state.claimableIncidents.any { it.id == incident.id }
+        LaunchedEffect(incident.id, isClaimable) {
+            if (!isClaimable && state.evidenceIncidentId != incident.id) vm.loadIncidentEvidence(incident.id)
+        }
         val teamSummary = when {
             isClaimable -> assignedIds.size.toString() + "/5 units assigned · Dispatch-approved for field claiming"
             user.id in assignedIds -> "You are assigned · " + assignedIds.size + " unit" + (if (assignedIds.size == 1) "" else "s") + " on this response"
@@ -562,9 +565,9 @@ fun ResponderScreen(
         IncidentReviewScreen(
             incident = incident,
             units = listOf(user),
-            attachments = state.evidenceAttachments.takeIf { state.evidenceIncidentId == incident.id }.orEmpty(),
-            loading = state.evidenceIncidentId != incident.id || state.evidenceLoading,
-            error = state.evidenceError.takeIf { state.evidenceIncidentId == incident.id },
+            attachments = if (isClaimable) emptyList() else state.evidenceAttachments.takeIf { state.evidenceIncidentId == incident.id }.orEmpty(),
+            loading = !isClaimable && (state.evidenceIncidentId != incident.id || state.evidenceLoading),
+            error = if (isClaimable) null else state.evidenceError.takeIf { state.evidenceIncidentId == incident.id },
             onDownload = vm::downloadIncidentMedia,
             onRetry = { vm.loadIncidentEvidence(incident.id) },
             onBack = { selectedReviewIncidentId = null },
@@ -576,6 +579,7 @@ fun ResponderScreen(
                 when {
                     isClaimable -> {
                         Text("Dispatch has made this incident available for field claiming. Review the report and location before accepting it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Evidence attachments become available after the incident is assigned to you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = { vm.claimIncident(incident.id) }, enabled = !state.busy && !state.refreshing && state.claimableError == null && state.dutyStatus == DutyStatus.AVAILABLE, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                             Icon(Icons.Filled.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
@@ -671,7 +675,7 @@ fun ResponderScreen(
         if (state.dutyStatus == DutyStatus.AVAILABLE && state.claimableIncidents.isNotEmpty()) {
             item { SectionHeading("Available for field claiming", "Open incidents ready for assignment", count = state.claimableIncidents.size) }
             items(state.claimableIncidents, key = { it.id }) { incident ->
-                IncidentOverviewItem(incident, supportingText = "Available for field claiming", onClick = { selectedReviewIncidentId = incident.id; vm.loadIncidentEvidence(incident.id) })
+                IncidentOverviewItem(incident, supportingText = "Available for field claiming", onClick = { selectedReviewIncidentId = incident.id })
             }
         }
 
@@ -781,13 +785,13 @@ fun ResponderScreen(
         }
 
         items(active, key = { it.id }) { incident ->
-            IncidentOverviewItem(incident, supportingText = "Your response · " + incident.statusFor(user.id).label, onClick = { selectedReviewIncidentId = incident.id; vm.loadIncidentEvidence(incident.id) })
+            IncidentOverviewItem(incident, supportingText = "Your response · " + incident.statusFor(user.id).label, onClick = { selectedReviewIncidentId = incident.id })
         }
 
         if (history.isNotEmpty()) {
             item { SectionHeading("Incident history", "Resolved and cancelled assignments", count = history.size) }
             items(history, key = { it.id }) { incident ->
-                IncidentOverviewItem(incident, supportingText = "Read-only response history", onClick = { selectedReviewIncidentId = incident.id; vm.loadIncidentEvidence(incident.id) })
+                IncidentOverviewItem(incident, supportingText = "Read-only response history", onClick = { selectedReviewIncidentId = incident.id })
             }
         }
     }

@@ -24,6 +24,9 @@ for field in (
 assert "incident.statusFor(user.id)" in responder
 assert "ResponderLocationSharingSection(" in responder
 assert "Claim incident" in responder
+assert "Evidence attachments become available after the incident is assigned to you." in responder
+assert "loading = !isClaimable" in responder
+assert "claimableIncidents.none" not in responder
 assert '@GET("incidents/mine")' in api
 assert "Requester: their own requests. Responder/driver: incidents assigned to them." in api
 assert "allIncidents()" not in responder
