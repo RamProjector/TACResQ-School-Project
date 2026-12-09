@@ -10,6 +10,23 @@ import org.junit.Test
 
 class RequesterScreenLogicTest {
     @Test
+    fun landmarkNoteNeverSatisfiesRequiredIncidentLocationPin() {
+        assertEquals(
+            "Capture a fresh device location or choose the incident location on the map. A landmark or access note is optional and cannot replace the location pin.",
+            requesterLocationRequirementError(hasFreshPin = false),
+        )
+        assertEquals(null, requesterLocationRequirementError(hasFreshPin = true))
+    }
+
+    @Test
+    fun mapPinCannotBeConfirmedUntilMapDataIsRenderedAndFallbackWasMoved() {
+        assertFalse(canConfirmRequesterMapLocation(true, false, false, false, true))
+        assertFalse(canConfirmRequesterMapLocation(true, true, true, false, true))
+        assertFalse(canConfirmRequesterMapLocation(true, true, false, true, false))
+        assertTrue(canConfirmRequesterMapLocation(true, true, false, true, true))
+    }
+
+    @Test
     fun requesterNumbersAreScopedToItsHistoryAndKeepGlobalReference() {
         val incidents = listOf(
             incident(42L, "2026-03-05T10:00:00Z").copy(incidentReference = "TRQ-0000002A-0000002A"),

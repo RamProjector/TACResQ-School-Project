@@ -19,14 +19,14 @@ assert "Describe the emergency (required)" in requester
 assert "Emergency type (required)" in requester
 assert "an emergency description is required for the other type" in location_migration
 
-# A requester must provide either a fresh location pin or a usable landmark.
-assert "if (!hasFreshPin && locationNotes.isBlank())" in requester
-assert 'locationRequirementError = "Add a location pin or a landmark/access detail before continuing."' in requester
-assert "if (fix == null && locationNotes.isBlank())" in requester
-assert "Add a location pin or a landmark/access detail before sending." in requester
-assert "Landmark or access detail (required without a pin)" in requester
-assert "a location pin or landmark/access detail is required" in location_migration
-assert "before insert or update of latitude, longitude, location_notes, type, description on public.incidents" in location_migration
+# A fresh coordinate pin is mandatory; landmark/access text is optional context only.
+assert "requesterLocationRequirementError(hasFreshPin)" in requester
+assert "requesterLocationRequirementError(hasFreshPin = false)" in requester
+assert "if (fix == null)" in requester
+assert "freshFix != null && requesterActionsEnabled" in requester
+assert 'Text("Landmark or access detail (optional)")' in requester
+assert "landmark notes cannot replace coordinates" in (ROOT / "supabase/migrations/20261209010000_requester_incident_location_pin_required.sql").read_text().lower()
+assert "before insert or update of" in (ROOT / "supabase/migrations/20261209010000_requester_incident_location_pin_required.sql").read_text().lower()
 
 # Registration requires all requester identity/contact/credential fields.
 for field in ("name.isBlank()", "email.isBlank()", "phone.isBlank()", "password.isBlank()"):

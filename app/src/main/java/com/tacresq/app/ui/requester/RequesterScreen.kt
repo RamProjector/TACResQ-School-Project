@@ -292,6 +292,18 @@ internal fun requesterHistoryLabel(incidentId: Long, incidents: List<Incident>):
     }
 }
 
+internal fun requesterLocationRequirementError(hasFreshPin: Boolean): String? =
+    if (hasFreshPin) null else "Capture a fresh device location or choose the incident location on the map. A landmark or access note is optional and cannot replace the location pin."
+
+internal fun canConfirmRequesterMapLocation(
+    mapStyleLoaded: Boolean,
+    mapDataLoaded: Boolean,
+    mapLoadError: Boolean,
+    startsAtTaclobanDefault: Boolean,
+    userAdjustedMap: Boolean,
+): Boolean = mapStyleLoaded && mapDataLoaded && !mapLoadError &&
+    (!startsAtTaclobanDefault || userAdjustedMap)
+
 internal fun requesterEditResponseMatches(
     updated: Incident,
     type: IncidentType,
@@ -664,30 +676,30 @@ class RequesterViewModel(
                     )
                 }
                 LocationCaptureResult.PermissionDenied -> showLocationError(
-                    "Location wasn't shared. You can try the location button again or send the SOS without a device location pin."
+                    "Location wasn't shared. Retry the location button or choose the incident location on the map. A pin is required to send an SOS."
                 )
                 LocationCaptureResult.ServicesDisabled -> showLocationError(
-                    "Device Location is turned off. Turn it on and retry, or send the SOS without a device location pin."
+                    "Device Location is turned off. Turn it on and retry, or choose the incident location on the map. A pin is required to send an SOS."
                 )
                 LocationCaptureResult.TimedOut -> showLocationError(
-                    "A fresh device location wasn't available within 15 seconds. Move near a window and retry, or send without a pin."
+                    "A fresh device location wasn't available within 15 seconds. Move near a window and retry, or choose the incident location on the map."
                 )
                 LocationCaptureResult.InvalidFix -> showLocationError(
                     "The location provider returned an invalid or stale fix. No pin was attached; retry or send without a device location."
                 )
                 LocationCaptureResult.Unavailable -> showLocationError(
-                    "Current location is temporarily unavailable. Retry, add a landmark, or send without a device location pin."
+                    "Current location is temporarily unavailable. Retry or choose the incident location on the map. A landmark note cannot replace the pin."
                 )
             }
         }
     }
 
     fun onLocationDenied() = showLocationError(
-        "Location permission wasn't granted. No device location was read. You can still send an SOS without a pin."
+        "Location permission wasn't granted. No device location was read. Grant permission and retry, or choose the incident location on the map."
     )
 
     fun onLocationButtonError() = showLocationError(
-        "The secure location prompt couldn't start. Retry the location button or send without a device location."
+        "The secure location prompt couldn't start. Retry the location button or choose the incident location on the map."
     )
 
     fun setManualLocation(latitude: Double, longitude: Double) {
@@ -775,15 +787,16 @@ class RequesterViewModel(
             _state.update {
                 it.copy(
                     locationFix = null,
-                    locationError = "The location pin expired while you were reviewing. No request was sent; capture a fresh device location, choose the map pin again, or review again without a pin.",
+                    locationError = "The location pin expired while you were reviewing. No request was sent; capture a fresh device location or choose the map pin again.",
                 )
             }
             return
         }
         val fix = current.locationFix
-        if (fix == null && locationNotes.isBlank()) {
+        if (fix == null) {
             _state.update {
-                it.copy(error = "Add a location pin or a landmark/access detail before sending. Dispatch needs a usable location to coordinate help.")
+                it.copy(error = requesterLocationRequirementError(hasFreshPin = false)
+                    ?: "A fresh incident location pin is required before sending.")
             }
             return
         }
@@ -805,7 +818,7 @@ class RequesterViewModel(
                             !locationConfirmed -> "SOS request was accepted by the server, but its location response could not be verified."
                             fix?.manuallySelected == true -> "SOS sent. Dispatch confirmed the map pin you selected."
                             fix != null -> "SOS sent. Dispatch confirmed the one-time device location pin you submitted."
-                            else -> "SOS sent without a device location pin. Dispatch received your request; any landmark note is included."
+                            else -> "SOS sent. Dispatch confirmed the one-time device location pin you submitted."
                         }
                         val failed = mutableListOf<PendingRequesterMedia>()
                         val queueSaved = attachments.isEmpty() || repo.persistPendingRequesterMedia(
@@ -2344,8 +2357,8 @@ fun RequesterScreen(
                             }
                             when {
                                 freshFix != null -> LocationFixCard(freshFix, onClear = vm::clearLocationFix)
-                                state.locationFix != null -> LocationNoticeCard("Location pin expired", "This pin will not be sent. Capture a fresh device location, choose a map pin again, or continue without a pin.")
-                                !state.capturingLocation -> LocationNoticeCard("No device location pin", "Add a landmark or continue without a device location.")
+                                state.locationFix != null -> LocationNoticeCard("Location pin expired", "This pin will not be sent. Capture a fresh device location or choose a map pin again before reviewing.")
+                                !state.capturingLocation -> LocationNoticeCard("No device location pin", "Capture a fresh device location or choose a point on the map. A landmark note is optional.")
                             }
                             state.locationError?.let { Banner(it, isError = true, onDismiss = vm::dismissMessages) }
                             OutlinedTextField(
@@ -2353,16 +2366,16 @@ fun RequesterScreen(
                                 onValueChange = {
                                     if (it.length <= 500) {
                                         locationNotes = it
-                                        if (it.isNotBlank()) locationRequirementError = null
+                                        if (freshFix != null) locationRequirementError = null
                                     }
                                 },
-                                label = { Text(if (freshFix == null) "Landmark or access detail (required without a pin)" else "Landmark or access detail (optional)") },
+                                label = { Text("Landmark or access detail (optional)") },
                                 isError = freshFix == null && locationRequirementError != null,
                                 supportingText = {
                                     when {
                                         freshFix != null -> Text("Optional: add a building, entrance, floor, or nearby landmark.")
                                         locationRequirementError != null -> Text(locationRequirementError!!)
-                                        else -> Text("Required when no device or map pin is attached. Add a place dispatch can locate.")
+                                        else -> Text("Required: capture a fresh GPS location or choose a point on the map. Landmark notes are optional.")
                                     }
                                 },
                                 minLines = 2,
@@ -2374,15 +2387,16 @@ fun RequesterScreen(
                                 Button(
                                     onClick = {
                                         val hasFreshPin = state.locationFix?.let(vm::isFresh) == true
-                                        if (!hasFreshPin && locationNotes.isBlank()) {
-                                            locationRequirementError = "Add a location pin or a landmark/access detail before continuing."
+                                        val requirementError = requesterLocationRequirementError(hasFreshPin)
+                                        if (requirementError != null) {
+                                            locationRequirementError = requirementError
                                         } else {
                                             locationRequirementError = null
                                             vm.expireStaleLocation()
                                             requestStep = 3
                                         }
                                     },
-                                    enabled = !state.capturingLocation,
+                                    enabled = !state.capturingLocation && freshFix != null && requesterActionsEnabled,
                                     modifier = Modifier.weight(1f).height(52.dp),
                                 ) { Text("Review", maxLines = 1, softWrap = false) }
                             }
@@ -2393,7 +2407,13 @@ fun RequesterScreen(
                             description.trim().takeIf { it.isNotEmpty() }?.let { Text("Details: $it") }
                             if (freshFix != null) LocationFixCard(freshFix, onClear = { vm.clearLocationFix(); requestStep = 2 })
                             if (freshFix != null) Text("This one-time pin is sent; ongoing tracking is not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else LocationNoticeCard("Sending without a device location pin", "Dispatch may need to call you to confirm the exact location.")
+                            else LocationNoticeCard("Location pin required", "Go back and capture a fresh device location or choose a point on the map. A landmark note cannot replace coordinates.")
+                            if (freshFix == null) {
+                                TextButton(
+                                    onClick = { requestStep = 2 },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Add location pin") }
+                            }
                             locationNotes.trim().takeIf { it.isNotEmpty() }?.let { Text("Landmark/access detail: $it") }
                             Text("Optional evidence · up to five files. Images: JPEG, PNG, WebP (10 MiB each). Videos: MP4, WebM (50 MiB each).")
                             OutlinedButton(
@@ -2515,7 +2535,7 @@ fun RequesterScreen(
                                             }
                                         }
                                     },
-                                    enabled = selectedType != null && requesterActionsEnabled &&
+                                    enabled = selectedType != null && freshFix != null && requesterActionsEnabled &&
                                         !state.sending && !preparingMedia && !state.capturingLocation &&
                                         !state.pendingSosCheckInProgress && state.pendingSosCheckError == null,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -3499,8 +3519,13 @@ private fun ManualLocationPickerDialog(
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             ) { Text("Cancel") }
                             Button(
-                                enabled = mapStyleLoaded && !mapLoadError &&
-                                    (!startsAtTaclobanDefault || userAdjustedMap),
+                                enabled = canConfirmRequesterMapLocation(
+                                    mapStyleLoaded = mapStyleLoaded,
+                                    mapDataLoaded = mapDataLoaded,
+                                    mapLoadError = mapLoadError,
+                                    startsAtTaclobanDefault = startsAtTaclobanDefault,
+                                    userAdjustedMap = userAdjustedMap,
+                                ),
                                 onClick = {
                                     // Read the live camera target at confirmation time; the
                                     // idle listener only drives the displayed coordinate label.
