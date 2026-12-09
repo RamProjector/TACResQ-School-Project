@@ -369,7 +369,7 @@ BEGIN
       NULL, 'none', missing_pin_request_id
     );
     RAISE EXCEPTION 'Expected requester SOS without coordinates to be rejected';
-  EXCEPTION WHEN SQLSTATE '22023' THEN
+  EXCEPTION WHEN SQLSTATE 'PT422' THEN
     NULL;
   END;
   IF EXISTS (
@@ -389,7 +389,7 @@ BEGIN
       clock_timestamp() - interval '16 minutes', 'manual', stale_request_id
     );
     RAISE EXCEPTION 'Expected stale requester location timestamp to be rejected';
-  EXCEPTION WHEN SQLSTATE '22023' THEN
+  EXCEPTION WHEN SQLSTATE 'PT422' THEN
     rejected := true;
   END;
   IF NOT rejected OR EXISTS (
@@ -408,7 +408,7 @@ BEGIN
       clock_timestamp() + interval '6 minutes', 'manual', future_request_id
     );
     RAISE EXCEPTION 'Expected future requester location timestamp to be rejected';
-  EXCEPTION WHEN SQLSTATE '22023' THEN
+  EXCEPTION WHEN SQLSTATE 'PT422' THEN
     rejected := true;
   END;
   IF NOT rejected OR EXISTS (
@@ -2123,7 +2123,7 @@ BEGIN
       'manual',
       '00000000-0000-4000-8000-000000000140'::uuid
     );
-  EXCEPTION WHEN SQLSTATE '22023' THEN
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN
     rejected := true;
   END;
   IF NOT rejected THEN
