@@ -222,9 +222,7 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                     Text("Loading your devices…")
                 }
             } else if (error != null) {
-                OutlinedButton(onClick = { refresh() }, enabled = !loading && !busy) {
-                    Text("Retry device inventory")
-                }
+                Text("Device inventory unavailable. Use Refresh devices below to try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (devices.isEmpty()) {
                 Text("No device registrations are recorded for this account.")
             } else {
@@ -359,7 +357,18 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { refresh() }, enabled = !loading && !busy) { Text("Refresh devices") }
+            OutlinedButton(
+                onClick = { refresh() },
+                enabled = !loading && !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                Text("Refresh devices")
+            }
         }
     }
 
