@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
+import java.time.Instant
 import java.util.UUID
 
 class FakeTacApiCreateIncidentTest {
@@ -18,7 +19,7 @@ class FakeTacApiCreateIncidentTest {
             latitude = 11.2443,
             longitude = 125.0030,
             accuracyM = null,
-            locationRecordedAt = "2026-12-09T00:00:00Z",
+            locationRecordedAt = Instant.now().toString(),
             locationNotes = "Main entrance, second floor",
         )
 
@@ -51,6 +52,26 @@ class FakeTacApiCreateIncidentTest {
         expectHttpCode(422) { api.createIncident(validRequest().copy(locationNotes = "x".repeat(501))) }
         expectHttpCode(422) { api.createIncident(validRequest().copy(type = IncidentType.OTHER, description = "  ")) }
 
+        assertTrue(api.myIncidents().isEmpty())
+    }
+
+    @Test
+    fun rejectsStaleAndFarFutureLocationTimestamps() = runTest {
+        val api = requesterApi()
+        expectHttpCode(422) {
+            api.createIncident(
+                validRequest().copy(
+                    locationRecordedAt = Instant.now().minusSeconds(16 * 60L).toString(),
+                ),
+            )
+        }
+        expectHttpCode(422) {
+            api.createIncident(
+                validRequest().copy(
+                    locationRecordedAt = Instant.now().plusSeconds(6 * 60L).toString(),
+                ),
+            )
+        }
         assertTrue(api.myIncidents().isEmpty())
     }
 
@@ -150,7 +171,7 @@ class FakeTacApiCreateIncidentTest {
         longitude = 125.0030,
         accuracyM = 12f,
         locationNotes = "Near the public market",
-        locationRecordedAt = "2026-12-09T00:00:00Z",
+        locationRecordedAt = Instant.now().toString()
         locationSource = "gps",
         clientRequestId = UUID.randomUUID().toString(),
     )
