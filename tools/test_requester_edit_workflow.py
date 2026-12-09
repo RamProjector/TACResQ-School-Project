@@ -41,7 +41,9 @@ assert 'coordinateMatches(updated.latitude, latitude)' in SCREEN
 assert '<= 0.000001' in SCREEN
 assert 'internal fun requesterRequestLabel(incidentId: Long, incidents: List<Incident>): String' in SCREEN
 assert 'incidents.firstOrNull { it.id == incidentId }?.publicNumberLabel ?: "Incident number syncing"' in SCREEN
-assert 'requesterHistoryLabel(incident.id, state.incidents)' in SCREEN
+assert 'requesterHistoryIncidents(state.incidents, activeIncident?.id)' in SCREEN
+assert 'RequesterHistoryCard(' in SCREEN
+assert 'localSequence = requesterSequenceNumber(incident.id, state.incidents)' in SCREEN
 assert 'MapLoadStatusOverlay(isLoading = !mapDataLoaded && !mapLoadError)' in SCREEN
 assert 'rest/v1/rpc/api_cancel_my_incident' in API
 assert 'cancelmyincident' in API.lower()
