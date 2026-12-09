@@ -811,7 +811,10 @@ private fun RequesterLocationDetails(incident: Incident) {
                     ?: "GPS accuracy not provided",
             )
             add(
-                incident.locationRecordedAt?.let(::formatTime)?.takeIf { it.isNotBlank() }
+                incident.locationRecordedAt
+                    ?.takeIf { runCatching { java.time.Instant.parse(it) }.isSuccess }
+                    ?.let(::formatTime)
+                    ?.takeIf { it.isNotBlank() }
                     ?.let { "Captured $it" }
                     ?: "Capture time unavailable",
             )
@@ -890,12 +893,15 @@ internal fun incidentLocationText(incident: Incident): String {
     }
     val accuracy = if (incident.locationSource == "gps") {
         incident.accuracyM
-            ?.takeIf { it.isFinite() && it >= 0f }
+            ?.takeIf { it.isFinite() && it in 0f..100000f }
             ?.let { " · ±" + ceil(it.toDouble()).toInt() + " m" }
             ?: " · accuracy unknown"
     } else ""
     val captured = if (incident.locationSource == "gps") {
-        incident.locationRecordedAt?.let { formatTime(it) }?.takeIf { it.isNotBlank() }
+        incident.locationRecordedAt
+            ?.takeIf { runCatching { java.time.Instant.parse(it) }.isSuccess }
+            ?.let { formatTime(it) }
+            ?.takeIf { it.isNotBlank() }
             ?.let { " · $it" } ?: " · time unverified"
     } else ""
     return "$source$accuracy$captured$note"
