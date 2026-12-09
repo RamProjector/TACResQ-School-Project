@@ -19,6 +19,8 @@ class LandmarkNormalizationTests(unittest.TestCase):
         self.assertEqual(feature["id"], "osm:node/123")
         self.assertEqual(feature["geometry"]["coordinates"], [125.00, 11.24])
         self.assertEqual(feature["properties"]["category"], "government_office")
+        self.assertEqual(feature["properties"]["map_role"], "gps_map_reference")
+        self.assertEqual(feature["properties"]["source_id"], "node/123")
         self.assertEqual(feature["properties"]["verification_status"], "unverified")
         self.assertEqual(feature["properties"]["operational_status"], "unknown")
 
@@ -32,6 +34,25 @@ class LandmarkNormalizationTests(unittest.TestCase):
         self.assertEqual(feature["geometry"]["type"], "Point")
         self.assertEqual(feature["geometry"]["coordinates"], [125.01, 11.25])
         self.assertEqual(feature["properties"]["category"], "school")
+
+    def test_coordinates_outside_wgs84_ranges_are_excluded(self):
+        invalid_elements = (
+            {"type": "node", "id": 20, "lat": 91, "lon": 125, "tags": {"name": "Bad latitude"}},
+            {"type": "node", "id": 21, "lat": 11, "lon": 181, "tags": {"name": "Bad longitude"}},
+            {"type": "node", "id": 22, "lat": float("nan"), "lon": 125, "tags": {"name": "NaN point"}},
+            {"type": "node", "id": 23, "lat": 11, "lon": float("inf"), "tags": {"name": "Infinite point"}},
+        )
+        for element in invalid_elements:
+            with self.subTest(element=element):
+                self.assertIsNone(feature_for(element))
+
+    def test_coordinates_on_wgs84_limits_are_kept(self):
+        feature = feature_for({
+            "type": "node", "id": 24, "lat": 90, "lon": 180,
+            "tags": {"name": "Boundary coordinate"},
+        })
+        self.assertIsNotNone(feature)
+        self.assertEqual(feature["geometry"]["coordinates"], [180, 90])
 
     def test_missing_name_is_excluded(self):
         self.assertIsNone(feature_for({
@@ -51,7 +72,7 @@ class LandmarkNormalizationTests(unittest.TestCase):
         })
         self.assertEqual(feature["properties"]["aliases"], ["Hospital Annex", "Old Hospital"])
 
-    def test_emergency_categories_are_not_claimed_operational(self):
+    def test_emergency_places_keep_distinct_categories_for_the_map_legend(self):
         cases = [
             ({"amenity": "fire_station"}, "fire_station"),
             ({"amenity": "police"}, "police_station"),
@@ -114,12 +135,13 @@ class LandmarkNormalizationTests(unittest.TestCase):
         self.assertEqual(category({"public_transport": "platform"}), "transport_stop")
         self.assertEqual(category({"public_transport": "station"}), "transport_terminal")
 
-    def test_unverified_shelter_does_not_claim_official_designation(self):
+    def test_shelter_reference_is_map_usable_without_claiming_official_designation(self):
         feature = feature_for({
             "type": "node", "id": 10, "lat": 11.2, "lon": 125.0,
             "tags": {"name": "Example School", "social_facility": "shelter", "social_facility:for": "displaced"},
         })
         self.assertEqual(feature["properties"]["category"], "evacuation_shelter_candidate")
+        self.assertEqual(feature["properties"]["map_role"], "gps_map_reference")
         self.assertEqual(feature["properties"]["verification_status"], "unverified")
         self.assertEqual(feature["properties"]["operational_status"], "unknown")
         self.assertEqual(feature["properties"]["official_designation_status"], "unknown")
