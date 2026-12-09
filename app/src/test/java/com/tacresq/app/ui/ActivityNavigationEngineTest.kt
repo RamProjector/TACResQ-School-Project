@@ -56,6 +56,24 @@ class ActivityNavigationEngineTest {
     }
 
     @Test
+    fun notificationToIncidentToMapBackUnwindsInTheExpectedOrder() {
+        val notifications = ActivityRoute(AppDestination.ALERTS)
+        val incident = ActivityRoute(AppDestination.SECONDARY, selectedIncidentId = 84L)
+        val map = ActivityRoute(AppDestination.MAP, selectedIncidentId = 84L)
+        val stack = listOf(home)
+            .let { ActivityNavigationEngine.push(it, notifications) }
+            .let { ActivityNavigationEngine.push(it, incident) }
+            .let { ActivityNavigationEngine.push(it, map) }
+
+        val afterMap = ActivityNavigationEngine.back(stack).orEmpty()
+        assertEquals(incident, ActivityNavigationEngine.decode(afterMap.last()))
+        val afterIncident = ActivityNavigationEngine.back(afterMap).orEmpty()
+        assertEquals(notifications, ActivityNavigationEngine.decode(afterIncident.last()))
+        val afterNotifications = ActivityNavigationEngine.back(afterIncident).orEmpty()
+        assertEquals(AppDestination.PRIMARY, ActivityNavigationEngine.decode(afterNotifications.last())?.destination)
+    }
+
+    @Test
     fun repeatedNavigationToTheSameRouteIsSingleTop() {
         val route = ActivityRoute(AppDestination.CHAT, selectedChatIncidentId = 9L)
         val once = ActivityNavigationEngine.push(listOf(home), route)
@@ -66,5 +84,7 @@ class ActivityNavigationEngineTest {
     fun malformedSavedRoutesFailClosedToTheCallerFallback() {
         assertNull(ActivityNavigationEngine.decode("not-a-route"))
         assertNull(ActivityNavigationEngine.decode("UNKNOWN||"))
+        assertNull(ActivityNavigationEngine.decode("PRIMARY|not-a-number|"))
+        assertNull(ActivityNavigationEngine.decode("CHAT||0"))
     }
 }

@@ -25,8 +25,15 @@ internal object ActivityNavigationEngine {
         val parts = encoded.split("|", limit = 3)
         if (parts.size != 3) return null
         val destination = runCatching { AppDestination.valueOf(parts[0]) }.getOrNull() ?: return null
-        val incidentId = parts[1].toLongOrNull()?.takeIf { it > 0L }
-        val chatIncidentId = parts[2].toLongOrNull()?.takeIf { it > 0L }
+        fun parseOptionalId(value: String): Long? {
+            if (value.isEmpty()) return null
+            return value.toLongOrNull()?.takeIf { it > 0L }
+        }
+        val incidentId = parseOptionalId(parts[1])
+        val chatIncidentId = parseOptionalId(parts[2])
+        if ((parts[1].isNotEmpty() && incidentId == null) ||
+            (parts[2].isNotEmpty() && chatIncidentId == null)
+        ) return null
         return ActivityRoute(destination, incidentId, chatIncidentId)
     }
 
