@@ -1986,29 +1986,6 @@ fun RequesterScreen(
             }
         }
 
-        if (state.syncError != null) {
-            item {
-                SyncStatus(
-                    lastSyncedAtEpochMs = state.lastSyncedAtEpochMs,
-                    error = state.syncError,
-                    actionLabel = "Retry",
-                    actionEnabled = !state.refreshInProgress,
-                    onAction = vm::refresh,
-                )
-            }
-        } else if (state.refreshInProgress) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Refreshing current status.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-
         if (state.isShowingCachedIncidentStatuses && state.cachedIncidentStatuses.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2380,6 +2357,29 @@ fun RequesterScreen(
             }
         }
 
+        }
+
+        if (state.syncError != null) {
+            item {
+                SyncStatus(
+                    lastSyncedAtEpochMs = state.lastSyncedAtEpochMs,
+                    error = state.syncError,
+                    actionLabel = "Retry",
+                    actionEnabled = !state.refreshInProgress,
+                    onAction = vm::refresh,
+                )
+            }
+        } else if (state.refreshInProgress) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Refreshing current status.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
 
         if (showRequestForm && (!requesterActionsEnabled || activeIncident != null || state.pendingSosAvailable)) item {
