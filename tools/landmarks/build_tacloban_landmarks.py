@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 import time
@@ -109,7 +110,14 @@ def feature_for(element: dict) -> dict | None:
     else:
         center = element.get("center") or {}
         lat, lon = center.get("lat"), center.get("lon")
-    if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+    if (
+        not isinstance(lat, (int, float))
+        or not isinstance(lon, (int, float))
+        or not math.isfinite(lat)
+        or not math.isfinite(lon)
+        or not -90 <= lat <= 90
+        or not -180 <= lon <= 180
+    ):
         return None
     osm_type, osm_id = element.get("type"), element.get("id")
     if osm_type not in ("node", "way", "relation") or not isinstance(osm_id, int):
@@ -129,6 +137,7 @@ def feature_for(element: dict) -> dict | None:
     properties = {
         "source": "OpenStreetMap",
         "source_id": f"{osm_type}/{osm_id}",
+        "map_role": "gps_map_reference",
         "name": name.strip(),
         "aliases": aliases,
         "category": category(tags),
