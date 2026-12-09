@@ -1194,7 +1194,7 @@ private fun DispatcherAssignmentScreen(
                     if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (busy) "Saving…" else "Assign · ${selectedUnitIds.size}")
+                    Text(if (busy) "Saving…" else "Assign team · ${selectedUnitIds.size}")
                 }
                 OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.heightIn(min = 54.dp)) {
                     Text("Back")
