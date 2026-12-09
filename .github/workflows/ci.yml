@@ -1051,7 +1051,6 @@ jobs:
     name: Laravel and dashboard integration
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: source-checks
     env:
       SUPABASE_URL: https://tacresq-ci.example.test
       SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
