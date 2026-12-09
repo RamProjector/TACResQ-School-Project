@@ -47,6 +47,8 @@ if '"map_role": "gps_map_reference"' not in builder:
     raise SystemExit("OSM extractor must explicitly mark records as GPS map references.")
 if "not math.isfinite(lat)" not in builder or "not math.isfinite(lon)" not in builder:
     raise SystemExit("OSM extractor must reject non-finite coordinates.")
+if "isinstance(lat, bool)" not in builder or "isinstance(lon, bool)" not in builder:
+    raise SystemExit("OSM extractor must not accept booleans as numeric coordinates.")
 
 generation_step = workflow.find("Generate Tacloban OSM GPS-map guidance asset")
 build_step = workflow.find("Build demo-mode debug APK")
