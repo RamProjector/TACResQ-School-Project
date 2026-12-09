@@ -866,7 +866,7 @@ jobs:
         run: |
           python3 tools/landmarks/build_tacloban_landmarks.py \
             --timeout 180 \
-            --attempts 1 \
+            --attempts 3 \
             --output-dir "$RUNNER_TEMP/tacresq-landmarks"
           mkdir -p app/src/main/assets
           cp "$RUNNER_TEMP/tacresq-landmarks/tacloban_landmarks.geojson" \
