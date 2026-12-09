@@ -588,6 +588,9 @@ fun IncidentHistoryDetail(
     onOpenMap: (() -> Unit)? = null,
 ) {
     if (requesterSequence != null) {
+        val incidentHasValidCoordinates =
+            incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
+                incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -654,7 +657,7 @@ fun IncidentHistoryDetail(
             incident.description?.trim()?.takeIf { it.isNotEmpty() }?.let {
                 HistoryDetailField("EMERGENCY DETAILS", it)
             }
-            if (onOpenMap != null) {
+            if (onOpenMap != null && incidentHasValidCoordinates) {
                 androidx.compose.material3.OutlinedButton(
                     onClick = onOpenMap,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -843,7 +846,7 @@ private fun RequesterLocationDetails(incident: Incident) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            incident.locationNotes?.trim()?.takeIf { it.isNotEmpty() }?.let { notes ->
+            incident.locationNotes?.trim()?.takeIf { it.isNotEmpty() && hasValidCoordinates }?.let { notes ->
                 androidx.compose.material3.HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
