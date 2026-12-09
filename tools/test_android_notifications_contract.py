@@ -151,7 +151,7 @@ for required in (
     "NotificationsViewModel",
     "NotificationsAndSafetyScreen(notificationsVm, user, logout, onOpenIncident, onOpenChat, incidents = incidents)",
     "destination == AppDestination.ALERTS",
-    "destination = AppDestination.CHAT",
+    "navigate(ActivityRoute(AppDestination.CHAT, selectedChatIncidentId = incidentId))",
     "focusedIncidentId = selectedIncidentId",
     "IncidentHistoryAdaptiveScaffold(",
     "LaunchedEffect(selectedIncidentId)",
@@ -214,7 +214,9 @@ assert "showSignOutConfirmation = true" in profile_screen
 assert "onOpenNotifications: (() -> Unit)? = null" in components
 assert 'contentDescription = "Open notifications"' in components
 assert "val openNotifications: () -> Unit = {" in app_root
-assert "selectedChatIncidentId = null" in app_root, "Opening Alerts must clear the selected chat route"
+assert "navigate(ActivityRoute(AppDestination.ALERTS))" in app_root, "Opening Alerts must push a new activity route"
+assert "if (currentRoute.destination == AppDestination.CHAT) goBack()" in app_root, "Back from a conversation must restore its prior route"
+assert "selectedChatIncidentId = null" not in app_root, "The activity stack must retain the conversation route beneath Alerts"
 assert app_root.count("onOpenNotifications = { chatVm.closeConversation(); openNotifications() }") == 3, (
     "Requester, responder/driver, and dispatcher chats must close their conversation before opening Alerts"
 )

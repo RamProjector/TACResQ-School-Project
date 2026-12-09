@@ -3,6 +3,7 @@ from pathlib import Path
 
 source = Path("app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text()
 app_root_source = Path("app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
+navigation_engine_source = Path("app/src/main/java/com/tacresq/app/ui/ActivityNavigationEngine.kt").read_text()
 
 required = (
     "var locationStatus by remember { mutableStateOf<String?>(null) }",
@@ -93,8 +94,10 @@ required = (
     'contentType = { _, _ -> "field-unit" }',
 )
 missing = [snippet for snippet in required if snippet not in source]
-if "selectedIncidentId = null" not in app_root_source:
-    missing.append("AppRoot clears one-shot map target when leaving map")
+if "onBack = goBack" not in app_root_source or "ActivityNavigationEngine.back(routeStack)" not in app_root_source:
+    missing.append("AppRoot routes map Back through the activity navigation stack")
+if "if (stack.size > 1) return stack.dropLast(1)" not in navigation_engine_source:
+    missing.append("Popping the map route restores the previous route and clears its one-shot map target")
 if missing:
     raise SystemExit("GPS map empty-state contract failed: " + ", ".join(missing))
 print(f"GPS map concise empty-state contract passed: {len(required)} checks.")
