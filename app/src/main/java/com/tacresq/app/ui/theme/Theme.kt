@@ -1,5 +1,6 @@
 package com.tacresq.app.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/**
+ * Shared TACResQ geometry: the authentication surface is the reference for
+ * all major cards; controls and compact icon tiles use the tighter radius.
+ */
+val TACResQCardShape = RoundedCornerShape(28.dp)
+val TACResQControlShape = RoundedCornerShape(14.dp)
+
+@Composable
+fun tacResQCardStroke(): BorderStroke =
+    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
@@ -122,7 +134,7 @@ private val TacruTypography = Typography().let { base ->
 private val TacruShapes = Shapes(
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    large = TACResQCardShape,
 )
 
 @Composable
