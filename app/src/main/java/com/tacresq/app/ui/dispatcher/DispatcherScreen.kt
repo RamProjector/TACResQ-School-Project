@@ -1521,9 +1521,18 @@ fun IncidentReviewScreen(
         val coordinatesValid = incident.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true &&
             incident.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
         if (coordinatesValid) {
-            Text("Coordinates: ${incident.latitude}, ${incident.longitude}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                String.format(
+                    java.util.Locale.US,
+                    "Coordinates · %.6f, %.6f",
+                    incident.latitude,
+                    incident.longitude,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             incident.accuracyM?.takeIf { it.isFinite() && it >= 0f }?.let { accuracy ->
-                Text("Reported accuracy: ±${accuracy.toInt()} m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Reported accuracy ±${accuracy.toInt()} m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             incident.locationRecordedAt?.takeIf { it.isNotBlank() }?.let { recordedAt ->
                 Text("Location recorded: ${recordedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1538,7 +1547,9 @@ fun IncidentReviewScreen(
                 Text(sourceLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = { onShowLocation(incident.id) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Show on GPS map")
+                Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Open incident on GPS map")
             }
         } else {
             Text("No valid incident coordinates are available.", color = MaterialTheme.colorScheme.error)
