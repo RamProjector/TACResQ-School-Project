@@ -45,7 +45,7 @@ checks = {
     "fallback uses a separate, read-only status list": (
         "cachedIncidentStatuses = cached.first" in SCREEN
         and "incidents = emptyList()" in SCREEN
-        and 'Text("Offline · last saved statuses"' in SCREEN
+        and 'Text("Last-confirmed request statuses"' in SCREEN
         and "StatusPill(cached.status.requesterLabel, cached.status)" in SCREEN
     ),
     "create, edit, and cancel reject cache-only status": (
