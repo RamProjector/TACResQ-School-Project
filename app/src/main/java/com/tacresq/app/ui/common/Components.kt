@@ -436,7 +436,7 @@ fun IncidentCard(
 
 /** Compact incident overview. Full report details and role-specific actions live on its review page. */
 @Composable
-fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onClick: () -> Unit) {
+fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, selected: Boolean = false, onClick: () -> Unit) {
     val (typeIcon, typeLabel) = when (incident.type) {
         com.tacresq.app.data.model.IncidentType.MEDICAL -> Icons.Outlined.MedicalServices to "Medical"
         com.tacresq.app.data.model.IncidentType.FIRE -> Icons.Outlined.LocalFireDepartment to "Fire"
@@ -452,8 +452,15 @@ fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onC
                 contentDescription = "$typeLabel incident, " + incident.publicNumberLabel + ", " + incident.status.label + ". Open incident review."
             },
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(
+            if (selected) 1.5.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
