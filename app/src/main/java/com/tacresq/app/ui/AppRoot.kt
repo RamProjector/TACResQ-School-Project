@@ -493,6 +493,7 @@ fun AppRoot(
                                     historyStatusMessage = if (vmState.syncError != null)
                                         "The latest response history could not be confirmed. This list may be out of date; refresh before relying on it."
                                     else null,
+                                    onOpenMapIncident = openMapIncident,
                                 )
                             }
                         }
@@ -510,7 +511,7 @@ fun AppRoot(
                                 onMapRefresh = vm::refresh,
                                 notificationTap = notificationTap,
                                 onNotificationTapConsumed = consumePushNotificationTap,
-                            ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection ->
+                            ) { destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection, _, _, _ ->
                                 if (selectedChatIncidentId != null) {
                                     IncidentChatScreen(chatVm, selectedChatIncidentId, user, onBack = { chatVm.closeConversation(); closeChat() }, onLogout = { chatVm.closeConversation(); logout() }, onOpenNotifications = { chatVm.closeConversation(); openNotifications() }, incidentNumberLabel = vmState.incidents.firstOrNull { it.id == selectedChatIncidentId }?.publicNumberLabel ?: "Incident conversation")
                                 } else if (destination == AppDestination.PRIMARY) {
@@ -531,6 +532,7 @@ fun AppRoot(
                                     historyStatusMessage = if (vmState.syncError != null)
                                         "The latest dispatch history could not be confirmed. This list may be out of date; refresh before relying on it."
                                     else null,
+                                    onOpenMapIncident = openMapIncident,
                                 )
                             }
                         }
