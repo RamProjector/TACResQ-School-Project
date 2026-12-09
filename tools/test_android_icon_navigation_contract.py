@@ -54,6 +54,17 @@ assignment_footer = dispatcher.split("Text(\"Assignments are checked again", 1)[
 assert "Icon(Icons.Filled.ArrowBack, contentDescription = null" in assignment_footer
 assert 'Text("Back")' in assignment_footer
 
+# Requester location-step back navigation keeps its label and adds a vector.
+requester_location_step = requester.split('OutlinedButton(onClick = { requestStep = 1 }', 1)[1].split("Button(", 1)[0]
+assert "Icons.AutoMirrored.Filled.ArrowBack" in requester_location_step
+assert 'Text("Back")' in requester_location_step
+
+# Settings recovery and the profile operation guide use recognizable icons.
+assert map_screen.count('Text("Open settings")') == 2
+assert map_screen.count("Icons.Filled.Settings") == 2
+assert 'Icons.Outlined.HelpOutline' in profile
+assert 'Text("Open emergency operation guide")' in profile
+
 # SOS review keeps clear text labels for safety-critical actions, but uses a
 # semantic remove icon for each selected evidence attachment.
 review_start = requester.index('Text("Review your SOS"')
