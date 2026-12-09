@@ -1440,6 +1440,7 @@ private fun ReviewSectionCard(title: String, content: @Composable ColumnScope.()
     }
 }
 
+@Composable
 fun IncidentReviewScreen(
     incident: Incident,
     units: List<User>,
