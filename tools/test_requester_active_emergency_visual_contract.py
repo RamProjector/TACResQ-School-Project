@@ -105,7 +105,7 @@ assert 'Text(if (expanded) "Hide details" else "View details")' in history_card
 assert "Text(description, style = MaterialTheme.typography.bodyMedium)" in history_card
 assert "Text(locationNotes, style = MaterialTheme.typography.bodyMedium)" in history_card
 assert "Location pin recorded" in history_card and "No location pin on record" in history_card
-assert "Card(" in history_card and "BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))" in history_card
+assert "Card(" in history_card and "tacResQCardStroke()" in history_card
 assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in history_card
 assert "Modifier.size(42.dp)" in history_card and "secondaryContainer" in history_card
 assert "requesterIncidentIcon(incident.type)" in history_card
