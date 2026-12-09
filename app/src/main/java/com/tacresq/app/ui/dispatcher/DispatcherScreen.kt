@@ -428,6 +428,9 @@ class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
         }
     }
 
+    suspend fun streamIncidentMedia(path: String): Result<String> =
+        repo.streamIncidentMedia(path)
+
     suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
         repo.downloadIncidentMedia(path)
 
