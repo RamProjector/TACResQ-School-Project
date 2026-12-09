@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.util.UUID
 
 class FakeTacApiNotificationTest {
@@ -26,7 +27,7 @@ class FakeTacApiNotificationTest {
                 latitude = 11.244,
                 longitude = 125.003,
                 accuracyM = 8f,
-                locationRecordedAt = "2026-11-15T10:00:00Z",
+                locationRecordedAt = Instant.now().toString(),
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
@@ -47,7 +48,7 @@ class FakeTacApiNotificationTest {
                 latitude = 11.245,
                 longitude = 125.004,
                 accuracyM = 9f,
-                locationRecordedAt = "2026-11-15T10:05:00Z",
+                locationRecordedAt = Instant.now().toString(),
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
