@@ -1196,10 +1196,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Install PostgreSQL client
+      - name: Install PostgreSQL client when missing
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
+          if command -v psql >/dev/null 2>&1; then
+            echo "PostgreSQL client is already available on the hosted runner."
+          else
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
 
       - name: Replay every migration on a clean database
         run: bash tools/test_supabase_migration_replay.sh
@@ -1332,11 +1336,15 @@ jobs:
           supabase db reset --local
           echo "Local Supabase migration replay completed."
 
-      - name: Install PostgreSQL client for the disposable JWT probe
+      - name: Install PostgreSQL client for the disposable JWT probe when missing
         if: steps.scope.outputs.relevant == 'true'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
+          if command -v psql >/dev/null 2>&1; then
+            echo "PostgreSQL client is already available on the hosted runner."
+          else
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
 
       - name: Prove local Auth JWT context reaches PostgREST
         if: steps.scope.outputs.relevant == 'true'
