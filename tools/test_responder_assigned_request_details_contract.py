@@ -46,7 +46,7 @@ assert "onBack = goBack" in app_root
 assert "contentStateKey =" in app_root
 assert "BackHandler(onBack = handleMapBack)" in map_screen
 assert "onClick = handleMapBack" in map_screen
-assert "BackHandler(enabled = !state.busy) { closeAssignment() }" in review
+assert "BackHandler { closeAssignment() }" in review
 assert "BackHandler(" in requester
 assert "requestStep -= 1" in requester
 assert "if (hasDraft) showDiscardConfirmation = true" in requester

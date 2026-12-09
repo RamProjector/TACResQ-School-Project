@@ -687,7 +687,7 @@ fun DispatcherScreen(vm: DispatcherViewModel, user: User, onLogout: () -> Unit, 
     if (assignmentCandidate != null) {
         // Assignment is a child activity of incident review; system Back must
         // restore that review just like the visible Back action.
-        BackHandler(enabled = !state.busy) { closeAssignment() }
+        BackHandler { closeAssignment() }
         val candidate = currentAssignmentCandidate
         if (candidate == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
