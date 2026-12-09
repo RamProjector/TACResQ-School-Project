@@ -159,7 +159,7 @@ checks = {
         text in requester for text in (
             "The selected location pin is older than two minutes",
             "The location pin expired while you were reviewing.",
-            'LocationNoticeCard("Location pin expired"',
+            'LocationNoticeCard(\n                                    "Location pin expired"',
             "choose the map pin again",
         )
     ),
