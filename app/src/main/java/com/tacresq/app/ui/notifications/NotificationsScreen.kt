@@ -753,7 +753,7 @@ fun NotificationsAndSafetyScreen(
                                 Text("Notifications unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    "Use Refresh above to try again.",
+                                    "Try again using Refresh above.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
