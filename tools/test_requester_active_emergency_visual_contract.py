@@ -47,7 +47,7 @@ assert 'Text("Remove location pin")' in location_card
 assert "Modifier.heightIn(min = 48.dp)" in location_card
 
 review_start = screen.index('                        else -> {', request_form_start)
-review_end = screen.index('                    }', review_start)
+review_end = screen.index('Text("Only send if help is needed now.")', review_start)
 review_step = screen[review_start:review_end]
 assert 'Text("Review before sending"' in review_step
 assert '"EMERGENCY DETAILS"' in review_step
