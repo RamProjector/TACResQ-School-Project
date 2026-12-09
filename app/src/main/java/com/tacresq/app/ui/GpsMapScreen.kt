@@ -634,14 +634,16 @@ fun GpsMapScreen(
             mapSheetState.bottomSheetState.expand()
         }
     }
-    // System Back collapses the selected-place sheet before leaving the map.
-    BackHandler {
+    // Keep the visible Back control, Android button, and edge-swipe behavior identical.
+    // An expanded place sheet collapses first; the next Back leaves the map.
+    val handleMapBack: () -> Unit = {
         if (mapSheetState.bottomSheetState.currentValue == SheetValue.Expanded) {
             scope.launch { mapSheetState.bottomSheetState.partialExpand() }
         } else {
             onBack()
         }
     }
+    BackHandler(onBack = handleMapBack)
     val latestDeviceFix by rememberUpdatedState(deviceFix)
     var hasAutoFramedInitialMapPoints by remember { mutableStateOf(false) }
     var hasAutoFramedIncidentPoints by remember { mutableStateOf(false) }
@@ -2276,7 +2278,7 @@ fun GpsMapScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         androidx.compose.material3.TextButton(
-                            onClick = onBack,
+                            onClick = handleMapBack,
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Back")
