@@ -2312,6 +2312,8 @@ fun RequesterScreen(
         if (showRequestForm && (!requesterActionsEnabled || activeIncident != null || state.pendingSosAvailable)) item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
             ) {
                 Column(
@@ -2495,11 +2497,11 @@ fun RequesterScreen(
                                                 if (type != IncidentType.OTHER) descriptionError = false
                                             },
                                         ),
-                                        shape = MaterialTheme.shapes.medium,
+                                        shape = MaterialTheme.shapes.large,
                                         border = BorderStroke(
                                             if (type == selectedType) 1.5.dp else 1.dp,
                                             if (type == selectedType) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
                                         ),
                                         colors = CardDefaults.cardColors(
                                             containerColor = if (type == selectedType)
@@ -2899,7 +2901,7 @@ fun RequesterScreen(
             state.hasCurrentIncidentStatus && !state.isShowingCachedIncidentStatuses
         ) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, border = tacResQCardStroke(), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -3787,6 +3789,8 @@ private fun ManualLocationPickerDialog(
                     }
                     Card(
                         modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.large,
+                        border = tacResQCardStroke(),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                         ),
@@ -3836,6 +3840,8 @@ private fun ManualLocationPickerDialog(
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    shape = MaterialTheme.shapes.large,
+                    border = tacResQCardStroke(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 ) {
