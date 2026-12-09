@@ -144,6 +144,7 @@ import com.tacresq.app.ui.common.SyncStatus
 import com.tacresq.app.ui.common.formatTime
 import com.tacresq.app.ui.common.ZoomableIncidentImage
 import com.tacresq.app.ui.common.decodeIncidentMediaBitmap
+import com.tacresq.app.ui.theme.tacResQCardStroke
 import com.tacresq.app.ui.common.IncidentVideoThumbnail
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -369,8 +370,8 @@ private fun RequesterHistoryCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        shape = MaterialTheme.shapes.large,
+        border = tacResQCardStroke(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -2045,8 +2046,8 @@ fun RequesterScreen(
         if (activeIncident != null) item {
             Card(
                 modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = MaterialTheme.shapes.large,
+                border = tacResQCardStroke(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -2270,7 +2271,8 @@ fun RequesterScreen(
         ) item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
+                border = tacResQCardStroke(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
@@ -2868,7 +2870,7 @@ fun RequesterScreen(
         }
         if (state.failedMediaUploads.isNotEmpty() && state.mediaUploadIncidentId != null) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, border = tacResQCardStroke(), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -3585,6 +3587,9 @@ private fun LocationFixCard(fix: GeoFix, onClear: () -> Unit) {
 private fun LocationNoticeCard(title: String, text: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        border = tacResQCardStroke(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
