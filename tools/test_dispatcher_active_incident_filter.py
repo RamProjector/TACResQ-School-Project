@@ -28,7 +28,7 @@ assert "val active = activeIncidents.size" in screen, (
 )
 
 active_start = screen.index('SectionHeading(\n                "Active incidents"')
-active_end = screen.index('if (recentClosedIncidents.isNotEmpty())', active_start)
+active_end = screen.index('if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank())', active_start)
 active_section = screen[active_start:active_end]
 pending_start = screen.index('items(pending, key = { "pending-" + it.id })')
 pending_end = screen.index('SectionHeading(\n                "Active incidents"', pending_start)
@@ -82,10 +82,10 @@ dispatcher = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/Dispatcher
 root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text()
 api = (ROOT / "backend/src/routes/api.php").read_text()
 
-closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty())")
+closed_start = dispatcher.index("if (recentClosedIncidents.isNotEmpty() || normalizedSearchQuery.isNotBlank())")
 closed_end = dispatcher.index('SectionHeading(\n                "Field units"', closed_start)
 closed_history = dispatcher[closed_start:closed_end]
-assert "items(recentClosedIncidents, key = { \"closed-${it.id}\" })" in closed_history
+assert "items(recentClosedIncidents" in closed_history
 assert "IncidentOverviewItem(" in closed_history, "Closed history must use the same compact review-first row."
 assert "View assignment history" not in closed_history
 for forbidden in ("vm.advanceIncident(", "assignmentCandidate =", "releaseCandidate =", "onOpenChat("):

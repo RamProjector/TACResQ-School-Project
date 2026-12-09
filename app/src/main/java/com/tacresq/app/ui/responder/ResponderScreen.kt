@@ -864,6 +864,7 @@ fun ResponderScreen(
 
 
 
+
 @Composable
 private fun ResponderLocationSharingSection(
     incident: Incident,
@@ -876,43 +877,75 @@ private fun ResponderLocationSharingSection(
     val ownStatus = incident.statusFor(user.id)
     if (ownStatus != IncidentStatus.ASSIGNED && ownStatus != IncidentStatus.EN_ROUTE) return
     val sharing = state.trackingIncidentId == incident.id
-    val freshness = responderLocationDeliveryFreshness(state.lastLocationSentAt, nowEpochMillis)
-    val delayed = sharing && freshness == ResponderLocationDeliveryFreshness.DELAYED
-    val invalidTimestamp = sharing && freshness == ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP
-    val needsAttention = sharing && !state.trackingStarting && (state.trackingError != null || delayed || invalidTimestamp)
-    val statusLabel = when {
-        needsAttention -> "Needs attention"
-        sharing && (state.trackingStarting || freshness == ResponderLocationDeliveryFreshness.WAITING) -> "Starting"
+    val trackingMessage = state.trackingError.takeIf { sharing }
+    val deliveryFreshness = responderLocationDeliveryFreshness(state.lastLocationSentAt, nowEpochMillis)
+    val deliveryDelayed = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.DELAYED
+    val deliveryTimestampInvalid = sharing && deliveryFreshness == ResponderLocationDeliveryFreshness.INVALID_TIMESTAMP
+    val trackingNeedsAttention = sharing && !state.trackingStarting &&
+        (trackingMessage != null || deliveryDelayed || deliveryTimestampInvalid)
+    val trackingStatusLabel = when {
+        trackingMessage != null && !state.trackingStarting -> "Needs attention"
+        deliveryDelayed -> "Location delayed"
+        deliveryTimestampInvalid -> "Check device time"
+        sharing && (state.trackingStarting || deliveryFreshness == ResponderLocationDeliveryFreshness.WAITING) -> "Starting"
         sharing -> "Updating"
         else -> "Off"
     }
-    val tint = when {
-        needsAttention -> MaterialTheme.colorScheme.error
+    val trackingTint = when {
+        trackingNeedsAttention -> MaterialTheme.colorScheme.error
         sharing -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, if (needsAttention) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = if (needsAttention) MaterialTheme.colorScheme.errorContainer else if (sharing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+        border = BorderStroke(1.dp, when {
+            trackingNeedsAttention -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+            sharing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            else -> MaterialTheme.colorScheme.outlineVariant
+        }),
+        colors = CardDefaults.cardColors(containerColor = when {
+            trackingNeedsAttention -> MaterialTheme.colorScheme.errorContainer
+            sharing -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        }),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Location sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                StatusPill(statusLabel, tint)
+                StatusPill(trackingStatusLabel, trackingTint)
             }
+            Text("GPS sharing reports your location; it does not confirm arrival or change incident status.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val lastLocationSentAt = state.lastLocationSentAt
             Text(
                 when {
                     !sharing -> "Location sharing is off."
-                    delayed -> "No confirmed location update for over 60 seconds. Check connectivity and location access."
-                    invalidTimestamp -> "The last location-send time is invalid. Verify the device clock and confirm your position with dispatch."
-                    state.trackingError != null -> state.trackingError
+                    lastLocationSentAt == null && trackingMessage != null -> "Waiting for the first confirmed location update."
+                    lastLocationSentAt == null -> "Waiting for location…"
+                    deliveryDelayed -> "No confirmed location update for over 60 seconds. Dispatch may be seeing an outdated position; check connectivity and location access."
+                    deliveryTimestampInvalid -> "The last location-send time is invalid. Verify the device clock and confirm your position with dispatch."
+                    trackingMessage != null -> trackingMessage
                     else -> "Approximate location updates are reaching the server for this en-route response."
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
             )
+            if (sharing && lastLocationSentAt != null && !deliveryTimestampInvalid) {
+                val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(lastLocationSentAt))
+                val ageSeconds = ((nowEpochMillis - lastLocationSentAt) / 1_000L).coerceAtLeast(0L)
+                val ageLabel = when {
+                    ageSeconds < 60L -> ageSeconds.toString() + "s ago"
+                    ageSeconds < 3_600L -> (ageSeconds / 60L).toString() + "m ago"
+                    else -> (ageSeconds / 3_600L).toString() + "h ago"
+                }
+                Text(
+                    "Last confirmed send " + time + " · " + ageLabel +
+                        (state.lastLocationAccuracyM?.let { " · reported accuracy ±" + it.toInt() + " m" } ?: " · accuracy unavailable"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (deliveryDelayed || deliveryTimestampInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            trackingMessage?.let { Text(it, color = if (trackingNeedsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             if (sharing) {
                 OutlinedButton(onClick = onStop, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
