@@ -1173,7 +1173,6 @@ jobs:
     name: Replay Supabase migrations on clean PostgreSQL
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: source-checks
     env:
       PGHOST: localhost
       PGPORT: "5432"
