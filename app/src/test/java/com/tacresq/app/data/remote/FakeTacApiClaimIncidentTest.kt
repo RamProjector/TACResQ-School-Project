@@ -27,7 +27,7 @@ class FakeTacApiClaimIncidentTest {
                 longitude = 125.004,
                 accuracyM = 10f,
                 locationNotes = "Near park",
-                locationRecordedAt = "2026-11-15T10:00:00Z",
+                locationRecordedAt = Instant.now().toString(),
                 locationSource = "gps",
                 clientRequestId = java.util.UUID.randomUUID().toString(),
             )
@@ -75,7 +75,7 @@ class FakeTacApiClaimIncidentTest {
                 longitude = 125.006,
                 accuracyM = 5f,
                 locationNotes = null,
-                locationRecordedAt = "2026-11-15T10:05:00Z",
+                locationRecordedAt = Instant.now().toString(),
                 locationSource = "gps",
                 clientRequestId = java.util.UUID.randomUUID().toString(),
             )
