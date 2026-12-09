@@ -234,7 +234,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.api_create_incident_v4(text, text, double precision, double precision, real, text, timestamptz, text, uuid) from public, anon;
+-- This is an authenticated-client RPC, not a service-role or public entry point.
+revoke all on function public.api_create_incident_v4(text, text, double precision, double precision, real, text, timestamptz, text, uuid) from public, anon, service_role;
 grant execute on function public.api_create_incident_v4(text, text, double precision, double precision, real, text, timestamptz, text, uuid) to authenticated;
 
 commit;
