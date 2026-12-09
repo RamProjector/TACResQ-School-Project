@@ -153,6 +153,8 @@ interface TacIncidentMediaApi {
     ): IncidentMediaAttachment
     suspend fun removeIncidentMediaAttachment(attachmentId: String): Boolean
     suspend fun listIncidentMedia(incidentId: Long): List<IncidentMediaAttachment>
+    /** Returns a short-lived URL for authenticated playback of a private incident video. */
+    suspend fun createSignedIncidentMediaUrl(path: String): String
     suspend fun downloadIncidentMedia(path: String): ByteArray
 }
 
