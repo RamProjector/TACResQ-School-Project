@@ -11,7 +11,7 @@ import org.junit.Test
 
 class RequesterScreenLogicTest {
     @Test
-    fun gpsPinRequiresValidCoordinatesTimestampAndAccuracyMetadata() {
+    fun gpsPinRequiresValidCoordinatesTimestampAndAllowsMissingAccuracy() {
         val valid = incident(20L, "2026-12-09T00:00:00Z").copy(
             latitude = 11.2445,
             longitude = 125.0032,
@@ -20,9 +20,11 @@ class RequesterScreenLogicTest {
             locationSource = "gps",
         )
         assertTrue(hasValidIncidentLocationPin(valid))
+        assertTrue(hasValidIncidentLocationPin(valid.copy(accuracyM = null)))
         assertFalse(hasValidIncidentLocationPin(valid.copy(locationRecordedAt = null)))
-        assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = null)))
         assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = Float.NaN)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = -1f)))
+        assertFalse(hasValidIncidentLocationPin(valid.copy(accuracyM = 100001f)))
         assertFalse(hasValidIncidentLocationPin(valid.copy(latitude = 91.0)))
     }
 
