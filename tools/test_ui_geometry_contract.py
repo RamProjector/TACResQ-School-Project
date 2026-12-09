@@ -13,6 +13,11 @@ requester = read("app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen
 responder = read("app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen.kt")
 components = read("app/src/main/java/com/tacresq/app/ui/common/Components.kt")
 notifications = read("app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt")
+dispatcher = read("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt")
+gps_map = read("app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt")
+chat = read("app/src/main/java/com/tacresq/app/ui/chat/IncidentChatScreen.kt")
+devices = read("app/src/main/java/com/tacresq/app/ui/MyDevicesPanel.kt")
+app_root = read("app/src/main/java/com/tacresq/app/ui/AppRoot.kt")
 
 # Authentication remains the geometry reference: 28dp cards, 14dp controls,
 # one-pixel quiet outline. The shared theme owns those values.
@@ -40,3 +45,17 @@ assert "outlineVariant.copy(alpha = 0.72f)" in notifications
 assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in requester
 assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in components
 assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in notifications
+
+# Remaining role destinations and supporting pages must follow the same card
+# contract rather than silently falling back to Material defaults.
+for source in (dispatcher, gps_map, chat, devices, app_root):
+    assert "shape = MaterialTheme.shapes.large" in source
+    assert "outlineVariant.copy(alpha = 0.72f)" in source
+    assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in source or "cardElevation(defaultElevation = 0.dp)" in source
+
+# Dispatcher incident/unit/history/attachment cards must not use the compact
+# medium radius reserved for controls and icon tiles.
+assert "shape = MaterialTheme.shapes.medium" not in dispatcher
+assert "shape = MaterialTheme.shapes.medium" not in gps_map
+assert "shape = MaterialTheme.shapes.large" in devices
+assert "shape = MaterialTheme.shapes.large" in app_root
