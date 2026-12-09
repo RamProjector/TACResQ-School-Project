@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.LocationOn
@@ -255,9 +256,14 @@ fun ProfileScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         if (!wideWindow) {
-                            TextButton(
+                            IconButton(
                                 onClick = { scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.List, null) } },
-                            ) { Text("Back to Profile") }
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back to Profile",
+                                )
+                            }
                         }
                         if (selectedPage == null) {
                             Text("Profile overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
