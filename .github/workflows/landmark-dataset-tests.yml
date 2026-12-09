@@ -1,0 +1,101 @@
+name: TACResQ landmark dataset checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/landmarks/**"
+  push:
+    branches: [main]
+    paths:
+      - "tools/landmarks/**"
+
+permissions:
+  contents: read
+
+jobs:
+  landmark-dataset-tests:
+    name: Landmark normalization and barangay registry tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Run landmark dataset tests
+        run: python -m unittest discover -s tools/landmarks -p "test_*.py" -v
+
+  overpass-candidate-extraction:
+    name: Fetch unverified Tacloban OSM candidates
+    needs: landmark-dataset-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Extract candidate records from Overpass mirrors
+        id: extract
+        continue-on-error: true
+        run: >-
+          python tools/landmarks/build_tacloban_landmarks.py
+          --timeout 180
+          --attempts 1
+          --output-dir tools/landmarks/generated
+      - name: Discover OSM-native barangay boundaries
+        id: boundaries
+        if: steps.extract.outcome == 'success'
+        continue-on-error: true
+        run: >-
+          python tools/landmarks/fetch_tacloban_barangay_boundaries.py
+          --timeout 180
+          --attempts 1
+          --output-dir tools/landmarks/generated
+      - name: Compare OSM barangay refs with the PSGC registry
+        id: coverage
+        if: steps.boundaries.outcome == 'success'
+        run: >-
+          python tools/landmarks/validate_tacloban_barangay_coverage.py
+          --registry tools/landmarks/tacloban_barangays.csv
+          --aliases tools/landmarks/tacloban_barangay_aliases.csv
+          --boundary-summary tools/landmarks/generated/osm_barangay_boundary_summary.json
+          --output tools/landmarks/generated/osm_barangay_boundary_coverage.json
+      - name: Assign provisional barangays using OSM polygons
+        id: assign
+        if: steps.boundaries.outcome == 'success'
+        run: >-
+          python tools/landmarks/assign_tacloban_osm_barangays.py
+          --landmarks tools/landmarks/generated/tacloban_landmarks.geojson
+          --boundaries tools/landmarks/generated/osm_barangay_boundaries_raw.json
+          --output tools/landmarks/generated/tacloban_landmarks_with_osm_barangay_candidates.geojson
+          --summary tools/landmarks/generated/osm_barangay_assignment_summary.json
+          --near-boundary-m 30
+      - name: Summarize candidate extraction outcomes
+        if: always()
+        run: |
+          {
+            echo "## Tacloban landmark extraction"
+            echo ""
+            echo "| Stage | Outcome |"
+            echo "|---|---|"
+            echo "| Candidate extraction | ${{ steps.extract.outcome || 'not run' }} |"
+            echo "| OSM boundary discovery | ${{ steps.boundaries.outcome || 'not run' }} |"
+            echo "| PSGC ref coverage validation | ${{ steps.coverage.outcome || 'not run' }} |"
+            echo "| Provisional point assignment | ${{ steps.assign.outcome || 'not run' }} |"
+            echo ""
+            echo "External Overpass availability is non-blocking; Python tests are the required gate. Validation and assignment errors fail this job and must be fixed before treating the generated evidence as usable."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload extraction evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tacloban-landmark-candidates
+          path: tools/landmarks/generated/
+          if-no-files-found: warn
+          retention-days: 7
