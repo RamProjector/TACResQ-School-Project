@@ -68,6 +68,11 @@ landmark_state_index = map_source.find("var selectedLandmark by remember")
 initial_selection_effect_index = map_source.find("LaunchedEffect(initialSelectedIncidentId)")
 if landmark_state_index < 0 or initial_selection_effect_index < 0 or landmark_state_index > initial_selection_effect_index:
     raise SystemExit("Landmark selection state must be declared before effects that clear it.")
+if map_source.count("GpsMapIconActionButton(") < 8:
+    raise SystemExit("GPS map floating and sheet actions must use the shared icon-button treatment.")
+if "shape = MaterialTheme.shapes.large" not in map_source:
+    raise SystemExit("GPS map action buttons must use the shared Material 3 shape token.")
+
 if "Icons.Default.Info" in map_source:
     raise SystemExit("GPS map landmark details must use an icon available in the configured icon set.")
 
