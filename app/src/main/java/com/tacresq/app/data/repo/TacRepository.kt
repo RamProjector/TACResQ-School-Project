@@ -705,6 +705,12 @@ class TacRepository(
         mediaApi.listIncidentMedia(incidentId)
     }
 
+    suspend fun streamIncidentMedia(path: String): Result<String> = call {
+        val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
+            ?: throw ApiException("Incident media streaming is unavailable with the configured backend.")
+        mediaApi.createSignedIncidentMediaUrl(path)
+    }
+
     suspend fun downloadIncidentMedia(path: String): Result<ByteArray> = call {
         val mediaApi = api as? com.tacresq.app.data.remote.TacIncidentMediaApi
             ?: throw ApiException("Incident media retrieval is unavailable with the configured backend.")
