@@ -209,7 +209,7 @@ checks = {
         )
     ) and "Approximate location updates are reaching the server for this en-route response." in responder,
     "responder route preview is available for valid incident pins and location sharing remains explicit and stoppable": (
-        'Text("Show on GPS map")' in dispatcher
+        'Text("Open incident on GPS map")' in dispatcher
         and "onShowLocation = onOpenMap" in responder
         and "Resume location sharing" in responder
         and "Stop location sharing" in responder
