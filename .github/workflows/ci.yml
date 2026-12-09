@@ -811,18 +811,27 @@ jobs:
       - name: Check Android emulator KVM configuration
         run: python3 tools/test_android_emulator_kvm.py
 
-      - name: Accept Android SDK licenses and install API 37
+      - name: Install missing Android SDK components
         if: hashFiles('gradlew') != ''
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
+        shell: bash
         run: |
+          set -euo pipefail
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-37.2" ]] || packages+=("platforms;android-37.2")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || packages+=("build-tools;36.0.0")
+          if (( ${#packages[@]} == 0 )); then
+            echo "Required Android SDK platform and build tools are already installed."
+            exit 0
+          fi
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
-            echo "sdkmanager was not found under $ANDROID_HOME/cmdline-tools"
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager was not found under $ANDROID_HOME/cmdline-tools"
             exit 1
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0"
+          "$SDKMANAGER" --install "${packages[@]}"
 
       - name: Set up Gradle
         if: hashFiles('gradlew') != ''
@@ -859,7 +868,7 @@ jobs:
 
       - name: Verify patched Android build-tool dependencies
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon verifyBuildToolDependencySecurity
+        run: ./gradlew --build-cache verifyBuildToolDependencySecurity
 
       - name: Generate Tacloban OSM GPS-map guidance asset
         if: hashFiles('gradlew') != ''
@@ -887,21 +896,21 @@ jobs:
       - name: Build demo-mode debug APK
         if: hashFiles('gradlew') != ''
         run: |
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --build-cache assembleDebug
           mkdir -p artifacts/android
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/android/tacresq-demo-debug.apk
 
       - name: Run Android JVM unit tests
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --build-cache testDebugUnitTest
 
       - name: Compile Android UI instrumentation tests
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon assembleDebugAndroidTest
+        run: ./gradlew --build-cache assembleDebugAndroidTest
 
       - name: Run Android Lint for the debug variant
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon lintDebug
+        run: ./gradlew --build-cache lintDebug
 
       - name: Upload Android Lint report for diagnosis
         if: always() && hashFiles('gradlew') != ''
@@ -958,20 +967,20 @@ jobs:
       - name: Build Supabase-mode debug APK
         if: hashFiles('gradlew') != ''
         run: |
-          ./gradlew --no-daemon assembleDebug -PuseSupabase=true
+          ./gradlew --build-cache assembleDebug -PuseSupabase=true
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/android/tacresq-supabase-debug.apk
 
       - name: Verify generated Supabase debug Firebase resources
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true
+        run: ./gradlew --build-cache verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true
 
       - name: Verify generated production Firebase resources
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon verifyReleaseFirebaseConfiguration
+        run: ./gradlew --build-cache verifyReleaseFirebaseConfiguration
 
       - name: Build release APK
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --build-cache assembleRelease
 
       - name: Verify signed release APK when signing is configured
         if: hashFiles('gradlew') != '' && steps.release-signing.outputs.configured == 'true'
