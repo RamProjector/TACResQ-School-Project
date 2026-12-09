@@ -53,7 +53,7 @@ if "isinstance(lat, bool)" not in builder or "isinstance(lon, bool)" not in buil
     raise SystemExit("OSM extractor must not accept booleans as numeric coordinates.")
 
 generation_step = workflow.find("Generate Tacloban OSM GPS-map guidance asset")
-build_step = workflow.find("Build demo-mode debug APK")
+build_step = workflow.find("Build demo APK and run debug verification tasks")
 if generation_step < 0 or build_step < 0 or generation_step > build_step:
     raise SystemExit("The OSM guidance asset must be generated before Android APK builds.")
 for item in (
