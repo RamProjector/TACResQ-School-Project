@@ -26,6 +26,7 @@ class FakeTacApiChatTest {
                 latitude = 11.247,
                 longitude = 125.006,
                 accuracyM = 8f,
+                locationRecordedAt = "2026-11-15T10:00:00Z",
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
@@ -78,6 +79,7 @@ class FakeTacApiChatTest {
                 latitude = 11.247,
                 longitude = 125.006,
                 accuracyM = 8f,
+                locationRecordedAt = "2026-11-15T10:00:00Z",
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
@@ -112,6 +114,7 @@ class FakeTacApiChatTest {
                 latitude = 11.247,
                 longitude = 125.006,
                 accuracyM = 8f,
+                locationRecordedAt = "2026-11-15T10:00:00Z",
                 clientRequestId = UUID.randomUUID().toString(),
             ),
         )
