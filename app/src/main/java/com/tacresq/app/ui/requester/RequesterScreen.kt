@@ -791,7 +791,7 @@ class RequesterViewModel(
                     "A fresh device location wasn't available within 15 seconds. Move near a window and retry, or choose the incident location on the map."
                 )
                 LocationCaptureResult.InvalidFix -> showLocationError(
-                    "The location provider returned an invalid or stale fix. No pin was attached; retry or send without a device location."
+                    "The location provider returned an invalid or stale fix. No pin was attached; retry or choose the incident location on the map."
                 )
                 LocationCaptureResult.Unavailable -> showLocationError(
                     "Current location is temporarily unavailable. Retry or choose the incident location on the map. A landmark note cannot replace the pin."
@@ -840,7 +840,7 @@ class RequesterViewModel(
             _state.update {
                 it.copy(
                     locationFix = null,
-                    locationError = "The selected location pin is older than two minutes and will not be sent. Capture a fresh device location, choose the map pin again, or review without a pin.",
+                    locationError = "The selected location pin is older than two minutes and will not be sent. Capture a fresh device location or choose the map pin again before reviewing.",
                 )
             }
         }
