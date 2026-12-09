@@ -79,6 +79,7 @@ checks = {
         field in FUNCTION for field in ("'latitude', p_latitude", "'longitude', p_longitude", "'location_notes', nullif(trim(p_location_notes), '')")
     ),
     "identical retries still return the original response": "return saved_response" in FUNCTION and "set response_payload = saved_response" in FUNCTION,
+    "every payload-fingerprint conflict maps to HTTP 409": FUNCTION.count("this request identifier is already tied to a different sos. start a new request.' using errcode = 'pt409'") == 2,
     "validation failures map to HTTP 422 and idempotency conflicts map to HTTP 409": (
         "using errcode = 'pt422'" in FUNCTION
         and "using errcode = 'pt409'" in FUNCTION
