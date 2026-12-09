@@ -2878,7 +2878,7 @@ fun GpsMapScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     androidx.compose.material3.FilledTonalIconButton(
-                        onClick = onBack,
+                        onClick = handleMapBack,
                         modifier = Modifier.size(48.dp).semantics {
                             contentDescription = "Back from GPS map"
                         },
