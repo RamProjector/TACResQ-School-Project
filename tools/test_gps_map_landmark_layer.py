@@ -27,7 +27,7 @@ required_map_contract = (
     "selectedLandmark?.let { landmark ->",
     "Orientation aid only.",
     "facility availability is not verified.",
-    "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap",
+    "$landmarkFeatureCount map references · © OpenStreetMap · ODbL 1.0",
     "Landmark guidance unavailable · incident map remains usable",
     "getOrNull()",
 
