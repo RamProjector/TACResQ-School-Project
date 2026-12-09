@@ -427,6 +427,54 @@ BEGIN
 END;
 $requester_create_location_rpc_test$;
 
+-- The create RPC is callable by authenticated requesters only. In particular,
+-- do not inherit the broad service_role function defaults used by this replay
+-- harness, and keep the SECURITY DEFINER search path pinned.
+DO $requester_create_rpc_grant_contract$
+DECLARE
+  rpc_function oid := to_regprocedure(
+    'public.api_create_incident_v4(text,text,double precision,double precision,real,text,timestamp with time zone,text,uuid)'
+  );
+  rpc_is_definer boolean;
+  rpc_settings text[];
+BEGIN
+  IF rpc_function IS NULL THEN
+    RAISE EXCEPTION 'Requester create RPC api_create_incident_v4 is missing';
+  END IF;
+  IF NOT has_function_privilege('authenticated', rpc_function, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated clients must be able to execute the requester create RPC';
+  END IF;
+  IF has_function_privilege('anon', rpc_function, 'EXECUTE')
+     OR has_function_privilege('service_role', rpc_function, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Requester create RPC must not be executable by anon or service_role';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_proc AS function_row
+      CROSS JOIN LATERAL pg_catalog.aclexplode(
+        coalesce(
+          function_row.proacl,
+          pg_catalog.acldefault('f', function_row.proowner)
+        )
+      ) AS privilege_row
+     WHERE function_row.oid = rpc_function
+       AND privilege_row.grantee = 0
+       AND privilege_row.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'PUBLIC must not retain EXECUTE on the requester create RPC';
+  END IF;
+
+  SELECT prosecdef, proconfig
+    INTO rpc_is_definer, rpc_settings
+    FROM pg_catalog.pg_proc
+   WHERE oid = rpc_function;
+  IF rpc_is_definer IS DISTINCT FROM true
+     OR NOT (coalesce(rpc_settings, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']) THEN
+    RAISE EXCEPTION 'Requester create RPC must remain SECURITY DEFINER with search_path pinned to pg_catalog';
+  END IF;
+END;
+$requester_create_rpc_grant_contract$;
+
 -- Trusted/direct table writes must satisfy the same location metadata contract as the RPC.
 DO $incident_location_metadata_trigger_test$
 DECLARE
