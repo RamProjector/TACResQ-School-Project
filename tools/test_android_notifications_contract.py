@@ -178,7 +178,7 @@ assert 'ALERTS("Notifications")' in shell, "notifications remain available as a 
 assert 'title = "Notifications"' in screen, "notifications must have a focused notification-center title"
 assert 'label = { Text("Search notifications") }' in screen, "notification inbox must provide searchable alerts"
 assert 'listOf("All", "Unread", "Incidents", "Account")' in screen, "notification inbox must provide category and unread filters"
-assert 'Last updated ${formatNotificationSyncTime(it)}' in screen, "notification inbox must expose last successful sync time"
+assert 'Last successful sync · ${formatNotificationSyncTime(it)}' in screen, "notification inbox must expose last successful sync time"
 assert "Showing the last successfully loaded notifications" in screen, "refresh failures must preserve and identify stale inbox data"
 assert "BorderStroke(" in screen and "CardDefaults.cardElevation" in screen, "notification cards must have a clear card hierarchy"
 profile_screen = read("app/src/main/java/com/tacresq/app/ui/profile/ProfileScreen.kt")
