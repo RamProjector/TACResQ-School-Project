@@ -177,9 +177,9 @@ private fun Context.readTaclobanLandmarkFeatures(): FeatureCollection {
     return FeatureCollection.fromJson(json)
 }
 
-private fun Style.installGpsMapLandmarkLayers(context: Context): Int {
-    val features = runCatching { context.readTaclobanLandmarkFeatures() }
-        .getOrElse { FeatureCollection.fromFeatures(emptyArray<Feature>()) }
+private fun Style.installGpsMapLandmarkLayers(context: Context): Int? {
+    val features = runCatching { context.readTaclobanLandmarkFeatures() }.getOrNull()
+        ?: return null
     addSource(GeoJsonSource(LANDMARK_SOURCE_ID, features))
     addLayer(CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID).apply {
         setProperties(
@@ -1095,7 +1095,7 @@ fun GpsMapScreen(
     var mapStyleRequestGeneration by remember(context, role) { mutableStateOf(0L) }
     var mapStyleLoaded by remember(context, role) { mutableStateOf(false) }
     var mapDataLoaded by remember(context, role) { mutableStateOf(false) }
-    var landmarkFeatureCount by remember(context, role) { mutableStateOf(0) }
+    var landmarkFeatureCount by remember(context, role) { mutableStateOf<Int?>(null) }
     var mapLoadError by remember(context, role) { mutableStateOf(false) }
     var savedCameraLatitude by rememberSaveable { mutableStateOf<Double?>(null) }
     var savedCameraLongitude by rememberSaveable { mutableStateOf<Double?>(null) }
@@ -2390,11 +2390,19 @@ fun GpsMapScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (landmarkFeatureCount > 0) {
+                            if ((landmarkFeatureCount ?: 0) > 0) {
                                 Text(
                                     "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap contributors · ODbL 1.0",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else if (landmarkFeatureCount == null && mapStyleLoaded) {
+                                Text(
+                                    "Landmark guidance unavailable · incident map remains usable",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
