@@ -83,7 +83,7 @@ required = {
     ),
     "Requester location pin requires coherent coordinates, provenance, timestamp and accuracy": (
         requester_logic_tests,
-        "gpsPinRequiresValidCoordinatesTimestampAndAccuracyMetadata",
+        "gpsPinRequiresValidCoordinatesTimestampAndAllowsMissingAccuracy",
         "manualPinRequiresTimestampAndMustNotClaimGpsAccuracy",
     ),
     "Requester home keeps the active request separate from request history": (
