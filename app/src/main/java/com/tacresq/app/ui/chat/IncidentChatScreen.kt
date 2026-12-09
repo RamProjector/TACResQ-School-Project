@@ -1,6 +1,7 @@
 package com.tacresq.app.ui.chat
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -507,6 +508,8 @@ fun IncidentChatScreen(
     incidentNumberLabel: String = "Incident conversation",
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    // Use the same exit callback for the visible Back action, Android button, and edge swipe.
+    BackHandler(enabled = true) { onBack() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val listState = rememberLazyListState()

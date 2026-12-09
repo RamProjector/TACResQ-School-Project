@@ -80,6 +80,7 @@ for required in (
     "repo.clearPendingChatMessage(clientMessageId)",
     "refreshJob?.cancel()",
     "fun closeConversation()",
+    "BackHandler(enabled = true) { onBack() }",
     "if (!isCurrentConversation(incidentId, generation)) return@onSuccess",
     "2000",
     "Back to conversations",
