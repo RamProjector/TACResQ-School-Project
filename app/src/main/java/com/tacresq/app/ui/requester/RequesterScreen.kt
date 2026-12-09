@@ -66,7 +66,11 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.AddAlert
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.CarCrash
+import androidx.compose.material.icons.outlined.Flood
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Videocam
@@ -342,6 +346,14 @@ internal fun canUseCurrentRequesterActions(
     refreshInProgress: Boolean,
 ): Boolean = hasCurrentIncidentStatus && !refreshInProgress
 
+private fun requesterIncidentIcon(type: IncidentType) = when (type) {
+    IncidentType.MEDICAL -> Icons.Outlined.MedicalServices
+    IncidentType.FIRE -> Icons.Outlined.LocalFireDepartment
+    IncidentType.VEHICULAR -> Icons.Outlined.CarCrash
+    IncidentType.DISASTER -> Icons.Outlined.Flood
+    IncidentType.OTHER -> Icons.Outlined.Warning
+}
+
 @Composable
 private fun RequesterHistoryCard(
     incident: Incident,
@@ -381,7 +393,7 @@ private fun RequesterHistoryCard(
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.AddAlert, contentDescription = null, modifier = Modifier.size(22.dp))
+                        Icon(requesterIncidentIcon(incident.type), contentDescription = null, modifier = Modifier.size(22.dp))
                     }
                 }
                 Column(
@@ -2054,7 +2066,7 @@ fun RequesterScreen(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.AddAlert, contentDescription = null, modifier = Modifier.size(22.dp))
+                                Icon(requesterIncidentIcon(activeIncident.type), contentDescription = null, modifier = Modifier.size(22.dp))
                             }
                         }
                         Column(
