@@ -25,6 +25,7 @@ required_map_contract = (
     "named landmark reference to inspect it",
     "map.queryRenderedFeatures(hitArea, LANDMARK_POINT_LAYER_ID)",
     "selectedLandmark?.let { landmark ->",
+    "Zoom in to reveal named place references.",
     "Orientation aid only.",
     "facility availability is not verified.",
     "$landmarkFeatureCount map references · © OpenStreetMap · ODbL 1.0",
