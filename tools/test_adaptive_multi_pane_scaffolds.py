@@ -77,7 +77,15 @@ assert "surfaceContainerLow" in source
 assert "selected = detailId == incident.id" in source
 assert "IncidentHistoryListItem(" in source
 assert "LazyColumn(" in source
-assert "items(sortedIncidents, key = { it.id })" in source
+assert "items(filteredIncidents, key = { it.id })" in source
+assert "historyQuery" in source
+assert "historyFilter" in source
+assert "FilterChip(" in source
+assert "No matching requests" in source
+assert "focusManager.clearFocus()" in source
+assert "keyboardController?.hide()" in source
+assert "onEditRequesterRequest" in source
+assert "onCancelRequesterRequest" in source
 assert "sortedIncidents.forEach" not in source
 assert "IncidentHistoryDetail(" in source
 assert "fun IncidentHistoryListItem(" in components
