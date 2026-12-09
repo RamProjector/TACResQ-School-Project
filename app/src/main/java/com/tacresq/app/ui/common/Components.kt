@@ -436,7 +436,7 @@ fun IncidentCard(
 
 /** Compact incident overview. Full report details and role-specific actions live on its review page. */
 @Composable
-fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, selected: Boolean = false, onClick: () -> Unit) {
+fun IncidentOverviewItem(incident: Incident, supportingText: String? = null, onClick: () -> Unit, selected: Boolean = false) {
     val (typeIcon, typeLabel) = when (incident.type) {
         com.tacresq.app.data.model.IncidentType.MEDICAL -> Icons.Outlined.MedicalServices to "Medical"
         com.tacresq.app.data.model.IncidentType.FIRE -> Icons.Outlined.LocalFireDepartment to "Fire"
