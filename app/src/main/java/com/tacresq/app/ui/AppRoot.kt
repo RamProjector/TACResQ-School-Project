@@ -713,7 +713,7 @@ internal fun RoleSectionScreen(
             modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeader(title = title, subtitle = "", onOpenNotifications = onOpenNotifications)
+            ScreenHeader(title = "", subtitle = "", onOpenNotifications = onOpenNotifications)
             IncidentHistoryAdaptiveScaffold(
                 modifier = Modifier.weight(1f),
                 incidents = incidents,
