@@ -393,6 +393,12 @@ private data class GpsMapMarkerRenderSignature(
     val snippet: String,
 )
 
+private data class GpsMapLandmarkSelection(
+    val name: String,
+    val category: String,
+    val sourceId: String?,
+)
+
 private data class GpsMapMarkerTarget(
     val type: GpsMapMarkerType,
     val position: LatLng,
@@ -668,6 +674,7 @@ fun GpsMapScreen(
         val requestedId = initialSelectedIncidentId
         if (requestedId != null && requestedId != appliedInitialSelectionId) {
             routeSelectionGeneration += 1
+            selectedLandmark = null
             selectedIncidentId = requestedId
             pendingInitialFocusId = requestedId
             appliedInitialSelectionId = requestedId
@@ -691,6 +698,7 @@ fun GpsMapScreen(
     var freshnessTick by remember { mutableStateOf(0) }
     var locationStatus by remember { mutableStateOf<String?>(null) }
     var selectedResponderKey by remember { mutableStateOf<String?>(null) }
+    var selectedLandmark by remember { mutableStateOf<GpsMapLandmarkSelection?>(null) }
     var selectedMarkerChoices by remember { mutableStateOf<List<GpsMapMarkerTarget>>(emptyList()) }
     var clusterPageCursors by remember { mutableStateOf<List<GpsMapClusterPageCursor>>(emptyList()) }
     var clusterChoiceTotalCount by remember { mutableStateOf(0L) }
@@ -949,6 +957,7 @@ fun GpsMapScreen(
     }
 
     fun selectMarkerTarget(target: GpsMapMarkerTarget) {
+        selectedLandmark = null
         selectedMarkerChoices = emptyList()
         clusterPageCursors = emptyList()
         clusterChoiceTotalCount = 0L
@@ -2277,6 +2286,7 @@ fun GpsMapScreen(
                 }
             if (nearbyTargets.isNotEmpty()) {
                 if (nearbyTargets.size > 1) {
+                    selectedLandmark = null
                     clusterPageCursors = emptyList()
                     clusterChoiceTotalCount = nearbyTargets.size.toLong()
                     selectedMarkerChoices = nearbyTargets
@@ -2286,6 +2296,34 @@ fun GpsMapScreen(
                     locationStatus = "Multiple incident and field-unit locations are close together. Choose the correct one."
                     scope.launch { mapSheetState.bottomSheetState.expand() }
                 } else latestSelectMarkerTarget(nearbyTargets.first())
+                return@OnMapClickListener true
+            }
+            val landmark = map.queryRenderedFeatures(hitArea, LANDMARK_POINT_LAYER_ID)
+                .minByOrNull { feature ->
+                    val point = feature.geometry() as? Point
+                    val coordinates = point?.coordinates()
+                    if (coordinates == null || coordinates.size < 2) {
+                        Double.POSITIVE_INFINITY
+                    } else {
+                        val screen = map.projection.toScreenLocation(LatLng(coordinates[1], coordinates[0]))
+                        hypot((screen.x - pixel.x).toDouble(), (screen.y - pixel.y).toDouble())
+                    }
+                }
+            val landmarkName = landmark?.getStringProperty("name")?.trim()?.takeIf(String::isNotEmpty)
+            if (landmark != null && landmarkName != null) {
+                selectedLandmark = GpsMapLandmarkSelection(
+                    name = landmarkName,
+                    category = landmark.getStringProperty("category")?.replace('_', ' ')?.replaceFirstChar { it.uppercase() }
+                        ?: "Map reference",
+                    sourceId = landmark.getStringProperty("source_id"),
+                )
+                selectedIncidentId = null
+                selectedResponderKey = null
+                selectedMarkerChoices = emptyList()
+                clusterPageCursors = emptyList()
+                routeSelectionGeneration += 1
+                locationStatus = "Map reference selected. Use it for orientation; facility availability is not verified."
+                scope.launch { mapSheetState.bottomSheetState.expand() }
                 return@OnMapClickListener true
             }
             false
@@ -2384,11 +2422,53 @@ fun GpsMapScreen(
                                 contentDescription = null,
                             )
                         }
-                        if (selectedIncident != null) {
+                        if (selectedIncident != null || selectedLandmark != null) {
                             androidx.compose.material3.TextButton(
-                                onClick = { selectedIncidentId = null },
+                                onClick = {
+                                    selectedIncidentId = null
+                                    selectedLandmark = null
+                                    locationStatus = null
+                                },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Clear") }
+                        }
+                    }
+
+                    selectedLandmark?.let { landmark ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    "Map reference",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    landmark.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    landmark.category,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    "Orientation aid only. This does not confirm that the place is open, operational, or an officially designated emergency facility.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                landmark.sourceId?.let { sourceId ->
+                                    Text(
+                                        "OpenStreetMap · $sourceId",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
 
