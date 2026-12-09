@@ -95,7 +95,7 @@ required = {
         requester_requests_screen,
         "Search requests",
         "No matching requests",
-        "onIncidentSelectionConsumed()",
+        "onIncidentSelectionConsumed",
         "onEditRequesterRequest",
         "onCancelRequesterRequest",
         "onOpenMapIncident",
