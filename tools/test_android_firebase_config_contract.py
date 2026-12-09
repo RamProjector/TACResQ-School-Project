@@ -50,8 +50,8 @@ checks = {
         and '"com.tacresq.app.supabase"' in workflow
         and "project_info" in workflow,
     "CI verifies generated Firebase resources before release assembly":
-        "./gradlew --no-daemon verifyReleaseFirebaseConfiguration" in workflow
-        and "./gradlew --no-daemon verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true" in workflow,
+        "./gradlew --build-cache verifyReleaseFirebaseConfiguration" in workflow
+        and "./gradlew --build-cache verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true" in workflow,
     "CI removes both temporary Firebase source-set configs":
         "Remove temporary Firebase Android configs" in workflow
         and "rm -f app/src/debug/google-services.json app/src/release/google-services.json" in workflow,
