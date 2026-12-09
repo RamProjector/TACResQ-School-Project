@@ -58,6 +58,8 @@ assert '"INCIDENT LOCATION"' in review_step
 assert '"LANDMARK / ACCESS NOTE"' in review_step
 assert '"EVIDENCE"' in review_step
 assert "selectedMediaUris.forEach { uri ->" in review_step
+assert "colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)" in review_step
+assert "border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))" in review_step
 assert "containerColor = MaterialTheme.colorScheme.surfaceContainerLow" in review_step
 assert "modifier = Modifier.heightIn(min = 48.dp)" in review_step
 assert 'Text("Send SOS", fontWeight = FontWeight.Bold)' in review_step
