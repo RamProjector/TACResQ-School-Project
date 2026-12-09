@@ -51,6 +51,7 @@ checks = {
     "create, edit, and cancel reject cache-only status": (
         SCREEN.count("canUseCurrentRequesterActions(_state.value.hasCurrentIncidentStatus, _state.value.refreshInProgress)") >= 2
         and "canUseCurrentRequesterActions(current.hasCurrentIncidentStatus, current.refreshInProgress)" in SCREEN
+        and "latest?.status != IncidentStatus.PENDING" in SCREEN
         and "showRequestForm && activeIncident == null && requesterActionsEnabled" in SCREEN
         and "SyncStatus(" in SCREEN
         and 'actionLabel = "Retry"' in SCREEN
