@@ -78,6 +78,7 @@ fun ScreenHeader(title: String, subtitle: String = "", onOpenNotifications: (() 
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (title.isBlank()) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (title.isNotBlank()) {
