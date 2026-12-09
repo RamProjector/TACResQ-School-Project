@@ -91,6 +91,11 @@ checks = {
             "mapView.onDestroy()", "addOnDidFailLoadingMapListener", "mapLoadError",
         )
     ),
+    "fallback confirmation requires actual camera-center movement, not any touch or pinch": (
+        "abs(target.latitude - initialLatitude) >= 0.0001" in requester
+        and "abs(target.longitude - initialLongitude) >= 0.0001" in requester
+        and "if (event.action == MotionEvent.ACTION_MOVE) userAdjustedMap = true" not in requester
+    ),
     "returning to Tacloban's default center revokes prior manual movement confirmation": (
         "if (startsAtTaclobanDefault) userAdjustedMap = false" in requester
         and "Return to starting location" in requester
