@@ -111,7 +111,9 @@ def feature_for(element: dict) -> dict | None:
         center = element.get("center") or {}
         lat, lon = center.get("lat"), center.get("lon")
     if (
-        not isinstance(lat, (int, float))
+        isinstance(lat, bool)
+        or isinstance(lon, bool)
+        or not isinstance(lat, (int, float))
         or not isinstance(lon, (int, float))
         or not math.isfinite(lat)
         or not math.isfinite(lon)
