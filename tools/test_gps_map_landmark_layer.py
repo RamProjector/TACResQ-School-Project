@@ -14,7 +14,7 @@ required_map_contract = (
     'private const val LANDMARK_ASSET_NAME = "tacloban_landmarks.geojson"',
     "context.assets.open(LANDMARK_ASSET_NAME)",
     "FeatureCollection.fromJson(json)",
-    "Style.installGpsMapLandmarkLayers(context)",
+    "installGpsMapLandmarkLayers(context)",
     "CircleLayer(LANDMARK_POINT_LAYER_ID, LANDMARK_SOURCE_ID)",
     "SymbolLayer(LANDMARK_LABEL_LAYER_ID, LANDMARK_SOURCE_ID)",
     'PropertyFactory.textField(Expression.get("name"))',
