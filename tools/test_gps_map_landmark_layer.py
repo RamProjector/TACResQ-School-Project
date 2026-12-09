@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 map_source = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text()
 workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+gradle = (ROOT / "app/build.gradle.kts").read_text()
 builder = (ROOT / "tools/landmarks/build_tacloban_landmarks.py").read_text()
 
 required_map_contract = (
@@ -33,6 +34,11 @@ if missing:
 
 if map_source.count("landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)") != 2:
     raise SystemExit("Landmark guidance must be reinstalled on initial style load and map retry.")
+
+if "val landmarkMapAsset = file(\"src/main/assets/tacloban_landmarks.geojson\")" not in gradle:
+    raise SystemExit("Android Gradle build must resolve the GPS landmark asset.")
+if 'check(landmarkMapAsset.isFile && landmarkMapAsset.length() > 0L)' not in gradle:
+    raise SystemExit("Debug and release builds must not silently omit GPS map landmarks.")
 
 if '"map_role": "gps_map_reference"' not in builder:
     raise SystemExit("OSM extractor must explicitly mark records as GPS map references.")
