@@ -137,9 +137,9 @@ object NotificationAlertPublisher {
                 else -> "TACResQ alert"
             },
             body = when {
-                newRequest -> "A new emergency request is waiting in the dispatch queue. Open TACResQ to review and assign a response unit."
-                emergency -> "A new incident has been assigned. Open TACResQ to review the details."
-                else -> "Open TACResQ to review a new incident update."
+                newRequest -> "A new emergency request was submitted."
+                emergency -> "A response unit has been assigned."
+                else -> "A new incident update is available."
             },
             incidentId = incidentId,
         )
