@@ -245,7 +245,7 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     collection = {
         "type": "FeatureCollection",
-        "name": "TACResQ Tacloban City landmark candidates",
+        "name": "TACResQ Tacloban City GPS map references",
         "attribution": ATTRIBUTION,
         "license": LICENSE,
         "features": features,
@@ -266,7 +266,7 @@ def main() -> int:
 
     counts = Counter(f["properties"]["category"] for f in features)
     manifest = {
-        "dataset": "TACResQ Tacloban City landmark candidates",
+        "dataset": "TACResQ Tacloban City GPS map references",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "OpenStreetMap contributors",
         "source_area": {"name": "Tacloban City", "osm_area_id": 3605154028, "osm_relation_id": 5154028},
