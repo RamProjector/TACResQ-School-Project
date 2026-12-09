@@ -25,6 +25,7 @@ if (allowCleartextForLocalSupabase && !useSupabaseInDebug) {
 }
 val firebaseDebugConfig = file("src/debug/google-services.json")
 val firebaseReleaseConfig = file("src/release/google-services.json")
+val landmarkMapAsset = file("src/main/assets/tacloban_landmarks.geojson")
 
 // Demo debug builds remain Firebase-free. Supabase QA debug and production release
 // use the same private Firebase project, with package-specific clients in each source set.
@@ -46,6 +47,10 @@ tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {
 // Supabase QA and production builds must never silently omit Firebase initialization.
 tasks.matching { it.name == "preDebugBuild" }.configureEach {
     doFirst {
+        check(landmarkMapAsset.isFile && landmarkMapAsset.length() > 0L) {
+            "Android builds require app/src/main/assets/tacloban_landmarks.geojson. " +
+                "Generate it with tools/landmarks/build_tacloban_landmarks.py before building."
+        }
         if (useSupabaseInDebug) {
             check(firebaseDebugConfig.isFile) {
                 "Supabase debug requires app/src/debug/google-services.json. " +
@@ -56,6 +61,9 @@ tasks.matching { it.name == "preDebugBuild" }.configureEach {
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst {
+        check(landmarkMapAsset.isFile && landmarkMapAsset.length() > 0L) {
+            "Production release requires the generated Tacloban GPS map landmark asset."
+        }
         check(firebaseReleaseConfig.isFile) {
             "Production release requires app/src/release/google-services.json. " +
                 "Provide FIREBASE_ANDROID_CONFIG_BASE64 through the protected build environment."
