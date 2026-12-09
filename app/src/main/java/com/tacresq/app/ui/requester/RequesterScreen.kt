@@ -2460,7 +2460,8 @@ fun RequesterScreen(
                             }
                         }
                     }
-                    when (requestStep) {
+                    Text(
+                        when (requestStep) {
                             1 -> "Details"
                             2 -> "Location"
                             else -> "Review"
