@@ -163,6 +163,8 @@ checks = {
         token in COMMON for token in (
             '"GPS accuracy not provided"',
             '"Capture time unavailable"',
+            'it in 0f..100000f',
+            'runCatching { java.time.Instant.parse(it) }.isSuccess',
             '"Selected manually on the map"',
             '"LANDMARK / ACCESS NOTES"',
             'incident.locationNotes',
