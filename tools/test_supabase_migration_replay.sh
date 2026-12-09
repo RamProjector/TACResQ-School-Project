@@ -2151,7 +2151,6 @@ SQL
 # Failure-atomicity regression: force the underlying incident insert to fail
 # after the idempotency key has been reserved. The failed RPC must roll back
 # that reservation so the same request ID can be retried successfully.
-atomicity_location_timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES (
@@ -2178,7 +2177,8 @@ BEFORE INSERT ON public.incidents
 FOR EACH ROW EXECUTE FUNCTION public.tacresq_test_fail_sos_insert();
 SQL
 
-psql -v ON_ERROR_STOP=1 -v location_timestamp="$atomicity_location_timestamp" <<'SQL'
+psql -v ON_ERROR_STOP=1 <<'SQL'
+SELECT set_config('tacresq.test_location_timestamp', clock_timestamp()::text, false);
 DO $sos_atomicity_failure$
 DECLARE
   requester_profile_id bigint;
@@ -2191,7 +2191,7 @@ BEGIN
   BEGIN
     PERFORM public.api_create_incident_v4(
       'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-      'Synthetic CI failure location', clock_timestamp(),
+      'Synthetic CI failure location', current_setting('tacresq.test_location_timestamp')::timestamptz,
       'manual', '00000000-0000-4000-8000-000000000141'::uuid
     );
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
@@ -2231,7 +2231,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000141', true);
   SELECT public.api_create_incident_v4(
     'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-    'Synthetic CI failure location', clock_timestamp(),
+    'Synthetic CI failure location', current_setting('tacresq.test_location_timestamp')::timestamptz,
     'manual', '00000000-0000-4000-8000-000000000141'::uuid
   ) INTO response;
 
