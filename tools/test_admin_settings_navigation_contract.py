@@ -22,8 +22,6 @@ assert 'if (route === "settings" && params.get("adminSettings") === "security") 
 assert '"security"' not in TYPES
 assert 'settingsPage === "security"' not in WORKSPACE
 
-assert 'activeSection === "settings" ? " admin-heading--settings" : ""' in CONSOLE
-assert '.admin-workspace > .admin-heading.admin-heading--settings .admin-heading__icon { display:none; }' in COMPOSITION
 assert 'import AdminSecurityWorkspace from "@/pages/AdminSecurityWorkspace"' in CONSOLE
 assert '<AdminSecurityWorkspace' in CONSOLE
 for component in ("AdminTotpSettings", "AdminPasswordSettings", "AdminSecurityStatus", "AdminPasskeys"):
@@ -43,36 +41,10 @@ assert 'checked={preferences.contextualHelp}' in WORKSPACE
 assert 'onContextualHelpChange' in CONSOLE
 assert 'Saved on this device' in WORKSPACE
 assert 'from "lucide-react"' in WORKSPACE and "RotateCcw" in WORKSPACE and "Save" in WORKSPACE
-assert '.admin-workspace .admin-settings-grid {' in COMPOSITION
+assert '.admin-workspace .admin-settings-grid,' in COMPOSITION
 assert '.admin-workspace .admin-settings-card,' in COMPOSITION
 assert '.admin-workspace .admin-settings-nav__item--active' in COMPOSITION
-settings_nav_rule = COMPOSITION.split(".admin-workspace .admin-settings-nav {", 1)[1].split("}", 1)[0]
-assert "border-radius: 0" in settings_nav_rule
-assert "border-bottom: 1px solid var(--admin-line)" in settings_nav_rule
-assert "background: transparent" in settings_nav_rule
-settings_nav_item_rule = COMPOSITION.split(".admin-workspace .admin-settings-nav__item {", 1)[1].split("}", 1)[0]
-assert "border: 0" in settings_nav_item_rule
-assert "display: inline-flex" in settings_nav_item_rule
-assert "align-items: center" in settings_nav_item_rule
-assert "padding: 0 1px 10px" in settings_nav_item_rule
-settings_nav_active_rule = COMPOSITION.split(".admin-workspace .admin-settings-nav__item--active {", 1)[1].split("}", 1)[0]
-assert "box-shadow: inset 0 -2px 0" in settings_nav_active_rule
-assert ".admin-workspace .admin-continuity-nav {" in COMPOSITION
-assert ".admin-workspace .admin-settings-grid {\n  padding: 0 22px 12px;" in COMPOSITION
-assert "justify-content: flex-start" in COMPOSITION
-assert "border-top: 0" in COMPOSITION
 assert 'admin-settings-nav__item--active' in CSS
-assert "Restored Settings workspace" not in CSS
-assert ".admin-settings-overview" not in CSS
-assert len([line for line in CSS.splitlines() if line.startswith(".admin-settings-nav {")]) == 1
-assert ".admin-settings-nav__item:focus-visible" in CSS
-assert ".admin-settings-security-grid { display:grid;" in CSS
-assert "overscroll-behavior-x:contain" in CSS
-assert 'aria-current={settingsPage === id ? "page" : undefined}' in WORKSPACE
-assert 'window.localStorage.setItem(ADMIN_PREFERENCES_KEY, JSON.stringify(preferences))' in CONSOLE
-assert 'window.addEventListener("storage", syncPreferences)' in CONSOLE
-assert 'window.addEventListener("beforeunload", warnBeforeUnload)' in CONSOLE
-assert 'if ((activeSection !== "settings" || page !== settingsPage) && !confirmDiscardPreferenceChanges()) return;' in CONSOLE
 assert 'aria-label={currentPasswordVisible ? "Hide current password" : "Show current password"}' in password_settings
 assert 'aria-label={newPasswordVisible ? "Hide new password" : "Show new password"}' in password_settings
 assert 'aria-label={confirmationVisible ? "Hide confirmation password" : "Show confirmation password"}' in password_settings

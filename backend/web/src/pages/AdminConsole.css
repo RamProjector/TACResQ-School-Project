@@ -1503,9 +1503,13 @@
 .admin-shell--hide-context-help .admin-context-help,.admin-shell--hide-context-help .admin-help-note { display:none !important; }
 
 
-/* Settings navigation keeps a visible keyboard focus indicator. */
+/* Nested Settings pages remain discoverable and deep-linkable. */
+.admin-settings-nav { display:flex; gap:6px; margin:0 22px 19px; padding:0 0 8px; overflow-x:auto; border-bottom:1px solid #e6ebe4; }
+.admin-settings-nav__item { min-height:39px; flex:0 0 auto; padding:0 13px; border:1px solid transparent; border-radius:6px; color:#71817c; background:transparent; font-size:var(--admin-font-sm); font-weight:600; cursor:pointer; }
+.admin-settings-nav__item:hover { color:#42675a; background:#f4f8f3; }
+.admin-settings-nav__item--active { border-color:#dce8dc; color:#345f4e; background:#f1f7f0; box-shadow:inset 0 -2px 0 var(--ember); }
 .admin-settings-nav__item:focus-visible { outline:3px solid rgba(243,106,67,.55); outline-offset:2px; }
-
+@media (max-width:900px) { .admin-settings-nav { margin-inline:14px; } }
 
 .admin-panel__title-with-help { display:flex; align-items:flex-start; gap:12px; min-width:0; }
 .admin-panel__title-with-help > div { min-width:0; }
@@ -2960,16 +2964,60 @@
 }
 
 
+/* Restored Settings workspace — a purpose-built control surface, not a generic form list. */
 .admin-settings-panel { overflow: visible; }
+.admin-settings-overview { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 22px 20px; padding:17px 18px; border:1px solid #dce7dd; border-radius:10px; background:linear-gradient(115deg,#f2f7f0 0%,#fbfcf7 58%,#fff5ef 100%); }
+.admin-settings-overview__copy { display:flex; min-width:0; align-items:center; gap:13px; }
+.admin-settings-overview__mark { display:grid; width:40px; height:40px; flex:0 0 auto; place-items:center; border:1px solid #d6e2d7; border-radius:10px; color:#376b55; background:#fff; box-shadow:0 4px 12px rgba(32,67,52,.06); }
+.admin-settings-overview__copy strong { color:#263f37; font-size:13px; }
+.admin-settings-overview__copy p { margin:4px 0 0; color:#71817a; font-size:10px; line-height:1.55; }
+.admin-settings-overview__meta { display:grid; gap:5px; flex:0 0 auto; color:#71847a; font:600 8px var(--mono); letter-spacing:.08em; text-align:right; }
+.admin-settings-nav { gap:7px; margin:0 22px 20px; padding:0 0 10px; }
+.admin-settings-nav__item { display:inline-flex; min-height:42px; align-items:center; gap:8px; padding:0 13px; border:1px solid #e4eae2; border-radius:7px; color:#65776e; background:#fffefa; transition:background .16s ease,border-color .16s ease,color .16s ease; }
+.admin-settings-nav__item svg { color:#82948a; }
+.admin-settings-nav__item:hover { border-color:#cbdacb; color:#315e4b; background:#f7faf5; }
+.admin-settings-nav__item--active { border-color:#c9ddce; color:#254f3d; background:#edf5ed; box-shadow:inset 0 -2px 0 #e87550; }
+.admin-settings-nav__item--active svg { color:#d96743; }
+.admin-settings-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; padding:0 22px 20px; }
+.admin-settings-card { padding:21px; border-color:#e0e8df; border-radius:10px; background:#fffefa; box-shadow:0 6px 18px rgba(35,62,48,.035); }
+.admin-settings-card__heading { align-items:center; }
+.admin-settings-card h3 { font-size:14px; letter-spacing:-.01em; }
+.admin-settings-field { gap:8px; color:#52675d; }
+.admin-settings-field select { min-height:44px; border-radius:7px; }
+.admin-settings-toggle { min-height:54px; padding-top:14px; }
+.admin-settings-toggle strong { color:#314a3f; font-size:11px; }
+.admin-settings-toggle small { max-width:52ch; font-size:10px; }
+.admin-settings-toggle input { width:20px; height:20px; }
+.admin-settings-security { background:#fafcf8; }
+.admin-settings-security-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:11px; max-width:760px; margin-top:7px; }
+.admin-settings-security-card { display:grid; grid-template-columns:34px minmax(0,1fr); gap:9px 11px; min-width:0; padding:15px; border:1px solid #e1e9e0; border-radius:9px; background:#fffefa; }
+.admin-settings-security-card__icon { display:grid; width:34px; height:34px; grid-row:span 2; place-items:center; border:1px solid #dce8dd; border-radius:8px; color:#42765e; background:#f2f8f1; }
+.admin-settings-security-card strong { display:block; color:#314c40; font-size:11px; }
+.admin-settings-security-card p { margin:5px 0 0; color:#74827a; font-size:10px; line-height:1.55; }
+.admin-settings-security-card__state { grid-column:2; color:#728778; font:600 8px var(--mono); letter-spacing:.07em; }
+.admin-settings-actions { padding-top:4px; }
+.admin-settings-save { min-height:42px; border-radius:7px; }
+@media (max-width:900px) {
+  .admin-settings-overview { align-items:flex-start; flex-direction:column; margin-inline:14px; }
+  .admin-settings-overview__meta { text-align:left; }
+  .admin-settings-security-grid { grid-template-columns:1fr; }
+}
+@media (max-width:640px) {
+  .admin-settings-grid { grid-template-columns:minmax(0,1fr); }
+  .admin-settings-nav { margin-inline:14px; }
+  .admin-settings-nav__item { min-height:40px; padding-inline:11px; }
+}
+@media (prefers-reduced-motion:reduce) { .admin-settings-nav__item { transition:none; } }
 
 
-/* Settings workspace: compact navigation and flat preference rows. */
+/* Settings refinement: remove decorative framing and match the admin console's restrained layout. */
 .admin-settings-panel { padding-bottom: 22px; }
 .admin-settings-panel > .admin-panel__heading { margin-bottom: 12px; padding-bottom: 14px; }
 .admin-settings-panel > .admin-panel__heading .admin-eyebrow { display:none; }
 .admin-settings-panel > .admin-panel__heading h2 { gap:8px; font-size:17px; }
 .admin-settings-panel > .admin-panel__heading h2 svg { display:none; }
 .admin-settings-panel > .admin-panel__heading .admin-count { padding:0; border:0; color:#829087; background:transparent; font-size:9px; }
+.admin-settings-overview { display:none; }
 .admin-settings-nav { display:flex; flex-wrap:wrap; gap:0 22px; margin:0 22px 18px; padding:0 0 0; border-bottom:1px solid #e5e9e1; }
 .admin-settings-nav__item { position:relative; min-height:39px; padding:0 1px 10px; border:0; border-radius:0; color:#718078; background:transparent; font-size:11px; font-weight:600; }
 .admin-settings-nav__item svg { display:none; }
@@ -2998,14 +3046,14 @@
 .admin-settings-subsection .admin-settings-card ul,
 .admin-settings-subsection .admin-settings-card ol { padding-left:19px; }
 .admin-settings-security { background:transparent; }
-.admin-settings-security-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:0; max-width:760px; margin-top:12px; }
+.admin-settings-security-grid { grid-template-columns:1fr; gap:0; margin-top:12px; }
 .admin-settings-security-card { grid-template-columns:1fr auto; gap:5px 14px; padding:13px 0; border:0; border-top:1px solid #e8ece5; border-radius:0; background:transparent; }
 .admin-settings-security-card__icon { display:none; }
 .admin-settings-security-card strong { font-size:12px; }
 .admin-settings-security-card p { max-width:76ch; font-size:11px; }
 .admin-settings-security-card__state { grid-column:2; grid-row:1; align-self:center; text-align:right; }
 @media (max-width:760px) {
-  .admin-settings-nav { gap:0 16px; margin-inline:14px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; flex-wrap:nowrap; }
+  .admin-settings-nav { gap:0 16px; margin-inline:14px; overflow-x:auto; flex-wrap:nowrap; }
   .admin-settings-nav__item { flex:0 0 auto; white-space:nowrap; }
   .admin-settings-grid { padding-inline:14px; }
   .admin-settings-field { grid-template-columns:1fr; gap:7px; }
