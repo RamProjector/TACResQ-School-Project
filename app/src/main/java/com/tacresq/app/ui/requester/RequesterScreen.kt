@@ -2479,25 +2479,6 @@ fun RequesterScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().semantics {
-                            progressBarRangeInfo = ProgressBarRangeInfo(
-                                current = requestStep.toFloat(),
-                                range = 1f..3f,
-                                steps = 2,
-                            )
-                        },
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        repeat(3) { stepIndex ->
-                            Surface(
-                                modifier = Modifier.weight(1f).height(4.dp),
-                                shape = RoundedCornerShape(50),
-                                color = if (stepIndex < requestStep) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                            ) {}
-                        }
-                    }
                     when (requestStep) {
                         1 -> {
                             Text("Emergency type (required)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
