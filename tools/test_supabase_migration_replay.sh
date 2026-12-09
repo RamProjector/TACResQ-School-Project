@@ -347,6 +347,9 @@ DECLARE
   missing_pin_request_id uuid := '00000000-0000-4000-8000-000000000201';
   legacy_retry_request_id uuid := '00000000-0000-4000-8000-000000000202';
   valid_request_id uuid := '00000000-0000-4000-8000-000000000203';
+  stale_request_id uuid := '00000000-0000-4000-8000-000000000204';
+  future_request_id uuid := '00000000-0000-4000-8000-000000000205';
+  rejected boolean;
 BEGIN
   SELECT id INTO requester_profile_id
     FROM public.profiles
@@ -375,6 +378,45 @@ BEGIN
        AND client_request_id = missing_pin_request_id
   ) THEN
     RAISE EXCEPTION 'A rejected landmark-only SOS must not claim an idempotency key';
+  END IF;
+
+  -- New requests must not accept stale or implausibly future capture times.
+  rejected := false;
+  BEGIN
+    result := public.api_create_incident_v4(
+      'medical', 'Stale pin must fail',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() - interval '16 minutes', 'manual', stale_request_id
+    );
+    RAISE EXCEPTION 'Expected stale requester location timestamp to be rejected';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected OR EXISTS (
+    SELECT 1 FROM public.incident_submission_keys
+     WHERE requester_id = requester_profile_id
+       AND client_request_id = stale_request_id
+  ) THEN
+    RAISE EXCEPTION 'Stale requester location must fail before claiming an idempotency key';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    result := public.api_create_incident_v4(
+      'medical', 'Future pin must fail',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() + interval '6 minutes', 'manual', future_request_id
+    );
+    RAISE EXCEPTION 'Expected future requester location timestamp to be rejected';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected OR EXISTS (
+    SELECT 1 FROM public.incident_submission_keys
+     WHERE requester_id = requester_profile_id
+       AND client_request_id = future_request_id
+  ) THEN
+    RAISE EXCEPTION 'Future requester location must fail before claiming an idempotency key';
   END IF;
 
   -- Previously accepted requests from older app versions remain replayable.
@@ -563,6 +605,40 @@ BEGIN
   END;
   IF NOT rejected THEN
     RAISE EXCEPTION 'Database trigger must reject accuracy above 100000 metres';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Stale timestamp direct-write test',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() - interval '16 minutes', 'gps'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject stale incident location timestamps';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO public.incidents (
+      requester_id, type, description, latitude, longitude,
+      accuracy_m, location_notes, location_recorded_at, location_source
+    ) VALUES (
+      requester_profile_id, 'medical', 'Future timestamp direct-write test',
+      11.244, 125.003, NULL, NULL,
+      clock_timestamp() + interval '6 minutes', 'gps'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database trigger must reject future incident location timestamps';
   END IF;
 END;
 $incident_location_metadata_trigger_test$;
