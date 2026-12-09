@@ -1,6 +1,7 @@
 package com.tacresq.app.data.remote
 
 import com.google.gson.JsonParser
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -56,6 +57,24 @@ class SupabaseIncidentMediaStreamingTest {
             JsonParser.parseString(request.body.readUtf8()).asJsonObject.get("expiresIn").asInt,
         )
         assertFalse(url.contains("incident-request-media/$path?download="))
+    }
+
+    @Test
+    fun rejectsSignedUrlFromAnotherHost() = runBlocking {
+        val path = "12/42/20000000-0000-4000-8000-000000000102.webm"
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"signedURL":"https://untrusted.example/object/sign/incident-request-media/$path?token=not-ours"}""",
+            ),
+        )
+
+        try {
+            mediaApi().createSignedIncidentMediaUrl(path)
+            fail("A signed URL must remain on the configured Supabase host.")
+        } catch (_: IOException) {
+            // Expected: never hand a media player a URL supplied for another host.
+        }
+        assertEquals(1, server.requestCount)
     }
 
     @Test
