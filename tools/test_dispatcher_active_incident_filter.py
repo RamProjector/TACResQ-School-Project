@@ -23,7 +23,7 @@ assert "val recentClosedIncidents = allClosedIncidents" in screen and "val allCl
 assert ".filter { it.status == IncidentStatus.RESOLVED || it.status == IncidentStatus.CANCELLED }" in screen, (
     "The closed-history collection must explicitly contain only terminal statuses."
 )
-assert "val active = activeIncidents.size" in screen, (
+assert "count = activeIncidents.size" in screen, (
     "The overview active count must derive from the same active collection as the list."
 )
 
@@ -58,7 +58,7 @@ assert "assignmentCompletedIncidentId = updated.id" in screen, (
 # spanning the full content height rather than a short decorative segment.
 components = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
 card_start = components.index("fun IncidentCard(")
-card_end = components.index("/** Compact, selectable row", card_start)
+card_end = components.index("/** Compact incident overview", card_start)
 incident_card = components[card_start:card_end]
 assert incident_card.count("StatusPill(") == 1, (
     "Incident cards must show exactly one status label."
