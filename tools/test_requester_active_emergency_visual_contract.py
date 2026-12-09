@@ -100,11 +100,16 @@ assert "Location pin recorded" in history_card and "No location pin on record" i
 assert "Card(" in history_card and "BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))" in history_card
 assert "CardDefaults.cardElevation(defaultElevation = 0.dp)" in history_card
 assert "Modifier.size(42.dp)" in history_card and "secondaryContainer" in history_card
-assert "Icons.Filled.AddAlert" in history_card
+assert "requesterIncidentIcon(incident.type)" in history_card
+assert "IncidentType.MEDICAL -> Icons.Outlined.MedicalServices" in screen
+assert "IncidentType.FIRE -> Icons.Outlined.LocalFireDepartment" in screen
+assert "IncidentType.VEHICULAR -> Icons.Outlined.CarCrash" in screen
+assert "IncidentType.DISASTER -> Icons.Outlined.Flood" in screen
+assert "IncidentType.OTHER -> Icons.Outlined.Warning" in screen
 assert "MaterialTheme.colorScheme.surfaceContainerLow" in history_card
 assert "HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)" in history_card
 assert "Surface(" not in history_card, "Requester history must use the responder-style outlined card container."
-assert "Icons.Filled.AddAlert" in card, "The active requester incident card must share the same incident icon treatment."
+assert "requesterIncidentIcon(activeIncident.type)" in card, "The active requester incident card must share the same incident icon treatment."
 assert "style = MaterialTheme.typography.titleSmall" in card, "Active requester incident title hierarchy must match responder cards."
 assert "IncidentCard(incident, statusLabel = incident.status.requesterLabel)" not in screen
 
