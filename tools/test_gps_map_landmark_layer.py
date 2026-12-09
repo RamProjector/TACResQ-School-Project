@@ -28,7 +28,7 @@ required_map_contract = (
     "Zoom in to reveal named place references.",
     "Orientation aid only.",
     "facility availability is not verified.",
-    "$landmarkFeatureCount map references · © OpenStreetMap · ODbL 1.0",
+    "$landmarkFeatureCount map references · © OpenStreetMap contributors · ODbL 1.0",
     "Landmark guidance unavailable · incident map remains usable",
     "getOrNull()",
 
