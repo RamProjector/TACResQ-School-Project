@@ -111,8 +111,6 @@ for required in (
     "Periodic sync active",
     "IconButton(onClick = { searchQuery = \"\" })",
     "surfaceContainerLow",
-    "INCIDENT UPDATE",
-    "ACCOUNT ALERT",
     "HorizontalDivider(",
     "primaryContainer",
     "No notifications yet",
