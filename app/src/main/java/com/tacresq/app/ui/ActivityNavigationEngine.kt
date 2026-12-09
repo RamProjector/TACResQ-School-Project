@@ -59,5 +59,11 @@ internal object ActivityNavigationEngine {
         } else null
     }
 
+    fun consumeIncidentSelection(stack: List<String>): List<String> {
+        val route = decode(stack.lastOrNull()) ?: return stack
+        if (route.selectedIncidentId == null) return stack
+        return stack.dropLast(1) + encode(route.copy(selectedIncidentId = null))
+    }
+
     fun canGoBack(stack: List<String>): Boolean = back(stack) != null
 }

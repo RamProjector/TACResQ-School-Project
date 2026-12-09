@@ -428,6 +428,7 @@ fun AppRoot(
                                     onOpenIncident = { incidentId -> vm.refresh(); openIncident(incidentId) },
                                     onOpenChat = openChat,
                                     onOpenNotifications = openNotifications,
+                                    onIncidentSelectionConsumed = consumeIncidentSelection,
                                     onRefreshIncidents = vm::refresh,
                                     selectedIncidentId = selectedIncidentId,
                                     themeMode = themeMode,
@@ -538,7 +539,7 @@ private fun RoleApp(
     onMapRefresh: () -> Unit = {},
     notificationTap: PushNotificationTap? = null,
     onNotificationTapConsumed: () -> Unit = {},
-    contentFor: @Composable (AppDestination, (Long) -> Unit, Long?, (Long) -> Unit, Long?, () -> Unit, () -> Unit, (Long) -> Unit) -> Unit,
+    contentFor: @Composable (AppDestination, (Long) -> Unit, Long?, (Long) -> Unit, Long?, () -> Unit, () -> Unit, (Long) -> Unit, () -> Unit) -> Unit,
 ) {
     if (role == Role.ADMIN) return
     // Every destination transition is recorded as a route snapshot. Child screens
@@ -597,12 +598,15 @@ private fun RoleApp(
     val openMapIncident: (Long) -> Unit = { incidentId ->
         navigate(ActivityRoute(AppDestination.MAP, selectedIncidentId = incidentId))
     }
+    val consumeIncidentSelection: () -> Unit = {
+        routeStack = ActivityNavigationEngine.consumeIncidentSelection(routeStack)
+    }
     RoleShell(
         role = role,
         selected = destination,
         contentStateKey = "${destination.name}-${selectedChatIncidentId ?: 0L}",
         onDestinationSelected = selectTab,
-        content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident) },
+        content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection) },
         mapContent = {
             GpsMapScreen(
                 role = role,
@@ -633,6 +637,7 @@ internal fun RoleSectionScreen(
     onRefreshIncidents: () -> Unit = {},
     onOpenChat: (Long) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onIncidentSelectionConsumed: () -> Unit = {},
     selectedIncidentId: Long? = null,
     themeMode: com.tacresq.app.ui.theme.ThemeMode = com.tacresq.app.ui.theme.ThemeMode.SYSTEM,
     onThemeModeChanged: (com.tacresq.app.ui.theme.ThemeMode) -> Unit = {},
@@ -692,6 +697,7 @@ internal fun RoleSectionScreen(
                 completedCount = completedCount,
                 onRefresh = onRefreshIncidents,
                 onOpenChat = onOpenChat,
+                onIncidentSelectionConsumed = onIncidentSelectionConsumed,
                 historyLoading = historyLoading,
                 historyStatusMessage = historyStatusMessage,
             )
@@ -901,6 +907,7 @@ private fun IncidentHistoryAdaptiveScaffold(
     completedCount: Int,
     onRefresh: () -> Unit,
     onOpenChat: (Long) -> Unit,
+    onIncidentSelectionConsumed: () -> Unit = {},
     historyLoading: Boolean = false,
     historyStatusMessage: String? = null,
 ) {
@@ -933,9 +940,12 @@ private fun IncidentHistoryAdaptiveScaffold(
     val sortedIncidents = remember(incidents) { incidents.sortedByDescending { it.createdAt.orEmpty() } }
 
     LaunchedEffect(selectedIncidentId) {
-        if (selectedIncidentId != null) {
-            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, selectedIncidentId)
-        }
+        val incidentId = selectedIncidentId ?: return@LaunchedEffect
+        navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, incidentId)
+        // Treat the incoming ID as a one-shot deep-link. The detail navigator owns
+        // the selected page from here, so returning to the list cannot reopen it
+        // after a later map round-trip or process recreation.
+        onIncidentSelectionConsumed()
     }
 
     NavigableListDetailPaneScaffold(

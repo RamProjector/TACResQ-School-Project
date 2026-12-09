@@ -74,6 +74,20 @@ class ActivityNavigationEngineTest {
     }
 
     @Test
+    fun consumingDeepLinkIncidentIdKeepsTheHistoryRouteAndPreviousDestination() {
+        val history = ActivityRoute(AppDestination.SECONDARY, selectedIncidentId = 73L)
+        val stack = ActivityNavigationEngine.push(listOf(home), history)
+
+        val consumed = ActivityNavigationEngine.consumeIncidentSelection(stack)
+
+        assertEquals(2, consumed.size)
+        assertEquals(AppDestination.SECONDARY, ActivityNavigationEngine.decode(consumed.last())?.destination)
+        assertNull(ActivityNavigationEngine.decode(consumed.last())?.selectedIncidentId)
+        assertEquals(history, ActivityNavigationEngine.decode(stack.last()))
+        assertEquals(AppDestination.PRIMARY, ActivityNavigationEngine.decode(ActivityNavigationEngine.back(consumed)?.last())?.destination)
+    }
+
+    @Test
     fun repeatedNavigationToTheSameRouteIsSingleTop() {
         val route = ActivityRoute(AppDestination.CHAT, selectedChatIncidentId = 9L)
         val once = ActivityNavigationEngine.push(listOf(home), route)
