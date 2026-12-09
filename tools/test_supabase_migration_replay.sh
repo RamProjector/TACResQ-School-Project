@@ -567,6 +567,78 @@ BEGIN
 END;
 $incident_location_metadata_trigger_test$;
 
+-- Rows created before the mandatory-pin migration may remain pinless and
+-- editable. Simulate one historical row without leaving the trigger disabled.
+DO $historical_pinless_incident_edit_test$
+DECLARE
+  incident_id bigint;
+  rejected boolean := false;
+BEGIN
+  SELECT id INTO incident_id
+    FROM public.incidents
+   WHERE description = 'Automated SOS audit regression'
+   ORDER BY id DESC
+   LIMIT 1;
+  IF incident_id IS NULL THEN
+    RAISE EXCEPTION 'Expected the requester fixture incident for historical-row testing';
+  END IF;
+
+  EXECUTE 'ALTER TABLE public.incidents DISABLE TRIGGER incidents_require_location_before_write';
+  BEGIN
+    UPDATE public.incidents
+       SET latitude = NULL,
+           longitude = NULL,
+           accuracy_m = NULL,
+           location_recorded_at = NULL,
+           location_source = 'none'
+     WHERE id = incident_id;
+  EXCEPTION WHEN OTHERS THEN
+    EXECUTE 'ALTER TABLE public.incidents ENABLE TRIGGER incidents_require_location_before_write';
+    RAISE;
+  END;
+  EXECUTE 'ALTER TABLE public.incidents ENABLE TRIGGER incidents_require_location_before_write';
+
+  -- Ordinary description/access-note edits must not force historical rows
+  -- to acquire fabricated coordinates.
+  UPDATE public.incidents
+     SET description = 'Historical pinless incident remains editable',
+         location_notes = 'Near the old municipal entrance'
+   WHERE id = incident_id;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.incidents
+     WHERE id = incident_id
+       AND latitude IS NULL
+       AND longitude IS NULL
+       AND description = 'Historical pinless incident remains editable'
+       AND location_notes = 'Near the old municipal entrance'
+  ) THEN
+    RAISE EXCEPTION 'Historical pinless incident should remain editable without fabricated coordinates';
+  END IF;
+
+  BEGIN
+    UPDATE public.incidents
+       SET location_source = 'gps'
+     WHERE id = incident_id;
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Historical pinless incident must not accept location metadata without coordinates';
+  END IF;
+
+  -- Restore a valid pin so later requester update/cancellation tests retain
+  -- the normal post-migration fixture state.
+  UPDATE public.incidents
+     SET latitude = 11.244,
+         longitude = 125.003,
+         accuracy_m = NULL,
+         location_recorded_at = clock_timestamp(),
+         location_source = 'manual'
+   WHERE id = incident_id;
+END;
+$historical_pinless_incident_edit_test$;
+
 -- A valid coordinate pin is mandatory and cannot be replaced by notes.
 DO $incident_location_update_test$
 DECLARE
