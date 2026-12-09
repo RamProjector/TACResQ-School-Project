@@ -251,17 +251,14 @@ checks = {
         token in APP_ROOT for token in (
             "editEnabled = requesterActionsEnabled && !requesterSending",
             "cancelEnabled = requesterActionsEnabled && !requesterSending",
-            "cancelTarget.status == com.tacresq.app.data.model.IncidentStatus.PENDING",
-            "This request is no longer pending. Cancellation is unavailable.",
+            "onEditRequesterRequest = openRequesterEdit",
+            "onCancelRequesterRequest = vm::cancelPendingIncident",
         )
     ) and all(
         token in REQUESTER for token in (
-            "incidentToEdit?.let { editing -> state.incidents.any { it.id == editing.id && it.status == IncidentStatus.PENDING } } == true",
-            "incidentToCancel?.let { targetId -> state.incidents.any { it.id == targetId && it.status == IncidentStatus.PENDING } } == true",
-            "This request is no longer pending. Editing is unavailable.",
-            "This request is no longer pending. Cancellation is unavailable.",
-            "Saving is paused until the latest live request status is confirmed.",
-            "Confirmation is paused until the latest live request status is confirmed.",
+            "latest?.status != IncidentStatus.PENDING",
+            "requesterActionsEnabled && editingStillPending",
+            "incidentToCancel?.let { id -> state.incidents.any { it.id == id && it.status == IncidentStatus.PENDING } } == true",
         )
     ),
     "request edit modal uses a structured Material 3 hierarchy with bounded scrolling": all(
