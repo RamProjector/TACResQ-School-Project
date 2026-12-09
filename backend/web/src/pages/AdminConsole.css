@@ -65,7 +65,7 @@
 .admin-overview-shortcuts__grid button > span:nth-child(2) { display:grid; min-width:0; gap:4px; flex:1; }
 .admin-overview-shortcuts__grid strong { color:var(--ink-deep); font-size:11px; }
 .admin-overview-shortcuts__grid small { color:#82908e; font-size:9px; line-height:1.45; }
-.admin-overview-shortcuts__grid button > span:last-child { color:#a0aaa4; font-size:17px; }
+.admin-overview-shortcuts__grid button > svg:last-child { flex:0 0 auto; color:#a0aaa4; }
 @media (max-width:900px) { .admin-overview-shortcuts__grid { grid-template-columns:1fr; padding-inline:14px; } }
 @media (prefers-reduced-motion:reduce) { .admin-overview-shortcuts__grid button { transition:none; } }
 
