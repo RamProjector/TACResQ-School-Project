@@ -64,4 +64,11 @@ for item in (
     if item not in workflow:
         raise SystemExit("Android build does not package and validate the GPS guidance asset: " + item)
 
+landmark_state_index = map_source.find("var selectedLandmark by remember")
+initial_selection_effect_index = map_source.find("LaunchedEffect(initialSelectedIncidentId)")
+if landmark_state_index < 0 or initial_selection_effect_index < 0 or landmark_state_index > initial_selection_effect_index:
+    raise SystemExit("Landmark selection state must be declared before effects that clear it.")
+if "Icons.Default.Info" in map_source:
+    raise SystemExit("GPS map landmark details must use an icon available in the configured icon set.")
+
 print("GPS map landmark guidance contract passed.")
