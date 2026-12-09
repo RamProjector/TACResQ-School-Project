@@ -11,6 +11,8 @@ assert 'val active = state.incidents.filter { it.status.isActive }' in responder
 assert 'title = "Field response"' in responder
 assert 'SectionHeading("Incident history", "Resolved and cancelled assignments"' in responder
 assert "IncidentOverviewItem(" in responder
+assert 'supportingText = "Available for field claiming"' in responder
+assert 'supportingText = "Read-only response history"' in responder
 assert "selectedReviewIncidentId = incident.id" in responder
 assert "IncidentReviewScreen(" in responder
 assert "onRespondAssign = null" in responder

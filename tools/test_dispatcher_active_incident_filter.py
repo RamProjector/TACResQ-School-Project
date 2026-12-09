@@ -110,3 +110,10 @@ assert "whereIn('status'" not in dispatcher_route and "where('status'" not in di
 assert "Latest 5 by request date" in dispatcher
 
 print("PASS: dispatcher notification targets, closed history, and read-only terminal state are contract-checked.")
+
+overview_start = components.index("fun IncidentOverviewItem(")
+overview_end = components.index("/** Compact, selectable row", overview_start)
+overview = components[overview_start:overview_end]
+assert "Icons.Outlined.MedicalServices" in overview and "Icons.Outlined.LocalFireDepartment" in overview
+assert "Text(location" in overview and "supportingText" in overview
+
