@@ -407,6 +407,9 @@ class ResponderViewModel(
         }
     }
 
+    suspend fun streamIncidentMedia(path: String): Result<String> =
+        repo.streamIncidentMedia(path)
+
     suspend fun downloadIncidentMedia(path: String): Result<ByteArray> =
         repo.downloadIncidentMedia(path)
 
