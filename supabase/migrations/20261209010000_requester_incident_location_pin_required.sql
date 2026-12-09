@@ -58,6 +58,14 @@ begin
         raise exception 'A location timestamp is required with coordinates'
           using errcode = '22023';
       end if;
+      if new.location_recorded_at > clock_timestamp() + interval '5 minutes' then
+        raise exception 'Location timestamp is in the future'
+          using errcode = '22023';
+      end if;
+      if new.location_recorded_at < clock_timestamp() - interval '15 minutes' then
+        raise exception 'Location timestamp is too old; select or capture the location again'
+          using errcode = '22023';
+      end if;
       if new.location_source = 'manual' and new.accuracy_m is not null then
         raise exception 'A manually selected pin cannot claim GPS accuracy'
           using errcode = '22023';
@@ -179,6 +187,16 @@ begin
   end if;
   if p_location_recorded_at is null then
     raise exception 'A location timestamp is required with coordinates'
+      using errcode = '22023';
+  end if;
+  -- Match requester-edit freshness limits while allowing accepted idempotent
+  -- retries to replay above without revalidating their original capture time.
+  if p_location_recorded_at > clock_timestamp() + interval '5 minutes' then
+    raise exception 'Location timestamp is in the future'
+      using errcode = '22023';
+  end if;
+  if p_location_recorded_at < clock_timestamp() - interval '15 minutes' then
+    raise exception 'Location timestamp is too old; select or capture the location again'
       using errcode = '22023';
   end if;
   if p_location_source = 'manual' and p_accuracy_m is not null then
