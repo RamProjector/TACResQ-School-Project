@@ -518,6 +518,30 @@ private fun Incident.locationAgeStatus(now: Instant = Instant.now()): Pair<Strin
 }
 
 @Composable
+private fun GpsMapIconActionButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    contentDescription: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(52.dp).semantics {
+            this.contentDescription = contentDescription
+        },
+        shape = MaterialTheme.shapes.large,
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(23.dp),
+        )
+    }
+}
+
+@Composable
 private fun GpsMapActionControls(
     modifier: Modifier = Modifier,
     hasIncidents: Boolean,
@@ -539,51 +563,27 @@ private fun GpsMapActionControls(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (hasIncidents) {
-            androidx.compose.material3.FilledTonalIconButton(
+            GpsMapIconActionButton(
                 onClick = onShowIncidents,
                 enabled = enabled,
-                modifier = Modifier.size(52.dp).semantics {
-                    contentDescription = "Center map on active incidents"
-                },
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                )
-            }
-        }
-        if (showFieldUnits && hasActiveUnits) {
-            androidx.compose.material3.FilledTonalIconButton(
-                onClick = onShowActiveUnits,
-                enabled = enabled,
-                modifier = Modifier.size(52.dp).semantics {
-                    contentDescription = "Center map on responder field units"
-                },
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.Groups,
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                )
-            }
-        }
-        androidx.compose.material3.FilledTonalIconButton(
-            onClick = onShowAll,
-            enabled = enabled,
-            modifier = Modifier.size(52.dp).semantics {
-                contentDescription = "Fit all visible map locations"
-            },
-            shape = RoundedCornerShape(18.dp),
-        ) {
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Map,
-                contentDescription = null,
-                modifier = Modifier.size(23.dp),
+                contentDescription = "Center map on active incidents",
+                icon = androidx.compose.material.icons.Icons.Default.LocationOn,
             )
         }
+        if (showFieldUnits && hasActiveUnits) {
+            GpsMapIconActionButton(
+                onClick = onShowActiveUnits,
+                enabled = enabled,
+                contentDescription = "Center map on responder field units",
+                icon = androidx.compose.material.icons.Icons.Default.Groups,
+            )
+        }
+        GpsMapIconActionButton(
+            onClick = onShowAll,
+            enabled = enabled,
+            contentDescription = "Fit all visible map locations",
+            icon = androidx.compose.material.icons.Icons.Default.Map,
+        )
         when {
             isLocationRequestInProgress -> {
                 androidx.compose.material3.FilledTonalIconButton(
@@ -615,20 +615,12 @@ private fun GpsMapActionControls(
                 )
             }
             else -> {
-                androidx.compose.material3.FilledTonalIconButton(
+                GpsMapIconActionButton(
                     onClick = onLocate,
                     enabled = enabled,
-                    modifier = Modifier.size(52.dp).semantics {
-                        contentDescription = "Locate me or refresh my current location"
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                        contentDescription = null,
-                        modifier = Modifier.size(23.dp),
-                    )
-                }
+                    contentDescription = "Locate me or refresh my current location",
+                    icon = androidx.compose.material.icons.Icons.Default.MyLocation,
+                )
             }
         }
     }
@@ -2561,7 +2553,7 @@ fun GpsMapScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (validIncidentPoints.isNotEmpty()) {
-                                androidx.compose.material3.FilledTonalIconButton(
+                                GpsMapIconActionButton(
                                     onClick = {
                                         scope.launch {
                                             mapSheetState.bottomSheetState.partialExpand()
@@ -2569,20 +2561,12 @@ fun GpsMapScreen(
                                         }
                                     },
                                     enabled = mapStyleLoaded,
-                                    modifier = Modifier.size(52.dp).semantics {
-                                        contentDescription = "Center map on active incidents"
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                }
+                                    contentDescription = "Center map on active incidents",
+                                    icon = androidx.compose.material.icons.Icons.Default.LocationOn,
+                                )
                             }
                             if (role == Role.DISPATCHER && validResponderLocations.isNotEmpty()) {
-                                androidx.compose.material3.FilledTonalIconButton(
+                                GpsMapIconActionButton(
                                     onClick = {
                                         scope.launch {
                                             mapSheetState.bottomSheetState.partialExpand()
@@ -2590,19 +2574,11 @@ fun GpsMapScreen(
                                         }
                                     },
                                     enabled = mapStyleLoaded,
-                                    modifier = Modifier.size(52.dp).semantics {
-                                        contentDescription = "Center map on responder field units"
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.Groups,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                }
+                                    contentDescription = "Center map on responder field units",
+                                    icon = androidx.compose.material.icons.Icons.Default.Groups,
+                                )
                             }
-                            androidx.compose.material3.FilledTonalIconButton(
+                            GpsMapIconActionButton(
                                 onClick = {
                                     scope.launch {
                                         mapSheetState.bottomSheetState.partialExpand()
@@ -2614,17 +2590,9 @@ fun GpsMapScreen(
                                         (role == Role.DISPATCHER && validResponderPoints.isNotEmpty()) ||
                                         deviceFix != null
                                     ),
-                                modifier = Modifier.size(52.dp).semantics {
-                                    contentDescription = "Fit all visible map locations"
-                                },
-                                shape = RoundedCornerShape(18.dp),
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.MyLocation,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(23.dp),
-                                )
-                            }
+                                contentDescription = "Fit all visible map locations",
+                                icon = androidx.compose.material.icons.Icons.Default.MyLocation,
+                            )
                         }
                     }
 
