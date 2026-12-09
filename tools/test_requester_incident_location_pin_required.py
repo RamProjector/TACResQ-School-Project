@@ -79,7 +79,16 @@ checks = {
         field in FUNCTION for field in ("'latitude', p_latitude", "'longitude', p_longitude", "'location_notes', nullif(trim(p_location_notes), '')")
     ),
     "identical retries still return the original response": "return saved_response" in FUNCTION and "set response_payload = saved_response" in FUNCTION,
-    "only authenticated clients retain execute permission": "revoke all on function public.api_create_incident_v4" in SQL and "to authenticated" in SQL,
+    "validation failures map to HTTP 422 and idempotency conflicts map to HTTP 409": (
+        "using errcode = 'pt422'" in FUNCTION
+        and "using errcode = 'pt409'" in FUNCTION
+        and "when sqlstate '22023' then" in FUNCTION
+    ),
+    "only authenticated clients retain execute permission": (
+        "revoke all on function public.api_create_incident_v4" in SQL
+        and "from public, anon, service_role" in SQL
+        and "to authenticated" in SQL
+    ),
 }
 
 
