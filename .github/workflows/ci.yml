@@ -889,24 +889,12 @@ jobs:
           print(f"Prepared {len(features)} named OSM GPS map references.")
           PY
 
-      - name: Build demo-mode debug APK
+      - name: Build demo APK and run debug verification tasks
         if: hashFiles('gradlew') != ''
         run: |
-          ./gradlew --build-cache assembleDebug
+          ./gradlew --build-cache assembleDebug testDebugUnitTest assembleDebugAndroidTest lintDebug
           mkdir -p artifacts/android
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/android/tacresq-demo-debug.apk
-
-      - name: Run Android JVM unit tests
-        if: hashFiles('gradlew') != ''
-        run: ./gradlew --build-cache testDebugUnitTest
-
-      - name: Compile Android UI instrumentation tests
-        if: hashFiles('gradlew') != ''
-        run: ./gradlew --build-cache assembleDebugAndroidTest
-
-      - name: Run Android Lint for the debug variant
-        if: hashFiles('gradlew') != ''
-        run: ./gradlew --build-cache lintDebug
 
       - name: Upload Android Lint report for diagnosis
         if: always() && hashFiles('gradlew') != ''
@@ -960,23 +948,15 @@ jobs:
           PY
           rm -f /tmp/tacresq-google-services.json
 
-      - name: Build Supabase-mode debug APK
+      - name: Build and verify Supabase-mode debug APK
         if: hashFiles('gradlew') != ''
         run: |
-          ./gradlew --build-cache assembleDebug -PuseSupabase=true
+          ./gradlew --build-cache assembleDebug verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/android/tacresq-supabase-debug.apk
 
-      - name: Verify generated Supabase debug Firebase resources
+      - name: Verify production Firebase resources and build release APK
         if: hashFiles('gradlew') != ''
-        run: ./gradlew --build-cache verifySupabaseDebugFirebaseConfiguration -PuseSupabase=true
-
-      - name: Verify generated production Firebase resources
-        if: hashFiles('gradlew') != ''
-        run: ./gradlew --build-cache verifyReleaseFirebaseConfiguration
-
-      - name: Build release APK
-        if: hashFiles('gradlew') != ''
-        run: ./gradlew --build-cache assembleRelease
+        run: ./gradlew --build-cache verifyReleaseFirebaseConfiguration assembleRelease
 
       - name: Verify signed release APK when signing is configured
         if: hashFiles('gradlew') != '' && steps.release-signing.outputs.configured == 'true'
