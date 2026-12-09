@@ -55,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ChatBubbleOutline
@@ -1854,8 +1855,8 @@ fun IncidentReviewScreen(
                                 color = Color.White,
                                 style = MaterialTheme.typography.titleMedium,
                             )
-                            TextButton(onClick = { closeAttachmentViewer() }) {
-                                Text("Close", color = Color.White)
+                            IconButton(onClick = { closeAttachmentViewer() }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Close attachment viewer", tint = Color.White)
                             }
                         }
                         when (selectedAttachment.mediaKind) {
@@ -1933,14 +1934,18 @@ fun IncidentReviewScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         ) {
-                            TextButton(
+                            IconButton(
                                 enabled = selectedIndex > 0,
                                 onClick = { selectedAttachmentIndex = selectedIndex - 1 },
-                            ) { Text("Previous", color = Color.White) }
-                            TextButton(
+                            ) {
+                                Icon(Icons.Filled.ArrowBack, contentDescription = "Previous attachment", tint = Color.White)
+                            }
+                            IconButton(
                                 enabled = selectedIndex < attachments.lastIndex,
                                 onClick = { selectedAttachmentIndex = selectedIndex + 1 },
-                            ) { Text("Next", color = Color.White) }
+                            ) {
+                                Icon(Icons.Filled.ArrowForward, contentDescription = "Next attachment", tint = Color.White)
+                            }
                         }
                     }
                 }
