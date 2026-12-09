@@ -244,7 +244,7 @@ and the ODbL 1.0 license.
 
 GPS map acceptance checks:
 
-- At city scale (zoom 12+), the reference layer shows small points distinct
+- When zoomed into the city (zoom 13.5+), the reference layer shows small points distinct
   from incident and responder pins; names appear only when zoomed in (14.5+).
 - Tapping a visible reference opens its name, category, and OSM element ID in
   the map sheet, with an explicit orientation-only / unverified-availability
