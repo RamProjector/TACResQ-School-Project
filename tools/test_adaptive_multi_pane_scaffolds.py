@@ -71,7 +71,7 @@ assert "selected: Boolean = false" in (root / "app/src/main/java/com/tacresq/app
 assert "containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer" in components
 assert "contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer" in components
 assert "AdaptivePaneHeader(" in source
-assert 'eyebrow = "INCIDENT HISTORY"' in source
+assert 'eyebrow = if (role == Role.REQUESTER) "REQUEST HISTORY" else "INCIDENT HISTORY"' in source
 assert 'eyebrow = "SELECTED INCIDENT"' in source
 assert "surfaceContainerLow" in source
 assert "selected = detailId == incident.id" in source
