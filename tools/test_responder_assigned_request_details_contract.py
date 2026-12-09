@@ -9,6 +9,7 @@ api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_te
 role_shell = (ROOT / "app/src/main/java/com/tacresq/app/ui/RoleShell.kt").read_text(encoding="utf-8")
 app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
 map_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
+requester = (ROOT / "app/src/main/java/com/tacresq/app/ui/requester/RequesterScreen.kt").read_text(encoding="utf-8")
 
 assert 'val active = state.incidents.filter { it.status.isActive }' in responder
 assert 'title = "Field response"' in responder
@@ -46,6 +47,9 @@ assert "contentStateKey =" in app_root
 assert "BackHandler(onBack = handleMapBack)" in map_screen
 assert "onClick = handleMapBack" in map_screen
 assert "BackHandler(enabled = !state.busy) { closeAssignment() }" in review
+assert "BackHandler(" in requester
+assert "requestStep -= 1" in requester
+assert "if (hasDraft) showDiscardConfirmation = true" in requester
 assert "BackHandler" in map_screen
 assert "BackHandler(enabled = true) { selectedReviewIncidentId = null }" in responder
 assert "BackHandler(enabled = true) { vm.closeIncidentReview() }" in review

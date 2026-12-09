@@ -86,7 +86,7 @@ class NavigationInstrumentedTest {
     }
 
     @Test
-    fun reviewStateSurvivesMapAndTopLevelDestinationChanges() {
+    fun reviewStateSurvivesMapReturn() {
         composeRule.setContent {
             var selected by remember { mutableStateOf(AppDestination.PRIMARY) }
             MaterialTheme {
