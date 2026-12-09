@@ -2191,7 +2191,7 @@ BEGIN
   BEGIN
     PERFORM public.api_create_incident_v4(
       'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-      'Synthetic CI failure location', :'location_timestamp'::timestamptz,
+      'Synthetic CI failure location', clock_timestamp(),
       'manual', '00000000-0000-4000-8000-000000000141'::uuid
     );
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
@@ -2231,7 +2231,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000141', true);
   SELECT public.api_create_incident_v4(
     'medical', 'Atomicity failure injection', 11.244, 125.003, NULL,
-    'Synthetic CI failure location', :'location_timestamp'::timestamptz,
+    'Synthetic CI failure location', clock_timestamp(),
     'manual', '00000000-0000-4000-8000-000000000141'::uuid
   ) INTO response;
 
