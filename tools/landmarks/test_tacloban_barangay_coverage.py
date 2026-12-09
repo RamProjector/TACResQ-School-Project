@@ -17,6 +17,7 @@ class TaclobanBarangayCoverageTests(unittest.TestCase):
         self.assertIsNone(normalize_code("0831600006A"))
         self.assertIsNone(normalize_code("08316-00006"))
         self.assertIsNone(normalize_code("08316000061"))
+        self.assertIsNone(normalize_code("٠٨٣١٦٠٠٠٠٦"))
 
     def test_barangay_prefixes_are_ignored_for_name_comparison(self):
         self.assertEqual(normalize_name("Barangay 1"), normalize_name("Brgy. 1"))
