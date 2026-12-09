@@ -6,6 +6,9 @@ ROOT = Path(__file__).resolve().parents[1]
 responder = (ROOT / "app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen.kt").read_text(encoding="utf-8")
 review = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text(encoding="utf-8")
 api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/TacApi.kt").read_text(encoding="utf-8")
+role_shell = (ROOT / "app/src/main/java/com/tacresq/app/ui/RoleShell.kt").read_text(encoding="utf-8")
+app_root = (ROOT / "app/src/main/java/com/tacresq/app/ui/AppRoot.kt").read_text(encoding="utf-8")
+map_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").read_text(encoding="utf-8")
 
 assert 'val active = state.incidents.filter { it.status.isActive }' in responder
 assert 'title = "Field response"' in responder
@@ -32,4 +35,10 @@ assert "claimableIncidents.none" not in responder
 assert '@GET("incidents/mine")' in api
 assert "Requester: their own requests. Responder/driver: incidents assigned to them." in api
 assert "allIncidents()" not in responder
-print("PASS: responder incident rows open the shared full report; only responder-specific claim and location controls are shown.")
+assert "rememberSaveableStateHolder()" in role_shell
+assert 'saveableStateHolder.SaveableStateProvider("role-content-${role.name}")' in role_shell
+assert "destinationBeforeMap = destination" in app_root
+assert "destination = destinationBeforeMap" in app_root
+assert "onClick = onBack" in map_screen
+assert "BackHandler" in map_screen
+print("PASS: responder incident review, role-specific actions, and review-to-map return state are contract-checked.")
