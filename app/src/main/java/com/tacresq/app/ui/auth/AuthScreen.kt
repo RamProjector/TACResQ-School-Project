@@ -71,6 +71,8 @@ import com.tacresq.app.data.remote.EmailConfirmationRequiredException
 import com.tacresq.app.data.remote.UnsupportedMfaFactorException
 import com.tacresq.app.security.PasswordBreachChecker
 import com.tacresq.app.security.CompromisedPasswordException
+import com.tacresq.app.ui.theme.TACResQCardShape
+import com.tacresq.app.ui.theme.TACResQControlShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -79,8 +81,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-private val AuthControlShape = RoundedCornerShape(14.dp)
-private val AuthCardShape = RoundedCornerShape(28.dp)
+private val AuthControlShape = TACResQControlShape
+private val AuthCardShape = TACResQCardShape
 
 enum class PasswordRecoveryStage {
     NONE,
