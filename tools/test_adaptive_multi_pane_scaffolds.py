@@ -34,7 +34,9 @@ assert "ListDetailPaneScaffoldRole.Detail" in source
 assert "AnimatedPane" in source
 assert "BackNavigationBehavior.PopUntilContentChange" in source
 assert "LaunchedEffect(selectedIncidentId)" in source
-assert "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, selectedIncidentId)" in source
+assert "val incidentId = selectedIncidentId ?: return@LaunchedEffect" in source
+assert "navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, incidentId)" in source
+assert "onIncidentSelectionConsumed()" in source
 assert "navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)" in source
 assert "modifier = Modifier.weight(1f)" in source
 assert "detailId == incident.id" in source
