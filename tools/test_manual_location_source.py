@@ -73,6 +73,7 @@ checks = {
             "addOnCameraIdleListener",
             "abs(target.latitude - initialLatitude) >= 0.0001",
             "abs(target.longitude - initialLongitude) >= 0.0001",
+        "if (startsAtTaclobanDefault) userAdjustedMap = false",
             "enabled = canConfirmRequesterMapLocation(",
             "mapDataLoaded = mapDataLoaded",
         )
