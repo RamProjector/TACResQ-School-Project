@@ -13,6 +13,7 @@ api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
 fake_api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt").read_text()
 migration = (ROOT / "supabase/migrations/20261021155540_manual_incident_location_source.sql").read_text()
 responder = (ROOT / "app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen.kt").read_text()
+dispatcher = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text()
 incident_card = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text()
 laravel_routes = (ROOT / "backend/src/routes/api.php").read_text()
 laravel_model = (ROOT / "backend/src/app/Models/Incident.php").read_text()
@@ -184,11 +185,12 @@ checks = {
         )
     ) and "Approximate location updates are reaching the server for this en-route response." in responder,
     "responder route preview is available for valid incident pins and location sharing remains explicit and stoppable": (
-        'Text("Open in-app route preview")' in responder
+        'Text("Show on GPS map")' in dispatcher
+        and "onShowLocation = onOpenMap" in responder
         and "Resume location sharing" in responder
         and "Stop location sharing" in responder
         and "val sharing = state.trackingIncidentId == incident.id" in responder
-        and "Route previews send your approximate current location and the incident's location to the configured routing service." in responder
+        and "GPS sharing reports your location; it does not confirm arrival" in responder
     ),
     "SOS submission lock is set before launching asynchronous work": (
         "Claim the submission synchronously before launching the coroutine." in requester
