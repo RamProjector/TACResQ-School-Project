@@ -72,7 +72,7 @@ assert "containerColor = if (selected) MaterialTheme.colorScheme.secondaryContai
 assert "contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer" in components
 assert "AdaptivePaneHeader(" in source
 assert 'eyebrow = if (role == Role.REQUESTER) "REQUEST HISTORY" else "INCIDENT HISTORY"' in source
-assert 'eyebrow = "SELECTED INCIDENT"' in source
+assert 'else "SELECTED INCIDENT"' in source
 assert "surfaceContainerLow" in source
 assert "selected = detailId == incident.id" in source
 assert "IncidentHistoryListItem(" in source
