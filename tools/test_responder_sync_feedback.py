@@ -9,7 +9,10 @@ assert 'state.syncError != null -> "Could not verify assignments. Refresh before
 start = source.index("// A failed sync is already explained by SyncStatus")
 end = source.index("items(active, key = { it.id })", start)
 empty_state = source[start:end]
-assert "state.syncError == null && state.dutyStatus == DutyStatus.AVAILABLE" in empty_state
+assert "shouldShowResponderClaimableEmptyState(" in empty_state
+empty_state_gate = source.split("internal fun shouldShowResponderClaimableEmptyState(", 1)[1].split("data class ResponderUiState", 1)[0]
+for required in ("dutyStatus == DutyStatus.AVAILABLE", "!loading", "claimableError == null", "claimableCount == 0", "activeCount == 0"):
+    assert required in empty_state_gate, f"Claimable empty state must be guarded by {required}."
 assert 'Text("Assignments unavailable")' not in empty_state
 assert 'Text("Refresh before assuming there are no active calls.")' not in empty_state
 

@@ -69,9 +69,10 @@ assert "height(IntrinsicSize.Min)" in incident_card and "fillMaxHeight()" in inc
 assert "StatusPill(resolvedStatusLabel, incident.status)" in incident_card, (
     "Custom card status labels must use the same lifecycle color mapping."
 )
-assert "Modifier.align(androidx.compose.ui.Alignment.Start)" in screen, (
-    "Dispatcher secondary actions must align consistently to the card content edge."
+assert "additionalActions()" in screen and "SectionHeading(\"Update dispatch progress\")" in screen, (
+    "Dispatcher response actions must remain on the full review page after the compact list refactor."
 )
+assert 'Text(if (incident.status == IncidentStatus.PENDING) "Respond" else "Manage response team")' in screen
 
 print("PASS: terminal incidents are excluded from the active dispatcher list and handled as closed history.")
 
