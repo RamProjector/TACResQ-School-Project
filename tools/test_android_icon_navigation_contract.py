@@ -8,6 +8,7 @@ map_screen = (ROOT / "app/src/main/java/com/tacresq/app/ui/GpsMapScreen.kt").rea
 devices = (ROOT / "app/src/main/java/com/tacresq/app/ui/MyDevicesPanel.kt").read_text(encoding="utf-8")
 notifications = (ROOT / "app/src/main/java/com/tacresq/app/ui/notifications/NotificationsScreen.kt").read_text(encoding="utf-8")
 dispatcher = (ROOT / "app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt").read_text(encoding="utf-8")
+components = (ROOT / "app/src/main/java/com/tacresq/app/ui/common/Components.kt").read_text(encoding="utf-8")
 
 # Profile destination cards use a real vector icon instead of a text glyph,
 # while retaining a spoken destination description for screen readers.
@@ -48,6 +49,14 @@ notification_navigation = notifications.split("if (incidentId != null) TextButto
 assert "Icons.Filled.ChatBubbleOutline" in notification_navigation
 assert "Icons.Filled.LocationOn" in notification_navigation
 assert 'Text(if (eventType == "incident_message") "Open conversation" else "Open incident")' in notification_navigation
+
+# Shared incident detail actions use consistent vector cues in both adaptive
+# layouts while keeping their explicit action labels.
+assert "Icons.Outlined.Place" in components
+assert "Icons.Outlined.Edit" in components
+assert "Icons.Outlined.Cancel" in components
+assert components.count('Icon(Icons.Outlined.ChatBubbleOutline') == 2
+assert components.count('Text("Open conversation")') == 2
 
 # The inbox exposes one refresh operation; the error card points users to it
 # instead of duplicating the same action with a second retry button.
