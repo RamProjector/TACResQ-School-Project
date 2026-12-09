@@ -135,8 +135,9 @@ assert screen.count("catch (_: Exception)") >= 2, (
     "Both notification refresh and mark-read actions must handle unexpected repository exceptions."
 )
 for required in (
-    'val title = notification.title.orEmpty().ifBlank { "Notification" }',
-    'val body = notification.body.orEmpty().ifBlank { "Open TACResQ to view this update." }',
+    "val presentation = notificationPresentation(notification)",
+    "val title = presentation.title",
+    "val body = presentation.body",
     "val eventType = notification.eventType.orEmpty()",
 ):
     assert required in screen, f"Notification rendering must safely normalize untrusted payload text: {required}"
