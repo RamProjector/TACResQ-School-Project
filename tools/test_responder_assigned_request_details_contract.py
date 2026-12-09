@@ -27,6 +27,10 @@ for field in (
     "incident.locationSource", "incident.requesterEditCount", "incident.requesterLastEditedAt",
 ):
     assert field in review, f"Shared incident review must include {field}."
+assert "BoxWithConstraints(modifier = Modifier.fillMaxSize())" in review
+assert "val contentWidth = 840.dp" in review
+assert ".widthIn(max = contentWidth)" in review
+assert ".align(androidx.compose.ui.Alignment.TopCenter)" in review
 assert "incident.statusFor(user.id)" in responder
 assert "ResponderLocationSharingSection(" in responder
 assert "Claim incident" in responder
