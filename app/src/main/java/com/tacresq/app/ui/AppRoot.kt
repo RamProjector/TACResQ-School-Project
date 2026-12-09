@@ -606,7 +606,7 @@ private fun RoleApp(
     RoleShell(
         role = role,
         selected = destination,
-        contentStateKey = "${destination.name}-${selectedChatIncidentId ?: 0L}",
+        contentStateKey = "${user.id}-${destination.name}-${selectedChatIncidentId ?: 0L}",
         onDestinationSelected = selectTab,
         content = { contentFor(destination, openIncident, selectedIncidentId, openChat, selectedChatIncidentId, closeChat, openNotifications, openMapIncident, consumeIncidentSelection) },
         mapContent = {
