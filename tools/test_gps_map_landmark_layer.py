@@ -27,6 +27,9 @@ required_map_contract = (
     "Orientation aid only.",
     "facility availability is not verified.",
     "Landmark guidance · $landmarkFeatureCount places · © OpenStreetMap",
+    "Landmark guidance unavailable · incident map remains usable",
+    "getOrNull()",
+
 )
 missing = [item for item in required_map_contract if item not in map_source]
 if missing:
