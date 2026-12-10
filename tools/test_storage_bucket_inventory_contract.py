@@ -6,13 +6,15 @@ ROOT = Path(__file__).resolve().parents[1]
 inventory = (ROOT / "tools/check_storage_bucket_inventory.sql").read_text(encoding="utf-8").lower()
 storage_test = (ROOT / "tools/test_incident_chat_storage_policies.sql").read_text(encoding="utf-8").lower()
 policy_migration = (ROOT / "supabase/migrations/20261125020840_account_lifecycle_chat_idempotency_guards.sql").read_text(encoding="utf-8").lower()
+offline_map_migration = (ROOT / "supabase/migrations/20261210120000_tacresq_offline_map_package_storage.sql").read_text(encoding="utf-8").lower()
+offline_map_test = (ROOT / "tools/test_offline_map_package_storage.sql").read_text(encoding="utf-8").lower()
 
 # A new bucket must fail the release contract until its ownership, policy,
 # retention, and suspended-session behavior are explicitly reviewed.
 assert "from storage.buckets" in inventory
-assert "where id not in ('incident-chat-attachments', 'incident-request-media')" in inventory
+assert "where id not in ('incident-chat-attachments', 'incident-request-media', 'tacresq-map-packages')" in inventory
 assert "unreviewed storage bucket(s) detected" in inventory
-assert "expected the reviewed private incident media buckets" in inventory
+assert "expected the reviewed private storage buckets" in inventory
 assert "incident-request-media" in inventory
 
 # The reviewed bucket is private and bounded to the MIME types/size the app
@@ -28,9 +30,14 @@ for policy in (
     "tacresq_incident_chat_attachment_read",
     "tacresq_incident_request_media_insert",
     "tacresq_incident_request_media_read",
+    "tacresq_offline_map_package_read",
 ):
     assert policy in inventory, f"Missing reviewed Storage object policy: {policy}"
 assert "tacresq_auth_profile_id" in inventory
+assert "tacresq_actor_role" in inventory
+assert "allow_only_operation" in inventory
+assert "object.get_authenticated" in inventory
+assert "valhalla-support" in inventory
 assert "tacresq_auth_can_access_incident_chat" in inventory
 assert "pg_get_expr(pol.polwithcheck" in inventory
 assert "pg_get_expr(pol.polqual" in inventory
