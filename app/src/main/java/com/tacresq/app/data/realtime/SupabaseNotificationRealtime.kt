@@ -35,6 +35,8 @@ class SupabaseNotificationRealtime(
     override val state: StateFlow<RealtimeConnectionState> = _state
     private val _notificationHints = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val notificationHints: SharedFlow<Unit> = _notificationHints
+    private val _responderLocationHints = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    override val responderLocationHints: SharedFlow<Unit> = _responderLocationHints
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
@@ -265,6 +267,9 @@ class SupabaseNotificationRealtime(
                         // events sent while offline were received. Reconcile from
                         // the authenticated inbox RPC immediately after subscription.
                         _notificationHints.tryEmit(Unit)
+                        // Reconcile location state after initial join and reconnect; events
+                        // missed while disconnected are never treated as durable state.
+                        _responderLocationHints.tryEmit(Unit)
                     } else if (status == "error") {
                         _state.value = RealtimeConnectionState.ERROR
                         scheduleReconnect(webSocket)
@@ -284,19 +289,33 @@ class SupabaseNotificationRealtime(
                 }
                 "broadcast" -> {
                     val payload = message.getAsJsonObject("payload") ?: return
-                    if (payload.get("event")?.asString != "notification_created") return
-                    val hint = payload.getAsJsonObject("payload") ?: return
-                    if (hint.get("notification_id")?.asLong ?: 0L > 0L &&
-                        hint.get("event_type")?.asString in setOf(
-                            "incident_assigned",
-                            "incident_status_changed",
-                            "incident_message",
-                            "incident_request_updated",
-                            "incident_cancelled",
-                            "incident_request_created",
-                        )
-                    ) {
-                        _notificationHints.tryEmit(Unit)
+                    when (payload.get("event")?.asString) {
+                        "notification_created" -> {
+                            val hint = payload.getAsJsonObject("payload") ?: return
+                            if (hint.get("notification_id")?.asLong ?: 0L > 0L &&
+                                hint.get("event_type")?.asString in setOf(
+                                    "incident_assigned",
+                                    "incident_status_changed",
+                                    "incident_message",
+                                    "incident_request_updated",
+                                    "incident_cancelled",
+                                    "incident_request_created",
+                                )
+                            ) {
+                                _notificationHints.tryEmit(Unit)
+                            }
+                        }
+                        "responder_location_updated" -> {
+                            val hint = payload.getAsJsonObject("payload") ?: return
+                            // The payload intentionally contains no coordinates. The
+                            // dispatcher reloads authorized locations through the RPC.
+                            if ((hint.get("incident_id")?.asLong ?: 0L) > 0L &&
+                                (hint.get("responder_user_id")?.asLong ?: 0L) > 0L &&
+                                (hint.get("location_log_id")?.asLong ?: 0L) > 0L
+                            ) {
+                                _responderLocationHints.tryEmit(Unit)
+                            }
+                        }
                     }
                 }
             }
