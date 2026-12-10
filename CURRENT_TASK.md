@@ -1,3 +1,17 @@
+## 2026-12-10 — Free self-hosted OSRM hosting preparation
+
+- Confirmed the selected free routing engine is self-hosted OSRM + OpenStreetMap driving data, not the separate Valhalla Mobile prototype.
+- Recorded OCI Ampere A1 Always Free as the selected host target, Singapore preferred only if it is selected as the tenancy home region. Current official allowance is 2 OCPUs/12 GB RAM and 200 GB combined block-volume storage; idle reclamation and capacity limits mean this is not an SLA-backed emergency host.
+- No OCI account, tenancy, VM, VCN, public IP, graph, credentials, or deployment exists yet. Do not claim the router is live or enable routing.
+- Added `backend/routing/prepare-area-extract.sh`: requires an operator-supplied approved polygon, uses Osmium `complete_ways`, validates the output, records SHA-256 checksums and source/approval metadata, and refuses overwrite. This avoids feeding the entire ~588 MB Philippines PBF directly into the graph builder.
+- Added `tools/test_osrm_area_extract_contract.py` and wired it into CI.
+- Updated OSRM and routing-provider docs to record the OCI target and distinguish the outstanding Render-to-OCI private network path. Existing Laravel single-label private-host validation and OSRM port isolation remain unchanged.
+- Official OSRM release workflow includes ARM64 image builds; still verify the pinned image tag's manifest and actual A1 runtime before production use.
+- **Blocking work:** private Render-to-OCI connectivity is not implemented. Do not expose OSRM port 5000, weaken Laravel host validation, add a public tunnel, or place OSRM calls directly in Android as a shortcut. Keep `ROUTE_PREVIEW_ENABLED=false` and Android route preview disabled.
+- **Next:** validate the extract script in a Linux environment with Osmium and a synthetic boundary; then design/test a private authenticated network path compatible with Render and OCI before provisioning or enabling the router.
+
+---
+
 ## 2026-12-10 — Responder location delivery/recovery and Admin Settings verification
 
 ### Implemented on `main`
