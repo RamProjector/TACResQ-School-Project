@@ -16,6 +16,8 @@ enum class RealtimeConnectionState {
 interface NotificationRealtime {
     val state: StateFlow<RealtimeConnectionState>
     val notificationHints: SharedFlow<Unit>
+    /** Metadata-only hint; dispatcher must reload coordinates through its protected RPC. */
+    val responderLocationHints: SharedFlow<Unit>
     fun start()
     fun stop()
 }
