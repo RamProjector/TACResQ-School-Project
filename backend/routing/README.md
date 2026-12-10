@@ -8,9 +8,33 @@ OSRM is open-source software and the graph can be generated from OpenStreetMap d
 
 The software and data may be free, but a reliable always-on private host, persistent disk, backups, and monitoring may have a cost. Do not use a public OSRM demo endpoint for responder coordinates or treat this prototype as an emergency-service availability guarantee.
 
+## Approved-area extract and graph workflow
+
+Do not feed the full Philippines extract directly into the production graph workflow. Geofabrik's current Philippines PBF is approximately 588 MB; use it only as a source dataset, then clip it to an organization-approved TACRU service-area polygon. Do not invent or hardcode the operating boundary.
+
+Install `osmium-tool` on the preparation host, obtain the public Geofabrik Philippines PBF, and obtain the approved boundary as GeoJSON or OSM .poly. Record the source URL and the boundary approval reference:
+
+```sh
+cd backend/routing
+OSM_SOURCE_URL=https://download.geofabrik.de/asia/philippines-latest.osm.pbf \
+OSM_AREA_APPROVAL_REF=<approved-reference> \
+  ./prepare-area-extract.sh /path/to/philippines-latest.osm.pbf \
+  /path/to/approved-tacru-area.geojson ./area
+```
+
+The extractor uses Osmium's `complete_ways` strategy, validates the output PBF, records source/boundary/extract SHA-256 checksums, and refuses to overwrite an existing extract. Keep both the extract and manifest outside Git. Inspect the resulting area coverage before preparing a graph; a polygon that clips a required road or excludes a destination must be corrected by the authorized area owner.
+
+Then prepare the graph with the pinned OSRM image and car profile:
+
+```sh
+./prepare-graph.sh ./area/tacresq-area.osm.pbf ./graph
+```
+
+The generated `tacresq.osrm*` files are written to the selected graph directory, which is ignored by Git. Never commit the PBF or generated graph.
+
 ## Local workflow
 
-1. Obtain a bounded `.osm.pbf` extract for the approved TACRU operating area. Keep it outside Git.
+1. Obtain an approved boundary and create the bounded extract using the workflow above.
 2. Prepare the graph with the pinned OSRM image and the car profile:
 
    ```sh
