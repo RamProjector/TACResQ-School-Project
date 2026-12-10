@@ -32,8 +32,9 @@ checks = [
     )) and all(token not in transport for token in ("latitude", "longitude"))),
     check("dispatcher reloads authoritative locations on Realtime hints", all(token in dispatcher for token in (
         "realtime.responderLocationHints",
-        ".debounce(300)",
-        "collect { refresh() }",
+        "collectLatest",
+        "delay(300)",
+        "refresh()",
         "repo.activeResponderLocations()",
     )) and "DispatcherViewModel(container.repository, container.notificationRealtime)" in factory),
     check("location broadcast uses private Supabase Realtime broadcast", all(token in migration for token in (
