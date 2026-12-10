@@ -34,7 +34,7 @@ The repository contains:
 - a separate authenticated Render/Laravel provider adapter for optional online routing;
 - automated tests for local provider lifecycle, package handling, route validation, and provider selection.
 
-**Important UI/runtime status:** the GPS map screen currently sets `IN_APP_ROUTING_UI_ENABLED = false`. The routing engine and integration code are retained, but the in-app routing UI is not currently exposed. The Android route-preview build flag and backend online-route kill switch also remain independent gates. Do not claim that a passing source test proves routing works on a physical device.
+**UI/runtime status:** the responder/driver GPS map exposes an offline route-preview action only after the provider disclosure confirms that a verified local Valhalla package is installed. If no local package is ready, the incident card directs the user to install the verified offline map/routing package. The optional online route-preview build flag and backend kill switch remain separate and disabled by default; enabling the local UI does not enable external routing. Do not claim that a passing source test proves routing works on a physical device.
 
 Not yet established by the repository alone:
 - successful route calculation on a physical TACRU device using the intended offline package;

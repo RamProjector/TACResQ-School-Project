@@ -7,7 +7,7 @@
 
 This is a point-in-time summary, not a live status dashboard. Check the repository's current `main`, PR heads, CI, Supabase project, and Render deployment before acting.
 
-> **Routing update (2026-12-10):** The routing statements in this 2026-11-16 snapshot are superseded by the current `main` source. Android now contains embedded Valhalla with local-first provider selection, offline package management, and MapLibre route rendering. The phone GPS supplies the origin and Valhalla calculates the route on-device. The Laravel/Render route provider is an optional, separately disclosed online fallback; it is not the primary engine. The in-app routing UI remains gated off, and physical-device routing plus production package availability are unverified. Treat the dated bullets below as historical snapshot information, not current routing architecture.
+> **Routing update (2026-12-10):** The routing statements in this 2026-11-16 snapshot are superseded by the current `main` source. Android now contains embedded Valhalla with local-first provider selection, offline package management, and MapLibre route rendering. The phone GPS supplies the origin and Valhalla calculates the route on-device. The Laravel/Render route provider is an optional, separately disclosed online fallback; it is not the primary engine. The responder/driver route-preview UI is now exposed when a verified offline Valhalla package is installed, and the incident card offers package installation otherwise; physical-device routing plus production package availability remain unverified. Treat the dated bullets below as historical snapshot information, not current routing architecture.
 
 ## Implemented in repository source
 
@@ -19,7 +19,7 @@ This is a point-in-time summary, not a live status dashboard. Check the reposito
 - Persistent in-app notification inbox, server notification records, FCM token registration, trusted HTTP v1 sender, and delivery-attempt ledger.
 - Incident-scoped chat with server idempotency, private image attachment storage, and encrypted/account-bound Android text retry outbox (PR #312 merged 2026-11-16).
 - Centered GPS Map destination, incident pins, device-only locate-me preview, and dispatcher visibility of fresh consented en-route field-unit reports.
-- Authenticated Laravel route-preview proxy with private OSRM as the default self-hosted driving provider and optional Geoapify support. Backend route preview and Android route preview remain disabled by default until private hosting and device validation are complete.
+- Historical optional authenticated Laravel route-preview proxy with private OSRM and Geoapify support. This is not the primary route engine; the on-device Valhalla preview UI is enabled when its verified offline package is installed. The online fallback remains separately gated and disabled by default.
 - Administrator-only web portal served by Laravel for account/security/analytics/audit functions; dispatcher web access is retired and dispatch workflows remain in the Android app.
 - Admin role management foundation, bounded user listing, and append-only audit records.
 

@@ -158,9 +158,7 @@ private const val TACLOBAN_LATITUDE = 11.2443
 private const val TACLOBAN_LONGITUDE = 125.0030
 private const val OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 private const val MAP_DATA_UNAVAILABLE_STATUS = "Map data is temporarily unavailable. Incident details remain available."
-// Keep the in-app routing implementation available for a future release, but remove its UI completely for now.
-private const val IN_APP_ROUTING_UI_ENABLED = false
-
+// Local route previews are available when the verified on-device Valhalla package is installed.
 private const val INCIDENT_CLUSTER_SOURCE_ID = "tacresq-incident-clusters-source"
 private const val RESPONDER_CLUSTER_SOURCE_ID = "tacresq-responder-clusters-source"
 private const val STALE_RESPONDER_CLUSTER_SOURCE_ID = "tacresq-stale-responder-clusters-source"
@@ -1851,7 +1849,7 @@ fun GpsMapScreen(
                 routeStatus = "In-app routing is available only while your assigned unit is assigned or en route."
             }
             provider == null -> {
-                routeStatus = "In-app routing is disabled or not configured. No route or ETA was generated; a server-side driving service must be configured and enabled."
+                routeStatus = "On-device routing is unavailable in this build. No route or ETA was generated."
             }
             !incident.hasValidMapCoordinates() || destinationLatitude == null || destinationLongitude == null -> {
                 routeStatus = "This incident has no valid destination coordinate. Confirm the location with dispatch."
@@ -2787,7 +2785,7 @@ fun GpsMapScreen(
                         }
                     }
 
-                    if (IN_APP_ROUTING_UI_ENABLED && (isRouteLoading || routeResult != null || routeStatus != null || liveNavigationForSelection)) {
+                    if (isRouteLoading || routeResult != null || routeStatus != null || liveNavigationForSelection) {
                         Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)), elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -2900,6 +2898,9 @@ fun GpsMapScreen(
                             ) ({ incident -> beginLiveNavigation(incident) }) else null,
                             liveNavigationProviderRecipient = routeProviderRecipient ?: if (routeProviderOnDevice) "This device only (offline routing; coordinates are not sent to an external routing provider)" else null,
                             liveNavigationUnavailableMessage = liveNavigationUnavailableMessage(selectedIncident),
+                            onDeviceRoutingAvailable = routeProviderOnDevice,
+                            isCheckingRoutingProvider = isCheckingRouteProvider,
+                            onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
                         )
                     }
 
@@ -3052,6 +3053,9 @@ fun GpsMapScreen(
                                     ) ({ selected -> beginLiveNavigation(selected) }) else null,
                                     liveNavigationProviderRecipient = routeProviderRecipient,
                                     liveNavigationUnavailableMessage = liveNavigationUnavailableMessage(incident),
+                                    onDeviceRoutingAvailable = routeProviderOnDevice,
+                                    isCheckingRoutingProvider = isCheckingRouteProvider,
+                                    onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
                                 )
                             }
                         } else {
@@ -3402,6 +3406,9 @@ private fun MapIncidentCard(
     onStartNavigation: ((Incident) -> Unit)? = null,
     liveNavigationProviderRecipient: String? = null,
     liveNavigationUnavailableMessage: String? = null,
+    onDeviceRoutingAvailable: Boolean = false,
+    isCheckingRoutingProvider: Boolean = false,
+    onOpenOfflineMap: (() -> Unit)? = null,
 ) {
     val lat = incident.latitude
     val lng = incident.longitude
@@ -3506,7 +3513,18 @@ private fun MapIncidentCard(
                         onNavigate = { navigateToIncident(true) },
                     )
                 }
-                if (IN_APP_ROUTING_UI_ENABLED && showNavigationActions) {
+                if (showNavigationActions) {
+                    if (onDeviceRoutingAvailable) {
+                        Button(
+                            onClick = { navigateToIncident(false) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) { Text("Preview offline route") }
+                    } else if (isCheckingRoutingProvider) {
+                        Text("Checking the installed offline routing package…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (onOpenOfflineMap != null) {
+                        Text("Install the verified offline map and routing package to calculate routes on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        androidx.compose.material3.TextButton(onClick = onOpenOfflineMap, modifier = Modifier.heightIn(min = 48.dp)) { Text("Install offline routing package") }
+                    }
                     if (onStartNavigation != null) {
                         Button(
                             onClick = {
@@ -3597,7 +3615,11 @@ private fun MapIncidentCard(
             title = { Text("Start live navigation and location sharing?") },
             text = {
                 Text(
-                    "TACResQ will start a visible location-sharing service. Fresh approximate locations will be shared with authorized dispatch and used to monitor this route. The active route recipient was verified from TACResQ's server before this prompt: $liveNavigationProviderRecipient. Route requests go to TACResQ's server, which forwards the current route origin and this incident destination to that named recipient for the initial route and qualifying reroutes. Recalculation requires sustained off-route fixes and is limited to at most one request every 30 seconds. This is route guidance, not live traffic, hazard, flooding, road-closure, or emergency-vehicle access verification. A persistent notification lets you stop navigation and location sharing at any time."
+                    if (onDeviceRoutingAvailable) {
+                        "TACResQ will start a visible location-sharing service. Fresh approximate locations will be shared with authorized dispatch and used to monitor this route. Route calculation and rerouting use the installed offline Valhalla package on this device; the route origin and incident destination are not sent to an external routing provider. This is route guidance, not live traffic, hazard, flooding, road-closure, or emergency-vehicle access verification. A persistent notification lets you stop navigation and location sharing at any time."
+                    } else {
+                        "TACResQ will start a visible location-sharing service. Fresh approximate locations will be shared with authorized dispatch and used to monitor this route. The active route recipient was verified from TACResQ's server before this prompt: $liveNavigationProviderRecipient. Route requests go to TACResQ's server, which forwards the current route origin and this incident destination to that named recipient for the initial route and qualifying reroutes. Recalculation requires sustained off-route fixes and is limited to at most one request every 30 seconds. This is route guidance, not live traffic, hazard, flooding, road-closure, or emergency-vehicle access verification. A persistent notification lets you stop navigation and location sharing at any time."
+                    }
                 )
             },
             confirmButton = {

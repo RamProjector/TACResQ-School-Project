@@ -12,7 +12,7 @@ This document replaces an outdated analysis that incorrectly described FCM, resp
 - **Android client:** Kotlin, Jetpack Compose, Gradle; role-based requester, responder/driver, dispatcher, and limited administrator workflows.
 - **Primary backend:** Supabase Auth, Postgres, RLS, and narrowly scoped RPCs. The Android app can intentionally select an in-memory fake backend for demo/testing.
 - **Backend services:** Laravel 13 on Render provides the optional API bridge, browser-safe runtime configuration for the Admin portal, the optional authenticated route-preview proxy, and the signed FCM dispatch endpoint. It does not host dispatcher operations; dispatch is performed in the Android app. Supabase Auth/Postgres RPC remains the primary application data path.
-- **Maps and routing:** OpenStreetMap-based map display and incident pins; Android contains an embedded Valhalla engine with local-first provider selection and verified offline package management. The phone's GPS supplies the origin and Valhalla calculates the road route on-device; MapLibre renders it. An authenticated Laravel route provider remains an optional separately disclosed online fallback, disabled by default. The in-app routing UI is currently gated off, and physical-device routing/package availability remain unverified.
+- **Maps and routing:** OpenStreetMap-based map display and incident pins; Android contains an embedded Valhalla engine with local-first provider selection and verified offline package management. The phone's GPS supplies the origin and Valhalla calculates the road route on-device; MapLibre renders it. An authenticated Laravel route provider remains an optional separately disclosed online fallback, disabled by default. The responder/driver route-preview UI is exposed only when a verified offline Valhalla package is installed, with a package-install action otherwise; physical-device routing and production package availability remain unverified.
 - **Notifications:** persistent in-app notification records are authoritative; Android FCM registration and a trusted HTTP v1 sender/delivery ledger exist. The signed dispatch endpoint exists, but production scheduled dispatch is not active without operator setup and approval.
 
 ## Main system workflows
@@ -49,7 +49,7 @@ Do not infer that every SECURITY DEFINER function is unsafe merely because it is
 | FCM token registration and sender/ledger | Implemented | Device delivery and production worker scheduling are not guaranteed |
 | Responder foreground location sharing | Implemented in source | Physical-device permission, battery, lifecycle, and OEM validation required |
 | GPS map and incident pins | Implemented in source | Tile loading and GPS accuracy need physical-device validation |
-| Route preview | Backend/provider support implemented; disabled by default | Synthetic provider and device route validation required |
+| Route preview | Local Valhalla preview UI is enabled when a verified offline package is installed; optional online fallback remains disabled by default | Physical-device route validation and production package availability required |
 | Offline requester recovery | Encrypted drafts and limited status snapshot | Not general offline write synchronization; device restart behavior needs validation |
 | Incident chat | Text/image paths implemented | Text durable retry PR #312; image outbox persistence still outstanding |
 | Admin user/audit foundation | Implemented in source/migrations | Verify role restrictions and UI acceptance before operational use |
