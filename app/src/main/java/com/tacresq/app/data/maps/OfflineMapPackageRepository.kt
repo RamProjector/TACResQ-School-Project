@@ -192,8 +192,8 @@ class OfflineMapPackageRepository(
                     return@withLock Result.success(Unit)
                 }
 
-                val requiredSpace = MAX_EXTRACTED_BYTES + manifest.packageSizeBytes +
-                    manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes +
+                val requiredSpace = MAX_EXTRACTED_BYTES + MAX_SUPPORT_EXTRACTED_BYTES +
+                    manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes +
                     20L * 1024L * 1024L
                 installRoot.mkdirs()
                 if (installRoot.usableSpace < requiredSpace) {
