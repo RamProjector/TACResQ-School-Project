@@ -464,6 +464,14 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_continuous_navigation_contract.py
 
+      - name: Check responder location Realtime broadcast contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_responder_location_realtime_contract.py
+
+      - name: Check responder location offline outbox and recovery contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_responder_location_outbox_contract.py
+
       - name: Check private OSRM local deployment contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_osrm_local_deployment_contract.py

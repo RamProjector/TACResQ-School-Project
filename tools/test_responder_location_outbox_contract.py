@@ -16,7 +16,7 @@ assert 'prefs.remove(pendingResponderLocationKey)' in store
 assert '14L * 60L * 1000L' in store
 assert 'PendingResponderLocation' in repository
 assert 'cacheResponderLocation(user.id, incidentId, capture.fix)' in service
-assert 'recordResponderLocation(incidentId, capture.fix, eventId)' in service
+assert 'recordResponderLocation(incidentId, capture.fix, eventId, expectedOwnerUserId = user.id)' in service
 assert 'clearPendingResponderLocation(it)' in service
 assert 'clearPendingResponderLocationForIncident(incidentId)' in service
 assert 'clearPendingResponderLocationForIncident(stoppedIncidentId)' in service
