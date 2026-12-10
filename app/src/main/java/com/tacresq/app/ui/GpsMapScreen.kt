@@ -77,6 +77,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,6 +125,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import com.tacresq.app.TacResqApp
 import com.tacresq.app.data.model.GeoFix
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
@@ -138,6 +140,7 @@ import com.tacresq.app.data.routing.RoutingProvider
 import com.tacresq.app.location.ResponderLocationTrackingController
 import com.tacresq.app.location.ResponderTrackingStatus
 import com.tacresq.app.ui.common.StatusPill
+import com.tacresq.app.ui.maps.OfflineMapPackageSheet
 import com.tacresq.app.location.LocationCaptureResult
 import com.tacresq.app.location.LocationSettingsCheck
 import com.tacresq.app.location.LocationProvider
@@ -555,6 +558,7 @@ private fun GpsMapActionControls(
     onShowIncidents: () -> Unit,
     onShowActiveUnits: () -> Unit,
     onShowAll: () -> Unit,
+    onDownloadOfflineMap: () -> Unit,
     onLocate: () -> Unit,
     showPreciseLocationButton: Boolean,
     isLocationRequestInProgress: Boolean,
@@ -587,6 +591,12 @@ private fun GpsMapActionControls(
             enabled = enabled,
             contentDescription = "Fit all visible map locations",
             icon = androidx.compose.material.icons.Icons.Default.Map,
+        )
+        GpsMapIconActionButton(
+            onClick = onDownloadOfflineMap,
+            enabled = true,
+            contentDescription = "Manage offline map package",
+            icon = androidx.compose.material.icons.Icons.Default.CloudDownload,
         )
         when {
             isLocationRequestInProgress -> {
@@ -648,6 +658,12 @@ fun GpsMapScreen(
     val mapDensity = context.resources.displayMetrics.density
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val offlineMapPackages = remember(context.applicationContext) {
+        (context.applicationContext as TacResqApp).container.offlineMapPackages
+    }
+    val offlineMapPackageState by offlineMapPackages.state.collectAsStateWithLifecycle()
+    var showOfflineMapSheet by rememberSaveable { mutableStateOf(false) }
+    var isUsingOfflineMapStyle by remember { mutableStateOf(false) }
     val trackingStatusFlow = remember(trackingController) {
         trackingController?.status ?: MutableStateFlow(ResponderTrackingStatus())
     }
@@ -1109,6 +1125,33 @@ fun GpsMapScreen(
     var incidentClusterSource by remember(context, role) { mutableStateOf<GeoJsonSource?>(null) }
     var responderClusterSource by remember(context, role) { mutableStateOf<GeoJsonSource?>(null) }
     var staleResponderClusterSource by remember(context, role) { mutableStateOf<GeoJsonSource?>(null) }
+
+    fun requestPreferredMapStyle(
+        map: MapLibreMap,
+        styleRequestId: Long,
+        isCurrent: () -> Boolean,
+        onLoaded: () -> Unit,
+    ) {
+        scope.launch {
+            val offlineStyleJson = if (hasValidatedInternet == false) {
+                offlineMapPackages.loadInstalledStyleJson()
+            } else {
+                null
+            }
+            if (!isCurrent()) return@launch
+            val styleBuilder = if (offlineStyleJson != null) {
+                isUsingOfflineMapStyle = true
+                Style.Builder().fromJson(offlineStyleJson)
+            } else {
+                isUsingOfflineMapStyle = false
+                Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)
+            }
+            map.setStyle(styleBuilder) {
+                if (!isCurrent()) return@setStyle
+                onLoaded()
+            }
+        }
+    }
     val mapView = remember(context, role) {
         MapLibre.getInstance(context)
         MapView(context).apply {
@@ -1275,11 +1318,11 @@ fun GpsMapScreen(
                 true
             }
             val styleRequestId = ++mapStyleRequestGeneration
-            map.setStyle(OPENFREEMAP_LIBERTY_STYLE) {
-                if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@setStyle
-                // Style loading is asynchronous and may finish after navigation or
-                // lifecycle disposal. Never let an obsolete MapView mutate Compose state.
-                if (disposed) return@setStyle
+            requestPreferredMapStyle(
+                map = map,
+                styleRequestId = styleRequestId,
+                isCurrent = { !disposed && mapLibreMap === map && mapStyleRequestGeneration == styleRequestId },
+            ) {
                 map.getStyle { style ->
                     if (disposed || mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle
                     landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)
@@ -1542,8 +1585,11 @@ fun GpsMapScreen(
         responderClusterSource = null
         staleResponderClusterSource = null
         val styleRequestId = ++mapStyleRequestGeneration
-        map.setStyle(OPENFREEMAP_LIBERTY_STYLE) {
-            if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@setStyle
+        requestPreferredMapStyle(
+            map = map,
+            styleRequestId = styleRequestId,
+            isCurrent = { mapLibreMap === map && mapStyleRequestGeneration == styleRequestId },
+        ) {
             map.getStyle { style ->
                 if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle
                 landmarkFeatureCount = style.installGpsMapLandmarkLayers(context)
@@ -1561,6 +1607,18 @@ fun GpsMapScreen(
                 mapHeaderBottomPx.takeIf { it > 0 } ?: (180f * mapDensity).roundToInt(),
                 mapDensity,
             )
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(
+        hasValidatedInternet,
+        offlineMapPackageState.installedVersion,
+        mapLibreMap,
+    ) {
+        val shouldUseOfflineStyle = hasValidatedInternet == false &&
+            offlineMapPackageState.installedVersion != null
+        if (mapLibreMap != null && shouldUseOfflineStyle != isUsingOfflineMapStyle) {
+            retryMapLoad()
         }
     }
 
@@ -3207,6 +3265,7 @@ fun GpsMapScreen(
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
                     onShowAll = ::showAllVisiblePoints,
+                    onDownloadOfflineMap = { showOfflineMapSheet = true },
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
                     },
@@ -3231,6 +3290,14 @@ fun GpsMapScreen(
                     },
                 )
             }
+        }
+
+        if (showOfflineMapSheet) {
+            OfflineMapPackageSheet(
+                repository = offlineMapPackages,
+                onDismiss = { showOfflineMapSheet = false },
+                onInstalled = ::retryMapLoad,
+            )
         }
 
       }
