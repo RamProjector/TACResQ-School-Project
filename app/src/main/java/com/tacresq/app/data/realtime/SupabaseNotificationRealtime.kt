@@ -35,7 +35,7 @@ class SupabaseNotificationRealtime(
     override val state: StateFlow<RealtimeConnectionState> = _state
     private val _notificationHints = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val notificationHints: SharedFlow<Unit> = _notificationHints
-    private val _responderLocationHints = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    private val _responderLocationHints = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 16)
     override val responderLocationHints: SharedFlow<Unit> = _responderLocationHints
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
