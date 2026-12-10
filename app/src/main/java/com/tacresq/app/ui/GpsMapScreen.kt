@@ -124,7 +124,6 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
-import com.tacresq.app.TacResqApp
 import com.tacresq.app.data.model.GeoFix
 import com.tacresq.app.data.model.Incident
 import com.tacresq.app.data.model.IncidentStatus
@@ -139,7 +138,6 @@ import com.tacresq.app.data.routing.RoutingProvider
 import com.tacresq.app.location.ResponderLocationTrackingController
 import com.tacresq.app.location.ResponderTrackingStatus
 import com.tacresq.app.ui.common.StatusPill
-import com.tacresq.app.ui.maps.OfflineMapDownloadSheet
 import com.tacresq.app.location.LocationCaptureResult
 import com.tacresq.app.location.LocationSettingsCheck
 import com.tacresq.app.location.LocationProvider
@@ -557,7 +555,6 @@ private fun GpsMapActionControls(
     onShowIncidents: () -> Unit,
     onShowActiveUnits: () -> Unit,
     onShowAll: () -> Unit,
-    onDownloadOfflineMap: () -> Unit,
     onLocate: () -> Unit,
     showPreciseLocationButton: Boolean,
     isLocationRequestInProgress: Boolean,
@@ -590,12 +587,6 @@ private fun GpsMapActionControls(
             enabled = enabled,
             contentDescription = "Fit all visible map locations",
             icon = androidx.compose.material.icons.Icons.Default.Map,
-        )
-        GpsMapIconActionButton(
-            onClick = onDownloadOfflineMap,
-            enabled = enabled,
-            contentDescription = "Save the visible map area for offline use",
-            icon = androidx.compose.material.icons.Icons.Default.CloudDownload,
         )
         when {
             isLocationRequestInProgress -> {
@@ -657,9 +648,6 @@ fun GpsMapScreen(
     val mapDensity = context.resources.displayMetrics.density
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val offlineMapRegions = remember(context.applicationContext) {
-        (context.applicationContext as TacResqApp).container.offlineMapRegions
-    }
     val trackingStatusFlow = remember(trackingController) {
         trackingController?.status ?: MutableStateFlow(ResponderTrackingStatus())
     }
@@ -1100,9 +1088,6 @@ fun GpsMapScreen(
 
 
     var mapLibreMap by remember(context, role) { mutableStateOf<MapLibreMap?>(null) }
-    var showOfflineMapSheet by rememberSaveable { mutableStateOf(false) }
-    var offlineMapBounds by remember { mutableStateOf<LatLngBounds?>(null) }
-    var offlineMapCameraZoom by remember { mutableStateOf(12.0) }
     var mapStyleRequestGeneration by remember(context, role) { mutableStateOf(0L) }
     var mapStyleLoaded by remember(context, role) { mutableStateOf(false) }
     var mapDataLoaded by remember(context, role) { mutableStateOf(false) }
@@ -1577,22 +1562,6 @@ fun GpsMapScreen(
                 mapDensity,
             )
         }
-    }
-
-    fun openOfflineMapSheet() {
-        val map = mapLibreMap
-        if (map == null || !mapStyleLoaded) {
-            locationStatus = "Map is still loading. Try again when the map is ready."
-            return
-        }
-        val bounds = runCatching { map.projection.visibleRegion.latLngBounds }.getOrNull()
-        if (bounds == null) {
-            locationStatus = "The visible map area is not available yet. Move the map slightly and try again."
-            return
-        }
-        offlineMapBounds = bounds
-        offlineMapCameraZoom = map.cameraPosition.zoom
-        showOfflineMapSheet = true
     }
 
     val locationSettingsLauncher = rememberLauncherForActivityResult(
@@ -3238,7 +3207,6 @@ fun GpsMapScreen(
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
                     onShowAll = ::showAllVisiblePoints,
-                    onDownloadOfflineMap = ::openOfflineMapSheet,
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
                     },
@@ -3265,17 +3233,6 @@ fun GpsMapScreen(
             }
         }
 
-        if (showOfflineMapSheet) {
-            val bounds = offlineMapBounds
-            if (bounds != null) {
-                OfflineMapDownloadSheet(
-                    manager = offlineMapRegions,
-                    bounds = bounds,
-                    cameraZoom = offlineMapCameraZoom,
-                    onDismiss = { showOfflineMapSheet = false },
-                )
-            }
-        }
       }
     }
 }
