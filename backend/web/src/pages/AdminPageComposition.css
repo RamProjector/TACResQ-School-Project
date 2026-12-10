@@ -277,12 +277,24 @@
   text-align: right;
 }
 
-/* Settings and continuity: section dividers replace repeated mini-panels. */
+/* Settings is a flat workspace: no second panel shell around its controls. */
+.admin-workspace .admin-settings-panel {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-workspace .admin-settings-panel > .admin-panel__heading {
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--admin-line);
+  background: transparent;
+}
 .admin-workspace .admin-settings-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0 22px;
-  margin: 0 22px 18px;
+  margin: 0 0 18px;
   padding: 0;
   border: 0;
   border-bottom: 1px solid var(--admin-line);
@@ -338,7 +350,7 @@
   box-shadow: 0 1px 3px rgba(35, 61, 49, .1);
 }
 .admin-workspace .admin-settings-grid {
-  padding: 0 22px 12px;
+  padding: 0 0 12px;
 }
 .admin-workspace .admin-recovery-grid {
   padding-inline: 20px;
@@ -355,7 +367,7 @@
   justify-content: flex-start;
   gap: 12px;
   margin: 0;
-  padding: 12px 22px 0;
+  padding: 12px 0 0;
   border-top: 0;
 }
 .admin-workspace .admin-recovery-status {
