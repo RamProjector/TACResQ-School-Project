@@ -17,9 +17,16 @@ UPDATE public.profiles
    SET role = 'admin', account_status = 'active'
  WHERE auth_user_id = '00000000-0000-4000-8000-000000000212';
 
-UPDATE public.profiles
-   SET role = 'requester', account_status = 'suspended'
- WHERE auth_user_id = '00000000-0000-4000-8000-000000000213';
+UPDATE public.profiles AS suspended_requester
+   SET role = 'requester',
+       account_status = 'suspended',
+       suspended_at = statement_timestamp(),
+       suspended_by = (
+         SELECT id FROM public.profiles
+          WHERE auth_user_id = '00000000-0000-4000-8000-000000000212'
+       ),
+       suspension_reason = 'Synthetic offline map storage authorization test'
+ WHERE suspended_requester.auth_user_id = '00000000-0000-4000-8000-000000000213';
 
 INSERT INTO storage.objects (bucket_id, name, metadata)
 VALUES

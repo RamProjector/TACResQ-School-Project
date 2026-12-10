@@ -23,6 +23,6 @@ assert "BottomSheetScaffold(" in SOURCE
 assert "sheetPeekHeight = 120.dp" in SOURCE
 assert "BottomSheetDefaults.DragHandle()" in SOURCE
 assert "MapLibre.getInstance(context)" in SOURCE
-assert "map.setStyle(OPENFREEMAP_LIBERTY_STYLE)" in SOURCE
+assert "Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)" in SOURCE
 
 print("PASS: GPS map uses MapLibre/OpenFreeMap Liberty and preserves visible map-data attribution.")

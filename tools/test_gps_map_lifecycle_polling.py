@@ -49,7 +49,7 @@ class GpsMapLifecyclePollingTests(unittest.TestCase):
     def test_initial_and_retry_style_callbacks_reject_stale_generations(self):
         self.assertIn("var mapStyleRequestGeneration by remember(context, role)", self.source)
         self.assertGreaterEqual(self.source.count("mapStyleRequestGeneration != styleRequestId"), 2)
-        self.assertIn("if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@setStyle", self.source)
+        self.assertIn("isCurrent = { mapLibreMap === map && mapStyleRequestGeneration == styleRequestId }", self.source)
         self.assertIn("if (mapLibreMap !== map || mapStyleRequestGeneration != styleRequestId) return@getStyle", self.source)
 
     def test_map_view_forwards_the_complete_maplibre_lifecycle(self):

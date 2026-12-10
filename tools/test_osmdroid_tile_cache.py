@@ -14,7 +14,7 @@ assert "org.osmdroid" not in requester
 # OpenFreeMap Liberty is a public vector style and requires no embedded provider key.
 assert 'OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"' in source
 assert "MapLibre.getInstance(context)" in source
-assert "map.setStyle(OPENFREEMAP_LIBERTY_STYLE)" in source
+assert "Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)" in source
 assert "apiKey" not in source and "accessToken" not in source
 
 # The native map lifecycle is explicitly forwarded from the Compose destination.
@@ -50,7 +50,7 @@ assert "No requester identity or incident narrative" not in source
 
 assert 'REQUESTER_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"' in requester
 assert "MapLibre.getInstance(context)" in requester
-assert "map.setStyle(REQUESTER_MAP_STYLE_URL)" in requester
+assert "Style.Builder().fromUri(REQUESTER_MAP_STYLE_URL)" in requester
 assert "map.addOnCameraIdleListener" in requester
 assert "centerCoordinates.value = target.latitude to target.longitude" in requester
 assert "enabled = canConfirmRequesterMapLocation(" in requester
