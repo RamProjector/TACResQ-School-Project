@@ -17,6 +17,7 @@ import com.tacresq.app.data.realtime.SupabaseNotificationRealtime
 import com.tacresq.app.data.routing.RoutingProvider
 import com.tacresq.app.data.routing.RenderRoutingClientFactory
 import com.tacresq.app.data.routing.ValhallaLocalRoutingProvider
+import com.tacresq.app.data.routing.RoutingProviderSelector
 import com.tacresq.app.location.LocationProvider
 import com.tacresq.app.location.ResponderLocationTrackingController
 import com.tacresq.app.notifications.PushTokenCoordinator
@@ -61,11 +62,15 @@ class AppContainer(context: Context) {
     val offlineMapPackages = OfflineMapPackageRepository(appContext.filesDir, api as? TacOfflineMapApi)
     val localRoutingProvider = ValhallaLocalRoutingProvider(appContext, offlineMapPackages)
     val responderLocationTracking = ResponderLocationTrackingController(appContext)
-    /** Fake/demo sessions and builds without an explicit route opt-in never contact live routing. */
-    val routingProvider: RoutingProvider? = runCatching {
+    /** The installed offline graph is preferred; online routing remains an explicit disclosed option. */
+    private val onlineRoutingProvider: RoutingProvider? = runCatching {
         if (AppConfig.USE_FAKE_API || !AppConfig.ROUTE_PREVIEW_ENABLED) null
         else RenderRoutingClientFactory.create(AppConfig.BASE_URL) { tokenHolder.value }
     }.getOrNull()
+
+    /** Demo builds never route; Supabase builds disclose and select one provider before sending coordinates. */
+    val routingProvider: RoutingProvider? = if (AppConfig.USE_FAKE_API) null else
+        RoutingProviderSelector(localRoutingProvider, onlineRoutingProvider)
 
     fun close() {
         localRoutingProvider.close()
