@@ -7,6 +7,8 @@
 **Scope:** Admin web, Supabase Auth/Postgres, trusted event ingestion, Render bridge where applicable  
 **Safety:** This specification does not apply migrations, change Auth settings, write test data, change RLS/grants, or deploy services.
 
+**Current implementation update (2026-12-10):** The read-only Supabase Auth session inventory is implemented in the top-level Security workspace and per-account Users & roles details. The current System Logs investigation feed also includes allowlisted projections for `api_operation_logs` and `auth.audit_log_entries` when source rows are available. This dated specification's earlier problem statement and target-architecture sections are historical; use `docs/admin-portal-technical-status.md` for current source-population and deployment limitations. Personal account protection is now reached through the top-level Security destination, not Settings → Sign-in & security.
+
 ## 1. Problem statement
 
 The Settings → Sign-in & security workspace is not a session inventory or a security-alert engine. Its current-session MFA status is working against Supabase Auth's current browser session, while the global sign-out action revokes refreshable sessions for the current account. It does not list sessions belonging to other users, associate sessions with trusted devices, or correlate all security event sources.
