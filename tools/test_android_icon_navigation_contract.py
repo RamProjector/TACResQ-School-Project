@@ -68,7 +68,7 @@ assert 'Text("Refresh status")' in status_refresh_action
 device_history_action = devices.split('TextButton(onClick = { loadHistory(device) })', 1)[1].split('if (device.trustStatus != "revoked")', 1)[0]
 assert "Icons.Filled.History" in device_history_action
 assert 'Text("View history")' in device_history_action
-device_revoke_action = devices.split('OutlinedButton(onClick = { selected = device;', 1)[1].split('}', 1)[0]
+device_revoke_action = devices.split('if (device.trustStatus != "revoked")', 1)[1].split('if (device.revokedAt != null)', 1)[0]
 assert "Icons.Filled.Block" in device_revoke_action
 assert 'Text("Revoke")' in device_revoke_action
 device_retry_action = devices.split('TextButton(onClick = { historyDevice?.let { loadHistory(it) } })', 1)[1].split('} else if (history.isEmpty())', 1)[0]
