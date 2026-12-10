@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
 import java.io.FileInputStream
@@ -24,7 +23,6 @@ import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipInputStream
-import kotlin.math.max
 
 data class OfflineMapPackageBounds(
     @SerializedName("west") val west: Double,
@@ -167,7 +165,7 @@ class OfflineMapPackageRepository(
                     return@withLock Result.success(Unit)
                 }
 
-                val requiredSpace = manifest.packageSizeBytes * 2L + 20L * 1024L * 1024L
+                val requiredSpace = MAX_EXTRACTED_BYTES + manifest.packageSizeBytes + 20L * 1024L * 1024L
                 installRoot.mkdirs()
                 if (installRoot.usableSpace < requiredSpace) {
                     throw IOException("Free at least ${formatMegabytes(requiredSpace)} of device storage before installing the offline map.")
@@ -180,14 +178,16 @@ class OfflineMapPackageRepository(
                     error = null,
                 )
 
-                archiveFile = File(installRoot, ".${manifest.packageVersion}-${UUID.randomUUID()}.zip.part")
-                downloadArchive(manifest, archiveFile)
+                val archive = File(installRoot, ".${manifest.packageVersion}-${UUID.randomUUID()}.zip.part")
+                archiveFile = archive
+                downloadArchive(manifest, archive)
 
-                stagingDirectory = File(installRoot, ".staging-${manifest.packageVersion}-${UUID.randomUUID()}")
-                if (!stagingDirectory.mkdirs()) {
+                val staging = File(installRoot, ".staging-${manifest.packageVersion}-${UUID.randomUUID()}")
+                stagingDirectory = staging
+                if (!staging.mkdirs()) {
                     throw IOException("Could not create the offline map staging directory.")
                 }
-                extractAndVerify(manifest, archiveFile, stagingDirectory)
+                extractAndVerify(manifest, archive, staging)
 
                 val finalDirectory = File(installRoot, manifest.packageVersion)
                 if (finalDirectory.exists()) {
@@ -252,15 +252,7 @@ class OfflineMapPackageRepository(
             throw IOException("The offline map manifest is not available in Supabase Storage (HTTP ${response.code()}).")
         }
         val body = response.body() ?: throw IOException("The offline map manifest response was empty.")
-        val manifestText = body.use {
-            if (it.contentLength() > MAX_MANIFEST_BYTES) {
-                throw IOException("The offline map manifest is larger than the supported limit.")
-            }
-            it.string()
-        }
-        if (manifestText.toByteArray(Charsets.UTF_8).size > MAX_MANIFEST_BYTES) {
-            throw IOException("The offline map manifest is larger than the supported limit.")
-        }
+        val manifestText = body.use { readLimitedText(it, MAX_MANIFEST_BYTES) }
         val raw = runCatching { gson.fromJson(manifestText, RawManifest::class.java) }
             .getOrElse { throw IOException("The offline map manifest is invalid JSON.", it) }
             ?: throw IOException("The offline map manifest was empty.")
@@ -479,7 +471,7 @@ class OfflineMapPackageRepository(
         val sourceUrls = sources.entrySet().mapNotNull { (_, value) ->
             value.takeIf { it.isJsonObject }?.asJsonObject?.get("url")?.takeIf { it.isJsonPrimitive }?.asString
         }
-        require(sourceUrls.isNotEmpty() && sourceUrls.all {
+        require(sourceUrls.size == sources.size() && sourceUrls.isNotEmpty() && sourceUrls.all {
             it == "pmtiles://file://$PMTILES_TOKEN"
         }) { "The local MapLibre style must use only the packaged PMTiles source." }
         val glyphs = root.get("glyphs")?.asString.orEmpty()
@@ -489,9 +481,6 @@ class OfflineMapPackageRepository(
         }
         require(sprite == "file://$PACKAGE_DIR_TOKEN/sprites/v4/light") {
             "The local MapLibre style must use its packaged sprite assets."
-        }
-        require(!style.contains("http://") && !style.contains("https://")) {
-            "The offline MapLibre style must not depend on remote map resources."
         }
     }
 
@@ -528,6 +517,23 @@ class OfflineMapPackageRepository(
             ?.takeIf { File(File(installRoot, it), STYLE_FILE).isFile }
     }
 
+    private fun readLimitedText(body: okhttp3.ResponseBody, limit: Long): String {
+        if (body.contentLength() > limit) throw IOException("The offline map manifest is larger than the supported limit.")
+        val output = java.io.ByteArrayOutputStream()
+        body.byteStream().use { input ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (output.size().toLong() + count > limit) {
+                    throw IOException("The offline map manifest is larger than the supported limit.")
+                }
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+
     private fun hasFilesUnder(directory: File): Boolean =
         directory.isDirectory && directory.walkTopDown().any { it.isFile && it.length() > 0L }
 
@@ -548,10 +554,13 @@ class OfflineMapPackageRepository(
         toHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     private fun toHex(bytes: ByteArray): String =
-        bytes.joinToString("") { "%02x".format(Locale.ROOT, it) }
+        bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
-    private fun encodeAbsolutePath(file: File): String =
-        file.absolutePath.toByteArray(Charsets.UTF_8).toString(Charsets.UTF_8).replace(" ", "%20")
+    private fun encodeAbsolutePath(file: File): String = file.absolutePath
+        .replace("%", "%25")
+        .replace(" ", "%20")
+        .replace("#", "%23")
+        .replace("?", "%3F")
 
     private fun formatMegabytes(bytes: Long): String =
         String.format(Locale.US, "%.1f MB", bytes.toDouble() / (1024.0 * 1024.0))
