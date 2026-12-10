@@ -85,7 +85,7 @@ class OfflineMapPackageRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : OfflineRoutingPackageSource {
     companion object {
-        const val STORAGE_BUCKET = "tacresq-map-packages"
+        const val STORAGE_BUCKET = TacOfflineMapApi.STORAGE_BUCKET
         const val MANIFEST_PATH = "tacloban/manifest.json"
         const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
         private const val MAX_MANIFEST_BYTES = 64L * 1024L
