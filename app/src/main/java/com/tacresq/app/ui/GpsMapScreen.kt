@@ -2895,10 +2895,10 @@ fun GpsMapScreen(
                             onFocusOnMap = ::focusIncidentOnMap,
                             onNavigate = requestRoute,
                             onStartNavigation = if (
-                                canStartLiveNavigation(selectedIncident) && routeProviderRecipient != null &&
+                                canStartLiveNavigation(selectedIncident) && (routeProviderRecipient != null || routeProviderOnDevice) &&
                                 !(trackingStatus.navigationActive && trackingStatus.incidentId == selectedIncident.id)
                             ) ({ incident -> beginLiveNavigation(incident) }) else null,
-                            liveNavigationProviderRecipient = routeProviderRecipient,
+                            liveNavigationProviderRecipient = routeProviderRecipient ?: if (routeProviderOnDevice) "This device only (offline routing; coordinates are not sent to an external routing provider)" else null,
                             liveNavigationUnavailableMessage = liveNavigationUnavailableMessage(selectedIncident),
                         )
                     }
@@ -3047,7 +3047,7 @@ fun GpsMapScreen(
                                     onFocusOnMap = ::focusIncidentOnMap,
                                     onNavigate = requestRoute,
                                     onStartNavigation = if (
-                                        canStartLiveNavigation(incident) && routeProviderRecipient != null &&
+                                        canStartLiveNavigation(incident) && (routeProviderRecipient != null || routeProviderOnDevice) &&
                                         !(trackingStatus.navigationActive && trackingStatus.incidentId == incident.id)
                                     ) ({ selected -> beginLiveNavigation(selected) }) else null,
                                     liveNavigationProviderRecipient = routeProviderRecipient,
