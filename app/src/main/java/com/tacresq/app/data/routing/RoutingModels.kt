@@ -54,6 +54,8 @@ data class RouteResult(
 data class RouteProviderDisclosure(
     @SerializedName("provider_id") val providerId: String,
 ) {
+    fun isOnDevice(): Boolean = providerId == "embedded_valhalla"
+
     fun consentRecipient(): String? = when (providerId) {
         "geoapify" -> "Geoapify, an external routing provider"
         "private_osrm" -> "TACResQ's privately operated OSRM routing service"
@@ -62,7 +64,7 @@ data class RouteProviderDisclosure(
 }
 
 /**
- * Implementations must call a configured, maintained routing service.
+ * Implementations use a configured routing service or an explicitly bundled on-device engine.
  * Do not hard-code a community demo endpoint into the production app.
  */
 interface RoutingProvider {
