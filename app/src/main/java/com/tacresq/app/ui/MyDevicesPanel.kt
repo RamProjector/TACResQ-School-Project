@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -242,9 +246,13 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                             Text("Last seen ${deviceDate(device.lastSeenAt)} · Last verified ${deviceDate(device.lastVerifiedAt)}", style = MaterialTheme.typography.bodySmall)
                             Text("${device.activeSessionBindings} active registry session binding(s)", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { loadHistory(device) }) { Text("View history") }
+                                TextButton(onClick = { loadHistory(device) }) {
+                                    Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                                    Text("View history")
+                                }
                                 if (device.trustStatus != "revoked") {
                                     OutlinedButton(onClick = { selected = device; reason = ""; actionError = null }, enabled = !busy) {
+                                        Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
                                         Text("Revoke")
                                     }
                                 }
@@ -297,7 +305,10 @@ fun MyDevicesPanel(repository: TacRepository, userId: Long) {
                 if (historyLoading) Text("Loading history…")
                 else if (historyError != null) {
                     Text(historyError!!, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { historyDevice?.let { loadHistory(it) } }) { Text("Retry history") }
+                    TextButton(onClick = { historyDevice?.let { loadHistory(it) } }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                        Text("Retry history")
+                    }
                 } else if (history.isEmpty()) Text("No device security events are recorded.")
                 else history.forEach { event ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
