@@ -2,7 +2,6 @@ package com.tacresq.app
 
 import android.content.Context
 import com.tacresq.app.data.local.SessionStore
-import com.tacresq.app.data.maps.OfflineMapRegionManager
 import com.tacresq.app.data.remote.ApiClient
 import com.tacresq.app.data.remote.FakeTacApi
 import com.tacresq.app.data.remote.SupabaseTacApi
@@ -56,7 +55,6 @@ class AppContainer(context: Context) {
     }
     val pushTokenCoordinator = PushTokenCoordinator(appContext, appScope)
     val locationProvider = LocationProvider(appContext)
-    val offlineMapRegions = OfflineMapRegionManager(appContext)
     val responderLocationTracking = ResponderLocationTrackingController(appContext)
     /** Fake/demo sessions and builds without an explicit route opt-in never contact live routing. */
     val routingProvider: RoutingProvider? = runCatching {
