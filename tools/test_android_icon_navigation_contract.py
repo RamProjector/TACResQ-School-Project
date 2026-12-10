@@ -110,4 +110,18 @@ assert 'Text("Edit location")' in sos_review
 assert 'contentDescription = "Remove ${uri.lastPathSegment ?: "selected evidence"}"' in sos_review
 assert 'Text("Send SOS", fontWeight = FontWeight.Bold)' in sos_review
 
+# Chat error actions use accessible refresh/dismiss icons instead of generic text links.
+chat = (ROOT / "app/src/main/java/com/tacresq/app/ui/chat/IncidentChatScreen.kt").read_text(encoding="utf-8")
+chat_error_actions = chat.split("state.error?.let { message ->", 1)[1].split("if (state.loading && state.items.isEmpty())", 1)[0]
+assert 'contentDescription = "Retry loading conversation"' in chat_error_actions
+assert 'contentDescription = "Dismiss conversation error"' in chat_error_actions
+assert "TextButton(onClick = { vm.refresh(incidentId) })" not in chat_error_actions
+assert "TextButton(onClick = vm::dismissError)" not in chat_error_actions
+
+# Responder recovery remains clearly labelled, with a matching refresh vector.
+responder = (ROOT / "app/src/main/java/com/tacresq/app/ui/responder/ResponderScreen.kt").read_text(encoding="utf-8")
+responder_retry = responder.split('Text("Claimable requests unavailable")', 1)[1].split("if (state.dutyStatus == DutyStatus.AVAILABLE && state.claimableIncidents.isNotEmpty())", 1)[0]
+assert "Icons.Filled.Refresh" in responder_retry
+assert 'Text("Retry")' in responder_retry
+
 print("Android icon/navigation contract OK: semantic vector controls, accessible back navigation, and deduplicated refresh.")
