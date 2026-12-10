@@ -38,6 +38,7 @@ data class OfflineMapPackageManifest(
     @SerializedName("osm_snapshot") val osmSnapshot: String,
     @SerializedName("package_path") val packagePath: String,
     @SerializedName("package_size_bytes") val packageSizeBytes: Long,
+    @SerializedName("map_extracted_size_bytes") val mapExtractedSizeBytes: Long,
     @SerializedName("package_sha256") val packageSha256: String,
     @SerializedName("pmtiles_sha256") val pmtilesSha256: String,
     @SerializedName("style_template_sha256") val styleTemplateSha256: String,
@@ -46,6 +47,7 @@ data class OfflineMapPackageManifest(
     @SerializedName("valhalla_graph_sha256") val valhallaGraphSha256: String,
     @SerializedName("valhalla_support_path") val valhallaSupportPath: String,
     @SerializedName("valhalla_support_size_bytes") val valhallaSupportSizeBytes: Long,
+    @SerializedName("valhalla_support_extracted_size_bytes") val valhallaSupportExtractedSizeBytes: Long,
     @SerializedName("valhalla_support_sha256") val valhallaSupportSha256: String,
     @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String,
     @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String,
@@ -107,6 +109,7 @@ class OfflineMapPackageRepository(
         @SerializedName("osm_snapshot") val osmSnapshot: String?,
         @SerializedName("package_path") val packagePath: String?,
         @SerializedName("package_size_bytes") val packageSizeBytes: Long?,
+        @SerializedName("map_extracted_size_bytes") val mapExtractedSizeBytes: Long?,
         @SerializedName("package_sha256") val packageSha256: String?,
         @SerializedName("pmtiles_sha256") val pmtilesSha256: String?,
         @SerializedName("style_template_sha256") val styleTemplateSha256: String?,
@@ -115,6 +118,7 @@ class OfflineMapPackageRepository(
         @SerializedName("valhalla_graph_sha256") val valhallaGraphSha256: String?,
         @SerializedName("valhalla_support_path") val valhallaSupportPath: String?,
         @SerializedName("valhalla_support_size_bytes") val valhallaSupportSizeBytes: Long?,
+        @SerializedName("valhalla_support_extracted_size_bytes") val valhallaSupportExtractedSizeBytes: Long?,
         @SerializedName("valhalla_support_sha256") val valhallaSupportSha256: String?,
         @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String?,
         @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String?,
@@ -192,9 +196,9 @@ class OfflineMapPackageRepository(
                     return@withLock Result.success(Unit)
                 }
 
-                val requiredSpace = MAX_EXTRACTED_BYTES + MAX_SUPPORT_EXTRACTED_BYTES +
-                    manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes +
-                    20L * 1024L * 1024L
+                val requiredSpace = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes +
+                    manifest.valhallaSupportSizeBytes + manifest.mapExtractedSizeBytes +
+                    manifest.valhallaSupportExtractedSizeBytes + 20L * 1024L * 1024L
                 installRoot.mkdirs()
                 if (installRoot.usableSpace < requiredSpace) {
                     throw IOException("Free at least ${formatMegabytes(requiredSpace)} of device storage before installing the offline map.")
@@ -345,6 +349,7 @@ class OfflineMapPackageRepository(
             osmSnapshot = raw.osmSnapshot.orEmpty(),
             packagePath = raw.packagePath.orEmpty(),
             packageSizeBytes = raw.packageSizeBytes ?: 0L,
+            mapExtractedSizeBytes = raw.mapExtractedSizeBytes ?: 0L,
             packageSha256 = raw.packageSha256.orEmpty().lowercase(Locale.ROOT),
             pmtilesSha256 = raw.pmtilesSha256.orEmpty().lowercase(Locale.ROOT),
             styleTemplateSha256 = raw.styleTemplateSha256.orEmpty().lowercase(Locale.ROOT),
@@ -353,6 +358,7 @@ class OfflineMapPackageRepository(
             valhallaGraphSha256 = raw.valhallaGraphSha256.orEmpty().lowercase(Locale.ROOT),
             valhallaSupportPath = raw.valhallaSupportPath.orEmpty(),
             valhallaSupportSizeBytes = raw.valhallaSupportSizeBytes ?: 0L,
+            valhallaSupportExtractedSizeBytes = raw.valhallaSupportExtractedSizeBytes ?: 0L,
             valhallaSupportSha256 = raw.valhallaSupportSha256.orEmpty().lowercase(Locale.ROOT),
             valhallaAdminSha256 = raw.valhallaAdminSha256.orEmpty().lowercase(Locale.ROOT),
             valhallaTimezoneSha256 = raw.valhallaTimezoneSha256.orEmpty().lowercase(Locale.ROOT),
@@ -383,6 +389,12 @@ class OfflineMapPackageRepository(
             manifest.valhallaSupportSizeBytes in 1L..MAX_PACKAGE_BYTES
         ) {
             "Each offline map or routing artifact must fit the 50 MB Supabase Storage file limit."
+        }
+        require(manifest.mapExtractedSizeBytes in 1L..MAX_EXTRACTED_BYTES) {
+            "The extracted offline map package exceeds the supported size."
+        }
+        require(manifest.valhallaSupportExtractedSizeBytes in 1L..MAX_SUPPORT_EXTRACTED_BYTES) {
+            "The extracted Valhalla support databases exceed the supported size."
         }
         require(SHA256_PATTERN.matches(manifest.packageSha256)) { "The offline map package checksum is invalid." }
         require(SHA256_PATTERN.matches(manifest.pmtilesSha256)) { "The PMTiles checksum is invalid." }
@@ -520,6 +532,9 @@ class OfflineMapPackageRepository(
                 zip.closeEntry()
             }
         }
+        require(extractedBytes == manifest.mapExtractedSizeBytes) {
+            "The extracted map package size did not match its manifest."
+        }
 
         val pmtilesFile = File(stagingDirectory, PMTILES_FILE)
         val graphFile = File(stagingDirectory, VALHALLA_GRAPH_FILE)
@@ -627,6 +642,9 @@ class OfflineMapPackageRepository(
         }
         require(extracted == allowedFiles) {
             "The Valhalla support archive must include both admin.sqlite and tz_world.sqlite."
+        }
+        require(extractedBytes == manifest.valhallaSupportExtractedSizeBytes) {
+            "The extracted Valhalla support database size did not match its manifest."
         }
         val admin = File(stagingDirectory, VALHALLA_ADMIN_FILE)
         val timezone = File(stagingDirectory, VALHALLA_TIMEZONE_FILE)
