@@ -71,7 +71,7 @@ fun OfflineMapPackageSheet(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "${formatMegabytes(manifest.packageSizeBytes)} · zoom ${manifest.minZoom}–${manifest.maxZoom} · OSM snapshot ${formatSnapshot(manifest.osmSnapshot)}",
+                    "${formatMegabytes(manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes)} · zoom ${manifest.minZoom}–${manifest.maxZoom} · OSM snapshot ${formatSnapshot(manifest.osmSnapshot)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -133,7 +133,7 @@ fun OfflineMapPackageSheet(
             }
 
             Text(
-                "The offline package contains the basemap only. Incident records, responder locations, routing updates, and messages still require a connection.",
+                "The package includes the basemap and local routing graph. Incident records, responder locations, messages, and live updates still require a connection.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp),
