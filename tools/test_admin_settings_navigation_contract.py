@@ -58,7 +58,16 @@ assert "padding: 0 1px 10px" in settings_nav_item_rule
 settings_nav_active_rule = COMPOSITION.split(".admin-workspace .admin-settings-nav__item--active {", 1)[1].split("}", 1)[0]
 assert "box-shadow: inset 0 -2px 0" in settings_nav_active_rule
 assert ".admin-workspace .admin-continuity-nav {" in COMPOSITION
-assert ".admin-workspace .admin-settings-grid {\n  padding: 0 22px 12px;" in COMPOSITION
+settings_panel_rule = COMPOSITION.split(".admin-workspace .admin-settings-panel {", 1)[1].split("}", 1)[0]
+assert "border: 0" in settings_panel_rule
+assert "border-radius: 0" in settings_panel_rule
+assert "background: transparent" in settings_panel_rule
+assert "box-shadow: none" in settings_panel_rule
+settings_heading_rule = COMPOSITION.split(".admin-workspace .admin-settings-panel > .admin-panel__heading {", 1)[1].split("}", 1)[0]
+assert "padding: 0 0 14px" in settings_heading_rule
+assert "background: transparent" in settings_heading_rule
+assert ".admin-workspace .admin-settings-grid {\n  padding: 0 0 12px;" in COMPOSITION
+assert ".admin-workspace .admin-settings-actions {" in COMPOSITION
 assert "justify-content: flex-start" in COMPOSITION
 assert "border-top: 0" in COMPOSITION
 assert 'admin-settings-nav__item--active' in CSS
