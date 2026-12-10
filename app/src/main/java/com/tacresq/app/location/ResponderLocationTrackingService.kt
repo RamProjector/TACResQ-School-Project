@@ -390,7 +390,7 @@ class ResponderLocationTrackingService : Service() {
                             } else {
                                 val queuedEventId = repository.cacheResponderLocation(user.id, incidentId, capture.fix).getOrNull()
                                 val eventId = queuedEventId ?: java.util.UUID.randomUUID().toString()
-                                val result = repository.recordResponderLocation(incidentId, capture.fix, eventId)
+                                val result = repository.recordResponderLocation(incidentId, capture.fix, eventId, expectedOwnerUserId = user.id)
                                 if (!isActiveSession(incidentId, sessionId)) return@collect
                                 val failure = result.exceptionOrNull()
                                 if (failure == null) {

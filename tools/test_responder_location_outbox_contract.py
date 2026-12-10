@@ -19,6 +19,9 @@ assert 'clearPendingResponderLocation(it)' in service
 assert 'clearPendingResponderLocationForIncident(incidentId)' in service
 assert 'clearPendingResponderLocationForIncident(stoppedIncidentId)' in service
 assert 'catch (cancelled: CancellationException)' in repository
+assert 'activeUserId == ownerUserId' in repository
+assert 'activeUserId != expectedOwnerUserId' in repository
+assert 'expectedOwnerUserId = user.id' in service
 assert '@POST("rest/v1/rpc/api_record_location_v3")' in api
 assert 'return rpc.recordLocation(request)' in api
 assert 'return if (bridgeRpc != null) bridgeRpc.recordLocation(request)' not in api
@@ -26,6 +29,7 @@ assert 'client_event_id uuid' in migration
 assert 'CREATE UNIQUE INDEX' in migration
 assert 'pg_advisory_xact_lock(actor_id)' in migration
 assert migration.index('IF result_id IS NOT NULL THEN') < migration.index("interval '8 seconds'")
+assert 'Location event identifier was reused with a different payload' in migration
 assert "incident_status IS DISTINCT FROM 'en_route'" in migration
 assert "assignment_status IS DISTINCT FROM 'en_route'" in migration
 assert "interval '15 minutes'" in migration

@@ -1177,6 +1177,8 @@ class TacRepository(
     /** Save the latest fix before network I/O; older unsent fixes are coalesced. */
     suspend fun cacheResponderLocation(ownerUserId: Long, incidentId: Long, fix: GeoFix): Result<String> {
         return try {
+            val activeUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+            require(activeUserId == ownerUserId) { "The signed-in responder changed before the location could be queued." }
             Result.success(
                 store.savePendingResponderLocation(
                     SessionStore.PendingResponderLocation(
@@ -1210,7 +1212,14 @@ class TacRepository(
         incidentId: Long,
         fix: GeoFix,
         clientEventId: String = java.util.UUID.randomUUID().toString(),
+        expectedOwnerUserId: Long? = null,
     ): Result<Long> = call {
+        if (expectedOwnerUserId != null) {
+            val activeUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+            if (activeUserId != expectedOwnerUserId) {
+                throw ApiException("The signed-in responder changed; location sharing must be resumed for the current account.")
+            }
+        }
         api.recordLocation(
             ResponderLocationRequest(
                 incidentId = incidentId,

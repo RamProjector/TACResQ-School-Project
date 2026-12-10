@@ -18,6 +18,10 @@ DECLARE
   incident_status text;
   assignment_status text;
   result_id bigint;
+  existing_latitude double precision;
+  existing_longitude double precision;
+  existing_accuracy real;
+  existing_recorded_at timestamptz;
   recorded_at_value timestamptz := coalesce(p_recorded_at, pg_catalog.now());
 BEGIN
   IF p_client_event_id IS NULL THEN
@@ -55,11 +59,18 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(actor_id);
 
   -- Idempotent retries return the original row before the normal write throttle.
-  SELECT l.id INTO result_id
+  SELECT l.id, l.latitude, l.longitude, l.accuracy_m, l.recorded_at
+    INTO result_id, existing_latitude, existing_longitude, existing_accuracy, existing_recorded_at
     FROM public.location_logs l
    WHERE l.user_id = actor_id AND l.incident_id = p_incident_id
      AND l.client_event_id = p_client_event_id;
   IF result_id IS NOT NULL THEN
+    IF existing_latitude IS DISTINCT FROM p_latitude
+       OR existing_longitude IS DISTINCT FROM p_longitude
+       OR existing_accuracy IS DISTINCT FROM p_accuracy_m
+       OR existing_recorded_at IS DISTINCT FROM recorded_at_value THEN
+      RAISE EXCEPTION 'Location event identifier was reused with a different payload' USING ERRCODE = '22023';
+    END IF;
     RETURN result_id;
   END IF;
 
