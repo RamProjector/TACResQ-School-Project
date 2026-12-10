@@ -24,7 +24,7 @@ Supabase JavaScript auth.signOut({ scope: "global" }) revokes the user's refresh
 
 Supabase Auth has a separate provider-managed Auth Audit Log covering authentication and MFA events, including sign-in, sign-out, token revocation, factor enrollment and factor removal.
 
-Supabase documents Postgres persistence to auth.audit_log_entries as an optional project setting. The TACResQ application has not verified that setting and does not currently query that Auth schema. The dedicated TACResQ Audit History page therefore remains limited to application role-change events.
+The current System Logs investigation feed includes a minimized, allowlisted projection from `auth.audit_log_entries` when Postgres persistence is enabled and rows are available. The repository contract covers this projection, but the latest documented connected-project snapshot reported zero rows in `auth.audit_log_entries`; the separate external Auth Audit Logs stream is not automatically mirrored into that table. Therefore this is conditional source support, not proof of complete authentication-event coverage or a live populated feed.
 
 Before surfacing provider Auth events in TACResQ:
 
@@ -35,13 +35,13 @@ Before surfacing provider Auth events in TACResQ:
 5. Preserve source labels and event types; do not merge provider events into the role-change table or imply that application role-change events and provider authentication events share the same writer.
 6. Confirm whether Auth audit events are available with the project's current plan and configuration before promising retention or completeness.
 
-## Not implemented
+## Remaining limitations
 
-- Listing a user's active Supabase sessions and device metadata in TACResQ.
-- Selectively revoking another user's Supabase session from the Admin portal.
-- Showing Supabase Auth Audit Log events inside the TACResQ Audit History page.
-- Immediate invalidation of already-issued access-token JWTs.
-- A custom Auth-event ingestion pipeline or alerting system.
+- The read-only Auth-session inventory is implemented for the signed-in administrator and in the per-account Users & roles details. Returned rows are session records, not proof of current validity; the UI must not label them as active solely because they are present.
+- Selective revocation of another user's Supabase session is not implemented and must not be simulated by deleting rows or converting the action into global sign-out.
+- Auth audit projection is present in the System Logs investigation feed, but population depends on the optional `auth.audit_log_entries` persistence setting. The external Auth Audit Logs stream is not ingested automatically.
+- Already-issued access-token JWTs are not immediately invalidated by global sign-out; they remain valid until expiry.
+- A custom Auth-event ingestion pipeline and automatic security-alert engine are not implemented.
 
 ## References
 
