@@ -51,6 +51,34 @@ for marker in (
     "incident-chat-attachments",
 ):
     assert marker in storage_test, f"Storage replay test lacks {marker!r} coverage"
+for marker in (
+    "tacresq-map-packages",
+    "public is false",
+    "52428800",
+    "application/json",
+    "application/zip",
+    "application/x-tar",
+    "object.get_authenticated",
+    "private.tacresq_auth_profile_id()",
+    "private.tacresq_actor_role()",
+    "requester",
+    "responder",
+    "driver",
+    "dispatcher",
+    "tacloban/manifest.json",
+    "valhalla-support",
+):
+    assert marker in offline_map_migration, f"Offline map migration lacks {marker!r}"
+for marker in ("suspended", "admin", "object.get_authenticated", "object.list", "tacresq-map-packages", "tacloban/manifest.json"):
+    assert marker in offline_map_test, f"Offline map Storage test lacks {marker!r}"
+assert "drop policy if exists tacresq_offline_map_package_read" in offline_map_migration
+assert "on conflict (id) do nothing" in offline_map_migration
+assert "for select" in offline_map_migration
+assert "to authenticated" in offline_map_migration
+assert "for insert" not in offline_map_migration
+assert "for update" not in offline_map_migration
+assert "for delete" not in offline_map_migration
+
 media_test = (ROOT / "tools/test_incident_request_media_storage_policies.sql").read_text(encoding="utf-8").lower()
 for marker in ("suspended", "upload", "download", "incident-request-media", "api_finalize_incident_media_upload"):
     assert marker in media_test, f"Requester media replay test lacks {marker!r} coverage"
