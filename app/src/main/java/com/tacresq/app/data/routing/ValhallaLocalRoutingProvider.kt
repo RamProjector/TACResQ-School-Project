@@ -28,7 +28,7 @@ internal fun interface ValhallaEngineFactory {
  * Local routing implementation. Route coordinates are passed only to the embedded Valhalla
  * engine; this provider makes no HTTP requests and never falls back to Render.
  */
-class ValhallaLocalRoutingProvider private constructor(
+class ValhallaLocalRoutingProvider internal constructor(
     private val packageSource: OfflineRoutingPackageSource,
     private val engineFactory: ValhallaEngineFactory,
     private val clockMillis: () -> Long,
@@ -44,17 +44,6 @@ class ValhallaLocalRoutingProvider private constructor(
         Dispatchers.IO,
     )
 
-    internal constructor(
-        context: Context,
-        packageSource: OfflineRoutingPackageSource,
-        engineFactory: ValhallaEngineFactory,
-        clockMillis: () -> Long,
-    ) : this(
-        packageSource,
-        engineFactory,
-        clockMillis,
-        Dispatchers.IO,
-    )
     private val gson = Gson()
     private val engineLock = Any()
     private var engine: ValhallaEngineAdapter? = null
