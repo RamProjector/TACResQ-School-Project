@@ -913,3 +913,13 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 - Update the callable inventory and security crosswalk to remove obsolete request RPC signatures and retain the existing lifecycle RPC as the single Admin transition entry point.
 - Keep the migration repository-only until explicit approval. Exact-head CI, clean Supabase/PostgreSQL replay, SQL authorization checks, Android builds, and browser verification are required before merge.
 - No production migration, live account status change, Auth identity deletion, data cleanup, or deployment is performed by this PR.
+
+
+## Section 189 — Keep Admin Security separate from browser-local Settings
+
+- The current Admin primary navigation is Overview, Users & roles, Security, System logs, and Settings. Period-scoped request analytics remain within Overview; there is no separate Analytics destination in the current route set.
+- Security is the top-level destination for the signed-in administrator's password, primary TOTP, backup authenticator, WebAuthn passkeys, MFA assurance, and current-account Auth-session controls.
+- Settings contains only browser-local Workspace and Accessibility preferences: interface density, default directory page size, contextual guidance, reduced motion, and high contrast. Do not restore password, MFA, passkey, or session controls as Settings subpages.
+- Preserve legacy `?adminPage=settings&adminSettings=security` bookmarks by resolving them to the top-level Security destination. The route mapping is compatibility behavior, not a second Settings security page.
+- Keep security authorization in existing Supabase Auth assurance checks and protected backend operations. This navigation correction does not alter account data, migrations, grants, Auth provider configuration, or production deployment.
+- Regression coverage must verify that Settings exposes only Workspace and Accessibility, Security remains a distinct top-level route, and legacy security bookmarks resolve to Security.
