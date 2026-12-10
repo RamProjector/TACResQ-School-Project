@@ -37,7 +37,7 @@ BEGIN
 
   IF bucket_ids IS DISTINCT FROM ARRAY['incident-chat-attachments', 'incident-request-media', 'tacresq-map-packages']::text[] THEN
     RAISE EXCEPTION
-      'Expected the reviewed private incident media buckets; discovered bucket inventory: %',
+      'Expected the reviewed private Storage buckets; discovered bucket inventory: %',
       bucket_ids;
   END IF;
 
