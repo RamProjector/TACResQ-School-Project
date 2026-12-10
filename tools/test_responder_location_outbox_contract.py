@@ -4,6 +4,8 @@ ROOT = Path(__file__).resolve().parents[1]
 store = (ROOT / "app/src/main/java/com/tacresq/app/data/local/SessionStore.kt").read_text()
 repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
 service = (ROOT / "app/src/main/java/com/tacresq/app/location/ResponderLocationTrackingService.kt").read_text()
+provider = (ROOT / "app/src/main/java/com/tacresq/app/location/LocationProvider.kt").read_text()
+manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
 migration = (ROOT / "supabase/migrations/20261210060000_responder_location_idempotency_outbox.sql").read_text()
 
@@ -18,6 +20,20 @@ assert 'recordResponderLocation(incidentId, capture.fix, eventId)' in service
 assert 'clearPendingResponderLocation(it)' in service
 assert 'clearPendingResponderLocationForIncident(incidentId)' in service
 assert 'clearPendingResponderLocationForIncident(stoppedIncidentId)' in service
+assert 'locationProvider.connectivityRestoredEvents().map { locationProvider.currentResponderFix() }' in service
+assert 'NetworkCapabilities.NET_CAPABILITY_VALIDATED' in provider
+assert 'NetworkCapabilities.NET_CAPABILITY_INTERNET' in provider
+assert 'registerDefaultNetworkCallback(callback)' in provider
+assert 'unregisterNetworkCallback(callback)' in provider
+assert 'setGranularity(Granularity.GRANULARITY_COARSE)' in provider
+assert 'setMaxUpdateAgeMillis(0L)' in provider
+assert 'ACCESS_NETWORK_STATE' in manifest
+assert 'delay(8_500L)' in repository
+assert 'failure?.httpCode == 422' in repository
+assert 'too quickly' in repository
+assert 'failure.hasHttpStatus(401, 403, 404)' in service
+assert 'failure.hasHttpStatus(401, 403, 404, 422)' not in service
+assert 'return write()' in repository
 assert 'catch (cancelled: CancellationException)' in repository
 assert 'activeUserId == ownerUserId' in repository
 assert 'activeUserId != expectedOwnerUserId' in repository

@@ -5,6 +5,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -220,6 +223,100 @@ class LocationProvider(context: Context) {
             close()
         } finally {
             client.removeLocationUpdates(callback)
+        }
+    }
+
+    /** Fetch one fresh approximate fix after validated connectivity returns, even if stationary. */
+    @SuppressLint("MissingPermission")
+    suspend fun currentResponderFix(): LocationCaptureResult {
+        if (!hasApproximatePermission()) return LocationCaptureResult.PermissionDenied
+        when (checkResponderLocationSettings()) {
+            LocationSettingsCheck.Ready -> Unit
+            is LocationSettingsCheck.NeedsResolution -> return LocationCaptureResult.ServicesDisabled
+            LocationSettingsCheck.Unavailable -> return LocationCaptureResult.Unavailable
+        }
+        val request = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+            .setGranularity(Granularity.GRANULARITY_COARSE)
+            .setMaxUpdateAgeMillis(0L)
+            .setDurationMillis(REQUEST_DURATION_MS)
+            .build()
+        val cancellation = CancellationTokenSource()
+        val location = try {
+            withTimeoutOrNull(FIX_TIMEOUT_MS) {
+                client.getCurrentLocation(request, cancellation.token).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SecurityException) {
+            return LocationCaptureResult.PermissionDenied
+        } catch (_: Exception) {
+            return LocationCaptureResult.Unavailable
+        } finally {
+            cancellation.cancel()
+        } ?: return LocationCaptureResult.TimedOut
+
+        if (!location.isValidCurrentFix()) return LocationCaptureResult.InvalidFix
+        val accuracy = location.accuracy.takeIf { location.hasAccuracy() && it.isFinite() && it >= 0f }
+        return LocationCaptureResult.Success(location.toGeoFix(accuracy, precisePermission = false))
+    }
+
+    /**
+     * Emit only when Android's default network transitions to validated internet.
+     * The callback is scoped to the foreground tracking collection and always unregistered.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun connectivityRestoredEvents(): Flow<Unit> = callbackFlow {
+        val connectivityManager = appContext.getSystemService(ConnectivityManager::class.java)
+        if (connectivityManager == null) {
+            close()
+            return@callbackFlow
+        }
+        var activeNetwork: Network? = connectivityManager.activeNetwork
+        var hasValidatedInternet = activeNetwork?.let { network ->
+            connectivityManager.getNetworkCapabilities(network)?.let { capabilities ->
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+        } == true
+
+        fun refresh(network: Network) {
+            activeNetwork = network
+            val validated = connectivityManager.getNetworkCapabilities(network)?.let { capabilities ->
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            } == true
+            if (validated && !hasValidatedInternet) trySend(Unit)
+            hasValidatedInternet = validated
+        }
+
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = refresh(network)
+
+            override fun onLost(network: Network) {
+                if (activeNetwork == network) {
+                    activeNetwork = null
+                    hasValidatedInternet = false
+                }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (activeNetwork == network) {
+                    val validated = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (validated && !hasValidatedInternet) trySend(Unit)
+                    hasValidatedInternet = validated
+                }
+            }
+        }
+        try {
+            connectivityManager.registerDefaultNetworkCallback(callback)
+        } catch (_: SecurityException) {
+            close()
+            return@callbackFlow
+        }
+        awaitClose {
+            runCatching { connectivityManager.unregisterNetworkCallback(callback) }
         }
     }
 

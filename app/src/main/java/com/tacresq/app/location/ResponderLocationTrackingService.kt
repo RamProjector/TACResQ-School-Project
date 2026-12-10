@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
@@ -381,7 +383,10 @@ class ResponderLocationTrackingService : Service() {
                     if (activeIncidentId == null) stopSelf()
                     return
                 }
-                locationProvider.responderForegroundUpdates().collect { capture ->
+                merge(
+                    locationProvider.responderForegroundUpdates(),
+                    locationProvider.connectivityRestoredEvents().map { locationProvider.currentResponderFix() },
+                ).collect { capture ->
                     if (!isActiveSession(incidentId, sessionId)) return@collect
                     when (capture) {
                         is LocationCaptureResult.Success -> {
@@ -401,14 +406,14 @@ class ResponderLocationTrackingService : Service() {
                                         System.currentTimeMillis(),
                                         capture.fix.accuracyM,
                                     )
-                                } else if (failure.hasHttpStatus(401, 403, 404, 422)) {
+                                } else if (failure.hasHttpStatus(401, 403, 404)) {
                                     queuedEventId?.let { runCatching { repository.clearPendingResponderLocation(it) } }
                                     runCatching { repository.clearPendingResponderLocationForIncident(incidentId) }
                                     stopActiveSharing("Location sharing stopped because the session or assignment is no longer authorized.", expectedIncidentId = incidentId, expectedSessionId = sessionId)
                                     if (activeIncidentId == null) stopSelf()
                                     return@collect
                                 } else {
-                                    controller.serviceMessage(incidentId, sessionId, if (queuedEventId != null) "Latest location is saved locally; the next fresh fix replaces it and is sent when connectivity returns." else "Latest location could not be sent and local retry storage is unavailable; TACResQ will retry with the next fresh fix.")
+                                    controller.serviceMessage(incidentId, sessionId, if (queuedEventId != null) "Latest fix remains encrypted locally; the next fresh fix or validated-network recovery attempt will be sent." else "Latest location could not be sent and local retry storage is unavailable; TACResQ will retry with the next fresh fix.")
                                 }
                                 if (isActiveSession(incidentId, sessionId)) {
                                     maybeRecalculateRoute(incidentId, sessionId, capture.fix)

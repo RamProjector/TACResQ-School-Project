@@ -47,6 +47,7 @@ import com.tacresq.app.data.remote.TacChatApi
 import com.tacresq.app.data.remote.UpdateStatusRequest
 import com.tacresq.app.data.remote.UpdateMyIncidentRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1214,26 +1215,37 @@ class TacRepository(
         fix: GeoFix,
         clientEventId: String = java.util.UUID.randomUUID().toString(),
         expectedOwnerUserId: Long? = null,
-    ): Result<Long> = call {
-        if (expectedOwnerUserId != null) {
-            val activeUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
-            if (activeUserId != expectedOwnerUserId) {
-                throw ApiException("The signed-in responder changed; location sharing must be resumed for the current account.")
+    ): Result<Long> {
+        suspend fun write(): Result<Long> = call {
+            if (expectedOwnerUserId != null) {
+                val activeUserId = (sessionState.value as? SessionState.LoggedIn)?.session?.user?.id
+                if (activeUserId != expectedOwnerUserId) {
+                    throw ApiException("The signed-in responder changed; location sharing must be resumed for the current account.")
+                }
+            }
+            val request = ResponderLocationRequest(
+                incidentId = incidentId,
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                accuracyM = fix.accuracyM,
+                recordedAt = Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString(),
+            )
+            val idempotentLocationApi = api as? TacResponderLocationApi
+            if (idempotentLocationApi != null) {
+                idempotentLocationApi.recordLocation(request, clientEventId)
+            } else {
+                api.recordLocation(request)
             }
         }
-        val request = ResponderLocationRequest(
-            incidentId = incidentId,
-            latitude = fix.latitude,
-            longitude = fix.longitude,
-            accuracyM = fix.accuracyM,
-            recordedAt = Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString(),
-        )
-        val idempotentLocationApi = api as? TacResponderLocationApi
-        if (idempotentLocationApi != null) {
-            idempotentLocationApi.recordLocation(request, clientEventId)
-        } else {
-            api.recordLocation(request)
+
+        val result = write()
+        val failure = result.exceptionOrNull() as? ApiException
+        if (failure?.httpCode == 422 && failure.message?.contains("too quickly", ignoreCase = true) == true) {
+            // Retry the identical event after the server's 8-second write throttle.
+            delay(8_500L)
+            return write()
         }
+        return result
     }
 
     // ---- internals ----
