@@ -70,7 +70,7 @@ assert "registeredTokensForRealtimeAck" in push_tokens
 
 fake = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 for required in (
-    "TacApi, TacResponderLocationApi, TacNotificationApi",
+    "TacApi, TacNotificationApi",
     "override suspend fun myNotifications(limit: Int)",
     "override suspend fun myUnreadNotificationsPage(",
     "override suspend fun myNotification(notificationId: Long)",

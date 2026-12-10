@@ -171,7 +171,7 @@ fun Banner(text: String, isError: Boolean, onDismiss: (() -> Unit)? = null, isSu
         else -> MaterialTheme.colorScheme.onTertiaryContainer
     }
     Surface(
-        modifier = Modifier
+        modifier = Modifier.heightIn(min = 48.dp)
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.medium,

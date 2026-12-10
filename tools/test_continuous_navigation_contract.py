@@ -18,7 +18,7 @@ checks = {
     "reroute decisions are accuracy-qualified and throttled": all(token in policy for token in ("MAX_ACCURACY_METERS", "REQUIRED_OFF_ROUTE_FIXES", "MIN_REQUEST_INTERVAL_MILLIS")),
     "route-provider failures use bounded exponential backoff": "recordRequestResult" in service and "MAX_FAILURE_BACKOFF_MILLIS" in policy,
     "Android routing adapter stays on TACResQ route-preview endpoint": "@POST(\"route-preview\")" in provider and "apiKey" not in provider,
-    "location sharing continues using the assignment-checked RPC": "repository.recordResponderLocation(incidentId, capture.fix)" in service,
+    "location sharing continues using the assignment-checked RPC": "repository.recordResponderLocation(incidentId, capture.fix, eventId, expectedOwnerUserId = user.id)" in service,
     "service stops tracking when assignment ends": "assignment is no longer en route" in service,
     "repository-wrapped auth and assignment errors are recognized": all(token in service for token in ("is ApiException -> httpCode", "failure.hasHttpStatus(401, 403)", "failure.hasHttpStatus(401, 403, 404, 422)")),
     "a rejected location write is handled before route forwarding": service.index("failure.hasHttpStatus(401, 403, 404, 422)") < service.index("maybeRecalculateRoute(incidentId, sessionId, capture.fix)"),
