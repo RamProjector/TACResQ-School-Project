@@ -3,7 +3,6 @@ package com.tacresq.app
 import android.app.Application
 import com.google.firebase.FirebaseApp
 import com.tacresq.app.data.sync.OfflineSyncScheduler
-import com.tacresq.app.data.maps.OpenFreeMapNetworkPolicy
 import com.tacresq.app.notifications.PushNotificationChannels
 
 class TacResqApp : Application() {
@@ -24,7 +23,6 @@ class TacResqApp : Application() {
                 )
             }
         }
-        OpenFreeMapNetworkPolicy.install(this)
         container = AppContainer(this)
         PushNotificationChannels.ensure(this)
         OfflineSyncScheduler.ensureScheduled(this)
