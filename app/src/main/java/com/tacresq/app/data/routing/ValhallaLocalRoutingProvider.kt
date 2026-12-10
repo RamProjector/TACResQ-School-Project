@@ -61,10 +61,10 @@ class ValhallaLocalRoutingProvider internal constructor(
     }
 
     override suspend fun route(
-        incidentId: Long,
         origin: RouteCoordinate,
         destination: RouteCoordinate,
         mode: RouteMode,
+        incidentId: Long,
     ): Result<RouteResult> = withContext(ioDispatcher) {
         if (incidentId <= 0L) {
             return@withContext Result.failure(IllegalArgumentException("A valid incident is required for route calculation."))
@@ -141,9 +141,6 @@ class ValhallaLocalRoutingProvider internal constructor(
             }
 
             val result = RouteResult(
-                incidentId = incidentId,
-                origin = origin,
-                destination = destination,
                 geometry = geometry,
                 distanceMeters = distanceMeters,
                 durationSeconds = durationSeconds,
