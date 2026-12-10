@@ -8,6 +8,7 @@ DECLARE
   expected_policies text[] := ARRAY[
     'tacresq_incident_chat_attachment_insert',
     'tacresq_incident_chat_attachment_read',
+    'tacresq_offline_map_package_read',
     'tacresq_incident_request_media_insert',
     'tacresq_incident_request_media_read'
   ]::text[];
@@ -26,7 +27,7 @@ BEGIN
   SELECT coalesce(array_agg(id ORDER BY id), ARRAY[]::text[])
     INTO unknown_bucket_ids
     FROM storage.buckets
-   WHERE id NOT IN ('incident-chat-attachments', 'incident-request-media');
+   WHERE id NOT IN ('incident-chat-attachments', 'incident-request-media', 'tacresq-map-packages');
 
   IF cardinality(unknown_bucket_ids) > 0 THEN
     RAISE EXCEPTION
@@ -34,7 +35,7 @@ BEGIN
       unknown_bucket_ids;
   END IF;
 
-  IF bucket_ids IS DISTINCT FROM ARRAY['incident-chat-attachments', 'incident-request-media']::text[] THEN
+  IF bucket_ids IS DISTINCT FROM ARRAY['incident-chat-attachments', 'incident-request-media', 'tacresq-map-packages']::text[] THEN
     RAISE EXCEPTION
       'Expected the reviewed private incident media buckets; discovered bucket inventory: %',
       bucket_ids;
@@ -121,6 +122,41 @@ BEGIN
        AND allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']::text[]
   ) THEN
     RAISE EXCEPTION 'Requester media bucket privacy, size, or MIME configuration differs from reviewed contract';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM storage.buckets
+     WHERE id = 'tacresq-map-packages'
+       AND public IS FALSE
+       AND file_size_limit = 52428800
+       AND allowed_mime_types = ARRAY['application/json', 'application/zip', 'application/x-tar']::text[]
+  ) THEN
+    RAISE EXCEPTION 'Offline map package bucket privacy, size, or MIME configuration differs from reviewed contract';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_policy pol
+     WHERE pol.polrelid = 'storage.objects'::regclass
+       AND pol.polname = 'tacresq_offline_map_package_read'
+       AND pol.polcmd = 'r'
+       AND pol.polpermissive IS TRUE
+       AND pol.polroles = ARRAY['authenticated'::regrole::oid]
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%tacresq_auth_profile_id%'
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%tacresq_actor_role%'
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%allow_only_operation%'
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%object.get_authenticated%'
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%tacloban/manifest.json%'
+       AND pg_catalog.pg_get_expr(pol.polqual, pol.polrelid)
+           LIKE '%valhalla-support%'
+  ) THEN
+    RAISE EXCEPTION 'Offline map package Storage SELECT policy must be active-profile, mobile-role, GET-only, and path-scoped';
   END IF;
 
   IF NOT EXISTS (
