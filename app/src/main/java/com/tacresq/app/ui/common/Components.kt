@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Flood
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -653,6 +654,7 @@ fun IncidentHistoryDetail(
                                 onClick = onRefreshStatus,
                                 contentPadding = PaddingValues(0.dp),
                             ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp).padding(end = 6.dp))
                                 Text("Refresh status")
                             }
                         }
@@ -672,6 +674,7 @@ fun IncidentHistoryDetail(
                     onClick = onOpenMap,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
+                    Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(18.dp).padding(end = 6.dp))
                     Text("View location on map")
                 }
             }
