@@ -538,7 +538,9 @@ class OfflineMapPackageRepository(
 
         val pmtilesFile = File(stagingDirectory, PMTILES_FILE)
         val graphFile = File(stagingDirectory, VALHALLA_GRAPH_FILE)
-        graphArchiveFile.copyTo(graphFile, overwrite = false)
+        require(graphArchiveFile.renameTo(graphFile)) {
+            "The verified Valhalla graph could not be moved into the staging package."
+        }
         require(graphFile.length() == manifest.valhallaGraphSizeBytes) {
             "The Valhalla graph size did not match its manifest."
         }
