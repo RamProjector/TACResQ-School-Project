@@ -888,7 +888,11 @@ fun ProfileScreen(
                                         Button(
                                             onClick = { showPrivacyPolicyDialog = true },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        ) { Text("View full privacy notice") }
+                                        ) {
+                                            androidx.compose.material3.Icon(Icons.Outlined.PrivacyTip, contentDescription = null)
+                                            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                            Text("View full privacy notice")
+                                        }
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
