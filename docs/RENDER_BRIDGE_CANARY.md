@@ -16,7 +16,6 @@ When built with both `-PuseSupabase=true` and `-PuseRenderBridge=true`, the Andr
 - `api_cancel_my_incident`
 - `api_update_my_incident`
 - `api_update_incident_status`
-- `api_update_my_assignment_status`
 - `api_assign_incident`
 - `api_assign_incident_team`
 
