@@ -78,7 +78,7 @@ internal object OpenFreeMapNetworkPolicy {
 
     private class OpenFreeMapCallFactory : Call.Factory {
         private val onlineClient = OkHttpClient.Builder()
-            .addInterceptor(::identifyOpenFreeMap)
+            .addInterceptor { chain -> identifyOpenFreeMap(chain) }
             .build()
 
         private val offlineDispatcher = Dispatcher().apply {
@@ -89,7 +89,7 @@ internal object OpenFreeMapNetworkPolicy {
         private val offlineClient = OkHttpClient.Builder()
             .dispatcher(offlineDispatcher)
             .addInterceptor(::identifyOpenFreeMap)
-            .addInterceptor(::enforceOfflineBudget)
+            .addInterceptor { chain -> enforceOfflineBudget(chain) }
             .build()
 
         override fun newCall(request: Request): Call {
