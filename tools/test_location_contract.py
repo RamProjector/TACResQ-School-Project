@@ -88,6 +88,8 @@ checks = {
         and all(text in map_screen for text in ("provider.route(", "locationProvider.currentFix()", "route.isUsable(System.currentTimeMillis())", "PolylineOptions()", "Locale.US"))
         and 'Text("Preview offline route")' in map_screen
         and 'onClick = { navigateToIncident(false) }' in map_screen
+        and "canPreviewOfflineRoute = canPreviewOfflineRoute(selectedIncident)" in map_screen
+        and "incident.statusFor(user.id) == IncidentStatus.ASSIGNED" in map_screen
         and "onDeviceRoutingAvailable = routeProviderOnDevice" in map_screen
         and 'Text("Install offline routing package")' in map_screen
         and "onNavigate = { navigateToIncident(true) }" in map_screen

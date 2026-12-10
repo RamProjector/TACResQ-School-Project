@@ -87,6 +87,7 @@ required = (
     'else -> "Preview route anyway"',
     'Text("Preview offline route")',
     'Text("Install offline routing package")',
+    "canPreviewOfflineRoute = canPreviewOfflineRoute(selectedIncident)",
     "onDeviceRoutingAvailable = routeProviderOnDevice",
     "onClick = { navigateToIncident(false) }",
     "openExternalMaps(context, lat!!, lng!!)",

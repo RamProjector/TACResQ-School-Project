@@ -1948,6 +1948,13 @@ fun GpsMapScreen(
             }
         }
     }
+    fun canPreviewOfflineRoute(incident: Incident): Boolean =
+        (role == Role.RESPONDER || role == Role.DRIVER) &&
+            (incident.assignedTo == user.id || user.id in incident.assignedUserIds) &&
+            (incident.statusFor(user.id) == IncidentStatus.ASSIGNED ||
+                incident.statusFor(user.id) == IncidentStatus.EN_ROUTE) &&
+            incident.hasValidMapCoordinates()
+
     fun canStartLiveNavigation(incident: Incident): Boolean =
         (role == Role.RESPONDER || role == Role.DRIVER) && trackingController != null &&
             routingProvider != null &&
@@ -2898,6 +2905,7 @@ fun GpsMapScreen(
                             ) ({ incident -> beginLiveNavigation(incident) }) else null,
                             liveNavigationProviderRecipient = routeProviderRecipient ?: if (routeProviderOnDevice) "This device only (offline routing; coordinates are not sent to an external routing provider)" else null,
                             liveNavigationUnavailableMessage = liveNavigationUnavailableMessage(selectedIncident),
+                            canPreviewOfflineRoute = canPreviewOfflineRoute(selectedIncident),
                             onDeviceRoutingAvailable = routeProviderOnDevice,
                             isCheckingRoutingProvider = isCheckingRouteProvider,
                             onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
@@ -3053,6 +3061,7 @@ fun GpsMapScreen(
                                     ) ({ selected -> beginLiveNavigation(selected) }) else null,
                                     liveNavigationProviderRecipient = routeProviderRecipient,
                                     liveNavigationUnavailableMessage = liveNavigationUnavailableMessage(incident),
+                                    canPreviewOfflineRoute = canPreviewOfflineRoute(incident),
                                     onDeviceRoutingAvailable = routeProviderOnDevice,
                                     isCheckingRoutingProvider = isCheckingRouteProvider,
                                     onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
@@ -3406,6 +3415,7 @@ private fun MapIncidentCard(
     onStartNavigation: ((Incident) -> Unit)? = null,
     liveNavigationProviderRecipient: String? = null,
     liveNavigationUnavailableMessage: String? = null,
+    canPreviewOfflineRoute: Boolean = false,
     onDeviceRoutingAvailable: Boolean = false,
     isCheckingRoutingProvider: Boolean = false,
     onOpenOfflineMap: (() -> Unit)? = null,
@@ -3513,7 +3523,7 @@ private fun MapIncidentCard(
                         onNavigate = { navigateToIncident(true) },
                     )
                 }
-                if (showNavigationActions) {
+                if (showNavigationActions && canPreviewOfflineRoute) {
                     if (onDeviceRoutingAvailable) {
                         Button(
                             onClick = { navigateToIncident(false) },
