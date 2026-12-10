@@ -120,6 +120,22 @@ $foldername$;
 GRANT USAGE ON SCHEMA storage TO authenticated;
 GRANT SELECT, INSERT ON storage.objects TO authenticated;
 GRANT EXECUTE ON FUNCTION storage.foldername(text) TO authenticated;
+CREATE FUNCTION storage.operation()
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $storage_operation$
+  SELECT current_setting('storage.operation', true)
+$storage_operation$;
+CREATE FUNCTION storage.allow_only_operation(expected_operation text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $allow_only_operation$
+  SELECT coalesce(storage.operation() = expected_operation, false)
+$allow_only_operation$;
+GRANT EXECUTE ON FUNCTION storage.operation() TO authenticated;
+GRANT EXECUTE ON FUNCTION storage.allow_only_operation(text) TO authenticated;
 SQL
 
 for migration in supabase/migrations/*.sql; do
@@ -141,6 +157,7 @@ psql -v ON_ERROR_STOP=1 -f tools/check_incident_chat_upload_schema.sql
 
 # Inventory every application Storage bucket and fail closed on unreviewed buckets.
 psql -v ON_ERROR_STOP=1 -f tools/check_storage_bucket_inventory.sql
+psql -v ON_ERROR_STOP=1 -f tools/test_offline_map_package_storage.sql
 
 # Verify account lifecycle schema, immutable audit, and same-valid-JWT state lookup.
 psql -v ON_ERROR_STOP=1 -f tools/test_account_lifecycle_foundation.sql
