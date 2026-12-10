@@ -1,0 +1,250 @@
+package com.tacresq.app.data.maps
+
+import com.google.gson.Gson
+import com.tacresq.app.data.remote.TacOfflineMapApi
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import retrofit2.Response
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class OfflineMapPackageRepositoryTest {
+    @Test
+    fun installsVerifiedPackageAndResolvesAllLocalStylePaths() = runBlocking {
+        val root = createTempDirectory()
+        try {
+            val fixture = packageFixture(version = "2026.12.10.1")
+            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive)
+            val repository = OfflineMapPackageRepository(root, api)
+
+            assertTrue(repository.refresh().isSuccess)
+            assertTrue(repository.downloadAndInstall().isSuccess)
+            assertEquals("2026.12.10.1", repository.state.value.installedVersion)
+
+            val installedStyle = repository.loadInstalledStyleJson()
+            assertNotNull(installedStyle)
+            assertTrue(installedStyle!!.contains("pmtiles://file:///"))
+            assertTrue(installedStyle.contains("/tacloban.pmtiles"))
+            assertTrue(installedStyle.contains("file:///"))
+            assertTrue(installedStyle.contains("/fonts/{fontstack}/{range}.pbf"))
+            assertTrue(installedStyle.contains("/sprites/v4/light"))
+
+            val installRoot = File(root, "offline-maps/tacloban")
+            assertTrue(File(installRoot, "current.json").isFile)
+            assertTrue(File(installRoot, "2026.12.10.1/tacloban.pmtiles").isFile)
+            assertTrue(File(installRoot, "2026.12.10.1/LICENSES/ODbL.txt").isFile)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun checksumMismatchDoesNotReplacePreviouslyInstalledPackage() = runBlocking {
+        val root = createTempDirectory()
+        try {
+            val first = packageFixture(version = "2026.12.10.1")
+            val api = FakeOfflineMapApi(first.manifestJson, first.archive)
+            val repository = OfflineMapPackageRepository(root, api)
+
+            assertTrue(repository.refresh().isSuccess)
+            assertTrue(repository.downloadAndInstall().isSuccess)
+            val originalStyle = repository.loadInstalledStyleJson()
+
+            val second = packageFixture(version = "2026.12.10.2", declaredPackageSha256 = "0".repeat(64))
+            api.manifestJson = second.manifestJson
+            api.archive = second.archive
+
+            assertTrue(repository.refresh().isSuccess)
+            assertTrue(repository.downloadAndInstall().isFailure)
+            assertEquals("2026.12.10.1", repository.state.value.installedVersion)
+            assertEquals(originalStyle, repository.loadInstalledStyleJson())
+            assertFalse(File(root, "offline-maps/tacloban/2026.12.10.2").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsZipSlipEntriesBeforeWritingOutsideStagingDirectory() = runBlocking {
+        val root = createTempDirectory()
+        try {
+            val fixture = packageFixture(
+                version = "2026.12.10.1",
+                extraEntries = mapOf("../escape.txt" to "not allowed".toByteArray()),
+            )
+            val repository = OfflineMapPackageRepository(
+                root,
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive),
+            )
+
+            assertTrue(repository.refresh().isSuccess)
+            assertTrue(repository.downloadAndInstall().isFailure)
+            assertFalse(File(root, "offline-maps/escape.txt").exists())
+            assertEquals(null, repository.state.value.installedVersion)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsPackagesLargerThanSupabaseFreeStorageLimit() = runBlocking {
+        val root = createTempDirectory()
+        try {
+            val fixture = packageFixture(
+                version = "2026.12.10.1",
+                declaredSizeBytes = OfflineMapPackageRepository.MAX_PACKAGE_BYTES + 1L,
+            )
+            val repository = OfflineMapPackageRepository(
+                root,
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive),
+            )
+
+            assertTrue(repository.refresh().isFailure)
+            assertEquals(null, repository.state.value.manifest)
+            assertEquals(null, repository.state.value.installedVersion)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsStylesThatReferenceRemoteMapResources() = runBlocking {
+        val root = createTempDirectory()
+        try {
+            val fixture = packageFixture(
+                version = "2026.12.10.1",
+                styleOverride = styleTemplate().replace(
+                    "file://__TACRESQ_PACKAGE_DIR__/fonts/{fontstack}/{range}.pbf",
+                    "https://example.invalid/fonts/{fontstack}/{range}.pbf",
+                ),
+            )
+            val repository = OfflineMapPackageRepository(
+                root,
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive),
+            )
+
+            assertTrue(repository.refresh().isSuccess)
+            assertTrue(repository.downloadAndInstall().isFailure)
+            assertEquals(null, repository.state.value.installedVersion)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private data class PackageFixture(
+        val manifestJson: String,
+        val archive: ByteArray,
+    )
+
+    private class FakeOfflineMapApi(
+        var manifestJson: String,
+        var archive: ByteArray,
+    ) : TacOfflineMapApi {
+        override suspend fun downloadOfflineMapObject(path: String): Response<okhttp3.ResponseBody> {
+            val payload = if (path == OfflineMapPackageRepository.MANIFEST_PATH) {
+                manifestJson.toByteArray()
+            } else {
+                archive
+            }
+            val contentType = if (path == OfflineMapPackageRepository.MANIFEST_PATH) {
+                "application/json".toMediaType()
+            } else {
+                "application/zip".toMediaType()
+            }
+            return Response.success(payload.toResponseBody(contentType))
+        }
+    }
+
+    private fun packageFixture(
+        version: String,
+        declaredPackageSha256: String? = null,
+        declaredSizeBytes: Long? = null,
+        styleOverride: String? = null,
+        extraEntries: Map<String, ByteArray> = emptyMap(),
+    ): PackageFixture {
+        val pmtiles = "PMTiles".toByteArray() + ByteArray(64) { it.toByte() }
+        val style = styleOverride ?: styleTemplate()
+        val archive = zipPackage(pmtiles, style, extraEntries)
+        val manifest = OfflineMapPackageManifest(
+            schemaVersion = 1,
+            packageVersion = version,
+            region = "tacloban",
+            osmSnapshot = "2026-12-09T00:00:00Z",
+            packagePath = "tacloban/$version/tacloban-map.zip",
+            packageSizeBytes = declaredSizeBytes ?: archive.size.toLong(),
+            packageSha256 = declaredPackageSha256 ?: sha256(archive),
+            pmtilesSha256 = sha256(pmtiles),
+            styleTemplateSha256 = sha256(style.toByteArray()),
+            minZoom = 0,
+            maxZoom = 15,
+            bounds = OfflineMapPackageBounds(
+                west = 124.8,
+                south = 11.1,
+                east = 125.2,
+                north = 11.4,
+            ),
+            attribution = "© OpenStreetMap contributors · ODbL 1.0",
+        )
+        return PackageFixture(Gson().toJson(manifest), archive)
+    }
+
+    private fun styleTemplate(): String = """
+        {
+          "version": 8,
+          "glyphs": "file://__TACRESQ_PACKAGE_DIR__/fonts/{fontstack}/{range}.pbf",
+          "sprite": "file://__TACRESQ_PACKAGE_DIR__/sprites/v4/light",
+          "sources": {
+            "protomaps": {
+              "type": "vector",
+              "url": "pmtiles://file://__TACRESQ_PMTILES_FILE__"
+            }
+          },
+          "layers": []
+        }
+    """.trimIndent()
+
+    private fun zipPackage(
+        pmtiles: ByteArray,
+        style: String,
+        extraEntries: Map<String, ByteArray>,
+    ): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            listOf("fonts/", "sprites/", "LICENSES/").forEach { directory ->
+                zip.putNextEntry(ZipEntry(directory))
+                zip.closeEntry()
+            }
+            val entries = linkedMapOf(
+                "tacloban.pmtiles" to pmtiles,
+                "style.json" to style.toByteArray(),
+                "fonts/Noto Sans Regular/0-255.pbf" to byteArrayOf(1, 2, 3),
+                "sprites/v4/light.json" to "{}".toByteArray(),
+                "sprites/v4/light.png" to byteArrayOf(1, 2, 3),
+                "LICENSES/ODbL.txt" to "OpenStreetMap ODbL".toByteArray(),
+            )
+            entries.putAll(extraEntries)
+            entries.forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return output.toByteArray()
+    }
+
+    private fun createTempDirectory(): File =
+        java.nio.file.Files.createTempDirectory("tacresq-offline-map-test").toFile()
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+}
