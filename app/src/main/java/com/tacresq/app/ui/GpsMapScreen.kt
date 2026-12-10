@@ -725,6 +725,7 @@ fun GpsMapScreen(
     var pendingNavigationIncident by remember { mutableStateOf<Incident?>(null) }
     var navigationPermissionStep by remember { mutableStateOf<String?>(null) }
     var routeProviderRecipient by remember(routingProvider) { mutableStateOf<String?>(null) }
+    var routeProviderOnDevice by remember(routingProvider) { mutableStateOf(false) }
     var isCheckingRouteProvider by remember(routingProvider) { mutableStateOf(false) }
     var routeProviderDisclosureUnavailable by remember(routingProvider) { mutableStateOf(false) }
     var routeJob by remember { mutableStateOf<Job?>(null) }
@@ -915,6 +916,7 @@ fun GpsMapScreen(
 
     androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id) {
         routeProviderRecipient = null
+        routeProviderOnDevice = false
         routeProviderDisclosureUnavailable = false
         val provider = routingProvider
         if ((role != Role.RESPONDER && role != Role.DRIVER) || provider == null) {
@@ -931,7 +933,8 @@ fun GpsMapScreen(
         }
         val recipient = disclosure?.consentRecipient()
         routeProviderRecipient = recipient
-        routeProviderDisclosureUnavailable = recipient == null
+        routeProviderOnDevice = disclosure?.isOnDevice() == true
+        routeProviderDisclosureUnavailable = recipient == null && !routeProviderOnDevice
         isCheckingRouteProvider = false
     }
 
@@ -1957,7 +1960,7 @@ fun GpsMapScreen(
     fun liveNavigationUnavailableMessage(incident: Incident): String? {
         if (!canStartLiveNavigation(incident) ||
             (trackingStatus.navigationActive && trackingStatus.incidentId == incident.id) ||
-            routeProviderRecipient != null
+            (routeProviderRecipient != null || routeProviderOnDevice)
         ) return null
         return if (isCheckingRouteProvider) {
             "Checking the active routing provider before enabling live navigation. This check sends no location coordinates."
@@ -1971,7 +1974,7 @@ fun GpsMapScreen(
             routeStatus = "Live navigation is available only to your assigned en-route unit with a configured route provider."
             return
         }
-        if (routeProviderRecipient == null) {
+        if (routeProviderRecipient == null && !routeProviderOnDevice) {
             routeStatus = "The active routing provider could not be verified. No live navigation or location sharing was started."
             return
         }
