@@ -95,12 +95,6 @@ Do not silently turn a documentation/research request into an application change
 
 ### Information architecture
 
-The current primary Admin destinations are:
-- Overview
-- Users & roles
-- System logs
-- Settings
-
 The current primary Admin destinations are Overview, Users & roles, Security, System logs, and Settings. Period-scoped request reporting remains part of Overview, not a separate Analytics destination. Account protection (password, TOTP, backup authenticators, WebAuthn, MFA assurance, and current-account sessions) is reached through the top-level Security destination. Settings contains browser-local workspace and accessibility preferences only. System logs is the event-level investigation destination. Verify current route labels and implementation before changing them; do not reintroduce retired navigation entries without a new requirement.
 
 ### Shell and navigation
