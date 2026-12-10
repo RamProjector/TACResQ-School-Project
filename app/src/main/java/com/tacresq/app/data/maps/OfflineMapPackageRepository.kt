@@ -4,6 +4,8 @@ import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import com.tacresq.app.data.remote.TacOfflineMapApi
+import com.tacresq.app.data.routing.InstalledValhallaPackage
+import com.tacresq.app.data.routing.OfflineRoutingPackageSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +83,7 @@ class OfflineMapPackageRepository(
     private val filesDir: File,
     private val api: TacOfflineMapApi?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : OfflineRoutingPackageSource {
     companion object {
         const val STORAGE_BUCKET = "tacresq-map-packages"
         const val MANIFEST_PATH = "tacloban/manifest.json"
@@ -309,6 +311,21 @@ class OfflineMapPackageRepository(
             !File(packageDirectory, VALHALLA_TIMEZONE_FILE).isFile
         ) return@withContext null
         runCatching { styleFile.readText(Charsets.UTF_8) }.getOrNull()
+    }
+
+    override suspend fun loadInstalledValhallaPackage(): InstalledValhallaPackage? = withContext(ioDispatcher) {
+        val version = readInstalledVersion() ?: return@withContext null
+        val packageDirectory = File(installRoot, version)
+        val graph = File(packageDirectory, VALHALLA_GRAPH_FILE)
+        val admin = File(packageDirectory, VALHALLA_ADMIN_FILE)
+        val timezone = File(packageDirectory, VALHALLA_TIMEZONE_FILE)
+        if (!graph.isFile || !admin.isFile || !timezone.isFile) return@withContext null
+        InstalledValhallaPackage(
+            version = version,
+            tileExtractPath = graph.absolutePath,
+            adminDatabasePath = admin.absolutePath,
+            timezoneDatabasePath = timezone.absolutePath,
+        )
     }
 
     suspend fun loadInstalledValhallaTileExtractPath(): String? = withContext(ioDispatcher) {
