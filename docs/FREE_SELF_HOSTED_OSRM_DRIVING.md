@@ -28,9 +28,9 @@ The free compute and OSM data do not eliminate costs for resources outside the A
 
 ## Operator preparation
 
-1. Obtain approval for the TACRU service area, OSM extract source, geographic bounds, refresh cadence, ODbL attribution, retention, and rollback process.
-2. Confirm an existing host is available, always on, maintained, backed up, and has sufficient RAM, CPU, and persistent disk for both the source extract and the generated graph. Record the owner and maintenance contact.
-3. Confirm Laravel can reach the host through an approved private network path without exposing the OSRM listener publicly. The Laravel runtime must resolve the configured single-label hostname.
+1. Obtain approval for the TACRU service area, OSM extract source, geographic polygon, refresh cadence, ODbL attribution, retention, and rollback process. Use `prepare-area-extract.sh` to create a checksummed bounded extract; do not route on the full Philippines PBF.
+2. Provision only the selected OCI Always Free A1 resources after an OCI account exists and the home region/shape/storage allowances are confirmed. Keep the instance within 2 OCPUs, 12 GB RAM, and the combined 200 GB block-volume allowance. Do not create paid resources or use trial credits as a substitute for Always Free.
+3. Resolve and approve the Render-to-OCI private network path before opening the OSRM service to any remote caller. The current repository does not yet implement that path; no public listener or unauthenticated tunnel is acceptable.
 4. On the host, install Docker and use the repository's pinned workflow:
 
    ```sh
@@ -40,9 +40,9 @@ The free compute and OSM data do not eliminate costs for resources outside the A
    ./smoke-test.sh
    ```
 
-5. The default Compose port is loopback-only for local testing. For a separate Render-to-host deployment, do not simply change it to `0.0.0.0`; first implement and approve a private network interface/firewall path that exposes only the Laravel backend to the router. The current repo does not configure that network link.
+5. Keep the OSRM listener private and block inbound TCP/5000 from the public internet. The local Compose port binding remains loopback-only unless the separately approved private network design requires another private interface.
 6. Verify a synthetic in-area driving route returns valid geometry, distance, duration, and maneuver instructions. Inspect router logs for coordinate-bearing request lines. Do not use real responder or requester coordinates for setup checks.
-7. Only after connectivity and privacy checks pass, set the Render backend secrets/configuration to `ROUTE_PROVIDER=osrm` and `OSRM_BASE_URL=http://<approved-single-label-private-host>:5000`. Then deliberately enable `ROUTE_PREVIEW_ENABLED=true` and build Android with the explicit route-preview flag. Keep the backend kill switch available for immediate rollback.
+7. Only after the network path and privacy review pass, configure the Render backend for the approved private hostname. Deliberately enabling `ROUTE_PREVIEW_ENABLED=true` and the Android route-preview build flag remains a separate release decision.
 
 ## Current capability and limits
 
