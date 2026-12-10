@@ -1,10 +1,10 @@
 # TACResQ Admin Session Revocation and Auth Audit Boundaries
 
-**Status:** Admin self-service global session revocation is implemented in Settings → Sign-in & security. Provider Auth Audit Log storage and dashboard configuration remain unverified. No production settings or database migrations were changed.
+**Status:** Admin self-service global session revocation is implemented in Security. Provider Auth Audit Log storage and dashboard configuration remain unverified. No production settings or database migrations were changed.
 
 ## Current implementation
 
-- Settings → Sign-in & security can revoke refreshable Supabase Auth sessions belonging to the currently signed-in administrator.
+- Security can revoke refreshable Supabase Auth sessions belonging to the currently signed-in administrator.
 - The action requires a fresh AAL2 assurance check and a TOTP authentication method immediately before calling the Supabase client.
 - A second confirmation explains that all TACResQ sessions for that same account are affected, including other browsers and Android app sessions.
 - The operation uses the signed-in user's own Supabase session. It does not accept a target user ID, service-role key, or arbitrary JWT.
