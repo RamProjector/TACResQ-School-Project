@@ -675,6 +675,8 @@ fun ResponderScreen(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         TextButton(onClick = vm::refresh, enabled = !state.refreshing) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("Retry")
                         }
                     }
