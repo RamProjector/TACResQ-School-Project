@@ -57,6 +57,27 @@ assert "Icons.Outlined.Edit" in components
 assert "Icons.Outlined.Cancel" in components
 assert components.count('Icon(Icons.Outlined.ChatBubbleOutline') == 2
 assert components.count('Text("Open conversation")') == 2
+location_action = components.split("if (onOpenMap != null && incidentHasValidCoordinates)", 1)[1].split("if (onEditRequest != null)", 1)[0]
+assert "Icon(Icons.Outlined.Place" in location_action
+assert 'Text("View location on map")' in location_action
+status_refresh_action = components.split("if (onRefreshStatus != null)", 1)[1].split("HistoryDetailField(", 1)[0]
+assert "Icons.Filled.Refresh" in status_refresh_action
+assert 'Text("Refresh status")' in status_refresh_action
+
+# Device history and revocation controls keep their labels with action-specific icons.
+device_history_action = devices.split('TextButton(onClick = { loadHistory(device) })', 1)[1].split('if (device.trustStatus != "revoked")', 1)[0]
+assert "Icons.Filled.History" in device_history_action
+assert 'Text("View history")' in device_history_action
+device_revoke_action = devices.split('OutlinedButton(onClick = { selected = device;', 1)[1].split('}', 1)[0]
+assert "Icons.Filled.Block" in device_revoke_action
+assert 'Text("Revoke")' in device_revoke_action
+device_retry_action = devices.split('TextButton(onClick = { historyDevice?.let { loadHistory(it) } })', 1)[1].split('} else if (history.isEmpty())', 1)[0]
+assert "Icons.Filled.Refresh" in device_retry_action
+assert 'Text("Retry history")' in device_retry_action
+
+privacy_action = profile.split('onClick = { showPrivacyPolicyDialog = true }', 1)[1].split('Column(', 1)[0]
+assert "Icons.Outlined.PrivacyTip" in privacy_action
+assert 'Text("View full privacy notice")' in privacy_action
 
 # The inbox exposes one refresh operation; the error card points users to it
 # instead of duplicating the same action with a second retry button.
