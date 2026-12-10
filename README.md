@@ -20,7 +20,7 @@ Submit an incident, review the location-sharing explanation, optionally share on
 
 ### Responder or driver
 
-Set duty status, review an assigned incident, open an in-app route preview for an assigned response, and advance the response through the allowed status sequence. External Maps remains an explicit fallback; the preview is not turn-by-turn guidance.
+Set duty status, review an assigned incident, and advance the response through the allowed status sequence. The on-device route-preview implementation is retained but its UI is currently gated off; external Maps remains a user-invoked navigation option.
 
 ### Dispatcher
 

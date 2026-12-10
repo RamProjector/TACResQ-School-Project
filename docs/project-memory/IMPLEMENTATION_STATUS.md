@@ -7,6 +7,8 @@
 
 This is a point-in-time summary, not a live status dashboard. Check the repository's current `main`, PR heads, CI, Supabase project, and Render deployment before acting.
 
+> **Routing update (2026-12-10):** The routing statements in this 2026-11-16 snapshot are superseded by the current `main` source. Android now contains embedded Valhalla with local-first provider selection, offline package management, and MapLibre route rendering. The phone GPS supplies the origin and Valhalla calculates the route on-device. The Laravel/Render route provider is an optional, separately disclosed online fallback; it is not the primary engine. The in-app routing UI remains gated off, and physical-device routing plus production package availability are unverified. Treat the dated bullets below as historical snapshot information, not current routing architecture.
+
 ## Implemented in repository source
 
 - Kotlin/Jetpack Compose Android app with requester, responder/driver, dispatcher, and limited administrator workflows.

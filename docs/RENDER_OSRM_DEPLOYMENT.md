@@ -1,5 +1,7 @@
 # Optional paid Render OSRM deployment runbook
 
+> **Architecture note (2026-12-10):** This runbook describes only an optional server-side fallback. TACResQ's primary routing design is phone-local Valhalla on Android using a verified offline package. No OCI host or Render-to-OCI connectivity is selected or provisioned. Do not treat this runbook as the active routing deployment plan.
+
 This runbook describes an optional paid Render private OSRM service for TACResQ. It is not the zero-cost self-hosted target; use it only if the organization separately approves paid Render compute and persistent storage. It is preparation only. The repository does not create the Render service, attach a disk, upload a graph, change Laravel environment variables, or enable Android route preview.
 
 ## Why Render is suitable
