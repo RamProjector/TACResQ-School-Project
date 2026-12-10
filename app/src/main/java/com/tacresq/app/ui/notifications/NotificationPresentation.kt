@@ -54,5 +54,5 @@ private fun compactNotificationBody(raw: String): String {
     val sentenceBoundary = Regex("(?<=[.!?])\\s+").find(cleaned)?.range?.first
     val firstSentence = (sentenceBoundary?.let { cleaned.substring(0, it) } ?: cleaned).trim()
     val concise = firstSentence.ifBlank { cleaned }
-    return if (concise.length <= 140) concise else concise.take(137).trimEnd() + "…"
+    return if (concise.length <= 140) concise else concise.take(139).trimEnd() + "…"
 }
