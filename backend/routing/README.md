@@ -24,6 +24,14 @@ OSM_AREA_APPROVAL_REF=<approved-reference> \
 
 The extractor uses Osmium's `complete_ways` strategy, validates the output PBF, records source/boundary/extract SHA-256 checksums, and refuses to overwrite an existing extract. Keep both the extract and manifest outside Git. Inspect the resulting area coverage before preparing a graph; a polygon that clips a required road or excludes a destination must be corrected by the authorized area owner.
 
+Before provisioning on the selected OCI Ampere A1 host, verify that the exact pinned OSRM image tag advertises ARM64 support:
+
+```sh
+./check-arm64-image.sh
+```
+
+The upstream OSRM release workflow publishes ARM64 variants, but this preflight checks the exact image tag that TACResQ will run. Do not start graph preparation on A1 if this check fails.
+
 Then prepare the graph with the pinned OSRM image and car profile:
 
 ```sh
