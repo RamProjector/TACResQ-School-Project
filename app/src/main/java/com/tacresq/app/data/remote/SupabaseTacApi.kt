@@ -42,7 +42,7 @@ class SupabaseTacApi private constructor(
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
     private val supabaseBaseUrl: String,
-) : TacApi, TacResponderLocationApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
+) : TacApi, TacResponderLocationApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi, TacOfflineMapApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
         val token = session.accessToken?.takeIf(String::isNotBlank)
@@ -79,6 +79,14 @@ class SupabaseTacApi private constructor(
             rpc.me("Bearer $token")
         }
         return AuthResponse(token = token, user = profile)
+    }
+
+    override suspend fun downloadOfflineMapObject(path: String): Response<ResponseBody> {
+        require(
+            path == "tacloban/manifest.json" ||
+                path.matches(Regex("^tacloban/[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+/tacloban-map\\.zip$"))
+        ) { "Offline map object path is invalid." }
+        return storage.downloadOfflineMapObject("tacresq-map-packages", path)
     }
 
     override suspend fun requestPasswordRecovery(email: String) {
@@ -1370,6 +1378,13 @@ private interface SupabaseStorageWire {
         @Path("bucket") bucket: String,
         @Path(value = "path", encoded = true) path: String,
     ): ResponseBody
+
+    @GET("storage/v1/object/{bucket}/{path}")
+    @Streaming
+    suspend fun downloadOfflineMapObject(
+        @Path("bucket") bucket: String,
+        @Path(value = "path", encoded = true) path: String,
+    ): Response<ResponseBody>
 }
 
 private data class ReserveIncidentMediaUploadRpc(
