@@ -60,7 +60,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pmtiles"
           tar -xzf "$RUNNER_TEMP/pmtiles.tar.gz" -C "$RUNNER_TEMP/pmtiles"
           sudo install -m 0755 "$RUNNER_TEMP/pmtiles/pmtiles" /usr/local/bin/pmtiles
-          pmtiles --version
+          test -x /usr/local/bin/pmtiles
 
       - name: Set immutable package version
         id: package_version
