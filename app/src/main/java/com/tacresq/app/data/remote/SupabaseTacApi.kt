@@ -520,10 +520,16 @@ class SupabaseTacApi private constructor(
         return rpc.setIncidentClaimable(request)
     }
 
-    override suspend fun recordLocation(body: ResponderLocationRequest): Long {
+    override suspend fun recordLocation(body: ResponderLocationRequest): Long =
+        recordLocation(body, java.util.UUID.randomUUID().toString())
+
+    override suspend fun recordLocation(body: ResponderLocationRequest, clientEventId: String): Long {
+        require(runCatching { java.util.UUID.fromString(clientEventId) }.isSuccess) {
+            "Location event identifier must be a UUID."
+        }
         val request = RecordLocationRpc(
             incidentId = body.incidentId,
-            clientEventId = body.clientEventId,
+            clientEventId = clientEventId,
             latitude = body.latitude,
             longitude = body.longitude,
             accuracyM = body.accuracyM,

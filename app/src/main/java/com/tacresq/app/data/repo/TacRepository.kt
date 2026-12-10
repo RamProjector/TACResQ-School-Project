@@ -1218,8 +1218,8 @@ class TacRepository(
                 longitude = fix.longitude,
                 accuracyM = fix.accuracyM,
                 recordedAt = Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString(),
-                clientEventId = clientEventId,
-            )
+            ),
+            clientEventId,
         )
     }
 

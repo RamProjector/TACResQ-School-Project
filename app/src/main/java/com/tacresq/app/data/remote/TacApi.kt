@@ -15,7 +15,6 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
-import java.util.UUID
 
 /**
  * The Laravel REST contract (see docs/API.md).
@@ -328,6 +327,7 @@ interface TacApi {
     /** Reserved for foreground responder tracking while the assigned incident is en route. */
     @POST("me/locations")
     suspend fun recordLocation(@Body body: ResponderLocationRequest): Long
+    suspend fun recordLocation(body: ResponderLocationRequest, clientEventId: String): Long = recordLocation(body)
 }
 
 data class LoginRequest(val email: String, val password: String)
@@ -402,5 +402,4 @@ data class ResponderLocationRequest(
     val longitude: Double,
     @SerializedName("accuracy_m") val accuracyM: Float?,
     @SerializedName("recorded_at") val recordedAt: String,
-    @SerializedName("client_event_id") val clientEventId: String = UUID.randomUUID().toString(),
 )
