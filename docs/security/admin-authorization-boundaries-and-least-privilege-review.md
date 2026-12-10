@@ -17,13 +17,13 @@ A multi-role Admin hierarchy is not automatically justified by the current featu
 
 ### Existing controls
 
-- The current Admin console has seven sections: Overview, User management, Security, Reports, Activity log, Settings, and Help & about. Settings and Help are presentation/support workspaces, not additional security roles.
+- At the time of this 2026-11-22 review, the Admin console had seven sections: Overview, User management, Security, Reports, Activity log, Settings, and Help & about. That historical route inventory has since been consolidated; the current navigation is Overview, Users & roles, System logs, Security, and Settings. Settings is browser-local workspace/accessibility only, while account protection is top-level Security.
 - The Admin user-list, role-change, audit-list, and analytics RPCs are wrapped by a private MFA guard. The guard checks the authenticated user, AAL2, a TOTP authentication method, and the current profile's Admin role.
 - The audit table has an additional restrictive SELECT policy requiring AAL2 and TOTP, protecting direct table reads as well as the RPC path.
 - The role-change RPC accepts only requester, responder, driver, and dispatcher. It rejects Admin promotion/demotion, validates a reason, blocks changes to accounts with active incident assignments, and writes a role-change audit event in the same transaction.
 - The Admin directory returns profile identity and operational role/duty fields, not credentials or raw Auth metadata.
 - Admin provisioning and rotation are documented as trusted-operator-only. The runbook refuses to demote the last Admin.
-- Security includes self-service authenticator enrollment and current-account global sign-out. These are operations on the signed-in Admin's own Auth account, not arbitrary target accounts. Device Security is retired as a separate Admin page; existing device-security source records may appear in System Logs when present.
+- Security includes current-account password, TOTP, backup-authenticator, WebAuthn, MFA-assurance, and read-only Auth-session controls. Global sign-out remains scoped to the signed-in Admin's own Auth account, not arbitrary target accounts. Device Security is retired as a separate Admin page; existing device-security source records may appear in System Logs when present.
 - The navigation and React route state are presentation controls. They are not substitutes for server authorization.
 
 ### Current permission shape
