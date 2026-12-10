@@ -1,0 +1,558 @@
+package com.tacresq.app.data.maps
+
+import com.google.gson.Gson
+import com.google.gson.JsonParser
+import com.google.gson.annotations.SerializedName
+import com.tacresq.app.data.remote.TacOfflineMapApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
+import retrofit2.Response
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.time.Instant
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.ZipInputStream
+import kotlin.math.max
+
+data class OfflineMapPackageBounds(
+    @SerializedName("west") val west: Double,
+    @SerializedName("south") val south: Double,
+    @SerializedName("east") val east: Double,
+    @SerializedName("north") val north: Double,
+)
+
+data class OfflineMapPackageManifest(
+    @SerializedName("schema_version") val schemaVersion: Int,
+    @SerializedName("package_version") val packageVersion: String,
+    @SerializedName("region") val region: String,
+    @SerializedName("osm_snapshot") val osmSnapshot: String,
+    @SerializedName("package_path") val packagePath: String,
+    @SerializedName("package_size_bytes") val packageSizeBytes: Long,
+    @SerializedName("package_sha256") val packageSha256: String,
+    @SerializedName("pmtiles_sha256") val pmtilesSha256: String,
+    @SerializedName("style_template_sha256") val styleTemplateSha256: String,
+    @SerializedName("min_zoom") val minZoom: Int,
+    @SerializedName("max_zoom") val maxZoom: Int,
+    @SerializedName("bounds") val bounds: OfflineMapPackageBounds,
+    @SerializedName("attribution") val attribution: String,
+)
+
+data class OfflineMapPackageState(
+    val manifest: OfflineMapPackageManifest? = null,
+    val installedVersion: String? = null,
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadedBytes: Long = 0L,
+    val message: String? = null,
+    val error: String? = null,
+)
+
+/**
+ * Downloads a versioned, authenticated PMTiles package from Supabase Storage and installs it
+ * atomically. The archive contains the PMTiles file, a local MapLibre style, fonts, sprites, and
+ * their licenses. No map tile downloads are made from OpenFreeMap by the Android client.
+ */
+class OfflineMapPackageRepository(
+    private val filesDir: File,
+    private val api: TacOfflineMapApi?,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    companion object {
+        const val STORAGE_BUCKET = "tacresq-map-packages"
+        const val MANIFEST_PATH = "tacloban/manifest.json"
+        const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
+        private const val MAX_MANIFEST_BYTES = 64L * 1024L
+        private const val MAX_EXTRACTED_BYTES = 160L * 1024L * 1024L
+        private const val MAX_ARCHIVE_ENTRIES = 8_000
+        private const val REGION_DIRECTORY = "tacloban"
+        private const val PMTILES_FILE = "tacloban.pmtiles"
+        private const val STYLE_FILE = "style.json"
+        private const val PMTILES_TOKEN = "__TACRESQ_PMTILES_FILE__"
+        private const val PACKAGE_DIR_TOKEN = "__TACRESQ_PACKAGE_DIR__"
+        private val VERSION_PATTERN = Regex("^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+$")
+        private val SHA256_PATTERN = Regex("^[0-9a-f]{64}$")
+    }
+
+    private data class RawManifest(
+        @SerializedName("schema_version") val schemaVersion: Int?,
+        @SerializedName("package_version") val packageVersion: String?,
+        @SerializedName("region") val region: String?,
+        @SerializedName("osm_snapshot") val osmSnapshot: String?,
+        @SerializedName("package_path") val packagePath: String?,
+        @SerializedName("package_size_bytes") val packageSizeBytes: Long?,
+        @SerializedName("package_sha256") val packageSha256: String?,
+        @SerializedName("pmtiles_sha256") val pmtilesSha256: String?,
+        @SerializedName("style_template_sha256") val styleTemplateSha256: String?,
+        @SerializedName("min_zoom") val minZoom: Int?,
+        @SerializedName("max_zoom") val maxZoom: Int?,
+        @SerializedName("bounds") val bounds: OfflineMapPackageBounds?,
+        @SerializedName("attribution") val attribution: String?,
+    )
+
+    private data class InstalledPointer(
+        @SerializedName("package_version") val packageVersion: String,
+        @SerializedName("installed_at") val installedAt: String,
+    )
+
+    private val gson = Gson()
+    private val downloadMutex = Mutex()
+    private val installRoot = File(File(filesDir, "offline-maps"), REGION_DIRECTORY)
+    private val pointerFile = File(installRoot, "current.json")
+
+    private val _state = MutableStateFlow(
+        OfflineMapPackageState(installedVersion = readInstalledVersion()),
+    )
+    val state: StateFlow<OfflineMapPackageState> = _state.asStateFlow()
+
+    suspend fun refresh(): Result<OfflineMapPackageManifest> = withContext(ioDispatcher) {
+        _state.value = _state.value.copy(
+            isChecking = true,
+            error = null,
+            message = "Checking for the latest Tacloban map package…",
+            installedVersion = readInstalledVersion(),
+        )
+        try {
+            val manifest = fetchManifest()
+            _state.value = _state.value.copy(
+                manifest = manifest,
+                installedVersion = readInstalledVersion(),
+                isChecking = false,
+                message = if (readInstalledVersion() == manifest.packageVersion) {
+                    "The latest offline map package is installed."
+                } else {
+                    "Offline map package ${manifest.packageVersion} is available."
+                },
+                error = null,
+            )
+            Result.success(manifest)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            _state.value = _state.value.copy(
+                isChecking = false,
+                installedVersion = readInstalledVersion(),
+                message = null,
+                error = failure.message ?: "Could not check the offline map package.",
+            )
+            Result.failure(failure)
+        }
+    }
+
+    suspend fun downloadAndInstall(): Result<Unit> = withContext(ioDispatcher) {
+        downloadMutex.withLock {
+            var archiveFile: File? = null
+            var stagingDirectory: File? = null
+            try {
+                val manifest = _state.value.manifest ?: fetchManifest()
+                validateManifest(manifest)
+                if (readInstalledVersion() == manifest.packageVersion) {
+                    _state.value = _state.value.copy(
+                        isDownloading = false,
+                        downloadedBytes = manifest.packageSizeBytes,
+                        message = "Offline map package ${manifest.packageVersion} is already installed.",
+                        error = null,
+                    )
+                    return@withLock Result.success(Unit)
+                }
+
+                val requiredSpace = manifest.packageSizeBytes * 2L + 20L * 1024L * 1024L
+                installRoot.mkdirs()
+                if (installRoot.usableSpace < requiredSpace) {
+                    throw IOException("Free at least ${formatMegabytes(requiredSpace)} of device storage before installing the offline map.")
+                }
+
+                _state.value = _state.value.copy(
+                    isDownloading = true,
+                    downloadedBytes = 0L,
+                    message = "Downloading the verified offline map package…",
+                    error = null,
+                )
+
+                archiveFile = File(installRoot, ".${manifest.packageVersion}-${UUID.randomUUID()}.zip.part")
+                downloadArchive(manifest, archiveFile)
+
+                stagingDirectory = File(installRoot, ".staging-${manifest.packageVersion}-${UUID.randomUUID()}")
+                if (!stagingDirectory.mkdirs()) {
+                    throw IOException("Could not create the offline map staging directory.")
+                }
+                extractAndVerify(manifest, archiveFile, stagingDirectory)
+
+                val finalDirectory = File(installRoot, manifest.packageVersion)
+                if (finalDirectory.exists()) {
+                    if (readInstalledVersion() == manifest.packageVersion) {
+                        stagingDirectory.deleteRecursively()
+                        _state.value = _state.value.copy(
+                            isDownloading = false,
+                            downloadedBytes = manifest.packageSizeBytes,
+                            message = "Offline map package ${manifest.packageVersion} is already installed.",
+                            error = null,
+                        )
+                        return@withLock Result.success(Unit)
+                    }
+                    if (!finalDirectory.deleteRecursively()) {
+                        throw IOException("Could not replace an incomplete offline map package directory.")
+                    }
+                }
+                if (!stagingDirectory.renameTo(finalDirectory)) {
+                    throw IOException("Could not atomically install the verified offline map package.")
+                }
+                stagingDirectory = null
+
+                writeInstalledPointer(manifest.packageVersion)
+                _state.value = _state.value.copy(
+                    isDownloading = false,
+                    downloadedBytes = manifest.packageSizeBytes,
+                    installedVersion = manifest.packageVersion,
+                    message = "Offline map package installed. The map will use it on the next style refresh.",
+                    error = null,
+                )
+                Result.success(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _state.value = _state.value.copy(
+                    isDownloading = false,
+                    installedVersion = readInstalledVersion(),
+                    message = null,
+                    error = failure.message ?: "Offline map installation failed.",
+                )
+                Result.failure(failure)
+            } finally {
+                archiveFile?.delete()
+                stagingDirectory?.deleteRecursively()
+            }
+        }
+    }
+
+    suspend fun loadInstalledStyleJson(): String? = withContext(ioDispatcher) {
+        val version = readInstalledVersion() ?: return@withContext null
+        if (!VERSION_PATTERN.matches(version)) return@withContext null
+        val styleFile = File(File(installRoot, version), STYLE_FILE)
+        if (!styleFile.isFile || styleFile.length() !in 1L..2_000_000L) return@withContext null
+        runCatching { styleFile.readText(Charsets.UTF_8) }.getOrNull()
+    }
+
+    private suspend fun fetchManifest(): OfflineMapPackageManifest {
+        val storageApi = api ?: throw IOException("Offline map packages are unavailable in this build.")
+        val response = storageApi.downloadOfflineMapObject(MANIFEST_PATH)
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw IOException("The offline map manifest is not available in Supabase Storage (HTTP ${response.code()}).")
+        }
+        val body = response.body() ?: throw IOException("The offline map manifest response was empty.")
+        val manifestText = body.use {
+            if (it.contentLength() > MAX_MANIFEST_BYTES) {
+                throw IOException("The offline map manifest is larger than the supported limit.")
+            }
+            it.string()
+        }
+        if (manifestText.toByteArray(Charsets.UTF_8).size > MAX_MANIFEST_BYTES) {
+            throw IOException("The offline map manifest is larger than the supported limit.")
+        }
+        val raw = runCatching { gson.fromJson(manifestText, RawManifest::class.java) }
+            .getOrElse { throw IOException("The offline map manifest is invalid JSON.", it) }
+            ?: throw IOException("The offline map manifest was empty.")
+        return validateRawManifest(raw)
+    }
+
+    private fun validateRawManifest(raw: RawManifest): OfflineMapPackageManifest {
+        val manifest = OfflineMapPackageManifest(
+            schemaVersion = raw.schemaVersion ?: 0,
+            packageVersion = raw.packageVersion.orEmpty(),
+            region = raw.region.orEmpty(),
+            osmSnapshot = raw.osmSnapshot.orEmpty(),
+            packagePath = raw.packagePath.orEmpty(),
+            packageSizeBytes = raw.packageSizeBytes ?: 0L,
+            packageSha256 = raw.packageSha256.orEmpty().lowercase(Locale.ROOT),
+            pmtilesSha256 = raw.pmtilesSha256.orEmpty().lowercase(Locale.ROOT),
+            styleTemplateSha256 = raw.styleTemplateSha256.orEmpty().lowercase(Locale.ROOT),
+            minZoom = raw.minZoom ?: -1,
+            maxZoom = raw.maxZoom ?: -1,
+            bounds = raw.bounds ?: throw IOException("Offline map manifest is missing its bounds."),
+            attribution = raw.attribution.orEmpty(),
+        )
+        validateManifest(manifest)
+        return manifest
+    }
+
+    private fun validateManifest(manifest: OfflineMapPackageManifest) {
+        require(manifest.schemaVersion == 1) { "This offline map package uses an unsupported manifest version." }
+        require(manifest.region == REGION_DIRECTORY) { "The offline map package targets an unsupported region." }
+        require(VERSION_PATTERN.matches(manifest.packageVersion)) { "The offline map package version is invalid." }
+        require(manifest.packagePath == "$REGION_DIRECTORY/${manifest.packageVersion}/tacloban-map.zip") {
+            "The offline map package path does not match its version."
+        }
+        require(manifest.packageSizeBytes in 1L..MAX_PACKAGE_BYTES) {
+            "The offline map package exceeds the 50 MB Supabase Storage file limit."
+        }
+        require(SHA256_PATTERN.matches(manifest.packageSha256)) { "The offline map package checksum is invalid." }
+        require(SHA256_PATTERN.matches(manifest.pmtilesSha256)) { "The PMTiles checksum is invalid." }
+        require(SHA256_PATTERN.matches(manifest.styleTemplateSha256)) { "The map style checksum is invalid." }
+        require(runCatching { Instant.parse(manifest.osmSnapshot) }.isSuccess) {
+            "The offline map package does not identify a valid OSM snapshot."
+        }
+        require(manifest.minZoom in 0..15 && manifest.maxZoom in manifest.minZoom..15) {
+            "The offline map zoom range is invalid."
+        }
+        require(
+            manifest.bounds.west.isFinite() && manifest.bounds.east.isFinite() &&
+                manifest.bounds.south.isFinite() && manifest.bounds.north.isFinite() &&
+                manifest.bounds.west in -180.0..180.0 &&
+                manifest.bounds.east in -180.0..180.0 &&
+                manifest.bounds.south in -90.0..90.0 &&
+                manifest.bounds.north in -90.0..90.0 &&
+                manifest.bounds.west < manifest.bounds.east &&
+                manifest.bounds.south < manifest.bounds.north
+        ) { "The offline map package bounds are invalid." }
+        require(
+            manifest.attribution.contains("OpenStreetMap", ignoreCase = true) &&
+                manifest.attribution.contains("ODbL", ignoreCase = true)
+        ) { "The offline map package is missing its OpenStreetMap ODbL attribution." }
+    }
+
+    private suspend fun downloadArchive(manifest: OfflineMapPackageManifest, destination: File) {
+        val storageApi = api ?: throw IOException("Offline map packages are unavailable in this build.")
+        val response = storageApi.downloadOfflineMapObject(manifest.packagePath)
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw IOException("The offline map package could not be downloaded (HTTP ${response.code()}).")
+        }
+        val body = response.body() ?: throw IOException("The offline map package response was empty.")
+        val digest = MessageDigest.getInstance("SHA-256")
+        var downloaded = 0L
+        var lastProgress = 0L
+        body.use { responseBody ->
+            if (responseBody.contentLength() > MAX_PACKAGE_BYTES) {
+                throw IOException("The offline map package exceeds the 50 MB storage limit.")
+            }
+            responseBody.byteStream().use { input ->
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        downloaded += count
+                        if (downloaded > manifest.packageSizeBytes || downloaded > MAX_PACKAGE_BYTES) {
+                            throw IOException("The offline map package exceeded its declared size.")
+                        }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                        if (downloaded - lastProgress >= 256L * 1024L) {
+                            lastProgress = downloaded
+                            _state.value = _state.value.copy(downloadedBytes = downloaded)
+                        }
+                    }
+                    output.fd.sync()
+                }
+            }
+        }
+        require(downloaded == manifest.packageSizeBytes) {
+            "The offline map package size did not match its manifest."
+        }
+        require(toHex(digest.digest()) == manifest.packageSha256) {
+            "The offline map package checksum did not match. The existing installed map was preserved."
+        }
+        _state.value = _state.value.copy(downloadedBytes = downloaded)
+    }
+
+    private fun extractAndVerify(
+        manifest: OfflineMapPackageManifest,
+        archiveFile: File,
+        stagingDirectory: File,
+    ) {
+        val canonicalRoot = stagingDirectory.canonicalFile
+        var extractedBytes = 0L
+        var entryCount = 0
+        val writtenFiles = mutableSetOf<String>()
+
+        ZipInputStream(FileInputStream(archiveFile)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entryCount += 1
+                require(entryCount <= MAX_ARCHIVE_ENTRIES) { "The offline map archive contains too many files." }
+                val name = entry.name
+                require(
+                    name.isNotBlank() && !name.startsWith("/") && !name.contains('\\') &&
+                        name.split('/').none { it == ".." || it == "." || it.isBlank() } &&
+                        !name.contains(':')
+                ) { "The offline map archive contains an unsafe path." }
+                val allowed = name == PMTILES_FILE || name == STYLE_FILE ||
+                    name.startsWith("fonts/") || name.startsWith("sprites/") ||
+                    name.startsWith("LICENSES/")
+                require(allowed) { "The offline map archive contains an unexpected file: $name" }
+
+                val outputFile = File(canonicalRoot, name).canonicalFile
+                require(outputFile.path.startsWith(canonicalRoot.path + File.separator)) {
+                    "The offline map archive attempted to write outside its package directory."
+                }
+                if (entry.isDirectory) {
+                    outputFile.mkdirs()
+                    zip.closeEntry()
+                    continue
+                }
+                require(writtenFiles.add(name)) { "The offline map archive contains a duplicate file." }
+                outputFile.parentFile?.mkdirs()
+                FileOutputStream(outputFile).use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        extractedBytes += count
+                        require(extractedBytes <= MAX_EXTRACTED_BYTES) {
+                            "The extracted offline map package exceeds the supported size."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+                zip.closeEntry()
+            }
+        }
+
+        val pmtilesFile = File(stagingDirectory, PMTILES_FILE)
+        val styleTemplateFile = File(stagingDirectory, STYLE_FILE)
+        require(pmtilesFile.isFile && pmtilesFile.length() > 8L) {
+            "The offline map archive is missing its PMTiles file."
+        }
+        require(styleTemplateFile.isFile && styleTemplateFile.length() in 1L..2_000_000L) {
+            "The offline map archive is missing a valid local style."
+        }
+        require(hasFilesUnder(File(stagingDirectory, "fonts"))) {
+            "The offline map archive is missing its local MapLibre fonts."
+        }
+        require(hasFilesUnder(File(stagingDirectory, "sprites"))) {
+            "The offline map archive is missing its local MapLibre sprites."
+        }
+        require(hasFilesUnder(File(stagingDirectory, "LICENSES"))) {
+            "The offline map archive is missing its data and asset licenses."
+        }
+        require(sha256(pmtilesFile) == manifest.pmtilesSha256) {
+            "The PMTiles file checksum did not match the package manifest."
+        }
+        val magic = ByteArray(7)
+        FileInputStream(pmtilesFile).use { input ->
+            require(input.read(magic) == magic.size && String(magic, Charsets.US_ASCII) == "PMTiles") {
+                "The downloaded map archive does not contain a valid PMTiles file."
+            }
+        }
+
+        val styleTemplate = styleTemplateFile.readText(Charsets.UTF_8)
+        require(sha256(styleTemplate.toByteArray(Charsets.UTF_8)) == manifest.styleTemplateSha256) {
+            "The local MapLibre style checksum did not match the package manifest."
+        }
+        validateStyleTemplate(styleTemplate)
+
+        // Resolve file URIs against the final versioned directory before the staging
+        // directory is atomically renamed into place.
+        val finalDirectory = File(installRoot, manifest.packageVersion)
+        val pmtilesPath = encodeAbsolutePath(File(finalDirectory, PMTILES_FILE))
+        val packageDirectoryPath = encodeAbsolutePath(finalDirectory)
+        val installedStyle = styleTemplate
+            .replace(PMTILES_TOKEN, pmtilesPath)
+            .replace(PACKAGE_DIR_TOKEN, packageDirectoryPath)
+        require(!installedStyle.contains(PMTILES_TOKEN) && !installedStyle.contains(PACKAGE_DIR_TOKEN)) {
+            "The local MapLibre style contains an unresolved package path."
+        }
+        FileOutputStream(styleTemplateFile, false).use { output ->
+            output.write(installedStyle.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+    }
+
+    private fun validateStyleTemplate(style: String) {
+        val root = runCatching { JsonParser.parseString(style).asJsonObject }
+            .getOrElse { throw IOException("The local MapLibre style is invalid JSON.", it) }
+        val sources = root.getAsJsonObject("sources")
+            ?: throw IOException("The local MapLibre style is missing its PMTiles source.")
+        val sourceUrls = sources.entrySet().mapNotNull { (_, value) ->
+            value.takeIf { it.isJsonObject }?.asJsonObject?.get("url")?.takeIf { it.isJsonPrimitive }?.asString
+        }
+        require(sourceUrls.isNotEmpty() && sourceUrls.all {
+            it == "pmtiles://file://$PMTILES_TOKEN"
+        }) { "The local MapLibre style must use only the packaged PMTiles source." }
+        val glyphs = root.get("glyphs")?.asString.orEmpty()
+        val sprite = root.get("sprite")?.asString.orEmpty()
+        require(glyphs == "file://$PACKAGE_DIR_TOKEN/fonts/{fontstack}/{range}.pbf") {
+            "The local MapLibre style must use its packaged glyph fonts."
+        }
+        require(sprite == "file://$PACKAGE_DIR_TOKEN/sprites/v4/light") {
+            "The local MapLibre style must use its packaged sprite assets."
+        }
+        require(!style.contains("http://") && !style.contains("https://")) {
+            "The offline MapLibre style must not depend on remote map resources."
+        }
+    }
+
+    private fun writeInstalledPointer(version: String) {
+        val pointer = InstalledPointer(version, Instant.now().toString())
+        val temporary = File(installRoot, "current.json.tmp")
+        FileOutputStream(temporary, false).use { output ->
+            output.write(gson.toJson(pointer).toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+        val destination = pointerFile.toPath()
+        try {
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                destination,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                destination,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+    }
+
+    private fun readInstalledVersion(): String? {
+        if (!pointerFile.isFile || pointerFile.length() !in 1L..16_384L) return null
+        val pointer = runCatching {
+            gson.fromJson(pointerFile.readText(Charsets.UTF_8), InstalledPointer::class.java)
+        }.getOrNull() ?: return null
+        return pointer.packageVersion.takeIf(VERSION_PATTERN::matches)
+            ?.takeIf { File(File(installRoot, it), STYLE_FILE).isFile }
+    }
+
+    private fun hasFilesUnder(directory: File): Boolean =
+        directory.isDirectory && directory.walkTopDown().any { it.isFile && it.length() > 0L }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return toHex(digest.digest())
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        toHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    private fun toHex(bytes: ByteArray): String =
+        bytes.joinToString("") { "%02x".format(Locale.ROOT, it) }
+
+    private fun encodeAbsolutePath(file: File): String =
+        file.absolutePath.toByteArray(Charsets.UTF_8).toString(Charsets.UTF_8).replace(" ", "%20")
+
+    private fun formatMegabytes(bytes: Long): String =
+        String.format(Locale.US, "%.1f MB", bytes.toDouble() / (1024.0 * 1024.0))
+}
