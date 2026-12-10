@@ -112,7 +112,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -156,9 +156,10 @@ class DispatcherViewModel(
         // RPC; debounce bursts from multiple responders and retain screen polling
         // as the recovery path when the socket is unavailable.
         viewModelScope.launch {
-            realtime.responderLocationHints
-                .debounce(300)
-                .collect { refresh() }
+            realtime.responderLocationHints.collectLatest {
+                delay(300)
+                refresh()
+            }
         }
     }
 
