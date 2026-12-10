@@ -11,10 +11,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class OfflineMapPackageRepositoryTest {
@@ -224,6 +226,7 @@ class OfflineMapPackageRepositoryTest {
             osmSnapshot = "2026-12-09T00:00:00Z",
             packagePath = "tacloban/$version/tacloban-map.zip",
             packageSizeBytes = declaredSizeBytes ?: archive.size.toLong(),
+            mapExtractedSizeBytes = zipUncompressedSize(archive),
             packageSha256 = declaredPackageSha256 ?: sha256(archive),
             pmtilesSha256 = sha256(pmtiles),
             styleTemplateSha256 = sha256(style.toByteArray()),
@@ -232,6 +235,7 @@ class OfflineMapPackageRepositoryTest {
             valhallaGraphSha256 = declaredGraphSha256 ?: sha256(graphArchive),
             valhallaSupportPath = "tacloban/$version/valhalla-support.zip",
             valhallaSupportSizeBytes = supportArchive.size.toLong(),
+            valhallaSupportExtractedSizeBytes = adminDatabase.size.toLong() + timezoneDatabase.size.toLong(),
             valhallaSupportSha256 = sha256(supportArchive),
             valhallaAdminSha256 = sha256(adminDatabase),
             valhallaTimezoneSha256 = sha256(timezoneDatabase),
@@ -290,6 +294,23 @@ class OfflineMapPackageRepositoryTest {
             }
         }
         return output.toByteArray()
+    }
+
+    private fun zipUncompressedSize(archive: ByteArray): Long {
+        var total = 0L
+        ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                while (true) {
+                    val count = zip.read(buffer)
+                    if (count < 0) break
+                    total += count
+                }
+                zip.closeEntry()
+            }
+        }
+        return total
     }
 
     private fun sqliteFixture(): ByteArray = ByteArray(128).apply {
