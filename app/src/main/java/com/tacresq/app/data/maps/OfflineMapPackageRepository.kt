@@ -239,8 +239,11 @@ class OfflineMapPackageRepository(
     suspend fun loadInstalledStyleJson(): String? = withContext(ioDispatcher) {
         val version = readInstalledVersion() ?: return@withContext null
         if (!VERSION_PATTERN.matches(version)) return@withContext null
-        val styleFile = File(File(installRoot, version), STYLE_FILE)
-        if (!styleFile.isFile || styleFile.length() !in 1L..2_000_000L) return@withContext null
+        val packageDirectory = File(installRoot, version)
+        val styleFile = File(packageDirectory, STYLE_FILE)
+        if (!styleFile.isFile || styleFile.length() !in 1L..2_000_000L ||
+            !File(packageDirectory, PMTILES_FILE).isFile
+        ) return@withContext null
         runCatching { styleFile.readText(Charsets.UTF_8) }.getOrNull()
     }
 
@@ -474,6 +477,8 @@ class OfflineMapPackageRepository(
         }
         require(sourceUrls.size == sources.size() && sourceUrls.isNotEmpty() && sourceUrls.all {
             it == "pmtiles://file://$PMTILES_TOKEN"
+        } && sources.entrySet().all { (_, source) ->
+            source.isJsonObject && !source.asJsonObject.has("tiles")
         }) { "The local MapLibre style must use only the packaged PMTiles source." }
         val glyphs = root.get("glyphs")?.asString.orEmpty()
         val sprite = root.get("sprite")?.asString.orEmpty()
@@ -515,7 +520,10 @@ class OfflineMapPackageRepository(
             gson.fromJson(pointerFile.readText(Charsets.UTF_8), InstalledPointer::class.java)
         }.getOrNull() ?: return null
         return pointer.packageVersion.takeIf(VERSION_PATTERN::matches)
-            ?.takeIf { File(File(installRoot, it), STYLE_FILE).isFile }
+            ?.takeIf {
+                val packageDirectory = File(installRoot, it)
+                File(packageDirectory, STYLE_FILE).isFile && File(packageDirectory, PMTILES_FILE).isFile
+            }
     }
 
     private fun readLimitedText(body: okhttp3.ResponseBody, limit: Long): String {
