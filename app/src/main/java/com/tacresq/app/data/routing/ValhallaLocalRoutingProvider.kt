@@ -7,7 +7,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import com.tacresq.app.data.maps.OfflineMapPackageRepository
+import com.tacresq.app.data.routing.OfflineRoutingPackageSource
 import com.valhalla.valhalla.Valhalla
 import com.valhalla.valhalla.config.ValhallaConfigFactory
 import kotlinx.coroutines.CancellationException
@@ -15,7 +15,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
-import java.io.File
 import kotlin.math.abs
 
 internal interface ValhallaEngineAdapter : Closeable {
@@ -32,17 +31,17 @@ internal fun interface ValhallaEngineFactory {
  */
 class ValhallaLocalRoutingProvider private constructor(
     context: Context,
-    private val packageRepository: OfflineMapPackageRepository,
+    private val packageSource: OfflineRoutingPackageSource,
     private val engineFactory: ValhallaEngineFactory,
     private val clockMillis: () -> Long,
     private val ioDispatcher: CoroutineDispatcher,
 ) : RoutingProvider, Closeable {
     constructor(
         context: Context,
-        packageRepository: OfflineMapPackageRepository,
+        packageSource: OfflineRoutingPackageSource,
     ) : this(
         context.applicationContext,
-        packageRepository,
+        packageSource,
         DefaultValhallaEngineFactory(context.applicationContext),
         System::currentTimeMillis,
         Dispatchers.IO,
@@ -50,12 +49,12 @@ class ValhallaLocalRoutingProvider private constructor(
 
     internal constructor(
         context: Context,
-        packageRepository: OfflineMapPackageRepository,
+        packageSource: OfflineRoutingPackageSource,
         engineFactory: ValhallaEngineFactory,
         clockMillis: () -> Long,
     ) : this(
         context.applicationContext,
-        packageRepository,
+        packageSource,
         engineFactory,
         clockMillis,
         Dispatchers.IO,
@@ -84,19 +83,11 @@ class ValhallaLocalRoutingProvider private constructor(
         }
 
         try {
-            val tileExtractPath = packageRepository.loadInstalledValhallaTileExtractPath()
+            val installedPackage = packageSource.loadInstalledValhallaPackage()
                 ?: return@withContext Result.failure(
                     IllegalStateException("Install the verified Tacloban offline package to enable on-device routing."),
                 )
-            val supportPaths = packageRepository.loadInstalledValhallaSupportPaths()
-                ?: return@withContext Result.failure(
-                    IllegalStateException("The installed routing package is missing its admin or timezone database."),
-                )
-            val packageVersion = packageRepository.state.value.installedVersion
-                ?: File(tileExtractPath).parentFile?.name
-                ?: return@withContext Result.failure(
-                    IllegalStateException("The installed Valhalla package version could not be identified."),
-                )
+            val packageVersion = installedPackage.version
 
             val responseJson = synchronized(engineLock) {
                 if (engine == null || enginePackageVersion != packageVersion) {
@@ -104,9 +95,9 @@ class ValhallaLocalRoutingProvider private constructor(
                     engine = null
                     enginePackageVersion = null
                     val newEngine = engineFactory.create(
-                        tileExtractPath,
-                        supportPaths.adminDatabasePath,
-                        supportPaths.timezoneDatabasePath,
+                        installedPackage.tileExtractPath,
+                        installedPackage.adminDatabasePath,
+                        installedPackage.timezoneDatabasePath,
                     )
                     engine = newEngine
                     enginePackageVersion = packageVersion
@@ -206,14 +197,15 @@ class ValhallaLocalRoutingProvider private constructor(
             add(location(origin))
             add(location(destination))
         }
-        return JsonObject().apply {
+        val request = JsonObject().apply {
             add("locations", locations)
             addProperty("costing", mode.valhallaCosting())
             addProperty("units", "kilometers")
             add("directions_options", JsonObject().apply {
                 addProperty("units", "kilometers")
             })
-        }.let(gson::toJson)
+        }
+        return gson.toJson(request)
     }
 
     private fun decodePolyline6(encoded: String): List<RouteCoordinate> {
