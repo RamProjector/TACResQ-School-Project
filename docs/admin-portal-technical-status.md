@@ -24,7 +24,7 @@ The account-level TOTP switch is in Security → Account protection.
 4. Require a current six-digit code using challengeAndVerify.
 5. Confirm the resulting session is AAL2 and that TOTP appears in the authentication methods.
 6. Refresh the factor inventory and show the setting as On only when a verified TOTP factor exists.
-7. While TOTP is On, the administrator can add and verify a backup authenticator from the Backup authenticator section in Settings → Sign-in & security before relying on a single device.
+7. While TOTP is On, the administrator can add and verify a backup authenticator from Security → Backup authenticator before relying on a single device.
 
 ### Disable
 1. Require a fresh code from an enrolled verified factor.
@@ -35,7 +35,7 @@ The account-level TOTP switch is in Security → Account protection.
 
 Supabase global sign-out revokes refresh sessions but does not immediately invalidate access JWTs already issued to clients. Those access tokens may remain valid until expiration. Server-side privileged RPCs must continue to enforce AAL2; a client-side toggle is not a substitute for backend authorization. If factor inventory cannot be read or validated, the UI must fail closed and not claim the setting is Off.
 
-The Admin sign-in gate must not silently enroll a factor. Administrators whose account has TOTP Off need to reach Settings to enable it. A session without TOTP remains AAL1 and cannot satisfy AAL2-protected operations.
+The Admin sign-in gate must not silently enroll a factor. Administrators whose account has TOTP Off need to reach Security to enable it. A session without TOTP remains AAL1 and cannot satisfy AAL2-protected operations.
 
 ## Password sign-in, throttling, and recovery
 
@@ -47,7 +47,7 @@ The website password-recovery flow uses Supabase Auth recovery email, a canonica
 
 ## Settings pages
 
-The website exposes functional Workspace, Accessibility, and Sign-in & security settings. Sign-in & security contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, and current-account session revocation. Device registry management is not currently exposed as a separate Admin page. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
+The website exposes functional Workspace and Accessibility settings only. These browser-local preferences cover interface density, default directory page size, contextual guidance, reduced motion, and high contrast. Account protection is a separate top-level Security destination and contains current-password-verified password changes, the primary TOTP enable/disable control, backup-authenticator management, WebAuthn factors, MFA assurance, and the signed-in administrator's read-only Auth-session inventory and current-account session controls. Device Security remains retired as a separate Admin page. Privacy request handling and notification-delivery preferences are not presented as configurable Admin settings because the website does not currently provide controlled workflows for those actions.
 
 ### Privacy request workflow
 
