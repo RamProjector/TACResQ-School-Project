@@ -1,48 +1,59 @@
-# TACResQ in-app routing foundation
+# TACResQ phone-based in-app routing foundation
 
-Status: the authenticated Android-to-Laravel route-preview adapter supports private OSRM and optional Geoapify. `ROUTE_PROVIDER` now defaults to `osrm`; `ROUTE_PREVIEW_ENABLED` and the Android route-preview build flag remain disabled by default. OSRM requires an approved private host and a prepared driving graph. Geoapify is optional and is not required for the self-hosted path.
+## Primary architecture: route on the Android device
 
-## Architecture and authorization
+TACResQ's primary routing design calculates driving routes on the responder's Android phone. The phone's GPS hardware supplies the current origin coordinate; the embedded Valhalla engine calculates the road route locally from an installed, verified offline routing package. MapLibre Native renders the map, current location, and returned route geometry.
 
-MapLibre Native renders the map; a responder/driver can request a static driving preview only for their own active assigned incident. The Android app obtains a fresh location fix and sends the incident ID, origin, and the user's Supabase bearer token to TACResQ's authenticated Render API.
+The responsibilities are separate:
 
-Laravel validates the Supabase session, permits only responder/driver roles, confirms the caller's individual assignment and own assignment/incident status (`assigned` or `en_route`), and derives the destination from caller-authorized incident data. The client cannot supply a destination. The server sends only origin and destination coordinates to the selected provider. No bearer token, incident ID, incident narrative, requester identity, or profile data is forwarded. For OSRM, only a private single-label hostname is allowed. For Geoapify, the fixed EU endpoint receives coordinates in its `waypoints` query and the server-side key in its query. No automatic failover to a second provider occurs. Per-user rate limiting is 10 route requests per minute.
+- **Android GPS hardware:** obtains the responder's current position. GPS positioning is not itself road-route calculation.
+- **Embedded Valhalla:** calculates the road route on the phone using the locally installed routing data.
+- **Offline package repository:** verifies and installs the map/routing package as a consistent package before the local engine uses it.
+- **Supabase Storage:** private distribution source for offline map packages. Supabase Auth/database remain the identity, application-data, and location-sharing services; they are not the route-calculation engine.
+- **MapLibre:** displays the map and route geometry.
+- **Render/Laravel:** remains the existing backend and may provide a separately disclosed online route fallback. It is not required for local route calculation.
 
-OSRM receives coordinates in a POST JSON body rather than its URL. The optional OSRM container sets `DISABLE_ACCESS_LOGGING=1` so OSRM does not write request lines to stdout. Geoapify requires coordinates and its API key in a GET URL; application code suppresses URL and exception logging, but Geoapify and its infrastructure can receive that request. Review its privacy policy and DPA before sending actual responder locations. More details and provider selection guidance are in [`ROUTING_PROVIDER_SELECTION.md`](ROUTING_PROVIDER_SELECTION.md).
+A local route calculation does not send the origin or destination to an external routing provider. It still depends on having the correct, current offline package installed on the device.
 
-## Engine and mode limits
+## Provider selection and fallback
 
-The optional private OSRM wrapper pins `ghcr.io/project-osrm/osrm-backend:v26.10.0`, runs the MLD algorithm, and fails at startup if the mounted graph is missing. The separate graph must be prepared from a deliberately bounded OSM extract with the OSRM car profile and the matching OSRM release. Geoapify is an optional hosted driving provider configured server-side. Both providers calculate a static driving preview only; walking, turn-by-turn voice guidance, live rerouting, live traffic, closures, flood data, emergency-vehicle access restrictions, and dispatch-approved road-condition overlays are not provided.
+The Android provider selector prefers the verified on-device provider. Only when the local provider cannot disclose a usable installed package does it consider the separately configured online provider. The online provider must produce its own disclosure before route coordinates are sent. A route failure does not silently retry against a second provider.
 
-The backend normalizes GeoJSON route geometry, distance, duration, and bounded maneuver text. Android validates route geometry and timestamps again, applies a two-minute freshness limit, draws a map line, and shows a static route-preview card. Routes are guidance only; they are not evidence of current road passability or a guaranteed ETA. The explicit external Maps fallback remains available.
+The online path is an optional compatibility/fallback path through the authenticated Laravel API. The server validates the Supabase session, responder/driver role, individual active assignment, and incident status, and derives the destination from authorized incident data. The client supplies its current origin and incident identifier; the server forwards only the origin and destination coordinates to its configured routing provider. The bearer token, incident identifier, requester identity, and incident narrative are not forwarded to the routing provider.
 
-## Enablement and infrastructure boundary
+OSRM and Geoapify are server-side provider implementations, not the primary Android routing engine. OSRM requires a configured private host and graph; Geoapify is an external provider requiring separate privacy review and a backend-only key. Neither should be silently enabled as a replacement for local Valhalla. No OCI host or Render-to-OCI private connectivity is part of the selected phone-first architecture.
 
-The route provider defaults to private OSRM. Keep `ROUTE_PREVIEW_ENABLED=false` until an approved self-hosted OSRM host, private network path, and operating-area graph are ready. Configure `OSRM_BASE_URL` only with a private single-label hostname, such as `http://tacresq-osrm:5000`; the backend rejects public domains, public IPs, loopback hosts, and malformed URLs. Do not expose OSRM publicly. Geoapify can still be selected explicitly with `ROUTE_PROVIDER=geoapify` and a backend-only `GEOAPIFY_API_KEY`, but it is an external optional provider and is not part of the no-cost self-hosted target.
+## Current implementation status and limitations
 
-Android `ROUTE_PREVIEW_ENABLED` defaults to false. A debug build requires both `-PuseSupabase=true` and `-PtacresqRoutePreviewEnabled=true`; a release build requires the explicit `-PtacresqRoutePreviewEnabled=true` flag. Enable routing only after the selected provider is configured, synthetic route checks pass, and the location-processing disclosure is approved. Enabling the client flag alone does not create a service or make routing available.
+The repository contains:
+- an embedded Android `ValhallaLocalRoutingProvider`;
+- app-container lifecycle management for the local engine;
+- a local-first `RoutingProviderSelector`;
+- offline map package download, verification, and installation code;
+- a MapLibre route-rendering path;
+- a separate authenticated Render/Laravel provider adapter for optional online routing;
+- automated tests for local provider lifecycle, package handling, route validation, and provider selection.
 
-Self-hosting requires operating-area graph selection, pre-processing, persistent storage, sufficient memory/CPU, updates/rollback, monitoring, and access/retention review. A separate private service and disk may require paid hosting. Geoapify charges credits and processes coordinates externally; its free-tier allowance is shared across its APIs. Do not automatically fail over between providers because this silently discloses the same location to an additional recipient. See [`ROUTING_PROVIDER_SELECTION.md`](ROUTING_PROVIDER_SELECTION.md) for the recommended manual fallback and [`backend/routing/README.md`](../backend/routing/README.md) for the optional OSRM container workflow.
+**Important UI/runtime status:** the GPS map screen currently sets `IN_APP_ROUTING_UI_ENABLED = false`. The routing engine and integration code are retained, but the in-app routing UI is not currently exposed. The Android route-preview build flag and backend online-route kill switch also remain independent gates. Do not claim that a passing source test proves routing works on a physical device.
 
-## Validation and remaining gaps
+Not yet established by the repository alone:
+- successful route calculation on a physical TACRU device using the intended offline package;
+- production publication and availability of the approved TACRU-area routing package;
+- package refresh cadence, operational monitoring, and rollback in production;
+- field validation of route quality, road restrictions, closures, flooding, or emergency-vehicle suitability.
 
-Automated Android unit tests and Laravel feature tests cover authenticated requests, prohibited roles, foreign/unassigned/inactive incidents, absent router configuration, rejection of public OSRM hosts, coordinates-only OSRM POST data, fixed-host Geoapify requests, Geoapify geometry/instruction normalization, missing/rejected keys, sanitized provider errors, no automatic OSRM retry, malformed/oversized geometry, and user rate limits. These tests use synthetic inputs and fake HTTP responses; they still require exact-head CI or a PHP/Laravel environment to execute.
+A Valhalla passenger-car route is guidance only. It does not prove that a road is passable, safe, open, flood-free, or legally accessible to an emergency vehicle, and its duration is not a dispatch promise.
 
-Not validated in this work: Android Gradle build/unit-test execution, starting the OSRM image, preparing a real TACRU-area graph, sizing memory/disk, connecting a live private service, live Supabase/Render behavior, a route on local roads, device GPS/network behavior, or dispatcher operational acceptance. A PR CI pass is not evidence for those live properties. Never treat this prototype as an operational emergency-service navigation system.
+## Map rendering and attribution
 
-## Map renderer and tile source
+MapLibre Native renders the Android map using the configured OpenFreeMap Liberty style. Keep OpenStreetMap attribution visible. Map tiles and route data are separate: the map renderer does not calculate routes, and the routing engine does not replace the map renderer. Do not send requester names, phone numbers, incident narratives, or other personal data to map-tile providers.
 
-The Android GPS screen uses MapLibre Native and OpenFreeMap's Liberty vector style:
-- Style URL: `https://tiles.openfreemap.org/styles/liberty`.
-- No Google Maps SDK, Google Maps API key, or billing account is required for map rendering.
-- Incident, responder, stale last-known, and one-time device-location pins remain rendered from validated app state.
-- Attribution for OpenStreetMap-derived map data remains visible through the map UI's attribution control.
-- Do not send requester names, phone numbers, incident narratives, or other personal data to map tile providers; only map viewport/tile requests are needed.
-- Public map tiles have no SLA. Offline availability is not guaranteed. Incident details and status remain separately available from map rendering.
+## Safety and privacy requirements
 
-## References
-
-- [OSRM HTTP API v26.10.0](https://project-osrm.org/docs/v26.10.0/http) — route requests accept JSON POST bodies with coordinates and options.
-- [OSRM self-hosting guide](https://github.com/Project-OSRM/osrm-backend) — official Docker image and recommended MLD preprocessing steps.
-- [OSRM server options](https://github.com/Project-OSRM/osrm-backend/blob/master/docs/routed.md) — `DISABLE_ACCESS_LOGGING` disables request-line output.
-- [OpenStreetMap copyright and attribution](https://www.openstreetmap.org/copyright).
+- Obtain a fresh, valid device location before requesting a route.
+- Keep route destinations derived from the responder's own authorized active assignment.
+- Do not allow a client to substitute an arbitrary incident destination.
+- Do not send precise coordinates to an online provider without a clear provider disclosure.
+- Do not automatically fail over between routing providers.
+- Keep the optional online route endpoint disabled until its host, privacy controls, authorization tests, synthetic QA, and device validation are complete.
+- Never treat route geometry or estimated duration as a road-safety determination.
