@@ -2784,7 +2784,18 @@ fun GpsMapScreen(
                                             }
                                         }
                                         if (liveNavigationForSelection) {
-                                            trackingStatus.navigationProgress?.let { progress ->
+                                            val progress = trackingStatus.navigationProgress
+                                            val now = System.currentTimeMillis()
+                                            val progressIsFresh = progress != null &&
+                                                now >= progress.updatedAtEpochMillis &&
+                                                now - progress.updatedAtEpochMillis <= 30_000L
+                                            if (!progressIsFresh || progress == null) {
+                                                Text(
+                                                    "Waiting for a current GPS fix to update route progress.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            } else {
                                                 val remaining = String.format(
                                                     java.util.Locale.US,
                                                     "%.2f km",
