@@ -134,6 +134,8 @@ PENDING = {
     # 2026-12-10 responder-location Realtime and idempotent writer migrations are repository-only pending production approval.
     "20261210022300_responder_location_realtime_broadcast.sql",
     "20261210060000_responder_location_idempotency_outbox.sql",
+    # Private offline map package bucket; repository-only pending production approval.
+    "20261210120000_tacresq_offline_map_package_storage.sql",
     # Logical changes are live under 20261125025825 and 20261125030010,
     # but these repository filenames use different version identities.
     "20261125120000_read_only_account_profile_rls.sql",
