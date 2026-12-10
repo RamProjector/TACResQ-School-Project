@@ -110,6 +110,13 @@ assert 'Text("Edit location")' in sos_review
 assert 'contentDescription = "Remove ${uri.lastPathSegment ?: "selected evidence"}"' in sos_review
 assert 'Text("Send SOS", fontWeight = FontWeight.Bold)' in sos_review
 
+# Shared dismissible banners use a single accessible close icon instead of a
+# text redirect-style control.
+banner = components.split("fun Banner(", 1)[1].split("@Composable", 1)[0]
+assert "IconButton(" in banner
+assert 'contentDescription = "Dismiss message"' in banner
+assert 'Text("Dismiss")' not in banner
+
 # Chat error actions use accessible refresh/dismiss icons instead of generic text links.
 chat = (ROOT / "app/src/main/java/com/tacresq/app/ui/chat/IncidentChatScreen.kt").read_text(encoding="utf-8")
 chat_error_actions = chat.split("state.error?.let { message ->", 1)[1].split("if (state.loading && state.items.isEmpty())", 1)[0]
