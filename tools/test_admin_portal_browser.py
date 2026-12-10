@@ -998,6 +998,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security", exact=True).click()
     expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
     expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+
+    # Previously saved Security bookmarks must still resolve to the top-level
+    # Security destination after account protection was moved out of Settings.
+    off_page.goto(BASE_URL + "?adminPage=settings&adminSettings=security", wait_until="domcontentloaded")
+    expect(off_page.get_by_role("heading", name="Security", level=1)).to_be_visible(timeout=15000)
+    expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+    completed.append("legacy Settings → Sign-in & security bookmarks resolve to the top-level Security destination")
     completed.append("an AAL1 account with TOTP off can reach Security and sees the enable control")
     off_page.close()
 
