@@ -49,8 +49,16 @@ class ValhallaLocalRoutingProvider internal constructor(
     private var engine: ValhallaEngineAdapter? = null
     private var enginePackageVersion: String? = null
 
-    override suspend fun providerDisclosure(): Result<RouteProviderDisclosure> =
-        Result.success(RouteProviderDisclosure("embedded_valhalla"))
+    override suspend fun providerDisclosure(): Result<RouteProviderDisclosure> {
+        val installedPackage = packageSource.loadInstalledValhallaPackage()
+            ?: return Result.failure(
+                IllegalStateException("No verified Tacloban offline routing package is installed."),
+            )
+        if (installedPackage.version.isBlank()) {
+            return Result.failure(IllegalStateException("The installed offline routing package is invalid."))
+        }
+        return Result.success(RouteProviderDisclosure("embedded_valhalla"))
+    }
 
     override suspend fun route(
         incidentId: Long,
