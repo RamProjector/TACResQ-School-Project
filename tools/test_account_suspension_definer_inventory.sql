@@ -70,6 +70,7 @@ DECLARE
     'public.api_me()',
     'public.api_my_incidents()',
     'public.api_record_location_v2(bigint,double precision,double precision,real,timestamp with time zone)',
+    'public.api_record_location_v3(bigint,uuid,double precision,double precision,real,timestamp with time zone)',
     'public.api_release_incident_assignment(bigint,bigint)',
     'public.api_set_duty_status(text)',
     'public.api_update_incident_status(bigint,text)'
@@ -500,8 +501,8 @@ BEGIN
     RAISE EXCEPTION 'Active emergency alert recovery must be caller-scoped, role/actionability filtered, active-profile, and keyset paged';
   END IF;
 
-  IF cardinality(expected_signatures) <> 50 OR cardinality(expected_invoker_signatures) <> 11 THEN
-    RAISE EXCEPTION 'Inventory contract must contain 45 public API and five public device-security SECURITY DEFINER signatures plus 11 API invoker signatures; found %',
+  IF cardinality(expected_signatures) <> 50 OR cardinality(expected_invoker_signatures) <> 12 THEN
+    RAISE EXCEPTION 'Inventory contract must contain 45 public API and five public device-security SECURITY DEFINER signatures plus 12 API invoker signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -517,14 +518,14 @@ BEGIN
     AND left(p.proname, 4) = 'api_'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
-  IF api_callable_count <> 56
+  IF api_callable_count <> 57
      OR api_definer_count <> 45
-     OR api_invoker_count <> 11 THEN
+     OR api_invoker_count <> 12 THEN
     RAISE EXCEPTION
-      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 56/45/11',
+      'Application API callable baseline drifted: total %, SECURITY DEFINER %, SECURITY INVOKER %; expected 57/45/12',
       api_callable_count, api_definer_count, api_invoker_count;
   END IF;
 END;
 $account_suspension_definer_inventory$;
 
-\echo 'PASS: all 50 public API SECURITY DEFINER and 11 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'
+\echo 'PASS: all 50 public API SECURITY DEFINER and 12 public API SECURITY INVOKER signatures remain inventoried; legacy requester-create invokers are tested separately.'

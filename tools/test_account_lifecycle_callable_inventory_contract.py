@@ -51,13 +51,13 @@ assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
 assert "current migration-replay inventory includes 18" in crosswalk
-assert "targets 56 authenticated-callable public `api_*` functions: 45 definers and 11 invokers" in crosswalk
-assert "56 authenticated-callable public `api_*` functions" in crosswalk
+assert "targets 57 authenticated-callable public `api_*` functions: 45 definers and 12 invokers" in crosswalk
+assert "57 authenticated-callable public `api_*` functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()
 assert "cardinality(expected_signatures) <> 50" in callable_runtime_contract
-assert "cardinality(expected_invoker_signatures) <> 11" in callable_runtime_contract
-assert "api_callable_count <> 56" in callable_runtime_contract
-assert "api_invoker_count <> 11" in callable_runtime_contract
+assert "cardinality(expected_invoker_signatures) <> 12" in callable_runtime_contract
+assert "api_callable_count <> 57" in callable_runtime_contract
+assert "api_invoker_count <> 12" in callable_runtime_contract
 soft_delete_migration = (ROOT / "supabase/migrations/20261208211825_account_lifecycle_soft_delete.sql").read_text(encoding="utf-8").lower()
 for required in (
     "add column deleted_at timestamptz",
@@ -81,7 +81,7 @@ for forbidden in (
 ):
     assert forbidden not in soft_delete_migration, f"Soft-delete migration contains forbidden destructive/request behavior: {forbidden}"
 
-assert "expected 56/45/11" in callable_runtime_contract
+assert "expected 57/45/12" in callable_runtime_contract
 
 profile_update_replay = (ROOT / "tools/test_account_lifecycle_foundation.sql").read_text(encoding="utf-8").lower()
 for required in (
