@@ -472,6 +472,10 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_responder_location_outbox_contract.py
 
+      - name: Check OpenFreeMap offline download contract
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: python3 tools/test_offline_map_download_contract.py
+
       - name: Check private OSRM local deployment contract
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_osrm_local_deployment_contract.py
