@@ -29,6 +29,7 @@ class RouteProgressTrackerTest {
 
         assertTrue(progress != null)
         assertFalse(progress!!.isOffRoute)
+        assertEquals(11_000L, progress.updatedAtEpochMillis)
         assertEquals(0.5, progress.progressFraction, 0.03)
         assertEquals(1_000.0, progress.distanceRemainingMeters, 20.0)
         assertEquals("Turn right", progress.nextInstruction?.text)
