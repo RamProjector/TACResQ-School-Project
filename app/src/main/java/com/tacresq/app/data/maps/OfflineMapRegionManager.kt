@@ -27,10 +27,8 @@ import java.time.Instant
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.PI
-import kotlin.math.atan
 import kotlin.math.floor
 import kotlin.math.ln
-import kotlin.math.sinh
 import kotlin.math.tan
 
 data class OfflineMapRegionSummary(
