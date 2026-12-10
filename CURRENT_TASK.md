@@ -5,7 +5,7 @@
 - Commit `452ad5c9ae7216d68f959941f694d1b4957f4bc9` restricts route preview to a responder/driver with an active assigned incident and a valid destination. External Maps remains a separate user-invoked action.
 - The Android provider still requires a verified installed offline package before it exposes local route preview. A missing package opens the installer; this does not mean the route graph is already available.
 - Production Supabase project `kttguamhznoflzagfutr` currently has no `tacresq-map-packages` bucket or offline map objects. Migration `20261210120000_tacresq_offline_map_package_storage.sql` is repository-only and absent from the hosted migration ledger; it remains pending explicit production approval.
-- No repository package-generation/publishing workflow or production `tacloban/manifest.json`, PMTiles archive, Valhalla graph, or support-data artifact was found. Build and validate these immutable versioned artifacts before enabling package delivery.
+- A pinned package-build workflow (`.github/workflows/build-tacloban-offline-package.yml`) and manifest validator/publisher are now committed. The first artifact build is running; no generated package has yet been verified or published. Production `tacresq-map-packages` and `tacloban/manifest.json` remain absent; the non-destructive storage migration is still pending explicit production approval.
 - `ROUTE_PREVIEW_ENABLED=false` controls only the optional Laravel online fallback; it does not disable the local Valhalla provider. Do not provision OCI or expose an OSRM endpoint for the primary route path.
 - Physical-device route calculation, package installation, route progression, and production package availability remain unverified. Do not call routing operational until these checks pass.
 
@@ -38,7 +38,7 @@
 - Migrations `20261210022300_responder_location_realtime_broadcast.sql` and `20261210060000_responder_location_idempotency_outbox.sql` are committed and replay successfully on clean PostgreSQL, but have **not** been applied to the production Supabase project. Do not deploy them without explicit approval.
 - Physical-device verification is still required for network loss/recovery while stationary, GPS disabled/enabled transitions, app foreground/background transitions, multiple assigned responders, dispatcher freshness, and actual route progression.
 - The latest-fix cache is not a historical breadcrumb queue. It intentionally requests a fresh current fix after network recovery rather than replaying old coordinates.
-- Embedded Android Valhalla, local-first provider selection, package verification/installation, MapLibre route rendering, and the responder/driver route-preview UI are implemented in source. The UI requires a verified local package and directs users to the installer when none is installed. Production Storage has no offline-package bucket or artifacts yet, and no package build/publish workflow was found; device routing remains unverified.
+- Embedded Android Valhalla, local-first provider selection, package verification/installation, MapLibre route rendering, and the responder/driver route-preview UI are implemented in source. The UI requires a verified local package and directs users to the installer when none is installed. A pinned package-build workflow and opt-in publisher are committed; the first artifact build is being validated. Production Storage still has no offline-package bucket or published artifacts, and the migration remains pending explicit approval; device routing remains unverified.
 
 ### Next implementation sequence
 
