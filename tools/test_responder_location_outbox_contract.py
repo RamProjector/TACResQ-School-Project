@@ -26,6 +26,10 @@ assert '@POST("rest/v1/rpc/api_record_location_v3")' in api
 assert 'return rpc.recordLocation(request)' in api
 assert 'return if (bridgeRpc != null) bridgeRpc.recordLocation(request)' not in api
 assert 'client_event_id uuid' in migration
+assert "account_status = 'active'" in migration
+assert 'FOR SHARE' in migration
+assert 'tacresq_record_location_v3_internal' in migration
+assert 'FROM PUBLIC, anon, authenticated' in migration
 assert 'CREATE UNIQUE INDEX' in migration
 assert 'pg_advisory_xact_lock(actor_id)' in migration
 assert migration.index('IF result_id IS NOT NULL THEN') < migration.index("interval '8 seconds'")
