@@ -67,6 +67,7 @@ class RouteProgressTracker(
         val distanceAlongRouteMeters = route.distanceMeters * progressFraction
         val nextInstruction = nextInstruction(distanceAlongRouteMeters)
         return RouteProgress(
+            updatedAtEpochMillis = nowEpochMillis,
             distanceFromRouteMeters = nearest.distanceMeters,
             distanceAlongRouteMeters = distanceAlongRouteMeters,
             distanceRemainingMeters = (route.distanceMeters - distanceAlongRouteMeters).coerceAtLeast(0.0),
@@ -167,6 +168,7 @@ class RouteProgressTracker(
 
 /** A display-only snapshot; it cannot be used to mutate incident or assignment state. */
 data class RouteProgress(
+    val updatedAtEpochMillis: Long,
     val distanceFromRouteMeters: Double,
     val distanceAlongRouteMeters: Double,
     val distanceRemainingMeters: Double,
