@@ -12,6 +12,7 @@ smoke = (ROUTING / "smoke-test.sh").read_text()
 verify = (ROUTING / "verify-local.sh").read_text()
 readme = (ROUTING / "README.md").read_text()
 gitignore = (ROUTING / ".gitignore").read_text()
+arm64_check = (ROUTING / "check-arm64-image.sh").read_text()
 
 required = {
     "pinned runtime image": "ghcr.io/project-osrm/osrm-backend:v26.10.0" in dockerfile,
@@ -32,6 +33,7 @@ required = {
     "verifier checks coordinate-bearing route logs": "'/route/v1/driving/'" in verify and "coordinate-like data" in verify,
     "verifier documentation": "./verify-local.sh" in readme and "automatic teardown" in readme,
     "PBF ignored": "*.osm.pbf" in gitignore and "*.osrm*" in gitignore,
+    "ARM64 preflight inspects the pinned image manifest": all(token in arm64_check for token in ("docker buildx imagetools inspect", "linux/arm64", "OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:v26.10.0")),
     "ODbL documented": "Open Database License (ODbL)" in readme,
     "public router prohibited": "Do not use a public OSRM demo endpoint" in readme,
     "no production deployment": "No Render service, disk, environment variable, live migration, graph, or deployment is created" in readme,
