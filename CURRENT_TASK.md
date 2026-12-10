@@ -1,3 +1,40 @@
+## 2026-12-10 — Responder location delivery/recovery and Admin Settings verification
+
+### Implemented on `main`
+
+- Added private Supabase Realtime responder-location broadcasts through `location_logs`. Events contain incident/responder/log metadata only; coordinates remain available only through the existing authorized active-location RPC.
+- Added Android location-hint handling on the existing notification Realtime transport. Dispatcher screens coalesce hints, re-fetch the protected active-responder-location RPC, and retain the existing polling fallback.
+- Added an idempotent responder-location v3 RPC path with a client event UUID, authenticated responder ownership checks, active assignment/en-route validation, coordinate/timestamp bounds, and the existing server-side write throttle. The v2 writer remains for compatibility.
+- Added an encrypted latest-fix cache. Newer fresh fixes replace older unsent fixes; stale GPS history is not replayed. Cache clearing remains tied to accepted writes, explicit stop, assignment completion, and sign-out.
+- Added validated-network recovery to the foreground tracking flow. When Android's default network regains validated internet, it requests a new coarse fix with a zero-age cache limit, including for a stationary responder. The network callback is unregistered when the tracking flow is cancelled.
+- A server 422 throttle response whose message indicates the 8-second limit is retried once after 8.5 seconds using the same event UUID.
+- Added CI steps for both responder-location Realtime and offline-recovery contract tests.
+- The Admin Settings refinement from commit `8877872` remains in place. The Settings navigation/composition regression contract now checks the flattened workspace structure and runs in CI.
+
+### Validation on current `main`
+
+- TACResQ CI run `48463843368`: all jobs passed, including source checks, Android debug/release builds, Admin frontend build and real-browser acceptance, Laravel/dashboard integration, and clean PostgreSQL migration replay.
+- RPC grant contract run `48463843349`: passed.
+- Quality assurance run `48463843488`: prototype screen/activity capture and local-stack stress smoke test passed.
+- Security run `48463843321`: CodeQL Web/GitHub Actions, CodeQL Android, and repository security guardrails passed.
+- The responder-location Realtime and offline-recovery contract tests passed in source checks.
+
+### Production and device-test boundary
+
+- Migrations `20261210022300_responder_location_realtime_broadcast.sql` and `20261210060000_responder_location_idempotency_outbox.sql` are committed and replay successfully on clean PostgreSQL, but have **not** been applied to the production Supabase project. Do not deploy them without explicit approval.
+- Physical-device verification is still required for network loss/recovery while stationary, GPS disabled/enabled transitions, app foreground/background transitions, multiple assigned responders, dispatcher freshness, and actual route progression.
+- The latest-fix cache is not a historical breadcrumb queue. It intentionally requests a fresh current fix after network recovery rather than replaying old coordinates.
+- Offline map downloads, a packaged/downloadable Valhalla graph, embedded offline routing, and on-device maneuver/route-progress guidance are not yet implemented. The current Render routing provider has not yet been replaced by a local routing engine.
+
+### Next implementation sequence
+
+1. Run the new network-recovery path on physical Android devices and verify that a stationary responder is visible to the dispatcher after connectivity returns.
+2. Implement MapLibre offline regions only with explicit user-started downloads and provider limits. OpenFreeMap's current terms limit each download to 3,000 tiles and 50 MB, with at most four parallel requests and a unique app User-Agent; larger areas require separate user-started downloads or provider approval. Verify byte-limit enforcement before enabling downloads.
+3. Prototype the current Valhalla Mobile 0.6.6 Android artifact against a small local tile extract. Confirm ABI packaging, APK size, lifecycle/close behavior, request latency, and compatibility with the app before making it the default provider.
+4. Integrate local route progress and maneuver data through the existing routing abstractions and reroute policy; then complete the physical-device QA matrix.
+
+---
+
 ## 2026-12-08 — Replace deletion requests with retained-data soft deletion
 
 - Supersedes the requester-submitted account-deletion request/review workflow described in the earlier 2026-12-08 entries below. TACResQ no longer exposes a requester submission, withdrawal, approval/rejection queue, or public deletion-request portal.
