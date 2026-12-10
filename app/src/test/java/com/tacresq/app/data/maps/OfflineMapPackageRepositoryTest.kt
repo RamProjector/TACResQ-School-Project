@@ -23,7 +23,7 @@ class OfflineMapPackageRepositoryTest {
         val root = createTempDirectory()
         try {
             val fixture = packageFixture(version = "2026.12.10.1")
-            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive)
+            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive)
             val repository = OfflineMapPackageRepository(root, api)
 
             assertTrue(repository.refresh().isSuccess)
