@@ -86,6 +86,7 @@ class OfflineMapPackageRepository(
         const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
         private const val MAX_MANIFEST_BYTES = 64L * 1024L
         private const val MAX_EXTRACTED_BYTES = 160L * 1024L * 1024L
+        private const val MAX_SUPPORT_EXTRACTED_BYTES = 100L * 1024L * 1024L
         private const val MAX_ARCHIVE_ENTRIES = 8_000
         private const val REGION_DIRECTORY = "tacloban"
         private const val PMTILES_FILE = "tacloban.pmtiles"
@@ -249,7 +250,7 @@ class OfflineMapPackageRepository(
                         staging.deleteRecursively()
                         _state.value = _state.value.copy(
                             isDownloading = false,
-                            downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes,
+                            downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes,
                             message = "Offline map package ${manifest.packageVersion} is already installed.",
                             error = null,
                         )
@@ -585,6 +586,68 @@ class OfflineMapPackageRepository(
             output.write(installedStyle.toByteArray(Charsets.UTF_8))
             output.fd.sync()
         }
+    }
+
+    private fun extractSupportArchive(
+        manifest: OfflineMapPackageManifest,
+        archiveFile: File,
+        stagingDirectory: File,
+    ) {
+        val allowedFiles = setOf(VALHALLA_ADMIN_FILE, VALHALLA_TIMEZONE_FILE)
+        val extracted = mutableSetOf<String>()
+        var extractedBytes = 0L
+        ZipInputStream(FileInputStream(archiveFile)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                require(!entry.isDirectory) { "The Valhalla support archive must contain files at its root." }
+                val name = entry.name
+                require(name in allowedFiles && !name.contains('/') && !name.contains('\\') && !name.contains(':')) {
+                    "The Valhalla support archive contains an unexpected or unsafe path."
+                }
+                require(extracted.add(name)) { "The Valhalla support archive contains a duplicate file." }
+                val outputFile = File(stagingDirectory, name).canonicalFile
+                require(outputFile.parentFile == stagingDirectory.canonicalFile) {
+                    "The Valhalla support archive attempted to write outside its package directory."
+                }
+                FileOutputStream(outputFile).use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        extractedBytes += count
+                        require(extractedBytes <= MAX_SUPPORT_EXTRACTED_BYTES) {
+                            "The Valhalla support databases exceed the supported extracted size."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+                zip.closeEntry()
+            }
+        }
+        require(extracted == allowedFiles) {
+            "The Valhalla support archive must include both admin.sqlite and tz_world.sqlite."
+        }
+        val admin = File(stagingDirectory, VALHALLA_ADMIN_FILE)
+        val timezone = File(stagingDirectory, VALHALLA_TIMEZONE_FILE)
+        require(isSqliteDatabase(admin) && isSqliteDatabase(timezone)) {
+            "The Valhalla support archive contains an invalid SQLite database."
+        }
+        require(sha256(admin) == manifest.valhallaAdminSha256) {
+            "The Valhalla admin database checksum did not match the package manifest."
+        }
+        require(sha256(timezone) == manifest.valhallaTimezoneSha256) {
+            "The Valhalla timezone database checksum did not match the package manifest."
+        }
+    }
+
+    private fun isSqliteDatabase(file: File): Boolean {
+        if (!file.isFile || file.length() < 100L) return false
+        val header = ByteArray(16)
+        FileInputStream(file).use { input ->
+            if (input.read(header) != header.size) return false
+        }
+        return String(header, Charsets.US_ASCII) == "SQLite format 3\u0000"
     }
 
     private fun validateStyleTemplate(style: String) {
