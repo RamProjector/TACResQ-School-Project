@@ -50,7 +50,7 @@ assert "No requester identity or incident narrative" not in source
 
 assert 'REQUESTER_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"' in requester
 assert "MapLibre.getInstance(context)" in requester
-assert "Style.Builder().fromUri(REQUESTER_MAP_STYLE_URL)" in requester
+assert "map.setStyle(REQUESTER_MAP_STYLE_URL)" in requester
 assert "map.addOnCameraIdleListener" in requester
 assert "centerCoordinates.value = target.latitude to target.longitude" in requester
 assert "enabled = canConfirmRequesterMapLocation(" in requester
