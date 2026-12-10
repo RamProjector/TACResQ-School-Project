@@ -23,7 +23,7 @@ class OfflineMapPackageRepositoryTest {
         val root = createTempDirectory()
         try {
             val fixture = packageFixture(version = "2026.12.10.1")
-            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive)
+            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive)
             val repository = OfflineMapPackageRepository(root, api)
 
             assertTrue(repository.refresh().isSuccess)
@@ -43,6 +43,7 @@ class OfflineMapPackageRepositoryTest {
             assertTrue(File(installRoot, "2026.12.10.1/tacloban.pmtiles").isFile)
             assertTrue(File(installRoot, "2026.12.10.1/valhalla_tiles.tar").isFile)
             assertTrue(repository.loadInstalledValhallaTileExtractPath()?.endsWith("valhalla_tiles.tar") == true)
+            assertNotNull(repository.loadInstalledValhallaSupportPaths())
             assertTrue(File(installRoot, "2026.12.10.1/LICENSES/ODbL.txt").isFile)
         } finally {
             root.deleteRecursively()
@@ -54,7 +55,7 @@ class OfflineMapPackageRepositoryTest {
         val root = createTempDirectory()
         try {
             val first = packageFixture(version = "2026.12.10.1")
-            val api = FakeOfflineMapApi(first.manifestJson, first.archive, first.graphArchive)
+            val api = FakeOfflineMapApi(first.manifestJson, first.archive, first.graphArchive, first.supportArchive)
             val repository = OfflineMapPackageRepository(root, api)
 
             assertTrue(repository.refresh().isSuccess)
@@ -65,6 +66,7 @@ class OfflineMapPackageRepositoryTest {
             api.manifestJson = second.manifestJson
             api.archive = second.archive
             api.graphArchive = second.graphArchive
+            api.supportArchive = second.supportArchive
 
             assertTrue(repository.refresh().isSuccess)
             assertTrue(repository.downloadAndInstall().isFailure)
@@ -169,18 +171,22 @@ class OfflineMapPackageRepositoryTest {
         val manifestJson: String,
         val archive: ByteArray,
         val graphArchive: ByteArray,
+        val supportArchive: ByteArray,
     )
 
     private class FakeOfflineMapApi(
         var manifestJson: String,
         var archive: ByteArray,
         var graphArchive: ByteArray,
+        var supportArchive: ByteArray,
     ) : TacOfflineMapApi {
         override suspend fun downloadOfflineMapObject(path: String): Response<okhttp3.ResponseBody> {
             val payload = if (path == OfflineMapPackageRepository.MANIFEST_PATH) {
                 manifestJson.toByteArray()
             } else if (path.endsWith(".tar")) {
                 graphArchive
+            } else if (path.endsWith("support.zip")) {
+                supportArchive
             } else {
                 archive
             }
@@ -208,6 +214,9 @@ class OfflineMapPackageRepositoryTest {
             "tacloban".toByteArray().copyInto(this, 0)
             "ustar".toByteArray().copyInto(this, 257)
         }
+        val adminDatabase = sqliteFixture()
+        val timezoneDatabase = sqliteFixture()
+        val supportArchive = zipSupport(adminDatabase, timezoneDatabase)
         val manifest = OfflineMapPackageManifest(
             schemaVersion = 1,
             packageVersion = version,
@@ -221,6 +230,11 @@ class OfflineMapPackageRepositoryTest {
             valhallaGraphPath = "tacloban/$version/valhalla_tiles.tar",
             valhallaGraphSizeBytes = graphArchive.size.toLong(),
             valhallaGraphSha256 = declaredGraphSha256 ?: sha256(graphArchive),
+            valhallaSupportPath = "tacloban/$version/valhalla-support.zip",
+            valhallaSupportSizeBytes = supportArchive.size.toLong(),
+            valhallaSupportSha256 = sha256(supportArchive),
+            valhallaAdminSha256 = sha256(adminDatabase),
+            valhallaTimezoneSha256 = sha256(timezoneDatabase),
             minZoom = 0,
             maxZoom = 15,
             bounds = OfflineMapPackageBounds(
@@ -231,7 +245,7 @@ class OfflineMapPackageRepositoryTest {
             ),
             attribution = "© OpenStreetMap contributors · ODbL 1.0",
         )
-        return PackageFixture(Gson().toJson(manifest), archive, graphArchive)
+        return PackageFixture(Gson().toJson(manifest), archive, graphArchive, supportArchive)
     }
 
     private fun styleTemplate(): String = """
@@ -274,6 +288,23 @@ class OfflineMapPackageRepositoryTest {
                 zip.write(bytes)
                 zip.closeEntry()
             }
+        }
+        return output.toByteArray()
+    }
+
+    private fun sqliteFixture(): ByteArray = ByteArray(128).apply {
+        "SQLite format 3\\u0000".toByteArray().copyInto(this, 0)
+    }
+
+    private fun zipSupport(adminDatabase: ByteArray, timezoneDatabase: ByteArray): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            zip.putNextEntry(ZipEntry("admin.sqlite"))
+            zip.write(adminDatabase)
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("tz_world.sqlite"))
+            zip.write(timezoneDatabase)
+            zip.closeEntry()
         }
         return output.toByteArray()
     }
