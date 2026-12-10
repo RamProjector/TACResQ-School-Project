@@ -61,3 +61,8 @@ Routing is **not operational** until all of the following are verified:
 - a named operator owns graph updates, backups, monitoring, and rollback.
 
 If any item is unknown or fails, leave `ROUTE_PREVIEW_ENABLED=false` and the Android route-preview build flag off. A successful CI run or local OSRM smoke test is not evidence of live Render connectivity or field readiness.
+
+
+## Connectivity research update (2026-12-10)
+
+The current Render TACResQ service is a Free web service in Singapore. Render's documented private networking and Private Link constraints mean there is no native Render-to-OCI private link for this service. Two self-hosted candidates are under evaluation: WireGuard with a userspace `wireproxy` client (pending proof of Render UDP egress), and Headscale with Tailscale userspace networking plus a self-hosted DERP relay (more operationally complex, with DNS/TLS and relay requirements). Neither is deployed or selected. See [Render-to-OCI private connectivity research](RENDER_OCI_PRIVATE_CONNECTIVITY_RESEARCH.md) for the evidence, trade-offs, and proof sequence. Keep both routing rollout gates disabled.
