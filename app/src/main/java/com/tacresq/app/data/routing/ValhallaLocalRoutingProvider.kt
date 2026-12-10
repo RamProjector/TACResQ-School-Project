@@ -110,7 +110,7 @@ class ValhallaLocalRoutingProvider internal constructor(
                 ?.takeIf { it.isFinite() && it > 0.0 }
                 ?: throw IllegalStateException("Valhalla returned an invalid route duration.")
 
-            val geometry = buildList {
+            val geometry = buildList<RouteCoordinate> {
                 trip.legs.orEmpty().forEach { leg ->
                     val shape = leg.encodedShape?.takeIf(String::isNotBlank) ?: return@forEach
                     val points = decodePolyline6(shape)
@@ -242,7 +242,8 @@ class ValhallaLocalRoutingProvider internal constructor(
                 .add(KotlinJsonAdapterFactory())
                 .build()
             val baseConfig = ValhallaConfigFactory.usingTileExtract(tileExtractPath)
-            val configAdapter = moshi.adapter(baseConfig::class.java)
+            @Suppress("UNCHECKED_CAST")
+            val configAdapter = moshi.adapter(baseConfig::class.java as Class<Any>)
             val configJson = JsonParser.parseString(configAdapter.toJson(baseConfig)).asJsonObject
             val mjolnir = configJson.getAsJsonObject("mjolnir")
                 ?: throw IllegalStateException("The Valhalla config is missing its mjolnir settings.")

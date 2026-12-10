@@ -114,6 +114,8 @@ fun OfflineMapPackageSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                Unit
             }
 
             if (state.isDownloading) {
