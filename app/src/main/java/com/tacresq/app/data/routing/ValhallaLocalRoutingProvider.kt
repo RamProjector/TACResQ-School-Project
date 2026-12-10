@@ -7,7 +7,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import com.tacresq.app.data.routing.OfflineRoutingPackageSource
 import com.valhalla.valhalla.Valhalla
 import com.valhalla.valhalla.config.ValhallaConfigFactory
 import kotlinx.coroutines.CancellationException
@@ -30,7 +29,6 @@ internal fun interface ValhallaEngineFactory {
  * engine; this provider makes no HTTP requests and never falls back to Render.
  */
 class ValhallaLocalRoutingProvider private constructor(
-    context: Context,
     private val packageSource: OfflineRoutingPackageSource,
     private val engineFactory: ValhallaEngineFactory,
     private val clockMillis: () -> Long,
@@ -40,7 +38,6 @@ class ValhallaLocalRoutingProvider private constructor(
         context: Context,
         packageSource: OfflineRoutingPackageSource,
     ) : this(
-        context.applicationContext,
         packageSource,
         DefaultValhallaEngineFactory(context.applicationContext),
         System::currentTimeMillis,
@@ -53,14 +50,11 @@ class ValhallaLocalRoutingProvider private constructor(
         engineFactory: ValhallaEngineFactory,
         clockMillis: () -> Long,
     ) : this(
-        context.applicationContext,
         packageSource,
         engineFactory,
         clockMillis,
         Dispatchers.IO,
     )
-
-    private val appContext = context.applicationContext
     private val gson = Gson()
     private val engineLock = Any()
     private var engine: ValhallaEngineAdapter? = null
