@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,7 @@ import java.util.Locale
  * The download is limited by the provider policy in [OfflineMapRegionManager]. Closing this sheet
  * does not stop a download; the foreground app manager continues to observe its progress.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OfflineMapDownloadSheet(
     manager: OfflineMapRegionManager,
