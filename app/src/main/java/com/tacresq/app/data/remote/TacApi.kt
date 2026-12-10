@@ -243,6 +243,11 @@ class EmailConfirmationRequiredException : Exception(
     "Your account was created. Confirm your email using the link we sent, then sign in. You can request another confirmation email below."
 )
 
+/** Supabase-only idempotent location write; legacy APIs keep their original request shape. */
+interface TacResponderLocationApi {
+    suspend fun recordLocation(body: ResponderLocationRequest, clientEventId: String): Long
+}
+
 interface TacApi {
     suspend fun resendSignupConfirmation(email: String) {
         throw UnsupportedOperationException("Email confirmation resend is unavailable with this backend.")
@@ -327,7 +332,6 @@ interface TacApi {
     /** Reserved for foreground responder tracking while the assigned incident is en route. */
     @POST("me/locations")
     suspend fun recordLocation(@Body body: ResponderLocationRequest): Long
-    suspend fun recordLocation(body: ResponderLocationRequest, clientEventId: String): Long = recordLocation(body)
 }
 
 data class LoginRequest(val email: String, val password: String)

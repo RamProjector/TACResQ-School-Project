@@ -42,7 +42,7 @@ class SupabaseTacApi private constructor(
     private val storage: SupabaseStorageWire,
     private val bridgeRpc: SupabaseBridgeRpcWire?,
     private val supabaseBaseUrl: String,
-) : TacApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
+) : TacApi, TacResponderLocationApi, TacNotificationApi, TacPushApi, TacPresenceApi, TacChatApi, TacIncidentMediaApi, TacAssignmentHistoryApi, TacDeviceSecurityApi, TacPasswordRecoveryApi, TacMfaApi, TacAccountApi {
     override suspend fun login(body: LoginRequest): AuthResponse {
         val session = renderAuth.login(body)
         val token = session.accessToken?.takeIf(String::isNotBlank)

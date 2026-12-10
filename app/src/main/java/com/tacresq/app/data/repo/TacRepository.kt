@@ -31,6 +31,7 @@ import com.tacresq.app.data.remote.RegisterRequest
 import com.tacresq.app.data.remote.ReleaseIncidentAssignmentRpc
 import com.tacresq.app.data.remote.ResponderLocationRequest
 import com.tacresq.app.data.remote.TacApi
+import com.tacresq.app.data.remote.TacResponderLocationApi
 import com.tacresq.app.data.remote.TacPasswordRecoveryApi
 import com.tacresq.app.data.remote.TacMfaApi
 import com.tacresq.app.data.remote.TacAccountApi
@@ -1220,16 +1221,19 @@ class TacRepository(
                 throw ApiException("The signed-in responder changed; location sharing must be resumed for the current account.")
             }
         }
-        api.recordLocation(
-            ResponderLocationRequest(
-                incidentId = incidentId,
-                latitude = fix.latitude,
-                longitude = fix.longitude,
-                accuracyM = fix.accuracyM,
-                recordedAt = Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString(),
-            ),
-            clientEventId,
+        val request = ResponderLocationRequest(
+            incidentId = incidentId,
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            accuracyM = fix.accuracyM,
+            recordedAt = Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString(),
         )
+        val idempotentLocationApi = api as? TacResponderLocationApi
+        if (idempotentLocationApi != null) {
+            idempotentLocationApi.recordLocation(request, clientEventId)
+        } else {
+            api.recordLocation(request)
+        }
     }
 
     // ---- internals ----
