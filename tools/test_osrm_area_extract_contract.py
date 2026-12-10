@@ -15,6 +15,7 @@ required = {
     "validates the produced PBF": 'osmium fileinfo --extended "$STAGED_PBF"' in script and '[[ ! -s "$STAGED_PBF" ]]' in script,
     "records source, boundary, extract checksums": all(token in script for token in ("source_sha256=", "boundary_sha256=", "extract_sha256=")),
     "records source URL and approval reference when supplied": all(token in script for token in ("OSM_SOURCE_URL", "OSM_AREA_APPROVAL_REF")),
+    "rejects multiline manifest metadata": "must be single-line metadata values" in script,
     "refuses to overwrite an existing extract": '[[ -e "$OUTPUT_PBF" || -e "$MANIFEST" ]]' in script,
     "keeps raw extracts and generated graphs out of Git": "*.osm.pbf" in gitignore and "*.osrm*" in gitignore,
     "does not download or publish private/user location data": "curl " not in script and "latitude" not in script and "longitude" not in script,
