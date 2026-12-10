@@ -490,9 +490,11 @@ class NotificationsViewModelTest {
     ) : NotificationRealtime {
         private val mutableState = MutableStateFlow(RealtimeConnectionState.CONNECTED)
         private val mutableHints = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+        private val mutableLocationHints = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
 
         override val state: StateFlow<RealtimeConnectionState> = mutableState
         override val notificationHints: SharedFlow<Unit> = mutableHints
+        override val responderLocationHints: SharedFlow<Unit> = mutableLocationHints
 
         override fun start() {
             startFailure?.let { throw it }
