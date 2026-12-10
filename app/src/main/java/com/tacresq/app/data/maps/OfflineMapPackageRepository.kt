@@ -44,10 +44,20 @@ data class OfflineMapPackageManifest(
     @SerializedName("valhalla_graph_path") val valhallaGraphPath: String,
     @SerializedName("valhalla_graph_size_bytes") val valhallaGraphSizeBytes: Long,
     @SerializedName("valhalla_graph_sha256") val valhallaGraphSha256: String,
+    @SerializedName("valhalla_support_path") val valhallaSupportPath: String,
+    @SerializedName("valhalla_support_size_bytes") val valhallaSupportSizeBytes: Long,
+    @SerializedName("valhalla_support_sha256") val valhallaSupportSha256: String,
+    @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String,
+    @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String,
     @SerializedName("min_zoom") val minZoom: Int,
     @SerializedName("max_zoom") val maxZoom: Int,
     @SerializedName("bounds") val bounds: OfflineMapPackageBounds,
     @SerializedName("attribution") val attribution: String,
+)
+
+data class OfflineMapValhallaSupportPaths(
+    val adminDatabasePath: String,
+    val timezoneDatabasePath: String,
 )
 
 data class OfflineMapPackageState(
@@ -80,6 +90,8 @@ class OfflineMapPackageRepository(
         private const val REGION_DIRECTORY = "tacloban"
         private const val PMTILES_FILE = "tacloban.pmtiles"
         private const val VALHALLA_GRAPH_FILE = "valhalla_tiles.tar"
+        private const val VALHALLA_ADMIN_FILE = "admin.sqlite"
+        private const val VALHALLA_TIMEZONE_FILE = "tz_world.sqlite"
         private const val STYLE_FILE = "style.json"
         private const val PMTILES_TOKEN = "__TACRESQ_PMTILES_FILE__"
         private const val PACKAGE_DIR_TOKEN = "__TACRESQ_PACKAGE_DIR__"
@@ -100,6 +112,11 @@ class OfflineMapPackageRepository(
         @SerializedName("valhalla_graph_path") val valhallaGraphPath: String?,
         @SerializedName("valhalla_graph_size_bytes") val valhallaGraphSizeBytes: Long?,
         @SerializedName("valhalla_graph_sha256") val valhallaGraphSha256: String?,
+        @SerializedName("valhalla_support_path") val valhallaSupportPath: String?,
+        @SerializedName("valhalla_support_size_bytes") val valhallaSupportSizeBytes: Long?,
+        @SerializedName("valhalla_support_sha256") val valhallaSupportSha256: String?,
+        @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String?,
+        @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String?,
         @SerializedName("min_zoom") val minZoom: Int?,
         @SerializedName("max_zoom") val maxZoom: Int?,
         @SerializedName("bounds") val bounds: OfflineMapPackageBounds?,
@@ -159,6 +176,7 @@ class OfflineMapPackageRepository(
         downloadMutex.withLock {
             var archiveFile: File? = null
             var graphArchiveFile: File? = null
+            var supportArchiveFile: File? = null
             var stagingDirectory: File? = null
             try {
                 val manifest = _state.value.manifest ?: fetchManifest()
@@ -166,7 +184,7 @@ class OfflineMapPackageRepository(
                 if (readInstalledVersion() == manifest.packageVersion) {
                     _state.value = _state.value.copy(
                         isDownloading = false,
-                        downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes,
+                        downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes,
                         message = "Offline map package ${manifest.packageVersion} is already installed.",
                         error = null,
                     )
@@ -174,7 +192,8 @@ class OfflineMapPackageRepository(
                 }
 
                 val requiredSpace = MAX_EXTRACTED_BYTES + manifest.packageSizeBytes +
-                    manifest.valhallaGraphSizeBytes + 20L * 1024L * 1024L
+                    manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes +
+                    20L * 1024L * 1024L
                 installRoot.mkdirs()
                 if (installRoot.usableSpace < requiredSpace) {
                     throw IOException("Free at least ${formatMegabytes(requiredSpace)} of device storage before installing the offline map.")
@@ -207,12 +226,22 @@ class OfflineMapPackageRepository(
                     progressOffset = manifest.packageSizeBytes,
                 )
 
+                val supportArchive = File(installRoot, ".${manifest.packageVersion}-${UUID.randomUUID()}.support.zip.part")
+                supportArchiveFile = supportArchive
+                downloadArtifact(
+                    path = manifest.valhallaSupportPath,
+                    expectedSize = manifest.valhallaSupportSizeBytes,
+                    expectedSha256 = manifest.valhallaSupportSha256,
+                    destination = supportArchive,
+                    progressOffset = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes,
+                )
+
                 val staging = File(installRoot, ".staging-${manifest.packageVersion}-${UUID.randomUUID()}")
                 stagingDirectory = staging
                 if (!staging.mkdirs()) {
                     throw IOException("Could not create the offline map staging directory.")
                 }
-                extractAndVerify(manifest, archive, graphArchive, staging)
+                extractAndVerify(manifest, archive, graphArchive, supportArchive, staging)
 
                 val finalDirectory = File(installRoot, manifest.packageVersion)
                 if (finalDirectory.exists()) {
@@ -238,7 +267,7 @@ class OfflineMapPackageRepository(
                 writeInstalledPointer(manifest.packageVersion)
                 _state.value = _state.value.copy(
                     isDownloading = false,
-                    downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes,
+                    downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes,
                     installedVersion = manifest.packageVersion,
                     message = "Offline map package installed. The map will use it on the next style refresh.",
                     error = null,
@@ -257,6 +286,7 @@ class OfflineMapPackageRepository(
             } finally {
                 archiveFile?.delete()
                 graphArchiveFile?.delete()
+                supportArchiveFile?.delete()
                 stagingDirectory?.deleteRecursively()
             }
         }
@@ -269,7 +299,9 @@ class OfflineMapPackageRepository(
         val styleFile = File(packageDirectory, STYLE_FILE)
         if (!styleFile.isFile || styleFile.length() !in 1L..2_000_000L ||
             !File(packageDirectory, PMTILES_FILE).isFile ||
-            !File(packageDirectory, VALHALLA_GRAPH_FILE).isFile
+            !File(packageDirectory, VALHALLA_GRAPH_FILE).isFile ||
+            !File(packageDirectory, VALHALLA_ADMIN_FILE).isFile ||
+            !File(packageDirectory, VALHALLA_TIMEZONE_FILE).isFile
         ) return@withContext null
         runCatching { styleFile.readText(Charsets.UTF_8) }.getOrNull()
     }
@@ -278,6 +310,15 @@ class OfflineMapPackageRepository(
         val version = readInstalledVersion() ?: return@withContext null
         val graphFile = File(File(installRoot, version), VALHALLA_GRAPH_FILE)
         graphFile.absolutePath.takeIf { graphFile.isFile && graphFile.length() >= 512L }
+    }
+
+    suspend fun loadInstalledValhallaSupportPaths(): OfflineMapValhallaSupportPaths? = withContext(ioDispatcher) {
+        val version = readInstalledVersion() ?: return@withContext null
+        val packageDirectory = File(installRoot, version)
+        val admin = File(packageDirectory, VALHALLA_ADMIN_FILE)
+        val timezone = File(packageDirectory, VALHALLA_TIMEZONE_FILE)
+        if (!admin.isFile || !timezone.isFile) return@withContext null
+        OfflineMapValhallaSupportPaths(admin.absolutePath, timezone.absolutePath)
     }
 
     private suspend fun fetchManifest(): OfflineMapPackageManifest {
@@ -309,6 +350,11 @@ class OfflineMapPackageRepository(
             valhallaGraphPath = raw.valhallaGraphPath.orEmpty(),
             valhallaGraphSizeBytes = raw.valhallaGraphSizeBytes ?: 0L,
             valhallaGraphSha256 = raw.valhallaGraphSha256.orEmpty().lowercase(Locale.ROOT),
+            valhallaSupportPath = raw.valhallaSupportPath.orEmpty(),
+            valhallaSupportSizeBytes = raw.valhallaSupportSizeBytes ?: 0L,
+            valhallaSupportSha256 = raw.valhallaSupportSha256.orEmpty().lowercase(Locale.ROOT),
+            valhallaAdminSha256 = raw.valhallaAdminSha256.orEmpty().lowercase(Locale.ROOT),
+            valhallaTimezoneSha256 = raw.valhallaTimezoneSha256.orEmpty().lowercase(Locale.ROOT),
             minZoom = raw.minZoom ?: -1,
             maxZoom = raw.maxZoom ?: -1,
             bounds = raw.bounds ?: throw IOException("Offline map manifest is missing its bounds."),
@@ -328,8 +374,12 @@ class OfflineMapPackageRepository(
         require(manifest.valhallaGraphPath == "$REGION_DIRECTORY/${manifest.packageVersion}/valhalla_tiles.tar") {
             "The Valhalla graph path does not match its map package version."
         }
+        require(manifest.valhallaSupportPath == "$REGION_DIRECTORY/${manifest.packageVersion}/valhalla-support.zip") {
+            "The Valhalla support-data path does not match its map package version."
+        }
         require(manifest.packageSizeBytes in 1L..MAX_PACKAGE_BYTES &&
-            manifest.valhallaGraphSizeBytes in 1L..MAX_PACKAGE_BYTES
+            manifest.valhallaGraphSizeBytes in 1L..MAX_PACKAGE_BYTES &&
+            manifest.valhallaSupportSizeBytes in 1L..MAX_PACKAGE_BYTES
         ) {
             "Each offline map or routing artifact must fit the 50 MB Supabase Storage file limit."
         }
@@ -337,6 +387,9 @@ class OfflineMapPackageRepository(
         require(SHA256_PATTERN.matches(manifest.pmtilesSha256)) { "The PMTiles checksum is invalid." }
         require(SHA256_PATTERN.matches(manifest.styleTemplateSha256)) { "The map style checksum is invalid." }
         require(SHA256_PATTERN.matches(manifest.valhallaGraphSha256)) { "The Valhalla graph checksum is invalid." }
+        require(SHA256_PATTERN.matches(manifest.valhallaSupportSha256)) { "The Valhalla support archive checksum is invalid." }
+        require(SHA256_PATTERN.matches(manifest.valhallaAdminSha256)) { "The Valhalla admin database checksum is invalid." }
+        require(SHA256_PATTERN.matches(manifest.valhallaTimezoneSha256)) { "The Valhalla timezone database checksum is invalid." }
         require(runCatching { Instant.parse(manifest.osmSnapshot) }.isSuccess) {
             "The offline map package does not identify a valid OSM snapshot."
         }
@@ -414,6 +467,7 @@ class OfflineMapPackageRepository(
         manifest: OfflineMapPackageManifest,
         archiveFile: File,
         graphArchiveFile: File,
+        supportArchiveFile: File,
         stagingDirectory: File,
     ) {
         val canonicalRoot = stagingDirectory.canonicalFile
@@ -483,6 +537,7 @@ class OfflineMapPackageRepository(
                 "The Valhalla graph is not a supported USTAR tile extract."
             }
         }
+        extractSupportArchive(manifest, supportArchiveFile, stagingDirectory)
         val styleTemplateFile = File(stagingDirectory, STYLE_FILE)
         require(pmtilesFile.isFile && pmtilesFile.length() > 8L) {
             "The offline map archive is missing its PMTiles file."
@@ -589,7 +644,9 @@ class OfflineMapPackageRepository(
                 val packageDirectory = File(installRoot, it)
                 File(packageDirectory, STYLE_FILE).isFile &&
                     File(packageDirectory, PMTILES_FILE).isFile &&
-                    File(packageDirectory, VALHALLA_GRAPH_FILE).isFile
+                    File(packageDirectory, VALHALLA_GRAPH_FILE).isFile &&
+                    File(packageDirectory, VALHALLA_ADMIN_FILE).isFile &&
+                    File(packageDirectory, VALHALLA_TIMEZONE_FILE).isFile
             }
     }
 
