@@ -12,8 +12,30 @@ def check(label: str, passed: bool) -> bool:
 migration = read("supabase/migrations/20261210022300_responder_location_realtime_broadcast.sql")
 notification_migration = read("supabase/migrations/20261107234752_notification_realtime_broadcast.sql")
 location_reader = read("supabase/migrations/20261112215554_isolate_multi_responder_location_reader.sql")
+transport = read("app/src/main/java/com/tacresq/app/data/realtime/SupabaseNotificationRealtime.kt")
+realtime_contract = read("app/src/main/java/com/tacresq/app/data/realtime/NotificationRealtime.kt")
+noop = read("app/src/main/java/com/tacresq/app/data/realtime/NoopNotificationRealtime.kt")
+dispatcher = read("app/src/main/java/com/tacresq/app/ui/dispatcher/DispatcherScreen.kt")
+factory = read("app/src/main/java/com/tacresq/app/ui/VmFactory.kt")
 
 checks = [
+    check("Android Realtime exposes a separate responder-location hint stream", all(token in realtime_contract for token in (
+        "val notificationHints: SharedFlow<Unit>",
+        "val responderLocationHints: SharedFlow<Unit>",
+    )) and "override val responderLocationHints" in noop),
+    check("Android transport consumes only validated metadata-only location hints", all(token in transport for token in (
+        '"responder_location_updated"',
+        '"incident_id"',
+        '"responder_user_id"',
+        '"location_log_id"',
+        "_responderLocationHints.tryEmit(Unit)",
+    )) and all(token not in transport for token in ("latitude", "longitude"))),
+    check("dispatcher reloads authoritative locations on Realtime hints", all(token in dispatcher for token in (
+        "realtime.responderLocationHints",
+        ".debounce(300)",
+        "collect { refresh() }",
+        "repo.activeResponderLocations()",
+    )) and "DispatcherViewModel(container.repository, container.notificationRealtime)" in factory),
     check("location broadcast uses private Supabase Realtime broadcast", all(token in migration for token in (
         "realtime.messages", "realtime.send", "'responder_location_updated'", "true",
     ))),
