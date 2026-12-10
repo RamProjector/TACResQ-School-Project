@@ -16,6 +16,7 @@ assert "where id not in ('incident-chat-attachments', 'incident-request-media', 
 assert "unreviewed storage bucket(s) detected" in inventory
 assert "expected the reviewed private storage buckets" in inventory
 assert "incident-request-media" in inventory
+assert "tacresq-map-packages" in inventory
 
 # The reviewed bucket is private and bounded to the MIME types/size the app
 # currently supports. Do not weaken the check to a bucket-name-only assertion.
