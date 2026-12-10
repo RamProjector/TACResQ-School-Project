@@ -1164,9 +1164,6 @@ private interface SupabaseBridgeRpcWire {
     @POST("bridge/rpc/api_assign_incident_team")
     suspend fun assignIncidentTeam(@Body body: AssignIncidentTeamRpc): Incident
 
-    @POST("bridge/rpc/api_record_location_v2")
-    suspend fun recordLocation(@Body body: RecordLocationRpc): Long
-
     @POST("bridge/rpc/api_units")
     suspend fun units(@Body body: EmptyRpcBody): List<User>
 

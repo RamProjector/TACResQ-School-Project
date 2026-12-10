@@ -17,6 +17,8 @@ assert 'cacheResponderLocation(user.id, incidentId, capture.fix)' in service
 assert 'recordResponderLocation(incidentId, capture.fix, eventId)' in service
 assert 'clearPendingResponderLocation(it)' in service
 assert 'clearPendingResponderLocationForIncident(incidentId)' in service
+assert 'clearPendingResponderLocationForIncident(stoppedIncidentId)' in service
+assert 'except (cancelled: CancellationException)' in repository
 assert '@POST("rest/v1/rpc/api_record_location_v3")' in api
 assert 'return rpc.recordLocation(request)' in api
 assert 'return if (bridgeRpc != null) bridgeRpc.recordLocation(request)' not in api

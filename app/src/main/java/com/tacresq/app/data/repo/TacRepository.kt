@@ -1175,20 +1175,27 @@ class TacRepository(
     }
 
     /** Save the latest fix before network I/O; older unsent fixes are coalesced. */
-    suspend fun cacheResponderLocation(ownerUserId: Long, incidentId: Long, fix: GeoFix): Result<String> =
-        runCatching {
-            store.savePendingResponderLocation(
-                SessionStore.PendingResponderLocation(
-                    clientEventId = java.util.UUID.randomUUID().toString(),
-                    incidentId = incidentId,
-                    ownerUserId = ownerUserId,
-                    latitude = fix.latitude,
-                    longitude = fix.longitude,
-                    accuracyM = fix.accuracyM,
-                    capturedAtEpochMillis = fix.capturedAtEpochMillis,
-                )
-            ).clientEventId
+    suspend fun cacheResponderLocation(ownerUserId: Long, incidentId: Long, fix: GeoFix): Result<String> {
+        return try {
+            Result.success(
+                store.savePendingResponderLocation(
+                    SessionStore.PendingResponderLocation(
+                        clientEventId = java.util.UUID.randomUUID().toString(),
+                        incidentId = incidentId,
+                        ownerUserId = ownerUserId,
+                        latitude = fix.latitude,
+                        longitude = fix.longitude,
+                        accuracyM = fix.accuracyM,
+                        capturedAtEpochMillis = fix.capturedAtEpochMillis,
+                    )
+                ).clientEventId
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Result.failure(failure)
         }
+    }
 
     suspend fun clearPendingResponderLocation(clientEventId: String) {
         store.clearPendingResponderLocation(clientEventId)

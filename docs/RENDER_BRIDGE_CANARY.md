@@ -4,7 +4,7 @@ The bridge is a **debug-only integration canary**, not a production cutover. And
 
 ## Current canary scope
 
-When built with both `-PuseSupabase=true` and `-PuseRenderBridge=true`, the Android adapter routes the complete current 14-function application data-RPC inventory through the authenticated Render bridge:
+When built with both `-PuseSupabase=true` and `-PuseRenderBridge=true`, the Android adapter routes the reviewed 12-function application data-RPC inventory through the authenticated Render bridge. Responder GPS is deliberately excluded and always uses the direct Supabase `api_record_location_v3` RPC, even in a bridge-enabled debug build:
 
 - `api_me`
 - `api_set_duty_status`
@@ -19,9 +19,8 @@ When built with both `-PuseSupabase=true` and `-PuseRenderBridge=true`, the Andr
 - `api_update_my_assignment_status`
 - `api_assign_incident`
 - `api_assign_incident_team`
-- `api_record_location_v2`
 
-The Android transport inventory and server `bridge_rpc_allowlist` must match exactly. The grant-contract CI also verifies that bridged RPCs are within the reviewed client RPC inventory and have explicit `PUBLIC`/`anon` execute revokes plus authenticated grants across the migrations. An allowlist entry alone is not proof that a function's SQL authorization logic is safe; each function's signature, ownership/role checks, grants, and response shape still require review.
+The Android transport inventory and server `bridge_rpc_allowlist` must match exactly. The legacy `api_record_location_v2` remains available to older direct clients but is no longer exposed through the Render bridge; v3 location writes are direct and idempotent. The grant-contract CI also verifies that bridged RPCs are within the reviewed client RPC inventory and have explicit `PUBLIC`/`anon` execute revokes plus authenticated grants across the migrations. An allowlist entry alone is not proof that a function's SQL authorization logic is safe; each function's signature, ownership/role checks, grants, and response shape still require review.
 
 ## Build the canary
 

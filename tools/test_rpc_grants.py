@@ -62,6 +62,7 @@ ACTIVE_CLIENT_RPCS = {
     "api_my_incidents",
     "api_my_notification",
     "api_record_location_v2",
+    "api_record_location_v3",
     "api_register_fcm_token",
     "api_set_duty_status",
     "api_units",

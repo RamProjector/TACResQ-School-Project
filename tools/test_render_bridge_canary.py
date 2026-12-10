@@ -18,7 +18,6 @@ expected_rpcs = {
     "api_create_incident_v4",
     "api_me",
     "api_my_incidents",
-    "api_record_location_v2",
     "api_set_duty_status",
     "api_units",
     "api_update_incident_status",
@@ -45,7 +44,7 @@ checks = {
         'buildConfigField("boolean", "USE_RENDER_BRIDGE", "false")' in gradle,
     "AppContainer passes the bridge build flag to the adapter":
         "useRenderBridge = AppConfig.USE_RENDER_BRIDGE" in container,
-    "Android transport list is exactly the reviewed 13-RPC inventory":
+    "Android transport list is exactly the reviewed 12-RPC inventory":
         len(transport_names) == len(expected_rpcs)
         and transport_set == expected_rpcs
         and len(transport_names) == len(transport_set),
@@ -65,7 +64,6 @@ checks = {
                 "activeResponderLocations", "createIncidentV4", "cancelMyIncident",
                 "updateMyIncident", "updateIncidentStatus",
                 "assignIncident", "assignIncidentTeam",
-                "recordLocation",
             )
         ),
     "no nullable-result Elvis fallback can retry a bridge call against Supabase":

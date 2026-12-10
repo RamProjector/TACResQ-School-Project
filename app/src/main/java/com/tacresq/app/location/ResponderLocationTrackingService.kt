@@ -257,8 +257,19 @@ class ResponderLocationTrackingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                val stoppedIncidentId = activeIncidentId
                 stopActiveSharing("Location sharing stopped from the notification.")
-                stopSelf(startId)
+                if (stoppedIncidentId == null) {
+                    stopSelf(startId)
+                } else {
+                    serviceScope.launch {
+                        runCatching {
+                            (application as TacResqApp).container.repository
+                                .clearPendingResponderLocationForIncident(stoppedIncidentId)
+                        }
+                        stopSelf(startId)
+                    }
+                }
             }
             ACTION_START -> {
                 val incidentId = intent.getLongExtra(EXTRA_INCIDENT_ID, -1L)
@@ -397,7 +408,7 @@ class ResponderLocationTrackingService : Service() {
                                     if (activeIncidentId == null) stopSelf()
                                     return@collect
                                 } else {
-                                    controller.serviceMessage(incidentId, sessionId, if (queuedEventId != null) "Latest location is safely queued and will be replaced by a newer fix before retry." else "Latest location could not be sent and local retry storage is unavailable; TACResQ will retry with the next fresh fix.")
+                                    controller.serviceMessage(incidentId, sessionId, if (queuedEventId != null) "Latest location is saved locally; the next fresh fix replaces it and is sent when connectivity returns." else "Latest location could not be sent and local retry storage is unavailable; TACResQ will retry with the next fresh fix.")
                                 }
                                 if (isActiveSession(incidentId, sessionId)) {
                                     maybeRecalculateRoute(incidentId, sessionId, capture.fix)

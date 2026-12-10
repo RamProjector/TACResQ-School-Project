@@ -37,7 +37,6 @@ return [
         'api_create_incident_v4',
         'api_me',
         'api_my_incidents',
-        'api_record_location_v2',
         'api_set_duty_status',
         'api_units',
         'api_update_incident_status',
