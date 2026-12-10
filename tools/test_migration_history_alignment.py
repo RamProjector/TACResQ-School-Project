@@ -306,6 +306,9 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     "20261207080000_public_incident_references.sql",
     # PR #417: requester pin invariant; repository-only until review and deployment approval.
     "20261209010000_requester_incident_location_pin_required.sql",
+    # 2026-12-10 responder-location migrations remain unapplied pending explicit production approval.
+    "20261210022300_responder_location_realtime_broadcast.sql",
+    "20261210060000_responder_location_idempotency_outbox.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second

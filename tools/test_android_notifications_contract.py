@@ -21,7 +21,7 @@ for required in (
 
 api = read("app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt")
 for required in (
-    "TacApi, TacResponderLocationApi, TacNotificationApi"
+    "TacApi, TacResponderLocationApi, TacNotificationApi",
     'rest/v1/rpc/api_my_notifications',
     'rest/v1/rpc/api_my_unread_notifications_page',
     'rest/v1/rpc/api_my_notification',
@@ -70,7 +70,7 @@ assert "registeredTokensForRealtimeAck" in push_tokens
 
 fake = read("app/src/main/java/com/tacresq/app/data/remote/FakeTacApi.kt")
 for required in (
-    "TacApi, TacResponderLocationApi, TacNotificationApi"
+    "TacApi, TacResponderLocationApi, TacNotificationApi",
     "override suspend fun myNotifications(limit: Int)",
     "override suspend fun myUnreadNotificationsPage(",
     "override suspend fun myNotification(notificationId: Long)",
