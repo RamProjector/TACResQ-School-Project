@@ -192,7 +192,7 @@ class OfflineMapPackageRepository(
                 val finalDirectory = File(installRoot, manifest.packageVersion)
                 if (finalDirectory.exists()) {
                     if (readInstalledVersion() == manifest.packageVersion) {
-                        stagingDirectory.deleteRecursively()
+                        staging.deleteRecursively()
                         _state.value = _state.value.copy(
                             isDownloading = false,
                             downloadedBytes = manifest.packageSizeBytes,
@@ -374,7 +374,8 @@ class OfflineMapPackageRepository(
                 val entry = zip.nextEntry ?: break
                 entryCount += 1
                 require(entryCount <= MAX_ARCHIVE_ENTRIES) { "The offline map archive contains too many files." }
-                val name = entry.name
+                val rawName = entry.name
+                val name = if (entry.isDirectory) rawName.removeSuffix("/") else rawName
                 require(
                     name.isNotBlank() && !name.startsWith("/") && !name.contains('\\') &&
                         name.split('/').none { it == ".." || it == "." || it.isBlank() } &&
@@ -382,7 +383,7 @@ class OfflineMapPackageRepository(
                 ) { "The offline map archive contains an unsafe path." }
                 val allowed = name == PMTILES_FILE || name == STYLE_FILE ||
                     name.startsWith("fonts/") || name.startsWith("sprites/") ||
-                    name.startsWith("LICENSES/")
+                    name.startsWith("LICENSES/") || name == "fonts" || name == "sprites" || name == "LICENSES"
                 require(allowed) { "The offline map archive contains an unexpected file: $name" }
 
                 val outputFile = File(canonicalRoot, name).canonicalFile
