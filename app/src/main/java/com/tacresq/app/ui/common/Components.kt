@@ -40,10 +40,13 @@ import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -183,11 +186,16 @@ fun Banner(text: String, isError: Boolean, onDismiss: (() -> Unit)? = null, isSu
         ) {
             Text(text, modifier = Modifier.weight(1f))
             if (onDismiss != null) {
-                TextButton(
+                IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = content),
-                ) { Text("Dismiss") }
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Dismiss message",
+                        tint = content,
+                    )
+                }
             }
         }
     }
