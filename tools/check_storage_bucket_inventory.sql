@@ -8,9 +8,9 @@ DECLARE
   expected_policies text[] := ARRAY[
     'tacresq_incident_chat_attachment_insert',
     'tacresq_incident_chat_attachment_read',
-    'tacresq_offline_map_package_read',
     'tacresq_incident_request_media_insert',
-    'tacresq_incident_request_media_read'
+    'tacresq_incident_request_media_read',
+    'tacresq_offline_map_package_read'
   ]::text[];
   actual_policies text[];
   unknown_bucket_ids text[];
