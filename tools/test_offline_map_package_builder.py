@@ -108,7 +108,7 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
 
     def test_rejects_remote_style_resources(self) -> None:
         self.write_map_archive(remote_glyphs=True)
-        with self.assertRaisesRegex(builder.PackageBuildError, "remote resources"):
+        with self.assertRaisesRegex(builder.PackageBuildError, "glyphs must use the packaged local font path"):
             builder.inspect_map_archive(self.dist / "tacloban-map.zip")
 
     def test_rejects_graph_archive_without_graph_tiles(self) -> None:
