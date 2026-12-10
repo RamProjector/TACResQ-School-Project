@@ -228,7 +228,7 @@ dependencies {
     // Firebase project configuration is supplied per environment; no credentials are committed.
     add("implementation", "com.google.firebase:firebase-messaging:26.0.1")
     // Open-source vector renderer; OpenFreeMap supplies the Liberty style without an API key.
-    add("implementation", "org.maplibre.gl:android-sdk-opengl:13.7.1")
+    add("implementation", "org.maplibre.gl:android-sdk-opengl:13.8.0")
     // Embedded, on-device Valhalla routing. The 0.6.6 POM publishes these API types
     // with runtime scope, so pin the required compile dependencies explicitly.
     add("implementation", "io.github.rallista:valhalla-mobile:0.6.6")
