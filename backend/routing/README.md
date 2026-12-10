@@ -17,7 +17,7 @@ Install `osmium-tool` on the preparation host, obtain the public Geofabrik Phili
 ```sh
 cd backend/routing
 OSM_SOURCE_URL=https://download.geofabrik.de/asia/philippines-latest.osm.pbf \
-OSM_AREA_APPROVAL_REF=<approved-reference> \
+OSM_AREA_APPROVAL_REF='TACRU-APPROVAL-REFERENCE' \
   ./prepare-area-extract.sh /path/to/philippines-latest.osm.pbf \
   /path/to/approved-tacru-area.geojson ./area
 ```
