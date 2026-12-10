@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -590,8 +591,15 @@ fun IncidentChatScreen(
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { vm.refresh(incidentId) }) { Text("Retry") }
-                        TextButton(onClick = vm::dismissError) { Text("Dismiss") }
+                        IconButton(
+                            onClick = { vm.refresh(incidentId) },
+                            enabled = !state.refreshing,
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Retry loading conversation")
+                        }
+                        IconButton(onClick = vm::dismissError) {
+                            Icon(Icons.Filled.Close, contentDescription = "Dismiss conversation error")
+                        }
                     }
                 }
             }
