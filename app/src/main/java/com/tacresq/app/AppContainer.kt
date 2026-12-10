@@ -16,6 +16,7 @@ import com.tacresq.app.data.realtime.NotificationRealtime
 import com.tacresq.app.data.realtime.SupabaseNotificationRealtime
 import com.tacresq.app.data.routing.RoutingProvider
 import com.tacresq.app.data.routing.RenderRoutingClientFactory
+import com.tacresq.app.data.routing.ValhallaLocalRoutingProvider
 import com.tacresq.app.location.LocationProvider
 import com.tacresq.app.location.ResponderLocationTrackingController
 import com.tacresq.app.notifications.PushTokenCoordinator
@@ -58,10 +59,15 @@ class AppContainer(context: Context) {
     val pushTokenCoordinator = PushTokenCoordinator(appContext, appScope)
     val locationProvider = LocationProvider(appContext)
     val offlineMapPackages = OfflineMapPackageRepository(appContext.filesDir, api as? TacOfflineMapApi)
+    val localRoutingProvider = ValhallaLocalRoutingProvider(appContext, offlineMapPackages)
     val responderLocationTracking = ResponderLocationTrackingController(appContext)
     /** Fake/demo sessions and builds without an explicit route opt-in never contact live routing. */
     val routingProvider: RoutingProvider? = runCatching {
         if (AppConfig.USE_FAKE_API || !AppConfig.ROUTE_PREVIEW_ENABLED) null
         else RenderRoutingClientFactory.create(AppConfig.BASE_URL) { tokenHolder.value }
     }.getOrNull()
+
+    fun close() {
+        localRoutingProvider.close()
+    }
 }
