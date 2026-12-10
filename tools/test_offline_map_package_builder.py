@@ -27,14 +27,21 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.region.write_text(
             json.dumps(
                 {
-                    "type": "Polygon",
-                    "coordinates": [[
-                        [124.8, 11.1],
-                        [125.2, 11.1],
-                        [125.2, 11.4],
-                        [124.8, 11.4],
-                        [124.8, 11.1],
-                    ]],
+                    "type": "FeatureCollection",
+                    "features": [{
+                        "type": "Feature",
+                        "properties": {"name": "TACRU initial offline routing coverage"},
+                        "geometry": {
+                            "type": "Polygon",
+                            "coordinates": [[
+                                [124.8, 11.1],
+                                [125.2, 11.1],
+                                [125.2, 11.4],
+                                [124.8, 11.4],
+                                [124.8, 11.1],
+                            ]],
+                        },
+                    }],
                 }
             ),
             encoding="utf-8",
