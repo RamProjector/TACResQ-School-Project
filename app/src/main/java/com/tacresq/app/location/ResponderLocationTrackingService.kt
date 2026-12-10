@@ -174,7 +174,7 @@ class ResponderLocationTrackingController(context: Context) {
         }
     }
 
-    internal fun navigationProgressUpdated(incidentId: Long, sessionId: Long, progress: com.tacresq.app.data.routing.RouteProgress) {
+    internal fun navigationProgressUpdated(incidentId: Long, sessionId: Long, progress: com.tacresq.app.data.routing.RouteProgress?) {
         if (isCurrentSession(incidentId, sessionId) && _status.value.navigationActive) {
             _status.value = _status.value.copy(navigationProgress = progress)
         }
@@ -428,11 +428,14 @@ class ResponderLocationTrackingService : Service() {
                                 }
                                 if (isActiveSession(incidentId, sessionId)) {
                                     if (navigationEnabled) {
-                                        routeProgressTracker?.update(
-                                            RouteCoordinate(capture.fix.latitude, capture.fix.longitude),
-                                            capture.fix.accuracyM,
-                                            System.currentTimeMillis(),
-                                        )?.let { controller.navigationProgressUpdated(incidentId, sessionId, it) }
+                                        routeProgressTracker?.let { tracker ->
+                                            val progress = tracker.update(
+                                                RouteCoordinate(capture.fix.latitude, capture.fix.longitude),
+                                                capture.fix.accuracyM,
+                                                System.currentTimeMillis(),
+                                            )
+                                            controller.navigationProgressUpdated(incidentId, sessionId, progress)
+                                        }
                                     }
                                     maybeRecalculateRoute(incidentId, sessionId, capture.fix)
                                 }
