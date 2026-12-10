@@ -101,7 +101,7 @@ The current primary Admin destinations are:
 - System logs
 - Settings
 
-Period-scoped request reporting is part of Overview, not a separate Analytics destination. Account protection (password, TOTP, backup authenticators, WebAuthn, and current-account sessions) is reached through Settings → Sign-in & security. System logs is the event-level investigation destination. Verify current route labels and implementation before changing them; do not reintroduce retired navigation entries without a new requirement.
+The current primary Admin destinations are Overview, Users & roles, Security, System logs, and Settings. Period-scoped request reporting remains part of Overview, not a separate Analytics destination. Account protection (password, TOTP, backup authenticators, WebAuthn, MFA assurance, and current-account sessions) is reached through the top-level Security destination. Settings contains browser-local workspace and accessibility preferences only. System logs is the event-level investigation destination. Verify current route labels and implementation before changing them; do not reintroduce retired navigation entries without a new requirement.
 
 ### Shell and navigation
 
@@ -121,7 +121,7 @@ Do not force every page into a generic card dashboard.
 | Overview | Unfiltered account snapshot, recent recorded activity, period-scoped request charts, 7/30/90-day selector, and CSV export |
 | Users & roles | Search/filter toolbar, paginated directory table, contextual account details, guarded role changes, per-user activity and session views |
 | System logs | Filter/search toolbar, paginated event investigation, expandable evidence, source-coverage limits |
-| Settings | Browser-local workspace/accessibility preferences and account protection controls under Sign-in & security |
+| Security | Current-account password, TOTP, backup-authenticator, passkey, MFA-assurance, and Auth-session controls |\n| Settings | Browser-local workspace/accessibility preferences only |
 
 For Overview, keep the unfiltered account total and today's recorded-activity count distinct from period-scoped request aggregates. Use different chart forms for different questions: area/line for daily volume, doughnut for current status composition (including any unclassified remainder), and horizontal bars for average-versus-median assignment time. Keep the daily-values table as an accessible exact-value alternative. All values must come from the existing protected analytics RPC; do not fabricate chart data or imply historical status transitions.
 
