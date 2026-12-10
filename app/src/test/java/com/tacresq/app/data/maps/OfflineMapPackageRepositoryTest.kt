@@ -88,7 +88,7 @@ class OfflineMapPackageRepositoryTest {
             )
             val repository = OfflineMapPackageRepository(
                 root,
-                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive),
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive),
             )
 
             assertTrue(repository.refresh().isSuccess)
@@ -110,7 +110,7 @@ class OfflineMapPackageRepositoryTest {
             )
             val repository = OfflineMapPackageRepository(
                 root,
-                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive),
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive),
             )
 
             assertTrue(repository.refresh().isFailure)
@@ -131,7 +131,7 @@ class OfflineMapPackageRepositoryTest {
             )
             val repository = OfflineMapPackageRepository(
                 root,
-                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive),
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive),
             )
 
             assertTrue(repository.refresh().isSuccess)
@@ -156,7 +156,7 @@ class OfflineMapPackageRepositoryTest {
             )
             val repository = OfflineMapPackageRepository(
                 root,
-                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive),
+                FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive),
             )
 
             assertTrue(repository.refresh().isSuccess)
@@ -293,7 +293,7 @@ class OfflineMapPackageRepositoryTest {
     }
 
     private fun sqliteFixture(): ByteArray = ByteArray(128).apply {
-        "SQLite format 3\\u0000".toByteArray().copyInto(this, 0)
+        byteArrayOf(83, 81, 76, 105, 116, 101, 32, 102, 111, 114, 109, 97, 116, 32, 51, 0).copyInto(this, 0)
     }
 
     private fun zipSupport(adminDatabase: ByteArray, timezoneDatabase: ByteArray): ByteArray {
