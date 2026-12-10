@@ -86,7 +86,7 @@ class SupabaseTacApi private constructor(
             path == "tacloban/manifest.json" ||
                 path.matches(Regex("^tacloban/[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+/(tacloban-map\\.zip|valhalla_tiles\\.tar|valhalla-support\\.zip)$"))
         ) { "Offline map object path is invalid." }
-        return storage.downloadOfflineMapObject("tacresq-map-packages", path)
+        return storage.downloadOfflineMapObject(TacOfflineMapApi.STORAGE_BUCKET, path)
     }
 
     override suspend fun requestPasswordRecovery(email: String) {
