@@ -807,6 +807,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 ## Section 178 — Retire the separate Device Security Admin page
 
+**Historical note:** This section records the earlier Settings placement of personal account-security controls. Section 189 supersedes that placement: personal account protection now lives in the top-level Security destination, while Settings is limited to Workspace and Accessibility.
+
+
 - Remove Device Security from the Admin primary navigation, route allowlist, and page rendering. A stale `?adminPage=security` URL resolves to the Overview rather than exposing a retired workspace.
 - Remove the page component and its page-specific styles. Keep personal account protection (TOTP, backup authenticators, WebAuthn, and current-account session controls) in Settings → Sign-in & security.
 - Keep System Logs as the Admin investigation surface. Existing device-security source records may still be included there when present; this does not create a separate device inventory, event feed, or alert engine.
