@@ -83,6 +83,11 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
                 info = tarfile.TarInfo("valhalla_tiles/0/000/000/000.gph")
                 info.size = len(tile)
                 archive.addfile(info, io.BytesIO(tile))
+            else:
+                metadata = b"not a graph tile"
+                info = tarfile.TarInfo("metadata.json")
+                info.size = len(metadata)
+                archive.addfile(info, io.BytesIO(metadata))
 
     def write_support_archive(self) -> None:
         with zipfile.ZipFile(self.dist / "valhalla-support.zip", "w", zipfile.ZIP_DEFLATED) as archive:
