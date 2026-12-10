@@ -93,6 +93,7 @@ import com.tacresq.app.data.model.User
 import com.tacresq.app.data.remote.AssignmentHistoryEvent
 import com.tacresq.app.data.remote.IncidentMediaAttachment
 import com.tacresq.app.data.repo.TacRepository
+import com.tacresq.app.data.realtime.NotificationRealtime
 import com.tacresq.app.ui.common.Banner
 import com.tacresq.app.ui.common.IncidentOverviewItem
 import com.tacresq.app.ui.common.formatTime
@@ -110,6 +111,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -138,12 +141,26 @@ data class DispatcherUiState(
     val reviewMediaError: String? = null,
 )
 
-class DispatcherViewModel(private val repo: TacRepository) : ViewModel() {
+class DispatcherViewModel(
+    private val repo: TacRepository,
+    realtime: NotificationRealtime,
+) : ViewModel() {
     private val _state = MutableStateFlow(DispatcherUiState())
     val state: StateFlow<DispatcherUiState> = _state.asStateFlow()
     private var refreshJob: Job? = null
     private var refreshRequested = false
     private var historyJob: Job? = null
+
+    init {
+        // Realtime carries only a change hint. Always reload the protected location
+        // RPC; debounce bursts from multiple responders and retain screen polling
+        // as the recovery path when the socket is unavailable.
+        viewModelScope.launch {
+            realtime.responderLocationHints
+                .debounce(300)
+                .collect { refresh() }
+        }
+    }
 
     fun refresh() {
         if (refreshJob?.isActive == true) {
