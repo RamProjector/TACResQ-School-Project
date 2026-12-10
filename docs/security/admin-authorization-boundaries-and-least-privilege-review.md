@@ -23,7 +23,7 @@ A multi-role Admin hierarchy is not automatically justified by the current featu
 - The role-change RPC accepts only requester, responder, driver, and dispatcher. It rejects Admin promotion/demotion, validates a reason, blocks changes to accounts with active incident assignments, and writes a role-change audit event in the same transaction.
 - The Admin directory returns profile identity and operational role/duty fields, not credentials or raw Auth metadata.
 - Admin provisioning and rotation are documented as trusted-operator-only. The runbook refuses to demote the last Admin.
-- Settings → Sign-in & security includes self-service authenticator enrollment and current-account global sign-out. These are operations on the signed-in Admin's own Auth account, not arbitrary target accounts. Global device-registry investigation remains a separate Device security workspace.
+- Security includes self-service authenticator enrollment and current-account global sign-out. These are operations on the signed-in Admin's own Auth account, not arbitrary target accounts. Device Security is retired as a separate Admin page; existing device-security source records may appear in System Logs when present.
 - The navigation and React route state are presentation controls. They are not substitutes for server authorization.
 
 ### Current permission shape
