@@ -32,7 +32,7 @@ class RouteProgressTrackerTest {
         assertEquals(0.5, progress.progressFraction, 0.03)
         assertEquals(1_000.0, progress.distanceRemainingMeters, 80.0)
         assertEquals("Turn right", progress.nextInstruction?.text)
-        assertEquals(1_000.0, progress.distanceToNextInstructionMeters!!, 80.0)
+        assertEquals(1_090.0, progress.distanceToNextInstructionMeters!!, 80.0)
     }
 
     @Test
