@@ -11,6 +11,7 @@ route_config = (ROOT / "backend/src/config/tacru.php").read_text()
 route_env = (ROOT / "backend/.env.example").read_text()
 route_docs = (ROOT / "docs/ROUTING_PROVIDER_SELECTION.md").read_text()
 policy = (ROOT / "app/src/main/java/com/tacresq/app/data/routing/RouteReroutePolicy.kt").read_text()
+progress = (ROOT / "app/src/main/java/com/tacresq/app/data/routing/RouteProgressTracker.kt").read_text()
 
 checks = {
     "navigation is an explicit controller/service action": "EXTRA_START_NAVIGATION" in controller and "fun startNavigation" in controller,
@@ -28,6 +29,10 @@ checks = {
     "route requests are rejected before forwarding if the disclosed provider changes": "expectedProviderId = disclosedProviderId" in provider and "expected_provider_id" in api_routes and "The routing provider changed" in api_routes,
     "consent names the verified recipient and service type": "active route recipient was verified from TACResQ's server before this prompt" in map_screen and all(name in models for name in ("Geoapify, an external routing provider", "privately operated OSRM")),
     "backend routing has an independent fail-closed rollout gate": all(token in route_config for token in ("route_preview_enabled", "ROUTE_PREVIEW_ENABLED")) and api_routes.count("In-app routing is not enabled for this environment.") == 2,
+    "route progress uses validated fresh fixes and monotonic geometry projection": all(token in progress for token in ("route.isUsable(nowEpochMillis)", "accuracy > maxAccuracyMeters", "furthestAlongMeters = maxOf", "distanceRemainingMeters", "nextInstruction")),
+    "tracking service publishes route progress only for the current navigation session": "routeProgressTracker?.update(" in service and "controller.navigationProgressUpdated(incidentId, sessionId, it)" in service and "isCurrentSession(incidentId, sessionId) && _status.value.navigationActive" in controller,
+    "route progress resets when the route or destination changes": "routeProgressTracker = RouteProgressTracker(route)" in service and "routeProgressTracker = null" in service and "navigationProgress = null" in controller,
+    "route progress remains display-only and does not mutate incident status": "navigationProgressUpdated" in controller and "incidentStatus" not in progress and "assignmentStatus" not in progress,
     "routing rollout gate defaults to fail-closed self-hosted OSRM": "ROUTE_PREVIEW_ENABLED=false" in route_env and "ROUTE_PREVIEW_ENABLED=false" in route_docs and "ROUTE_PROVIDER=osrm" in route_env and "ROUTE_PROVIDER=osrm" in route_docs and "'route_provider' => env('ROUTE_PROVIDER', 'osrm')" in route_config and "redeploy the backend configuration" in route_docs,
 }
 
