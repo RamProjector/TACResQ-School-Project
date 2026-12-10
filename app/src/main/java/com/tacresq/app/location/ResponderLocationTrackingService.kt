@@ -154,6 +154,7 @@ class ResponderLocationTrackingController(context: Context) {
                 navigationActive = true,
                 navigationCalculating = false,
                 navigationRoute = null,
+                navigationProgress = null,
                 navigationMessage = message,
             )
         }
