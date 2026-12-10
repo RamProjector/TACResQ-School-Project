@@ -19,7 +19,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: tacresq-offline-map-package-${{ github.ref }}
@@ -28,6 +27,9 @@ concurrency:
 jobs:
   build:
     name: Build and validate Tacloban map and Valhalla graph
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -84,6 +86,9 @@ jobs:
 
   publish:
     name: Publish immutable artifacts and manifest
+    permissions:
+      contents: read
+      actions: read
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
     needs: build
     runs-on: ubuntu-24.04
