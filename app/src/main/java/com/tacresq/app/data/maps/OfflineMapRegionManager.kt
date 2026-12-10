@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,6 +79,7 @@ class OfflineMapRegionManager(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val operationMutex = Mutex()
+    private val initialized = CompletableDeferred<Unit>()
     private val gson = Gson()
 
     private val _regions = MutableStateFlow<List<OfflineMapRegionSummary>>(emptyList())
@@ -91,8 +93,12 @@ class OfflineMapRegionManager(context: Context) {
 
     init {
         scope.launch {
-            cleanupInterruptedDownloads()
-            refreshRegions()
+            try {
+                cleanupInterruptedDownloads()
+                refreshRegions()
+            } finally {
+                initialized.complete(Unit)
+            }
         }
     }
 
@@ -105,6 +111,7 @@ class OfflineMapRegionManager(context: Context) {
     suspend fun downloadArea(bounds: LatLngBounds, cameraZoom: Double): Result<Unit> =
         withContext(Dispatchers.Main.immediate) {
             try {
+                initialized.await()
                 operationMutex.withLock {
                     require(cameraZoom.isFinite() && cameraZoom in 0.0..22.0) {
                         "The current map zoom is invalid."
@@ -120,7 +127,6 @@ class OfflineMapRegionManager(context: Context) {
                         "This area needs about $estimatedTiles map tiles. Zoom in to a smaller area; each download is limited to 3,000 tiles."
                     }
 
-                    cleanupInterruptedDownloads()
                     check(activeRegion == null) { "Another offline map download is already running." }
                     val savedRegions = loadRegionObjects()
                     val existingTileCount = savedRegions.sumOf { region ->
@@ -154,9 +160,16 @@ class OfflineMapRegionManager(context: Context) {
                             "Download stopped at the OpenFreeMap 50 MB limit. Zoom in and start a smaller area.",
                         )
                     }
-                    region.setObserver(observerFor(region))
-                    region.setDownloadState(OfflineRegion.STATE_ACTIVE)
-                    refreshRegions()
+                    try {
+                        region.setObserver(observerFor(region))
+                        region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+                    } catch (failure: Exception) {
+                        activeRegion = null
+                        OpenFreeMapNetworkPolicy.endUserStartedDownload()
+                        runCatching { delete(region) }
+                        throw failure
+                    }
+                    scope.launch { runCatching { refreshRegions() } }
                 }
                 Result.success(Unit)
             } catch (cancelled: CancellationException) {
@@ -185,6 +198,7 @@ class OfflineMapRegionManager(context: Context) {
     /** Cancels and removes an incomplete area, or removes a completed area selected by the user. */
     suspend fun deleteRegion(regionId: Long): Result<Unit> = withContext(Dispatchers.Main.immediate) {
         try {
+            initialized.await()
             val region = loadRegionObjects().firstOrNull { it.id == regionId }
                 ?: return@withContext Result.success(Unit)
             if (activeRegion?.id == regionId) {
