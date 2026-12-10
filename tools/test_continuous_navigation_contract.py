@@ -35,7 +35,7 @@ checks = {
     "route progress resets when the route or destination changes": "routeProgressTracker = RouteProgressTracker(route)" in service and "routeProgressTracker = null" in service and "navigationProgress = null" in controller,
     "map navigation card exposes progress, remaining distance, next maneuver, and off-route state": all(token in map_screen for token in ("trackingStatus.navigationProgress", "progress.progressFraction", "progress.distanceRemainingMeters", "progress.nextInstruction", "progress.isOffRoute")),
     "route progress remains display-only and does not mutate incident status": "navigationProgressUpdated" in controller and "incidentStatus" not in progress and "assignmentStatus" not in progress,
-    "routing rollout gate defaults to fail-closed self-hosted OSRM": "ROUTE_PREVIEW_ENABLED=false" in route_env and "ROUTE_PREVIEW_ENABLED=false" in route_docs and "ROUTE_PROVIDER=osrm" in route_env and "ROUTE_PROVIDER=osrm" in route_docs and "'route_provider' => env('ROUTE_PROVIDER', 'osrm')" in route_config and "redeploy the backend configuration" in route_docs,
+    "optional online routing remains fail-closed by default and provider selection is separate from local Valhalla": "ROUTE_PREVIEW_ENABLED=false" in route_env and "disabled by default" in route_docs and "ROUTE_PROVIDER=osrm" in route_env and "'route_provider' => env('ROUTE_PROVIDER', 'osrm')" in route_config and "OSRM and Geoapify are server-side provider options only" in route_docs,
 }
 
 for label, passed in checks.items():

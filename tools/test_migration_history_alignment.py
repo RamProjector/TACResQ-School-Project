@@ -311,6 +311,8 @@ UNAPPLIED_FORWARD_MIGRATIONS = {
     # 2026-12-10 responder-location migrations remain unapplied pending explicit production approval.
     "20261210022300_responder_location_realtime_broadcast.sql",
     "20261210060000_responder_location_idempotency_outbox.sql",
+    # Private offline map package bucket; repository-only pending production approval.
+    "20261210120000_tacresq_offline_map_package_storage.sql",
 }
 # The actor-role migration source is restored under its exact applied ledger
 # version and checked against the hosted function catalog. Do not add a second

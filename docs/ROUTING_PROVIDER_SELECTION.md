@@ -34,6 +34,6 @@ The online route-preview kill switch remains disabled by default. No OCI host, R
 
 ## Implementation and verification status
 
-The repository contains the embedded Valhalla provider, local-first provider selection, offline package management, MapLibre route rendering, and an optional authenticated online provider adapter with authorization and provider-disclosure tests.
+The repository contains the embedded Valhalla provider, local-first provider selection, offline package verification/installation, MapLibre route rendering, and an optional authenticated online provider adapter with authorization and provider-disclosure tests.
 
-The GPS screen currently gates the in-app routing UI off. Real-device local route calculation, production offline-package availability, and operational route suitability remain unverified. Do not treat source implementation or synthetic unit tests as evidence of field readiness.
+The responder/driver GPS screen exposes local route preview only after verifying an installed offline package; when none is ready, the incident card opens the package installer. The production Supabase project currently has no `tacresq-map-packages` bucket or package objects, and the repository migration remains pending production approval. No package build/publish workflow or physical-device route calculation has been verified. Do not treat source implementation or synthetic unit tests as evidence of field readiness.

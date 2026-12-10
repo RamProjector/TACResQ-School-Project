@@ -4,9 +4,9 @@ BEGIN;
 
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
-  ('00000000-0000-4000-8000-000000000211', 'offline-map-requester@example.test', '{"name":"Offline Map Requester"}'::jsonb),
-  ('00000000-0000-4000-8000-000000000212', 'offline-map-admin@example.test', '{"name":"Offline Map Admin"}'::jsonb),
-  ('00000000-0000-4000-8000-000000000213', 'offline-map-suspended@example.test', '{"name":"Offline Map Suspended"}'::jsonb)
+  ('00000000-0000-4000-8000-000000000211', 'offline-map-requester@example.test', '{"name":"Offline Map Requester","phone":"09171234567"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000212', 'offline-map-admin@example.test', '{"name":"Offline Map Admin","phone":"09171234568"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000213', 'offline-map-suspended@example.test', '{"name":"Offline Map Suspended","phone":"09171234569"}'::jsonb)
 ON CONFLICT (id) DO NOTHING;
 
 UPDATE public.profiles
