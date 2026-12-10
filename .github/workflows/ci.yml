@@ -627,6 +627,13 @@ jobs:
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_gps_map_lifecycle_polling.py
 
+      - name: Check offline map package build and publishing contracts
+        if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
+        run: |
+          python3 tools/test_offline_map_package_builder.py
+          bash -n tools/build_tacloban_offline_package.sh
+          bash -n tools/publish_tacloban_offline_package.sh
+
       - name: Check external turn-by-turn map intent recovery
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
         run: python3 tools/test_external_map_intent_recovery.py

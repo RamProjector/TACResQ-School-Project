@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK_ROOT="${RUNNER_TEMP:-/tmp}/tacresq-offline-map-build"
+DATA_DIR="$WORK_ROOT/data"
+DIST_DIR="$WORK_ROOT/dist"
+MAP_DIR="$WORK_ROOT/map-package"
+BASEMAPS_DIR="$WORK_ROOT/basemaps"
+ASSETS_DIR="$WORK_ROOT/basemaps-assets"
+STYLE_DIR="$WORK_ROOT/style"
+
+PACKAGE_VERSION="${PACKAGE_VERSION:-$(date -u +'%Y.%m.%d').${GITHUB_RUN_NUMBER:-1}}"
+OSM_SNAPSHOT="${OSM_SNAPSHOT:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
+GEOFABRIK_URL="https://download.geofabrik.de/asia/philippines-latest.osm.pbf"
+VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.9.2"
+PROTOMAPS_BASEMAPS_COMMIT="42ffaaa4a85a41bfcb23e43cc0f5b492a5eca123"
+PROTOMAPS_ASSETS_COMMIT="028c18f713baecad011301ff7a69acc39bcc2ae7"
+PROTOMAPS_STYLE_VERSION="5.7.2"
+PMTILES_VERSION="1.31.2"
+REGION_BOUNDS="124.8,11.1,125.2,11.4"
+
+for command in curl git osmium docker mvn npm node zip pmtiles python3 jq; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "Required build command is missing: $command" >&2
+    exit 1
+  }
+done
+
+rm -rf "$WORK_ROOT"
+mkdir -p "$DATA_DIR" "$DIST_DIR" "$MAP_DIR" "$STYLE_DIR"
+
+echo "Downloading the current Geofabrik Philippines OSM extract..."
+curl -fL --retry 3 --retry-all-errors --connect-timeout 30 \
+  "$GEOFABRIK_URL" -o "$DATA_DIR/philippines-latest.osm.pbf"
+
+OSM_PBF_SHA256="$(sha256sum "$DATA_DIR/philippines-latest.osm.pbf" | awk '{print $1}')"
+echo "Extracting the initial TACRU offline coverage rectangle: $REGION_BOUNDS"
+osmium extract \
+  --bbox="$REGION_BOUNDS" \
+  --strategy=complete_ways \
+  --output="$DATA_DIR/tacloban.osm.pbf" \
+  "$DATA_DIR/philippines-latest.osm.pbf"
+
+echo "Building the Protomaps vector basemap from the same OSM extract..."
+git clone --filter=blob:none https://github.com/protomaps/basemaps.git "$BASEMAPS_DIR"
+git -C "$BASEMAPS_DIR" checkout "$PROTOMAPS_BASEMAPS_COMMIT"
+mkdir -p "$BASEMAPS_DIR/tiles/data/sources"
+cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.pbf"
+(
+  cd "$BASEMAPS_DIR/tiles"
+  mvn -q -DskipTests clean package
+  JAR="$(find target -maxdepth 1 -type f -name '*-with-deps.jar' -print -quit)"
+  if [[ -z "$JAR" ]]; then
+    echo "Pinned Protomaps basemap build did not produce its executable JAR." >&2
+    exit 1
+  fi
+  java -Xmx4g -jar "$JAR" \
+    --clip="$ROOT/tools/regions/tacloban.geojson" \
+    --area=tacloban \
+    --download \
+    --output="$DIST_DIR/tacloban.pmtiles" \
+    --minzoom=0 \
+    --maxzoom=15
+)
+
+echo "Verifying the PMTiles archive..."
+pmtiles verify "$DIST_DIR/tacloban.pmtiles"
+
+echo "Generating a local-only Protomaps style and packaging licensed assets..."
+npm install --prefix "$STYLE_DIR" --no-audit --no-fund "@protomaps/basemaps@$PROTOMAPS_STYLE_VERSION"
+(
+  cd "$STYLE_DIR"
+  node --input-type=module - "$MAP_DIR/style.json" <<'NODE'
+import { writeFileSync } from "node:fs";
+import { layers, namedFlavor } from "@protomaps/basemaps";
+
+const style = {
+  version: 8,
+  glyphs: "file://__TACRESQ_PACKAGE_DIR__/fonts/{fontstack}/{range}.pbf",
+  sprite: "file://__TACRESQ_PACKAGE_DIR__/sprites/v4/light",
+  sources: {
+    protomaps: {
+      type: "vector",
+      url: "pmtiles://file://__TACRESQ_PMTILES_FILE__",
+      attribution: "© OpenStreetMap contributors · ODbL 1.0",
+      minzoom: 0,
+      maxzoom: 15
+    }
+  },
+  layers: layers("protomaps", namedFlavor("light"), { lang: "en" })
+};
+writeFileSync(process.argv[2], JSON.stringify(style, null, 2) + "\n");
+NODE
+)
+
+git clone --filter=blob:none https://github.com/protomaps/basemaps-assets.git "$ASSETS_DIR"
+git -C "$ASSETS_DIR" checkout "$PROTOMAPS_ASSETS_COMMIT"
+mkdir -p "$MAP_DIR/fonts" "$MAP_DIR/sprites/v4" "$MAP_DIR/LICENSES"
+cp -a "$ASSETS_DIR/fonts/." "$MAP_DIR/fonts/"
+cp "$ASSETS_DIR/sprites/v4/light.json" "$MAP_DIR/sprites/v4/"
+cp "$ASSETS_DIR/sprites/v4/light.png" "$MAP_DIR/sprites/v4/"
+cp "$ASSETS_DIR/sprites/v4/light@2x.json" "$MAP_DIR/sprites/v4/"
+cp "$ASSETS_DIR/sprites/v4/light@2x.png" "$MAP_DIR/sprites/v4/"
+cp "$ASSETS_DIR/fonts/OFL.txt" "$MAP_DIR/LICENSES/OFL.txt"
+cp "$ASSETS_DIR/scripts/LICENSE.md" "$MAP_DIR/LICENSES/Protomaps-Basemaps-Assets.md"
+cat > "$MAP_DIR/LICENSES/ODbL.txt" <<'LICENSE'
+OpenStreetMap data © OpenStreetMap contributors.
+The data is licensed under the Open Database License (ODbL) 1.0.
+Full license text: https://opendatacommons.org/licenses/odbl/1-0/
+Attribution and share-alike obligations apply to this derived database.
+LICENSE
+cp "$DIST_DIR/tacloban.pmtiles" "$MAP_DIR/tacloban.pmtiles"
+(
+  cd "$MAP_DIR"
+  zip -qr -9 "$DIST_DIR/tacloban-map.zip" .
+)
+
+echo "Building the Valhalla 3.9.2 graph to match TACResQ's Valhalla Mobile 0.6.6 runtime..."
+docker pull "$VALHALLA_IMAGE"
+mkdir -p "$WORK_ROOT/valhalla_tiles"
+docker run --rm \
+  -v "$WORK_ROOT:/work" \
+  -w /work \
+  --entrypoint /bin/bash \
+  "$VALHALLA_IMAGE" \
+  -lc '
+    set -euo pipefail
+    mkdir -p /work/valhalla_tiles
+    valhalla_build_config \
+      --mjolnir-tile-dir /work/valhalla_tiles \
+      --mjolnir-tile-extract /work/dist/valhalla_tiles.tar \
+      --mjolnir-timezone /work/valhalla_tiles/timezones.sqlite \
+      --mjolnir-admin /work/valhalla_tiles/admins.sqlite \
+      > /work/valhalla.json
+    valhalla_build_timezones > /work/valhalla_tiles/timezones.sqlite
+    valhalla_build_admins -c /work/valhalla.json /work/data/philippines-latest.osm.pbf
+    valhalla_build_tiles -c /work/valhalla.json /work/data/tacloban.osm.pbf
+    valhalla_build_extract -c /work/valhalla.json -v
+  '
+
+echo "Smoke-testing a synthetic Tacloban-to-Palo route against the built graph..."
+docker run --rm \
+  -v "$WORK_ROOT:/work" \
+  -w /work \
+  --entrypoint /bin/bash \
+  "$VALHALLA_IMAGE" \
+  -lc '
+    set -euo pipefail
+    valhalla_service /work/valhalla.json route \
+      '\''{"locations":[{"lat":11.2443,"lon":125.0030,"type":"break"},{"lat":11.1575,"lon":124.9925,"type":"break"}],"costing":"auto","units":"kilometers"}'\'' \
+      > /work/dist/route-smoke.json 2> /work/dist/route-smoke.log
+    jq -e ".trip.status == 0 and (.trip.legs | length) > 0" /work/dist/route-smoke.json >/dev/null
+  '
+
+mkdir -p "$WORK_ROOT/support"
+cp "$WORK_ROOT/valhalla_tiles/admins.sqlite" "$WORK_ROOT/support/admin.sqlite"
+cp "$WORK_ROOT/valhalla_tiles/timezones.sqlite" "$WORK_ROOT/support/tz_world.sqlite"
+(
+  cd "$WORK_ROOT/support"
+  zip -q -9 "$DIST_DIR/valhalla-support.zip" admin.sqlite tz_world.sqlite
+)
+
+python3 - "$DIST_DIR/build-metadata.json" "$OSM_PBF_SHA256" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+output = Path(sys.argv[1])
+pbf_sha = sys.argv[2]
+metadata = {
+    "valhalla_engine": "3.9.2",
+    "valhalla_mobile": "0.6.6",
+    "protomaps_basemaps_commit": "42ffaaa4a85a41bfcb23e43cc0f5b492a5eca123",
+    "protomaps_assets_commit": "028c18f713baecad011301ff7a69acc39bcc2ae7",
+    "protomaps_style_package": "5.7.2",
+    "pmtiles_cli": "1.31.2",
+    "geofabrik_philippines_pbf_sha256": pbf_sha,
+    "region_bounds": "124.8,11.1,125.2,11.4",
+}
+output.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+
+python3 "$ROOT/tools/build_offline_map_package.py" \
+  --dist-dir "$DIST_DIR" \
+  --version "$PACKAGE_VERSION" \
+  --osm-snapshot "$OSM_SNAPSHOT" \
+  --region-geojson "$ROOT/tools/regions/tacloban.geojson" \
+  --build-metadata "$DIST_DIR/build-metadata.json"
+
+mkdir -p "$ROOT/dist/tacresq-offline-map"
+cp "$DIST_DIR/tacloban-map.zip" "$ROOT/dist/tacresq-offline-map/"
+cp "$DIST_DIR/valhalla_tiles.tar" "$ROOT/dist/tacresq-offline-map/"
+cp "$DIST_DIR/valhalla-support.zip" "$ROOT/dist/tacresq-offline-map/"
+cp "$DIST_DIR/manifest.json" "$ROOT/dist/tacresq-offline-map/"
+cp "$DIST_DIR/build-metadata.json" "$ROOT/dist/tacresq-offline-map/"
+
+echo "Tacloban offline map and Valhalla package built and validated."

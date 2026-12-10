@@ -1,0 +1,106 @@
+name: Build Tacloban Offline Map Package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/build_offline_map_package.py"
+      - "tools/build_tacloban_offline_package.sh"
+      - "tools/regions/tacloban.geojson"
+      - "tools/publish_tacloban_offline_package.sh"
+      - ".github/workflows/build-tacloban-offline-package.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish versioned artifacts to the private Supabase bucket (requires the storage migration to be applied)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: tacresq-offline-map-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and validate Tacloban map and Valhalla graph
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java for Protomaps basemap builder
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node for Protomaps style generation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install offline package build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osmium-tool maven zip unzip jq curl
+
+      - name: Install pinned PMTiles CLI
+        run: |
+          curl -fsSL --retry 3 \
+            "https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz" \
+            -o "$RUNNER_TEMP/pmtiles.tar.gz"
+          mkdir -p "$RUNNER_TEMP/pmtiles"
+          tar -xzf "$RUNNER_TEMP/pmtiles.tar.gz" -C "$RUNNER_TEMP/pmtiles"
+          sudo install -m 0755 "$RUNNER_TEMP/pmtiles/pmtiles" /usr/local/bin/pmtiles
+          pmtiles --version
+
+      - name: Set immutable package version
+        id: package_version
+        run: echo "value=$(date -u +'%Y.%m.%d')" >> "$GITHUB_OUTPUT"
+
+      - name: Capture OSM package snapshot time
+        id: osm_snapshot
+        run: echo "value=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
+      - name: Build and smoke-test offline artifacts
+        env:
+          PACKAGE_VERSION: ${{ format('{0}.{1}', steps.package_version.outputs.value, github.run_number) }}
+          OSM_SNAPSHOT: ${{ steps.osm_snapshot.outputs.value }}
+        run: bash tools/build_tacloban_offline_package.sh
+
+      - name: Upload validated package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tacresq-offline-map-package-${{ github.run_number }}
+          path: dist/tacresq-offline-map/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish immutable artifacts and manifest
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: tacresq-offline-map-publishing
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download validated package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tacresq-offline-map-package-${{ github.run_number }}
+          path: dist/tacresq-offline-map/
+
+      - name: Publish to private Supabase Storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: bash tools/publish_tacloban_offline_package.sh

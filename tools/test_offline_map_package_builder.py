@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Contract tests for the offline map package manifest builder."""
+
+from __future__ import annotations
+
+import io
+import json
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_offline_map_package as builder
+
+
+class OfflineMapPackageBuilderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.dist = self.root / "dist"
+        self.dist.mkdir()
+        self.region = self.root / "tacloban.geojson"
+        self.region.write_text(
+            json.dumps(
+                {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [124.8, 11.1],
+                        [125.2, 11.1],
+                        [125.2, 11.4],
+                        [124.8, 11.4],
+                        [124.8, 11.1],
+                    ]],
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.write_map_archive()
+        self.write_graph_archive()
+        self.write_support_archive()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def write_map_archive(self, *, remote_glyphs: bool = False) -> None:
+        style = {
+            "version": 8,
+            "glyphs": (
+                "https://example.invalid/{fontstack}/{range}.pbf"
+                if remote_glyphs
+                else "file://__TACRESQ_PACKAGE_DIR__/fonts/{fontstack}/{range}.pbf"
+            ),
+            "sprite": "file://__TACRESQ_PACKAGE_DIR__/sprites/v4/light",
+            "sources": {
+                "protomaps": {
+                    "type": "vector",
+                    "url": "pmtiles://file://__TACRESQ_PMTILES_FILE__",
+                    "attribution": "© OpenStreetMap contributors",
+                }
+            },
+            "layers": [{"id": "background", "type": "background"}],
+        }
+        with zipfile.ZipFile(self.dist / "tacloban-map.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("tacloban.pmtiles", b"PMTiles" + b"\x00" * 32)
+            archive.writestr("style.json", json.dumps(style))
+            archive.writestr("fonts/Noto Sans Regular/0-255.pbf", b"font")
+            archive.writestr("sprites/v4/light.json", b"{}")
+            archive.writestr("sprites/v4/light.png", b"png")
+            archive.writestr("sprites/v4/light@2x.json", b"{}")
+            archive.writestr("sprites/v4/light@2x.png", b"png2x")
+            archive.writestr("LICENSES/ODbL.txt", b"OpenStreetMap ODbL 1.0")
+            archive.writestr("LICENSES/OFL.txt", b"SIL Open Font License")
+            archive.writestr("LICENSES/Protomaps-Basemaps-Assets.md", b"Protomaps assets license")
+
+    def write_graph_archive(self, *, include_tile: bool = True) -> None:
+        with tarfile.open(self.dist / "valhalla_tiles.tar", "w") as archive:
+            if include_tile:
+                tile = b"valhalla-graph-tile"
+                info = tarfile.TarInfo("valhalla_tiles/0/000/000/000.gph")
+                info.size = len(tile)
+                archive.addfile(info, io.BytesIO(tile))
+
+    def write_support_archive(self) -> None:
+        with zipfile.ZipFile(self.dist / "valhalla-support.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("admin.sqlite", b"SQLite format 3\x00" + b"admin")
+            archive.writestr("tz_world.sqlite", b"SQLite format 3\x00" + b"timezones")
+
+    def test_builds_manifest_with_paths_hashes_and_region_bounds(self) -> None:
+        manifest = builder.build_manifest(
+            dist_dir=self.dist,
+            version="2026.12.10.1",
+            osm_snapshot="2026-12-10T00:00:00Z",
+            region_geojson=self.region,
+            build_metadata={"valhalla_engine": "3.9.2"},
+        )
+        self.assertEqual(manifest["schema_version"], 1)
+        self.assertEqual(manifest["package_path"], "tacloban/2026.12.10.1/tacloban-map.zip")
+        self.assertEqual(manifest["valhalla_graph_path"], "tacloban/2026.12.10.1/valhalla_tiles.tar")
+        self.assertEqual(manifest["valhalla_support_path"], "tacloban/2026.12.10.1/valhalla-support.zip")
+        self.assertEqual(manifest["bounds"], {"west": 124.8, "south": 11.1, "east": 125.2, "north": 11.4})
+        self.assertEqual(manifest["build_metadata"]["valhalla_engine"], "3.9.2")
+        self.assertTrue((self.dist / "manifest.json").is_file())
+        self.assertEqual(manifest["attribution"], builder.ATTRIBUTION)
+
+    def test_rejects_remote_style_resources(self) -> None:
+        self.write_map_archive(remote_glyphs=True)
+        with self.assertRaisesRegex(builder.PackageBuildError, "remote resources"):
+            builder.inspect_map_archive(self.dist / "tacloban-map.zip")
+
+    def test_rejects_graph_archive_without_graph_tiles(self) -> None:
+        self.write_graph_archive(include_tile=False)
+        with self.assertRaisesRegex(builder.PackageBuildError, "no non-empty .gph tiles"):
+            builder.inspect_graph_archive(self.dist / "valhalla_tiles.tar")
+
+    def test_rejects_oversized_objects_before_manifest_creation(self) -> None:
+        with patch.object(builder, "MAX_OBJECT_BYTES", 10):
+            with self.assertRaisesRegex(builder.PackageBuildError, "50 MiB object limit"):
+                builder.inspect_map_archive(self.dist / "tacloban-map.zip")
+
+    def test_manual_publish_is_opt_in_and_never_runs_on_push(self) -> None:
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/build-tacloban-offline-package.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("default: false", workflow)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish == true", workflow)
+        self.assertIn("SUPABASE_SECRET_KEY", workflow)
+
+    def test_rejects_invalid_package_version_and_snapshot(self) -> None:
+        with self.assertRaisesRegex(builder.PackageBuildError, "YYYY.MM.DD.N"):
+            builder.build_manifest(
+                dist_dir=self.dist,
+                version="latest",
+                osm_snapshot="2026-12-10T00:00:00Z",
+                region_geojson=self.region,
+            )
+        with self.assertRaisesRegex(builder.PackageBuildError, "ISO-8601"):
+            builder.build_manifest(
+                dist_dir=self.dist,
+                version="2026.12.10.2",
+                osm_snapshot="not-a-date",
+                region_geojson=self.region,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
