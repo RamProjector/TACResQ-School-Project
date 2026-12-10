@@ -18,6 +18,12 @@ Geoapify's standard Routing API returns route geometry and route information for
 
 The project has not yet confirmed a successful Geoapify route response on the configured account. Routing remains disabled unless the Android build explicitly opts in. Do not use real field coordinates to validate the provider; complete a separately authorized synthetic test and controlled device test before enabling routing for operational use. [7]
 
+## On-device route progress implementation
+
+The Android routing layer now includes `RouteProgressTracker`, which projects each fresh, accuracy-qualified GPS fix onto the active route polyline. It reports cross-track distance, along-route distance, remaining geometry distance, progress fraction, and the next maneuver derived from ordered instruction distances. Off-route fixes are reported but do not advance progress; progress is monotonic within one route to prevent GPS jitter from moving the responder backward. A new tracker is created whenever a replacement route is accepted and cleared when the destination or navigation session changes. Stale routes, missing/poor accuracy, and invalid fixes do not produce progress. The tracking service publishes snapshots only to the current active navigation session. Progress is informational and does not infer arrival or mutate incident/assignment status.
+
+Unit coverage now includes along-route progress, remaining distance and next maneuver, off-route non-advancement, monotonic progress under GPS jitter, poor/missing accuracy, stale route rejection, and end-of-route clamping. These tests and the service wiring contract still require exact-head CI execution; they do not replace physical-device acceptance.
+
 ## Validation gates
 
 Before operational use, verify with a synthetic test account and controlled Android device that: route start is explicit; dispatch receives only valid, assignment-authorized location updates; repeated on-route fixes do not call the router; sustained off-route fixes cause a bounded reroute; failed reroutes preserve a truthful unavailable state; service stop, sign-out, permission revocation, assignment end, and process/service termination clear navigation; routes render on the map; dispatcher freshness changes are accurate; and no live location is sent to a second provider.
