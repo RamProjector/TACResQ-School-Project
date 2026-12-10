@@ -9,7 +9,7 @@ description: Research, design, implement, and validate the TACResQ administrator
 
 Use this skill for the **TACResQ Admin IPS website** in `backend/web/`. It governs research, design decisions, implementation, and validation of the administrator-facing information system.
 
-The detailed and authoritative design specification is:
+The detailed and authoritative design specification is (including the current navigation correction in Section 189):
 
 - [TACResQ Admin IPS — Web UI/UX Redesign Master Plan](../../../docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md)
 
@@ -115,7 +115,8 @@ Do not force every page into a generic card dashboard.
 | Overview | Unfiltered account snapshot, recent recorded activity, period-scoped request charts, 7/30/90-day selector, and CSV export |
 | Users & roles | Search/filter toolbar, paginated directory table, contextual account details, guarded role changes, per-user activity and session views |
 | System logs | Filter/search toolbar, paginated event investigation, expandable evidence, source-coverage limits |
-| Security | Current-account password, TOTP, backup-authenticator, passkey, MFA-assurance, and Auth-session controls |\n| Settings | Browser-local workspace/accessibility preferences only |
+| Security | Current-account password, TOTP, backup-authenticator, passkey, MFA-assurance, and Auth-session controls |
+| Settings | Browser-local workspace/accessibility preferences only |
 
 For Overview, keep the unfiltered account total and today's recorded-activity count distinct from period-scoped request aggregates. Use different chart forms for different questions: area/line for daily volume, doughnut for current status composition (including any unclassified remainder), and horizontal bars for average-versus-median assignment time. Keep the daily-values table as an accessible exact-value alternative. All values must come from the existing protected analytics RPC; do not fabricate chart data or imply historical status transitions.
 
