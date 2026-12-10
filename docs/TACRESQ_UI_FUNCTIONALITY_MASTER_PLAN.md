@@ -816,6 +816,9 @@ Upload events now also retain the verified JWT `session_id` claim when present, 
 
 ## Section 179 — Keep Settings navigation, operator guidance, and regression coverage aligned
 
+**Historical note:** This section records the earlier navigation state. Its instruction to keep account-security controls inside Settings and its five-item navigation description were superseded by Section 189. The current source of truth is five primary destinations: Overview, Users & roles, System logs, Security, and Settings; Security is top-level, and Settings contains only Workspace and Accessibility.
+
+
 - The primary Admin navigation is Overview, Analytics & reports, Users & roles, System logs, and Settings. Device Security is retired as a separate page; it must not reappear in the primary navigation, route allowlist, or page component.
 - Settings retains three subpages: Workspace, Accessibility, and Sign-in & security. The security subpage remains the home for password changes, TOTP, backup authenticators, WebAuthn, and current-account session controls.
 - Workspace and accessibility preferences are browser-local. They preview in the current Admin shell, save to the versioned local-storage key, synchronize across Admin tabs without overwriting dirty edits, and warn before discarding unsaved changes. Do not describe these preferences as account-wide server settings.
