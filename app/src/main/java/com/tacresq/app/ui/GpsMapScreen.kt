@@ -931,7 +931,7 @@ fun GpsMapScreen(
         }
         val recipient = disclosure?.consentRecipient()
         routeProviderRecipient = recipient
-        routeProviderDisclosureUnavailable = disclosure == null || (recipient == null && disclosure.isOnDevice().not())
+        routeProviderDisclosureUnavailable = recipient == null
         isCheckingRouteProvider = false
     }
 
