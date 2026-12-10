@@ -2752,6 +2752,37 @@ fun GpsMapScreen(
                                                 Text("${index + 1}. ${instruction.text}", style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
+                                        if (liveNavigationForSelection) {
+                                            trackingStatus.navigationProgress?.let { progress ->
+                                                val remaining = String.format(
+                                                    java.util.Locale.US,
+                                                    "%.2f km",
+                                                    progress.distanceRemainingMeters / 1_000.0,
+                                                )
+                                                Text(
+                                                    "${(progress.progressFraction * 100.0).roundToInt()}% complete · $remaining remaining",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                                if (progress.isOffRoute) {
+                                                    Text(
+                                                        "Current fix is off the displayed route; progress is paused while rerouting is evaluated.",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.error,
+                                                    )
+                                                } else {
+                                                    progress.nextInstruction?.let { instruction ->
+                                                        val distance = progress.distanceToNextInstructionMeters
+                                                            ?.roundToInt()
+                                                        Text(
+                                                            if (distance != null) "Next: ${instruction.text} in $distance m"
+                                                            else "Next: ${instruction.text}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                     routeStatus?.let { message ->
                                         Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
