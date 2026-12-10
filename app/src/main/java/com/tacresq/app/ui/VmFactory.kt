@@ -25,7 +25,7 @@ class VmFactory(private val container: AppContainer) : ViewModelProvider.Factory
                     container.responderLocationTracking,
                 )
             modelClass.isAssignableFrom(DispatcherViewModel::class.java) ->
-                DispatcherViewModel(container.repository)
+                DispatcherViewModel(container.repository, container.notificationRealtime)
             modelClass.isAssignableFrom(NotificationsViewModel::class.java) ->
                 NotificationsViewModel(container.repository, container.notificationRealtime)
             modelClass.isAssignableFrom(IncidentChatViewModel::class.java) ->
