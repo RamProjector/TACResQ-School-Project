@@ -61,12 +61,16 @@ class RouteProgressTracker(
             )
         }
 
-        val nextInstruction = nextInstruction(furthestAlongMeters)
+        val progressFraction = (furthestAlongMeters / totalGeometryMeters).coerceIn(0.0, 1.0)
+        // Use the provider's road distance for user-facing values; simplified route geometry
+        // can be slightly shorter or longer than the routed road distance.
+        val distanceAlongRouteMeters = route.distanceMeters * progressFraction
+        val nextInstruction = nextInstruction(distanceAlongRouteMeters)
         return RouteProgress(
             distanceFromRouteMeters = nearest.distanceMeters,
-            distanceAlongRouteMeters = furthestAlongMeters,
-            distanceRemainingMeters = (totalGeometryMeters - furthestAlongMeters).coerceAtLeast(0.0),
-            progressFraction = (furthestAlongMeters / totalGeometryMeters).coerceIn(0.0, 1.0),
+            distanceAlongRouteMeters = distanceAlongRouteMeters,
+            distanceRemainingMeters = (route.distanceMeters - distanceAlongRouteMeters).coerceAtLeast(0.0),
+            progressFraction = progressFraction,
             nearestRoutePoint = nearest.coordinate,
             segmentIndex = nearest.segmentIndex,
             isOffRoute = offRoute,
