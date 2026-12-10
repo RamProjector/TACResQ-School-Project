@@ -30,8 +30,8 @@ class ValhallaLocalRoutingProviderTest {
         assertTrue(disclosure.isOnDevice())
         assertNull(disclosure.consentRecipient())
 
-        val first = provider.route(41L, points.first(), points.last(), RouteMode.DRIVING).getOrThrow()
-        val second = provider.route(41L, points.first(), points.last(), RouteMode.DRIVING).getOrThrow()
+        val first = provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).getOrThrow()
+        val second = provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).getOrThrow()
 
         assertEquals(1_200.0, first.distanceMeters, 0.001)
         assertEquals(300.0, first.durationSeconds, 0.001)
@@ -60,9 +60,9 @@ class ValhallaLocalRoutingProviderTest {
             ioDispatcher = Dispatchers.Unconfined,
         )
 
-        provider.route(41L, points.first(), points.last(), RouteMode.DRIVING).getOrThrow()
+        provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).getOrThrow()
         source.current = installedPackage("2026.12.10.2")
-        provider.route(41L, points.first(), points.last(), RouteMode.DRIVING).getOrThrow()
+        provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).getOrThrow()
 
         assertEquals(2, factory.engines.size)
         assertTrue(factory.engines.first().closed)
@@ -82,7 +82,7 @@ class ValhallaLocalRoutingProviderTest {
             ioDispatcher = Dispatchers.Unconfined,
         )
 
-        assertTrue(provider.route(41L, points.first(), points.last(), RouteMode.DRIVING).isFailure)
+        assertTrue(provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).isFailure)
         assertTrue(factory.engines.isEmpty())
     }
 
