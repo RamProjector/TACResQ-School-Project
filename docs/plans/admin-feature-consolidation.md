@@ -1,5 +1,7 @@
 # Admin feature consolidation
 
+**Historical plan:** This document describes an earlier proposed information architecture and must not be used as the current navigation contract. The live Admin destinations are Overview, Users & roles, System logs, Security, and Settings. Account protection belongs to top-level Security; Settings contains only browser-local Workspace and Accessibility preferences. The Data & continuity and Help & about destinations described below are not in the current primary navigation. See `docs/TACRESQ_UI_FUNCTIONALITY_MASTER_PLAN.md` Section 189 and `docs/admin-portal-technical-status.md`.
+
 ## Structure
 
 - **Overview** remains the operational entry point for account summaries and on-demand dependency reachability.
