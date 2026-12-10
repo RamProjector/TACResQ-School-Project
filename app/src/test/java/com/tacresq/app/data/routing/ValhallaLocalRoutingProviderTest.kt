@@ -133,14 +133,14 @@ class ValhallaLocalRoutingProviderTest {
     )
 
     private fun routeResponse(points: List<RouteCoordinate>): String {
-        val encodedShape = encodePolyline6(points)
+        val encodedShapeJson = com.google.gson.Gson().toJson(encodePolyline6(points))
         return """
             {
               "trip": {
                 "summary": { "length": 1.2, "time": 300 },
                 "legs": [
                   {
-                    "shape": "$encodedShape",
+                    "shape": $encodedShapeJson,
                     "maneuvers": [
                       { "instruction": "Turn right", "length": 0.2, "time": 45 }
                     ]
