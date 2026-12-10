@@ -50,7 +50,7 @@ assert "api_admin_set_account_status" in crosswalk
 assert "not client-callable" in crosswalk
 assert "api_admin_list_account_lifecycle_events(integer,integer)" in crosswalk
 assert "api_admin_list_auth_sessions_page(bigint,integer,timestamptz,uuid)" in crosswalk
-assert "current migration-replay inventory includes 18" in crosswalk
+assert "current migration-replay inventory includes 19" in crosswalk
 assert "targets 57 authenticated-callable public `api_*` functions: 45 definers and 12 invokers" in crosswalk
 assert "57 authenticated-callable public `api_*` functions" in crosswalk
 callable_runtime_contract = (ROOT / "tools/test_account_suspension_definer_inventory.sql").read_text().lower()

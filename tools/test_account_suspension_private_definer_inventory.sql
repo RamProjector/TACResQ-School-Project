@@ -22,6 +22,7 @@ DECLARE
     'private.tacresq_dispatch_update_incident_status(bigint,text)',
     'private.tacresq_is_incident_assignee(bigint)',
     'private.tacresq_record_location_v2(bigint,double precision,double precision,real,timestamp with time zone)',
+    'private.tacresq_record_location_v3(bigint,uuid,double precision,double precision,real,timestamp with time zone)',
     'private.tacresq_release_incident_assignment(bigint,bigint)',
     'private.tacresq_upload_reservation_allows_insert(text,text,bigint)',
     'private.tacresq_auth_can_access_incident_media(bigint)',
@@ -85,8 +86,8 @@ BEGIN
       unexpected_signature;
   END IF;
 
-  IF cardinality(expected_signatures) <> 18 THEN
-    RAISE EXCEPTION 'Private callable-definer inventory must contain exactly 18 signatures; found %',
+  IF cardinality(expected_signatures) <> 19 THEN
+    RAISE EXCEPTION 'Private callable-definer inventory must contain exactly 19 signatures; found %',
       cardinality(expected_signatures);
   END IF;
 
@@ -109,6 +110,7 @@ BEGIN
     'private.tacresq_current_auth_session_valid()',
     'private.tacresq_current_audit_correlation_id()',
     'private.tacresq_record_location_v2_internal(bigint,double precision,double precision,real,timestamp with time zone)',
+    'private.tacresq_record_location_v3_internal(bigint,uuid,double precision,double precision,real,timestamp with time zone)',
     'private.tacresq_release_incident_assignment_internal(bigint,bigint)',
     'private.tacresq_require_bound_device_session()'
   ] LOOP
