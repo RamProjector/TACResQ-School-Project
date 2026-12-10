@@ -72,7 +72,8 @@ internal object OpenFreeMapNetworkPolicy {
 
     private fun reportLimitReached() {
         if (!limitReported.compareAndSet(false, true)) return
-        mainHandler.post { limitCallback.get()?.invoke() }
+        val callback = limitCallback.get() ?: return
+        mainHandler.post { callback() }
     }
 
     private class OpenFreeMapCallFactory : Call.Factory {
