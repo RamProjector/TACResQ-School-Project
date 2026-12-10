@@ -1174,8 +1174,36 @@ class TacRepository(
         api.releaseIncidentAssignment(ReleaseIncidentAssignmentRpc(incidentId, userId))
     }
 
+    /** Save the latest fix before network I/O; older unsent fixes are coalesced. */
+    suspend fun cacheResponderLocation(ownerUserId: Long, incidentId: Long, fix: GeoFix): Result<String> =
+        runCatching {
+            store.savePendingResponderLocation(
+                SessionStore.PendingResponderLocation(
+                    clientEventId = java.util.UUID.randomUUID().toString(),
+                    incidentId = incidentId,
+                    ownerUserId = ownerUserId,
+                    latitude = fix.latitude,
+                    longitude = fix.longitude,
+                    accuracyM = fix.accuracyM,
+                    capturedAtEpochMillis = fix.capturedAtEpochMillis,
+                )
+            ).clientEventId
+        }
+
+    suspend fun clearPendingResponderLocation(clientEventId: String) {
+        store.clearPendingResponderLocation(clientEventId)
+    }
+
+    suspend fun clearPendingResponderLocationForIncident(incidentId: Long) {
+        store.clearPendingResponderLocationForIncident(incidentId)
+    }
+
     /** Reserved for the explicit foreground tracking lifecycle; callers must gate this on en_route. */
-    suspend fun recordResponderLocation(incidentId: Long, fix: GeoFix): Result<Long> = call {
+    suspend fun recordResponderLocation(
+        incidentId: Long,
+        fix: GeoFix,
+        clientEventId: String = java.util.UUID.randomUUID().toString(),
+    ): Result<Long> = call {
         api.recordLocation(
             ResponderLocationRequest(
                 incidentId = incidentId,
@@ -1183,6 +1211,7 @@ class TacRepository(
                 longitude = fix.longitude,
                 accuracyM = fix.accuracyM,
                 recordedAt = Instant.ofEpochMilli(fix.capturedAtEpochMillis).toString(),
+                clientEventId = clientEventId,
             )
         )
     }

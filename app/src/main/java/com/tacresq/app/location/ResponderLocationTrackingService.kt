@@ -357,6 +357,7 @@ class ResponderLocationTrackingService : Service() {
                     it.id == incidentId && it.statusFor(user.id) == IncidentStatus.EN_ROUTE
                 }
                 if (activeAssignment == null) {
+                    runCatching { repository.clearPendingResponderLocationForIncident(incidentId) }
                     stopActiveSharing("Location sharing stopped because this assignment is no longer en route.", expectedIncidentId = incidentId, expectedSessionId = sessionId)
                     if (activeIncidentId == null) stopSelf()
                     return
@@ -376,10 +377,13 @@ class ResponderLocationTrackingService : Service() {
                             if (!locationProvider.isFresh(capture.fix)) {
                                 controller.serviceMessage(incidentId, sessionId, "Waiting for a fresh location fix; no stale position was sent.")
                             } else {
-                                val result = repository.recordResponderLocation(incidentId, capture.fix)
+                                val queuedEventId = repository.cacheResponderLocation(user.id, incidentId, capture.fix).getOrNull()
+                                val eventId = queuedEventId ?: java.util.UUID.randomUUID().toString()
+                                val result = repository.recordResponderLocation(incidentId, capture.fix, eventId)
                                 if (!isActiveSession(incidentId, sessionId)) return@collect
                                 val failure = result.exceptionOrNull()
                                 if (failure == null) {
+                                    queuedEventId?.let { runCatching { repository.clearPendingResponderLocation(it) } }
                                     controller.locationSent(
                                         incidentId,
                                         sessionId,
@@ -387,11 +391,13 @@ class ResponderLocationTrackingService : Service() {
                                         capture.fix.accuracyM,
                                     )
                                 } else if (failure.hasHttpStatus(401, 403, 404, 422)) {
+                                    queuedEventId?.let { runCatching { repository.clearPendingResponderLocation(it) } }
+                                    runCatching { repository.clearPendingResponderLocationForIncident(incidentId) }
                                     stopActiveSharing("Location sharing stopped because the session or assignment is no longer authorized.", expectedIncidentId = incidentId, expectedSessionId = sessionId)
                                     if (activeIncidentId == null) stopSelf()
                                     return@collect
                                 } else {
-                                    controller.serviceMessage(incidentId, sessionId, "Latest location could not be sent; TACResQ will retry when connectivity returns.")
+                                    controller.serviceMessage(incidentId, sessionId, if (queuedEventId != null) "Latest location is safely queued and will be replaced by a newer fix before retry." else "Latest location could not be sent and local retry storage is unavailable; TACResQ will retry with the next fresh fix.")
                                 }
                                 if (isActiveSession(incidentId, sessionId)) {
                                     maybeRecalculateRoute(incidentId, sessionId, capture.fix)
@@ -561,6 +567,7 @@ class ResponderLocationTrackingService : Service() {
                     it.id == incidentId && it.statusFor(user.id) == IncidentStatus.EN_ROUTE
                 }
                 if (activeAssignment == null) {
+                    runCatching { repository.clearPendingResponderLocationForIncident(incidentId) }
                     stopActiveSharing("Location sharing stopped because this assignment is no longer en route.", expectedIncidentId = incidentId, expectedSessionId = sessionId)
                     if (activeIncidentId == null) stopSelf()
                     return

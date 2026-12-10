@@ -521,8 +521,16 @@ class SupabaseTacApi private constructor(
     }
 
     override suspend fun recordLocation(body: ResponderLocationRequest): Long {
-        val request = RecordLocationRpc(body.incidentId, body.latitude, body.longitude, body.accuracyM, body.recordedAt)
-        return if (bridgeRpc != null) bridgeRpc.recordLocation(request) else rpc.recordLocation(request)
+        val request = RecordLocationRpc(
+            incidentId = body.incidentId,
+            clientEventId = body.clientEventId,
+            latitude = body.latitude,
+            longitude = body.longitude,
+            accuracyM = body.accuracyM,
+            recordedAt = body.recordedAt,
+        )
+        // Emergency location writes go directly to Supabase; Render is not on this critical path.
+        return rpc.recordLocation(request)
     }
 
     override suspend fun myDevices(limit: Int, offset: Int): MyDevicePage {
@@ -1275,7 +1283,7 @@ private interface SupabaseRpcWire {
     @POST("rest/v1/rpc/api_set_incident_claimable")
     suspend fun setIncidentClaimable(@Body body: SetIncidentClaimableRpc): Incident
 
-    @POST("rest/v1/rpc/api_record_location_v2")
+    @POST("rest/v1/rpc/api_record_location_v3")
     suspend fun recordLocation(@Body body: RecordLocationRpc): Long
 
     @POST("rest/v1/rpc/device_security_my_list_devices")
@@ -1484,6 +1492,7 @@ private data class ClaimIncidentRpc(@SerializedName("p_incident_id") val inciden
 private data class SetIncidentClaimableRpc(@SerializedName("p_incident_id") val incidentId: Long, @SerializedName("p_claimable") val claimable: Boolean)
 private data class RecordLocationRpc(
     @SerializedName("p_incident_id") val incidentId: Long,
+    @SerializedName("p_client_event_id") val clientEventId: String,
     @SerializedName("p_latitude") val latitude: Double,
     @SerializedName("p_longitude") val longitude: Double,
     @SerializedName("p_accuracy_m") val accuracyM: Float?,

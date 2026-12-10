@@ -1,0 +1,32 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+store = (ROOT / "app/src/main/java/com/tacresq/app/data/local/SessionStore.kt").read_text()
+repository = (ROOT / "app/src/main/java/com/tacresq/app/data/repo/TacRepository.kt").read_text()
+service = (ROOT / "app/src/main/java/com/tacresq/app/location/ResponderLocationTrackingService.kt").read_text()
+api = (ROOT / "app/src/main/java/com/tacresq/app/data/remote/SupabaseTacApi.kt").read_text()
+migration = (ROOT / "supabase/migrations/20261210060000_responder_location_idempotency_outbox.sql").read_text()
+
+assert 'pending_responder_location_v1' in store
+assert 'encrypt(gson.toJson(record))' in store
+assert 'inMemoryPendingResponderLocation = record' in store
+assert 'prefs.remove(pendingResponderLocationKey)' in store
+assert '14L * 60L * 1000L' in store
+assert 'PendingResponderLocation' in repository
+assert 'cacheResponderLocation(user.id, incidentId, capture.fix)' in service
+assert 'recordResponderLocation(incidentId, capture.fix, eventId)' in service
+assert 'clearPendingResponderLocation(it)' in service
+assert 'clearPendingResponderLocationForIncident(incidentId)' in service
+assert '@POST("rest/v1/rpc/api_record_location_v3")' in api
+assert 'return rpc.recordLocation(request)' in api
+assert 'return if (bridgeRpc != null) bridgeRpc.recordLocation(request)' not in api
+assert 'client_event_id uuid' in migration
+assert 'CREATE UNIQUE INDEX' in migration
+assert 'pg_advisory_xact_lock(actor_id)' in migration
+assert migration.index('IF result_id IS NOT NULL THEN') < migration.index("interval '8 seconds'")
+assert "incident_status IS DISTINCT FROM 'en_route'" in migration
+assert "assignment_status IS DISTINCT FROM 'en_route'" in migration
+assert "interval '15 minutes'" in migration
+assert 'REVOKE ALL ON FUNCTION public.api_record_location_v3' in migration
+assert 'GRANT EXECUTE ON FUNCTION public.api_record_location_v3' in migration
+print("Responder location outbox contract checks passed.")

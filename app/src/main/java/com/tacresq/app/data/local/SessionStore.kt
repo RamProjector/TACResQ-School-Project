@@ -60,11 +60,13 @@ class SessionStore(
     private val pendingIncidentEnvelopeKey = stringPreferencesKey("pending_incident_envelope_v1")
     private val pendingChatMessageKey = stringPreferencesKey("pending_chat_message_v1")
     private val pendingChatImageKey = stringPreferencesKey("pending_chat_image_v1")
+    private val pendingResponderLocationKey = stringPreferencesKey("pending_responder_location_v1")
     private val encryptedRequesterDraftKey = stringPreferencesKey("requester_draft_v1")
     private val encryptedRequesterIncidentsKey = stringPreferencesKey("requester_incidents_v1")
     private val encryptedPendingRequesterMediaKey = stringPreferencesKey("pending_requester_media_v1")
     private val pendingIncidentMutex = Mutex()
     private val pendingChatMessageMutex = Mutex()
+    private val pendingResponderLocationMutex = Mutex()
     private val requesterDraftMutex = Mutex()
     private val requesterIncidentsMutex = Mutex()
     private val pendingRequesterMediaMutex = Mutex()
@@ -73,6 +75,7 @@ class SessionStore(
     private var inMemoryPendingIncident: PendingIncidentSubmission? = null
     private var inMemoryPendingChatMessage: PendingChatMessage? = null
     private var inMemoryPendingChatImage: PendingChatImage? = null
+    private var inMemoryPendingResponderLocation: PendingResponderLocation? = null
     private var inMemoryRequesterDraft: RequesterDraft? = null
     private var inMemoryRequesterIncidents: CachedRequesterIncidents? = null
     private var inMemoryPendingRequesterMedia: PendingRequesterMedia? = null
@@ -216,6 +219,68 @@ class SessionStore(
         val sha256: String,
         val ownerUserId: Long,
     )
+
+    /** One encrypted latest-fix slot; older unsent points are coalesced, never replayed as live. */
+    data class PendingResponderLocation(
+        val clientEventId: String,
+        val incidentId: Long,
+        val ownerUserId: Long,
+        val latitude: Double,
+        val longitude: Double,
+        val accuracyM: Float?,
+        val capturedAtEpochMillis: Long,
+        val queuedAtEpochMillis: Long = System.currentTimeMillis(),
+    )
+
+
+    /** Persist the newest responder fix before network I/O. */
+    suspend fun savePendingResponderLocation(record: PendingResponderLocation): PendingResponderLocation =
+        pendingResponderLocationMutex.withLock {
+            require(record.incidentId > 0L && record.ownerUserId > 0L)
+            UUID.fromString(record.clientEventId)
+            require(record.latitude.isFinite() && record.latitude in -90.0..90.0)
+            require(record.longitude.isFinite() && record.longitude in -180.0..180.0)
+            require(record.accuracyM == null || (record.accuracyM.isFinite() && record.accuracyM in 0f..100000f))
+            val now = System.currentTimeMillis()
+            require(record.capturedAtEpochMillis in (now - 14L * 60L * 1000L)..(now + 5L * 60L * 1000L)) {
+                "Responder location is outside the safe retry window."
+            }
+            if (!persistSessions) {
+                inMemoryPendingResponderLocation = record
+                return@withLock record
+            }
+            dataStore.edit { prefs -> prefs[pendingResponderLocationKey] = encrypt(gson.toJson(record)) }
+            record
+        }
+
+    /** Clear only the matching event so an older completion cannot erase a newer queued fix. */
+    suspend fun clearPendingResponderLocation(clientEventId: String) =
+        pendingResponderLocationMutex.withLock {
+            UUID.fromString(clientEventId)
+            if (!persistSessions) {
+                if (inMemoryPendingResponderLocation?.clientEventId == clientEventId) inMemoryPendingResponderLocation = null
+                return@withLock
+            }
+            dataStore.edit { prefs ->
+                val encoded = prefs[pendingResponderLocationKey] ?: return@edit
+                val saved = runCatching { gson.fromJson(decrypt(encoded), PendingResponderLocation::class.java) }.getOrNull()
+                if (saved?.clientEventId == clientEventId) prefs.remove(pendingResponderLocationKey)
+            }
+        }
+
+    suspend fun clearPendingResponderLocationForIncident(incidentId: Long) =
+        pendingResponderLocationMutex.withLock {
+            require(incidentId > 0L)
+            if (!persistSessions) {
+                if (inMemoryPendingResponderLocation?.incidentId == incidentId) inMemoryPendingResponderLocation = null
+                return@withLock
+            }
+            dataStore.edit { prefs ->
+                val encoded = prefs[pendingResponderLocationKey] ?: return@edit
+                val saved = runCatching { gson.fromJson(decrypt(encoded), PendingResponderLocation::class.java) }.getOrNull()
+                if (saved?.incidentId == incidentId) prefs.remove(pendingResponderLocationKey)
+            }
+        }
 
     data class RequesterDraft(
         val ownerUserId: Long,
@@ -720,6 +785,7 @@ class SessionStore(
         if (!persistSessions) {
             inMemorySession.value = null
             inMemoryRecoverySession = null
+            inMemoryPendingResponderLocation = null
             pendingIncidentMutex.withLock { inMemoryPendingIncident = null }
             requesterDraftMutex.withLock { inMemoryRequesterDraft = null }
             requesterIncidentsMutex.withLock { inMemoryRequesterIncidents = null }
@@ -729,6 +795,7 @@ class SessionStore(
             // Preserve unresolved SOS submissions across logout so a retry cannot get a new key.
             prefs.remove(encryptedSessionKey)
             prefs.remove(encryptedRecoverySessionKey)
+            prefs.remove(pendingResponderLocationKey)
             prefs.remove(stringPreferencesKey("token"))
             prefs.remove(stringPreferencesKey("user_json"))
             // A last-confirmed status is only a short-lived read-only aid, not a recoverable SOS.

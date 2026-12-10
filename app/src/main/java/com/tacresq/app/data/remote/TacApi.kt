@@ -15,6 +15,7 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import java.util.UUID
 
 /**
  * The Laravel REST contract (see docs/API.md).
@@ -401,4 +402,5 @@ data class ResponderLocationRequest(
     val longitude: Double,
     @SerializedName("accuracy_m") val accuracyM: Float?,
     @SerializedName("recorded_at") val recordedAt: String,
+    @SerializedName("client_event_id") val clientEventId: String = UUID.randomUUID().toString(),
 )
