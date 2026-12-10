@@ -10,13 +10,21 @@
 
 No paid routing API or public OSRM demo endpoint is required. The existing Docker runner, graph preparation script, route adapter, provider normalization, rate limits, and synthetic feature tests are the implementation foundation. See [the local OSRM workflow](../backend/routing/README.md).
 
-## Hosting is not yet selected
+## Selected free hosting target: OCI Always Free (not provisioned)
 
-The hosting situation is unknown. Do not assume TACRU has an always-on machine, persistent storage, a routable private network, or a spare server. The current free Render web service cannot host a separate private OSRM service with a persistent disk, and Render's private service networking does not automatically connect to an arbitrary organization LAN.
+The selected hosting target is an **OCI Ampere A1 Always Free VM**, with Singapore (`ap-singapore-1`) as the preferred home region. The free allowance currently covers up to **2 OCPUs and 12 GB RAM** for A1 compute, plus **200 GB total Always Free block-volume storage** across boot and block volumes. Always Free compute must be created in the tenancy's home region; the home region is selected during account creation and cannot be treated as a per-instance preference. Singapore is therefore usable for this target only if it is selected as the tenancy home region and A1 capacity is available there.
 
-The existing Laravel OSRM adapter deliberately accepts only a single-label internal hostname over HTTP. It rejects public DNS names, public IPs, loopback targets, URL credentials, query strings, fragments, and non-root paths. Do not weaken these checks, expose port 5000 to the internet, or put OSRM directly in the Android app to bridge a hosting gap. A public reverse proxy or tunnel is a separate security/privacy design and must not be introduced without an explicit review of authentication, TLS, access controls, coordinate logging, and Render connectivity.
+The user has no OCI account at the time this target was selected, so no tenancy, VM, public IP, VCN, storage volume, credentials, or live routing service has been provisioned. This repository must not imply otherwise. OCI can return an out-of-host-capacity error for Always Free shapes. Oracle also documents idle-instance reclamation thresholds; this free VM must not be treated as a guaranteed emergency-service host or SLA-backed always-on service.
 
-A zero-new-infrastructure-cost deployment is possible only if the organization already has an operator-controlled, always-on host and a supported private network path from Render to that host. If that prerequisite cannot be met, leave routing disabled. Do not buy a Render private service or disk under this no-cost scope.
+The official OSRM Docker release workflow builds `linux/arm64` images, so the pinned OSRM container can target the A1 ARM architecture. Keep the pinned image tag and verify the exact tag's ARM64 manifest before first deployment.
+
+### Render-to-OCI network blocker
+
+OCI A1 hosting alone does not make the router reachable by the existing Render Laravel service. The current Laravel OSRM adapter deliberately accepts only a single-label internal hostname over HTTP. OCI VCN private addresses are not automatically routable or resolvable from Render. No private overlay/VPN, public authenticated gateway, DNS name, or Render-to-OCI link has been approved or configured.
+
+Do not weaken the Laravel private-host validation, expose OSRM port 5000, put OSRM directly in Android, or add a public tunnel as a shortcut. A private connectivity design must be implemented and reviewed separately, preserving TLS/authentication where traffic crosses public networks, restricting the router to the Laravel caller, and preventing coordinate-bearing request logs. Until that is done, keep `ROUTE_PREVIEW_ENABLED=false` and the Android route-preview build flag disabled.
+
+The free compute and OSM data do not eliminate costs for resources outside the Always Free allowance, nor do they guarantee host capacity, connectivity, uptime, backups, or maintenance.
 
 ## Operator preparation
 
