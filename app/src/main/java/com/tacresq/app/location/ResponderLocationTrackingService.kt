@@ -60,6 +60,7 @@ data class ResponderTrackingStatus(
     val message: String? = null,
     val navigationActive: Boolean = false,
     val navigationRoute: RouteResult? = null,
+    val navigationProgress: com.tacresq.app.data.routing.RouteProgress? = null,
     val navigationMessage: String? = null,
     val navigationCalculating: Boolean = false,
 )
@@ -172,12 +173,19 @@ class ResponderLocationTrackingController(context: Context) {
         }
     }
 
+    internal fun navigationProgressUpdated(incidentId: Long, sessionId: Long, progress: com.tacresq.app.data.routing.RouteProgress) {
+        if (isCurrentSession(incidentId, sessionId) && _status.value.navigationActive) {
+            _status.value = _status.value.copy(navigationProgress = progress)
+        }
+    }
+
     internal fun navigationRouteUpdated(incidentId: Long, sessionId: Long, route: RouteResult, reason: RouteRequestReason) {
         if (isCurrentSession(incidentId, sessionId)) {
             _status.value = _status.value.copy(
                 active = true,
                 navigationActive = true,
                 navigationRoute = route,
+                navigationProgress = null,
                 navigationCalculating = false,
                 navigationMessage = if (reason == RouteRequestReason.OFF_ROUTE) "Route updated after an off-route deviation. ETA may be stale; traffic, hazards, and emergency access are not verified." else "Live route geometry active. ETA may be stale; traffic, hazards, and emergency access are not verified.",
             )
@@ -246,6 +254,7 @@ class ResponderLocationTrackingService : Service() {
     @Volatile private var activeDestination: RouteCoordinate? = null
     @Volatile private var currentNavigationRoute: RouteResult? = null
     private val reroutePolicy = RouteReroutePolicy()
+    @Volatile private var routeProgressTracker: com.tacresq.app.data.routing.RouteProgressTracker? = null
     private var trackingJob: Job? = null
     private var assignmentMonitorJob: Job? = null
     private lateinit var controller: ResponderLocationTrackingController
@@ -307,6 +316,7 @@ class ResponderLocationTrackingService : Service() {
                 }
                 navigationEnabled = startNavigation
                 currentNavigationRoute = null
+                routeProgressTracker = null
                 activeDestination = null
                 reroutePolicy.reset()
                 try {
@@ -416,6 +426,13 @@ class ResponderLocationTrackingService : Service() {
                                     controller.serviceMessage(incidentId, sessionId, if (queuedEventId != null) "Latest fix remains encrypted locally; the next fresh fix or validated-network recovery attempt will be sent." else "Latest location could not be sent and local retry storage is unavailable; TACResQ will retry with the next fresh fix.")
                                 }
                                 if (isActiveSession(incidentId, sessionId)) {
+                                    if (navigationEnabled) {
+                                        routeProgressTracker?.update(
+                                            RouteCoordinate(capture.fix.latitude, capture.fix.longitude),
+                                            capture.fix.accuracyM,
+                                            System.currentTimeMillis(),
+                                        )?.let { controller.navigationProgressUpdated(incidentId, sessionId, it) }
+                                    }
                                     maybeRecalculateRoute(incidentId, sessionId, capture.fix)
                                 }
                             }
@@ -471,6 +488,7 @@ class ResponderLocationTrackingService : Service() {
             }
             navigationEnabled = true
             currentNavigationRoute = null
+            routeProgressTracker = null
             reroutePolicy.reset()
         }
         controller.serviceStarted(incidentId, sessionId, navigationEnabled = true)
@@ -486,6 +504,7 @@ class ResponderLocationTrackingService : Service() {
         if (destination == activeDestination) return
         activeDestination = destination
         currentNavigationRoute = null
+        routeProgressTracker = null
         reroutePolicy.resetForNewDestination()
         if (navigationEnabled) {
             controller.navigationWaiting(
@@ -530,6 +549,7 @@ class ResponderLocationTrackingService : Service() {
         if (route != null) {
             reroutePolicy.recordRequestResult(succeeded = true, nowMillis = System.currentTimeMillis())
             currentNavigationRoute = route
+            routeProgressTracker = RouteProgressTracker(route)
             controller.navigationRouteUpdated(incidentId, sessionId, route, reason)
         } else {
             reroutePolicy.recordRequestResult(succeeded = false, nowMillis = System.currentTimeMillis())
@@ -618,6 +638,7 @@ class ResponderLocationTrackingService : Service() {
         navigationEnabled = false
         activeDestination = null
         currentNavigationRoute = null
+        routeProgressTracker = null
         reroutePolicy.reset()
         trackingJob?.cancel()
         trackingJob = null
@@ -686,6 +707,7 @@ class ResponderLocationTrackingService : Service() {
         navigationEnabled = false
         activeDestination = null
         currentNavigationRoute = null
+        routeProgressTracker = null
         reroutePolicy.reset()
         serviceScope.cancel()
         if (hadActiveTracking && ::controller.isInitialized) {
