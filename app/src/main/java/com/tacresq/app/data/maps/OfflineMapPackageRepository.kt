@@ -166,7 +166,7 @@ class OfflineMapPackageRepository(
                 if (readInstalledVersion() == manifest.packageVersion) {
                     _state.value = _state.value.copy(
                         isDownloading = false,
-                        downloadedBytes = manifest.packageSizeBytes,
+                        downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes,
                         message = "Offline map package ${manifest.packageVersion} is already installed.",
                         error = null,
                     )
@@ -230,7 +230,7 @@ class OfflineMapPackageRepository(
                         throw IOException("Could not replace an incomplete offline map package directory.")
                     }
                 }
-                if (!stagingDirectory.renameTo(finalDirectory)) {
+                if (!staging.renameTo(finalDirectory)) {
                     throw IOException("Could not atomically install the verified offline map package.")
                 }
                 stagingDirectory = null
@@ -272,6 +272,12 @@ class OfflineMapPackageRepository(
             !File(packageDirectory, VALHALLA_GRAPH_FILE).isFile
         ) return@withContext null
         runCatching { styleFile.readText(Charsets.UTF_8) }.getOrNull()
+    }
+
+    suspend fun loadInstalledValhallaTileExtractPath(): String? = withContext(ioDispatcher) {
+        val version = readInstalledVersion() ?: return@withContext null
+        val graphFile = File(File(installRoot, version), VALHALLA_GRAPH_FILE)
+        graphFile.absolutePath.takeIf { graphFile.isFile && graphFile.length() >= 512L }
     }
 
     private suspend fun fetchManifest(): OfflineMapPackageManifest {
