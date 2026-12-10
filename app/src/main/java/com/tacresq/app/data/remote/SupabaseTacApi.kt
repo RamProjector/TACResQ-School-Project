@@ -84,7 +84,7 @@ class SupabaseTacApi private constructor(
     override suspend fun downloadOfflineMapObject(path: String): Response<ResponseBody> {
         require(
             path == "tacloban/manifest.json" ||
-                path.matches(Regex("^tacloban/[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+/tacloban-map\\.zip$"))
+                path.matches(Regex("^tacloban/[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+/(tacloban-map\\.zip|valhalla_tiles\\.tar)$"))
         ) { "Offline map object path is invalid." }
         return storage.downloadOfflineMapObject("tacresq-map-packages", path)
     }
