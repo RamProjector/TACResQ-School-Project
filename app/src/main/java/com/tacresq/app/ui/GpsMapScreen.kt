@@ -1996,6 +1996,15 @@ fun GpsMapScreen(
             routeStatus = "Live navigation is available only to your assigned en-route unit with a configured route provider."
             return
         }
+        if (selectedIncidentId != incident.id) {
+            selectedIncidentId = incident.id
+            routeStatus = "Verifying the routing provider for this incident. Try again when verification completes."
+            return
+        }
+        if (isCheckingRouteProvider) {
+            routeStatus = "The routing provider is still being verified. No location coordinates have been sent."
+            return
+        }
         if (routeProviderRecipient == null && !routeProviderOnDevice) {
             routeStatus = "The active routing provider could not be verified. No live navigation or location sharing was started."
             return
