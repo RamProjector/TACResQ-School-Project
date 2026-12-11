@@ -62,6 +62,7 @@ cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.p
     --output="$DIST_DIR/tacloban.pmtiles" \
     --minzoom=3 \
     --maxzoom=15
+  # The clipped Tacloban extract starts at z3; keep its header and packaged style aligned.
 )
 
 echo "Verifying the PMTiles archive..."
