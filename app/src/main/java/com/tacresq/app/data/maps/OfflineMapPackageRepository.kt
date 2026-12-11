@@ -768,10 +768,10 @@ class OfflineMapPackageRepository(
             }
     }
 
-    private fun isInstalledPackageIntact(version: String): Boolean {
-        if (!VERSION_PATTERN.matches(version)) return false
-        val pointer = readInstalledPointer() ?: return false
-        if (pointer.packageVersion != version) return false
+    private fun isInstalledPackageIntact(version: String): Boolean = runCatching {
+        if (!VERSION_PATTERN.matches(version)) return@runCatching false
+        val pointer = readInstalledPointer() ?: return@runCatching false
+        if (pointer.packageVersion != version) return@runCatching false
         val directory = File(installRoot, version)
         val style = File(directory, STYLE_FILE)
         val pmtiles = File(directory, PMTILES_FILE)
@@ -785,8 +785,8 @@ class OfflineMapPackageRepository(
             !hasFilesUnder(File(directory, "fonts")) ||
             !hasFilesUnder(File(directory, "sprites")) ||
             !hasFilesUnder(File(directory, "LICENSES"))
-        ) return false
-        return listOf(
+        ) return@runCatching false
+        listOf(
             pointer.pmtilesSha256 to pmtiles,
             pointer.valhallaGraphSha256 to graph,
             pointer.valhallaAdminSha256 to admin,
@@ -795,7 +795,7 @@ class OfflineMapPackageRepository(
         ).all { (expected, file) ->
             expected?.matches(Regex("[0-9a-f]{64}")) == true && sha256(file) == expected
         }
-    }
+    }.getOrDefault(false)
 
     private fun readLimitedText(body: okhttp3.ResponseBody, limit: Long): String {
         if (body.contentLength() > limit) throw IOException("The offline map manifest is larger than the supported limit.")
