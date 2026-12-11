@@ -223,6 +223,50 @@ class RenderRoutingProviderTest {
         assertEquals("private_osrm", capturedRouteRequest?.expectedProviderId)
     }
 
+    @Test
+    fun keepsExternalProviderDisclosureIsolatedAcrossIncidents() = runBlocking {
+        val routeRequests = mutableListOf<RenderRouteRequest>()
+        var disclosureCount = 0
+        val service = object : TestRenderRoutingService() {
+            override suspend fun routeProviderDisclosure(
+                authorization: String,
+            ): Response<RenderRouteProviderDisclosureResponse> {
+                disclosureCount += 1
+                return Response.success(
+                    RenderRouteProviderDisclosureResponse(
+                        if (disclosureCount == 1) "private_osrm" else "geoapify",
+                    ),
+                )
+            }
+
+            override suspend fun routePreview(
+                request: RenderRouteRequest,
+                authorization: String,
+            ): Response<RenderRouteResponse> {
+                routeRequests += request
+                return Response.success(emptyRoute())
+            }
+        }
+        val provider = RenderRoutingProvider(service, { "session-token" })
+
+        assertEquals("private_osrm", provider.providerDisclosure(41L).getOrThrow().providerId)
+        assertEquals("geoapify", provider.providerDisclosure(42L).getOrThrow().providerId)
+        assertTrue(provider.route(
+            RouteCoordinate(11.0, 125.0),
+            RouteCoordinate(11.1, 125.1),
+            RouteMode.DRIVING,
+            incidentId = 41L,
+        ).isSuccess)
+        assertTrue(provider.route(
+            RouteCoordinate(11.0, 125.0),
+            RouteCoordinate(11.1, 125.1),
+            RouteMode.DRIVING,
+            incidentId = 42L,
+        ).isSuccess)
+
+        assertEquals(listOf("private_osrm", "geoapify"), routeRequests.map { it.expectedProviderId })
+    }
+
     private abstract class TestRenderRoutingService : RenderRoutingService {
         override suspend fun routeProviderDisclosure(
             authorization: String,
