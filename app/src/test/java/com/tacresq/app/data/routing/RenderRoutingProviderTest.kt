@@ -35,6 +35,7 @@ class RenderRoutingProviderTest {
         }
         val now = 1_800_000_000_000L
         val provider = RenderRoutingProvider(service, { "supabase-access-token" }) { now }
+        provider.providerDisclosure(42L).getOrThrow()
 
         val result = provider.route(
             RouteCoordinate(11.2443, 125.0030),
@@ -129,6 +130,7 @@ class RenderRoutingProviderTest {
             )
         }
         val provider = RenderRoutingProvider(noGeometry, { "token" })
+        provider.providerDisclosure(42L).getOrThrow()
 
         val response = provider.route(
             RouteCoordinate(11.2443, 125.0030),
@@ -171,7 +173,9 @@ class RenderRoutingProviderTest {
             )
         }
 
-        val result = RenderRoutingProvider(service, { "token" }).route(
+        val provider = RenderRoutingProvider(service, { "token" })
+        provider.providerDisclosure(42L).getOrThrow()
+        val result = provider.route(
             RouteCoordinate(11.2443, 125.0030),
             RouteCoordinate(11.25, 125.01),
             RouteMode.DRIVING,
