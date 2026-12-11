@@ -31,7 +31,7 @@ rm -rf "$WORK_ROOT"
 mkdir -p "$DATA_DIR" "$DIST_DIR" "$MAP_DIR" "$STYLE_DIR"
 
 echo "Downloading the current Geofabrik Philippines OSM extract..."
-# Retry transient upstream failures, but never silently substitute an older OSM snapshot.
+# Retry transient upstream failures; abort rather than silently use an older OSM snapshot.
 curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
   --connect-timeout 60 --max-time 1800 \
   "$GEOFABRIK_URL" -o "$DATA_DIR/philippines-latest.osm.pbf"
