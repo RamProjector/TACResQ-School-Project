@@ -726,6 +726,8 @@ fun GpsMapScreen(
     var routeProviderOnDevice by remember(routingProvider) { mutableStateOf(false) }
     var isCheckingRouteProvider by remember(routingProvider) { mutableStateOf(false) }
     var routeProviderDisclosureUnavailable by remember(routingProvider) { mutableStateOf(false) }
+    var routingProviderRefreshGeneration by remember { mutableStateOf(0) }
+    var routingProviderRefreshPending by remember { mutableStateOf(false) }
     var routeJob by remember { mutableStateOf<Job?>(null) }
     var routeRequestGeneration by remember { mutableStateOf(0) }
     var requestRoute: (Incident) -> Unit = {}
@@ -912,7 +914,7 @@ fun GpsMapScreen(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id) {
+    androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id, routingProviderRefreshGeneration) {
         routeProviderRecipient = null
         routeProviderOnDevice = false
         routeProviderDisclosureUnavailable = false
@@ -934,6 +936,15 @@ fun GpsMapScreen(
         routeProviderOnDevice = disclosure?.isOnDevice() == true
         routeProviderDisclosureUnavailable = recipient == null && !routeProviderOnDevice
         isCheckingRouteProvider = false
+    }
+
+    // Re-check provider availability after package installation, but never mutate the
+    // selected provider while a live navigation session is active.
+    androidx.compose.runtime.LaunchedEffect(trackingStatus.navigationActive, routingProviderRefreshPending) {
+        if (!trackingStatus.navigationActive && routingProviderRefreshPending) {
+            routingProviderRefreshPending = false
+            routingProviderRefreshGeneration += 1
+        }
     }
 
     androidx.compose.runtime.LaunchedEffect(freshnessTick, routeResult) {
@@ -3312,7 +3323,14 @@ fun GpsMapScreen(
             OfflineMapPackageSheet(
                 repository = offlineMapPackages,
                 onDismiss = { showOfflineMapSheet = false },
-                onInstalled = ::retryMapLoad,
+                onInstalled = {
+                    retryMapLoad()
+                    if (trackingStatus.navigationActive) {
+                        routingProviderRefreshPending = true
+                    } else {
+                        routingProviderRefreshGeneration += 1
+                    }
+                },
             )
         }
 
