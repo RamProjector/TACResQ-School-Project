@@ -53,7 +53,13 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def write_map_archive(self, *, remote_glyphs: bool = False) -> None:
+    def write_map_archive(
+        self,
+        *,
+        remote_glyphs: bool = False,
+        min_zoom: int = 3,
+        max_zoom: int = 15,
+    ) -> None:
         style = {
             "version": 8,
             "glyphs": (
@@ -67,6 +73,8 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
                     "type": "vector",
                     "url": "pmtiles://file://__TACRESQ_PMTILES_FILE__",
                     "attribution": "© OpenStreetMap contributors",
+                    "minzoom": min_zoom,
+                    "maxzoom": max_zoom,
                 }
             },
             "layers": [{"id": "background", "type": "background"}],
@@ -117,6 +125,13 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertEqual(manifest["build_metadata"]["valhalla_engine"], "3.9.2")
         self.assertTrue((self.dist / "manifest.json").is_file())
         self.assertEqual(manifest["attribution"], builder.ATTRIBUTION)
+        self.assertEqual(manifest["min_zoom"], 3)
+        self.assertEqual(manifest["max_zoom"], 15)
+
+    def test_rejects_invalid_pmtiles_zoom_range(self) -> None:
+        self.write_map_archive(min_zoom=16, max_zoom=15)
+        with self.assertRaisesRegex(builder.PackageBuildError, "invalid PMTiles zoom range"):
+            builder.inspect_map_archive(self.dist / "tacloban-map.zip")
 
     def test_rejects_remote_style_resources(self) -> None:
         self.write_map_archive(remote_glyphs=True)
