@@ -9,6 +9,13 @@ on:
       - "tools/regions/tacloban.geojson"
       - "tools/publish_tacloban_offline_package.sh"
       - ".github/workflows/build-tacloban-offline-package.yml"
+  pull_request:
+    paths:
+      - "tools/build_offline_map_package.py"
+      - "tools/build_tacloban_offline_package.sh"
+      - "tools/regions/tacloban.geojson"
+      - "tools/publish_tacloban_offline_package.sh"
+      - ".github/workflows/build-tacloban-offline-package.yml"
   workflow_dispatch:
     inputs:
       publish:
