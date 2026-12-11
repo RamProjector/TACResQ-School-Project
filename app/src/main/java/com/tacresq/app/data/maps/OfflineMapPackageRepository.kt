@@ -321,12 +321,14 @@ class OfflineMapPackageRepository(
         val graph = File(packageDirectory, VALHALLA_GRAPH_FILE)
         val admin = File(packageDirectory, VALHALLA_ADMIN_FILE)
         val timezone = File(packageDirectory, VALHALLA_TIMEZONE_FILE)
+        val pointer = readInstalledPointer() ?: return@withContext null
         if (!graph.isFile || !admin.isFile || !timezone.isFile) return@withContext null
         InstalledValhallaPackage(
             version = version,
             tileExtractPath = graph.absolutePath,
             adminDatabasePath = admin.absolutePath,
             timezoneDatabasePath = timezone.absolutePath,
+            fingerprint = "${pointer.installedAt}:${pointer.valhallaGraphSha256}",
         )
     }
 
