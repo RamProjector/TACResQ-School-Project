@@ -21,7 +21,7 @@ class RoutingProviderSelector(
         }
         synchronized(disclosedProviders) { disclosedProviders.remove(incidentId) }
         val localDisclosure = try {
-            localProvider.providerDisclosure()
+            localProvider.providerDisclosure(incidentId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -39,7 +39,7 @@ class RoutingProviderSelector(
                     ?: IllegalStateException("No verified offline routing package or online route provider is available."),
             )
         val onlineDisclosure = try {
-            online.providerDisclosure()
+            online.providerDisclosure(incidentId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
