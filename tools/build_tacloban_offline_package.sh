@@ -31,12 +31,37 @@ rm -rf "$WORK_ROOT"
 mkdir -p "$DATA_DIR" "$DIST_DIR" "$MAP_DIR" "$STYLE_DIR"
 
 echo "Downloading the current Geofabrik Philippines OSM extract..."
-# Retry transient upstream failures; abort rather than silently use an older OSM snapshot.
-curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
-  --connect-timeout 60 --max-time 1800 \
-  "$GEOFABRIK_URL" -o "$DATA_DIR/philippines-latest.osm.pbf"
+# Prefer the current country extract; use the current Eastern Visayas admin extract if Geofabrik is unreachable.
+OSM_PBF_PATH="$DATA_DIR/philippines-latest.osm.pbf"
+OSM_DOWNLOAD_HEADERS="$DATA_DIR/osm-source.headers"
+OSM_SOURCE_NAME="Geofabrik Philippines"
+if ! curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
+  --connect-timeout 60 --max-time 1800 -D "$OSM_DOWNLOAD_HEADERS" \
+  "$GEOFABRIK_URL" -o "$OSM_PBF_PATH.part"; then
+  rm -f "$OSM_PBF_PATH.part" "$OSM_DOWNLOAD_HEADERS"
+  OSM_SOURCE_URL="https://osm.download.movisda.io/admin/PH-08-latest.osm.pbf"
+  OSM_SOURCE_NAME="Movisda Eastern Visayas (PH-08)"
+  echo "Geofabrik is unavailable; retrying with the Eastern Visayas OSM extract."
+  curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
+    --connect-timeout 60 --max-time 1800 -D "$OSM_DOWNLOAD_HEADERS" \
+    "$OSM_SOURCE_URL" -o "$OSM_PBF_PATH.part"
+fi
+mv "$OSM_PBF_PATH.part" "$OSM_PBF_PATH"
 
-OSM_PBF_SHA256="$(sha256sum "$DATA_DIR/philippines-latest.osm.pbf" | awk '{print $1}')"
+# Prefer the replication timestamp embedded in the PBF, then its HTTP Last-Modified header.
+OSM_SOURCE_SNAPSHOT="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_PBF_PATH" 2>/dev/null || true)"
+if [[ -z "$OSM_SOURCE_SNAPSHOT" ]]; then
+  OSM_LAST_MODIFIED="$(grep -i '^Last-Modified:' "$OSM_DOWNLOAD_HEADERS" | tail -n 1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | tr -d '\r')"
+  if [[ -n "$OSM_LAST_MODIFIED" ]]; then
+    OSM_SOURCE_SNAPSHOT="$(date -u -d "$OSM_LAST_MODIFIED" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || true)"
+  fi
+fi
+if [[ -n "$OSM_SOURCE_SNAPSHOT" ]]; then
+  OSM_SNAPSHOT="$OSM_SOURCE_SNAPSHOT"
+fi
+echo "OSM source: $OSM_SOURCE_NAME"
+echo "OSM snapshot: $OSM_SNAPSHOT"
+OSM_PBF_SHA256="$(sha256sum "$OSM_PBF_PATH" | awk '{print $1}')"
 echo "Extracting the initial TACRU offline coverage rectangle: $REGION_BOUNDS"
 osmium extract \
   --bbox="$REGION_BOUNDS" \
