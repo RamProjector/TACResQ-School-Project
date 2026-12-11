@@ -724,6 +724,7 @@ fun GpsMapScreen(
     var navigationPermissionStep by remember { mutableStateOf<String?>(null) }
     var routeProviderRecipient by remember(routingProvider) { mutableStateOf<String?>(null) }
     var routeProviderOnDevice by remember(routingProvider) { mutableStateOf(false) }
+    var routeProviderDisclosureIncidentId by remember(routingProvider) { mutableStateOf<Long?>(null) }
     var isCheckingRouteProvider by remember(routingProvider) { mutableStateOf(false) }
     var routeProviderDisclosureUnavailable by remember(routingProvider) { mutableStateOf(false) }
     var routingProviderRefreshGeneration by remember { mutableStateOf(0) }
@@ -917,6 +918,7 @@ fun GpsMapScreen(
     androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id, selectedIncidentId, routingProviderRefreshGeneration) {
         routeProviderRecipient = null
         routeProviderOnDevice = false
+        routeProviderDisclosureIncidentId = null
         routeProviderDisclosureUnavailable = false
         val provider = routingProvider
         val incidentId = selectedIncidentId
@@ -940,6 +942,7 @@ fun GpsMapScreen(
         val recipient = disclosure?.consentRecipient()
         routeProviderRecipient = recipient
         routeProviderOnDevice = disclosure?.isOnDevice() == true
+        routeProviderDisclosureIncidentId = incidentId.takeIf { disclosure != null }
         routeProviderDisclosureUnavailable = recipient == null && !routeProviderOnDevice
         isCheckingRouteProvider = false
     }
@@ -1981,10 +1984,12 @@ fun GpsMapScreen(
 
     fun liveNavigationUnavailableMessage(incident: Incident): String? {
         if (!canStartLiveNavigation(incident) ||
-            (trackingStatus.navigationActive && trackingStatus.incidentId == incident.id) ||
+            (trackingStatus.navigationActive && trackingStatus.incidentId == incident.id)
+        ) return null
+        if (routeProviderDisclosureIncidentId == incident.id &&
             (routeProviderRecipient != null || routeProviderOnDevice)
         ) return null
-        return if (isCheckingRouteProvider) {
+        return if (isCheckingRouteProvider || routeProviderDisclosureIncidentId != incident.id) {
             "Checking the active routing provider before enabling live navigation. This check sends no location coordinates."
         } else if (routeProviderDisclosureUnavailable) {
             "The active routing provider could not be verified. This check shared no coordinates; live navigation is unavailable."
@@ -2001,8 +2006,8 @@ fun GpsMapScreen(
             routeStatus = "Verifying the routing provider for this incident. Try again when verification completes."
             return
         }
-        if (isCheckingRouteProvider) {
-            routeStatus = "The routing provider is still being verified. No location coordinates have been sent."
+        if (isCheckingRouteProvider || routeProviderDisclosureIncidentId != incident.id) {
+            routeStatus = "The routing provider is still being verified for this incident. No location coordinates have been sent."
             return
         }
         if (routeProviderRecipient == null && !routeProviderOnDevice) {
