@@ -914,18 +914,24 @@ fun GpsMapScreen(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id, routingProviderRefreshGeneration) {
+    androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id, selectedIncidentId, routingProviderRefreshGeneration) {
         routeProviderRecipient = null
         routeProviderOnDevice = false
         routeProviderDisclosureUnavailable = false
         val provider = routingProvider
-        if ((role != Role.RESPONDER && role != Role.DRIVER) || provider == null) {
+        val incidentId = selectedIncidentId
+        if (role != Role.RESPONDER && role != Role.DRIVER) {
             isCheckingRouteProvider = false
+            return@LaunchedEffect
+        }
+        if (provider == null || incidentId == null || incidentId <= 0L) {
+            isCheckingRouteProvider = false
+            routeProviderDisclosureUnavailable = true
             return@LaunchedEffect
         }
         isCheckingRouteProvider = true
         val disclosure = try {
-            provider.providerDisclosure().getOrNull()
+            provider.providerDisclosure(incidentId).getOrNull()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
