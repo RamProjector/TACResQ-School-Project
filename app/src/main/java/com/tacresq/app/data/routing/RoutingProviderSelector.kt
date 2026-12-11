@@ -83,7 +83,7 @@ class RoutingProviderSelector(
         synchronized(disclosedProviders) {
             disclosedProviders.remove(incidentId)
             disclosedProviders[incidentId] = provider
-            while (disclosedProviders.size > 16) {
+            while (disclosedProviders.size > 128) {
                 disclosedProviders.remove(disclosedProviders.keys.first())
             }
         }
