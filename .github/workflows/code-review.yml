@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tacresq-review-${{ github.event.pull_request.number || github.event.inputs.pull_request_number || github.run_id }}
+  group: tacresq-review-${{ github.event.pull_request.number || inputs.pull_request_number }}
   cancel-in-progress: true
 jobs:
   automated-review:
@@ -36,6 +36,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pull_request_number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request_number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
         run: python3 tools/tacresq_code_reviewer.py
