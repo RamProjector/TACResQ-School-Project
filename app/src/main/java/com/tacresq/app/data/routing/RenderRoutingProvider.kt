@@ -75,12 +75,12 @@ internal class RenderRoutingProvider(
         if (mode != RouteMode.DRIVING) {
             return Result.failure(IllegalArgumentException("Only driving route previews are currently configured."))
         }
-        val expectedProviderId = synchronized(disclosedProviderIds) { disclosedProviderIds[incidentId] }
-            ?: return Result.failure(IllegalStateException("Verify the routing provider for this incident before requesting a route."))
         val token = tokenProvider()?.trim()?.takeIf(String::isNotEmpty)
         if (token == null) {
             return Result.failure(IllegalStateException("Sign in to request a route."))
         }
+        val expectedProviderId = synchronized(disclosedProviderIds) { disclosedProviderIds[incidentId] }
+            ?: return Result.failure(IllegalStateException("Verify the routing provider for this incident before requesting a route."))
 
         return try {
             val response = service.routePreview(
