@@ -133,6 +133,11 @@ class OfflineMapPackageRepository(
     private data class InstalledPointer(
         @SerializedName("package_version") val packageVersion: String,
         @SerializedName("installed_at") val installedAt: String,
+        @SerializedName("pmtiles_sha256") val pmtilesSha256: String?,
+        @SerializedName("valhalla_graph_sha256") val valhallaGraphSha256: String?,
+        @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String?,
+        @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String?,
+        @SerializedName("installed_style_sha256") val installedStyleSha256: String?,
     )
 
     private val gson = Gson()
@@ -188,7 +193,7 @@ class OfflineMapPackageRepository(
             try {
                 val manifest = _state.value.manifest ?: fetchManifest()
                 validateManifest(manifest)
-                if (readInstalledVersion() == manifest.packageVersion) {
+                if (readInstalledVersion() == manifest.packageVersion && isInstalledPackageIntact(manifest.packageVersion)) {
                     _state.value = _state.value.copy(
                         isDownloading = false,
                         downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes,
@@ -251,27 +256,29 @@ class OfflineMapPackageRepository(
                 extractAndVerify(manifest, archive, graphArchive, supportArchive, staging)
 
                 val finalDirectory = File(installRoot, manifest.packageVersion)
-                if (finalDirectory.exists()) {
-                    if (readInstalledVersion() == manifest.packageVersion) {
-                        staging.deleteRecursively()
-                        _state.value = _state.value.copy(
-                            isDownloading = false,
-                            downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes,
-                            message = "Offline map package ${manifest.packageVersion} is already installed.",
-                            error = null,
-                        )
-                        return@withLock Result.success(Unit)
+                val backupDirectory = if (finalDirectory.exists()) {
+                    File(installRoot, ".backup-${manifest.packageVersion}-${UUID.randomUUID()}").also { backup ->
+                        if (!finalDirectory.renameTo(backup)) {
+                            throw IOException("Could not preserve the previous offline map package before repair.")
+                        }
                     }
-                    if (!finalDirectory.deleteRecursively()) {
-                        throw IOException("Could not replace an incomplete offline map package directory.")
-                    }
+                } else {
+                    null
                 }
                 if (!staging.renameTo(finalDirectory)) {
+                    backupDirectory?.renameTo(finalDirectory)
                     throw IOException("Could not atomically install the verified offline map package.")
                 }
                 stagingDirectory = null
 
-                writeInstalledPointer(manifest.packageVersion)
+                try {
+                    writeInstalledPointer(manifest)
+                } catch (failure: Exception) {
+                    finalDirectory.deleteRecursively()
+                    backupDirectory?.renameTo(finalDirectory)
+                    throw failure
+                }
+                backupDirectory?.deleteRecursively()
                 _state.value = _state.value.copy(
                     isDownloading = false,
                     downloadedBytes = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes + manifest.valhallaSupportSizeBytes,
@@ -302,19 +309,14 @@ class OfflineMapPackageRepository(
     suspend fun loadInstalledStyleJson(): String? = withContext(ioDispatcher) {
         val version = readInstalledVersion() ?: return@withContext null
         if (!VERSION_PATTERN.matches(version)) return@withContext null
-        val packageDirectory = File(installRoot, version)
-        val styleFile = File(packageDirectory, STYLE_FILE)
-        if (!styleFile.isFile || styleFile.length() !in 1L..2_000_000L ||
-            !File(packageDirectory, PMTILES_FILE).isFile ||
-            !File(packageDirectory, VALHALLA_GRAPH_FILE).isFile ||
-            !File(packageDirectory, VALHALLA_ADMIN_FILE).isFile ||
-            !File(packageDirectory, VALHALLA_TIMEZONE_FILE).isFile
-        ) return@withContext null
+        if (!isInstalledPackageIntact(version)) return@withContext null
+        val styleFile = File(File(installRoot, version), STYLE_FILE)
         runCatching { styleFile.readText(Charsets.UTF_8) }.getOrNull()
     }
 
     override suspend fun loadInstalledValhallaPackage(): InstalledValhallaPackage? = withContext(ioDispatcher) {
         val version = readInstalledVersion() ?: return@withContext null
+        if (!isInstalledPackageIntact(version)) return@withContext null
         val packageDirectory = File(installRoot, version)
         val graph = File(packageDirectory, VALHALLA_GRAPH_FILE)
         val admin = File(packageDirectory, VALHALLA_ADMIN_FILE)
@@ -330,12 +332,14 @@ class OfflineMapPackageRepository(
 
     suspend fun loadInstalledValhallaTileExtractPath(): String? = withContext(ioDispatcher) {
         val version = readInstalledVersion() ?: return@withContext null
+        if (!isInstalledPackageIntact(version)) return@withContext null
         val graphFile = File(File(installRoot, version), VALHALLA_GRAPH_FILE)
         graphFile.absolutePath.takeIf { graphFile.isFile && graphFile.length() >= 512L }
     }
 
     suspend fun loadInstalledValhallaSupportPaths(): OfflineMapValhallaSupportPaths? = withContext(ioDispatcher) {
         val version = readInstalledVersion() ?: return@withContext null
+        if (!isInstalledPackageIntact(version)) return@withContext null
         val packageDirectory = File(installRoot, version)
         val admin = File(packageDirectory, VALHALLA_ADMIN_FILE)
         val timezone = File(packageDirectory, VALHALLA_TIMEZONE_FILE)
@@ -710,8 +714,18 @@ class OfflineMapPackageRepository(
         }
     }
 
-    private fun writeInstalledPointer(version: String) {
-        val pointer = InstalledPointer(version, Instant.now().toString())
+    private fun writeInstalledPointer(manifest: OfflineMapPackageManifest) {
+        val packageDirectory = File(installRoot, manifest.packageVersion)
+        val styleFile = File(packageDirectory, STYLE_FILE)
+        val pointer = InstalledPointer(
+            packageVersion = manifest.packageVersion,
+            installedAt = Instant.now().toString(),
+            pmtilesSha256 = manifest.pmtilesSha256,
+            valhallaGraphSha256 = manifest.valhallaGraphSha256,
+            valhallaAdminSha256 = manifest.valhallaAdminSha256,
+            valhallaTimezoneSha256 = manifest.valhallaTimezoneSha256,
+            installedStyleSha256 = sha256(styleFile),
+        )
         val temporary = File(installRoot, "current.json.tmp")
         FileOutputStream(temporary, false).use { output ->
             output.write(gson.toJson(pointer).toByteArray(Charsets.UTF_8))
@@ -734,20 +748,53 @@ class OfflineMapPackageRepository(
         }
     }
 
-    private fun readInstalledVersion(): String? {
+    private fun readInstalledPointer(): InstalledPointer? {
         if (!pointerFile.isFile || pointerFile.length() !in 1L..16_384L) return null
-        val pointer = runCatching {
+        return runCatching {
             gson.fromJson(pointerFile.readText(Charsets.UTF_8), InstalledPointer::class.java)
-        }.getOrNull() ?: return null
+        }.getOrNull()
+    }
+
+    private fun readInstalledVersion(): String? {
+        val pointer = readInstalledPointer() ?: return null
         return pointer.packageVersion.takeIf(VERSION_PATTERN::matches)
-            ?.takeIf {
-                val packageDirectory = File(installRoot, it)
+            ?.takeIf { version ->
+                val packageDirectory = File(installRoot, version)
                 File(packageDirectory, STYLE_FILE).isFile &&
                     File(packageDirectory, PMTILES_FILE).isFile &&
                     File(packageDirectory, VALHALLA_GRAPH_FILE).isFile &&
                     File(packageDirectory, VALHALLA_ADMIN_FILE).isFile &&
                     File(packageDirectory, VALHALLA_TIMEZONE_FILE).isFile
             }
+    }
+
+    private fun isInstalledPackageIntact(version: String): Boolean {
+        if (!VERSION_PATTERN.matches(version)) return false
+        val pointer = readInstalledPointer() ?: return false
+        if (pointer.packageVersion != version) return false
+        val directory = File(installRoot, version)
+        val style = File(directory, STYLE_FILE)
+        val pmtiles = File(directory, PMTILES_FILE)
+        val graph = File(directory, VALHALLA_GRAPH_FILE)
+        val admin = File(directory, VALHALLA_ADMIN_FILE)
+        val timezone = File(directory, VALHALLA_TIMEZONE_FILE)
+        if (
+            !style.isFile || style.length() !in 1L..2_000_000L ||
+            !pmtiles.isFile || !graph.isFile || graph.length() < 512L ||
+            !admin.isFile || !timezone.isFile ||
+            !hasFilesUnder(File(directory, "fonts")) ||
+            !hasFilesUnder(File(directory, "sprites")) ||
+            !hasFilesUnder(File(directory, "LICENSES"))
+        ) return false
+        return listOf(
+            pointer.pmtilesSha256 to pmtiles,
+            pointer.valhallaGraphSha256 to graph,
+            pointer.valhallaAdminSha256 to admin,
+            pointer.valhallaTimezoneSha256 to timezone,
+            pointer.installedStyleSha256 to style,
+        ).all { (expected, file) ->
+            expected?.matches(Regex("[0-9a-f]{64}")) == true && sha256(file) == expected
+        }
     }
 
     private fun readLimitedText(body: okhttp3.ResponseBody, limit: Long): String {
