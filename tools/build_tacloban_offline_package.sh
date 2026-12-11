@@ -63,6 +63,7 @@ cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.p
     --minzoom=3 \
     --maxzoom=15
   # The clipped Tacloban extract starts at z3; keep its header and packaged style aligned.
+  # The package builder reads the same range from the style; PMTiles verify checks the archive header.
 )
 
 echo "Verifying the PMTiles archive..."
