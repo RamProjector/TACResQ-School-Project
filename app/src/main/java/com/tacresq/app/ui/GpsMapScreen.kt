@@ -2934,7 +2934,13 @@ fun GpsMapScreen(
                             canPreviewOfflineRoute = canPreviewOfflineRoute(selectedIncident),
                             onDeviceRoutingAvailable = routeProviderOnDevice,
                             isCheckingRoutingProvider = isCheckingRouteProvider,
-                            onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
+                            onOpenOfflineMap = if (routingProvider != null) ({
+                                if (trackingStatus.navigationActive) {
+                                    routeStatus = "Finish live navigation before replacing the installed offline package."
+                                } else {
+                                    showOfflineMapSheet = true
+                                }
+                            }) else null,
                         )
                     }
 
@@ -3090,7 +3096,13 @@ fun GpsMapScreen(
                                     canPreviewOfflineRoute = canPreviewOfflineRoute(incident),
                                     onDeviceRoutingAvailable = routeProviderOnDevice,
                                     isCheckingRoutingProvider = isCheckingRouteProvider,
-                                    onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
+                                    onOpenOfflineMap = if (routingProvider != null) ({
+                                if (trackingStatus.navigationActive) {
+                                    routeStatus = "Finish live navigation before replacing the installed offline package."
+                                } else {
+                                    showOfflineMapSheet = true
+                                }
+                            }) else null,
                                 )
                             }
                         } else {
@@ -3307,7 +3319,13 @@ fun GpsMapScreen(
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
                     onShowAll = ::showAllVisiblePoints,
-                    onDownloadOfflineMap = { showOfflineMapSheet = true },
+                    onDownloadOfflineMap = {
+                        if (trackingStatus.navigationActive) {
+                            routeStatus = "Finish live navigation before replacing the installed offline package."
+                        } else {
+                            showOfflineMapSheet = true
+                        }
+                    },
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
                     },
