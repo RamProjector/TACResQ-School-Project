@@ -187,6 +187,32 @@ class RenderRoutingProviderTest {
     }
 
     @Test
+    fun refusesRouteCoordinatesUntilIncidentDisclosureIsVerified() = runBlocking {
+        var routeCalled = false
+        val service = object : TestRenderRoutingService() {
+            override suspend fun routePreview(
+                request: RenderRouteRequest,
+                authorization: String,
+            ): Response<RenderRouteResponse> {
+                routeCalled = true
+                return Response.success(emptyRoute())
+            }
+        }
+        val provider = RenderRoutingProvider(service, { "session-token" })
+
+        val result = provider.route(
+            RouteCoordinate(11.0, 125.0),
+            RouteCoordinate(11.1, 125.1),
+            RouteMode.DRIVING,
+            incidentId = 42L,
+        )
+
+        assertFalse(result.isSuccess)
+        assertTrue(result.exceptionOrNull()?.message?.contains("Verify the routing provider") == true)
+        assertFalse(routeCalled)
+    }
+
+    @Test
     fun providerDisclosureNamesRecipientWithoutSendingCoordinates() = runBlocking {
         var capturedAuthorization: String? = null
         var routeCalled = false
