@@ -121,6 +121,17 @@ def inspect_map_archive(path: Path) -> dict[str, Any]:
         if source.get("url") != "pmtiles://file://__TACRESQ_PMTILES_FILE__":
             raise PackageBuildError("Offline style must use the local PMTiles placeholder")
 
+        min_zoom = source.get("minzoom")
+        max_zoom = source.get("maxzoom")
+        if (
+            isinstance(min_zoom, bool)
+            or isinstance(max_zoom, bool)
+            or not isinstance(min_zoom, int)
+            or not isinstance(max_zoom, int)
+            or not 0 <= min_zoom <= max_zoom <= 30
+        ):
+            raise PackageBuildError("Offline style has an invalid PMTiles zoom range")
+
         style_text = style_bytes.decode("utf-8")
         if "http://" in style_text or "https://" in style_text:
             raise PackageBuildError("Offline style must not depend on remote resources")
@@ -139,6 +150,8 @@ def inspect_map_archive(path: Path) -> dict[str, Any]:
             "package_sha256": sha256_file(path),
             "pmtiles_sha256": sha256_bytes(pmtiles),
             "style_template_sha256": sha256_bytes(style_bytes),
+            "min_zoom": min_zoom,
+            "max_zoom": max_zoom,
         }
 
 
@@ -276,8 +289,8 @@ def build_manifest(
         **graph_info,
         "valhalla_support_path": f"tacloban/{version}/valhalla-support.zip",
         **support_info,
-        "min_zoom": 0,
-        "max_zoom": 15,
+        "min_zoom": map_info["min_zoom"],
+        "max_zoom": map_info["max_zoom"],
         "bounds": geojson_bounds(region_geojson),
         "attribution": ATTRIBUTION,
     }
