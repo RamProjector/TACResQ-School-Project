@@ -31,7 +31,8 @@ rm -rf "$WORK_ROOT"
 mkdir -p "$DATA_DIR" "$DIST_DIR" "$MAP_DIR" "$STYLE_DIR"
 
 echo "Downloading the current Geofabrik Philippines OSM extract..."
-curl -fL --retry 3 --retry-all-errors --connect-timeout 30 \
+curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
+  --connect-timeout 60 --max-time 1800 \
   "$GEOFABRIK_URL" -o "$DATA_DIR/philippines-latest.osm.pbf"
 
 OSM_PBF_SHA256="$(sha256sum "$DATA_DIR/philippines-latest.osm.pbf" | awk '{print $1}')"
