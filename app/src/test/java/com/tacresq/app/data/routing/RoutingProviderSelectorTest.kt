@@ -20,7 +20,7 @@ class RoutingProviderSelectorTest {
         val online = FakeProvider(RouteProviderDisclosure("private_osrm"))
         val selector = RoutingProviderSelector(local, online)
 
-        val disclosure = selector.providerDisclosure().getOrThrow()
+        val disclosure = selector.providerDisclosure(10L).getOrThrow()
         selector.route(route.originForTest(), route.destinationForTest(), RouteMode.DRIVING, 10L).getOrThrow()
 
         assertTrue(disclosure.isOnDevice())
@@ -34,7 +34,7 @@ class RoutingProviderSelectorTest {
         val online = FakeProvider(RouteProviderDisclosure("private_osrm"))
         val selector = RoutingProviderSelector(local, online)
 
-        val disclosure = selector.providerDisclosure().getOrThrow()
+        val disclosure = selector.providerDisclosure(10L).getOrThrow()
         selector.route(route.originForTest(), route.destinationForTest(), RouteMode.DRIVING, 10L).getOrThrow()
 
         assertEquals("private_osrm", disclosure.providerId)
@@ -48,12 +48,31 @@ class RoutingProviderSelectorTest {
         val online = FakeProvider(RouteProviderDisclosure("private_osrm"))
         val selector = RoutingProviderSelector(local, online)
 
-        selector.providerDisclosure().getOrThrow()
+        selector.providerDisclosure(10L).getOrThrow()
         val result = selector.route(route.originForTest(), route.destinationForTest(), RouteMode.DRIVING, 10L)
 
         assertTrue(result.isFailure)
         assertEquals(1, local.routeCalls)
         assertEquals(0, online.routeCalls)
+    }
+
+    @Test
+    fun providerDisclosureForAnotherIncidentDoesNotChangeAnActiveIncidentSelection() = runBlocking {
+        val local = FakeProvider(
+            RouteProviderDisclosure("embedded_valhalla"),
+            unavailableIncidentIds = setOf(20L),
+        )
+        val online = FakeProvider(RouteProviderDisclosure("private_osrm"))
+        val selector = RoutingProviderSelector(local, online)
+
+        assertTrue(selector.providerDisclosure(10L).getOrThrow().isOnDevice())
+        assertEquals("private_osrm", selector.providerDisclosure(20L).getOrThrow().providerId)
+
+        selector.route(route.originForTest(), route.destinationForTest(), RouteMode.DRIVING, 10L).getOrThrow()
+        selector.route(route.originForTest(), route.destinationForTest(), RouteMode.DRIVING, 20L).getOrThrow()
+
+        assertEquals(1, local.routeCalls)
+        assertEquals(1, online.routeCalls)
     }
 
     @Test
@@ -75,12 +94,17 @@ class RoutingProviderSelectorTest {
                 generatedAtEpochMillis = 1_800_000_000_000L,
             ),
         ),
+        private val unavailableIncidentIds: Set<Long> = emptySet(),
     ) : RoutingProvider {
         var routeCalls = 0
 
-        override suspend fun providerDisclosure(): Result<RouteProviderDisclosure> =
-            disclosure?.let(Result.Companion::success)
-                ?: Result.failure(IllegalStateException("No local package."))
+        override suspend fun providerDisclosure(incidentId: Long): Result<RouteProviderDisclosure> =
+            if (incidentId in unavailableIncidentIds) {
+                Result.failure(IllegalStateException("No local package for this incident."))
+            } else {
+                disclosure?.let(Result.Companion::success)
+                    ?: Result.failure(IllegalStateException("No local package."))
+            }
 
         override suspend fun route(
             origin: RouteCoordinate,
