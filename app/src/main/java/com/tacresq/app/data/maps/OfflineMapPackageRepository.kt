@@ -155,15 +155,15 @@ class OfflineMapPackageRepository(
             isChecking = true,
             error = null,
             message = "Checking for the latest Tacloban map package…",
-            installedVersion = readInstalledVersion(),
+            installedVersion = readInstalledVersion()?.takeIf(::isInstalledPackageIntact),
         )
         try {
             val manifest = fetchManifest()
             _state.value = _state.value.copy(
                 manifest = manifest,
-                installedVersion = readInstalledVersion(),
+                installedVersion = readInstalledVersion()?.takeIf(::isInstalledPackageIntact),
                 isChecking = false,
-                message = if (readInstalledVersion() == manifest.packageVersion) {
+                message = if (readInstalledVersion()?.takeIf(::isInstalledPackageIntact) == manifest.packageVersion) {
                     "The latest offline map package is installed."
                 } else {
                     "Offline map package ${manifest.packageVersion} is available."
@@ -176,7 +176,7 @@ class OfflineMapPackageRepository(
         } catch (failure: Exception) {
             _state.value = _state.value.copy(
                 isChecking = false,
-                installedVersion = readInstalledVersion(),
+                installedVersion = readInstalledVersion()?.takeIf(::isInstalledPackageIntact),
                 message = null,
                 error = failure.message ?: "Could not check the offline map package.",
             )
@@ -292,7 +292,7 @@ class OfflineMapPackageRepository(
             } catch (failure: Exception) {
                 _state.value = _state.value.copy(
                     isDownloading = false,
-                    installedVersion = readInstalledVersion(),
+                    installedVersion = readInstalledVersion()?.takeIf(::isInstalledPackageIntact),
                     message = null,
                     error = failure.message ?: "Offline map installation failed.",
                 )
