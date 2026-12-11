@@ -60,7 +60,7 @@ cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.p
     --area=tacloban \
     --download \
     --output="$DIST_DIR/tacloban.pmtiles" \
-    --minzoom=0 \
+    --minzoom=3 \
     --maxzoom=15
 )
 
@@ -84,7 +84,7 @@ const style = {
       type: "vector",
       url: "pmtiles://file://__TACRESQ_PMTILES_FILE__",
       attribution: "© OpenStreetMap contributors · ODbL 1.0",
-      minzoom: 0,
+      minzoom: 3,
       maxzoom: 15
     }
   },
