@@ -76,7 +76,7 @@ interface RoutingProvider {
     ): Result<RouteResult>
 
     /** Identifies the exact route recipient without sending any location coordinates. */
-    suspend fun providerDisclosure(): Result<RouteProviderDisclosure> =
+    suspend fun providerDisclosure(incidentId: Long): Result<RouteProviderDisclosure> =
         Result.failure(IllegalStateException("The active routing provider could not be verified."))
 }
 
