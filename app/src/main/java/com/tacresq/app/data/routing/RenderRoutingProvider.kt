@@ -161,7 +161,7 @@ internal class RenderRoutingProvider(
             } else {
                 synchronized(disclosedProviderIds) {
                     disclosedProviderIds[incidentId] = providerId
-                    while (disclosedProviderIds.size > 16) {
+                    while (disclosedProviderIds.size > 128) {
                         disclosedProviderIds.remove(disclosedProviderIds.keys.first())
                     }
                 }
