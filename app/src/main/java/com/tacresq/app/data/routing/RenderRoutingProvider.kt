@@ -7,6 +7,7 @@ import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.GET
 import retrofit2.http.POST
+import java.util.LinkedHashMap
 
 internal interface RenderRoutingService {
     @POST("route-preview")
@@ -60,8 +61,7 @@ internal class RenderRoutingProvider(
     private val tokenProvider: () -> String?,
     private val clockMillis: () -> Long = System::currentTimeMillis,
 ) : RoutingProvider {
-    @Volatile
-    private var disclosedProviderId: String? = null
+    private val disclosedProviderIds = LinkedHashMap<Long, String>()
 
     override suspend fun route(
         origin: RouteCoordinate,
@@ -75,6 +75,8 @@ internal class RenderRoutingProvider(
         if (mode != RouteMode.DRIVING) {
             return Result.failure(IllegalArgumentException("Only driving route previews are currently configured."))
         }
+        val expectedProviderId = synchronized(disclosedProviderIds) { disclosedProviderIds[incidentId] }
+            ?: return Result.failure(IllegalStateException("Verify the routing provider for this incident before requesting a route."))
         val token = tokenProvider()?.trim()?.takeIf(String::isNotEmpty)
         if (token == null) {
             return Result.failure(IllegalStateException("Sign in to request a route."))
@@ -86,7 +88,7 @@ internal class RenderRoutingProvider(
                     incidentId = incidentId,
                     latitude = origin.latitude,
                     longitude = origin.longitude,
-                    expectedProviderId = disclosedProviderId,
+                    expectedProviderId = expectedProviderId,
                 ),
                 authorization = "Bearer $token",
             )
@@ -133,8 +135,11 @@ internal class RenderRoutingProvider(
         }
     }
 
-    override suspend fun providerDisclosure(): Result<RouteProviderDisclosure> {
-        disclosedProviderId = null
+    override suspend fun providerDisclosure(incidentId: Long): Result<RouteProviderDisclosure> {
+        if (incidentId <= 0L) {
+            return Result.failure(IllegalArgumentException("A valid incident is required to verify its routing provider."))
+        }
+        synchronized(disclosedProviderIds) { disclosedProviderIds.remove(incidentId) }
         val token = tokenProvider()?.trim()?.takeIf(String::isNotEmpty)
             ?: return Result.failure(IllegalStateException("Sign in to verify the routing provider."))
         return try {
@@ -154,7 +159,12 @@ internal class RenderRoutingProvider(
             if (providerId == null || providerId !in setOf("geoapify", "private_osrm")) {
                 Result.failure(IllegalStateException("The active routing provider could not be verified."))
             } else {
-                disclosedProviderId = providerId
+                synchronized(disclosedProviderIds) {
+                    disclosedProviderIds[incidentId] = providerId
+                    while (disclosedProviderIds.size > 16) {
+                        disclosedProviderIds.remove(disclosedProviderIds.keys.first())
+                    }
+                }
                 Result.success(RouteProviderDisclosure(providerId))
             }
         } catch (cancelled: CancellationException) {
