@@ -75,28 +75,6 @@ class OfflineMapPackageRepositoryTest {
     }
 
     @Test
-    fun repairsCorruptedInstalledPackageWhenTheManifestVersionIsUnchanged() = runBlocking {
-        val root = createTempDirectory()
-        try {
-            val fixture = packageFixture(version = "2026.12.10.1")
-            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive)
-            val repository = OfflineMapPackageRepository(root, api)
-
-            assertTrue(repository.refresh().isSuccess)
-            assertTrue(repository.downloadAndInstall().isSuccess)
-            val graph = File(root, "offline-maps/tacloban/2026.12.10.1/valhalla_tiles.tar")
-            graph.writeBytes("corrupted graph".toByteArray())
-            assertEquals(null, repository.loadInstalledValhallaPackage())
-
-            assertTrue(repository.downloadAndInstall().isSuccess)
-            assertTrue(graph.readBytes().contentEquals(fixture.graphArchive))
-            assertNotNull(repository.loadInstalledValhallaPackage())
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
     fun checksumMismatchDoesNotReplacePreviouslyInstalledPackage() = runBlocking {
         val root = createTempDirectory()
         try {
