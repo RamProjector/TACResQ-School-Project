@@ -26,7 +26,7 @@ class ValhallaLocalRoutingProviderTest {
             ioDispatcher = Dispatchers.Unconfined,
         )
 
-        val disclosure = provider.providerDisclosure().getOrThrow()
+        val disclosure = provider.providerDisclosure(41L).getOrThrow()
         assertTrue(disclosure.isOnDevice())
         assertNull(disclosure.consentRecipient())
 
