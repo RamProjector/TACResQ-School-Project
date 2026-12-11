@@ -206,7 +206,7 @@ class RenderRoutingProviderTest {
         }
 
         val provider = RenderRoutingProvider(service, { "session-token" })
-        val disclosure = provider.providerDisclosure()
+        val disclosure = provider.providerDisclosure(42L)
 
         assertTrue(disclosure.isSuccess)
         assertEquals("private_osrm", disclosure.getOrThrow().providerId)
