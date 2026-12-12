@@ -53,7 +53,13 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def write_map_archive(self, *, remote_glyphs: bool = False) -> None:
+    def write_map_archive(
+        self,
+        *,
+        remote_glyphs: bool = False,
+        min_zoom: int = 3,
+        max_zoom: int = 15,
+    ) -> None:
         style = {
             "version": 8,
             "glyphs": (
@@ -67,6 +73,8 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
                     "type": "vector",
                     "url": "pmtiles://file://__TACRESQ_PMTILES_FILE__",
                     "attribution": "© OpenStreetMap contributors",
+                    "minzoom": min_zoom,
+                    "maxzoom": max_zoom,
                 }
             },
             "layers": [{"id": "background", "type": "background"}],
@@ -117,6 +125,20 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertEqual(manifest["build_metadata"]["valhalla_engine"], "3.9.2")
         self.assertTrue((self.dist / "manifest.json").is_file())
         self.assertEqual(manifest["attribution"], builder.ATTRIBUTION)
+        self.assertEqual(manifest["min_zoom"], 3)
+        self.assertEqual(manifest["max_zoom"], 15)
+
+    def test_rejects_invalid_pmtiles_zoom_range(self) -> None:
+        self.write_map_archive(min_zoom=16, max_zoom=15)
+        with self.assertRaisesRegex(builder.PackageBuildError, "invalid PMTiles zoom range"):
+            builder.inspect_map_archive(self.dist / "tacloban-map.zip")
+
+    def test_build_script_uses_the_verified_clipped_zoom_range(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn("--minzoom=3", script)
+        self.assertIn("--maxzoom=15", script)
+        self.assertIn("minzoom: 3", script)
+        self.assertIn("maxzoom: 15", script)
 
     def test_rejects_remote_style_resources(self) -> None:
         self.write_map_archive(remote_glyphs=True)
@@ -132,6 +154,34 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         with patch.object(builder, "MAX_OBJECT_BYTES", 10):
             with self.assertRaisesRegex(builder.PackageBuildError, "50 MiB object limit"):
                 builder.inspect_map_archive(self.dist / "tacloban-map.zip")
+
+    def test_package_metadata_identifies_the_actual_osm_fallback_source(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn('"osm_source_name": source_name', script)
+        self.assertIn('"osm_source_url": source_url', script)
+        self.assertIn('"osm_source_pbf_sha256": pbf_sha', script)
+        self.assertIn('"osm_source_snapshot": source_snapshot', script)
+        self.assertNotIn('"geofabrik_philippines_pbf_sha256"', script)
+
+    def test_package_build_restores_runner_ownership_after_valhalla_container(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        marker = 'sudo chown -R "$(id -u):$(id -g)" "$WORK_ROOT/valhalla_tiles"'
+        self.assertIn(marker, script)
+        self.assertIn('sudo chown "$(id -u):$(id -g)" "$DIST_DIR" "$DIST_DIR/valhalla_tiles.tar"', script)
+        self.assertLess(script.index(marker), script.index('zip -q -9 "$DIST_DIR/valhalla-support.zip"'))
+
+    def test_package_build_retries_transient_maven_rate_limits(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn("-Dmaven.wagon.http.retryHandler.count=5", script)
+        self.assertIn("maven_attempt=1", script)
+        self.assertIn('[[ "$maven_attempt" -ge 5 ]]', script)
+        self.assertIn('sleep "$retry_delay"', script)
+
+    def test_package_build_ignores_unavailable_microsoft_apt_feed(self) -> None:
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/build-tacloban-offline-package.yml").read_text(encoding="utf-8")
+        self.assertIn('grep -q "packages.microsoft.com"', workflow)
+        self.assertIn('"$source_file.disabled"', workflow)
+        self.assertIn("sudo apt-get update", workflow)
 
     def test_manual_publish_is_opt_in_and_never_runs_on_push(self) -> None:
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/build-tacloban-offline-package.yml").read_text(encoding="utf-8")

@@ -1,3 +1,48 @@
+## 2026-12-12 — Correct offline OSM source provenance (PR #422)
+
+- Continued review while the long-running package build was in progress and found a provenance defect: build metadata always named the input PBF hash as a Geofabrik Philippines extract, even when the Geofabrik endpoint failed and the Eastern Visayas (PH-08) fallback was actually used.
+- Corrected the build script to record the actual OSM source name, source URL, PBF SHA-256, and source snapshot. The source URL is explicitly initialized to Geofabrik and replaced only when the fallback is selected. Removed the misleading Geofabrik-specific hash key.
+- Added a regression contract that prevents reintroducing the inaccurate source label. Commits: `e3019973b342915d14ef6ab4eb046c35566b2315` and `7e96deed6a239e7473e1ca3fc59fb8d3b799d4af`.
+- This changes the branch head and will retrigger the package build and CI; results from the earlier head cannot validate these latest changes. The earlier head had all application CI, Android debug/release, migration replay, CodeQL, QA, RPC, profile, and frontend checks passing. The offline package job had reached its artifact-build step but had not yet completed.
+- No production publishing, migration application, deployment, or live data change was performed. Wait for exact latest-head checks and inspect the actual PMTiles, Valhalla graph, route smoke-test, manifest, and uploaded artifacts before treating the package as ready.
+
+---
+
+## 2026-12-12 — Add Maven rate-limit recovery to offline package build (PR #422)
+
+- The Microsoft APT feed workaround succeeded: package dependencies installed. The primary Geofabrik Philippines extract endpoint was unreachable, but the existing Eastern Visayas regional extract fallback downloaded successfully and supplied the Tacloban source data.
+- The package build then stopped while Maven Central returned HTTP 429 resolving the pinned Protomaps Spotless plugin. No PMTiles/Valhalla artifacts were produced by that attempt.
+- Added bounded Maven retry/backoff (up to five attempts, with the Wagon retry handler enabled) to `tools/build_tacloban_offline_package.sh`, plus a source contract verifying the retry bound and delay. This preserves the pinned dependency/build; it does not skip Maven or any package validation.
+- Commits: `2a5bd4f0bbb47b172ea37943181ca0bb6a1aa482` (retry implementation) and `dae964045644367c3798977e6384e82a1f4b4c9b` (regression test). The prior APT feed repair and z3–z15 contracts remain in the same PR.
+- The previous exact-head TACResQ CI, Android debug/release, clean migration replay, Laravel integration, Admin browser acceptance, web/Android CodeQL, repository guardrails, QA, RPC grants, and profile verification all passed. The offline package build failed only at Maven dependency resolution.
+- Next action: inspect the new exact-head CI and offline package workflow. Confirm that the Maven retry resolves the 429, then continue through PMTiles verification, Valhalla graph build, synthetic route smoke test, and artifact upload. No production publish/migration or device-routing success is claimed.
+
+---
+
+## 2026-12-12 — Repair offline package workflow dependency setup (PR #422)
+
+- The exact-head offline package build failed before compilation during `apt-get update`: the hosted Ubuntu runner's third-party `packages.microsoft.com` feed returned HTTP 403, which caused apt to abort even though the required Ubuntu package indexes were available.
+- Updated `.github/workflows/build-tacloban-offline-package.yml` to temporarily disable only source-list files that reference the failing Microsoft feed before updating/installing Ubuntu dependencies. Added a static regression contract for this behavior.
+- Retained the z3–z15 build-script regression contract added earlier. Changes are on the existing PR #422 branch; no duplicate PR was created.
+- Fix commits: `e62be8ff9da5ff26f036b637ca4a4186dd55c52e` (workflow) and `77cf5ced92da2182934328ad2b7b5d61e64c8e7d` (regression test). Exact-head workflows have been retriggered and must be checked before merge.
+- No production migration, Supabase bucket creation, artifact publication, deployment, or live data/configuration change was performed. Physical-device routing remains unverified.
+- Next action: inspect the retried package-build log first, then exact-head TACResQ CI, security, QA, RPC, frontend, and profile-contract results. Fix any real failures; do not merge while required checks are pending or failing.
+
+---
+
+## 2026-12-12 — Continue offline routing package integrity work (PR #422)
+
+- Continued on the existing coherent PR [#422](https://github.com/RamProjector/TACResQ-School-Project/pull/422), branch `fix/offline-package-pmtiles-zoom`; do not create a duplicate routing/package PR.
+- Reviewed the package build workflow, package builder, manifest validation, Android installation/checksum logic, Valhalla engine fingerprinting, incident-scoped provider disclosure, and GPS map installation/navigation guards.
+- Added a regression contract to `tools/test_offline_map_package_builder.py` requiring the actual build script to generate PMTiles and the MapLibre style with the verified clipped zoom range z3–z15. This protects against the earlier mismatch where the build configuration could advertise z0 while the clipped tile set begins at z3.
+- Latest change commit: `2a83b0517b0e594103ad653eef6f4de7b29725fb`. PR head is mergeable and targets `main`.
+- Exact-head GitHub Actions runs were queued after this change: offline package build, TACResQ CI, frontend review, quality assurance, security, RPC grant contract, and read-only profile verification. No result for this exact head is claimed yet.
+- Earlier head checks had Android debug/release, frontend review, QA, security, RPC grants, and TACResQ CI passing; the separate offline package build was still running. Re-check every required workflow on the latest head before merge.
+- No production Supabase migration, bucket creation, artifact publication, live data/configuration change, or deployment was performed. The offline storage migration remains pending explicit production approval. Physical-device package installation and routing remain unverified.
+- Next action: wait for the exact-head package build and CI, diagnose and repair any failures, then re-check mergeability and required checks. Do not publish to production or merge while required checks are pending or failing.
+
+---
+
 ## 2026-12-10 — Enable phone-local Valhalla route preview
 
 - Restored TACResQ's intended routing architecture: Android phone GPS supplies the origin, embedded Valhalla calculates the road route locally, and MapLibre renders the route. Render/Laravel OSRM or Geoapify is an optional, separately disclosed online fallback only; it is not the primary engine.

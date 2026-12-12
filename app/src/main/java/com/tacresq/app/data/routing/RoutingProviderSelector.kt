@@ -1,6 +1,7 @@
 package com.tacresq.app.data.routing
 
 import kotlinx.coroutines.CancellationException
+import java.util.LinkedHashMap
 
 /**
  * Selects one routing recipient before any route coordinates are sent.
@@ -12,13 +13,15 @@ class RoutingProviderSelector(
     private val localProvider: RoutingProvider,
     private val onlineProvider: RoutingProvider?,
 ) : RoutingProvider {
-    @Volatile
-    private var disclosedProvider: RoutingProvider? = null
+    private val disclosedProviders = LinkedHashMap<Long, RoutingProvider>()
 
-    override suspend fun providerDisclosure(): Result<RouteProviderDisclosure> {
-        disclosedProvider = null
+    override suspend fun providerDisclosure(incidentId: Long): Result<RouteProviderDisclosure> {
+        if (incidentId <= 0L) {
+            return Result.failure(IllegalArgumentException("A valid incident is required to verify its routing provider."))
+        }
+        synchronized(disclosedProviders) { disclosedProviders.remove(incidentId) }
         val localDisclosure = try {
-            localProvider.providerDisclosure()
+            localProvider.providerDisclosure(incidentId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -26,7 +29,7 @@ class RoutingProviderSelector(
         }
         val local = localDisclosure.getOrNull()
         if (local != null && local.isOnDevice()) {
-            disclosedProvider = localProvider
+            rememberProvider(incidentId, localProvider)
             return Result.success(local)
         }
 
@@ -36,7 +39,7 @@ class RoutingProviderSelector(
                     ?: IllegalStateException("No verified offline routing package or online route provider is available."),
             )
         val onlineDisclosure = try {
-            online.providerDisclosure()
+            online.providerDisclosure(incidentId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -50,7 +53,7 @@ class RoutingProviderSelector(
         if (disclosure.isOnDevice() || disclosure.consentRecipient() == null) {
             return Result.failure(IllegalStateException("The online routing provider disclosure is invalid."))
         }
-        disclosedProvider = online
+        rememberProvider(incidentId, online)
         return Result.success(disclosure)
     }
 
@@ -60,9 +63,12 @@ class RoutingProviderSelector(
         mode: RouteMode,
         incidentId: Long,
     ): Result<RouteResult> {
-        val provider = disclosedProvider
+        if (incidentId <= 0L) {
+            return Result.failure(IllegalArgumentException("A valid incident is required for routing."))
+        }
+        val provider = synchronized(disclosedProviders) { disclosedProviders[incidentId] }
             ?: return Result.failure(
-                IllegalStateException("Verify the routing provider before sending route coordinates."),
+                IllegalStateException("Verify the routing provider for this incident before sending route coordinates."),
             )
         return try {
             provider.route(origin, destination, mode, incidentId)
@@ -70,6 +76,16 @@ class RoutingProviderSelector(
             throw cancelled
         } catch (failure: Exception) {
             Result.failure(failure)
+        }
+    }
+
+    private fun rememberProvider(incidentId: Long, provider: RoutingProvider) {
+        synchronized(disclosedProviders) {
+            disclosedProviders.remove(incidentId)
+            disclosedProviders[incidentId] = provider
+            while (disclosedProviders.size > 128) {
+                disclosedProviders.remove(disclosedProviders.keys.first())
+            }
         }
     }
 }

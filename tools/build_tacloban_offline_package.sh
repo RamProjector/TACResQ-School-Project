@@ -31,10 +31,38 @@ rm -rf "$WORK_ROOT"
 mkdir -p "$DATA_DIR" "$DIST_DIR" "$MAP_DIR" "$STYLE_DIR"
 
 echo "Downloading the current Geofabrik Philippines OSM extract..."
-curl -fL --retry 3 --retry-all-errors --connect-timeout 30 \
-  "$GEOFABRIK_URL" -o "$DATA_DIR/philippines-latest.osm.pbf"
+# Prefer the current country extract; use the current Eastern Visayas admin extract if Geofabrik is unreachable.
+OSM_PBF_PATH="$DATA_DIR/philippines-latest.osm.pbf"
+OSM_DOWNLOAD_HEADERS="$DATA_DIR/osm-source.headers"
+OSM_SOURCE_NAME="Geofabrik Philippines"
+OSM_SOURCE_URL="$GEOFABRIK_URL"
+if ! curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
+  --connect-timeout 60 --max-time 1800 -D "$OSM_DOWNLOAD_HEADERS" \
+  "$GEOFABRIK_URL" -o "$OSM_PBF_PATH.part"; then
+  rm -f "$OSM_PBF_PATH.part" "$OSM_DOWNLOAD_HEADERS"
+  OSM_SOURCE_URL="https://osm.download.movisda.io/admin/PH-08-latest.osm.pbf"
+  OSM_SOURCE_NAME="Movisda Eastern Visayas (PH-08)"
+  echo "Geofabrik is unavailable; retrying with the Eastern Visayas OSM extract."
+  curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
+    --connect-timeout 60 --max-time 1800 -D "$OSM_DOWNLOAD_HEADERS" \
+    "$OSM_SOURCE_URL" -o "$OSM_PBF_PATH.part"
+fi
+mv "$OSM_PBF_PATH.part" "$OSM_PBF_PATH"
 
-OSM_PBF_SHA256="$(sha256sum "$DATA_DIR/philippines-latest.osm.pbf" | awk '{print $1}')"
+# Prefer the replication timestamp embedded in the PBF, then its HTTP Last-Modified header.
+OSM_SOURCE_SNAPSHOT="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_PBF_PATH" 2>/dev/null || true)"
+if [[ -z "$OSM_SOURCE_SNAPSHOT" ]]; then
+  OSM_LAST_MODIFIED="$(grep -i '^Last-Modified:' "$OSM_DOWNLOAD_HEADERS" | tail -n 1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | tr -d '\r')"
+  if [[ -n "$OSM_LAST_MODIFIED" ]]; then
+    OSM_SOURCE_SNAPSHOT="$(date -u -d "$OSM_LAST_MODIFIED" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || true)"
+  fi
+fi
+if [[ -n "$OSM_SOURCE_SNAPSHOT" ]]; then
+  OSM_SNAPSHOT="$OSM_SOURCE_SNAPSHOT"
+fi
+echo "OSM source: $OSM_SOURCE_NAME"
+echo "OSM snapshot: $OSM_SNAPSHOT"
+OSM_PBF_SHA256="$(sha256sum "$OSM_PBF_PATH" | awk '{print $1}')"
 echo "Extracting the initial TACRU offline coverage rectangle: $REGION_BOUNDS"
 osmium extract \
   --bbox="$REGION_BOUNDS" \
@@ -49,7 +77,17 @@ mkdir -p "$BASEMAPS_DIR/tiles/data/sources"
 cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.pbf"
 (
   cd "$BASEMAPS_DIR/tiles"
-  mvn -q -DskipTests clean package
+  maven_attempt=1
+  until mvn -q -DskipTests -Dmaven.wagon.http.retryHandler.count=5 clean package; do
+    if [[ "$maven_attempt" -ge 5 ]]; then
+      echo "Pinned Protomaps Maven build failed after five bounded attempts." >&2
+      exit 1
+    fi
+    retry_delay=$((maven_attempt * 15))
+    echo "Maven dependency resolution failed; retrying in ${retry_delay}s (attempt $((maven_attempt + 1))/5)."
+    sleep "$retry_delay"
+    maven_attempt=$((maven_attempt + 1))
+  done
   JAR="$(find target -maxdepth 1 -type f -name '*-with-deps.jar' -print -quit)"
   if [[ -z "$JAR" ]]; then
     echo "Pinned Protomaps basemap build did not produce its executable JAR." >&2
@@ -60,8 +98,10 @@ cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.p
     --area=tacloban \
     --download \
     --output="$DIST_DIR/tacloban.pmtiles" \
-    --minzoom=0 \
+    --minzoom=3 \
     --maxzoom=15
+  # The clipped Tacloban extract starts at z3; keep its header and packaged style aligned.
+  # The package builder reads the same range from the style; PMTiles verify checks the archive header.
 )
 
 echo "Verifying the PMTiles archive..."
@@ -84,7 +124,7 @@ const style = {
       type: "vector",
       url: "pmtiles://file://__TACRESQ_PMTILES_FILE__",
       attribution: "© OpenStreetMap contributors · ODbL 1.0",
-      minzoom: 0,
+      minzoom: 3,
       maxzoom: 15
     }
   },
@@ -139,6 +179,11 @@ docker run --rm \
     valhalla_build_extract -c /work/valhalla.json -v
   '
 
+# Valhalla runs as root in its container and may leave mounted graph/output files
+# owned by root. Restore runner ownership before host-side packaging and validation.
+sudo chown -R "$(id -u):$(id -g)" "$WORK_ROOT/valhalla_tiles"
+sudo chown "$(id -u):$(id -g)" "$DIST_DIR" "$DIST_DIR/valhalla_tiles.tar"
+
 echo "Smoke-testing a synthetic Tacloban-to-Palo route against the built graph..."
 docker run --rm \
   -v "$WORK_ROOT:/work" \
@@ -150,8 +195,20 @@ docker run --rm \
     valhalla_service /work/valhalla.json route \
       '\''{"locations":[{"lat":11.2443,"lon":125.0030,"type":"break"},{"lat":11.1575,"lon":124.9925,"type":"break"}],"costing":"auto","units":"kilometers"}'\'' \
       > /work/dist/route-smoke.json 2> /work/dist/route-smoke.log
-    jq -e ".trip.status == 0 and (.trip.legs | length) > 0" /work/dist/route-smoke.json >/dev/null
   '
+
+# Validate the response on the GitHub runner, not inside the minimal Valhalla image.
+python3 - "$WORK_ROOT/dist/route-smoke.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+route = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+trip = route.get("trip") or {}
+legs = trip.get("legs") or []
+if trip.get("status") != 0 or not legs:
+    raise SystemExit("Valhalla route smoke test returned no successful route")
+PY
 
 mkdir -p "$WORK_ROOT/support"
 cp "$WORK_ROOT/valhalla_tiles/admins.sqlite" "$WORK_ROOT/support/admin.sqlite"
@@ -161,13 +218,13 @@ cp "$WORK_ROOT/valhalla_tiles/timezones.sqlite" "$WORK_ROOT/support/tz_world.sql
   zip -q -9 "$DIST_DIR/valhalla-support.zip" admin.sqlite tz_world.sqlite
 )
 
-python3 - "$DIST_DIR/build-metadata.json" "$OSM_PBF_SHA256" <<'PY'
+python3 - "$DIST_DIR/build-metadata.json" "$OSM_PBF_SHA256" "$OSM_SOURCE_NAME" "$OSM_SOURCE_URL" "$OSM_SNAPSHOT" <<'PY'
 import json
 import sys
 from pathlib import Path
 
 output = Path(sys.argv[1])
-pbf_sha = sys.argv[2]
+pbf_sha, source_name, source_url, source_snapshot = sys.argv[2:]
 metadata = {
     "valhalla_engine": "3.9.2",
     "valhalla_mobile": "0.6.6",
@@ -175,7 +232,10 @@ metadata = {
     "protomaps_assets_commit": "028c18f713baecad011301ff7a69acc39bcc2ae7",
     "protomaps_style_package": "5.7.2",
     "pmtiles_cli": "1.31.2",
-    "geofabrik_philippines_pbf_sha256": pbf_sha,
+    "osm_source_name": source_name,
+    "osm_source_url": source_url,
+    "osm_source_pbf_sha256": pbf_sha,
+    "osm_source_snapshot": source_snapshot,
     "region_bounds": "124.8,11.1,125.2,11.4",
 }
 output.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
