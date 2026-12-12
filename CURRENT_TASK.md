@@ -1,3 +1,16 @@
+## 2026-12-12 — Continue offline routing package integrity work (PR #422)
+
+- Continued on the existing coherent PR [#422](https://github.com/RamProjector/TACResQ-School-Project/pull/422), branch `fix/offline-package-pmtiles-zoom`; do not create a duplicate routing/package PR.
+- Reviewed the package build workflow, package builder, manifest validation, Android installation/checksum logic, Valhalla engine fingerprinting, incident-scoped provider disclosure, and GPS map installation/navigation guards.
+- Added a regression contract to `tools/test_offline_map_package_builder.py` requiring the actual build script to generate PMTiles and the MapLibre style with the verified clipped zoom range z3–z15. This protects against the earlier mismatch where the build configuration could advertise z0 while the clipped tile set begins at z3.
+- Latest change commit: `2a83b0517b0e594103ad653eef6f4de7b29725fb`. PR head is mergeable and targets `main`.
+- Exact-head GitHub Actions runs were queued after this change: offline package build, TACResQ CI, frontend review, quality assurance, security, RPC grant contract, and read-only profile verification. No result for this exact head is claimed yet.
+- Earlier head checks had Android debug/release, frontend review, QA, security, RPC grants, and TACResQ CI passing; the separate offline package build was still running. Re-check every required workflow on the latest head before merge.
+- No production Supabase migration, bucket creation, artifact publication, live data/configuration change, or deployment was performed. The offline storage migration remains pending explicit production approval. Physical-device package installation and routing remain unverified.
+- Next action: wait for the exact-head package build and CI, diagnose and repair any failures, then re-check mergeability and required checks. Do not publish to production or merge while required checks are pending or failing.
+
+---
+
 ## 2026-12-10 — Enable phone-local Valhalla route preview
 
 - Restored TACResQ's intended routing architecture: Android phone GPS supplies the origin, embedded Valhalla calculates the road route locally, and MapLibre renders the route. Render/Laravel OSRM or Geoapify is an optional, separately disclosed online fallback only; it is not the primary engine.
