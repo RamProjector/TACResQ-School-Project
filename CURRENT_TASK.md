@@ -1,3 +1,13 @@
+## 2026-12-12 — Correct offline OSM source provenance (PR #422)
+
+- Continued review while the long-running package build was in progress and found a provenance defect: build metadata always named the input PBF hash as a Geofabrik Philippines extract, even when the Geofabrik endpoint failed and the Eastern Visayas (PH-08) fallback was actually used.
+- Corrected the build script to record the actual OSM source name, source URL, PBF SHA-256, and source snapshot. The source URL is explicitly initialized to Geofabrik and replaced only when the fallback is selected. Removed the misleading Geofabrik-specific hash key.
+- Added a regression contract that prevents reintroducing the inaccurate source label. Commits: `e3019973b342915d14ef6ab4eb046c35566b2315` and `7e96deed6a239e7473e1ca3fc59fb8d3b799d4af`.
+- This changes the branch head and will retrigger the package build and CI; results from the earlier head cannot validate these latest changes. The earlier head had all application CI, Android debug/release, migration replay, CodeQL, QA, RPC, profile, and frontend checks passing. The offline package job had reached its artifact-build step but had not yet completed.
+- No production publishing, migration application, deployment, or live data change was performed. Wait for exact latest-head checks and inspect the actual PMTiles, Valhalla graph, route smoke-test, manifest, and uploaded artifacts before treating the package as ready.
+
+---
+
 ## 2026-12-12 — Add Maven rate-limit recovery to offline package build (PR #422)
 
 - The Microsoft APT feed workaround succeeded: package dependencies installed. The primary Geofabrik Philippines extract endpoint was unreachable, but the existing Eastern Visayas regional extract fallback downloaded successfully and supplied the Tacloban source data.
