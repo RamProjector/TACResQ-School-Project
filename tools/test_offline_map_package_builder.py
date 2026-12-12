@@ -163,6 +163,13 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertIn('"osm_source_snapshot": source_snapshot', script)
         self.assertNotIn('"geofabrik_philippines_pbf_sha256"', script)
 
+    def test_package_build_restores_runner_ownership_after_valhalla_container(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        marker = 'sudo chown -R "$(id -u):$(id -g)" "$WORK_ROOT/valhalla_tiles"'
+        self.assertIn(marker, script)
+        self.assertIn('sudo chown "$(id -u):$(id -g)" "$DIST_DIR" "$DIST_DIR/valhalla_tiles.tar"', script)
+        self.assertLess(script.index(marker), script.index('zip -q -9 "$DIST_DIR/valhalla-support.zip"'))
+
     def test_package_build_retries_transient_maven_rate_limits(self) -> None:
         script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
         self.assertIn("-Dmaven.wagon.http.retryHandler.count=5", script)
