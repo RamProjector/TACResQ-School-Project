@@ -179,6 +179,11 @@ docker run --rm \
     valhalla_build_extract -c /work/valhalla.json -v
   '
 
+# Valhalla runs as root in its container and may leave mounted graph/output files
+# owned by root. Restore runner ownership before host-side packaging and validation.
+sudo chown -R "$(id -u):$(id -g)" "$WORK_ROOT/valhalla_tiles"
+sudo chown "$(id -u):$(id -g)" "$DIST_DIR" "$DIST_DIR/valhalla_tiles.tar"
+
 echo "Smoke-testing a synthetic Tacloban-to-Palo route against the built graph..."
 docker run --rm \
   -v "$WORK_ROOT:/work" \
