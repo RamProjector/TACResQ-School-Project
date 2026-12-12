@@ -179,8 +179,20 @@ docker run --rm \
     valhalla_service /work/valhalla.json route \
       '\''{"locations":[{"lat":11.2443,"lon":125.0030,"type":"break"},{"lat":11.1575,"lon":124.9925,"type":"break"}],"costing":"auto","units":"kilometers"}'\'' \
       > /work/dist/route-smoke.json 2> /work/dist/route-smoke.log
-    jq -e ".trip.status == 0 and (.trip.legs | length) > 0" /work/dist/route-smoke.json >/dev/null
   '
+
+# Validate the response on the GitHub runner, not inside the minimal Valhalla image.
+python3 - "$WORK_ROOT/dist/route-smoke.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+route = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+trip = route.get("trip") or {}
+legs = trip.get("legs") or []
+if trip.get("status") != 0 or not legs:
+    raise SystemExit("Valhalla route smoke test returned no successful route")
+PY
 
 mkdir -p "$WORK_ROOT/support"
 cp "$WORK_ROOT/valhalla_tiles/admins.sqlite" "$WORK_ROOT/support/admin.sqlite"
