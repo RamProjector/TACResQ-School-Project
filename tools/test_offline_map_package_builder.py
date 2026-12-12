@@ -155,6 +155,13 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
             with self.assertRaisesRegex(builder.PackageBuildError, "50 MiB object limit"):
                 builder.inspect_map_archive(self.dist / "tacloban-map.zip")
 
+    def test_package_build_retries_transient_maven_rate_limits(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn("-Dmaven.wagon.http.retryHandler.count=5", script)
+        self.assertIn("maven_attempt=1", script)
+        self.assertIn('[[ "$maven_attempt" -ge 5 ]]', script)
+        self.assertIn('sleep "$retry_delay"', script)
+
     def test_package_build_ignores_unavailable_microsoft_apt_feed(self) -> None:
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/build-tacloban-offline-package.yml").read_text(encoding="utf-8")
         self.assertIn('grep -q "packages.microsoft.com"', workflow)
