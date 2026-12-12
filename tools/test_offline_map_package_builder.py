@@ -133,6 +133,13 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         with self.assertRaisesRegex(builder.PackageBuildError, "invalid PMTiles zoom range"):
             builder.inspect_map_archive(self.dist / "tacloban-map.zip")
 
+    def test_build_script_uses_the_verified_clipped_zoom_range(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn("--minzoom=3", script)
+        self.assertIn("--maxzoom=15", script)
+        self.assertIn("minzoom: 3", script)
+        self.assertIn("maxzoom: 15", script)
+
     def test_rejects_remote_style_resources(self) -> None:
         self.write_map_archive(remote_glyphs=True)
         with self.assertRaisesRegex(builder.PackageBuildError, "glyphs must use the packaged local font path"):
