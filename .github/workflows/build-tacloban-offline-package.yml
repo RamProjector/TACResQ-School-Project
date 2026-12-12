@@ -56,6 +56,13 @@ jobs:
 
       - name: Install offline package build dependencies
         run: |
+          # A third-party Microsoft feed on the hosted image can return HTTP 403
+          # and make apt-get update fail even though Ubuntu's required packages are available.
+          for source_file in /etc/apt/sources.list.d/*; do
+            if [ -f "$source_file" ] && sudo grep -q "packages.microsoft.com" "$source_file"; then
+              sudo mv "$source_file" "$source_file.disabled"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends osmium-tool maven zip unzip jq curl
 
