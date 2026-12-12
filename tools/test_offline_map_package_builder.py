@@ -155,6 +155,14 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
             with self.assertRaisesRegex(builder.PackageBuildError, "50 MiB object limit"):
                 builder.inspect_map_archive(self.dist / "tacloban-map.zip")
 
+    def test_package_metadata_identifies_the_actual_osm_fallback_source(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn('"osm_source_name": source_name', script)
+        self.assertIn('"osm_source_url": source_url', script)
+        self.assertIn('"osm_source_pbf_sha256": pbf_sha', script)
+        self.assertIn('"osm_source_snapshot": source_snapshot', script)
+        self.assertNotIn('"geofabrik_philippines_pbf_sha256"', script)
+
     def test_package_build_retries_transient_maven_rate_limits(self) -> None:
         script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
         self.assertIn("-Dmaven.wagon.http.retryHandler.count=5", script)
