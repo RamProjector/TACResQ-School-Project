@@ -1,3 +1,14 @@
+## 2026-12-12 — Repair offline package workflow dependency setup (PR #422)
+
+- The exact-head offline package build failed before compilation during `apt-get update`: the hosted Ubuntu runner's third-party `packages.microsoft.com` feed returned HTTP 403, which caused apt to abort even though the required Ubuntu package indexes were available.
+- Updated `.github/workflows/build-tacloban-offline-package.yml` to temporarily disable only source-list files that reference the failing Microsoft feed before updating/installing Ubuntu dependencies. Added a static regression contract for this behavior.
+- Retained the z3–z15 build-script regression contract added earlier. Changes are on the existing PR #422 branch; no duplicate PR was created.
+- Fix commits: `e62be8ff9da5ff26f036b637ca4a4186dd55c52e` (workflow) and `77cf5ced92da2182934328ad2b7b5d61e64c8e7d` (regression test). Exact-head workflows have been retriggered and must be checked before merge.
+- No production migration, Supabase bucket creation, artifact publication, deployment, or live data/configuration change was performed. Physical-device routing remains unverified.
+- Next action: inspect the retried package-build log first, then exact-head TACResQ CI, security, QA, RPC, frontend, and profile-contract results. Fix any real failures; do not merge while required checks are pending or failing.
+
+---
+
 ## 2026-12-12 — Continue offline routing package integrity work (PR #422)
 
 - Continued on the existing coherent PR [#422](https://github.com/RamProjector/TACResQ-School-Project/pull/422), branch `fix/offline-package-pmtiles-zoom`; do not create a duplicate routing/package PR.
