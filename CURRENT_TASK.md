@@ -1,3 +1,14 @@
+## 2026-12-12 — Add Maven rate-limit recovery to offline package build (PR #422)
+
+- The Microsoft APT feed workaround succeeded: package dependencies installed. The primary Geofabrik Philippines extract endpoint was unreachable, but the existing Eastern Visayas regional extract fallback downloaded successfully and supplied the Tacloban source data.
+- The package build then stopped while Maven Central returned HTTP 429 resolving the pinned Protomaps Spotless plugin. No PMTiles/Valhalla artifacts were produced by that attempt.
+- Added bounded Maven retry/backoff (up to five attempts, with the Wagon retry handler enabled) to `tools/build_tacloban_offline_package.sh`, plus a source contract verifying the retry bound and delay. This preserves the pinned dependency/build; it does not skip Maven or any package validation.
+- Commits: `2a5bd4f0bbb47b172ea37943181ca0bb6a1aa482` (retry implementation) and `dae964045644367c3798977e6384e82a1f4b4c9b` (regression test). The prior APT feed repair and z3–z15 contracts remain in the same PR.
+- The previous exact-head TACResQ CI, Android debug/release, clean migration replay, Laravel integration, Admin browser acceptance, web/Android CodeQL, repository guardrails, QA, RPC grants, and profile verification all passed. The offline package build failed only at Maven dependency resolution.
+- Next action: inspect the new exact-head CI and offline package workflow. Confirm that the Maven retry resolves the 429, then continue through PMTiles verification, Valhalla graph build, synthetic route smoke test, and artifact upload. No production publish/migration or device-routing success is claimed.
+
+---
+
 ## 2026-12-12 — Repair offline package workflow dependency setup (PR #422)
 
 - The exact-head offline package build failed before compilation during `apt-get update`: the hosted Ubuntu runner's third-party `packages.microsoft.com` feed returned HTTP 403, which caused apt to abort even though the required Ubuntu package indexes were available.
