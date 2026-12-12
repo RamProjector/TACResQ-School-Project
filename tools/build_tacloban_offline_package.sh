@@ -35,6 +35,7 @@ echo "Downloading the current Geofabrik Philippines OSM extract..."
 OSM_PBF_PATH="$DATA_DIR/philippines-latest.osm.pbf"
 OSM_DOWNLOAD_HEADERS="$DATA_DIR/osm-source.headers"
 OSM_SOURCE_NAME="Geofabrik Philippines"
+OSM_SOURCE_URL="$GEOFABRIK_URL"
 if ! curl -fL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 300 \
   --connect-timeout 60 --max-time 1800 -D "$OSM_DOWNLOAD_HEADERS" \
   "$GEOFABRIK_URL" -o "$OSM_PBF_PATH.part"; then
@@ -212,13 +213,13 @@ cp "$WORK_ROOT/valhalla_tiles/timezones.sqlite" "$WORK_ROOT/support/tz_world.sql
   zip -q -9 "$DIST_DIR/valhalla-support.zip" admin.sqlite tz_world.sqlite
 )
 
-python3 - "$DIST_DIR/build-metadata.json" "$OSM_PBF_SHA256" <<'PY'
+python3 - "$DIST_DIR/build-metadata.json" "$OSM_PBF_SHA256" "$OSM_SOURCE_NAME" "$OSM_SOURCE_URL" "$OSM_SNAPSHOT" <<'PY'
 import json
 import sys
 from pathlib import Path
 
 output = Path(sys.argv[1])
-pbf_sha = sys.argv[2]
+pbf_sha, source_name, source_url, source_snapshot = sys.argv[2:]
 metadata = {
     "valhalla_engine": "3.9.2",
     "valhalla_mobile": "0.6.6",
@@ -226,7 +227,10 @@ metadata = {
     "protomaps_assets_commit": "028c18f713baecad011301ff7a69acc39bcc2ae7",
     "protomaps_style_package": "5.7.2",
     "pmtiles_cli": "1.31.2",
-    "geofabrik_philippines_pbf_sha256": pbf_sha,
+    "osm_source_name": source_name,
+    "osm_source_url": source_url,
+    "osm_source_pbf_sha256": pbf_sha,
+    "osm_source_snapshot": source_snapshot,
     "region_bounds": "124.8,11.1,125.2,11.4",
 }
 output.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
