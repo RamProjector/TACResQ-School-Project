@@ -155,6 +155,12 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
             with self.assertRaisesRegex(builder.PackageBuildError, "50 MiB object limit"):
                 builder.inspect_map_archive(self.dist / "tacloban-map.zip")
 
+    def test_package_build_ignores_unavailable_microsoft_apt_feed(self) -> None:
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/build-tacloban-offline-package.yml").read_text(encoding="utf-8")
+        self.assertIn('grep -q "packages.microsoft.com"', workflow)
+        self.assertIn('"$source_file.disabled"', workflow)
+        self.assertIn("sudo apt-get update", workflow)
+
     def test_manual_publish_is_opt_in_and_never_runs_on_push(self) -> None:
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/build-tacloban-offline-package.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)
