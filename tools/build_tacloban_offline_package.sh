@@ -76,7 +76,17 @@ mkdir -p "$BASEMAPS_DIR/tiles/data/sources"
 cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.pbf"
 (
   cd "$BASEMAPS_DIR/tiles"
-  mvn -q -DskipTests clean package
+  maven_attempt=1
+  until mvn -q -DskipTests -Dmaven.wagon.http.retryHandler.count=5 clean package; do
+    if [[ "$maven_attempt" -ge 5 ]]; then
+      echo "Pinned Protomaps Maven build failed after five bounded attempts." >&2
+      exit 1
+    fi
+    retry_delay=$((maven_attempt * 15))
+    echo "Maven dependency resolution failed; retrying in ${retry_delay}s (attempt $((maven_attempt + 1))/5)."
+    sleep "$retry_delay"
+    maven_attempt=$((maven_attempt + 1))
+  done
   JAR="$(find target -maxdepth 1 -type f -name '*-with-deps.jar' -print -quit)"
   if [[ -z "$JAR" ]]; then
     echo "Pinned Protomaps basemap build did not produce its executable JAR." >&2
