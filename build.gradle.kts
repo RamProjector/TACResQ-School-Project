@@ -18,7 +18,7 @@ buildscript {
         classpath("org.bouncycastle:bcpkix-jdk18on:1.87")
         classpath("org.bouncycastle:bcutil-jdk18on:1.87")
         classpath("org.jdom:jdom2:2.0.6.1")
-        classpath("com.google.guava:guava:33.7.2-jre")
+        classpath("com.google.guava:guava:33.8.0-jre")
         classpath("org.bitbucket.b_c:jose4j:0.9.7")
         classpath("org.apache.commons:commons-lang3:3.22.0")
         classpath("org.apache.httpcomponents:httpclient:4.5.14")
@@ -46,7 +46,7 @@ tasks.register("verifyBuildToolDependencySecurity") {
             "org.bouncycastle:bcpkix-jdk18on" to "1.87",
             "org.bouncycastle:bcutil-jdk18on" to "1.87",
             "org.jdom:jdom2" to "2.0.6.1",
-            "com.google.guava:guava" to "33.7.2-jre",
+            "com.google.guava:guava" to "33.8.0-jre",
             "org.bitbucket.b_c:jose4j" to "0.9.7",
             "org.apache.commons:commons-lang3" to "3.22.0",
             "org.apache.httpcomponents:httpclient" to "4.5.14",
