@@ -6,7 +6,7 @@ buildscript {
     dependencies {
         // Keep the Android build plugin and Kotlin compiler aligned with this toolchain.
         classpath("com.android.tools.build:gradle:9.5.2")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
         // Resolve the Compose compiler plugin implementation directly from Maven Central.
         // This avoids relying on the Gradle Plugin Portal marker during GitHub dependency submission.
         classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.4.21")
