@@ -31,7 +31,7 @@ jobs:
           version: 10.18.0
 
       - name: Set up Node.js with pnpm cache
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: pnpm
@@ -728,7 +728,7 @@ jobs:
 
       - name: Set up Node.js
         if: ${{ !cancelled() && steps.source-checkout.outcome == 'success' && steps.source-python.outcome == 'success' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: pnpm
@@ -1343,7 +1343,7 @@ jobs:
 
       - name: Set up Node.js for device verifier integration
         if: steps.scope.outputs.relevant == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
 
