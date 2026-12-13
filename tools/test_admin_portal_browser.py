@@ -998,6 +998,13 @@ def run_browser_tests(browser: Browser) -> list[str]:
     off_page.get_by_role("navigation", name="Admin sections").get_by_role("button", name="Security", exact=True).click()
     expect(off_page.get_by_text("OFF", exact=True)).to_be_visible()
     expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+
+    # Previously saved Security bookmarks must still resolve to the top-level
+    # Security destination after account protection was moved out of Settings.
+    off_page.goto(BASE_URL + "?adminPage=settings&adminSettings=security", wait_until="domcontentloaded")
+    expect(off_page.get_by_role("heading", name="Security", level=1)).to_be_visible(timeout=15000)
+    expect(off_page.get_by_role("switch", name="Administrator TOTP")).to_be_visible()
+    completed.append("legacy Settings → Sign-in & security bookmarks resolve to the top-level Security destination")
     completed.append("an AAL1 account with TOTP off can reach Security and sees the enable control")
     off_page.close()
 
@@ -1015,6 +1022,22 @@ def run_browser_tests(browser: Browser) -> list[str]:
     expect(page.get_by_role("heading", name="Users & roles", level=1)).to_be_visible()
     capture_admin_screen(page, "10-users-roles-mobile")
     completed.append("mobile Admin navigation opens, routes to Users & roles, closes, and fits a 390px viewport")
+
+    # The Security workspace has denser factor and session controls than the
+    # directory; verify its own mobile composition rather than inferring it
+    # from the shell's global overflow check.
+    page.get_by_role("button", name="Open navigation").click()
+    mobile_navigation = page.get_by_role("dialog", name="Primary navigation")
+    mobile_navigation.get_by_role("button", name="Security", exact=True).click()
+    expect(mobile_navigation).to_have_count(0)
+    expect(page.get_by_role("heading", name="Security", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="Account protection")).to_be_visible()
+    expect(page.get_by_role("heading", name="Session inventory")).to_be_visible()
+    security_overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    if security_overflow:
+        raise AssertionError("The Admin Security workspace overflows horizontally at 390px.")
+    capture_admin_screen(page, "11-security-mobile")
+    completed.append("Security account-protection and session-inventory sections fit a 390px viewport")
     page.close()
 
     # Login presentation remains responsive without horizontal overflow.
