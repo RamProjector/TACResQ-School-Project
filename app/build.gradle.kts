@@ -234,7 +234,7 @@ dependencies {
     add("implementation", "io.github.rallista:valhalla-mobile:0.6.6")
     add("implementation", "io.github.rallista:valhalla-models-config:0.6.0")
     add("implementation", "io.github.rallista:valhalla-models:0.6.0")
-    add("implementation", "com.squareup.moshi:moshi-kotlin:1.15.1")
+    add("implementation", "com.squareup.moshi:moshi-kotlin:1.15.2")
     add("implementation", "com.squareup.moshi:moshi-adapters:1.15.1")
     add("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     add("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
