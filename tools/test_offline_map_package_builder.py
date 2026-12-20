@@ -170,8 +170,11 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertIn('sudo chown "$(id -u):$(id -g)" "$DIST_DIR" "$DIST_DIR/valhalla_tiles.tar"', script)
         self.assertLess(script.index(marker), script.index('zip -q -9 "$DIST_DIR/valhalla-support.zip"'))
 
-    def test_package_build_retries_transient_maven_rate_limits(self) -> None:
+    def test_package_build_uses_google_central_mirror_and_bounded_retries(self) -> None:
         script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        self.assertIn("https://maven-central-asia.storage-download.googleapis.com/maven2/", script)
+        self.assertIn("<mirrorOf>central</mirrorOf>", script)
+        self.assertIn('mvn --settings "$MAVEN_SETTINGS"', script)
         self.assertIn("-Dmaven.wagon.http.retryHandler.count=5", script)
         self.assertIn("maven_attempt=1", script)
         self.assertIn('[[ "$maven_attempt" -ge 5 ]]', script)
