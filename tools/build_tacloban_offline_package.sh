@@ -75,10 +75,29 @@ git clone --filter=blob:none https://github.com/protomaps/basemaps.git "$BASEMAP
 git -C "$BASEMAPS_DIR" checkout "$PROTOMAPS_BASEMAPS_COMMIT"
 mkdir -p "$BASEMAPS_DIR/tiles/data/sources"
 cp "$DATA_DIR/tacloban.osm.pbf" "$BASEMAPS_DIR/tiles/data/sources/tacloban.osm.pbf"
+# Maven Central can return sustained HTTP 429 responses on hosted runners.
+# Use Google's synchronized Central mirror for this build without changing the
+# pinned upstream Protomaps source or its dependency versions.
+MAVEN_SETTINGS="$WORK_ROOT/maven-settings.xml"
+cat > "$MAVEN_SETTINGS" <<'SETTINGS'
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>google-maven-central-apac</id>
+      <name>Google Cloud Storage Maven Central mirror (Asia Pacific)</name>
+      <url>https://maven-central-asia.storage-download.googleapis.com/maven2/</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>
+SETTINGS
+
 (
   cd "$BASEMAPS_DIR/tiles"
   maven_attempt=1
-  until mvn -q -DskipTests -Dmaven.wagon.http.retryHandler.count=5 clean package; do
+  until mvn --settings "$MAVEN_SETTINGS" -q -DskipTests -Dmaven.wagon.http.retryHandler.count=5 clean package; do
     if [[ "$maven_attempt" -ge 5 ]]; then
       echo "Pinned Protomaps Maven build failed after five bounded attempts." >&2
       exit 1
