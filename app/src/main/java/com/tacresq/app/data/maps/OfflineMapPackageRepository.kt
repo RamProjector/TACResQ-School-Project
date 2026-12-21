@@ -33,6 +33,12 @@ data class OfflineMapPackageBounds(
     @SerializedName("north") val north: Double,
 )
 
+data class OfflineMapSupportChunk(
+    @SerializedName("path") val path: String,
+    @SerializedName("size_bytes") val sizeBytes: Long,
+    @SerializedName("sha256") val sha256: String,
+)
+
 data class OfflineMapPackageManifest(
     @SerializedName("schema_version") val schemaVersion: Int,
     @SerializedName("package_version") val packageVersion: String,
@@ -51,6 +57,7 @@ data class OfflineMapPackageManifest(
     @SerializedName("valhalla_support_size_bytes") val valhallaSupportSizeBytes: Long,
     @SerializedName("valhalla_support_extracted_size_bytes") val valhallaSupportExtractedSizeBytes: Long,
     @SerializedName("valhalla_support_sha256") val valhallaSupportSha256: String,
+    @SerializedName("valhalla_support_chunks") val valhallaSupportChunks: List<OfflineMapSupportChunk>,
     @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String,
     @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String,
     @SerializedName("min_zoom") val minZoom: Int,
@@ -122,6 +129,7 @@ class OfflineMapPackageRepository(
         @SerializedName("valhalla_support_size_bytes") val valhallaSupportSizeBytes: Long?,
         @SerializedName("valhalla_support_extracted_size_bytes") val valhallaSupportExtractedSizeBytes: Long?,
         @SerializedName("valhalla_support_sha256") val valhallaSupportSha256: String?,
+        @SerializedName("valhalla_support_chunks") val valhallaSupportChunks: List<OfflineMapSupportChunk>?,
         @SerializedName("valhalla_admin_sha256") val valhallaAdminSha256: String?,
         @SerializedName("valhalla_timezone_sha256") val valhallaTimezoneSha256: String?,
         @SerializedName("min_zoom") val minZoom: Int?,
@@ -189,6 +197,7 @@ class OfflineMapPackageRepository(
             var archiveFile: File? = null
             var graphArchiveFile: File? = null
             var supportArchiveFile: File? = null
+            val supportChunkFiles = mutableListOf<File>()
             var stagingDirectory: File? = null
             try {
                 val manifest = _state.value.manifest ?: fetchManifest()
@@ -240,13 +249,26 @@ class OfflineMapPackageRepository(
 
                 val supportArchive = File(installRoot, ".${manifest.packageVersion}-${UUID.randomUUID()}.support.zip.part")
                 supportArchiveFile = supportArchive
-                downloadArtifact(
-                    path = manifest.valhallaSupportPath,
-                    expectedSize = manifest.valhallaSupportSizeBytes,
-                    expectedSha256 = manifest.valhallaSupportSha256,
-                    destination = supportArchive,
-                    progressOffset = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes,
-                )
+                var supportProgress = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes
+                FileOutputStream(supportArchive).use { combined ->
+                    manifest.valhallaSupportChunks.forEachIndexed { index, chunk ->
+                        val chunkFile = File(installRoot, ".${manifest.packageVersion}-${UUID.randomUUID()}.support-chunk.part")
+                        supportChunkFiles += chunkFile
+                        downloadArtifact(
+                            path = chunk.path,
+                            expectedSize = chunk.sizeBytes,
+                            expectedSha256 = chunk.sha256,
+                            destination = chunkFile,
+                            progressOffset = supportProgress,
+                        )
+                        FileInputStream(chunkFile).use { input -> input.copyTo(combined) }
+                        supportProgress += chunk.sizeBytes
+                    }
+                    combined.fd.sync()
+                }
+                require(supportArchive.length() == manifest.valhallaSupportSizeBytes &&
+                    sha256(supportArchive) == manifest.valhallaSupportSha256
+                ) { "The reconstructed Valhalla support archive did not match its manifest." }
 
                 val staging = File(installRoot, ".staging-${manifest.packageVersion}-${UUID.randomUUID()}")
                 stagingDirectory = staging
@@ -301,6 +323,7 @@ class OfflineMapPackageRepository(
                 archiveFile?.delete()
                 graphArchiveFile?.delete()
                 supportArchiveFile?.delete()
+                supportChunkFiles.forEach(File::delete)
                 stagingDirectory?.deleteRecursively()
             }
         }
@@ -383,6 +406,7 @@ class OfflineMapPackageRepository(
             valhallaSupportSizeBytes = raw.valhallaSupportSizeBytes ?: 0L,
             valhallaSupportExtractedSizeBytes = raw.valhallaSupportExtractedSizeBytes ?: 0L,
             valhallaSupportSha256 = raw.valhallaSupportSha256.orEmpty().lowercase(Locale.ROOT),
+            valhallaSupportChunks = raw.valhallaSupportChunks.orEmpty(),
             valhallaAdminSha256 = raw.valhallaAdminSha256.orEmpty().lowercase(Locale.ROOT),
             valhallaTimezoneSha256 = raw.valhallaTimezoneSha256.orEmpty().lowercase(Locale.ROOT),
             minZoom = raw.minZoom ?: -1,
@@ -407,6 +431,15 @@ class OfflineMapPackageRepository(
         require(manifest.valhallaSupportPath == "$REGION_DIRECTORY/${manifest.packageVersion}/valhalla-support.zip") {
             "The Valhalla support-data path does not match its map package version."
         }
+        require(manifest.valhallaSupportChunks.isNotEmpty() &&
+            manifest.valhallaSupportChunks.size <= 8 &&
+            manifest.valhallaSupportChunks.all { chunk ->
+                chunk.path.startsWith("$REGION_DIRECTORY/${manifest.packageVersion}/valhalla-support.zip.part") &&
+                    chunk.sizeBytes in 1L..MAX_PACKAGE_BYTES &&
+                    SHA256_PATTERN.matches(chunk.sha256)
+            } &&
+            manifest.valhallaSupportChunks.sumOf { it.sizeBytes } == manifest.valhallaSupportSizeBytes
+        ) { "The Valhalla support archive chunks are invalid." }
         require(manifest.packageSizeBytes in 1L..MAX_PACKAGE_BYTES &&
             manifest.valhallaGraphSizeBytes in 1L..MAX_PACKAGE_BYTES &&
             manifest.valhallaSupportSizeBytes in 1L..MAX_PACKAGE_BYTES
