@@ -276,7 +276,6 @@ python3 "$ROOT/tools/build_offline_map_package.py" \
 mkdir -p "$ROOT/dist/tacresq-offline-map"
 cp "$DIST_DIR/tacloban-map.zip" "$ROOT/dist/tacresq-offline-map/"
 cp "$DIST_DIR/valhalla_tiles.tar" "$ROOT/dist/tacresq-offline-map/"
-cp "$DIST_DIR/valhalla-support.zip" "$ROOT/dist/tacresq-offline-map/"
 cp "$DIST_DIR"/valhalla-support.zip.part* "$ROOT/dist/tacresq-offline-map/"
 cp "$DIST_DIR/manifest.json" "$ROOT/dist/tacresq-offline-map/"
 cp "$DIST_DIR/build-metadata.json" "$ROOT/dist/tacresq-offline-map/"
