@@ -16,7 +16,7 @@ from typing import Any
 
 MAX_OBJECT_BYTES = 50 * 1024 * 1024
 MAX_MAP_EXTRACTED_BYTES = 160 * 1024 * 1024
-MAX_SUPPORT_EXTRACTED_BYTES = 100 * 1024 * 1024
+MAX_SUPPORT_EXTRACTED_BYTES = 160 * 1024 * 1024
 MAX_SUPPORT_ARCHIVE_BYTES = 200 * 1024 * 1024
 MAX_MAP_ARCHIVE_ENTRIES = 8_000
 MAX_GRAPH_ARCHIVE_ENTRIES = 100_000
@@ -210,7 +210,7 @@ def inspect_support_archive(path: Path) -> dict[str, Any]:
 
         extracted_size = len(admin) + len(timezone)
         if extracted_size > MAX_SUPPORT_EXTRACTED_BYTES:
-            raise PackageBuildError("Extracted Valhalla support archive exceeds the 100 MiB app limit")
+            raise PackageBuildError("Extracted Valhalla support archive exceeds the 160 MiB app limit")
 
         return {
             "valhalla_support_size_bytes": path.stat().st_size,
