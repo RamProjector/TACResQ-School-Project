@@ -5,7 +5,7 @@ client = (ROOT / "backend/web/src/lib/supabase.ts").read_text()
 page = (ROOT / "backend/web/src/pages/AdminConsole.tsx").read_text()
 component = (ROOT / "backend/web/src/components/AdminAccountSessions.tsx").read_text()
 styles = (ROOT / "backend/web/src/components/AdminAccountSessions.css").read_text()
-migration = (ROOT / "supabase/migrations/20261127020000_admin_session_inventory_read_rpc.sql").read_text()
+migration = (ROOT / "supabase/migrations/20261202054831_admin_session_inventory_read_rpc.sql").read_text()
 
 for marker in (
     "export interface AdminAuthSession",
