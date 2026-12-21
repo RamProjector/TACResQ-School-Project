@@ -221,7 +221,9 @@ def inspect_support_archive(path: Path) -> dict[str, Any]:
         }
 
 
-def split_support_archive(path: Path, *, chunk_bytes: int = 45 * 1024 * 1024) -> list[dict[str, Any]]:
+def split_support_archive(
+    path: Path, *, version: str, chunk_bytes: int = 45 * 1024 * 1024
+) -> list[dict[str, Any]]:
     """Split a validated support ZIP into independently uploadable storage objects."""
     chunks: list[dict[str, Any]] = []
     with path.open("rb") as source:
@@ -233,7 +235,7 @@ def split_support_archive(path: Path, *, chunk_bytes: int = 45 * 1024 * 1024) ->
             chunk_path = path.with_name(f"{path.name}.part{index:03d}")
             chunk_path.write_bytes(payload)
             chunks.append({
-                "path": f"tacloban/{path.parent.name}/{chunk_path.name}",
+                "path": f"tacloban/{version}/{chunk_path.name}",
                 "size_bytes": len(payload),
                 "sha256": sha256_bytes(payload),
             })
@@ -301,7 +303,7 @@ def build_manifest(
     map_info = inspect_map_archive(map_archive)
     graph_info = inspect_graph_archive(graph_archive)
     support_info = inspect_support_archive(support_archive)
-    support_chunks = split_support_archive(support_archive)
+    support_chunks = split_support_archive(support_archive, version=version)
 
     manifest: dict[str, Any] = {
         "schema_version": 1,
@@ -313,10 +315,7 @@ def build_manifest(
         "valhalla_graph_path": f"tacloban/{version}/valhalla_tiles.tar",
         **graph_info,
         "valhalla_support_path": f"tacloban/{version}/valhalla-support.zip",
-        "valhalla_support_chunks": [
-            {**chunk, "path": chunk["path"].replace(path.parent.name, version, 1)}
-            for chunk in support_chunks
-        ],
+        "valhalla_support_chunks": support_chunks,
         **support_info,
         "min_zoom": map_info["min_zoom"],
         "max_zoom": map_info["max_zoom"],
