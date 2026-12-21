@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase/migrations/20261209010000_requester_incident_location_pin_required.sql"
+MIGRATION = ROOT / "supabase/migrations/20261209142751_requester_incident_location_pin_required.sql"
 SQL = MIGRATION.read_text().lower()
 FUNCTION = SQL.split("as $function$", 1)[1].split("$function$;", 1)[0]
 
@@ -93,7 +93,7 @@ checks = {
 }
 
 
-ACL_MIGRATION = ROOT / "supabase/migrations/20261126100000_revoke_incident_trigger_function_client_execute.sql"
+ACL_MIGRATION = ROOT / "supabase/migrations/20261202054812_revoke_incident_trigger_function_client_execute.sql"
 ACL_SQL = ACL_MIGRATION.read_text().lower()
 assert ACL_MIGRATION.name < MIGRATION.name, "Trigger-function ACL hardening must precede the pin-required migration"
 assert "revoke all on function public.tacresq_require_incident_location()" in ACL_SQL
