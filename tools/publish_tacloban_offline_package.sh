@@ -19,7 +19,7 @@ done
 test -s "$MANIFEST" || { echo "Validated package manifest is missing." >&2; exit 1; }
 test -s "$DIST_DIR/tacloban-map.zip"
 test -s "$DIST_DIR/valhalla_tiles.tar"
-test -s "$DIST_DIR/valhalla-support.zip"
+test -s "$DIST_DIR/valhalla-support.zip.part000"
 
 AUTH_HEADER="Authorization: Bearer $SUPABASE_SECRET_KEY"
 APIKEY_HEADER="apikey: $SUPABASE_SECRET_KEY"
@@ -84,7 +84,18 @@ upload_immutable() {
 
 upload_immutable "$MAP_PATH" "$DIST_DIR/tacloban-map.zip" "application/zip"
 upload_immutable "$GRAPH_PATH" "$DIST_DIR/valhalla_tiles.tar" "application/x-tar"
-upload_immutable "$SUPPORT_PATH" "$DIST_DIR/valhalla-support.zip" "application/zip"
+while IFS= read -r chunk; do
+  chunk_path="$(jq -er '.path' <<<"$chunk")"
+  chunk_size="$(jq -er '.size_bytes' <<<"$chunk")"
+  chunk_sha="$(jq -er '.sha256' <<<"$chunk")"
+  [[ "$chunk_path" == "tacloban/$VERSION/valhalla-support.zip.part"* ]]
+  [[ "$chunk_size" -gt 0 && "$chunk_size" -le 47185920 ]]
+  chunk_file="$DIST_DIR/$(basename "$chunk_path")"
+  test -s "$chunk_file"
+  [[ "$(wc -c < "$chunk_file" | tr -d ' ')" == "$chunk_size" ]]
+  [[ "$(sha256sum "$chunk_file" | awk '{print $1}')" == "$chunk_sha" ]]
+  upload_immutable "$chunk_path" "$chunk_file" "application/octet-stream"
+done < <(jq -c '.valhalla_support_chunks[]' "$MANIFEST")
 
 echo "All versioned artifacts are present. Publishing the manifest last..."
 curl -fsS --retry 3 --retry-all-errors \
