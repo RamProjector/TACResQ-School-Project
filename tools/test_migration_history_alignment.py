@@ -5,6 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "supabase" / "migrations"
 
+# Snapshot of the connected TACResQ production migration ledger.
+# Keep this inventory synchronized only after a migration is applied and its
+# repository filename is aligned to the exact hosted version.
 EXPECTED = {
     "20261015080806_tacresq_core_schema.sql",
     "20261015081107_harden_rpc_exposure.sql",
@@ -107,8 +110,50 @@ EXPECTED = {
     "20261125020922_guard_active_assignment_targets.sql",
     "20261125020924_admin_website_account_lifecycle_controls.sql",
     "20261125020926_admin_account_lifecycle_compare_and_set.sql",
+    "20261125025825_read_only_account_profile_rls.sql",
+    "20261125030010_remove_legacy_fcm_active_account_policy.sql",
     "20261125030354_make_actor_role_lookup_read_only_safe.sql",
+    "20261202054812_revoke_incident_trigger_function_client_execute.sql",
+    "20261202054817_revoke_service_role_admin_audit_access.sql",
+    "20261202054819_restrict_profile_update_to_duty_status.sql",
+    "20261202054823_restrict_device_registry_sequences.sql",
+    "20261202054825_restrict_profile_insert_privilege.sql",
+    "20261202054829_revoke_legacy_incident_create_rpc_execute.sql",
+    "20261202054831_admin_session_inventory_read_rpc.sql",
+    "20261202054832_admin_investigation_api_operation_correlation.sql",
+    "20261202054835_admin_sensitive_session_revocation_guard.sql",
+    "20261202054839_add_auth_session_ids_to_audit_events.sql",
+    "20261202054842_admin_event_session_context.sql",
+    "20261202054844_admin_session_activity_feed.sql",
+    "20261202054847_admin_trace_context_correlation.sql",
+    "20261202054851_device_verifier_trusted_db_boundary.sql",
+    "20261202054853_admin_device_security_inventory_and_revocation.sql",
+    "20261202054901_user_device_self_service_and_bound_authorization.sql",
+    "20261202054902_device_verifier_failed_proof_attempt_limits.sql",
+    "20261202054907_require_recent_auth_for_device_recovery.sql",
+    "20261202054909_add_laravel_auth_audit_provider.sql",
+    "20261202054914_play_integrity_verifier_boundary.sql",
+    "20261202054916_admin_webauthn_step_up.sql",
+    "20261202054920_add_local_laravel_actor_to_api_operation_logs.sql",
+    "20261202054922_include_local_laravel_actor_in_admin_investigation_feed.sql",
+    "20261202054924_admin_device_security_trace_correlation.sql",
+    "20261202054925_admin_fcm_delivery_investigation.sql",
+    "20261202054929_admin_recovery_evidence_register.sql",
+    "20261202054930_admin_recovery_evidence_note_controls.sql",
+    "20261202054933_admin_attachment_inventory_rpc.sql",
+    "20261202054935_api_operation_audit_actor_correlation_columns.sql",
+    "20261202054939_admin_incident_chat_upload_telemetry.sql",
+    "20261202054942_admin_investigation_upload_telemetry.sql",
+    "20261202054943_admin_incident_chat_deletion_telemetry.sql",
+    "20261202054945_admin_recovery_restore_drill_note_guard.sql",
+    "20261202054949_admin_directory_email_masking.sql",
+    "20261202054951_device_history_event_ids.sql",
+    "20261202054952_reconcile_suspended_account_write_guards.sql",
+    "20261202054955_admin_device_security_session_correlation.sql",
+    "20261202054958_admin_incident_chat_download_telemetry.sql",
+    "20261202055000_restrict_public_client_sequence_privileges.sql",
     "20261202083437_requester_read_only_incident_authorization.sql",
+    "20261202091710_responder_incident_requester_contact_read.sql",
     "20261202194507_responder_session_presence_and_assignment_guard.sql",
     "20261202194516_harden_responder_presence_helper_access.sql",
     "20261202195750_use_statement_time_for_responder_presence_expiry.sql",
@@ -116,236 +161,38 @@ EXPECTED = {
     "20261202200630_align_claimable_presence_lifecycle_contract_format.sql",
     "20261202203012_preserve_suspension_race_error_for_presence_assignment.sql",
     "20261204054848_notify_dispatchers_of_new_requests.sql",
-    "20261205030000_fix_incident_media_storage_read_policy_path_match.sql",
-    "20261205040000_fix_incident_media_read_only_authorization.sql",
-    "20261205160000_incident_request_media_foundation.sql",
-    "20261205170000_incident_media_active_account_guard.sql",
-    "20261205180000_incident_media_suspended_write_guard.sql",
-    "20261205190000_allow_incident_media_uploads_during_active_incidents.sql",
-    "20261205230000_lock_down_private_media_edit_tables.sql",
+    "20261204213113_realtime_notification_delivery_ack.sql",
+    "20261204213115_notification_unread_keyset_pagination.sql",
+    "20261204213116_notification_human_acknowledgement.sql",
+    "20261205010539_incident_request_media_foundation.sql",
+    "20261205011020_incident_media_active_account_guard.sql",
+    "20261205011152_incident_media_suspended_write_guard.sql",
+    "20261205011223_allow_incident_media_uploads_during_active_incidents.sql",
+    "20261205024311_fix_incident_media_storage_read_policy_path_match.sql",
+    "20261205024715_fix_incident_media_read_only_authorization.sql",
+    "20261205051658_requester_pending_incident_media_edits.sql",
     "20261206115955_dispatcher_location_receipt_freshness.sql",
+    "20261207050522_self_service_profile_updates.sql",
+    "20261207050526_admin_account_profile_investigation_events.sql",
+    "20261207063307_require_verified_phone_for_profile.sql",
     "20261208211825_account_lifecycle_soft_delete.sql",
+    "20261208223934_public_incident_references.sql",
+    "20261209142751_requester_incident_location_pin_required.sql",
+    "20261221215908_responder_location_realtime_broadcast.sql",
+    "20261221215910_responder_location_idempotency_outbox.sql",
+    "20261221215930_tacresq_offline_map_package_storage.sql",
+    "20261221220039_lock_down_private_media_edit_tables.sql",
 }
-# EXPECTED is the repository's reviewed applied-source baseline. This is not a
-# live-ledger query and does not prove one-to-one version identity. The two
-# read-only account migrations below are already represented in the live ledger
-# under different versions; the trigger-grant migration is still a draft.
-PENDING = {
-    # 2026-12-10 responder-location Realtime and idempotent writer migrations are repository-only pending production approval.
-    "20261210022300_responder_location_realtime_broadcast.sql",
-    "20261210060000_responder_location_idempotency_outbox.sql",
-    # Private offline map package bucket; repository-only pending production approval.
-    "20261210120000_tacresq_offline_map_package_storage.sql",
-    # Logical changes are live under 20261125025825 and 20261125030010,
-    # but these repository filenames use different version identities.
-    "20261125120000_read_only_account_profile_rls.sql",
-    "20261125130000_remove_legacy_fcm_active_account_policy.sql",
-    # Live ledger uses 20261202091710 for this source migration filename.
-    "20261202170000_responder_incident_requester_contact_read.sql",
-    # PR #370: unapplied draft; must be regenerated with `supabase migration new`.
-    "20261126100000_revoke_incident_trigger_function_client_execute.sql",
-    # PR #370: repository-only forward migrations; do not deploy without approval.
-    "20261126160000_revoke_service_role_admin_audit_access.sql",
-    "20261126170000_restrict_profile_update_to_duty_status.sql",
-    "20261126180000_restrict_device_registry_sequences.sql",
-    "20261126190000_restrict_profile_insert_privilege.sql",
-    "20261127010000_revoke_legacy_incident_create_rpc_execute.sql",
-    "20261127020000_admin_session_inventory_read_rpc.sql",
-    "20261127030000_admin_investigation_api_operation_correlation.sql",
-    "20261127040000_admin_sensitive_session_revocation_guard.sql",
-    "20261127050000_add_auth_session_ids_to_audit_events.sql",
-    "20261127060000_admin_event_session_context.sql",
-    "20261127070000_admin_session_activity_feed.sql",
-    "20261127080000_admin_trace_context_correlation.sql",
-    # PR #370: private verifier foundation; requires an out-of-band login secret and is not deployed.
-    "20261127090000_device_verifier_trusted_db_boundary.sql",
-    "20261128100000_admin_device_security_inventory_and_revocation.sql",
-    "20261128110000_user_device_self_service_and_bound_authorization.sql",
-    "20261129100000_device_verifier_failed_proof_attempt_limits.sql",
-    "20261129110000_require_recent_auth_for_device_recovery.sql",
-    # PR #370: Laravel/Sanctum authentication operation source; repository-only until approval.
-    "20261129120000_add_laravel_auth_audit_provider.sql",
-    # PR #370: Play Integrity verifier migration; repository-only until rollout approval.
-    "20261129130000_play_integrity_verifier_boundary.sql",
-    # PR #370: WebAuthn MFA step-up for high-risk Admin mutations; owner config still required.
-    "20261129140000_admin_webauthn_step_up.sql",
-    # PR #370: distinct local Laravel actor attribution and protected feed projection.
-    "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
-    "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
-    # PR #370: protected Admin device-event request-trace correlation; repository-only until approval.
-    "20261130120000_admin_device_security_trace_correlation.sql",
-    # PR #370: protected Admin read-only FCM delivery investigation projection.
-    "20261130150000_admin_fcm_delivery_investigation.sql",
-    "20261130170000_admin_recovery_evidence_register.sql",
-    # PR #370: stable event IDs for owner-scoped Android device-history pagination.
-    "20261201040000_device_history_event_ids.sql",
-    # PR #370: evidence-note controls, attachment inventory, and audit correlation extensions.
-    "20261130220000_admin_recovery_evidence_note_controls.sql",
-    "20261130230000_admin_attachment_inventory_rpc.sql",
-    "20261130234000_api_operation_audit_actor_correlation_columns.sql",
-    "20261130235000_admin_incident_chat_upload_telemetry.sql",
-    "20261130235500_admin_investigation_upload_telemetry.sql",
-    "20261201010000_admin_incident_chat_deletion_telemetry.sql",
-    "20261201020000_admin_recovery_restore_drill_note_guard.sql",
-    "20261201030000_admin_directory_email_masking.sql",
-    "20261201050000_reconcile_suspended_account_write_guards.sql",
-    "20261201060000_admin_device_security_session_correlation.sql",
-    # PR #370: trusted incident-chat download receipt telemetry and Admin reader; not deployed.
-    "20261201070000_admin_incident_chat_download_telemetry.sql",
-    "20261201090000_restrict_public_client_sequence_privileges.sql",
-    # PR #387: Realtime-first per-device FCM fallback gate; repository-only until deployment approval.
-    "20261204110000_realtime_notification_delivery_ack.sql",
-    # PR #386: unread emergency keyset recovery; repository-only until deployment approval.
-    "20261205130000_notification_unread_keyset_pagination.sql",
-    # PR #386: human acknowledgement and actionable emergency-alert recovery; repository-only until deployment approval.
-    "20261205140000_notification_human_acknowledgement.sql",
-    # PR #386: human acknowledgement and actionable emergency-alert recovery; repository-only until approval.
-    "20261205140000_notification_human_acknowledgement.sql",
-    # Forward repair for media read authorization after the media foundation migration.
-    "20261205200000_incident_media_read_authorization_forward_fix.sql",
-    # PR #390: requester media edits remain unapplied until migration approval.
-    "20261205210000_requester_pending_incident_media_edits.sql",
-    # Public incident references: source migration is committed but not applied to hosted Supabase.
-    "20261207080000_public_incident_references.sql",
-        # PR #411: applied to hosted Supabase under the live ledger version alias below.
-    "20261207120000_self_service_profile_updates.sql",
-    "20261207130000_admin_account_profile_investigation_events.sql",
-    # Applied to hosted Supabase under the live ledger version alias below.
-    "20261207150000_require_verified_phone_for_profile.sql",
-    # PR #417: requester pin requirement; repository-only until reviewed and approved for deployment.
-    "20261209010000_requester_incident_location_pin_required.sql",
-}
-# These source files use local timestamps that differ from their live-ledger
-# versions. This reviewed alias map records identity, not byte-identical SQL.
-LIVE_VERSION_ALIASES = {
-    "20261125120000_read_only_account_profile_rls.sql": (
-        "20261125025825",
-        "read_only_account_profile_rls",
-    ),
-    "20261125130000_remove_legacy_fcm_active_account_policy.sql": (
-        "20261125030010",
-        "remove_legacy_fcm_active_account_policy",
-    ),
-    "20261202170000_responder_incident_requester_contact_read.sql": (
-        "20261202091710",
-        "responder_incident_requester_contact_read",
-    ),
-    "20261207120000_self_service_profile_updates.sql": (
-        "20261207050522",
-        "self_service_profile_updates",
-    ),
-    "20261207130000_admin_account_profile_investigation_events.sql": (
-        "20261207050526",
-        "admin_account_profile_investigation_events",
-    ),
-    "20261207150000_require_verified_phone_for_profile.sql": (
-        "20261207063307",
-        "require_verified_phone_for_profile",
-    ),
-}
-UNAPPLIED_DRAFTS = {
-    "20261126100000_revoke_incident_trigger_function_client_execute.sql",
-}
-# New forward migrations on PR #370. They are not present in the connected
-# project's migration ledger and must remain unapplied until explicit approval.
-UNAPPLIED_FORWARD_MIGRATIONS = {
-    "20261126160000_revoke_service_role_admin_audit_access.sql",
-    "20261126170000_restrict_profile_update_to_duty_status.sql",
-    "20261126180000_restrict_device_registry_sequences.sql",
-    "20261126190000_restrict_profile_insert_privilege.sql",
-    "20261127010000_revoke_legacy_incident_create_rpc_execute.sql",
-    "20261127020000_admin_session_inventory_read_rpc.sql",
-    "20261127030000_admin_investigation_api_operation_correlation.sql",
-    "20261127040000_admin_sensitive_session_revocation_guard.sql",
-    "20261127050000_add_auth_session_ids_to_audit_events.sql",
-    "20261127060000_admin_event_session_context.sql",
-    "20261127070000_admin_session_activity_feed.sql",
-    "20261127080000_admin_trace_context_correlation.sql",
-    "20261127090000_device_verifier_trusted_db_boundary.sql",
-    "20261128100000_admin_device_security_inventory_and_revocation.sql",
-    "20261128110000_user_device_self_service_and_bound_authorization.sql",
-
-    # PR #370: verifier challenge failure accounting; repository-only until approval.
-    "20261129100000_device_verifier_failed_proof_attempt_limits.sql",
-    # PR #370: recent-authentication guard for destructive device recovery; repository-only until approval.
-    "20261129110000_require_recent_auth_for_device_recovery.sql",
-    "20261129120000_add_laravel_auth_audit_provider.sql",
-    # PR #370: Play Integrity challenge/persistence routines; not deployed to hosted Supabase.
-    "20261129130000_play_integrity_verifier_boundary.sql",
-    # PR #370: WebAuthn MFA step-up; not deployed to hosted Supabase.
-    "20261129140000_admin_webauthn_step_up.sql",
-    # PR #370: local Laravel actor identity and Admin investigation feed projection.
-    "20261130100000_add_local_laravel_actor_to_api_operation_logs.sql",
-    "20261130110000_include_local_laravel_actor_in_admin_investigation_feed.sql",
-    "20261130120000_admin_device_security_trace_correlation.sql",
-    "20261130150000_admin_fcm_delivery_investigation.sql",
-    "20261130170000_admin_recovery_evidence_register.sql",
-    "20261201040000_device_history_event_ids.sql",
-    "20261130220000_admin_recovery_evidence_note_controls.sql",
-    "20261130230000_admin_attachment_inventory_rpc.sql",
-    "20261130234000_api_operation_audit_actor_correlation_columns.sql",
-    "20261130235000_admin_incident_chat_upload_telemetry.sql",
-    "20261130235500_admin_investigation_upload_telemetry.sql",
-    "20261201010000_admin_incident_chat_deletion_telemetry.sql",
-    "20261201020000_admin_recovery_restore_drill_note_guard.sql",
-    "20261201030000_admin_directory_email_masking.sql",
-    "20261201050000_reconcile_suspended_account_write_guards.sql",
-    "20261201060000_admin_device_security_session_correlation.sql",
-    # PR #370: trusted incident-chat download receipts and protected Admin reader; not deployed.
-    "20261201070000_admin_incident_chat_download_telemetry.sql",
-    "20261201090000_restrict_public_client_sequence_privileges.sql",
-    # PR #387: Realtime-first per-device FCM fallback gate; not deployed to hosted Supabase.
-    "20261204110000_realtime_notification_delivery_ack.sql",
-    # PR #386: unread emergency keyset recovery; not deployed to hosted Supabase.
-    "20261205130000_notification_unread_keyset_pagination.sql",
-    # PR #386: human acknowledgement and active emergency alert recovery; not deployed to hosted Supabase.
-    "20261205140000_notification_human_acknowledgement.sql",
-    # Incident-media read-only authorization and Storage path policy reassertion; not deployed.
-    "20261205200000_incident_media_read_authorization_forward_fix.sql",
-    # PR #390: requester media edit reservation/finalization RPCs; repository-only until approval.
-    "20261205210000_requester_pending_incident_media_edits.sql",
-    # Public incident references: do not apply to hosted Supabase until explicitly approved.
-    "20261207080000_public_incident_references.sql",
-    # PR #417: requester pin invariant; repository-only until review and deployment approval.
-    "20261209010000_requester_incident_location_pin_required.sql",
-    # 2026-12-10 responder-location migrations remain unapplied pending explicit production approval.
-    "20261210022300_responder_location_realtime_broadcast.sql",
-    "20261210060000_responder_location_idempotency_outbox.sql",
-    # Private offline map package bucket; repository-only pending production approval.
-    "20261210120000_tacresq_offline_map_package_storage.sql",
-}
-# The actor-role migration source is restored under its exact applied ledger
-# version and checked against the hosted function catalog. Do not add a second
-# migration version for the same live change.
 actual = {path.name for path in MIGRATIONS.glob("*.sql")}
-assert EXPECTED <= actual, (
-    f"Applied migration files missing from repository. Missing={sorted(EXPECTED - actual)}"
+assert actual == EXPECTED, (
+    f"Repository/production migration inventory mismatch. "
+    f"Missing={sorted(EXPECTED - actual)}; untracked={sorted(actual - EXPECTED)}"
 )
-assert actual <= EXPECTED | PENDING, (
-    f"Untracked migration files found. Unexpected={sorted(actual - (EXPECTED | PENDING))}"
+versions = [name[:14] for name in actual]
+assert all(version.isdigit() and len(version) == 14 for version in versions), (
+    "Every migration filename must start with a 14-digit version."
 )
-
-# Keep three distinct classes separate: exact applied-source baseline,
-# version aliases already represented in the live ledger, and genuinely
-# unapplied drafts. This test is static; it does not query the hosted ledger.
-assert PENDING == set(LIVE_VERSION_ALIASES) | UNAPPLIED_DRAFTS | UNAPPLIED_FORWARD_MIGRATIONS, (
-    "Pending migration inventory must be exactly the reviewed version aliases, "
-    "unapplied drafts, and unapplied forward migrations"
-)
-local_versions = {path[:14] for path in actual}
-for source_file, (live_version, live_name) in LIVE_VERSION_ALIASES.items():
-    assert source_file in actual, f"Missing migration source for live alias: {source_file}"
-    source_version = source_file[:14]
-    source_name = source_file[15:-4]
-    assert source_name == live_name, (
-        f"Alias name mismatch for {source_file}: expected {live_name}"
-    )
-    assert source_version != live_version, (
-        f"Alias {source_file} unexpectedly uses the live version {live_version}"
-    )
-    assert live_version not in local_versions, (
-        f"Live alias version {live_version} must not also exist as a local migration"
-    )
+assert len(versions) == len(set(versions)), "Duplicate migration version found."
 
 core = (MIGRATIONS / "20261015080806_tacresq_core_schema.sql").read_text()
 for required in (
@@ -367,7 +214,7 @@ assert "GRANT EXECUTE" not in location_guard.upper(), (
     "Trigger-only incident location function must not receive a direct EXECUTE grant."
 )
 
-trigger_grant_fix = (MIGRATIONS / "20261126100000_revoke_incident_trigger_function_client_execute.sql").read_text()
+trigger_grant_fix = (MIGRATIONS / "20261202054812_revoke_incident_trigger_function_client_execute.sql").read_text()
 for required in (
     "REVOKE ALL ON FUNCTION public.tacresq_require_incident_location()",
     "FROM PUBLIC, anon, authenticated, service_role",
@@ -593,7 +440,7 @@ for required in (
     assert required in location_fallback, f"Missing required SOS location database guard: {required}"
 assert "security definer" not in location_fallback
 trigger_grant_revoke = (
-    MIGRATIONS / "20261126100000_revoke_incident_trigger_function_client_execute.sql"
+    MIGRATIONS / "20261202054812_revoke_incident_trigger_function_client_execute.sql"
 ).read_text().lower()
 for required in (
     "revoke all on function public.tacresq_require_incident_location()",
@@ -724,7 +571,7 @@ print("PASS: dependency health RPC is a fixed-result SECURITY INVOKER with no ta
 # The final forward ACL reconciliation removes client access to both existing
 # and future public sequences, then catches public tables added after the
 # earlier account-lifecycle trigger installer.
-sequence_guard = (MIGRATIONS / "20261201090000_restrict_public_client_sequence_privileges.sql").read_text()
+sequence_guard = (MIGRATIONS / "20261202055000_restrict_public_client_sequence_privileges.sql").read_text()
 for required in (
     "REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public",
     "FROM PUBLIC, anon, authenticated",
