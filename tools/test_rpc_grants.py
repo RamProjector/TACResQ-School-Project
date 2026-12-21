@@ -98,7 +98,7 @@ LEGACY_INTERNAL_RPCS = {
     "api_create_incident_v3": r"\(text,\s*text,\s*double precision,\s*double precision,\s*real,\s*text,\s*timestamptz,\s*text\)",
 }
 LEGACY_REVOKE_MIGRATION = Path(
-    "supabase/migrations/20261127010000_revoke_legacy_incident_create_rpc_execute.sql"
+    "supabase/migrations/20261202054829_revoke_legacy_incident_create_rpc_execute.sql"
 ).read_text()
 for name, signature in LEGACY_INTERNAL_RPCS.items():
     revoke = re.compile(
@@ -298,7 +298,7 @@ assert re.search(
 # identity sequence, and Admin-only RPCs. The disposable replay adds catalog
 # assertions for the effective privileges and preserves authenticated grants.
 SERVICE_ROLE_SEQUENCE_MIGRATION = Path(
-    "supabase/migrations/20261126180000_restrict_device_registry_sequences.sql"
+    "supabase/migrations/20261202054823_restrict_device_registry_sequences.sql"
 ).read_text()
 RPC_OWNED_SEQUENCES = (
     "fcm_delivery_attempts_id_seq",
@@ -358,7 +358,7 @@ assert re.search(
 ), "Legacy service-role sequence paths must not retain setval capability"
 
 PG17_MAINTAIN_MIGRATION = Path(
-    "supabase/migrations/20261126170000_restrict_profile_update_to_duty_status.sql"
+    "supabase/migrations/20261202054819_restrict_profile_update_to_duty_status.sql"
 ).read_text()
 assert "server_version_num" in PG17_MAINTAIN_MIGRATION
 assert re.search(
@@ -380,7 +380,7 @@ assert "IN SCHEMA storage" not in PG17_MAINTAIN_MIGRATION, (
 )
 
 SERVICE_ROLE_ADMIN_MIGRATION = Path(
-    "supabase/migrations/20261126160000_revoke_service_role_admin_audit_access.sql"
+    "supabase/migrations/20261202054817_revoke_service_role_admin_audit_access.sql"
 ).read_text()
 assert re.search(
     r"REVOKE\s+ALL\s+PRIVILEGES\s+ON\s+TABLE\s+"
@@ -409,7 +409,7 @@ ADMIN_SERVICE_ROLE_FUNCTIONS = {
     "api_admin_set_user_role_internal": r"\(bigint,\s*text,\s*text\)",
 }
 DEVICE_SERVICE_ROLE_MIGRATION = Path(
-    "supabase/migrations/20261128100000_admin_device_security_inventory_and_revocation.sql"
+    "supabase/migrations/20261202054853_admin_device_security_inventory_and_revocation.sql"
 ).read_text()
 for function_name, signature in {
     "api_admin_list_device_security": r"\(integer,\s*integer,\s*text,\s*text\)",
@@ -421,7 +421,7 @@ for function_name, signature in {
     ), f"service_role must not retain direct EXECUTE on {function_name}"
 
 DEVICE_SELF_SERVICE_MIGRATION = Path(
-    "supabase/migrations/20261128110000_user_device_self_service_and_bound_authorization.sql"
+    "supabase/migrations/20261202054901_user_device_self_service_and_bound_authorization.sql"
 ).read_text()
 for function_name, signature in {
     "device_security_my_list_devices": r"\(integer,\s*integer\)",
@@ -457,7 +457,7 @@ assert (
     in Path("tools/test_supabase_migration_replay.sh").read_text()
 ), "Migration replay must model the hosted postgres/public service_role function default ACL"
 PROFILE_UPDATE_MIGRATION = Path(
-    "supabase/migrations/20261126170000_restrict_profile_update_to_duty_status.sql"
+    "supabase/migrations/20261202054819_restrict_profile_update_to_duty_status.sql"
 ).read_text()
 assert re.search(
     r"REVOKE\s+UPDATE\s+ON\s+TABLE\s+public\.profiles\s+FROM\s+authenticated\s*;",
