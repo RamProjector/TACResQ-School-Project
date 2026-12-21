@@ -209,8 +209,10 @@ class OfflineMapPackageRepositoryTest {
                 manifestJson.toByteArray()
             } else if (path.endsWith(".tar")) {
                 graphArchive
-            } else if (path.contains("support.zip.part")) {
-                supportArchive
+            } else if (path.endsWith("support.zip.part000")) {
+                supportArchive.copyOfRange(0, supportArchive.size / 2)
+            } else if (path.endsWith("support.zip.part001")) {
+                supportArchive.copyOfRange(supportArchive.size / 2, supportArchive.size)
             } else {
                 archive
             }
@@ -260,11 +262,20 @@ class OfflineMapPackageRepositoryTest {
             valhallaSupportExtractedSizeBytes = adminDatabase.size.toLong() + timezoneDatabase.size.toLong(),
             valhallaSupportSha256 = sha256(supportArchive),
             valhallaSupportChunks = listOf(
-                OfflineMapSupportChunk(
-                    path = "tacloban/$version/valhalla-support.zip.part000",
-                    sizeBytes = supportArchive.size.toLong(),
-                    sha256 = sha256(supportArchive),
-                ),
+                supportArchive.copyOfRange(0, supportArchive.size / 2).let { chunk ->
+                    OfflineMapSupportChunk(
+                        path = "tacloban/$version/valhalla-support.zip.part000",
+                        sizeBytes = chunk.size.toLong(),
+                        sha256 = sha256(chunk),
+                    )
+                },
+                supportArchive.copyOfRange(supportArchive.size / 2, supportArchive.size).let { chunk ->
+                    OfflineMapSupportChunk(
+                        path = "tacloban/$version/valhalla-support.zip.part001",
+                        sizeBytes = chunk.size.toLong(),
+                        sha256 = sha256(chunk),
+                    )
+                },
             ),
             valhallaAdminSha256 = sha256(adminDatabase),
             valhallaTimezoneSha256 = sha256(timezoneDatabase),
