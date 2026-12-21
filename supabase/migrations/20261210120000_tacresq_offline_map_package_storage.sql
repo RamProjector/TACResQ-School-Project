@@ -15,7 +15,7 @@ VALUES (
   false,
   52428800,
   ARRAY['application/json', 'application/zip', 'application/x-tar']::text[],
-  'disabled'
+  'DISABLED'
 )
 ON CONFLICT (id) DO NOTHING;
 
