@@ -431,13 +431,17 @@ class OfflineMapPackageRepository(
         require(manifest.valhallaSupportPath == "$REGION_DIRECTORY/${manifest.packageVersion}/valhalla-support.zip") {
             "The Valhalla support-data path does not match its map package version."
         }
+        val supportChunkPath = Regex(
+            "^$REGION_DIRECTORY/${Regex.escape(manifest.packageVersion)}/valhalla-support\\.zip\\.part[0-9]{3}$",
+        )
         require(manifest.valhallaSupportChunks.isNotEmpty() &&
             manifest.valhallaSupportChunks.size <= 8 &&
-            manifest.valhallaSupportChunks.all { chunk ->
-                chunk.path.startsWith("$REGION_DIRECTORY/${manifest.packageVersion}/valhalla-support.zip.part") &&
+            manifest.valhallaSupportChunks.mapIndexed { index, chunk ->
+                chunk.path.matches(supportChunkPath) &&
+                    chunk.path.endsWith("part${index.toString().padStart(3, '0')}") &&
                     chunk.sizeBytes in 1L..MAX_PACKAGE_BYTES &&
                     SHA256_PATTERN.matches(chunk.sha256)
-            } &&
+            }.all { it } &&
             manifest.valhallaSupportChunks.sumOf { it.sizeBytes } == manifest.valhallaSupportSizeBytes
         ) { "The Valhalla support archive chunks are invalid." }
         require(manifest.packageSizeBytes in 1L..MAX_PACKAGE_BYTES &&
