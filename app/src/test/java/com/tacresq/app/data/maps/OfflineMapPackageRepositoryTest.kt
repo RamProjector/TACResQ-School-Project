@@ -209,7 +209,7 @@ class OfflineMapPackageRepositoryTest {
                 manifestJson.toByteArray()
             } else if (path.endsWith(".tar")) {
                 graphArchive
-            } else if (path.endsWith("support.zip")) {
+            } else if (path.contains("support.zip.part")) {
                 supportArchive
             } else {
                 archive
@@ -259,6 +259,13 @@ class OfflineMapPackageRepositoryTest {
             valhallaSupportSizeBytes = supportArchive.size.toLong(),
             valhallaSupportExtractedSizeBytes = adminDatabase.size.toLong() + timezoneDatabase.size.toLong(),
             valhallaSupportSha256 = sha256(supportArchive),
+            valhallaSupportChunks = listOf(
+                OfflineMapSupportChunk(
+                    path = "tacloban/$version/valhalla-support.zip.part000",
+                    sizeBytes = supportArchive.size.toLong(),
+                    sha256 = sha256(supportArchive),
+                ),
+            ),
             valhallaAdminSha256 = sha256(adminDatabase),
             valhallaTimezoneSha256 = sha256(timezoneDatabase),
             minZoom = 0,
