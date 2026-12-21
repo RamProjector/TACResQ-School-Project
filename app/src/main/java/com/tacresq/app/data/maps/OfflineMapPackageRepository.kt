@@ -82,6 +82,18 @@ data class OfflineMapPackageState(
 )
 
 /**
+ * Includes the reassembled support archive and the largest in-flight chunk. Chunks are deleted
+ * as soon as they have been verified and appended, so only one chunk needs temporary space.
+ */
+internal fun requiredOfflineMapInstallSpace(manifest: OfflineMapPackageManifest): Long {
+    val largestSupportChunk = manifest.valhallaSupportChunks.maxOfOrNull { it.sizeBytes } ?: 0L
+    return manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes +
+        manifest.valhallaSupportSizeBytes + largestSupportChunk +
+        manifest.mapExtractedSizeBytes + manifest.valhallaSupportExtractedSizeBytes +
+        20L * 1024L * 1024L
+}
+
+/**
  * Downloads a versioned, authenticated PMTiles package from Supabase Storage and installs it
  * atomically. The archive contains the PMTiles file, a local MapLibre style, fonts, sprites, and
  * their licenses. No map tile downloads are made from OpenFreeMap by the Android client.
@@ -212,9 +224,7 @@ class OfflineMapPackageRepository(
                     return@withLock Result.success(Unit)
                 }
 
-                val requiredSpace = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes +
-                    manifest.valhallaSupportSizeBytes + manifest.mapExtractedSizeBytes +
-                    manifest.valhallaSupportExtractedSizeBytes + 20L * 1024L * 1024L
+                val requiredSpace = requiredOfflineMapInstallSpace(manifest)
                 installRoot.mkdirs()
                 if (installRoot.usableSpace < requiredSpace) {
                     throw IOException("Free at least ${formatMegabytes(requiredSpace)} of device storage before installing the offline map.")
@@ -262,6 +272,10 @@ class OfflineMapPackageRepository(
                             progressOffset = supportProgress,
                         )
                         FileInputStream(chunkFile).use { input -> input.copyTo(combined) }
+                        if (!chunkFile.delete()) {
+                            throw IOException("A verified Valhalla support chunk could not be removed after reassembly.")
+                        }
+                        supportChunkFiles.remove(chunkFile)
                         supportProgress += chunk.sizeBytes
                     }
                     combined.fd.sync()
