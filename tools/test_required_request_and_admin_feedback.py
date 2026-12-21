@@ -25,8 +25,8 @@ assert "requesterLocationRequirementError(hasFreshPin = false)" in requester
 assert "if (fix == null)" in requester
 assert "freshFix != null && requesterActionsEnabled" in requester
 assert 'Text("Landmark or access detail (optional)")' in requester
-assert "landmark notes cannot replace coordinates" in (ROOT / "supabase/migrations/20261209010000_requester_incident_location_pin_required.sql").read_text().lower()
-assert "before insert or update of" in (ROOT / "supabase/migrations/20261209010000_requester_incident_location_pin_required.sql").read_text().lower()
+assert "landmark notes cannot replace coordinates" in (ROOT / "supabase/migrations/20261209142751_requester_incident_location_pin_required.sql").read_text().lower()
+assert "before insert or update of" in (ROOT / "supabase/migrations/20261209142751_requester_incident_location_pin_required.sql").read_text().lower()
 
 # Registration requires all requester identity/contact/credential fields.
 for field in ("name.isBlank()", "email.isBlank()", "phone.isBlank()", "password.isBlank()"):
