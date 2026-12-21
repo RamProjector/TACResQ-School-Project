@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-migration = (ROOT / "supabase/migrations/20261125120000_read_only_account_profile_rls.sql").read_text().lower()
+migration = (ROOT / "supabase/migrations/20261125025825_read_only_account_profile_rls.sql").read_text().lower()
 runtime = (ROOT / "tools/test_read_only_account_profile_rls.sql").read_text().lower()
 
 for required in (
