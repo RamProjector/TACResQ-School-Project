@@ -219,6 +219,28 @@ def inspect_support_archive(path: Path) -> dict[str, Any]:
         }
 
 
+def split_support_archive(path: Path, *, chunk_bytes: int = 45 * 1024 * 1024) -> list[dict[str, Any]]:
+    """Split a validated support ZIP into independently uploadable storage objects."""
+    chunks: list[dict[str, Any]] = []
+    with path.open("rb") as source:
+        index = 0
+        while True:
+            payload = source.read(chunk_bytes)
+            if not payload:
+                break
+            chunk_path = path.with_name(f"{path.name}.part{index:03d}")
+            chunk_path.write_bytes(payload)
+            chunks.append({
+                "path": f"tacloban/{path.parent.name}/{chunk_path.name}",
+                "size_bytes": len(payload),
+                "sha256": sha256_bytes(payload),
+            })
+            index += 1
+    if not chunks:
+        raise PackageBuildError("Valhalla support archive produced no upload chunks")
+    return chunks
+
+
 def geojson_bounds(path: Path) -> dict[str, float]:
     try:
         geojson = json.loads(path.read_text(encoding="utf-8"))
@@ -277,6 +299,7 @@ def build_manifest(
     map_info = inspect_map_archive(map_archive)
     graph_info = inspect_graph_archive(graph_archive)
     support_info = inspect_support_archive(support_archive)
+    support_chunks = split_support_archive(support_archive)
 
     manifest: dict[str, Any] = {
         "schema_version": 1,
@@ -288,6 +311,10 @@ def build_manifest(
         "valhalla_graph_path": f"tacloban/{version}/valhalla_tiles.tar",
         **graph_info,
         "valhalla_support_path": f"tacloban/{version}/valhalla-support.zip",
+        "valhalla_support_chunks": [
+            {**chunk, "path": chunk["path"].replace(path.parent.name, version, 1)}
+            for chunk in support_chunks
+        ],
         **support_info,
         "min_zoom": map_info["min_zoom"],
         "max_zoom": map_info["max_zoom"],
