@@ -170,6 +170,18 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertIn('sudo chown "$(id -u):$(id -g)" "$DIST_DIR" "$DIST_DIR/valhalla_tiles.tar"', script)
         self.assertLess(script.index(marker), script.index('zip -q -9 "$DIST_DIR/valhalla-support.zip"'))
 
+    def test_map_archive_is_packaged_after_valhalla_container_and_route_smoke_test(self) -> None:
+        script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
+        package_map = script.index('zip -qr -9 "$DIST_DIR/tacloban-map.zip" .')
+        valhalla_build = script.index('valhalla_build_extract -c /work/valhalla.json -v')
+        route_smoke = script.index('Smoke-testing a synthetic Tacloban-to-Palo route')
+        archive_validation = script.index('unzip -tq "$DIST_DIR/tacloban-map.zip"')
+        manifest = script.index('python3 "$ROOT/tools/build_offline_map_package.py"')
+        self.assertLess(valhalla_build, package_map)
+        self.assertLess(route_smoke, package_map)
+        self.assertLess(package_map, archive_validation)
+        self.assertLess(archive_validation, manifest)
+
     def test_package_build_uses_google_central_mirror_and_bounded_retries(self) -> None:
         script = (Path(__file__).resolve().parent / "build_tacloban_offline_package.sh").read_text(encoding="utf-8")
         self.assertIn("https://maven-central-asia.storage-download.googleapis.com/maven2/", script)
