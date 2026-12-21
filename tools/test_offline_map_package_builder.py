@@ -128,6 +128,17 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertEqual(manifest["min_zoom"], 3)
         self.assertEqual(manifest["max_zoom"], 15)
 
+    def test_manifest_splits_support_archive_into_storage_safe_chunks(self) -> None:
+        support = self.dist / "valhalla-support.zip"
+        support.write_bytes(b"x" * 100)
+        chunks = builder.split_support_archive(support, chunk_bytes=40)
+        self.assertEqual([chunk["size_bytes"] for chunk in chunks], [40, 40, 20])
+        self.assertTrue(all(chunk["size_bytes"] <= 45 * 1024 * 1024 for chunk in chunks))
+        self.assertEqual(
+            [Path(self.dist / f"valhalla-support.zip.part{i:03d}").read_bytes() for i in range(3)],
+            [b"x" * 40, b"x" * 40, b"x" * 20],
+        )
+
     def test_rejects_invalid_pmtiles_zoom_range(self) -> None:
         self.write_map_archive(min_zoom=16, max_zoom=15)
         with self.assertRaisesRegex(builder.PackageBuildError, "invalid PMTiles zoom range"):
