@@ -170,10 +170,6 @@ Full license text: https://opendatacommons.org/licenses/odbl/1-0/
 Attribution and share-alike obligations apply to this derived database.
 LICENSE
 cp "$DIST_DIR/tacloban.pmtiles" "$MAP_DIR/tacloban.pmtiles"
-(
-  cd "$MAP_DIR"
-  zip -qr -9 "$DIST_DIR/tacloban-map.zip" .
-)
 
 echo "Building the Valhalla 3.9.2 graph to match TACResQ's Valhalla Mobile 0.6.6 runtime..."
 docker pull "$VALHALLA_IMAGE"
@@ -228,6 +224,16 @@ legs = trip.get("legs") or []
 if trip.get("status") != 0 or not legs:
     raise SystemExit("Valhalla route smoke test returned no successful route")
 PY
+
+# Package the map after the Valhalla containers have finished using the shared
+# WORK_ROOT bind mount. This keeps the validated map ZIP from being affected by
+# container-side filesystem operations in the build workspace.
+(
+  cd "$MAP_DIR"
+  zip -qr -9 "$DIST_DIR/tacloban-map.zip" .
+)
+test -s "$DIST_DIR/tacloban-map.zip"
+unzip -tq "$DIST_DIR/tacloban-map.zip"
 
 mkdir -p "$WORK_ROOT/support"
 cp "$WORK_ROOT/valhalla_tiles/admins.sqlite" "$WORK_ROOT/support/admin.sqlite"
