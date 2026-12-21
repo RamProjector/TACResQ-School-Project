@@ -97,7 +97,7 @@ class OfflineMapPackageRepository(
         const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
         private const val MAX_MANIFEST_BYTES = 64L * 1024L
         private const val MAX_EXTRACTED_BYTES = 160L * 1024L * 1024L
-        private const val MAX_SUPPORT_EXTRACTED_BYTES = 100L * 1024L * 1024L
+        private const val MAX_SUPPORT_EXTRACTED_BYTES = 160L * 1024L * 1024L
         private const val MAX_ARCHIVE_ENTRIES = 8_000
         private const val REGION_DIRECTORY = "tacloban"
         private const val PMTILES_FILE = "tacloban.pmtiles"
