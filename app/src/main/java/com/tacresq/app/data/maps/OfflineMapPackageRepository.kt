@@ -442,9 +442,9 @@ class OfflineMapPackageRepository(
         ) { "The Valhalla support archive chunks are invalid." }
         require(manifest.packageSizeBytes in 1L..MAX_PACKAGE_BYTES &&
             manifest.valhallaGraphSizeBytes in 1L..MAX_PACKAGE_BYTES &&
-            manifest.valhallaSupportSizeBytes in 1L..MAX_PACKAGE_BYTES
+            manifest.valhallaSupportSizeBytes in 1L..(MAX_PACKAGE_BYTES * 8L)
         ) {
-            "Each offline map or routing artifact must fit the 50 MB Supabase Storage file limit."
+            "Offline map and routing artifacts exceed their supported storage limits."
         }
         require(manifest.mapExtractedSizeBytes in 1L..MAX_EXTRACTED_BYTES) {
             "The extracted offline map package exceeds the supported size."
