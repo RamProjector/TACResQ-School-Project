@@ -21,6 +21,19 @@ import java.util.zip.ZipOutputStream
 
 class OfflineMapPackageRepositoryTest {
     @Test
+    fun installSpaceIncludesTheLargestTemporarySupportChunk() {
+        val fixture = packageFixture(version = "2026.12.10.1")
+        val manifest = Gson().fromJson(fixture.manifestJson, OfflineMapPackageManifest::class.java)
+        val largestChunk = manifest.valhallaSupportChunks.maxOf { it.sizeBytes }
+        val expected = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes +
+            manifest.valhallaSupportSizeBytes + largestChunk +
+            manifest.mapExtractedSizeBytes + manifest.valhallaSupportExtractedSizeBytes +
+            20L * 1024L * 1024L
+
+        assertEquals(expected, requiredOfflineMapInstallSpace(manifest))
+    }
+
+    @Test
     fun installsVerifiedPackageAndResolvesAllLocalStylePaths() = runBlocking {
         val root = createTempDirectory()
         try {
