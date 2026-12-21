@@ -121,6 +121,8 @@ class OfflineMapPackageBuilderTests(unittest.TestCase):
         self.assertEqual(manifest["package_path"], "tacloban/2026.12.10.1/tacloban-map.zip")
         self.assertEqual(manifest["valhalla_graph_path"], "tacloban/2026.12.10.1/valhalla_tiles.tar")
         self.assertEqual(manifest["valhalla_support_path"], "tacloban/2026.12.10.1/valhalla-support.zip")
+        self.assertTrue(manifest["valhalla_support_chunks"])
+        self.assertTrue(all(chunk["path"].startswith("tacloban/2026.12.10.1/") for chunk in manifest["valhalla_support_chunks"]))
         self.assertEqual(manifest["bounds"], {"west": 124.8, "south": 11.1, "east": 125.2, "north": 11.4})
         self.assertEqual(manifest["build_metadata"]["valhalla_engine"], "3.9.2")
         self.assertTrue((self.dist / "manifest.json").is_file())
