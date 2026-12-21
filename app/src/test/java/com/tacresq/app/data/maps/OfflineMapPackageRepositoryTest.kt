@@ -21,6 +21,19 @@ import java.util.zip.ZipOutputStream
 
 class OfflineMapPackageRepositoryTest {
     @Test
+    fun installSpaceIncludesTheLargestTemporarySupportChunk() {
+        val fixture = packageFixture(version = "2026.12.10.1")
+        val manifest = Gson().fromJson(fixture.manifestJson, OfflineMapPackageManifest::class.java)
+        val largestChunk = manifest.valhallaSupportChunks.maxOf { it.sizeBytes }
+        val expected = manifest.packageSizeBytes + manifest.valhallaGraphSizeBytes +
+            manifest.valhallaSupportSizeBytes + largestChunk +
+            manifest.mapExtractedSizeBytes + manifest.valhallaSupportExtractedSizeBytes +
+            20L * 1024L * 1024L
+
+        assertEquals(expected, requiredOfflineMapInstallSpace(manifest))
+    }
+
+    @Test
     fun installsVerifiedPackageAndResolvesAllLocalStylePaths() = runBlocking {
         val root = createTempDirectory()
         try {
@@ -47,6 +60,28 @@ class OfflineMapPackageRepositoryTest {
             assertTrue(repository.loadInstalledValhallaTileExtractPath()?.endsWith("valhalla_tiles.tar") == true)
             assertNotNull(repository.loadInstalledValhallaSupportPaths())
             assertTrue(File(installRoot, "2026.12.10.1/LICENSES/ODbL.txt").isFile)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun repairsCorruptedInstalledPackageWhenTheManifestVersionIsUnchanged() = runBlocking {
+        val root = createTempDirectory()
+        try {
+            val fixture = packageFixture(version = "2026.12.10.1")
+            val api = FakeOfflineMapApi(fixture.manifestJson, fixture.archive, fixture.graphArchive, fixture.supportArchive)
+            val repository = OfflineMapPackageRepository(root, api)
+
+            assertTrue(repository.refresh().isSuccess)
+            assertTrue(repository.downloadAndInstall().isSuccess)
+            val graph = File(root, "offline-maps/tacloban/2026.12.10.1/valhalla_tiles.tar")
+            graph.writeBytes("corrupted graph".toByteArray())
+            assertEquals(null, repository.loadInstalledValhallaPackage())
+
+            assertTrue(repository.downloadAndInstall().isSuccess)
+            assertTrue(graph.readBytes().contentEquals(fixture.graphArchive))
+            assertNotNull(repository.loadInstalledValhallaPackage())
         } finally {
             root.deleteRecursively()
         }
@@ -187,8 +222,10 @@ class OfflineMapPackageRepositoryTest {
                 manifestJson.toByteArray()
             } else if (path.endsWith(".tar")) {
                 graphArchive
-            } else if (path.endsWith("support.zip")) {
-                supportArchive
+            } else if (path.endsWith("support.zip.part000")) {
+                supportArchive.copyOfRange(0, supportArchive.size / 2)
+            } else if (path.endsWith("support.zip.part001")) {
+                supportArchive.copyOfRange(supportArchive.size / 2, supportArchive.size)
             } else {
                 archive
             }
@@ -237,6 +274,22 @@ class OfflineMapPackageRepositoryTest {
             valhallaSupportSizeBytes = supportArchive.size.toLong(),
             valhallaSupportExtractedSizeBytes = adminDatabase.size.toLong() + timezoneDatabase.size.toLong(),
             valhallaSupportSha256 = sha256(supportArchive),
+            valhallaSupportChunks = listOf(
+                supportArchive.copyOfRange(0, supportArchive.size / 2).let { chunk ->
+                    OfflineMapSupportChunk(
+                        path = "tacloban/$version/valhalla-support.zip.part000",
+                        sizeBytes = chunk.size.toLong(),
+                        sha256 = sha256(chunk),
+                    )
+                },
+                supportArchive.copyOfRange(supportArchive.size / 2, supportArchive.size).let { chunk ->
+                    OfflineMapSupportChunk(
+                        path = "tacloban/$version/valhalla-support.zip.part001",
+                        sizeBytes = chunk.size.toLong(),
+                        sha256 = sha256(chunk),
+                    )
+                },
+            ),
             valhallaAdminSha256 = sha256(adminDatabase),
             valhallaTimezoneSha256 = sha256(timezoneDatabase),
             minZoom = 0,

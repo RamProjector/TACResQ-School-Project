@@ -47,9 +47,12 @@ class ValhallaLocalRoutingProvider internal constructor(
     private val gson = Gson()
     private val engineLock = Any()
     private var engine: ValhallaEngineAdapter? = null
-    private var enginePackageVersion: String? = null
+    private var enginePackageFingerprint: String? = null
 
-    override suspend fun providerDisclosure(): Result<RouteProviderDisclosure> {
+    override suspend fun providerDisclosure(incidentId: Long): Result<RouteProviderDisclosure> {
+        if (incidentId <= 0L) {
+            return Result.failure(IllegalArgumentException("A valid incident is required to verify its routing provider."))
+        }
         val installedPackage = packageSource.loadInstalledValhallaPackage()
             ?: return Result.failure(
                 IllegalStateException("No verified Tacloban offline routing package is installed."),
@@ -78,20 +81,20 @@ class ValhallaLocalRoutingProvider internal constructor(
                 ?: return@withContext Result.failure(
                     IllegalStateException("Install the verified Tacloban offline package to enable on-device routing."),
                 )
-            val packageVersion = installedPackage.version
+            val packageFingerprint = installedPackage.fingerprint
 
             val responseJson = synchronized(engineLock) {
-                if (engine == null || enginePackageVersion != packageVersion) {
+                if (engine == null || enginePackageFingerprint != packageFingerprint) {
                     engine?.close()
                     engine = null
-                    enginePackageVersion = null
+                    enginePackageFingerprint = null
                     val newEngine = engineFactory.create(
                         installedPackage.tileExtractPath,
                         installedPackage.adminDatabasePath,
                         installedPackage.timezoneDatabasePath,
                     )
                     engine = newEngine
-                    enginePackageVersion = packageVersion
+                    enginePackageFingerprint = packageFingerprint
                 }
                 checkNotNull(engine).routeRaw(buildRequestJson(origin, destination, mode))
             }
@@ -168,7 +171,7 @@ class ValhallaLocalRoutingProvider internal constructor(
         synchronized(engineLock) {
             runCatching { engine?.close() }
             engine = null
-            enginePackageVersion = null
+            enginePackageFingerprint = null
         }
     }
 

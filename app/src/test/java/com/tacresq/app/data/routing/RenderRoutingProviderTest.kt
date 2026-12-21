@@ -35,6 +35,7 @@ class RenderRoutingProviderTest {
         }
         val now = 1_800_000_000_000L
         val provider = RenderRoutingProvider(service, { "supabase-access-token" }) { now }
+        provider.providerDisclosure(42L).getOrThrow()
 
         val result = provider.route(
             RouteCoordinate(11.2443, 125.0030),
@@ -129,6 +130,7 @@ class RenderRoutingProviderTest {
             )
         }
         val provider = RenderRoutingProvider(noGeometry, { "token" })
+        provider.providerDisclosure(42L).getOrThrow()
 
         val response = provider.route(
             RouteCoordinate(11.2443, 125.0030),
@@ -171,7 +173,9 @@ class RenderRoutingProviderTest {
             )
         }
 
-        val result = RenderRoutingProvider(service, { "token" }).route(
+        val provider = RenderRoutingProvider(service, { "token" })
+        provider.providerDisclosure(42L).getOrThrow()
+        val result = provider.route(
             RouteCoordinate(11.2443, 125.0030),
             RouteCoordinate(11.25, 125.01),
             RouteMode.DRIVING,
@@ -180,6 +184,32 @@ class RenderRoutingProviderTest {
 
         assertFalse(result.isSuccess)
         assertEquals("In-app routing is not configured.", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun refusesRouteCoordinatesUntilIncidentDisclosureIsVerified() = runBlocking {
+        var routeCalled = false
+        val service = object : TestRenderRoutingService() {
+            override suspend fun routePreview(
+                request: RenderRouteRequest,
+                authorization: String,
+            ): Response<RenderRouteResponse> {
+                routeCalled = true
+                return Response.success(emptyRoute())
+            }
+        }
+        val provider = RenderRoutingProvider(service, { "session-token" })
+
+        val result = provider.route(
+            RouteCoordinate(11.0, 125.0),
+            RouteCoordinate(11.1, 125.1),
+            RouteMode.DRIVING,
+            incidentId = 42L,
+        )
+
+        assertFalse(result.isSuccess)
+        assertTrue(result.exceptionOrNull()?.message?.contains("Verify the routing provider") == true)
+        assertFalse(routeCalled)
     }
 
     @Test
@@ -206,7 +236,7 @@ class RenderRoutingProviderTest {
         }
 
         val provider = RenderRoutingProvider(service, { "session-token" })
-        val disclosure = provider.providerDisclosure()
+        val disclosure = provider.providerDisclosure(42L)
 
         assertTrue(disclosure.isSuccess)
         assertEquals("private_osrm", disclosure.getOrThrow().providerId)
@@ -221,6 +251,50 @@ class RenderRoutingProviderTest {
         )
         assertTrue(route.isSuccess)
         assertEquals("private_osrm", capturedRouteRequest?.expectedProviderId)
+    }
+
+    @Test
+    fun keepsExternalProviderDisclosureIsolatedAcrossIncidents() = runBlocking {
+        val routeRequests = mutableListOf<RenderRouteRequest>()
+        var disclosureCount = 0
+        val service = object : TestRenderRoutingService() {
+            override suspend fun routeProviderDisclosure(
+                authorization: String,
+            ): Response<RenderRouteProviderDisclosureResponse> {
+                disclosureCount += 1
+                return Response.success(
+                    RenderRouteProviderDisclosureResponse(
+                        if (disclosureCount == 1) "private_osrm" else "geoapify",
+                    ),
+                )
+            }
+
+            override suspend fun routePreview(
+                request: RenderRouteRequest,
+                authorization: String,
+            ): Response<RenderRouteResponse> {
+                routeRequests += request
+                return Response.success(emptyRoute())
+            }
+        }
+        val provider = RenderRoutingProvider(service, { "session-token" })
+
+        assertEquals("private_osrm", provider.providerDisclosure(41L).getOrThrow().providerId)
+        assertEquals("geoapify", provider.providerDisclosure(42L).getOrThrow().providerId)
+        assertTrue(provider.route(
+            RouteCoordinate(11.0, 125.0),
+            RouteCoordinate(11.1, 125.1),
+            RouteMode.DRIVING,
+            incidentId = 41L,
+        ).isSuccess)
+        assertTrue(provider.route(
+            RouteCoordinate(11.0, 125.0),
+            RouteCoordinate(11.1, 125.1),
+            RouteMode.DRIVING,
+            incidentId = 42L,
+        ).isSuccess)
+
+        assertEquals(listOf("private_osrm", "geoapify"), routeRequests.map { it.expectedProviderId })
     }
 
     private abstract class TestRenderRoutingService : RenderRoutingService {

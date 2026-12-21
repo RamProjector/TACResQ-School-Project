@@ -26,7 +26,7 @@ class ValhallaLocalRoutingProviderTest {
             ioDispatcher = Dispatchers.Unconfined,
         )
 
-        val disclosure = provider.providerDisclosure().getOrThrow()
+        val disclosure = provider.providerDisclosure(41L).getOrThrow()
         assertTrue(disclosure.isOnDevice())
         assertNull(disclosure.consentRecipient())
 
@@ -69,6 +69,28 @@ class ValhallaLocalRoutingProviderTest {
         assertFalse(factory.engines.last().closed)
         provider.close()
         assertTrue(factory.engines.last().closed)
+    }
+
+    @Test
+    fun rebuildsEngineWhenSameVersionPackageArtifactsAreRepaired() = runBlocking {
+        val points = listOf(RouteCoordinate(11.25, 125.0), RouteCoordinate(11.251, 125.002))
+        val factory = FakeEngineFactory(routeResponse(points))
+        val source = FakePackageSource(installedPackage("2026.12.10.1", fingerprint = "original"))
+        val provider = ValhallaLocalRoutingProvider(
+            packageSource = source,
+            engineFactory = factory,
+            clockMillis = { 1_800_000_000_000L },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+        provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).getOrThrow()
+        source.current = installedPackage("2026.12.10.1", fingerprint = "repaired")
+        provider.route(points.first(), points.last(), RouteMode.DRIVING, 41L).getOrThrow()
+
+        assertEquals(2, factory.engines.size)
+        assertTrue(factory.engines.first().closed)
+        assertFalse(factory.engines.last().closed)
+        provider.close()
     }
 
     @Test
@@ -125,11 +147,12 @@ class ValhallaLocalRoutingProviderTest {
         }
     }
 
-    private fun installedPackage(version: String) = InstalledValhallaPackage(
+    private fun installedPackage(version: String, fingerprint: String = version) = InstalledValhallaPackage(
         version = version,
         tileExtractPath = "/offline/$version/valhalla_tiles.tar",
         adminDatabasePath = "/offline/$version/admin.sqlite",
         timezoneDatabasePath = "/offline/$version/tz_world.sqlite",
+        fingerprint = fingerprint,
     )
 
     private fun routeResponse(points: List<RouteCoordinate>): String {

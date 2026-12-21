@@ -16,7 +16,8 @@ from typing import Any
 
 MAX_OBJECT_BYTES = 50 * 1024 * 1024
 MAX_MAP_EXTRACTED_BYTES = 160 * 1024 * 1024
-MAX_SUPPORT_EXTRACTED_BYTES = 100 * 1024 * 1024
+MAX_SUPPORT_EXTRACTED_BYTES = 160 * 1024 * 1024
+MAX_SUPPORT_ARCHIVE_BYTES = 200 * 1024 * 1024
 MAX_MAP_ARCHIVE_ENTRIES = 8_000
 MAX_GRAPH_ARCHIVE_ENTRIES = 100_000
 VERSION_PATTERN = re.compile(r"^\d{4}\.\d{2}\.\d{2}\.\d+$")
@@ -121,6 +122,17 @@ def inspect_map_archive(path: Path) -> dict[str, Any]:
         if source.get("url") != "pmtiles://file://__TACRESQ_PMTILES_FILE__":
             raise PackageBuildError("Offline style must use the local PMTiles placeholder")
 
+        min_zoom = source.get("minzoom")
+        max_zoom = source.get("maxzoom")
+        if (
+            isinstance(min_zoom, bool)
+            or isinstance(max_zoom, bool)
+            or not isinstance(min_zoom, int)
+            or not isinstance(max_zoom, int)
+            or not 0 <= min_zoom <= max_zoom <= 30
+        ):
+            raise PackageBuildError("Offline style has an invalid PMTiles zoom range")
+
         style_text = style_bytes.decode("utf-8")
         if "http://" in style_text or "https://" in style_text:
             raise PackageBuildError("Offline style must not depend on remote resources")
@@ -139,6 +151,8 @@ def inspect_map_archive(path: Path) -> dict[str, Any]:
             "package_sha256": sha256_file(path),
             "pmtiles_sha256": sha256_bytes(pmtiles),
             "style_template_sha256": sha256_bytes(style_bytes),
+            "min_zoom": min_zoom,
+            "max_zoom": max_zoom,
         }
 
 
@@ -170,7 +184,8 @@ def inspect_graph_archive(path: Path) -> dict[str, Any]:
 
 
 def inspect_support_archive(path: Path) -> dict[str, Any]:
-    check_object_size(path, "Valhalla support archive")
+    if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_SUPPORT_ARCHIVE_BYTES:
+        raise PackageBuildError("Valhalla support archive is missing or exceeds the 200 MiB build limit")
     try:
         archive = zipfile.ZipFile(path)
     except zipfile.BadZipFile as error:
@@ -195,7 +210,7 @@ def inspect_support_archive(path: Path) -> dict[str, Any]:
 
         extracted_size = len(admin) + len(timezone)
         if extracted_size > MAX_SUPPORT_EXTRACTED_BYTES:
-            raise PackageBuildError("Extracted Valhalla support archive exceeds the 100 MiB app limit")
+            raise PackageBuildError("Extracted Valhalla support archive exceeds the 160 MiB app limit")
 
         return {
             "valhalla_support_size_bytes": path.stat().st_size,
@@ -204,6 +219,30 @@ def inspect_support_archive(path: Path) -> dict[str, Any]:
             "valhalla_admin_sha256": sha256_bytes(admin),
             "valhalla_timezone_sha256": sha256_bytes(timezone),
         }
+
+
+def split_support_archive(
+    path: Path, *, version: str, chunk_bytes: int = 45 * 1024 * 1024
+) -> list[dict[str, Any]]:
+    """Split a validated support ZIP into independently uploadable storage objects."""
+    chunks: list[dict[str, Any]] = []
+    with path.open("rb") as source:
+        index = 0
+        while True:
+            payload = source.read(chunk_bytes)
+            if not payload:
+                break
+            chunk_path = path.with_name(f"{path.name}.part{index:03d}")
+            chunk_path.write_bytes(payload)
+            chunks.append({
+                "path": f"tacloban/{version}/{chunk_path.name}",
+                "size_bytes": len(payload),
+                "sha256": sha256_bytes(payload),
+            })
+            index += 1
+    if not chunks:
+        raise PackageBuildError("Valhalla support archive produced no upload chunks")
+    return chunks
 
 
 def geojson_bounds(path: Path) -> dict[str, float]:
@@ -264,6 +303,7 @@ def build_manifest(
     map_info = inspect_map_archive(map_archive)
     graph_info = inspect_graph_archive(graph_archive)
     support_info = inspect_support_archive(support_archive)
+    support_chunks = split_support_archive(support_archive, version=version)
 
     manifest: dict[str, Any] = {
         "schema_version": 1,
@@ -275,9 +315,10 @@ def build_manifest(
         "valhalla_graph_path": f"tacloban/{version}/valhalla_tiles.tar",
         **graph_info,
         "valhalla_support_path": f"tacloban/{version}/valhalla-support.zip",
+        "valhalla_support_chunks": support_chunks,
         **support_info,
-        "min_zoom": 0,
-        "max_zoom": 15,
+        "min_zoom": map_info["min_zoom"],
+        "max_zoom": map_info["max_zoom"],
         "bounds": geojson_bounds(region_geojson),
         "attribution": ATTRIBUTION,
     }

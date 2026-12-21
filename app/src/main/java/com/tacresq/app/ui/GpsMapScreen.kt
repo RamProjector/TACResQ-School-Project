@@ -724,8 +724,11 @@ fun GpsMapScreen(
     var navigationPermissionStep by remember { mutableStateOf<String?>(null) }
     var routeProviderRecipient by remember(routingProvider) { mutableStateOf<String?>(null) }
     var routeProviderOnDevice by remember(routingProvider) { mutableStateOf(false) }
+    var routeProviderDisclosureIncidentId by remember(routingProvider) { mutableStateOf<Long?>(null) }
     var isCheckingRouteProvider by remember(routingProvider) { mutableStateOf(false) }
     var routeProviderDisclosureUnavailable by remember(routingProvider) { mutableStateOf(false) }
+    var routingProviderRefreshGeneration by remember { mutableStateOf(0) }
+    var routingProviderRefreshPending by remember { mutableStateOf(false) }
     var routeJob by remember { mutableStateOf<Job?>(null) }
     var routeRequestGeneration by remember { mutableStateOf(0) }
     var requestRoute: (Incident) -> Unit = {}
@@ -912,18 +915,25 @@ fun GpsMapScreen(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id) {
+    androidx.compose.runtime.LaunchedEffect(routingProvider, role, user.id, selectedIncidentId, routingProviderRefreshGeneration) {
         routeProviderRecipient = null
         routeProviderOnDevice = false
+        routeProviderDisclosureIncidentId = null
         routeProviderDisclosureUnavailable = false
         val provider = routingProvider
-        if ((role != Role.RESPONDER && role != Role.DRIVER) || provider == null) {
+        val incidentId = selectedIncidentId
+        if (role != Role.RESPONDER && role != Role.DRIVER) {
             isCheckingRouteProvider = false
+            return@LaunchedEffect
+        }
+        if (provider == null || incidentId == null || incidentId <= 0L) {
+            isCheckingRouteProvider = false
+            routeProviderDisclosureUnavailable = true
             return@LaunchedEffect
         }
         isCheckingRouteProvider = true
         val disclosure = try {
-            provider.providerDisclosure().getOrNull()
+            provider.providerDisclosure(incidentId).getOrNull()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -932,8 +942,18 @@ fun GpsMapScreen(
         val recipient = disclosure?.consentRecipient()
         routeProviderRecipient = recipient
         routeProviderOnDevice = disclosure?.isOnDevice() == true
+        routeProviderDisclosureIncidentId = incidentId.takeIf { disclosure != null }
         routeProviderDisclosureUnavailable = recipient == null && !routeProviderOnDevice
         isCheckingRouteProvider = false
+    }
+
+    // Re-check provider availability after package installation, but never mutate the
+    // selected provider while a live navigation session is active.
+    androidx.compose.runtime.LaunchedEffect(trackingStatus.navigationActive, routingProviderRefreshPending) {
+        if (!trackingStatus.navigationActive && routingProviderRefreshPending) {
+            routingProviderRefreshPending = false
+            routingProviderRefreshGeneration += 1
+        }
     }
 
     androidx.compose.runtime.LaunchedEffect(freshnessTick, routeResult) {
@@ -1964,10 +1984,12 @@ fun GpsMapScreen(
 
     fun liveNavigationUnavailableMessage(incident: Incident): String? {
         if (!canStartLiveNavigation(incident) ||
-            (trackingStatus.navigationActive && trackingStatus.incidentId == incident.id) ||
+            (trackingStatus.navigationActive && trackingStatus.incidentId == incident.id)
+        ) return null
+        if (routeProviderDisclosureIncidentId == incident.id &&
             (routeProviderRecipient != null || routeProviderOnDevice)
         ) return null
-        return if (isCheckingRouteProvider) {
+        return if (isCheckingRouteProvider || routeProviderDisclosureIncidentId != incident.id) {
             "Checking the active routing provider before enabling live navigation. This check sends no location coordinates."
         } else if (routeProviderDisclosureUnavailable) {
             "The active routing provider could not be verified. This check shared no coordinates; live navigation is unavailable."
@@ -1977,6 +1999,15 @@ fun GpsMapScreen(
     fun beginLiveNavigation(incident: Incident) {
         if (!canStartLiveNavigation(incident)) {
             routeStatus = "Live navigation is available only to your assigned en-route unit with a configured route provider."
+            return
+        }
+        if (selectedIncidentId != incident.id) {
+            selectedIncidentId = incident.id
+            routeStatus = "Verifying the routing provider for this incident. Try again when verification completes."
+            return
+        }
+        if (isCheckingRouteProvider || routeProviderDisclosureIncidentId != incident.id) {
+            routeStatus = "The routing provider is still being verified for this incident. No location coordinates have been sent."
             return
         }
         if (routeProviderRecipient == null && !routeProviderOnDevice) {
@@ -2908,7 +2939,13 @@ fun GpsMapScreen(
                             canPreviewOfflineRoute = canPreviewOfflineRoute(selectedIncident),
                             onDeviceRoutingAvailable = routeProviderOnDevice,
                             isCheckingRoutingProvider = isCheckingRouteProvider,
-                            onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
+                            onOpenOfflineMap = if (routingProvider != null) ({
+                                if (trackingStatus.navigationActive) {
+                                    routeStatus = "Finish live navigation before replacing the installed offline package."
+                                } else {
+                                    showOfflineMapSheet = true
+                                }
+                            }) else null,
                         )
                     }
 
@@ -3064,7 +3101,13 @@ fun GpsMapScreen(
                                     canPreviewOfflineRoute = canPreviewOfflineRoute(incident),
                                     onDeviceRoutingAvailable = routeProviderOnDevice,
                                     isCheckingRoutingProvider = isCheckingRouteProvider,
-                                    onOpenOfflineMap = if (routingProvider != null) ({ showOfflineMapSheet = true }) else null,
+                                    onOpenOfflineMap = if (routingProvider != null) ({
+                                if (trackingStatus.navigationActive) {
+                                    routeStatus = "Finish live navigation before replacing the installed offline package."
+                                } else {
+                                    showOfflineMapSheet = true
+                                }
+                            }) else null,
                                 )
                             }
                         } else {
@@ -3281,7 +3324,13 @@ fun GpsMapScreen(
                     onShowIncidents = ::showIncidentPins,
                     onShowActiveUnits = ::showActiveUnits,
                     onShowAll = ::showAllVisiblePoints,
-                    onDownloadOfflineMap = { showOfflineMapSheet = true },
+                    onDownloadOfflineMap = {
+                        if (trackingStatus.navigationActive) {
+                            routeStatus = "Finish live navigation before replacing the installed offline package."
+                        } else {
+                            showOfflineMapSheet = true
+                        }
+                    },
                     onLocate = {
                         if (locationProvider.hasPermission()) locateOnce() else onLocateClick()
                     },
@@ -3312,7 +3361,14 @@ fun GpsMapScreen(
             OfflineMapPackageSheet(
                 repository = offlineMapPackages,
                 onDismiss = { showOfflineMapSheet = false },
-                onInstalled = ::retryMapLoad,
+                onInstalled = {
+                    retryMapLoad()
+                    if (trackingStatus.navigationActive) {
+                        routingProviderRefreshPending = true
+                    } else {
+                        routingProviderRefreshGeneration += 1
+                    }
+                },
             )
         }
 
